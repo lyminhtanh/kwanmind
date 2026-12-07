@@ -1,0 +1,24 @@
+import { expect, test } from "@playwright/test";
+
+test("loads the sample map and adds a child topic", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Vẽ ý nghĩ, nhẹ như mây" })).toBeVisible();
+  // The bundled sample lesson map renders with its root topic.
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Dự đoán token kế tiếp");
+
+  await page.getByRole("button", { name: "＋ Chủ đề con" }).click();
+  // A new topic appears in edit mode, ready for text.
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Chủ đề mới trong test");
+  await editor.press("Escape");
+  await expect(page.locator(".km-node").filter({ hasText: "Chủ đề mới trong test" })).toBeVisible();
+});
+
+test("switches to the outline view", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await expect(page.locator(".km-ol")).toContainText("Next Token Prediction");
+  await expect(page.locator(".km-ol")).toContainText("Tokenizer");
+});

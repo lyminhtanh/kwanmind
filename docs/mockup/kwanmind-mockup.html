@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kwanmind</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#fff;--sf:#f6f6f5;--tx:#0b0b0b;--mu:#6b6b68;--bd:#e6e6e3;--ac:#1c9c85;--mint:#8fe3cf;--cd:#efefed;--sh:0 1px 2px rgba(0,0,0,.05),0 10px 30px rgba(0,0,0,.10);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a0a0a;--sf:#141414;--tx:#f5f5f4;--mu:#a1a19c;--bd:#2a2a28;--ac:#6ee7cf;--mint:#8fe3cf;--cd:#1f1f1d;--sh:0 1px 2px rgba(0,0,0,.4),0 10px 34px rgba(0,0,0,.6);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0a0a0a;--sf:#141414;--tx:#f5f5f4;--mu:#a1a19c;--bd:#2a2a28;--ac:#6ee7cf;--mint:#8fe3cf;--cd:#1f1f1d;--sh:0 1px 2px rgba(0,0,0,.4),0 10px 34px rgba(0,0,0,.6);color-scheme:dark}
+:root[data-theme="contrast"]{--bg:#000;--sf:#000;--tx:#fff;--mu:#ececec;--bd:#fff;--ac:#5af0d0;--mint:#8fe3cf;--cd:#1a1a1a;--sh:none;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 Inter,"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1120px;margin:0 auto;padding:16px 20px 120px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:30px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.1;font-weight:500;letter-spacing:-.025em;margin:0 0 10px}
+.sub{color:var(--mu);margin:0 0 22px;max-width:60ch;font-size:16px}
+h2{font-size:20px;font-weight:600;letter-spacing:-.01em;margin:28px 0 12px}
+a{color:var(--tx);text-underline-offset:3px}
+button{font:inherit;font-size:14px;color:var(--tx);background:var(--cd);border:0;border-radius:999px;padding:7px 14px;cursor:pointer;transition:background .15s}
+button:hover{background:var(--bd)}
+button.on,button.on:hover{background:var(--tx);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,.nd:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.seg{display:inline-flex;gap:2px;padding:3px;background:var(--cd);border-radius:999px}
+.seg button{background:transparent;padding:6px 13px}
+.seg button:hover{background:var(--bd)}
+.seg button.on,.seg button.on:hover{background:var(--tx);color:var(--bg)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.lb{color:var(--mu);font-size:13px}
+#stage{height:clamp(360px,60vh,540px);overflow:auto;border-radius:24px;background:var(--bgm);position:relative;box-shadow:inset 0 0 0 1px var(--bd)}
+#stage[data-s="mono"]{--bgm:var(--sf);--nb:var(--bg);--nt:var(--tx);--ln:var(--mu);--rt:var(--ac);--pg:var(--ac)}
+#stage[data-s="sky"]{--bgm:#f3f8fd;--nb:#fff;--nt:#17324d;--ln:#4a90d9;--rt:#2f6fb5;--pg:#4a90d9}
+#stage[data-s="warm"]{--bgm:#fff6e8;--nb:#fffdf8;--nt:#4a2f12;--ln:#d98a3a;--rt:#c9701c;--pg:#d98a3a}
+#stage[data-s="night"]{--bgm:#10151c;--nb:#1b2430;--nt:#e3edf5;--ln:#58c4a2;--rt:#2c8f77;--pg:#58c4a2}
+#in{position:relative;min-width:100%;min-height:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#cv{position:absolute;left:0;top:0;transform-origin:0 0}
+#sv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.ln{fill:none;stroke:var(--ln);stroke-width:2;opacity:.7}.ln.x{stroke-dasharray:5 4;stroke:var(--rt);opacity:1}
+.nd{position:absolute;width:200px;height:var(--h,38px);display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--nb);color:var(--nt);border:1.5px solid var(--ln);border-radius:14px;cursor:pointer;user-select:none;touch-action:none;font-size:14px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.nd.root{background:var(--nb);color:var(--nt);border:2px solid var(--rt);font-weight:600;gap:8px}
+.nd.sel{box-shadow:0 0 0 3px var(--rt)}
+.nd.tg{animation:p 1s infinite alternate}
+@keyframes p{to{box-shadow:0 0 0 3px var(--ln)}}
+@media (prefers-reduced-motion:reduce){.nd.tg{animation:none;box-shadow:0 0 0 3px var(--ln)}}
+.nd.dt{outline:3px dashed var(--rt);outline-offset:3px}
+.nd.ed{outline:3px solid var(--ac);outline-offset:2px}
+.nd.fl{animation:p .5s 4 alternate}
+.nd input{margin:0;accent-color:var(--rt)}
+.tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.nd span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;outline:none}
+.nd span[contenteditable]{text-overflow:clip;background:rgba(127,127,127,.18);border-radius:4px;cursor:text;-webkit-user-select:text;user-select:text}
+.nd small{font-size:11px;font-weight:400;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cb{font-style:normal;font-size:12px;border:1px solid currentColor;border-radius:50%;width:16px;height:16px;line-height:14px;text-align:center;flex:none}
+.pg{position:absolute;left:12px;bottom:3px;height:4px;border-radius:3px;background:var(--pg);max-width:calc(100% - 24px)}
+.eh{position:absolute;z-index:5;background:var(--tx);color:var(--bg);font-size:11px;padding:3px 9px;border-radius:999px;white-space:nowrap;pointer-events:none}
+#lz{position:absolute;border:1.5px dashed var(--rt);background:rgba(127,127,127,.15);pointer-events:none;display:none}
+#ol{display:none;border-radius:24px;padding:18px 22px;min-height:360px;background:var(--sf)}
+#ol ul{list-style:none;margin:0;padding-left:22px}#ol>ul{padding:0}#ol li{padding:4px 0}#ol input{margin-right:8px;accent-color:var(--tx)}
+.ot{cursor:pointer;text-decoration:underline dotted}
+.hint{color:var(--mu);font-size:13px;margin:10px 4px 0}
+.hint.er{color:#e5484d;border-left:3px solid #e5484d;padding-left:8px}.hint.ok{color:#2e9d5f;border-left:3px solid #2e9d5f;padding-left:8px}
+#note,#io{margin-top:10px}#im{white-space:pre-wrap}
+textarea,select{font:inherit;font-size:14px;color:var(--tx);background:var(--cd);border:0;border-radius:12px;padding:9px 12px}
+#note textarea,#ta{width:100%;resize:vertical;margin-top:6px}#ta{font:12px/1.5 ui-monospace,Menlo,monospace}
+#note select{margin-left:6px;padding:3px 8px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:14px;align-items:start}
+.wrap aside{max-height:clamp(360px,60vh,540px);overflow:auto;border-radius:24px;padding:16px;background:var(--sf)}
+@media (max-width:780px){.wrap{grid-template-columns:1fr}.wrap aside{max-height:none}}
+.oi{display:flex;justify-content:space-between;gap:6px;padding:6px 10px;border-radius:12px;cursor:pointer;font-size:13px}.oi:hover{background:var(--cd)}
+.oi.on,.oi.on:hover{background:var(--mint);color:#083a31;font-weight:600}.oi.on .lb{color:inherit;opacity:.7}
+.g{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+.c{background:var(--sf);border-radius:20px;padding:18px 20px}.c h3{margin:0 0 6px;font-size:16px;font-weight:600}.c p{margin:0;color:var(--mu);font-size:14px}
+.src{font-size:12px;color:var(--mu);margin-top:18px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--bd);vertical-align:top}
+th{color:var(--mu);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+kbd{font:12px ui-monospace,Menlo,monospace;background:var(--cd);border-radius:6px;padding:2px 6px}
+.dockw{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:0 12px calc(14px + env(safe-area-inset-bottom,0px));pointer-events:none;z-index:20}
+.dock{pointer-events:auto;display:flex;align-items:center;gap:8px;max-width:100%;overflow-x:auto;padding:8px 10px;border-radius:999px;background:var(--bg);box-shadow:var(--sh),0 0 0 1px var(--bd)}
+.dock>*{flex:none}
+.uni{width:26px;height:26px;flex:none}.uni.lg{width:34px;height:34px}
+.brand{display:flex;align-items:center;gap:8px;font-size:20px;letter-spacing:-.02em}.wm{font-weight:400}.wm b{font-weight:700}
+.logo-big{display:flex;align-items:center;gap:20px;padding:28px;border-radius:24px;background:var(--sf);margin-bottom:14px}.logo-big .uni{width:96px;height:96px}.logo-big .wm{font-size:44px;letter-spacing:-.03em;line-height:1.1}
+.sw{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px}.sw div{width:118px;border-radius:16px;padding:40px 12px 10px;font-size:12px;color:#0b0b0b;box-shadow:inset 0 0 0 1px var(--bd)}
+html[lang="en"] .vi-b,html[lang="vi"] .en-b{display:none!important}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="uni" viewBox="0 0 32 32"><path d="M16 1.5l2.6 6h-5.2z" fill="#ffd98a"/><path d="M6.5 12c-3.5 3-3 9 0 12 .6-3.5 1.6-6 3.4-8z" fill="#c4b5fd"/><circle cx="16" cy="19" r="11" fill="#8fe3cf"/><circle cx="12.3" cy="18.5" r="1.5" fill="#0b0b0b"/><circle cx="19.7" cy="18.5" r="1.5" fill="#0b0b0b"/><ellipse cx="9.6" cy="22.4" rx="2.2" ry="1.5" fill="#ffb3c7"/><ellipse cx="22.4" cy="22.4" rx="2.2" ry="1.5" fill="#ffb3c7"/><path d="M14.2 23.2q1.8 1.8 3.6 0" stroke="#0b0b0b" stroke-width="1.4" fill="none" stroke-linecap="round"/></symbol></svg>
+<main>
+<header class="top"><div class="brand"><svg class="uni lg" aria-hidden="true"><use href="#uni"/></svg><span class="wm"><b>Kwan</b>mind</span></div><div class="tabs seg"><button class="on" data-t="demo">Demo</button><button data-t="brand" data-i="br">Thương hiệu</button><button data-t="find" data-i="rs">Phát hiện UX</button><button data-t="keys" data-i="ks">Phím tắt</button></div><div class="seg" id="gt" role="group" aria-label="Giao diện"><button data-th="auto" class="on" data-i="ta">Tự động</button><button data-th="light" data-i="tl">Sáng</button><button data-th="dark" data-i="td">Tối</button><button data-th="contrast" data-i="tc">Tương phản</button></div><div class="seg" id="gi"><button data-ul="vi" class="on">VI</button><button data-ul="en">EN</button></div></header>
+<h1 data-i="h1">Vẽ ý nghĩ, nhẹ như mây</h1>
+<p class="sub" data-i="sub">Kwanmind là sơ đồ tư duy dễ thương: chức năng gọn như SimpleMind, giao diện yên tĩnh như một ứng dụng đọc.</p>
+
+
+<section id="demo">
+<div class="bar">
+<div class="seg" id="gl"><button data-l="auto" class="on">Auto layout</button><button data-l="free">Free-form</button></div>
+<div class="seg" id="gs"><button data-s="mono" class="on">Mono</button><button data-s="sky">Sky</button><button data-s="warm">Warm</button><button data-s="night">Night</button></div>
+<div class="seg" id="gv"><button data-v="map" class="on">Map</button><button data-v="ol">Outline</button></div>
+
+<button data-io="tg">{ } JSON</button>
+</div>
+<div class="bar" id="mt">
+<button data-a="addc" data-i="a1">＋ Chủ đề con</button><button data-a="adds" data-i="a2">＋ Cùng cấp</button><button data-a="chk">☑ Checkbox</button><button data-a="col" data-i="a3">Thu gọn / Mở</button><button data-a="mul" data-i="a4">▣ Chọn nhiều</button><button data-a="lnk">↔ Cross-link</button><button data-a="del" data-i="a5">Xóa</button>
+</div>
+<div class="bar" id="ot" hidden><button data-a="flt" data-i="o1">Chỉ việc chưa xong</button><span class="lb" data-i="o2">Tick checkbox để cập nhật bản đồ.</span></div>
+<div id="io" hidden><div class="bar"><button data-io="imp" data-i="j1">Nhập từ ô</button><button data-io="exp" data-i="j2">Xuất ra ô</button><button data-io="cp" data-i="j3">Sao chép</button><button data-io="rs" data-i="j4">Về bản mẫu</button><label class="lb"><span data-i="j5">hoặc chọn file</span> <input type="file" id="fl" accept=".json,application/json"></label></div><textarea id="ta" rows="8" spellcheck="false" placeholder="Dán mindmap.json của skill lesson-mindmap vào đây"></textarea><p class="hint" id="im"></p></div>
+<div class="wrap"><div style="min-width:0"><div id="stage" data-s="mono"><div id="in"><div id="cv"></div></div></div>
+<div id="ol"></div></div><aside><div id="note"></div><div class="lb" style="margin-top:10px" data-i="o3">Outline (bấm để tới chủ đề)</div><div id="olist"></div></aside></div>
+<p class="hint" id="hint"></p>
+<div class="dockw"><div class="dock" role="toolbar" aria-label="Điều khiển bản đồ"><button id="bu" disabled aria-label="Hoàn tác" title="Hoàn tác">↶</button><button id="br" disabled aria-label="Làm lại" title="Làm lại">↷</button><div class="seg" id="gm"><button data-m="1" class="on">Short</button><button data-m="2">Details</button><button data-m="3">Full</button></div><div class="seg" id="gg"></div><div class="seg" id="gz"><button data-z="-" aria-label="Thu nhỏ">−</button><button data-z="f" data-i="fit">Vừa khung</button><button data-z="+" aria-label="Phóng to">＋</button></div><button data-z="r" data-i="rt">⌖ Gốc</button></div></div>
+</section>
+
+<section id="find" hidden><p class="lb en-b">This tab is Vietnamese only for now.</p>
+<h2>Điểm mạnh về UX</h2>
+<div class="g">
+<div class="c"><h3>Hai cách đặt chủ đề</h3><p>Free-form cho phép đặt chủ đề ở bất kỳ đâu, auto layout ngang tự sắp xếp khi bạn thêm ý. Có nhiều layout khác như matrix. Thử bằng nút Auto layout và Free-form.</p></div>
+<div class="c"><h3>Thêm ý nhanh, đúng chỗ</h3><p>Chọn một chủ đề rồi nhấp đúp vào vùng trống để thêm chủ đề con ngay tại đó. Trên bản chính thức còn kéo công cụ thêm chủ đề thả vào vị trí muốn đặt.</p></div>
+<div class="c"><h3>Giao diện đổi nhanh</h3><p>Hơn 15 style sheet, có chế độ tối, tự tạo được style riêng. Thử bằng nút Sky, Warm, Night.</p></div>
+<div class="c"><h3>Outline và theo dõi việc</h3><p>Xem bản đồ như danh sách phân cấp, checklist, to-do hoặc danh sách theo ngày. Khi có từ hai chủ đề con trở lên có checkbox, thanh tiến độ tự xuất hiện.</p></div>
+<div class="c"><h3>Cross-link và sub map</h3><p>Nối hai chủ đề bất kỳ bằng đường đứt nét, có thể nối nhiều đường giữa hai chủ đề. Map quá lớn thì tách thành sub map rồi liên kết lại.</p></div>
+<div class="c"><h3>Dễ học, giữ sự đơn giản</h3><p>Một người dùng App Store kể là chơi khoảng 5 phút đã hiểu cách dùng. PCWorld nhận xét SimpleMind tránh những thứ như node tag hay bảng thuộc tính phức tạp.</p></div>
+<div class="c"><h3>Mua một lần, tự chọn nơi lưu</h3><p>Bản Pro cho iPad/iPhone là mua một lần, không thuê bao. Map đồng bộ qua iCloud, Dropbox, OneDrive, Google Drive và bạn tự chọn nơi lưu. Giá có thể thay đổi, hãy xem trên store.</p></div>
+</div>
+<h2>Điểm yếu cần biết</h2>
+<div class="g">
+<div class="c"><h3>Bản điện thoại ít tính năng hơn</h3><p>Người dùng G2 nhận xét bản mobile thiếu một số tính năng so với desktop. Slideshow cũng không có trên điện thoại.</p></div>
+<div class="c"><h3>Hướng dẫn và template</h3><p>PCWorld từng ghi nhận bản desktop không kèm tài liệu đóng gói, chỉ có trên web. Một người dùng Capterra muốn có thêm template cho quản lý dự án.</p></div>
+<div class="c"><h3>Không phải cloud-native</h3><p>Đồng bộ dựa vào dịch vụ lưu trữ bên thứ ba. Các nguồn mình đọc không nhắc đến cộng tác real-time, nên nhóm làm chung cùng lúc có thể thấy thiếu. Đây là suy luận từ nguồn, hãy kiểm tra thêm.</p></div>
+<div class="c"><h3>Có đối thủ mạnh trên iOS</h3><p>Macworld đánh giá SimpleMind khá tốt nhưng thua iThoughts khi so cạnh nhau trên iOS.</p></div>
+</div>
+<p class="src">Nguồn: <a href="https://simplemind.eu/support/">simplemind.eu</a>, <a href="https://apps.apple.com/app/id378174507">App Store</a>, <a href="https://www.pcworld.com/article/455965/review-simplemind-desktop-lets-you-create-attractive-mind-maps.html">PCWorld</a>, <a href="https://www.g2.com/products/simplemind/reviews">G2</a>, <a href="https://www.capterra.com/p/233250/SimpleMind/">Capterra</a>, <a href="https://www.macworld.com/article/211173/brainstorming_apps.html">Macworld</a>. Tính năng Free và Pro khác nhau, xem bảng so sánh trên simplemind.eu.</p>
+</section>
+<section id="brand" hidden>
+<div class="logo-big"><svg class="uni" aria-hidden="true"><use href="#uni"/></svg><div><div class="wm"><b>Kwan</b>mind</div><p class="lb vi-b">Vẽ ý nghĩ, nhẹ như mây.</p><p class="lb en-b">Mind maps, soft and simple.</p></div></div>
+<div class="g vi-b"><div class="c"><h3>Tên</h3><p>Kwanmind là chơi chữ giữa <i>kawaii</i> và <i>mind</i>: dễ thương, nhưng nghiêm túc với ý tưởng của bạn.</p></div>
+<div class="c"><h3>Linh vật</h3><p>Kỳ lân nhỏ là nút gốc của mọi bản đồ. Nó chỉ xuất hiện ở nút gốc, logo và các trạng thái trống hay thành công, không bao giờ chen vào chữ.</p></div>
+<div class="c"><h3>Kawaii nhẹ</h3><p>Khung giao diện giữ đơn sắc và yên tĩnh như một ứng dụng đọc. Sự đáng yêu nằm ở linh vật, đường bo tròn và xanh bạc hà.</p></div>
+<div class="c"><h3>Giọng điệu</h3><p>Ngắn, dịu, ấm. Song ngữ Việt và Anh, không thúc giục, không dùng dấu chấm than liên tục.</p></div></div>
+<div class="g en-b"><div class="c"><h3>Name</h3><p>Kwanmind plays on <i>kawaii</i> and <i>mind</i>: cute, yet serious about your ideas.</p></div>
+<div class="c"><h3>Mascot</h3><p>A small unicorn is the root node of every map. It appears only on the root node, the logo, and empty or success states, never inside text.</p></div>
+<div class="c"><h3>Light kawaii</h3><p>The interface stays monochrome and quiet like a reading app. The cuteness lives in the mascot, the rounded shapes and the mint.</p></div>
+<div class="c"><h3>Voice</h3><p>Short, soft, warm. Bilingual Vietnamese and English, never pushy, no stacks of exclamation marks.</p></div></div>
+<h2><span class="vi-b">Bảng màu</span><span class="en-b">Palette</span></h2>
+<div class="sw"><div style="background:#8fe3cf">Mint<br>#8FE3CF</div><div style="background:#1c9c85">Deep mint<br>#1C9C85</div><div style="background:#0b0b0b;color:#fff">Ink<br>#0B0B0B</div><div style="background:#f6f6f5">Paper<br>#F6F6F5</div><div style="background:#ffb3c7">Blush<br>#FFB3C7</div><div style="background:#c4b5fd">Lavender<br>#C4B5FD</div><div style="background:#ffd98a">Horn<br>#FFD98A</div></div>
+<p class="src"><span class="vi-b">Mint đậm là màu nhấn trên nền sáng, #6EE7CF trên nền tối. Hồng, oải hương và sừng vàng chỉ dành cho linh vật. Chữ: Inter 400, 500, 600.</span><span class="en-b">Deep mint is the accent on light, #6EE7CF on dark. Blush, lavender and horn are for the mascot only. Type: Inter 400, 500, 600.</span></p>
+</section>
+<section id="keys" hidden><p class="lb en-b">This tab is Vietnamese only for now.</p>
+<h2>Phím tắt và cử chỉ</h2>
+<p class="sub">Cột Nguồn cho biết hành vi lấy từ tài liệu SimpleMind hay chỉ là cách demo này chọn.</p>
+<div style="overflow-x:auto"><table>
+<tr><th>Thao tác</th><th>Bàn phím / chuột</th><th>Cảm ứng</th><th>Nguồn</th></tr>
+<tr><td>Thêm chủ đề con</td><td><kbd>Tab</kbd></td><td>Chạm đúp vùng trống</td><td>SimpleMind</td></tr>
+<tr><td>Thêm cùng cấp</td><td><kbd>Enter</kbd></td><td>Nút ＋ Cùng cấp</td><td>SimpleMind</td></tr>
+<tr><td>Sửa chữ</td><td>Nhấp đúp</td><td>Chạm đúp</td><td>SimpleMind</td></tr>
+<tr><td>Thoát sửa</td><td><kbd>Esc</kbd>, <kbd>⌘</kbd>/<kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Chạm ra ngoài</td><td>Esc, ⌘+Enter: SimpleMind. Ctrl+Enter: demo</td></tr>
+<tr><td>Tab, Enter khi đang sửa</td><td>Không thêm chủ đề, phải thoát sửa trước</td><td>–</td><td>SimpleMind</td></tr>
+<tr><td>Tách chủ đề tại con trỏ</td><td><kbd>Shift</kbd>+<kbd>Tab</kbd> khi đang sửa</td><td>–</td><td>SimpleMind</td></tr>
+<tr><td>Cross-link</td><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>L</kbd> hoặc nút ↔</td><td>Nút ↔</td><td>SimpleMind</td></tr>
+<tr><td>Hoàn tác, làm lại</td><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd>, thêm <kbd>Shift</kbd> để làm lại</td><td>Nút ↶ ↷</td><td>Demo</td></tr>
+<tr><td>Xóa</td><td><kbd>Del</kbd></td><td>Nút Xóa</td><td>SimpleMind</td></tr>
+<tr><td>Chọn cả nhánh</td><td><kbd>Shift</kbd>+nhấp</td><td>Nhấn giữ</td><td>SimpleMind</td></tr>
+<tr><td>Chọn nhiều</td><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+nhấp</td><td>Nhấn giữ một chủ đề để vào chế độ chọn nhiều, chạm để thêm hoặc bớt, nhấn giữ để thêm hoặc bớt cả nhánh</td><td>Cảm ứng: SimpleMind. Phím: demo</td></tr>
+<tr><td>Quét chọn</td><td>Kéo trên vùng trống</td><td>Nhấn giữ vùng trống rồi kéo</td><td>Cảm ứng: SimpleMind. Chuột: demo</td></tr>
+<tr><td>Di chuyển cả nhánh</td><td>Chọn nhánh bằng Shift rồi kéo</td><td>Nhấn giữ rồi kéo</td><td>SimpleMind</td></tr>
+<tr><td>Đổi cha</td><td colspan="2">Kéo chủ đề thả lên chủ đề cha mới</td><td>SimpleMind</td></tr>
+<tr><td>Đổi thứ tự (auto layout)</td><td colspan="2">Kéo lên xuống trong cùng cấp</td><td>SimpleMind</td></tr>
+</table></div>
+<p class="src">Chưa mô phỏng: xuống dòng (Alt+Enter), pinch zoom và kéo hai ngón. Ctrl+L có thể bị trình duyệt giữ cho thanh địa chỉ, khi đó hãy dùng nút ↔.</p>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let N=[];
+let L=[[5,8]],sel=1,mode="auto",nid=9,lk=0,flt=0,view="map",dr=null,ms=new Set([1]),multi=0,lz=null,fk=0,lp=0,lpT=0,W=200,H=38,Z=1,lvl=1,cur="en",all=0,langs=["en"],ttl={},src="";
+const get=i=>N.find(n=>n.id==i),kids=i=>N.filter(n=>n.p==i&&n.l<=lvl),ka=i=>N.filter(n=>n.p==i),has=n=>n.d!=null;
+const desc=i=>ka(i).flatMap(c=>[c.id,...desc(c.id)]);
+const hid=n=>{if(n.l>lvl)return 1;let p=get(n.p);while(p){if(p.c||p.l>lvl)return 1;p=get(p.p)}return 0};
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+function prog(n){const k=kids(n.id).filter(has);return k.length>=2?k.filter(c=>c.d).length/k.length:null}
+function auto(){let y=24;const f=(n,d)=>{const k=n.c?[]:kids(n.id);n.x=24+d*(W+50);if(!k.length){n.y=y;y+=H+18}else{k.forEach(c=>f(c,d+1));n.y=(k[0].y+k[k.length-1].y)/2}};f(get(1),0)}
+function lines(){let h="";N.filter(n=>!hid(n)&&get(n.p)).forEach(n=>{const p=get(n.p),x1=p.x+W,y1=p.y+H/2,m=(x1+n.x)/2;h+=`<path class="ln" d="M${x1} ${y1}C${m} ${y1} ${m} ${n.y+H/2} ${n.x} ${n.y+H/2}"/>`});
+L.forEach(([a,b])=>{const A=get(a),B=get(b);if(A&&B&&!hid(A)&&!hid(B))h+=`<path class="ln x" d="M${A.x+W/2} ${A.y+H}Q${(A.x+B.x)/2+W/2} ${Math.max(A.y,B.y)+95} ${B.x+W/2} ${B.y+H}"/>`});$("#sv").innerHTML=h}
+function render(){
+ if(view=="ol")return outline();
+ H=all&&langs.length>1?52:38;if(mode=="auto")auto();
+ const st=$("#cv");st.innerHTML='<svg id="sv"></svg><div id="lz"></div>';st.style.setProperty("--h",H+"px");let mw=0,mh=0;
+ N.filter(n=>!hid(n)).forEach(n=>{const e=document.createElement("div"),pr=prog(n);
+  e.className="nd"+(n.id==1?" root":"")+(ms.has(n.id)?" sel":"")+(lk&&n.id!=sel?" tg":"");
+  e.style.left=n.x+"px";e.style.top=n.y+"px";e.dataset.id=n.id;e.tabIndex=0;
+  e.innerHTML=(n.id==1?'<svg class="uni" aria-hidden="true"><use href="#uni"/></svg>':"")+(has(n)?`<input type="checkbox" aria-label="Hoàn thành"${n.d?" checked":""}>`:"")+`<div class="tx"><span class="p">${esc(n.t)}</span>${all&&langs.length>1?`<small>${esc(langs.filter(c=>c!=cur).map(c=>n.T[c]||"").join(" · "))}</small>`:""}</div>`+(kids(n.id).length?`<i class="cb">${n.c?"+":"−"}</i>`:"")+(pr!=null?`<b class="pg" style="width:${pr*100}%"></b>`:"");
+  st.append(e);mw=Math.max(mw,n.x+W+40);mh=Math.max(mh,n.y+H+40)});
+ st.style.width=mw+"px";st.style.height=mh+"px";st.style.transform=`scale(${Z})`;$("#in").style.width=mw*Z+"px";$("#in").style.height=mh*Z+"px";lines();hint();note()}
+function hint(){$("#hint").textContent=tr(lk?"hl":mode=="auto"?"ha":"hf")}
+const br=i=>[i,...desc(i)];
+function paint(){$$(".nd").forEach(e=>e.classList.toggle("sel",ms.has(+e.dataset.id)));const mb=$('[data-a="mul"]');mb&&mb.classList.toggle("on",!!multi);note()}
+function pick(i){sel=i;ms=new Set([i]);multi=0;paint()}
+function lpress(n){lp=1;if(multi){const b=br(n.id),all=b.every(i=>ms.has(i));b.forEach(i=>all?ms.delete(i):ms.add(i));if(!ms.size)ms.add(n.id)}else{multi=1;ms=new Set(br(n.id))}sel=n.id;paint();if(dr)dr.ids=[...ms]}
+function add(pid,x,y){const p=get(pid);if(!p)return;snap();p.c=0;const n=mk({id:nid++,t:"Ý mới",p:pid,l:Math.max(p.l,lvl),x:x??p.x+W+50,y:y??p.y+(H+18)*kids(pid).length});N.push(n);pick(n.id);render();edit(n.id)}
+function edit(i){const s=$(`.nd[data-id="${i}"] .p`);if(!s)return;const n=get(i);s.contentEditable=true;s.focus();getSelection().selectAllChildren(s);s.closest(".nd").classList.add("ed");const bb=document.createElement("div");bb.className="eh";bb.textContent=tr("eh");bb.style.left=n.x+"px";bb.style.top=Math.max(2,n.y-26)+"px";$("#cv").append(bb);
+ s.onblur=()=>{const tt=s.textContent.trim();if(tt&&tt!=n.t){snap();n.t=tt}render();if(fk){fk=0;const e=$(`.nd[data-id="${n.id}"]`);e&&e.focus()}};
+ s.onkeydown=k=>{k.stopPropagation();
+  if(k.key=="Escape"||(k.key=="Enter"&&(k.metaKey||k.ctrlKey))){k.preventDefault();fk=1;s.blur()}
+  else if(k.key=="Enter"||(k.key=="Tab"&&!k.shiftKey))k.preventDefault();
+  else if(k.key=="Tab"&&n.id!=1){k.preventDefault();snap();const o=getSelection().anchorOffset,t=s.textContent,m=mk({id:nid++,t:t.slice(o).trim()||"Ý mới",p:n.p,l:n.l,x:n.x,y:n.y+H+18});n.t=t.slice(0,o).trim()||n.t;N.splice(N.indexOf(n)+1,0,m);s.onblur=null;pick(m.id);render();edit(m.id)}}}
+function del(){const r=[...ms].filter(i=>i!=1);if(!r.length)return;snap();const p=get(r[0]).p,ids=[...new Set(r.flatMap(br))];N=N.filter(n=>!ids.includes(n.id));L=L.filter(([a,b])=>!ids.includes(a)&&!ids.includes(b));pick(ids.includes(p)?1:p);render()}
+function outline(){const f=n=>{const k=kids(n.id).map(f).join("");if(flt&&!(has(n)&&!n.d)&&!k)return"";return`<li>${has(n)?`<input type="checkbox" data-o="${n.id}"${n.d?" checked":""}>`:""}<span class="ot" data-j="${n.id}">${esc(n.t)}</span>${k?`<ul>${k}</ul>`:""}</li>`};
+ $("#ol").innerHTML=`<ul>${f(get(1))||"<li>Không còn việc chưa xong.</li>"}</ul>`}
+const st=$("#in");
+st.addEventListener("pointerdown",e=>{if(e.button)return;const nd=e.target.closest(".nd");dr=null;lz=null;clearTimeout(lpT);
+ if(!nd){if(e.target.isContentEditable)return;const r=st.getBoundingClientRect();lz={x:(e.clientX-r.left)/Z,y:(e.clientY-r.top)/Z,on:0,sx:e.clientX,sy:e.clientY,add:e.ctrlKey||e.metaKey};
+  const go=()=>{lz.on=1;lz.base=lz.add||multi?new Set(ms):new Set()};e.pointerType=="mouse"?go():lpT=setTimeout(go,450);return}
+ if(e.target.matches("input,.cb")||e.target.isContentEditable)return;
+ const n=get(nd.dataset.id);lp=0;
+ if(lk&&n.id!=sel){snap();L.push([sel,n.id]);lk=0;render();return}
+ if(e.ctrlKey||e.metaKey){multi=1;ms.has(n.id)?ms.delete(n.id):ms.add(n.id);if(!ms.size)ms.add(n.id);sel=n.id;paint();return}
+ if(e.shiftKey){multi=1;ms=new Set(br(n.id));sel=n.id;paint()}else if(!multi)pick(n.id);
+ dr={n,ids:ms.has(n.id)?[...ms]:[n.id],x:e.clientX,y:e.clientY,m:0};
+ lpT=setTimeout(()=>{if(dr&&!dr.m)lpress(n)},450)});
+addEventListener("pointermove",e=>{
+ if(lz){if(!lz.on){if(Math.hypot(e.clientX-lz.sx,e.clientY-lz.sy)>8)clearTimeout(lpT);return}
+  const r=st.getBoundingClientRect(),x=(e.clientX-r.left)/Z,y=(e.clientY-r.top)/Z,a=Math.min(x,lz.x),b=Math.min(y,lz.y),w=Math.abs(x-lz.x),h=Math.abs(y-lz.y);
+  $("#lz").style.cssText=`display:block;left:${a}px;top:${b}px;width:${w}px;height:${h}px`;
+  ms=new Set(lz.base);N.forEach(n=>{if(!hid(n)&&n.x<a+w&&n.x+W>a&&n.y<b+h&&n.y+H>b)ms.add(n.id)});multi=1;if(ms.size)sel=[...ms].pop();else ms.add(sel);paint();return}
+ if(!dr)return;const dx=(e.clientX-dr.x)/Z,dy=(e.clientY-dr.y)/Z;
+ if(!dr.m){if(Math.hypot(dx,dy)<6)return;dr.m=1;clearTimeout(lpT);snap();dr.ids.forEach(i=>{const el=$(`.nd[data-id="${i}"]`);el&&(el.style.pointerEvents="none")})}
+ dr.x=e.clientX;dr.y=e.clientY;
+ dr.ids.forEach(i=>{const o=get(i);o.x=Math.max(0,o.x+dx);o.y=Math.max(0,o.y+dy);const el=$(`.nd[data-id="${i}"]`);if(el){el.style.left=o.x+"px";el.style.top=o.y+"px"}});lines();
+ $$(".dt").forEach(x=>x.classList.remove("dt"));const t=document.elementFromPoint(e.clientX,e.clientY)?.closest(".nd");if(t&&!dr.ids.includes(+t.dataset.id))t.classList.add("dt")});
+addEventListener("pointerup",e=>{clearTimeout(lpT);
+ if(lz){const z=$("#lz"),w=lz.on&&z.offsetWidth>4;z.style.display="none";if(!w&&!lz.add){multi=0;pick(sel)}lz=null}
+ if(!dr)return;const d=dr;dr=null;$$(".dt").forEach(x=>x.classList.remove("dt"));
+ if(!d.m){if(multi&&!lp){const i=d.n.id;ms.has(i)?ms.delete(i):ms.add(i);if(!ms.size){ms.add(i);multi=0}sel=i;paint()}return}
+ const t=document.elementFromPoint(e.clientX,e.clientY)?.closest(".nd"),tid=t&&+t.dataset.id,set=new Set(d.ids),bl=new Set(d.ids.flatMap(br));
+ if(tid&&!bl.has(tid)){d.ids.filter(i=>i!=1&&!set.has(get(i).p)).forEach(i=>{const o=get(i);o.p=tid;o.l=Math.max(o.l,get(tid).l)});get(tid).c=0}
+ else if(mode=="auto"&&d.ids.length==1&&d.n.id!=1){const n=d.n,sb=kids(n.p).filter(k=>k!=n);if(sb.length){const b=sb.find(k=>k.y>n.y);N=N.filter(k=>k!=n);N.splice(b?N.indexOf(b):N.indexOf(sb[sb.length-1])+1,0,n)}}
+ render()});
+addEventListener("pointercancel",()=>{dr=null;lz=null;clearTimeout(lpT);const z=$("#lz");z&&(z.style.display="none");render()});
+addEventListener("touchmove",e=>{if(lz&&lz.on)e.preventDefault()},{passive:false});
+addEventListener("contextmenu",e=>{if(e.target.closest("#stage"))e.preventDefault()});
+st.addEventListener("click",e=>{const nd=e.target.closest(".nd");if(!nd)return;const n=get(nd.dataset.id);
+ if(e.target.matches("input")){snap();n.d=e.target.checked;render()}else if(e.target.matches(".cb")){n.c=n.c?0:1;render()}});
+st.addEventListener("dblclick",e=>{const nd=e.target.closest(".nd");
+ if(nd){if(e.target.closest(".tx"))edit(+nd.dataset.id);return}
+ const r=st.getBoundingClientRect();add(sel,mode=="free"?(e.clientX-r.left)/Z-W/2:undefined,mode=="free"?(e.clientY-r.top)/Z-H/2:undefined)});
+$("#ol").addEventListener("change",e=>{const i=e.target.dataset.o;if(i){get(i).d=e.target.checked;outline()}});
+document.addEventListener("keydown",e=>{if(view!="map"||$("#demo").hidden||document.activeElement.tagName=="TEXTAREA"||document.activeElement.isContentEditable)return;
+ const k=e.key,ins=e.target.closest("#stage");
+ if(k=="Escape"){lk=0;pick(sel);render()}
+ else if(k=="Tab"&&ins){e.preventDefault();add(sel)}
+ else if(k=="Enter"&&ins&&sel!=1){e.preventDefault();add(get(sel).p)}
+ else if((k=="Delete"||k=="Backspace")&&ins){e.preventDefault();del()}
+ else if(k.toLowerCase()=="l"&&(e.ctrlKey||e.metaKey)&&ins){e.preventDefault();lk=lk?0:1;render()}
+ else if(k.toLowerCase()=="z"&&(e.ctrlKey||e.metaKey)){e.preventDefault();e.shiftKey?redo():undo()}
+ else if(k.toLowerCase()=="y"&&(e.ctrlKey||e.metaKey)){e.preventDefault();redo()}});
+$("#mt").addEventListener("click",e=>{const a=e.target.dataset.a;if(!a)return;const n=get(sel);
+ if(a=="addc")add(sel);else if(a=="adds"){if(sel!=1)add(n.p)}else if(a=="chk"){if(sel!=1){snap();n.d=has(n)?null:false;render()}}
+ else if(a=="col"){if(kids(sel).length){n.c=n.c?0:1;render()}}else if(a=="lnk"){lk=lk?0:1;render()}else if(a=="mul"){multi=multi?0:1;ms=new Set([sel]);paint()}else if(a=="del")del()});
+$("#ot").addEventListener("click",e=>{if(e.target.dataset.a=="flt"){flt=!flt;e.target.classList.toggle("on",flt);outline()}});
+function seg(id,k,fn){$(id).addEventListener("click",e=>{const v=e.target.dataset[k];if(!v)return;$$(id+" button").forEach(b=>b.classList.toggle("on",b==e.target));fn(v)})}
+seg("#gl","l",v=>{mode=v;render()});
+seg("#gs","s",v=>{$("#stage").dataset.s=v});
+seg("#gv","v",v=>{view=v;const m=v=="map";$("#stage").style.display=m?"":"none";$("#ol").style.display=m?"":"block";$("#mt").hidden=!m;$("#ot").hidden=m;$("#hint").hidden=!m;m?render():outline()});
+$$(".tabs button").forEach(b=>b.onclick=()=>{$$(".tabs button").forEach(x=>x.classList.toggle("on",x==b));$("#demo").hidden=b.dataset.t!="demo";$("#find").hidden=b.dataset.t!="find";$("#keys").hidden=b.dataset.t!="keys";$("#brand").hidden=b.dataset.t!="brand"});
+function mk(o){o.T=o.T||{[cur]:o.t};o.D=o.D||{};delete o.t;Object.defineProperty(o,"t",{configurable:true,get(){return this.T[cur]??Object.values(this.T)[0]??""},set(v){this.T[cur]=v}});return o}
+function buildLang(){const cu=all?"*":cur;$("#gg").innerHTML=langs.map(c=>`<button data-g="${c}"${c==cu?' class="on"':""}>${c.toUpperCase()}</button>`).join("")+(langs.length>1?`<button data-g="*"${cu=="*"?' class="on"':""}>${tr("all")}</button><button data-sw title="${tr("sw")}">⇄</button>`:"")}
+function load(j){langs=j.langs;cur=langs[0];all=0;ttl=j.title||{};src=j.source||"";N=[];L=[];nid=1;
+ const f=(o,p,l)=>{const n=mk({id:nid++,T:{...o.t},D:{...(o.d||{})},p,l:Math.max(o.l||1,l)});N.push(n);(o.c||[]).forEach(c=>f(c,n.id,n.l))};f(j.root,0,1);
+ sel=1;ms=new Set([1]);multi=0;buildLang();render()}
+function imp(j){const E=[];if(!Array.isArray(j.langs)||!j.langs.length)E.push("thiếu langs (mảng mã ngôn ngữ)");if(!j.root||typeof j.root!="object")E.push("thiếu root");
+ if(!E.length){const lg=j.langs,w=(n,pl,pa)=>{const l=n===j.root?1:(n.l??1),p=pa.join("/");if(![1,2,3].includes(l))E.push(p+": mức l phải là 1, 2 hoặc 3");if(l<pl)E.push(`${p}: mức ${l} thấp hơn mức cha (${pl})`);
+  [["t",1],["d",l<3]].forEach(([f,req])=>{const v=n[f];if(v==null){if(req)E.push(`${p}: thiếu '${f}'`);return}const m=lg.filter(c=>!v[c]);if(m.length)E.push(`${p}: '${f}' thiếu ngôn ngữ ${m.join(", ")}`)});
+  (n.c||[]).forEach(c=>w(c,l,[...pa,((c.t||{})[lg[0]]||"?").slice(0,24)]))};w(j.root,1,[((j.root.t||{})[lg[0]]||"root").slice(0,24)])}
+ if(E.length)throw Error(`Có ${E.length} vấn đề cần sửa:\n`+E.slice(0,8).join("\n")+(E.length>8?"\n...":""));snap();load(j)}
+function exp(){let miss=0,nod=0;const f=(n,pl)=>{const l=Math.max(n.l,pl),T={},D={};let m=0;langs.forEach(c=>{if(n.T[c])T[c]=n.T[c];else{T[c]=n.T[langs[0]]||n.t;m=1}if(n.D[c])D[c]=n.D[c]});miss+=m;
+ const o={t:T};if(Object.keys(D).length)o.d=D;else if(l<=2)nod++;o.l=l;const k=ka(n.id).map(c=>f(c,l));if(k.length)o.c=k;return o};
+ const r=f(get(1),1);return{json:JSON.stringify({title:ttl,source:src,langs,root:r},null,2),miss,nod}}
+function note(){olist();const n=get(sel),b=$("#note");if(!n||!b)return;const p=[];for(let q=n;q;q=get(q.p))p.unshift(q.t);
+ b.innerHTML=`<div class="lb">${esc(p.join(" › "))} </div><label class="lb">${tr("lv")} <select id="lv"${n.id==1?" disabled":""}>${[1,2,3].map(v=>`<option${v==n.l?" selected":""}${v<(get(n.p)?.l||1)?" disabled":""}>${v}</option>`).join("")}</select></label>`+(all?langs:[cur]).map(c=>`<textarea data-lg="${c}" rows="2" placeholder="${tr("df")} (${c})">${esc(n.D[c]||"")}</textarea>`).join("")}
+let nf=0;$("#note").addEventListener("focusin",()=>{nf=1});
+$("#note").addEventListener("input",e=>{const c=e.target.dataset.lg;if(!c)return;if(nf){snap();nf=0}get(sel).D[c]=e.target.value});
+seg("#gm","m",v=>{lvl=+v;let n=get(sel);while(n&&n.l>lvl)n=get(n.p);pick(n?n.id:1);render()});
+seg("#gg","g",v=>{if(v=="*"){all=1;cur=langs[0]}else{all=0;cur=v}render()});
+$("#demo").addEventListener("click",e=>{const a=e.target.dataset.io;if(!a)return;const ta=$("#ta"),im=$("#im");
+ if(a=="tg")$("#io").hidden=!$("#io").hidden;
+ else if(a=="exp"){const r=exp();ta.value=r.json;im.textContent=`Đã xuất ${N.length} chủ đề. Thiếu bản dịch (điền tạm bằng ngôn ngữ chính): ${r.miss}. Mức 1-2 chưa có định nghĩa: ${r.nod}.`}
+ else if(a=="rs"){snap();load(SAMPLE);im.textContent="Đã nạp lại bản đồ mẫu."}
+ else if(a=="imp"){try{imp(JSON.parse(ta.value));im.textContent=`Đã nhập ${N.length} chủ đề.`}catch(x){im.textContent="Lỗi: "+x.message}}
+ else if(a=="cp"){ta.select();try{navigator.clipboard.writeText(ta.value).then(()=>im.textContent="Đã sao chép.",()=>im.textContent="Đã chọn sẵn, bấm Ctrl/⌘+C để sao chép.")}catch(x){im.textContent="Đã chọn sẵn, bấm Ctrl/⌘+C để sao chép."}}});
+$("#fl").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{$("#ta").value=t;try{imp(JSON.parse(t));$("#im").textContent="Đã nhập "+f.name}catch(x){$("#im").textContent="Lỗi: "+x.message}})});
+const SAMPLE={title:{en:"Next Token Prediction",vi:"Dự đoán token kế tiếp"},source:"demo",langs:["en","vi"],root:{t:{en:"Next Token Prediction",vi:"Dự đoán token kế tiếp"},d:{en:"A language model reads text and predicts which token most likely comes next.",vi:"Mô hình ngôn ngữ đọc văn bản và dự đoán token nào có khả năng xuất hiện tiếp theo nhất."},l:1,c:[
+{t:{en:"Tokens",vi:"Token"},d:{en:"Small pieces of text the model reads, such as words or word parts.",vi:"Các mẩu văn bản nhỏ mà mô hình đọc, như từ hoặc một phần của từ."},l:1,c:[
+{t:{en:"Tokenizer",vi:"Bộ tách token (Tokenizer)"},d:{en:"The tool that splits raw text into tokens.",vi:"Công cụ chia văn bản thô thành các token."},l:2},
+{t:{en:"Vocabulary",vi:"Từ vựng (Vocabulary)"},d:{en:"The fixed list of tokens a model knows.",vi:"Danh sách token cố định mà mô hình biết."},l:2,c:[{t:{en:"Often tens of thousands of entries",vi:"Thường có hàng chục nghìn mục"},l:3}]}]},
+{t:{en:"Probabilities",vi:"Xác suất"},d:{en:"The model scores every token in the vocabulary as the possible next one.",vi:"Mô hình chấm điểm mọi token trong từ vựng như ứng viên kế tiếp."},l:1,c:[
+{t:{en:"Logits",vi:"Logit (Logits)"},d:{en:"Raw scores the model outputs before they become probabilities.",vi:"Điểm thô mô hình xuất ra trước khi thành xác suất."},l:2},
+{t:{en:"Softmax",vi:"Softmax"},d:{en:"A function that turns logits into probabilities.",vi:"Hàm biến logit thành xác suất."},l:2,c:[{t:{en:"Outputs sum to 1",vi:"Tổng đầu ra bằng 1"},l:3}]}]},
+{t:{en:"Sampling",vi:"Lấy mẫu (Sampling)"},d:{en:"Choosing one token from the probabilities.",vi:"Chọn một token từ các xác suất."},l:1,c:[
+{t:{en:"Greedy decoding",vi:"Giải mã tham lam (Greedy)"},d:{en:"Always pick the most likely token.",vi:"Luôn chọn token có xác suất cao nhất."},l:2},
+{t:{en:"Temperature",vi:"Nhiệt độ (Temperature)"},d:{en:"A setting that makes choices more or less random.",vi:"Thiết lập làm lựa chọn ngẫu nhiên hơn hoặc ít hơn."},l:2,c:[{t:{en:"Higher means more random",vi:"Càng cao càng ngẫu nhiên"},l:3}]}]},
+{t:{en:"Training",vi:"Huấn luyện (Training)"},d:{en:"Adjusting the model so its predictions match real text.",vi:"Điều chỉnh mô hình để dự đoán khớp với văn bản thật."},l:1,c:[
+{t:{en:"Loss function",vi:"Hàm mất mát (Loss)"},d:{en:"A number measuring how wrong the prediction was.",vi:"Con số đo mức sai của dự đoán."},l:2}]}]}};
+const U=[],R=[],ub=()=>{$("#bu").disabled=!U.length;$("#br").disabled=!R.length};
+const st0=()=>JSON.stringify({N:N.map(n=>({id:n.id,T:n.T,D:n.D,p:n.p,l:n.l,x:n.x,y:n.y,c:n.c,d:n.d})),L,nid,sel,langs,cur,all,ttl,src});
+function snap(){U.push(st0());if(U.length>60)U.shift();R.length=0;ub()}
+function rs(j){const o=JSON.parse(j);N=o.N.map(mk);L=o.L;nid=o.nid;langs=o.langs;cur=o.cur;all=o.all;ttl=o.ttl;src=o.src;sel=get(o.sel)?o.sel:1;ms=new Set([sel]);multi=0;buildLang();render()}
+function undo(){if(!U.length)return;R.push(st0());rs(U.pop());ub()}
+function redo(){if(!R.length)return;U.push(st0());rs(R.pop());ub()}
+$("#bu").onclick=undo;$("#br").onclick=redo;
+$("#gg").addEventListener("click",e=>{if(e.target.dataset.sw===undefined)return;snap();langs=[...langs.slice(1),langs[0]];cur=langs[0];all=1;buildLang();render()});
+$("#demo").addEventListener("click",e=>{const z=e.target.dataset.z;if(!z)return;const g=$("#stage"),c=$("#cv");
+ if(z=="+")Z=Math.min(2,+(Z+.15).toFixed(2));else if(z=="-")Z=Math.max(.3,+(Z-.15).toFixed(2));
+ else if(z=="f")Z=Math.max(.3,Math.min(1.5,g.clientWidth/parseFloat(c.style.width||1),g.clientHeight/parseFloat(c.style.height||1)));
+ render();const r=get(1);if(z=="f")g.scrollTo?.(0,0);else if(z=="r")g.scrollTo?.({left:Math.max(0,r.x*Z-20),top:Math.max(0,(r.y+H/2)*Z-g.clientHeight/2),behavior:"smooth"})});
+$("#ol").addEventListener("click",e=>{const j=e.target.dataset.j;if(j)go(+j)});
+function go(i){const n=get(i);for(let p=get(n.p);p;p=get(p.p))p.c=0;$('#gv [data-v="map"]').click();pick(i);render();const el=$(`.nd[data-id="${i}"]`);if(el){el.classList.add("fl");el.scrollIntoView?.({block:"center",inline:"center",behavior:"smooth"})}}
+function olist(){const b=$("#olist");if(!b||!get(1))return;const f=(n,d)=>`<div class="oi${n.id==sel?" on":""}" data-j="${n.id}" style="padding-left:${6+d*12}px"><span>${esc(n.t)}</span><span class="lb">L${n.l}</span></div>`+kids(n.id).map(c=>f(c,d+1)).join("");b.innerHTML=f(get(1),0)}
+$("#olist").addEventListener("click",e=>{const j=e.target.closest("[data-j]");if(j)go(+j.dataset.j)});
+$("#note").addEventListener("change",e=>{if(e.target.id!="lv")return;snap();const n=get(sel);n.l=+e.target.value;br(sel).forEach(i=>{const o=get(i);o.l=Math.max(o.l,n.l)});if(n.l>lvl){lvl=n.l;$$("#gm button").forEach(b=>b.classList.toggle("on",+b.dataset.m==lvl))}render()});
+new MutationObserver(()=>{const i=$("#im");i.className="hint "+(/^(Lỗi|Có )/.test(i.textContent)?"er":"ok")}).observe($("#im"),{childList:true});
+$("#gt").addEventListener("click",e=>{const t=e.target.dataset.th;if(!t)return;$$("#gt button").forEach(b=>b.classList.toggle("on",b==e.target));const r=document.documentElement;t=="auto"?r.removeAttribute("data-theme"):r.setAttribute("data-theme",t)});
+let ul="vi";const I18={"br": "Brand", "rs": "Research", "ks": "Shortcuts", "ta": "Auto", "tl": "Light", "td": "Dark", "tc": "Contrast", "fit": "Fit", "rt": "⌖ Root", "a1": "＋ Child", "a2": "＋ Sibling", "a3": "Collapse / Expand", "a4": "▣ Multi-select", "a5": "Delete", "j1": "Import", "j2": "Export", "j3": "Copy", "j4": "Reset sample", "o1": "Only unfinished", "o2": "Tick a checkbox to update the map.", "o3": "Outline (tap to jump)", "j5": "or choose a file", "h1": "Mind maps, soft and simple", "sub": "Kwanmind is a cute mind map: as straightforward as SimpleMind, as quiet as a reading app."},DV={"hl": "Nhấp vào chủ đề cần nối cross-link.", "ha": "Auto layout: kéo để đổi thứ tự, thả lên chủ đề khác để đổi cha. Nhấn giữ để chọn cả nhánh. Xem tab Phím tắt.", "hf": "Free-form: kéo chủ đề đi bất kỳ đâu, thả lên chủ đề khác để đổi cha. Nhấn giữ để chọn cả nhánh. Xem tab Phím tắt.", "eh": "Esc hoặc ⌘/Ctrl+Enter để xong · Shift+Tab tách chủ đề", "lv": "Mức", "df": "Định nghĩa", "all": "Tất cả", "sw": "Đảo ngôn ngữ chính và phụ"},DE={"hl": "Tap the topic to cross-link to.", "ha": "Auto layout: drag to reorder, drop on another topic to change its parent. Press and hold to select a branch. See the Shortcuts tab.", "hf": "Free-form: drag topics anywhere, drop on another topic to change its parent. Press and hold to select a branch. See the Shortcuts tab.", "eh": "Esc or ⌘/Ctrl+Enter to finish · Shift+Tab splits the topic", "lv": "Level", "df": "Definition", "all": "All", "sw": "Swap primary and secondary language"};
+const tr=k=>(ul=="en"?DE:DV)[k];
+function setUL(l){ul=l;document.documentElement.lang=l;$$("[data-i]").forEach(e=>{if(e.dataset.v==null)e.dataset.v=e.textContent;e.textContent=l=="en"?(I18[e.dataset.i]||e.dataset.v):e.dataset.v});$$("#gi button").forEach(b=>b.classList.toggle("on",b.dataset.ul==l));buildLang();render()}
+$("#gi").addEventListener("click",e=>{const l=e.target.dataset.ul;if(l)setUL(l)});
+load(SAMPLE);
+</script>
+</body>
+</html>
