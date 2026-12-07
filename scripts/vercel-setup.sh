@@ -218,9 +218,11 @@ else
   # read -e (readline) so terminals that send bracketed-paste markers
   # (ESC[200~ ... ESC[201~) still produce a clean token; a plain read -rs
   # keeps the markers and Vercel rejects it with "User not found".
+  say "Paste now — the screen stays blank while you paste/type, that is normal. Press Enter when done."
   printf '  %s%s%s ' "$BOLD" "Paste the Vercel token:" "$RESET"
   IFS= read -e -rs VERCEL_TOKEN || true
   printf '\n'
+  say "Token captured (${#VERCEL_TOKEN} characters)."
 fi
 [[ -n "${VERCEL_TOKEN:-}" ]] || { warn "no token given"; exit 1; }
 say "Checking the token with Vercel..."
