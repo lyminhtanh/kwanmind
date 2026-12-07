@@ -52,56 +52,17 @@ import {
   type SessionState,
 } from "@/lib/studio";
 import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
+import { Dock } from "./studio/Dock";
+import { JsonPanel } from "./studio/JsonPanel";
+import { LibraryPanel } from "./studio/LibraryPanel";
+import { NotePanel, type AsideRow } from "./studio/NotePanel";
+import { OutlineView } from "./studio/OutlineView";
+import { Shortcuts } from "./studio/Shortcuts";
+import { STR, type UiLang } from "./studio/strings";
+import { Unicorn } from "./studio/Unicorn";
 
-type UiLang = "vi" | "en";
 type StageStyle = "mono" | "sky" | "warm" | "night";
 
-const STR = {
-  vi: {
-    h1: "Vẽ ý nghĩ, nhẹ như mây",
-    sub: "Kwanmind là sơ đồ tư duy dễ thương: chức năng gọn như SimpleMind, giao diện yên tĩnh như một ứng dụng đọc.",
-    child: "＋ Chủ đề con", sibling: "＋ Cùng cấp", checkbox: "☑ Checkbox",
-    collapse: "Thu gọn / Mở", multi: "▣ Chọn nhiều", crosslink: "↔ Cross-link", del: "Xóa",
-    map: "Bản đồ", outline: "Dàn ý", onlyUnfinished: "Chỉ việc chưa xong",
-    outlineHint: "Tick checkbox để cập nhật bản đồ.",
-    hintAuto: "Auto layout: kéo thả lên chủ đề khác để đổi cha. Nhấn đúp vùng trống để thêm chủ đề con. Xem bảng phím tắt bên dưới.",
-    hintFree: "Free-form: kéo chủ đề đi bất kỳ đâu, thả lên chủ đề khác để đổi cha. Nhấn đúp vùng trống để thêm chủ đề con.",
-    hintLink: "Nhấp vào chủ đề cần nối cross-link.",
-    editHint: "Esc hoặc ⌘/Ctrl+Enter để xong · Shift+Tab tách chủ đề",
-    undone: "Hoàn tác", redone: "Làm lại",
-    imp: "Nhập từ ô", exp: "Xuất ra ô", cp: "Sao chép", reset: "Về bản mẫu", orFile: "hoặc chọn file",
-    fit: "Vừa khung", rootBtn: "⌖ Gốc",
-    short: "Gọn", details: "Chi tiết", full: "Đầy đủ",
-    level: "Mức", definition: "Định nghĩa", outlineAside: "Dàn ý (bấm để tới chủ đề)",
-    themeAuto: "Tự động", themeLight: "Sáng", themeDark: "Tối", themeContrast: "Tương phản",
-    emptyOutline: "Không còn việc chưa xong.",
-    library: "Thư viện", newMap: "＋ Bản đồ mới", rename: "Đổi tên", saveName: "Lưu",
-    openMap: "Mở", activeMap: "Đang mở", deleteMap: "Xóa",
-    deleteMapConfirm: "Xóa bản đồ này? Hành động này không hoàn lại.",
-  },
-  en: {
-    h1: "Mind maps, soft and simple",
-    sub: "Kwanmind is a cute mind map: as straightforward as SimpleMind, as quiet as a reading app.",
-    child: "＋ Child", sibling: "＋ Sibling", checkbox: "☑ Checkbox",
-    collapse: "Collapse / Expand", multi: "▣ Multi-select", crosslink: "↔ Cross-link", del: "Delete",
-    map: "Map", outline: "Outline", onlyUnfinished: "Only unfinished",
-    outlineHint: "Tick a checkbox to update the map.",
-    hintAuto: "Auto layout: drop on another topic to change its parent. Double-click empty space to add a child topic. See the shortcuts table below.",
-    hintFree: "Free-form: drag topics anywhere, drop on another topic to change its parent. Double-click empty space to add a child topic.",
-    hintLink: "Tap the topic to cross-link to.",
-    editHint: "Esc or ⌘/Ctrl+Enter to finish · Shift+Tab splits the topic",
-    undone: "Undo", redone: "Redo",
-    imp: "Import", exp: "Export", cp: "Copy", reset: "Reset sample", orFile: "or choose a file",
-    fit: "Fit", rootBtn: "⌖ Root",
-    short: "Short", details: "Details", full: "Full",
-    level: "Level", definition: "Definition", outlineAside: "Outline (tap to jump)",
-    themeAuto: "Auto", themeLight: "Light", themeDark: "Dark", themeContrast: "Contrast",
-    emptyOutline: "No unfinished work left.",
-    library: "Library", newMap: "＋ New map", rename: "Rename", saveName: "Save",
-    openMap: "Open", activeMap: "Open now", deleteMap: "Delete",
-    deleteMapConfirm: "Delete this map? This cannot be undone.",
-  },
-} as const;
 
 const STORAGE_KEY_V1 = "kwanmind.map.v1";
 const STORAGE_KEY = "kwanmind.maps.v2";
@@ -168,20 +129,6 @@ function readStoredTheme(): ThemeMode | null {
   }
 }
 
-function Unicorn({ className = "" }: { className?: string }) {
-  return (
-    <svg className={`km-uni ${className}`} viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M16 1.5l2.6 6h-5.2z" fill="#ffd98a" />
-      <path d="M6.5 12c-3.5 3-3 9 0 12 .6-3.5 1.6-6 3.4-8z" fill="#c4b5fd" />
-      <circle cx="16" cy="19" r="11" fill="#8fe3cf" />
-      <circle cx="12.3" cy="18.5" r="1.5" fill="#0b0b0b" />
-      <circle cx="19.7" cy="18.5" r="1.5" fill="#0b0b0b" />
-      <ellipse cx="9.6" cy="22.4" rx="2.2" ry="1.5" fill="#ffb3c7" />
-      <ellipse cx="22.4" cy="22.4" rx="2.2" ry="1.5" fill="#ffb3c7" />
-      <path d="M14.2 23.2q1.8 1.8 3.6 0" stroke="#0b0b0b" strokeWidth="1.4" fill="none" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 interface DragState {
   ids: number[];
@@ -217,8 +164,6 @@ export function MindmapStudio() {
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
   const [ioOpen, setIoOpen] = useState(false);
   const [libOpen, setLibOpen] = useState(false);
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameDraft, setRenameDraft] = useState("");
   const [ioText, setIoText] = useState("");
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
@@ -314,21 +259,16 @@ export function MindmapStudio() {
     setLibEdited(addLibraryEntry(flushed, entry));
   };
 
-  const renameMap = (id: string) => {
+  const renameMap = (id: string, name: string) => {
     const flushed = withActiveState(lib, map, active.updatedAt);
-    setLibEdited(renameLibraryEntry(flushed, id, renameDraft));
-    setRenamingId(null);
+    setLibEdited(renameLibraryEntry(flushed, id, name));
   };
 
   const deleteMap = (id: string) => {
     if (!window.confirm(t.deleteMapConfirm)) return;
     const flushed = id === lib.activeId ? lib : withActiveState(lib, map, Date.now());
     setLibEdited(removeLibraryEntry(flushed, id));
-    if (renamingId === id) setRenamingId(null);
   };
-
-  const fmtDate = (ts: number) =>
-    ts > 0 ? new Date(ts).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US") : "";
 
   const finishEdit = () => {
     if (editing === null || finishingRef.current) return;
@@ -401,6 +341,25 @@ export function MindmapStudio() {
       fitDoneRef.current = true;
       const fit = el.clientWidth / canvasW;
       if (fit < 1) setZoomLevel(Math.max(0.3, Math.min(1.5, fit)));
+    }
+  };
+
+  const fitZoom = () => {
+    const stage = stageRef.current;
+    if (stage) {
+      setZoomLevel(Math.max(0.3, Math.min(1.5, stage.clientWidth / canvasW)));
+    }
+  };
+
+  const centreRoot = () => {
+    const stage = stageRef.current;
+    const root = getTopic(displayMap, 1);
+    if (stage && root) {
+      stage.scrollTo({
+        left: Math.max(0, root.x * zoomLevel - 20),
+        top: Math.max(0, (root.y + NODE_H / 2) * zoomLevel - stage.clientHeight / 2),
+        behavior: "smooth",
+      });
     }
   };
 
@@ -527,11 +486,51 @@ export function MindmapStudio() {
     }
   };
 
+  const copyIoText = () => {
+    void navigator.clipboard
+      ?.writeText(ioText)
+      .then(() => {
+        setIoErr(false);
+        setIoMsg(ui === "vi" ? "Đã sao chép." : "Copied.");
+      })
+      .catch(() => {
+        setIoErr(true);
+        setIoMsg(
+          ui === "vi"
+            ? "Hãy chọn ô rồi nhấn Ctrl/⌘+C để sao chép."
+            : "Select the box, then press Ctrl/⌘+C to copy.",
+        );
+      });
+  };
+
+  const resetSampleMap = () => {
+    const fresh = sampleState();
+    commit(fresh);
+    setCurLang(fresh.langs[0]);
+    pick(1);
+    setIoErr(false);
+    setIoMsg(ui === "vi" ? "Đã nạp lại bản đồ mẫu." : "Sample map reloaded.");
+  };
+
+  const onIoFile = (file: File) => {
+    void file.text().then((text) => {
+      setIoText(text);
+      doImport(text);
+    });
+  };
+
   const selected = getTopic(map, sel) ?? getTopic(map, 1);
   const crumbs: string[] = [];
   for (let cur: Topic | undefined = selected; cur; cur = getTopic(map, cur.parent)) {
     crumbs.unshift(textOf(cur));
   }
+  const asideRows: AsideRow[] = flattenOutline(displayMap, maxLevel, false).map((n) => ({
+    id: n.id,
+    text: textOf(n),
+    level: n.level,
+    depth: crumbsDepth(map, n.id),
+    active: n.id === sel,
+  }));
 
   const lines: string[] = [];
   for (const n of visible) {
@@ -557,52 +556,6 @@ export function MindmapStudio() {
       `M${pa.x + NODE_W / 2} ${pa.y + NODE_H}Q${(pa.x + pb.x) / 2 + NODE_W / 2} ${Math.max(pa.y, pb.y) + 95} ${pb.x + NODE_W / 2} ${pb.y + NODE_H}`,
     );
   }
-
-  const outlineNode = (n: Topic): React.ReactNode => {
-    const kids = childrenOf(displayMap, n.id).filter((c) => c.level <= maxLevel);
-    return (
-      <li key={n.id}>
-        {n.done !== null ? (
-          <input
-            type="checkbox"
-            aria-label={textOf(n)}
-            checked={n.done}
-            onChange={(e) => commit(setDone(map, n.id, e.target.checked))}
-          />
-        ) : null}
-        <span className="ot" onClick={() => goToTopic(n.id)}>
-          {textOf(n)}
-        </span>
-        {kids.length ? <ul>{kids.map(outlineNode)}</ul> : null}
-      </li>
-    );
-  };
-
-  const unfinishedIds = new Set(
-    flattenOutline(displayMap, maxLevel, onlyUnfinished).map((n) => n.id),
-  );
-
-  const filterOnlyUnfinished = (n: Topic): React.ReactNode => {
-    const kids = childrenOf(displayMap, n.id).filter((c) => c.level <= maxLevel);
-    const kidNodes = kids.map(filterOnlyUnfinished).filter(Boolean);
-    if (n.id !== 1 && !unfinishedIds.has(n.id)) return null;
-    return (
-      <li key={n.id}>
-        {n.done !== null ? (
-          <input
-            type="checkbox"
-            aria-label={textOf(n)}
-            checked={n.done}
-            onChange={(e) => commit(setDone(map, n.id, e.target.checked))}
-          />
-        ) : null}
-        <span className="ot" onClick={() => goToTopic(n.id)}>
-          {textOf(n)}
-        </span>
-        {kidNodes.length ? <ul>{kidNodes}</ul> : null}
-      </li>
-    );
-  };
 
   const hint = linkFrom !== null ? t.hintLink : mode === "auto" ? t.hintAuto : t.hintFree;
 
@@ -734,135 +687,31 @@ export function MindmapStudio() {
         )}
 
         {libOpen ? (
-          <div className="km-bar" style={{ display: "block", marginBottom: 12 }}>
-            <div className="km-bar">
-              <button onClick={createMap}>{t.newMap}</button>
-              <span className="km-lb">
-                {lib.entries.length} {t.library}
-              </span>
-            </div>
-            <div>
-              {lib.entries.map((entry) => (
-                <div
-                  key={entry.id}
-                  className={`km-outline-item ${entry.id === lib.activeId ? "on" : ""}`}
-                  style={{ cursor: "default" }}
-                >
-                  {renamingId === entry.id ? (
-                    <>
-                      <input
-                        type="text"
-                        value={renameDraft}
-                        autoFocus
-                        aria-label={t.rename}
-                        onChange={(e) => setRenameDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") renameMap(entry.id);
-                          if (e.key === "Escape") setRenamingId(null);
-                        }}
-                        style={{ flex: 1, minWidth: 0 }}
-                      />
-                      <button onClick={() => renameMap(entry.id)}>{t.saveName}</button>
-                    </>
-                  ) : (
-                    <>
-                      <span
-                        style={{
-                          flex: 1,
-                          minWidth: 0,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {entry.name}
-                      </span>
-                      <span className="km-lb">{fmtDate(entry.updatedAt)}</span>
-                      {entry.id === lib.activeId ? (
-                        <span className="km-lb">{t.activeMap}</span>
-                      ) : (
-                        <button onClick={() => switchToMap(entry.id)}>{t.openMap}</button>
-                      )}
-                      <button
-                        onClick={() => {
-                          setRenamingId(entry.id);
-                          setRenameDraft(entry.name);
-                        }}
-                      >
-                        {t.rename}
-                      </button>
-                      <button
-                        disabled={lib.entries.length <= 1}
-                        onClick={() => deleteMap(entry.id)}
-                      >
-                        {t.deleteMap}
-                      </button>
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+          <LibraryPanel
+            t={t}
+            ui={ui}
+            lib={lib}
+            onCreate={createMap}
+            onSwitch={switchToMap}
+            onRename={renameMap}
+            onDelete={deleteMap}
+          />
         ) : null}
 
         {ioOpen ? (
-          <div id="km-io" className="km-bar" style={{ display: "block", marginBottom: 12 }}>
-            <div className="km-bar">
-              <button onClick={() => doImport(ioText)}>{t.imp}</button>
-              <button onClick={doExport}>{t.exp}</button>
-              <button
-                onClick={() => {
-                  void navigator.clipboard
-                    ?.writeText(ioText)
-                    .then(() => {
-                      setIoErr(false);
-                      setIoMsg(ui === "vi" ? "Đã sao chép." : "Copied.");
-                    })
-                    .catch(() => {
-                      setIoErr(true);
-                      setIoMsg(ui === "vi" ? "Hãy chọn ô rồi nhấn Ctrl/⌘+C để sao chép." : "Select the box, then press Ctrl/⌘+C to copy.");
-                    });
-                }}
-              >
-                {t.cp}
-              </button>
-              <button
-                onClick={() => {
-                  const fresh = sampleState();
-                  commit(fresh);
-                  setCurLang(fresh.langs[0]);
-                  pick(1);
-                  setIoErr(false);
-                  setIoMsg(ui === "vi" ? "Đã nạp lại bản đồ mẫu." : "Sample map reloaded.");
-                }}
-              >
-                {t.reset}
-              </button>
-              <label className="km-lb">
-                {t.orFile}{" "}
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    void file.text().then((text) => {
-                      setIoText(text);
-                      doImport(text);
-                    });
-                  }}
-                />
-              </label>
-            </div>
-            <textarea
-              rows={8}
-              spellCheck={false}
-              value={ioText}
-              onChange={(e) => setIoText(e.target.value)}
-              placeholder={ui === "vi" ? "Dán mindmap.json vào đây" : "Paste mindmap.json here"}
-            />
-            {ioMsg ? <p className={`km-hint ${ioErr ? "err" : "ok"}`}>{ioMsg}</p> : null}
-          </div>
+          <JsonPanel
+            t={t}
+            ui={ui}
+            text={ioText}
+            msg={ioMsg}
+            err={ioErr}
+            onTextChange={setIoText}
+            onImport={() => doImport(ioText)}
+            onExport={doExport}
+            onCopy={copyIoText}
+            onReset={resetSampleMap}
+            onFile={onIoFile}
+          />
         ) : null}
 
         <div className="km-wrap">
@@ -1024,184 +873,60 @@ export function MindmapStudio() {
                 </div>
               </div>
             ) : (
-              <div className="km-ol">
-                <ul>
-                  {onlyUnfinished
-                    ? filterOnlyUnfinished(getTopic(displayMap, 1) as Topic)
-                    : outlineNode(getTopic(displayMap, 1) as Topic) ?? (
-                        <li>{t.emptyOutline}</li>
-                      )}
-                </ul>
-              </div>
+              <OutlineView
+                displayMap={displayMap}
+                root={getTopic(displayMap, 1) as Topic}
+                maxLevel={maxLevel}
+                onlyUnfinished={onlyUnfinished}
+                emptyText={t.emptyOutline}
+                textOf={(topic) => textOf(topic)}
+                onToggleDone={(id, done) => commit(setDone(map, id, done))}
+                onJump={goToTopic}
+              />
             )}
             {editing !== null ? <p className="km-hint">{t.editHint}</p> : null}
             <p className="km-hint">{hint}</p>
           </div>
 
-          <aside aria-label={t.outlineAside}>
-            <div className="km-note">
-              <div className="km-lb">{crumbs.join(" › ")}</div>
-              <label className="km-lb">
-                {t.level}{" "}
-                <select
-                  value={selected?.level ?? 1}
-                  disabled={!selected || selected.id === 1}
-                  onChange={(e) => {
-                    if (selected) commit(setLevel(map, selected.id, Number(e.target.value)));
-                  }}
-                >
-                  {[1, 2, 3].map((value) => {
-                    const parentLevel = getTopic(map, selected?.parent ?? 0)?.level ?? 1;
-                    return (
-                      <option key={value} value={value} disabled={value < parentLevel}>
-                        {value}
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
-              <label className="km-lb" style={{ display: "block", marginTop: 8 }}>
-                {t.definition} ({curLang.toUpperCase()})
-              </label>
-              <textarea
-                rows={2}
-                value={selected?.def[curLang] ?? ""}
-                placeholder={`${t.definition} (${curLang})`}
-                onFocus={() => setSession(beginDefinitionEdit)}
-                onBlur={() => setSession(endDefinitionEdit)}
-                onChange={(e) => {
-                  if (selected) setSession((s) => setDefinitionDraft(s, curLang, e.target.value));
-                }}
-              />
-              {map.langs.length > 1 ? (
-                <div className="km-seg" role="group" aria-label="Map language" style={{ marginTop: 10 }}>
-                  {map.langs.map((lang) => (
-                    <button
-                      key={lang}
-                      className={curLang === lang ? "on" : ""}
-                      onClick={() => setCurLang(lang)}
-                    >
-                      {lang.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-            <div className="km-lb" style={{ marginTop: 16 }}>
-              {t.outlineAside}
-            </div>
-            <div>
-              {flattenOutline(displayMap, maxLevel, false).map((n) => {
-                const depth = crumbsDepth(map, n.id);
-                return (
-                  <div
-                    key={n.id}
-                    className={`km-outline-item ${n.id === sel ? "on" : ""}`}
-                    style={{ paddingLeft: 10 + depth * 12 }}
-                    onClick={() => goToTopic(n.id)}
-                  >
-                    <span>{textOf(n)}</span>
-                    <span className="km-lb">L{n.level}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </aside>
-        </div>
-      </section>
-
-      <section className="km-keys" aria-label="Phím tắt">
-        <h2>Phím tắt và cử chỉ</h2>
-        <div style={{ overflowX: "auto" }}>
-          <table>
-            <thead>
-              <tr>
-                <th>Thao tác</th>
-                <th>Bàn phím / chuột</th>
-                <th>Cảm ứng</th>
-                <th>Nguồn</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td>Thêm chủ đề con</td><td><kbd>Tab</kbd></td><td>Chạm đúp vùng trống</td><td>SimpleMind</td></tr>
-              <tr><td>Thêm cùng cấp</td><td><kbd>Enter</kbd></td><td>Nút ＋ Cùng cấp</td><td>SimpleMind</td></tr>
-              <tr><td>Sửa chữ</td><td>Nhấp đúp</td><td>Chạm đúp</td><td>SimpleMind</td></tr>
-              <tr><td>Thoát sửa</td><td><kbd>Esc</kbd>, <kbd>⌘</kbd>/<kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Chạm ra ngoài</td><td>Esc, ⌘+Enter: SimpleMind. Ctrl+Enter: Kwanmind</td></tr>
-              <tr><td>Tách chủ đề tại con trỏ</td><td><kbd>Shift</kbd>+<kbd>Tab</kbd> khi đang sửa</td><td>–</td><td>SimpleMind</td></tr>
-              <tr><td>Cross-link</td><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>L</kbd> hoặc nút ↔</td><td>Nút ↔</td><td>SimpleMind</td></tr>
-              <tr><td>Hoàn tác, làm lại</td><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd>, thêm <kbd>Shift</kbd> để làm lại</td><td>Nút ↶ ↷</td><td>Kwanmind</td></tr>
-              <tr><td>Xóa</td><td><kbd>Del</kbd></td><td>Nút Xóa</td><td>SimpleMind</td></tr>
-              <tr><td>Chọn cả nhánh</td><td><kbd>Shift</kbd>+nhấp</td><td>–</td><td>SimpleMind</td></tr>
-              <tr><td>Chọn nhiều</td><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+nhấp</td><td>–</td><td>SimpleMind</td></tr>
-              <tr><td>Đổi cha</td><td colSpan={2}>Kéo chủ đề thả lên chủ đề cha mới</td><td>SimpleMind</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p className="src">
-          Chưa mô phỏng ở bản này: kéo quét chọn, pinch zoom và kéo hai ngón. Hành vi còn lại theo mẫu đính kèm của Kwanmind và tài liệu SimpleMind.
-        </p>
-      </section>
-
-      <div className="km-dockw">
-        <div className="km-dock" role="toolbar" aria-label="Mind map controls">
-          <button aria-label={t.undone} disabled={!session.undoStack.length} onClick={undo}>
-            ↶
-          </button>
-          <button aria-label={t.redone} disabled={!session.redoStack.length} onClick={redo}>
-            ↷
-          </button>
-          <div className="km-seg" role="group" aria-label="Detail level">
-            <button className={maxLevel === 1 ? "on" : ""} onClick={() => setMaxLevel(1)}>
-              {t.short}
-            </button>
-            <button className={maxLevel === 2 ? "on" : ""} onClick={() => setMaxLevel(2)}>
-              {t.details}
-            </button>
-            <button className={maxLevel === 3 ? "on" : ""} onClick={() => setMaxLevel(3)}>
-              {t.full}
-            </button>
-          </div>
-          <div className="km-seg" role="group" aria-label="Zoom">
-            <button
-              aria-label="Zoom out"
-              onClick={() => setZoomLevel((z) => Math.max(0.3, +(z - 0.15).toFixed(2)))}
-            >
-              −
-            </button>
-            <button
-              onClick={() => {
-                const stage = stageRef.current;
-                if (stage) {
-                  setZoomLevel(Math.max(0.3, Math.min(1.5, stage.clientWidth / canvasW)));
-                }
-              }}
-            >
-              {t.fit}
-            </button>
-            <button
-              aria-label="Zoom in"
-              onClick={() => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)))}
-            >
-              ＋
-            </button>
-          </div>
-          <button
-            onClick={() => {
-              const stage = stageRef.current;
-              const root = getTopic(displayMap, 1);
-              if (stage && root) {
-                stage.scrollTo({
-                  left: Math.max(0, root.x * zoomLevel - 20),
-                  top: Math.max(0, (root.y + NODE_H / 2) * zoomLevel - stage.clientHeight / 2),
-                  behavior: "smooth",
-                });
-              }
+          <NotePanel
+            t={t}
+            crumbs={crumbs}
+            selectedLevel={selected?.level ?? 1}
+            selectedIsRoot={!selected || selected.id === 1}
+            parentLevel={getTopic(map, selected?.parent ?? 0)?.level ?? 1}
+            definition={selected?.def[curLang] ?? ""}
+            curLang={curLang}
+            langs={map.langs}
+            rows={asideRows}
+            onLevelChange={(level) => {
+              if (selected) commit(setLevel(map, selected.id, level));
             }}
-          >
-            {t.rootBtn}
-          </button>
+            onDefinitionFocus={() => setSession(beginDefinitionEdit)}
+            onDefinitionBlur={() => setSession(endDefinitionEdit)}
+            onDefinitionChange={(value) => {
+              if (selected) setSession((s) => setDefinitionDraft(s, curLang, value));
+            }}
+            onLangChange={setCurLang}
+            onJump={goToTopic}
+          />
         </div>
-      </div>
+      </section>
+
+      <Shortcuts />
+
+      <Dock
+        t={t}
+        undoDisabled={!session.undoStack.length}
+        redoDisabled={!session.redoStack.length}
+        maxLevel={maxLevel}
+        onUndo={undo}
+        onRedo={redo}
+        onLevel={setMaxLevel}
+        onZoomOut={() => setZoomLevel((z) => Math.max(0.3, +(z - 0.15).toFixed(2)))}
+        onZoomIn={() => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)))}
+        onFit={fitZoom}
+        onRoot={centreRoot}
+      />
     </main>
   );
 }

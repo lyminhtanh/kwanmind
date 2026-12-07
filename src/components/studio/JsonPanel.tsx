@@ -1,0 +1,59 @@
+import type { StudioStrings, UiLang } from "./strings";
+
+interface Props {
+  t: StudioStrings;
+  ui: UiLang;
+  text: string;
+  msg: string;
+  err: boolean;
+  onTextChange: (value: string) => void;
+  onImport: () => void;
+  onExport: () => void;
+  onCopy: () => void;
+  onReset: () => void;
+  onFile: (file: File) => void;
+}
+
+export function JsonPanel({
+  t,
+  ui,
+  text,
+  msg,
+  err,
+  onTextChange,
+  onImport,
+  onExport,
+  onCopy,
+  onReset,
+  onFile,
+}: Props) {
+  return (
+    <div id="km-io" className="km-bar" style={{ display: "block", marginBottom: 12 }}>
+      <div className="km-bar">
+        <button onClick={onImport}>{t.imp}</button>
+        <button onClick={onExport}>{t.exp}</button>
+        <button onClick={onCopy}>{t.cp}</button>
+        <button onClick={onReset}>{t.reset}</button>
+        <label className="km-lb">
+          {t.orFile}{" "}
+          <input
+            type="file"
+            accept=".json,application/json"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onFile(file);
+            }}
+          />
+        </label>
+      </div>
+      <textarea
+        rows={8}
+        spellCheck={false}
+        value={text}
+        onChange={(e) => onTextChange(e.target.value)}
+        placeholder={ui === "vi" ? "Dán mindmap.json vào đây" : "Paste mindmap.json here"}
+      />
+      {msg ? <p className={`km-hint ${err ? "err" : "ok"}`}>{msg}</p> : null}
+    </div>
+  );
+}
