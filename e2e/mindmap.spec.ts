@@ -673,3 +673,98 @@ test("delete removes a topic without confirmation and undo restores it", async (
   await page.getByRole("button", { name: "Hoàn tác" }).click();
   await expect(page.locator('[data-node-id="2"]')).toBeVisible();
 });
+
+test("command palette at the root topic offers only the child command from the topic group", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="1"]').click();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
+  await expect(palette).toBeVisible();
+  await expect(palette).toContainText("＋ Chủ đề con");
+  await expect(palette).not.toContainText("Cùng cấp");
+  await expect(palette).not.toContainText("Xóa");
+  await page.keyboard.press("Escape");
+  await expect(palette).toHaveCount(0);
+});
+
+test("command palette at a regular topic follows floating-toolbar rules and shortcut chips", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="3"]').click();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
+  await expect(palette).toContainText("＋ Cùng cấp");
+  await expect(palette).not.toContainText("Thu gọn / Mở");
+  await expect(palette.locator(".km-paletteitem", { hasText: "＋ Chủ đề con" })).toContainText("Tab");
+  await expect(palette.locator(".km-paletteitem", { hasText: "Xóa" })).toContainText("Del");
+  await page.keyboard.press("Escape");
+  await page.locator('[data-node-id="2"]').click();
+  await page.keyboard.press("Control+k");
+  await expect(palette).toContainText("Thu gọn / Mở");
+  await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("dan y");
+  await expect(palette.locator(".km-paletteitem").first()).toContainText("Dàn ý");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".km-ol")).toBeVisible();
+});
+
+test("command palette query folds accents, excludes nonexistent commands, and Enter on child creates and edits", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="1"]').click();
+  await page.keyboard.press("Control+k");
+  const box = page.getByRole("textbox", { name: "Tìm lệnh" });
+  await box.fill("chu de goc");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" }).locator(".km-paletteitem").first()).toContainText("Về Chủ đề gốc");
+  await box.fill("tạo bản đồ");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).toContainText("Không có lệnh nào khớp.");
+  await box.fill("Tokens");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).toContainText("Không có lệnh nào khớp.");
+  await box.fill("");
+  await page.keyboard.press("Enter");
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Con từ palette");
+  await editor.press("Escape");
+  await expect(page.locator(".km-node").filter({ hasText: "Con từ palette" })).toBeVisible();
+});
+
+test("command palette while editing commits the draft instead of losing it", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await editor.fill("Tokens nháp");
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Tokens nháp");
+});
+
+test("command palette in focus mode has only the five commands and running one does not exit focus", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Chế độ tập trung" }).click();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
+  await expect(palette.locator(".km-paletteitem")).toHaveCount(5);
+  await palette.locator(".km-paletteitem", { hasText: "Giảm" }).first().click();
+  await expect(palette).toHaveCount(0);
+  await expect(page.locator(".km-top")).toBeHidden();
+  await page.keyboard.press("Control+k");
+  await expect(palette.locator(".km-paletteitem")).toHaveCount(5);
+  await page.keyboard.press("Escape");
+  await expect(palette).toHaveCount(0);
+  await expect(page.locator(".km-top")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-top")).toBeVisible();
+});
+
+test("command palette in outline view drops topic and zoom commands; ⋯ menu opens it by mouse", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: /Tìm lệnh/ }).click();
+  const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
+  await expect(palette).toBeVisible();
+  await expect(palette).not.toContainText("＋ Chủ đề con");
+  await expect(palette).not.toContainText("Giảm");
+  await expect(palette).toContainText("Xuất PNG");
+  await page.keyboard.press("Escape");
+  await expect(palette).toHaveCount(0);
+});

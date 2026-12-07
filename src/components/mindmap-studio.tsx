@@ -62,6 +62,7 @@ import {
   type ExportPalette,
 } from "@/lib/export-image";
 import { Dock } from "./studio/Dock";
+import { CommandPalette, type PaletteCommand } from "./studio/CommandPalette";
 import { IconPicker } from "./studio/IconPicker";
 import { TopicIcon } from "./studio/TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
@@ -324,9 +325,12 @@ export function MindmapStudio() {
   const [displayOpen, setDisplayOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [defFocused, setDefFocused] = useState(false);
   const [tbMenuSel, setTbMenuSel] = useState<number | null>(null);
   const [iconPopSel, setIconPopSel] = useState<number | null>(null);
   const iconPopOpen = iconPopSel !== null && iconPopSel === sel;
+  const tbMenuOpen = tbMenuSel !== null && tbMenuSel === sel;
   const [helpOpen, setHelpOpen] = useState(false);
   const [hintStore, setHintStore] = useState<HintStore>(readHintStore);
   const [activeHint, setActiveHint] = useState<{ id: HintId; sig: string } | null>(null);
@@ -602,9 +606,29 @@ export function MindmapStudio() {
     setSession((s) => finishEditSession(s, curLang));
   };
 
+  const openPalette = () => {
+    if (editing !== null) finishEdit();
+    if (defFocused && document.activeElement?.tagName === "TEXTAREA") {
+      (document.activeElement as HTMLElement).blur();
+    }
+    setHelpOpen(false);
+    setLibOpen(false);
+    setDisplayOpen(false);
+    setMoreOpen(false);
+    setIconPopSel(null);
+    setTbMenuSel(null);
+    setPaletteOpen(true);
+  };
+
   // Keyboard editing of topics (mockup Shortcuts table).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (paletteOpen) setPaletteOpen(false);
+        else openPalette();
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (
         editing !== null ||
@@ -624,6 +648,10 @@ export function MindmapStudio() {
         redo();
         return;
       }
+      if (e.key === "Escape" && paletteOpen) {
+        setPaletteOpen(false);
+        return;
+      }
       if (e.key === "Escape" && helpOpen) {
         setHelpOpen(false);
         return;
@@ -638,6 +666,10 @@ export function MindmapStudio() {
       }
       if (e.key === "Escape" && moreOpen) {
         setMoreOpen(false);
+        return;
+      }
+      if (e.key === "Escape" && tbMenuOpen) {
+        setTbMenuSel(null);
         return;
       }
       if (e.key === "Escape" && iconPopOpen) {
@@ -675,7 +707,7 @@ export function MindmapStudio() {
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, tbMenuOpen]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -1125,7 +1157,91 @@ export function MindmapStudio() {
         : Math.max(0, selPos.x * zoomLevel - fbEstW - 8);
     fbTop = Math.max(0, selPos.y * zoomLevel + (NODE_H * zoomLevel - 40) / 2);
   }
-  const tbMenuOpen = tbMenuSel !== null && tbMenuSel === sel;
+  const enterFocus = () => {
+    setLibOpen(false);
+    setDisplayOpen(false);
+    setIoOpen(false);
+    setMoreOpen(false);
+    setHelpOpen(false);
+    setFocusMode(true);
+  };
+  /* eslint-disable react-hooks/refs -- command handlers run only on user activation */
+  const paletteCommands: PaletteCommand[] = (() => {
+    const V = STR.vi;
+    const E = STR.en;
+    const cmd = (id: string, vi: string, en: string, run: () => void, shortcut?: string): PaletteCommand => ({
+      id,
+      label: ui === "vi" ? vi : en,
+      labelVi: vi,
+      labelEn: en,
+      shortcut,
+      run,
+    });
+    const zoomOut = () => setZoomLevel((z) => Math.max(0.3, +(z - 0.15).toFixed(2)));
+    const zoomIn = () => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)));
+    if (focusMode) {
+      return [
+        cmd("zoomOut", V.zoomOut, E.zoomOut, zoomOut),
+        cmd("zoomIn", V.zoomIn, E.zoomIn, zoomIn),
+        cmd("fit", V.fit, E.fit, fitZoom),
+        cmd("root", V.rootTip, E.rootTip, centreRoot),
+        cmd("exitFocus", V.exitFocus, E.exitFocus, () => setFocusMode(false)),
+      ];
+    }
+    const out: PaletteCommand[] = [];
+    if (view === "map" && selTopic) {
+      out.push(cmd("child", V.child, E.child, () => addChildAndEdit(sel), "Tab"));
+      if (selTopic.id !== 1) {
+        out.push(
+          cmd("sibling", V.sibling, E.sibling, () => addSiblingAndEdit(sel), "Enter"),
+          cmd("checkbox", V.checkbox, E.checkbox, () =>
+            commit(setDone(map, sel, selTopic.done === null ? false : null)),
+          ),
+          cmd("multi", V.multi, E.multi, () => pick(sel)),
+          cmd("crosslink", V.crosslink, E.crosslink, toggleCrosslink, "Ctrl/⌘+L"),
+          cmd("openRail", V.openRail, E.openRail, openRail),
+          cmd("del", V.del, E.del, deleteSelected, "Del"),
+        );
+        if (selChildren.length > 0) {
+          out.push(
+            cmd("collapse", V.collapse, E.collapse, () =>
+              commit(setCollapsed(map, sel, !selTopic.collapsed)),
+            ),
+          );
+        }
+      }
+    }
+    out.push(
+      cmd("map", V.map, E.map, () => {
+        clearOutlineSearch();
+        setView("map");
+      }),
+      cmd("outline", V.outline, E.outline, () => setView("outline")),
+      cmd("library", V.library, E.library, () => {
+        setLibOpen((v) => !v);
+        setDisplayOpen(false);
+        setMoreOpen(false);
+      }),
+      cmd("level1", `${V.detailLevel} — ${V.short}`, `${E.detailLevel} — ${E.short}`, () => trackLevelChange(1)),
+      cmd("level2", `${V.detailLevel} — ${V.details}`, `${E.detailLevel} — ${E.details}`, () => trackLevelChange(2)),
+      cmd("level3", `${V.detailLevel} — ${V.full}`, `${E.detailLevel} — ${E.full}`, () => trackLevelChange(3)),
+    );
+    if (view === "map") {
+      out.push(
+        cmd("zoomOut", V.zoomOut, E.zoomOut, zoomOut),
+        cmd("zoomIn", V.zoomIn, E.zoomIn, zoomIn),
+        cmd("fit", V.fit, E.fit, fitZoom),
+        cmd("root", V.rootTip, E.rootTip, centreRoot),
+      );
+    }
+    out.push(
+      cmd("focus", V.focusMode, E.focusMode, enterFocus),
+      cmd("png", V.exportPng, E.exportPng, () => void exportPng()),
+      cmd("filemap", V.fileMap, E.fileMap, () => setIoOpen((v) => !v)),
+    );
+    return out;
+  })();
+  /* eslint-enable react-hooks/refs */
 
   const startRailResize = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -1191,14 +1307,6 @@ export function MindmapStudio() {
           ? "85dvh"
           : "30dvh";
 
-  const enterFocus = () => {
-    setLibOpen(false);
-    setDisplayOpen(false);
-    setIoOpen(false);
-    setMoreOpen(false);
-    setHelpOpen(false);
-    setFocusMode(true);
-  };
 
   return (
     <main className={`km-main${focusMode ? " focus-mode" : ""}`}>
@@ -1275,6 +1383,17 @@ export function MindmapStudio() {
                   </button>
                   <button role="menuitem" onClick={() => { setMoreOpen(false); void exportPdf(); }}>
                     {t.exportPdf}
+                  </button>
+                  <button
+                    role="menuitem"
+                    className="km-menuitemrow"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      openPalette();
+                    }}
+                  >
+                    <span>{t.findCommand}</span>
+                    <span className="km-palettekey">{"⌘K"}</span>
                   </button>
                   <button role="menuitem" onClick={() => { setIoOpen((v) => !v); setMoreOpen(false); }}>
                     {t.fileMap}
@@ -1844,8 +1963,13 @@ export function MindmapStudio() {
               if (selected) commit(setLevel(map, selected.id, level));
             }}
             onDefinitionFocus={() => {
+              setDefFocused(true);
               setSession(beginDefinitionEdit);
               if (narrow) setSheetStop("expanded");
+            }}
+            onDefinitionBlur={() => {
+              setDefFocused(false);
+              setSession(endDefinitionEdit);
             }}
             onDefinitionKeyDown={(e) => {
               if (e.key === "Escape") {
@@ -1854,7 +1978,6 @@ export function MindmapStudio() {
                 e.currentTarget.blur();
               }
             }}
-            onDefinitionBlur={() => setSession(endDefinitionEdit)}
             onDefinitionChange={(value) => {
               if (selected) setSession((s) => setDefinitionDraft(s, curLang, value));
             }}
@@ -1872,6 +1995,22 @@ export function MindmapStudio() {
         </div>
       </section>
 
+      {paletteOpen ? (
+        <div className="km-helpwrap">
+          <button
+            className="km-helpscrim"
+            aria-label={t.findCommand}
+            onClick={() => setPaletteOpen(false)}
+          />
+          <div className="km-help km-palettewrap" role="dialog" aria-modal="true" aria-label={t.findCommand}>
+            <CommandPalette
+              t={t}
+              commands={paletteCommands}
+              onClose={() => setPaletteOpen(false)}
+            />
+          </div>
+        </div>
+      ) : null}
       {helpOpen && !focusMode ? (
         <div className="km-helpwrap">
           <button
