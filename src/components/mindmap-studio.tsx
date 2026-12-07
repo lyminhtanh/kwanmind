@@ -62,6 +62,13 @@ import {
   type ExportPalette,
 } from "@/lib/export-image";
 import { Dock } from "./studio/Dock";
+import {
+  deleteCloudLink,
+  listCloudLinks,
+  putCloudLink,
+  type CloudHandleLike,
+  type CloudLinkRecord,
+} from "@/lib/cloud-link";
 import { CommandPalette, type PaletteCommand } from "./studio/CommandPalette";
 import { IconPicker } from "./studio/IconPicker";
 import { TopicIcon } from "./studio/TopicIcon";
@@ -177,6 +184,26 @@ function readStoredTextScale(): number {
 }
 function get100Snapshot(): number {
   return 100;
+}
+
+type OpenPickerFn = (options: {
+  types: { description: string; accept: Record<string, string[]> }[];
+  multiple?: boolean;
+}) => Promise<CloudHandleLike[]>;
+type SavePickerFn = (options: {
+  suggestedName?: string;
+  types: { description: string; accept: Record<string, string[]> }[];
+}) => Promise<CloudHandleLike>;
+function pickerWindow(): { showOpenFilePicker?: OpenPickerFn; showSaveFilePicker?: SavePickerFn } {
+  return window as unknown as {
+    showOpenFilePicker?: OpenPickerFn;
+    showSaveFilePicker?: SavePickerFn;
+  };
+}
+function cloudFileSupport(): boolean {
+  if (typeof window === "undefined") return false;
+  const w = pickerWindow();
+  return typeof w.showOpenFilePicker === "function" && typeof w.showSaveFilePicker === "function";
 }
 
 function readStoredRailWidth(): number | null {
@@ -364,6 +391,20 @@ export function MindmapStudio() {
   const effRailWidth = Math.max(railMin, Math.min(railMax, railWidth));
   const setRailWidth = (w: number) =>
     setRailWidthOverride(Math.max(railMin, Math.min(railMax, Math.round(w))));
+  const [cloudRecords, setCloudRecords] = useState<Record<string, CloudLinkRecord>>({});
+  const [cloudConfirm, setCloudConfirm] = useState<{
+    fileName: string;
+    resolve: (ok: boolean) => void;
+  } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    listCloudLinks().then((rs) => {
+      if (alive) setCloudRecords(Object.fromEntries(rs.map((r) => [r.entryId, r])));
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [narrow, setNarrow] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(max-width: 899px)").matches,
   );
@@ -626,6 +667,12 @@ export function MindmapStudio() {
     if (!window.confirm(t.deleteMapConfirm)) return;
     const flushed = id === lib.activeId ? lib : withActiveState(lib, map, Date.now());
     setLibEdited(removeLibraryEntry(flushed, id));
+    void deleteCloudLink(id);
+    setCloudRecords((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
   };
 
   const finishEdit = () => {
@@ -707,6 +754,11 @@ export function MindmapStudio() {
         setIconPopSel(null);
         return;
       }
+      if (e.key === "Escape" && cloudConfirm) {
+        cloudConfirm.resolve(false);
+        setCloudConfirm(null);
+        return;
+      }
       if (e.key === "Escape" && railOpen) {
         setRailOpen(false);
         return;
@@ -738,7 +790,7 @@ export function MindmapStudio() {
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, tbMenuOpen]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, tbMenuOpen, cloudConfirm]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -1118,6 +1170,170 @@ export function MindmapStudio() {
       window.setTimeout(() => setPdfError(null), 6000);
     }
   };
+  const serializeMap = (m: MapState) =>
+    JSON.stringify(serializeMindmap(m, m.langs[0]).file, null, 2);
+  const normalizeCloudText = (text: string) =>
+    serializeMap(parseMindmapDetailed(JSON.parse(text) as unknown).state);
+  const applyCloudRecord = async (rec: CloudLinkRecord) => {
+    await putCloudLink(rec);
+    setCloudRecords((prev) => ({ ...prev, [rec.entryId]: rec }));
+  };
+  const removeCloudRecord = async (entryId: string) => {
+    await deleteCloudLink(entryId);
+    setCloudRecords((prev) => {
+      const next = { ...prev };
+      delete next[entryId];
+      return next;
+    });
+  };
+  const ensureWritePermission = async (handle: CloudHandleLike): Promise<boolean> => {
+    if (!handle.queryPermission && !handle.requestPermission) return true;
+    try {
+      const q = handle.queryPermission ? await handle.queryPermission({ mode: "readwrite" }) : "prompt";
+      if (q === "granted") return true;
+      if (q === "denied") return false;
+      return handle.requestPermission ? (await handle.requestPermission({ mode: "readwrite" })) === "granted" : false;
+    } catch {
+      return false;
+    }
+  };
+  const writeToHandle = async (handle: CloudHandleLike, content: string) => {
+    const w = await handle.createWritable();
+    await w.write(content);
+    await w.close();
+  };
+  const confirmOverwrite = (fileName: string) =>
+    new Promise<boolean>((resolve) => setCloudConfirm({ fileName, resolve }));
+  const ioFeedback = (msg: string, err: boolean) => {
+    setIoErr(err);
+    setIoMsg(msg);
+  };
+  const cloudWriteError = (err: unknown, fileName: string) => {
+    const name = err instanceof Error ? err.name : "";
+    if (name === "QuotaExceededError") ioFeedback(t.cloudQuota.replace("{name}", fileName), true);
+    else ioFeedback(t.cloudPermission.replace("{name}", fileName), true);
+  };
+  const openFromCloud = async () => {
+    const w = pickerWindow();
+    if (!w.showOpenFilePicker) return;
+    let handles: CloudHandleLike[];
+    try {
+      handles = await w.showOpenFilePicker({
+        types: [{ description: t.mapFileDesc, accept: { "application/json": [".json"] } }],
+        multiple: false,
+      });
+    } catch {
+      return;
+    }
+    const handle = handles[0];
+    if (!handle) return;
+    for (const rec of Object.values(cloudRecords)) {
+      let same = false;
+      try {
+        same = rec.handle.isSameEntry ? await rec.handle.isSameEntry(handle) : false;
+      } catch {
+        same = false;
+      }
+      if (same) {
+        setLibOpen(false);
+        switchToMap(rec.entryId);
+        return;
+      }
+    }
+    let parsed: ReturnType<typeof parseMindmapDetailed>;
+    try {
+      const text = await (await handle.getFile()).text();
+      parsed = parseMindmapDetailed(JSON.parse(text) as unknown);
+    } catch (err) {
+      setLibOpen(false);
+      setIoOpen(true);
+      ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
+      return;
+    }
+    const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
+    const name = handle.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
+    const entry = { id: entryId, name, updatedAt: Date.now(), state: parsed.state };
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    setLibEdited(addLibraryEntry(flushed, entry));
+    await applyCloudRecord({
+      entryId,
+      fileName: handle.name,
+      content: serializeMap(parsed.state),
+      handle,
+    });
+    setLibOpen(false);
+  };
+  const saveToCloud = async () => {
+    const w = pickerWindow();
+    const entryId = active.id;
+    const content = serializeMap(session.map);
+    const rec = cloudRecords[entryId] ?? null;
+    if (!rec) {
+      if (!w.showSaveFilePicker) return;
+      let handle: CloudHandleLike;
+      try {
+        handle = await w.showSaveFilePicker({
+          suggestedName: `${slugMapName(active.name)}.json`,
+          types: [{ description: t.mapFileDesc, accept: { "application/json": [".json"] } }],
+        });
+      } catch {
+        return;
+      }
+      if (!(await ensureWritePermission(handle))) {
+        ioFeedback(t.cloudPermission.replace("{name}", handle.name), true);
+        return;
+      }
+      try {
+        await writeToHandle(handle, content);
+      } catch (err) {
+        cloudWriteError(err, handle.name);
+        return;
+      }
+      await applyCloudRecord({ entryId, fileName: handle.name, content, handle });
+      ioFeedback(t.savedToCloud, false);
+      return;
+    }
+    if (!(await ensureWritePermission(rec.handle))) {
+      ioFeedback(t.cloudPermission.replace("{name}", rec.fileName), true);
+      return;
+    }
+    let cloudText: string;
+    try {
+      cloudText = await (await rec.handle.getFile()).text();
+    } catch {
+      await removeCloudRecord(entryId);
+      ioFeedback(t.cloudMissing.replace("{name}", rec.fileName), true);
+      return;
+    }
+    let normalized: string;
+    try {
+      normalized = normalizeCloudText(cloudText);
+    } catch (err) {
+      ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
+      return;
+    }
+    if (normalized === content) {
+      await applyCloudRecord({ ...rec, content });
+      ioFeedback(t.savedToCloud, false);
+      return;
+    }
+    if (normalized !== rec.content) {
+      const ok = await confirmOverwrite(rec.fileName);
+      if (!ok) return;
+    }
+    try {
+      await writeToHandle(rec.handle, content);
+    } catch (err) {
+      cloudWriteError(err, rec.fileName);
+      return;
+    }
+    await applyCloudRecord({ ...rec, content });
+    ioFeedback(t.savedToCloud, false);
+  };
+  const unlinkCloud = () => {
+    void removeCloudRecord(active.id);
+  };
+
   const exportPng = async () => {
     const palette = getExportPalette();
     const svg = buildMapSvg(displayMap, { lang: curLang, maxLevel, palette });
@@ -1337,6 +1553,25 @@ export function MindmapStudio() {
         : Math.max(0, selPos.x * zoomLevel - fbEstW - 8);
     fbTop = Math.max(0, selPos.y * zoomLevel + (NODE_H * zoomLevel - 40) / 2);
   }
+  const cloudStatus: Record<string, { fileName: string; dirty: boolean }> = {};
+  if (libOpen || ioOpen) {
+    for (const e of lib.entries) {
+      const rec = cloudRecords[e.id];
+      if (rec) {
+        cloudStatus[e.id] = {
+          fileName: rec.fileName,
+          dirty: serializeMap(e.id === active.id ? session.map : e.state) !== rec.content,
+        };
+      }
+    }
+  }
+  const activeCloudRec = cloudRecords[active.id] ?? null;
+  const cloudPanelInfo = {
+    supported: cloudFileSupport(),
+    fileName: activeCloudRec?.fileName ?? null,
+    dirty: activeCloudRec ? serializeMap(session.map) !== activeCloudRec.content : false,
+  };
+
   const enterFocus = () => {
     setLibOpen(false);
     setDisplayOpen(false);
@@ -1526,6 +1761,9 @@ export function MindmapStudio() {
                 onSwitch={switchToMap}
                 onRename={renameMap}
                 onDelete={deleteMap}
+                cloudSupported={cloudFileSupport()}
+                cloudStatus={cloudStatus}
+                onOpenFromCloud={() => void openFromCloud()}
               />
             </>
           ) : null}
@@ -1751,6 +1989,9 @@ export function MindmapStudio() {
             onCopy={copyIoText}
             onReset={resetSampleMap}
             onFile={onIoFile}
+            cloud={cloudPanelInfo}
+            onSaveCloud={() => void saveToCloud()}
+            onUnlinkCloud={unlinkCloud}
           />
         ) : null}
         </>)}
@@ -2185,6 +2426,42 @@ export function MindmapStudio() {
         </div>
       </section>
 
+      {cloudConfirm ? (
+        <div className="km-helpwrap">
+          <button
+            className="km-helpscrim"
+            aria-label={t.cancel}
+            onClick={() => {
+              cloudConfirm.resolve(false);
+              setCloudConfirm(null);
+            }}
+          />
+          <div className="km-help km-confirm" role="alertdialog" aria-modal="true" aria-label={t.cloudChangedTitle}>
+            <b>{t.cloudChangedTitle}</b>
+            <p>{t.cloudChangedBody.replace("{name}", cloudConfirm.fileName)}</p>
+            <div className="km-confirmrow">
+              <button
+                autoFocus
+                onClick={() => {
+                  cloudConfirm.resolve(false);
+                  setCloudConfirm(null);
+                }}
+              >
+                {t.cancel}
+              </button>
+              <button
+                className="km-danger"
+                onClick={() => {
+                  cloudConfirm.resolve(true);
+                  setCloudConfirm(null);
+                }}
+              >
+                {t.overwriteCloud}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {paletteOpen ? (
         <div className="km-helpwrap">
           <button

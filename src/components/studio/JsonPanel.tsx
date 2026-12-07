@@ -1,5 +1,11 @@
 import type { StudioStrings, UiLang } from "./strings";
 
+export interface CloudPanelInfo {
+  supported: boolean;
+  fileName: string | null;
+  dirty: boolean;
+}
+
 interface Props {
   t: StudioStrings;
   ui: UiLang;
@@ -12,6 +18,9 @@ interface Props {
   onCopy: () => void;
   onReset: () => void;
   onFile: (file: File) => void;
+  cloud?: CloudPanelInfo;
+  onSaveCloud?: () => void;
+  onUnlinkCloud?: () => void;
 }
 
 export function JsonPanel({
@@ -26,6 +35,9 @@ export function JsonPanel({
   onCopy,
   onReset,
   onFile,
+  cloud,
+  onSaveCloud,
+  onUnlinkCloud,
 }: Props) {
   return (
     <div id="km-io" className="km-bar" style={{ display: "block", marginBottom: 12 }}>
@@ -46,6 +58,25 @@ export function JsonPanel({
           />
         </label>
       </div>
+      {cloud ? (
+        cloud.supported ? (
+          <div className="km-cloudrow">
+            {cloud.fileName ? (
+              <>
+                <span className="km-cloudname" title={cloud.fileName}>
+                  {cloud.fileName} · {cloud.dirty ? t.notSavedToCloud : t.savedToCloud}
+                </span>
+                <button onClick={onSaveCloud}>{t.saveToCloud}</button>
+                <button onClick={onUnlinkCloud}>{t.unlinkFile}</button>
+              </>
+            ) : (
+              <button onClick={onSaveCloud}>{t.saveToCloud}</button>
+            )}
+          </div>
+        ) : (
+          <p className="km-hint">{t.cloudUnsupported}</p>
+        )
+      ) : null}
       <textarea
         rows={8}
         spellCheck={false}

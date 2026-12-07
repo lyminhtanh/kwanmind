@@ -26,7 +26,14 @@ competitor; iThoughts ceased trading in January 2024.
 Open and save the File bản đồ inside a folder in the person's own cloud
 storage (their Dropbox/Google Drive/iCloud), not on a Kwanmind server.
 No account. A Worker-based sync is deferred and only revisited if the
-folder path fails on mobile browsers.
+folder path fails on mobile browsers. (Done in feature H per PO-H1..H8 +
+ADR 0012: each Thư viện entry links to at most one cloud file via File
+System Access + IndexedDB handles; editing never writes the cloud file by
+itself — only the explicit Save to cloud action does, with permission
+re-check and an overwrite confirmation on external changes (last-save-wins,
+no merge). Browsers without File System Access keep manual download/upload
+with a guidance line. First release is free: no paywall, no payment code;
+the one-time price is decided in a separate session after sync has run.)
 
 ## Feature order (Q6–Q9, proposed sequence in Q13)
 
@@ -55,7 +62,7 @@ folder path fails on mobile browsers.
    the stage (non-passive wheel + gesturestart shield). View-only: no undo,
    no persistence, dock zoom/Fit/Root unchanged.
 7. **Lasso multi-select** (rubber-band selection).
-8. **Sync** per ADR 0006, and set the one-time price at that point.
+8. **Sync** per ADR 0006 (done, feature H); price decided in a separate session after sync runs.
 
 ## Not now
 

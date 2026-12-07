@@ -13,9 +13,12 @@ interface Props {
   onSwitch: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
+  cloudSupported?: boolean;
+  cloudStatus?: Record<string, { fileName: string; dirty: boolean }>;
+  onOpenFromCloud?: () => void;
 }
 
-export function LibraryPanel({ t, ui, lib, className = "", onCreate, onSwitch, onRename, onDelete }: Props) {
+export function LibraryPanel({ t, ui, lib, className = "", onCreate, onSwitch, onRename, onDelete, cloudSupported = false, cloudStatus, onOpenFromCloud }: Props) {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
 
@@ -31,6 +34,7 @@ export function LibraryPanel({ t, ui, lib, className = "", onCreate, onSwitch, o
     <div className={`km-bar ${className}`} style={{ display: "block" }}>
       <div className="km-bar">
         <button onClick={onCreate}>{t.newMap}</button>
+        {cloudSupported ? <button onClick={onOpenFromCloud}>{t.openFromCloud}</button> : null}
         <span className="km-lb">
           {lib.entries.length} {t.library}
         </span>
@@ -60,16 +64,26 @@ export function LibraryPanel({ t, ui, lib, className = "", onCreate, onSwitch, o
               </>
             ) : (
               <>
-                <span
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {entry.name}
+                <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+                  <span
+                    style={{
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {entry.name}
+                  </span>
+                  {cloudStatus?.[entry.id] ? (
+                    <span
+                      className="km-lb"
+                      title={cloudStatus[entry.id].fileName}
+                      style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                    >
+                      {cloudStatus[entry.id].fileName} ·{" "}
+                      {cloudStatus[entry.id].dirty ? t.notSavedToCloud : t.savedToCloud}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="km-lb">{fmtDate(entry.updatedAt)}</span>
                 {entry.id === lib.activeId ? (
