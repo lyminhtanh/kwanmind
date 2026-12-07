@@ -1,0 +1,3 @@
+# Easy-to-read mode is an opt-in exception to icon-only chrome
+
+Chế độ dễ đọc (Easy-to-read mode in EN) is an opt-in, persisted display mode, off by default, toggled from the Hiển thị popover. When it is on, icon buttons gain visible text labels under their glyphs, targets grow to at least 48px, the dock shows zoom −/+ and word labels for undo/redo, everyday text is at least 17px and topic text at least 18px in rem-based sizes adjustable with A−/A+, topics show one language at a time, and a transient “Đã lưu trên máy này” status confirms each save to this device's browser storage. The mode changes presentation only — Bản đồ content, File bản đồ format, shortcuts and the normal ADR 0008 icon-only chrome are unchanged when it is off.

@@ -86,6 +86,8 @@ export function NotePanel({
         <label className="km-lb">
           {t.level}{" "}
           <select
+            aria-label={t.levelSelectLabel}
+            title={t.levelSelectLabel}
             value={selectedLevel}
             disabled={selectedIsRoot}
             onChange={(e) => onLevelChange(Number(e.target.value))}

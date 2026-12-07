@@ -6,6 +6,7 @@ import type { StudioStrings } from "./strings";
 interface Props {
   t: StudioStrings;
   mini?: boolean;
+  easy?: boolean;
   undoDisabled: boolean;
   redoDisabled: boolean;
   maxLevel: number;
@@ -37,6 +38,7 @@ function RootIcon() {
 export function Dock({
   t,
   mini = false,
+  easy = false,
   undoDisabled,
   redoDisabled,
   maxLevel,
@@ -62,30 +64,33 @@ export function Dock({
       <div className="km-dock" role="toolbar" aria-label={t.dockControls}>
         <button aria-label={t.undone} title={`${t.undone} (Ctrl/⌘+Z)`} disabled={undoDisabled} onClick={onUndo}>
           <span aria-hidden="true">{"↶"}</span>
+          <span className="km-docklab">{t.undone}</span>
         </button>
         <button aria-label={t.redone} title={`${t.redone} (Ctrl/⌘+Shift+Z)`} disabled={redoDisabled} onClick={onRedo}>
           <span aria-hidden="true">{"↷"}</span>
+          <span className="km-docklab">{t.redone}</span>
         </button>
         {mini ? null : (
         <div className="km-seg" role="group" aria-label={t.detailLevel}>
-          <button className={maxLevel === 1 ? "on" : ""} onClick={() => onLevel(1)}>
+          <button className={maxLevel === 1 ? "on" : ""} title={t.levelGonTip} onClick={() => onLevel(1)}>
             {t.short}
           </button>
           <button className={maxLevel === 2 ? "on" : ""} onClick={() => onLevel(2)}>
             {t.details}
           </button>
-          <button className={maxLevel === 3 ? "on" : ""} onClick={() => onLevel(3)}>
+          <button className={maxLevel === 3 ? "on" : ""} title={t.levelFullTip} onClick={() => onLevel(3)}>
             {t.full}
           </button>
         </div>
         )}
-        {mini ? (
+        {mini || easy ? (
           <div className="km-seg" role="group" aria-label={t.zoomGroup}>
             <button aria-label={t.zoomOut} onClick={onZoomOut}>
               <span aria-hidden="true">{"−"}</span>
             </button>
             <button aria-label={t.fit} title={t.fit} onClick={onFit}>
               <FitIcon />
+              <span className="km-docklab">{t.fit}</span>
             </button>
             <button aria-label={t.zoomIn} onClick={onZoomIn}>
               <span aria-hidden="true">{"＋"}</span>
@@ -140,6 +145,7 @@ export function Dock({
         )}
         <button aria-label={t.rootTip} title={t.rootTip} onClick={onRoot}>
           <RootIcon />
+          <span className="km-docklab">{t.rootShort}</span>
         </button>
       </div>
     </div>

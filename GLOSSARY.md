@@ -51,6 +51,11 @@ _Avoid_: Cấp độ (use for Mức chi tiết only when speaking of the view)
 **Mức chi tiết**:
 How much of a Bản đồ the view shows: Gọn, Chi tiết or Đầy đủ. It hides topics by Mức, and at Gọn it also hides each topic's second-language line except on the selected Chủ đề; it changes nothing in the map.
 
+**Chế độ dễ đọc**:
+An opt-in display mode, off by default, with larger touch targets and text,
+text labels under icon buttons, and one language at a time on topics. It
+changes presentation only.
+
 **Chế độ tập trung**:
 A view-only mode that hides the Top Bar and toolbars, leaving the canvas with a small floating toolbar (undo, redo, zoom, fit, root). It changes nothing in the Bản đồ.
 _Avoid_: Zen mode (in Vietnamese UI text)
