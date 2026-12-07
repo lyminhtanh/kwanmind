@@ -12,6 +12,10 @@ _Avoid_: Sơ đồ (for the whole thing), file
 Every Bản đồ the person has made, listed in one place to reopen, rename or delete. The Bản mẫu lives there as an ordinary Bản đồ.
 _Avoid_: Danh sách bản đồ (when the place itself is meant)
 
+**Ngăn chi tiết**:
+The side panel holding the selected topic's Mức and Định nghĩa, with the Dàn ý jump list. On wide screens it docks beside the canvas and can collapse; on narrow screens it becomes a drawer.
+_Avoid_: Cột phải, thanh bên
+
 **Chủ đề gốc**:
 The one topic at the root of a Bản đồ. The mascot appears only here.
 _Avoid_: Node gốc, nút gốc (outside the brand rules)

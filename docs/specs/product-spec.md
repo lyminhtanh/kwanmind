@@ -62,3 +62,21 @@ folder path fails on mobile browsers.
   undo/redo) behind its own small interface, unit-tested at that seam.
 - One theme module owns the storage key, the pre-paint init script, and
   theme applying; layout and studio both call it.
+
+## Layout v2 (grill 2026-12-07, mockup `docs/mockup/layout-refactor.html`)
+
+Canvas-first hierarchy; behavior and labels otherwise frozen.
+
+- Top: one slim header row (brand, Bản đồ/Dàn ý, Thư viện, JSON, theme,
+  VI/EN), then one thin tools row (layout mode, canvas style, tagline,
+  Ngăn chi tiết toggle). The big hero title goes away.
+- Thư viện opens as a small popover under its button — canvas does not
+  move down.
+- Node actions stay above the canvas, grouped with separators, really
+  disabled when not applicable, horizontally scrollable when narrow,
+  minimum ~40px hit height.
+- Ngăn chi tiết defaults to closed on every width, so the map opens
+  full-width like a chartboard — brainstorm first, chrome on demand.
+  The toggle opens it at 300px on wide screens or as a right drawer
+  below 900px (preference remembered).
+- Bottom dock stays floating and centered, compact at narrow widths.
