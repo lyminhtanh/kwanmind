@@ -369,6 +369,99 @@ export function cloneState(state: MapState): MapState {
   return JSON.parse(JSON.stringify(state)) as MapState;
 }
 
+// --- Library: many maps in one place (Thư viện) ---
+
+export interface LibraryEntry {
+  id: string;
+  name: string;
+  updatedAt: number;
+  state: MapState;
+}
+
+export interface LibraryState {
+  entries: LibraryEntry[];
+  activeId: string;
+}
+
+/** A blank map: one root topic, ready to grow. */
+export function blankState(lang: string): MapState {
+  return {
+    nodes: [
+      {
+        id: 1,
+        text: { [lang]: "Ý mới" },
+        def: {},
+        done: null,
+        parent: 0,
+        level: 1,
+        x: 24,
+        y: 24,
+        collapsed: false,
+      },
+    ],
+    links: [],
+    langs: [lang],
+    title: {},
+    source: "",
+    nextId: 2,
+  };
+}
+
+/** Display name of a map: its title, else its root text, else the fallback. */
+export function mapTitle(state: MapState, fallback = "Chưa đặt tên"): string {
+  for (const lang of state.langs) {
+    const title = state.title[lang]?.trim();
+    if (title) return title;
+  }
+  const root = getTopic(state, 1);
+  return (root ? Object.values(root.text)[0]?.trim() : "") || fallback;
+}
+
+export function libraryFromMap(id: string, updatedAt: number, state: MapState): LibraryState {
+  return { entries: [{ id, name: mapTitle(state), updatedAt, state }], activeId: id };
+}
+
+export function sampleLibrary(id: string, updatedAt: number): LibraryState {
+  return libraryFromMap(id, updatedAt, sampleState());
+}
+
+export function activeEntry(lib: LibraryState): LibraryEntry {
+  return lib.entries.find((e) => e.id === lib.activeId) ?? lib.entries[0];
+}
+
+/** Replace the active entry's saved map (used when persisting edits). */
+export function withActiveState(lib: LibraryState, state: MapState, updatedAt: number): LibraryState {
+  return {
+    ...lib,
+    entries: lib.entries.map((e) => (e.id === lib.activeId ? { ...e, state, updatedAt } : e)),
+  };
+}
+
+export function addLibraryEntry(lib: LibraryState, entry: LibraryEntry): LibraryState {
+  return { entries: [...lib.entries, entry], activeId: entry.id };
+}
+
+export function renameLibraryEntry(lib: LibraryState, id: string, name: string): LibraryState {
+  const trimmed = name.trim();
+  if (!trimmed || !lib.entries.some((e) => e.id === id)) return lib;
+  return {
+    ...lib,
+    entries: lib.entries.map((e) => (e.id === id ? { ...e, name: trimmed } : e)),
+  };
+}
+
+export function removeLibraryEntry(lib: LibraryState, id: string): LibraryState {
+  if (lib.entries.length <= 1) return lib;
+  const entries = lib.entries.filter((e) => e.id !== id);
+  if (entries.length === lib.entries.length) return lib;
+  return { entries, activeId: lib.activeId === id ? entries[0].id : lib.activeId };
+}
+
+export function setActiveLibraryEntry(lib: LibraryState, id: string): LibraryState {
+  if (!lib.entries.some((e) => e.id === id) || lib.activeId === id) return lib;
+  return { ...lib, activeId: id };
+}
+
 export const SAMPLE_FILE: MindmapFile = {
   title: { en: "Next Token Prediction", vi: "Dự đoán token kế tiếp" },
   source: "demo",

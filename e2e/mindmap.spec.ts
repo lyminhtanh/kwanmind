@@ -22,3 +22,17 @@ test("switches to the outline view", async ({ page }) => {
   await expect(page.locator(".km-ol")).toContainText("Next Token Prediction");
   await expect(page.locator(".km-ol")).toContainText("Tokenizer");
 });
+
+test("library: create a map, then switch back to the sample", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Ý mới");
+  await expect(page.locator(".km-outline-item").filter({ hasText: "Bản đồ mới" })).toBeVisible();
+  await page
+    .locator(".km-outline-item")
+    .filter({ hasText: "Next Token Prediction" })
+    .getByRole("button", { name: "Mở" })
+    .click();
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+});
