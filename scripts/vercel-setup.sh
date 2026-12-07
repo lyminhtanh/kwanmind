@@ -214,11 +214,23 @@ step "Click Create Token. Name: kwanmind-ci. Scope: your account. Expiry: your c
 step "Copy the token."
 ask_secret VERCEL_TOKEN "Paste the token:"
 [[ -n "${VERCEL_TOKEN:-}" ]] || { warn "no token given"; exit 1; }
+say "Checking the token with Vercel..."
+if ! npx --yes vercel@latest whoami --token "$VERCEL_TOKEN"; then
+  warn "Vercel did not accept this token (User not found usually means a wrong, truncated, or revoked token)."
+  step "Create a fresh token at https://vercel.com/account/tokens — scope: your account, not a team."
+  step "Copy the whole token in one paste, then rerun this wizard."
+  exit 1
+fi
+say "Token accepted."
 
 stage "Vercel: create and link the project"
 say "This creates project kwanmind in your Vercel account and reads its IDs."
 confirm "Create or link the Vercel project now?" || { warn "stopped by you"; exit 1; }
-VERCEL_TOKEN="$VERCEL_TOKEN" npx --yes vercel@latest link --yes --project kwanmind --token "$VERCEL_TOKEN"
+if ! VERCEL_TOKEN="$VERCEL_TOKEN" npx --yes vercel@latest link --yes --project kwanmind --token "$VERCEL_TOKEN"; then
+  warn "link failed (the token may be scoped to a team, or the project exists under a different name)."
+  step "Fallback: open https://vercel.com/new , import lyminhtanh/kwanmind, name the project kwanmind, then rerun this wizard."
+  exit 1
+fi
 PROJECT_JSON="$APP_DIR/.vercel/project.json"
 [[ -f "$PROJECT_JSON" ]] || { warn "link did not write $PROJECT_JSON"; exit 1; }
 VERCEL_ORG_ID=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["orgId"])' "$PROJECT_JSON")
