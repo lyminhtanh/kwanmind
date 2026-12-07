@@ -2,6 +2,7 @@ import type { StudioStrings } from "./strings";
 
 interface Props {
   t: StudioStrings;
+  mini?: boolean;
   undoDisabled: boolean;
   redoDisabled: boolean;
   maxLevel: number;
@@ -16,6 +17,7 @@ interface Props {
 
 export function Dock({
   t,
+  mini = false,
   undoDisabled,
   redoDisabled,
   maxLevel,
@@ -36,6 +38,7 @@ export function Dock({
         <button aria-label={t.redone} disabled={redoDisabled} onClick={onRedo}>
           ↷
         </button>
+        {mini ? null : (
         <div className="km-seg" role="group" aria-label="Detail level">
           <button className={maxLevel === 1 ? "on" : ""} onClick={() => onLevel(1)}>
             {t.short}
@@ -47,6 +50,7 @@ export function Dock({
             {t.full}
           </button>
         </div>
+        )}
         <div className="km-seg" role="group" aria-label="Zoom">
           <button aria-label="Zoom out" onClick={onZoomOut}>
             −

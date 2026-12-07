@@ -24,6 +24,8 @@ export const STR = {
     deleteMapConfirm: "Xóa bản đồ này? Hành động này không hoàn lại.",
     railToggle: "Ngăn chi tiết", closeRail: "Đóng ngăn chi tiết",
     exportPng: "Xuất PNG",
+    display: "Hiển thị", focusMode: "Chế độ tập trung", exitFocus: "Thoát chế độ tập trung",
+    themeGroup: "Gam màu", canvasStyle: "Phong cách canvas", layoutGroup: "Bố cục", languageGroup: "Ngôn ngữ",
   },
   en: {
     h1: "Mind maps, soft and simple",
@@ -48,6 +50,8 @@ export const STR = {
     deleteMapConfirm: "Delete this map? This cannot be undone.",
     railToggle: "Side panel", closeRail: "Close side panel",
     exportPng: "Export PNG",
+    display: "Display", focusMode: "Focus mode", exitFocus: "Exit focus mode",
+    themeGroup: "Theme", canvasStyle: "Canvas style", layoutGroup: "Layout", languageGroup: "Language",
   },
 } as const;
 

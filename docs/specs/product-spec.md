@@ -80,3 +80,54 @@ Canvas-first hierarchy; behavior and labels otherwise frozen.
   The toggle opens it at 300px on wide screens or as a right drawer
   below 900px (preference remembered).
 - Bottom dock stays floating and centered, compact at narrow widths.
+
+## Layout v3 (grill 2026-12-07, đợt 1)
+
+One-row Top Bar + Hiển thị popover + Chế độ tập trung; labels and shortcuts
+otherwise frozen from Layout v2. Decisions Q1–Q4, Q11 of the grill.
+
+- Top: one row always (no second-row wrap on narrow screens — labels shorten,
+  the map name ellipsises). Left: brand, current Bản đồ name (the Thư viện
+  entry name; renaming stays in Thư viện only, no inline edit this round),
+  Bản đồ/Dàn ý switch. Right, in order: Thư viện, Ngăn chi tiết toggle,
+  File bản đồ (`{ } JSON`), PNG export (immediately after JSON, kept on the
+  Top Bar), Chế độ tập trung entry, and the Hiển thị popover trigger. The old
+  second tools row and tagline are gone; Ngăn chi tiết toggle sits on the Top
+  Bar now.
+- Hiển thị popover (closes on Esc or outside click; trigger carries
+  aria-pressed/aria-expanded): gam Sáng/Tối/Tương phản/Tự động, canvas styles
+  Mono/Sky/Warm/Night, VI/EN, and the layout group (button labels stay
+  "Auto layout"/"Free-form" per glossary).
+- Chế độ tập trung: hides the Top Bar, action bar, hints and shortcuts table;
+  the canvas remains with a small floating toolbar in the bottom corner
+  (undo/redo/zoom/fit/root — no Mức chi tiết). Exit via Esc or the floating
+  "Thoát chế độ tập trung" button; never auto-hides. Esc closes an open
+  popover first. Entering it closes the Thư viện/Hiển thị popovers and the
+  File bản đồ panel. State is session-only (not persisted across reloads).
+
+## Backlog đợt 2–3 (grill decisions, not yet built)
+
+- Đợt 2 — Q5: contextual Action Bar (at Chủ đề gốc only "+ Chủ đề con";
+  otherwise the full set plus opening Ngăn chi tiết; no dead disabled
+  buttons; Tab/Enter/double-click-empty keep working; no deselected state).
+  Q9: Mức chi tiết Gọn hides the second-language line (except on the selected
+  Chủ đề), Chi tiết and up show it; ellipsis always gets a full-text tooltip
+  on hover/focus; no hover-wrap. (Glossary definition of Mức chi tiết changes
+  with this.) Q8: desktop Ngăn chi tiết resizes by dragging its edge
+  (remembered width) with an in-panel close button. Q7: under 900px Ngăn
+  chi tiết becomes the 2-stop bottom sheet ("Ngăn chi tiết -- thu gọn" /
+  "Ngăn chi tiết -- mở rộng", opens at the expanded stop without covering
+  100% of the screen); needs a glossary change plus a new ADR — drawer rule
+  in Layout v2/glossary is superseded when this lands. Q10: Dàn ý search
+  ("Tìm Chủ đề...") over current-language text, accent/case-insensitive
+  (đ→d), within the current Mức chi tiết including collapsed Nhánh,
+  intersected with Việc chưa xong when that filter is on; flat results each
+  with their path; clicking a result goes to Bản đồ with ancestor Nhánh
+  expanded. Q12 is the Q5 root rule above. Q6 stays deferred: no floating
+  toolbar beside a Chủ đề until Q5 proves insufficient.
+- Đợt 3 — Q15: command palette (⌘K/Ctrl+K) around the open Bản đồ only:
+  commands for the selected Chủ đề per the current Action Bar (root rule per
+  Q12) plus Bản đồ/Dàn ý, Thư viện, Chế độ tập trung, Mức chi tiết,
+  zoom/fit, PNG/File bản đồ export — only commands that already exist on the
+  interface, Vietnamese labels per glossary. No cross-map topic search, no
+  create-map command.

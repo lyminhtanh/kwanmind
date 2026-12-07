@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 
 test("loads the sample map and adds a child topic", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".km-tagline")).toContainText("Vẽ ý nghĩ, nhẹ như mây");
+  await expect(page.locator(".km-mapname")).toContainText("Next Token Prediction");
   // The bundled sample lesson map renders with its root topic.
   await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
   await expect(page.locator('[data-node-id="1"]')).toContainText("Dự đoán token kế tiếp");
@@ -33,6 +33,7 @@ test("side panel is off by default and toggles open", async ({ page }) => {
 
 test("theme switch sets data-theme through the theme module", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Tối" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("button", { name: "Sáng" }).click();
@@ -84,4 +85,28 @@ test("library: create a map, then switch back to the sample", async ({ page }) =
     .getByRole("button", { name: "Mở" })
     .click();
   await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+});
+
+test("display popover groups theme, canvas style, layout and language", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Hiển thị" }).click();
+  await expect(page.getByRole("group", { name: "Stage style" })).toBeVisible();
+  await page.getByRole("button", { name: "Sky" }).click();
+  await expect(page.locator(".km-stage")).toHaveAttribute("data-s", "sky");
+  await page.getByRole("button", { name: "Free-form" }).click();
+  await expect(page.getByRole("button", { name: "Free-form" })).toHaveClass(/on/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("group", { name: "Stage style" })).toBeHidden();
+});
+
+test("focus mode hides chrome and exits on Escape", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Chế độ tập trung" }).click();
+  await expect(page.locator(".km-top")).toBeHidden();
+  await expect(page.getByRole("button", { name: "＋ Chủ đề con" })).toBeHidden();
+  await expect(page.locator('[data-node-id="1"]')).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thoát chế độ tập trung" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-top")).toBeVisible();
+  await expect(page.getByRole("button", { name: "＋ Chủ đề con" })).toBeVisible();
 });
