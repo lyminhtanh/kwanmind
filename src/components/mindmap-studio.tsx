@@ -340,13 +340,17 @@ export function MindmapStudio() {
   const [mode, setMode] = useState<"auto" | "free">("auto");
   const [stageStyle, setStageStyle] = useState<StageStyle>("mono");
   const [view, setView] = useState<"map" | "outline">("map");
-  const [maxLevel, setMaxLevel] = useState(3);
+  const [maxLevel, setMaxLevel] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(max-width: 480px)").matches ? 2 : 3,
+  );
   const [zoomLevel, setZoomLevel] = useState(1);
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
   const [outlineQuery, setOutlineQuery] = useState("");
   const [committedQuery, setCommittedQuery] = useState("");
   const composingRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const moreBtnRef = useRef<HTMLButtonElement | null>(null);
+  const tbBtnRef = useRef<HTMLButtonElement | null>(null);
   const [ioOpen, setIoOpen] = useState(false);
   const [libOpen, setLibOpen] = useState(false);
   const [displayOpen, setDisplayOpen] = useState(false);
@@ -414,6 +418,16 @@ export function MindmapStudio() {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+  const [narrow480, setNarrow480] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 480px)").matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 480px)");
+    const onChange = () => setNarrow480(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  const firstNarrowRef = useRef(narrow480);
   const [stopState, setStopState] = useState<{ narrow: boolean; stop: "expanded" | "collapsed" }>({
     narrow: false,
     stop: "expanded",
@@ -520,6 +534,20 @@ export function MindmapStudio() {
     if (linkFrom !== null) endCrosslinkEpisode(false);
     setSession(toggleLinkFrom);
   };
+  const expandAll = () => {
+    let next = map;
+    for (const n of map.nodes) if (n.collapsed) next = setCollapsed(next, n.id, false);
+    if (next !== map) commit(next);
+  };
+  const collapseAll = () => {
+    let next = map;
+    for (const n of map.nodes) if (childrenOf(map, n.id).length) next = setCollapsed(next, n.id, true);
+    if (next !== map) commit(next);
+    pick(1);
+  };
+  const expandAllDisabled = !map.nodes.some((n) => n.collapsed && n.level <= maxLevel);
+  const collapseAllDisabled =
+    getTopic(map, 1)?.collapsed === true || childrenOf(map, 1).length === 0;
   const trackLevelChange = (v: number) => {
     if (v !== maxLevel) {
       if (activeHint?.id === "level") learnHint("level");
@@ -744,10 +772,12 @@ export function MindmapStudio() {
       }
       if (e.key === "Escape" && moreOpen) {
         setMoreOpen(false);
+        moreBtnRef.current?.focus();
         return;
       }
       if (e.key === "Escape" && tbMenuOpen) {
         setTbMenuSel(null);
+        tbBtnRef.current?.focus();
         return;
       }
       if (e.key === "Escape" && iconPopOpen) {
@@ -809,6 +839,14 @@ export function MindmapStudio() {
     stageRef.current = el;
     if (el && !fitDoneRef.current) {
       fitDoneRef.current = true;
+      if (firstNarrowRef.current) {
+        const root = getTopic(displayMap, 1);
+        if (root) {
+          el.scrollLeft = Math.max(0, root.x - 20);
+          el.scrollTop = Math.max(0, root.y + NODE_H / 2 - el.clientHeight / 2);
+        }
+        return;
+      }
       const fit = el.clientWidth / canvasW;
       if (fit < 1) setZoomLevel(Math.max(0.3, Math.min(1.5, fit)));
     }
@@ -1584,12 +1622,20 @@ export function MindmapStudio() {
   const paletteCommands: PaletteCommand[] = (() => {
     const V = STR.vi;
     const E = STR.en;
-    const cmd = (id: string, vi: string, en: string, run: () => void, shortcut?: string): PaletteCommand => ({
+    const cmd = (
+      id: string,
+      vi: string,
+      en: string,
+      run: () => void,
+      shortcut?: string,
+      disabled?: boolean,
+    ): PaletteCommand => ({
       id,
       label: ui === "vi" ? vi : en,
       labelVi: vi,
       labelEn: en,
       shortcut,
+      disabled,
       run,
     });
     const zoomOut = () => setZoomLevel((z) => Math.max(0.3, +(z - 0.15).toFixed(2)));
@@ -1600,6 +1646,8 @@ export function MindmapStudio() {
         cmd("zoomIn", V.zoomIn, E.zoomIn, zoomIn),
         cmd("fit", V.fit, E.fit, fitZoom),
         cmd("root", V.rootTip, E.rootTip, centreRoot),
+        cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", !session.undoStack.length),
+        cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", !session.redoStack.length),
         cmd("exitFocus", V.exitFocus, E.exitFocus, () => setFocusMode(false)),
       ];
     }
@@ -1650,6 +1698,10 @@ export function MindmapStudio() {
       );
     }
     out.push(
+      cmd("expandAll", V.expandAll, E.expandAll, expandAll, undefined, expandAllDisabled),
+      cmd("collapseAll", V.collapseAll, E.collapseAll, collapseAll, undefined, collapseAllDisabled),
+      cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", !session.undoStack.length),
+      cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", !session.redoStack.length),
       cmd("focus", V.focusMode, E.focusMode, enterFocus),
       cmd("png", V.exportPng, E.exportPng, () => void exportPng()),
       cmd("filemap", V.fileMap, E.fileMap, () => setIoOpen((v) => !v)),
@@ -1732,15 +1784,15 @@ export function MindmapStudio() {
         </div>
         <span className="km-mapname" title={active.name}>{active.name}</span>
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
-          <button className={view === "map" ? "on" : ""} onClick={() => { clearOutlineSearch(); setView("map"); }}>
+          <button className={view === "map" ? "on" : ""} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
             {t.map}
           </button>
-          <button className={view === "outline" ? "on" : ""} onClick={() => setView("outline")}>
+          <button className={view === "outline" ? "on" : ""} aria-pressed={view === "outline"} onClick={() => setView("outline")}>
             {t.outline}
           </button>
         </div>
         <div className="km-topright">
-        <span className="km-popwrap">
+        <span className="km-popwrap km-libwrap">
           <button className={libOpen ? "on" : ""} aria-label={t.library} title={t.library} aria-pressed={libOpen} aria-expanded={libOpen} onClick={() => { setLibOpen((v) => !v); setDisplayOpen(false); setMoreOpen(false); }}>
             <span aria-hidden="true">{"▤"}</span>
             <span className="km-easy-label">{t.library}</span>
@@ -1778,12 +1830,12 @@ export function MindmapStudio() {
           <span aria-hidden="true">{"▣"}</span>
           <span className="km-easy-label">{t.railToggle}</span>
         </button>
-        <button className="km-iconbtn" aria-label={t.focusMode} title={t.focusMode} aria-pressed={focusMode} onClick={enterFocus}>
+        <button className="km-iconbtn km-focusbtn" aria-label={t.focusMode} title={t.focusMode} aria-pressed={focusMode} onClick={enterFocus}>
           <span aria-hidden="true">{"◎"}</span>
           <span className="km-easy-label">{t.focusShort}</span>
         </button>
         <span className="km-popwrap">
-          <button className="km-iconbtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { setMoreOpen((v) => !v); setLibOpen(false); setDisplayOpen(false); }}>
+          <button ref={moreBtnRef} className="km-iconbtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { setMoreOpen((v) => !v); setLibOpen(false); setDisplayOpen(false); }}>
             <span aria-hidden="true">{"⋯"}</span>
             <span className="km-easy-label">{t.moreActions}</span>
           </button>
@@ -1813,6 +1865,49 @@ export function MindmapStudio() {
                     <span>{t.findCommand}</span>
                     <span className="km-palettekey">{"⌘K"}</span>
                   </button>
+                  {narrow480 ? (
+                    <button
+                      role="menuitem"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        setLibOpen(true);
+                        setDisplayOpen(false);
+                      }}
+                    >
+                      {t.library}
+                    </button>
+                  ) : null}
+                  <button
+                    role="menuitem"
+                    disabled={expandAllDisabled}
+                    onClick={() => {
+                      setMoreOpen(false);
+                      expandAll();
+                    }}
+                  >
+                    {t.expandAll}
+                  </button>
+                  <button
+                    role="menuitem"
+                    disabled={collapseAllDisabled}
+                    onClick={() => {
+                      setMoreOpen(false);
+                      collapseAll();
+                    }}
+                  >
+                    {t.collapseAll}
+                  </button>
+                  {narrow480 ? (
+                    <button
+                      role="menuitem"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        enterFocus();
+                      }}
+                    >
+                      {t.focusMode}
+                    </button>
+                  ) : null}
                   <button role="menuitem" onClick={() => { setIoOpen((v) => !v); setMoreOpen(false); }}>
                     {t.fileMap}
                   </button>
@@ -2186,6 +2281,8 @@ export function MindmapStudio() {
                       </button>
                       {selTopic.id !== 1 ? (
                         <>
+                          {!narrow480 ? (
+                          <>
                           <button aria-label={t.sibling} title={t.sibling} onClick={() => addSiblingAndEdit(sel)}>
                             <span aria-hidden="true">{"⊕"}</span>
                           </button>
@@ -2208,8 +2305,11 @@ export function MindmapStudio() {
                               <span aria-hidden="true">{selTopic.collapsed ? "+" : "−"}</span>
                             </button>
                           ) : null}
+                          </>
+                          ) : null}
                           <span className="km-popwrap">
                             <button
+                              ref={tbBtnRef}
                               aria-label={t.moreActions}
                               title={t.moreActions}
                               aria-expanded={tbMenuOpen}
@@ -2231,8 +2331,47 @@ export function MindmapStudio() {
                                 />
                                 <div className="km-pop km-tbpop">
                                   <div className="km-menucol" role="menu">
+                                    {narrow480 ? (
+                                      <>
+                                        <button
+                                          role="menuitem"
+                                          onClick={() => {
+                                            addSiblingAndEdit(sel);
+                                            setTbMenuSel(null);
+                                          }}
+                                        >
+                                          {t.sibling}
+                                        </button>
+                                        {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
+                                        <button
+                                          role="menuitem"
+                                          aria-pressed={selTopic.done !== null}
+                                          className={selTopic.done !== null ? "on" : ""}
+                                          onClick={() => {
+                                            commit(setDone(map, sel, selTopic.done === null ? false : null));
+                                            setTbMenuSel(null);
+                                          }}
+                                        >
+                                          {t.checkbox}
+                                        </button>
+                                        {selChildren.length > 0 ? (
+                                          <button
+                                            role="menuitem"
+                                            onClick={() => {
+                                              commit(setCollapsed(map, sel, !selTopic.collapsed));
+                                              setTbMenuSel(null);
+                                            }}
+                                          >
+                                            {t.collapse}
+                                          </button>
+                                        ) : null}
+                                        <span className="km-sep km-seph" aria-hidden="true" />
+                                      </>
+                                    ) : null}
+                                    {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
                                     <button
                                       role="menuitem"
+                                      aria-pressed={multi.length > 1}
                                       className={multi.length > 1 ? "on" : ""}
                                       onClick={() => {
                                         pick(sel);
@@ -2250,8 +2389,10 @@ export function MindmapStudio() {
                                     >
                                       {t.mark}
                                     </button>
+                                    {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
                                     <button
                                       role="menuitem"
+                                      aria-pressed={linkFrom !== null}
                                       className={linkFrom !== null ? "on" : ""}
                                       onClick={() => {
                                         toggleCrosslink();
@@ -2539,6 +2680,7 @@ export function MindmapStudio() {
         t={t}
         mini={focusMode}
         easy={easyRead}
+        narrow480={narrow480}
         undoDisabled={!session.undoStack.length}
         redoDisabled={!session.redoStack.length}
         maxLevel={maxLevel}

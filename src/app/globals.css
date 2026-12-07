@@ -215,7 +215,6 @@ html.easy-read .km-ol ul { padding-left: 36px; }
 .km-savedchip { position: fixed; left: 14px; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 30; background: var(--tx); color: var(--bg); border-radius: 999px; padding: 10px 16px; box-shadow: var(--sh); font-size: 13.5px; }
 .km-main.focus-mode .km-savedchip { left: auto; right: 14px; }
 @media (max-width: 640px) {
-  html.easy-read .km-mapname { display: none; }
   html.easy-read .km-brand { display: none; }
   html.easy-read .km-easy-label { font-size: 9.5px; }
 }
@@ -233,6 +232,15 @@ html.easy-read .km-ol ul { padding-left: 36px; }
 .km-cloudname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mu); font-size: 13px; }
 .km-confirm { max-width: 480px; }
 .km-confirmrow { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+@media (max-width: 480px) {
+  .km-libwrap > button, .km-focusbtn { display: none; }
+  .km-top { gap: 4px; }
+  .km-topright { gap: 0; }
+  .km-top .km-seg button { padding: 3px 4px; font-size: 10.5px; }
+  .km-mapname { max-width: 28px; }
+  html.easy-read .km-dock { flex-wrap: wrap; justify-content: center; }
+  html.easy-read .km-easy-label { font-size: 9.5px; max-width: 50px; text-align: center; }
+}
 .km-keys { margin-top: 40px; }
 .km-keys h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin: 28px 0 12px; }
 .km-keys table { border-collapse: collapse; width: 100%; font-size: 14px; }

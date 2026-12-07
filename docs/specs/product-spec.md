@@ -228,3 +228,23 @@ after each save to this device's browser storage. Also landed from PO-U3:
 detail-level segment tooltips (Ý chính/Tất cả), a first-change smart hint
 explaining Mức chi tiết, and an explanatory aria-label on the panel Mức
 select. Turning Easy off restores ADR 0008 chrome exactly.
+
+## PO-M — Narrow portrait consolidation (done, ADR 0013)
+
+At ≤480px (normal mode): Thư viện and Chế độ tập trung move from the Top Bar
+into the header ⋯ menu (word items), redo and zoom steps move into the dock
+⋯ (Bottom More: Phóng to, Thu nhỏ, Làm lại; aria "Thu phóng và Làm lại"), and
+the floating toolbar collapses to "+ Chủ đề con" + its ⋯ (Cùng cấp/Checkbox/
+Thu gọn-Mở join that menu). Above 480px, in Chế độ dễ đọc, and in Chế độ tập
+trung (mini-dock) the ADR 0008/0011 layout is unchanged; the Easy ≤480 dock
+may wrap to two rows. Header ⋯ order: Xuất PNG, Xuất PDF, Tìm lệnh (⌘K),
+Thư viện (≤480 only), Mở rộng tất cả, Thu gọn tất cả, Chế độ tập trung
+(≤480 only), File bản đồ, Hiển thị, Trợ giúp. Expand-all/Collapse-all are
+single undo steps in the header ⋯ and palette at every width (collapse also
+selects the Chủ đề gốc; disabled states follow the current detail level /
+root collapsed state). Palette also gains Hoàn tác/Làm lại (with shortcut
+chips) in every view including focus mode. First load at ≤480px opens at
+Mức chi tiết Chi tiết, zoom 1.0 scrolled to the Chủ đề gốc (desktop keeps
+Đầy đủ + fit); never re-applied on rotate/map switch. Esc-closing a ⋯ menu
+returns focus to its button; view/detail-level segments and floatbar toggle
+menuitems carry aria-pressed.
