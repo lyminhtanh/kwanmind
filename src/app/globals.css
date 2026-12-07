@@ -219,6 +219,16 @@ html.easy-read .km-ol ul { padding-left: 36px; }
   html.easy-read .km-brand { display: none; }
   html.easy-read .km-easy-label { font-size: 9.5px; }
 }
+.km-palettewrap { max-width: 560px; }
+.km-palette { display: flex; flex-direction: column; gap: 10px; }
+.km-palette input { width: 100%; }
+.km-palettelist { display: flex; flex-direction: column; gap: 2px; max-height: 52dvh; overflow: auto; }
+.km-paletteitem { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.km-paletteitem.on { background: var(--tx); color: var(--bg); }
+.km-palettekey { color: var(--mu); font-size: 12px; flex: none; }
+.km-paletteitem.on .km-palettekey { color: inherit; opacity: 0.75; }
+.km-paletteempty { color: var(--mu); padding: 10px 4px; }
+.km-menuitemrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; }
 .km-keys { margin-top: 40px; }
 .km-keys h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin: 28px 0 12px; }
 .km-keys table { border-collapse: collapse; width: 100%; font-size: 14px; }

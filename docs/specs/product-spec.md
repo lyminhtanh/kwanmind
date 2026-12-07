@@ -163,12 +163,15 @@ otherwise frozen from Layout v2. Decisions Q1–Q4, Q11 of the grill.
   shows per trigger then remembered in localStorage; Help → "Hiện lại gợi ý"
   clears only the hint flags). The fixed action pill row stays in 2.1 and is
   replaced by the floating toolbar in 2.2.
-- Đợt 3 — Q15: command palette (⌘K/Ctrl+K) around the open Bản đồ only:
-  commands for the selected Chủ đề per the current Action Bar (root rule per
-  Q12) plus Bản đồ/Dàn ý, Thư viện, Chế độ tập trung, Mức chi tiết,
-  zoom/fit, PNG/File bản đồ export — only commands that already exist on the
-  interface, Vietnamese labels per glossary. No cross-map topic search, no
-  create-map command.
+- Đợt 3 — Q15 (done, PO-I1..I5): command palette (⌘K/Ctrl+K, also ⋯ → Tìm
+  lệnh) around the open Bản đồ only: selected-topic commands per the
+  floating-toolbar rules (root: child only) plus Bản đồ/Dàn ý, Thư viện,
+  Mức chi tiết ×3, zoom/fit/root, Chế độ tập trung, Xuất PNG, File bản đồ —
+  only commands that already exist, labels from strings.ts matched in both
+  languages (folded đ→d, case-insensitive substring, fixed order, no recents
+  or persistence). In Dàn ý the topic and zoom groups drop out; in Chế độ tập
+  trung only the five mini-dock commands remain. Esc closes one layer at a
+  time (palette first). No cross-map topic search, no create-map command.
 
 ## UX-1 (done, PO-U1)
 

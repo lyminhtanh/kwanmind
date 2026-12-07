@@ -16,6 +16,8 @@ const ROWS: {
   { op: ["Chọn cả Nhánh", "Select whole branch"], keys: ["Shift+nhấp", "Shift+click"], touch: ["–", "–"] },
   { op: ["Chọn nhiều", "Select several"], keys: ["Ctrl/⌘+nhấp", "Ctrl/⌘+click"], touch: ["–", "–"] },
   { op: ["Đổi cha", "Change parent"], keys: ["Kéo Chủ đề thả lên Chủ đề cha mới", "Drag a topic onto its new parent"], touch: ["Kéo Chủ đề thả lên Chủ đề cha mới", "Drag a topic onto its new parent"] },
+  { op: ["Mở bảng lệnh", "Open command palette"], keys: ["⌘K / Ctrl+K", "⌘K / Ctrl+K"], touch: ["⋯ → Tìm lệnh", "⋯ → Find command"] },
+  { op: ["Điều hướng bảng lệnh", "Command palette navigation"], keys: ["↑ ↓ chọn · Enter chạy · Esc đóng", "↑ ↓ select · Enter run · Esc close"], touch: ["Chạm lệnh trực tiếp", "Tap a command directly"] },
   { op: ["Mở Trợ giúp", "Open Help"], keys: ["?", "?"], touch: ["⋯ → Trợ giúp", "⋯ → Help"] },
 ];
 
