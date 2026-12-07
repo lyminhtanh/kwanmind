@@ -11,11 +11,13 @@ import {
   NODE_W,
   addSibling,
   addTopic,
+  childrenOf,
   cloneState,
   descendantsOf,
   getTopic,
   moveTopic,
   removeTopics,
+  reorderTopic,
   setCollapsed,
   setDefinition,
   setPosition,
@@ -240,12 +242,14 @@ export interface DropInput {
   dx: number;
   dy: number;
   free: boolean;
+  /** Auto layout only: sibling to insert before, or null for the end. */
+  reorderBeforeId?: number | null;
 }
 
 /**
  * Decide a finished drag: dropped on a topic → re-parent the dragged
- * branches there; free-form on empty space → move by the offset; anything
- * else (auto layout on empty space) snaps back unchanged.
+ * branches there; free-form on empty space → move by the offset; auto
+ * layout on empty space → reorder a single dragged topic among siblings.
  */
 export function applyDrop(s: SessionState, drop: DropInput): SessionState {
   const dragged = new Set(drop.ids);
@@ -258,7 +262,16 @@ export function applyDrop(s: SessionState, drop: DropInput): SessionState {
     next = setCollapsed(next, drop.targetId, false);
     return next === s.map ? s : commitMap(s, next);
   }
-  if (!drop.free) return s;
+  if (!drop.free) {
+    if (drop.ids.length !== 1) return s;
+    const id = drop.ids[0];
+    const next = reorderTopic(s.map, id, drop.reorderBeforeId ?? null);
+    if (next === s.map) return s;
+    const parent = getTopic(s.map, id)?.parent ?? 0;
+    const before = childrenOf(s.map, parent).map((c) => c.id).join(",");
+    const after = childrenOf(next, parent).map((c) => c.id).join(",");
+    return before === after ? s : commitMap(s, next);
+  }
   let next = s.map;
   for (const id of drop.ids) {
     const orig = getTopic(s.map, id);

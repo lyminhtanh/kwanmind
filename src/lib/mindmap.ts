@@ -177,6 +177,24 @@ export function moveTopic(state: MapState, id: number, newParentId: number): Map
   return next;
 }
 
+/**
+ * Move a topic within its sibling order: before `beforeId`, or to the end
+ * of its sibling group when `beforeId` is null. Same-parent only.
+ */
+export function reorderTopic(
+  state: MapState,
+  id: number,
+  beforeId: number | null,
+): MapState {
+  const topic = getTopic(state, id);
+  if (!topic || id === 1 || beforeId === id) return state;
+  if (beforeId !== null && getTopic(state, beforeId)?.parent !== topic.parent) return state;
+  const nodes = state.nodes.filter((n) => n.id !== id);
+  const at = beforeId === null ? nodes.length : nodes.findIndex((n) => n.id === beforeId);
+  nodes.splice(at < 0 ? nodes.length : at, 0, topic);
+  return { ...state, nodes };
+}
+
 export function setPosition(state: MapState, id: number, x: number, y: number): MapState {
   if (!getTopic(state, id)) return state;
   return patch(state, id, { x: Math.max(0, x), y: Math.max(0, y) });
