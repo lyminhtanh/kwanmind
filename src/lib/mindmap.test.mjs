@@ -2,22 +2,30 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   addCrossLink,
+  addLibraryEntry,
   addSibling,
   addTopic,
   autoLayout,
+  blankState,
   childrenOf,
   flattenOutline,
   getTopic,
+  libraryFromMap,
   moveTopic,
   parseMindmap,
   progressOf,
+  removeLibraryEntry,
   removeTopics,
+  renameLibraryEntry,
   sampleState,
   serializeMindmap,
+  setActiveLibraryEntry,
   setCollapsed,
   setDone,
   setLevel,
+  setText,
   visibleTopics,
+  withActiveState,
 } from "./mindmap.ts";
 
 const smallFile = {
@@ -181,4 +189,44 @@ test("the bundled sample parses and serializes", () => {
   assert.deepEqual(state.langs, ["en", "vi"]);
   const { file } = serializeMindmap(state, "en");
   assert.equal(parseMindmap(file).nodes.length, state.nodes.length);
+});
+
+test("blankState is one root topic in the given language", () => {
+  const state = blankState("vi");
+  assert.equal(state.nodes.length, 1);
+  assert.equal(state.nodes[0].id, 1);
+  assert.equal(state.nodes[0].parent, 0);
+  assert.equal(state.nodes[0].text.vi, "Ý mới");
+  assert.deepEqual(state.langs, ["vi"]);
+});
+
+test("libraryFromMap names the entry from the map title or root", () => {
+  const titled = libraryFromMap("a", 100, sampleState());
+  assert.equal(titled.entries[0].name, "Next Token Prediction");
+  assert.equal(titled.activeId, "a");
+  const untitled = libraryFromMap("b", 100, parseMindmap(smallFile));
+  assert.equal(untitled.entries[0].name, "Root");
+});
+
+test("library add, activate, rename, and remove keep a valid active entry", () => {
+  let lib = libraryFromMap("a", 100, blankState("vi"));
+  lib = addLibraryEntry(lib, { id: "b", name: "Hai", updatedAt: 200, state: blankState("vi") });
+  assert.equal(lib.activeId, "b");
+  assert.equal(lib.entries.length, 2);
+
+  lib = renameLibraryEntry(lib, "a", "  Một  ");
+  assert.equal(lib.entries[0].name, "Một");
+  assert.equal(renameLibraryEntry(lib, "a", "   "), lib);
+
+  lib = withActiveState(lib, setText(lib.entries[1].state, 1, "vi", "Đã sửa"), 300);
+  assert.equal(lib.entries[1].updatedAt, 300);
+  assert.equal(lib.entries[1].state.nodes[0].text.vi, "Đã sửa");
+  assert.equal(lib.entries[0].updatedAt, 100);
+
+  lib = removeLibraryEntry(lib, "b");
+  assert.equal(lib.entries.length, 1);
+  assert.equal(lib.activeId, "a");
+  // The last map cannot be removed.
+  assert.equal(removeLibraryEntry(lib, "a"), lib);
+  assert.equal(setActiveLibraryEntry(lib, "missing"), lib);
 });

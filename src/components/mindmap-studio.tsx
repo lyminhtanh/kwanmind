@@ -4,21 +4,29 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import {
   NODE_H,
   NODE_W,
+  activeEntry,
   addCrossLink,
+  addLibraryEntry,
   addSibling,
   addTopic,
   autoLayout,
+  blankState,
   childrenOf,
   cloneState,
   descendantsOf,
   flattenOutline,
   getTopic,
+  libraryFromMap,
   moveTopic,
   parseMindmap,
   progressOf,
+  removeLibraryEntry,
   removeTopics,
+  renameLibraryEntry,
+  sampleLibrary,
   sampleState,
   serializeMindmap,
+  setActiveLibraryEntry,
   setCollapsed,
   setDefinition,
   setDone,
@@ -26,6 +34,8 @@ import {
   setPosition,
   setText,
   visibleTopics,
+  withActiveState,
+  type LibraryState,
   type MapState,
   type Topic,
 } from "@/lib/mindmap";
@@ -53,6 +63,9 @@ const STR = {
     level: "Mức", definition: "Định nghĩa", outlineAside: "Dàn ý (bấm để tới chủ đề)",
     themeAuto: "Tự động", themeLight: "Sáng", themeDark: "Tối", themeContrast: "Tương phản",
     emptyOutline: "Không còn việc chưa xong.",
+    library: "Thư viện", newMap: "＋ Bản đồ mới", rename: "Đổi tên", saveName: "Lưu",
+    openMap: "Mở", activeMap: "Đang mở", deleteMap: "Xóa",
+    deleteMapConfirm: "Xóa bản đồ này? Hành động này không hoàn lại.",
   },
   en: {
     h1: "Mind maps, soft and simple",
@@ -72,10 +85,14 @@ const STR = {
     level: "Level", definition: "Definition", outlineAside: "Outline (tap to jump)",
     themeAuto: "Auto", themeLight: "Light", themeDark: "Dark", themeContrast: "Contrast",
     emptyOutline: "No unfinished work left.",
+    library: "Library", newMap: "＋ New map", rename: "Rename", saveName: "Save",
+    openMap: "Open", activeMap: "Open now", deleteMap: "Delete",
+    deleteMapConfirm: "Delete this map? This cannot be undone.",
   },
 } as const;
 
-const STORAGE_KEY = "kwanmind.map.v1";
+const STORAGE_KEY_V1 = "kwanmind.map.v1";
+const STORAGE_KEY = "kwanmind.maps.v2";
 const THEME_KEY = "kwanmind.theme";
 
 function subscribeStored(): () => void {
@@ -86,20 +103,46 @@ function getNullSnapshot(): null {
   return null;
 }
 
-let storedMapCache: { raw: string | null; value: MapState | null } | undefined;
+let storedLibCache: { key: string; value: LibraryState | null } | undefined;
 
-function readStoredMap(): MapState | null {
+function validMapState(value: unknown): value is MapState {
+  const parsed = value as MapState;
+  return (
+    !!parsed &&
+    Array.isArray(parsed.nodes) &&
+    parsed.nodes.length > 0 &&
+    Array.isArray(parsed.langs) &&
+    parsed.langs.length > 0
+  );
+}
+
+// Library storage: v2 holds every map; a lone v1 map migrates in memory
+// and is replaced by v2 on the first save.
+function readStoredLibrary(): LibraryState | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (storedMapCache && storedMapCache.raw === raw) return storedMapCache.value;
-    let value: MapState | null = null;
-    if (raw) {
-      const parsed = JSON.parse(raw) as MapState;
-      if (parsed && Array.isArray(parsed.nodes) && parsed.nodes.length && parsed.langs?.length) {
-        value = parsed;
+    const rawV2 = window.localStorage.getItem(STORAGE_KEY);
+    const rawV1 = window.localStorage.getItem(STORAGE_KEY_V1);
+    const key = `${rawV2 ?? ""}|${rawV1 ?? ""}`;
+    if (storedLibCache && storedLibCache.key === key) return storedLibCache.value;
+    let value: LibraryState | null = null;
+    if (rawV2) {
+      const parsed = JSON.parse(rawV2) as LibraryState;
+      if (
+        parsed &&
+        Array.isArray(parsed.entries) &&
+        parsed.entries.length > 0 &&
+        parsed.entries.every((e) => e && typeof e.id === "string" && validMapState(e.state))
+      ) {
+        value = parsed.entries.some((e) => e.id === parsed.activeId)
+          ? parsed
+          : { ...parsed, activeId: parsed.entries[0].id };
       }
     }
-    storedMapCache = { raw, value };
+    if (!value && rawV1) {
+      const parsedMap = JSON.parse(rawV1) as MapState;
+      if (validMapState(parsedMap)) value = libraryFromMap("migrated-v1", 0, parsedMap);
+    }
+    storedLibCache = { key, value };
     return value;
   } catch {
     return null;
@@ -139,10 +182,13 @@ interface DragState {
 }
 
 export function MindmapStudio() {
-  const storedMap = useSyncExternalStore(subscribeStored, readStoredMap, getNullSnapshot);
+  const storedLib = useSyncExternalStore(subscribeStored, readStoredLibrary, getNullSnapshot);
+  const [libEdited, setLibEdited] = useState<LibraryState | null>(null);
+  const sampleLib = useMemo(() => sampleLibrary("sample", 0), []);
+  const lib = libEdited ?? storedLib ?? sampleLib;
+  const active = activeEntry(lib);
   const [edited, setEdited] = useState<MapState | null>(null);
-  const sample = useMemo(() => sampleState(), []);
-  const map = edited ?? storedMap ?? sample;
+  const map = edited ?? active.state;
   const [ui, setUi] = useState<UiLang>("vi");
   const [curSel, setCurSel] = useState<string | null>(null);
   const curLang = curSel && map.langs.includes(curSel) ? curSel : map.langs[0];
@@ -159,6 +205,9 @@ export function MindmapStudio() {
   const [linkFrom, setLinkFrom] = useState<number | null>(null);
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
   const [ioOpen, setIoOpen] = useState(false);
+  const [libOpen, setLibOpen] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
   const [ioText, setIoText] = useState("");
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
@@ -178,12 +227,9 @@ export function MindmapStudio() {
   const finishingRef = useRef(false);
 
   const t = STR[ui];
-  const displayMap = useMemo(
-    () => (mode === "auto" ? autoLayout(map, maxLevel) : map),
-    [map, mode, maxLevel],
-  );
-  const visible = useMemo(() => visibleTopics(displayMap, maxLevel), [displayMap, maxLevel]);
-  const visibleIds = useMemo(() => new Set(visible.map((n) => n.id)), [visible]);
+  const displayMap = mode === "auto" ? autoLayout(map, maxLevel) : map;
+  const visible = visibleTopics(displayMap, maxLevel);
+  const visibleIds = new Set(visible.map((n) => n.id));
 
   // Keep refs fresh for window drag listeners installed on pointerdown.
   useEffect(() => {
@@ -193,13 +239,15 @@ export function MindmapStudio() {
   // Persist edits only. The untouched stored/sample copy is already the
   // starting point (useSyncExternalStore above), so never write it back.
   useEffect(() => {
-    if (edited === null) return;
+    if (edited === null && libEdited === null) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+      const toSave = edited !== null ? withActiveState(lib, edited, Date.now()) : lib;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      localStorage.removeItem(STORAGE_KEY_V1);
     } catch {
-      // Storage full or blocked: the map lives on in memory.
+      // Storage full or blocked: the maps live on in memory.
     }
-  }, [map, edited]);
+  }, [edited, libEdited, lib]);
 
   // Offline shell, production builds only (dev keeps HMR uncached).
   useEffect(() => {
@@ -294,6 +342,56 @@ export function MindmapStudio() {
     setMulti([nextSel]);
     setLinkFrom(null);
   };
+
+  // --- Library (Thư viện): switch, create, rename, delete maps ---
+
+  const newMapId = () =>
+    globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
+
+  const resetToRoot = () => {
+    setEdited(null);
+    setUndoStack([]);
+    setRedoStack([]);
+    setEditing(null);
+    setLinkFrom(null);
+    pick(1);
+  };
+
+  const switchToMap = (id: string) => {
+    if (id === lib.activeId) return;
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    setLibEdited(setActiveLibraryEntry(flushed, id));
+    resetToRoot();
+  };
+
+  const createMap = () => {
+    const flushed = withActiveState(lib, map, Date.now());
+    const entry = {
+      id: newMapId(),
+      name: ui === "vi" ? "Bản đồ mới" : "New map",
+      updatedAt: Date.now(),
+      state: blankState(curLang),
+    };
+    setLibEdited(addLibraryEntry(flushed, entry));
+    resetToRoot();
+  };
+
+  const renameMap = (id: string) => {
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    setLibEdited(renameLibraryEntry(flushed, id, renameDraft));
+    setRenamingId(null);
+  };
+
+  const deleteMap = (id: string) => {
+    if (!window.confirm(t.deleteMapConfirm)) return;
+    const flushed = id === lib.activeId ? lib : withActiveState(lib, map, Date.now());
+    setLibEdited(removeLibraryEntry(flushed, id));
+    if (renamingId === id) setRenamingId(null);
+    if (id === lib.activeId) resetToRoot();
+  };
+
+  const fmtDate = (ts: number) =>
+    ts > 0 ? new Date(ts).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US") : "";
 
   const finishEdit = () => {
     if (editing === null || finishingRef.current) return;
@@ -562,9 +660,8 @@ export function MindmapStudio() {
     );
   };
 
-  const unfinishedIds = useMemo(
-    () => new Set(flattenOutline(displayMap, maxLevel, onlyUnfinished).map((n) => n.id)),
-    [displayMap, maxLevel, onlyUnfinished],
+  const unfinishedIds = new Set(
+    flattenOutline(displayMap, maxLevel, onlyUnfinished).map((n) => n.id),
   );
 
   const filterOnlyUnfinished = (n: Topic): React.ReactNode => {
@@ -665,6 +762,9 @@ export function MindmapStudio() {
               {t.outline}
             </button>
           </div>
+          <button className={libOpen ? "on" : ""} onClick={() => setLibOpen((v) => !v)}>
+            {t.library}
+          </button>
           <button onClick={() => setIoOpen((v) => !v)}>{`{ } JSON`}</button>
         </div>
 
@@ -714,6 +814,78 @@ export function MindmapStudio() {
             <span className="km-lb">{t.outlineHint}</span>
           </div>
         )}
+
+        {libOpen ? (
+          <div className="km-bar" style={{ display: "block", marginBottom: 12 }}>
+            <div className="km-bar">
+              <button onClick={createMap}>{t.newMap}</button>
+              <span className="km-lb">
+                {lib.entries.length} {t.library}
+              </span>
+            </div>
+            <div>
+              {lib.entries.map((entry) => (
+                <div
+                  key={entry.id}
+                  className={`km-outline-item ${entry.id === lib.activeId ? "on" : ""}`}
+                  style={{ cursor: "default" }}
+                >
+                  {renamingId === entry.id ? (
+                    <>
+                      <input
+                        type="text"
+                        value={renameDraft}
+                        autoFocus
+                        aria-label={t.rename}
+                        onChange={(e) => setRenameDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") renameMap(entry.id);
+                          if (e.key === "Escape") setRenamingId(null);
+                        }}
+                        style={{ flex: 1, minWidth: 0 }}
+                      />
+                      <button onClick={() => renameMap(entry.id)}>{t.saveName}</button>
+                    </>
+                  ) : (
+                    <>
+                      <span
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {entry.name}
+                      </span>
+                      <span className="km-lb">{fmtDate(entry.updatedAt)}</span>
+                      {entry.id === lib.activeId ? (
+                        <span className="km-lb">{t.activeMap}</span>
+                      ) : (
+                        <button onClick={() => switchToMap(entry.id)}>{t.openMap}</button>
+                      )}
+                      <button
+                        onClick={() => {
+                          setRenamingId(entry.id);
+                          setRenameDraft(entry.name);
+                        }}
+                      >
+                        {t.rename}
+                      </button>
+                      <button
+                        disabled={lib.entries.length <= 1}
+                        onClick={() => deleteMap(entry.id)}
+                      >
+                        {t.deleteMap}
+                      </button>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         {ioOpen ? (
           <div id="km-io" className="km-bar" style={{ display: "block", marginBottom: 12 }}>
