@@ -6,6 +6,9 @@
   Mức chi tiết, Dàn ý…); do not invent synonyms in UI text.
 - Read the ADRs in `docs/adr/` that touch the area. A decision that
   changes one gets a new ADR (`NNNN-short-title.md`), not a quiet edit.
+- A grill/PO session is not done until its decisions land as an ADR in
+  `docs/adr/` in the same PR. Decisions left only in chat or a subagent
+  transcript are lost work — backfill them before reporting done.
 - UI text is Vietnamese first, with the EN toggle. Keep both dictionaries
   in `src/components/mindmap-studio.tsx` in step.
 
