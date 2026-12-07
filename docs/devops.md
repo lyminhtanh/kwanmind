@@ -42,6 +42,15 @@ worktree + branch ──push──> pull request ──CI test──> merge to m
 
 ## Linking Vercel (one time)
 
+Run the wizard from the repo root — it walks you through creating the
+token, linking the project, and setting the three GitHub secrets:
+
+```bash
+bash scripts/vercel-setup.sh
+```
+
+Or do it by hand:
+
 1. Create or link a Vercel project for this repo (`vercel link` locally,
    or import the repo in the Vercel dashboard).
 2. In GitHub repo **Settings → Secrets and variables → Actions**, add:
