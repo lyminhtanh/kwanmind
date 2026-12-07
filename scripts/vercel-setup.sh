@@ -211,8 +211,17 @@ stage "Vercel: access token"
 say "CI needs a token to deploy. It is stored only as a GitHub secret."
 open_url "https://vercel.com/account/tokens"
 step "Click Create Token. Name: kwanmind-ci. Scope: your account. Expiry: your choice."
-step "Copy the token."
-ask_secret VERCEL_TOKEN "Paste the token:"
+step "Copy the token, then paste it at the prompt (Cmd+V / Ctrl+Shift+V / right-click Paste)."
+if [[ -n "${VERCEL_TOKEN:-}" ]]; then
+  say "VERCEL_TOKEN is already set in the environment; skipping the prompt."
+else
+  # read -e (readline) so terminals that send bracketed-paste markers
+  # (ESC[200~ ... ESC[201~) still produce a clean token; a plain read -rs
+  # keeps the markers and Vercel rejects it with "User not found".
+  printf '  %s%s%s ' "$BOLD" "Paste the Vercel token:" "$RESET"
+  IFS= read -e -rs VERCEL_TOKEN || true
+  printf '\n'
+fi
 [[ -n "${VERCEL_TOKEN:-}" ]] || { warn "no token given"; exit 1; }
 say "Checking the token with Vercel..."
 if ! npx --yes vercel@latest whoami --token "$VERCEL_TOKEN"; then
