@@ -59,15 +59,15 @@ export function Dock({
   }, [zoomOpen]);
   return (
     <div className="km-dockw">
-      <div className="km-dock" role="toolbar" aria-label="Mind map controls">
+      <div className="km-dock" role="toolbar" aria-label={t.dockControls}>
         <button aria-label={t.undone} title={`${t.undone} (Ctrl/⌘+Z)`} disabled={undoDisabled} onClick={onUndo}>
-          ↶
+          <span aria-hidden="true">{"↶"}</span>
         </button>
         <button aria-label={t.redone} title={`${t.redone} (Ctrl/⌘+Shift+Z)`} disabled={redoDisabled} onClick={onRedo}>
-          ↷
+          <span aria-hidden="true">{"↷"}</span>
         </button>
         {mini ? null : (
-        <div className="km-seg" role="group" aria-label="Detail level">
+        <div className="km-seg" role="group" aria-label={t.detailLevel}>
           <button className={maxLevel === 1 ? "on" : ""} onClick={() => onLevel(1)}>
             {t.short}
           </button>
@@ -80,15 +80,15 @@ export function Dock({
         </div>
         )}
         {mini ? (
-          <div className="km-seg" role="group" aria-label="Zoom">
+          <div className="km-seg" role="group" aria-label={t.zoomGroup}>
             <button aria-label={t.zoomOut} onClick={onZoomOut}>
-              −
+              <span aria-hidden="true">{"−"}</span>
             </button>
             <button aria-label={t.fit} title={t.fit} onClick={onFit}>
               <FitIcon />
             </button>
             <button aria-label={t.zoomIn} onClick={onZoomIn}>
-              ＋
+              <span aria-hidden="true">{"＋"}</span>
             </button>
           </div>
         ) : (

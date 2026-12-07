@@ -93,13 +93,13 @@ test("display popover groups theme, canvas style, layout and language", async ({
   await page.goto("/");
   await page.getByRole("button", { name: "Thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await expect(page.getByRole("group", { name: "Stage style" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Phong cách canvas" })).toBeVisible();
   await page.getByRole("button", { name: "Sky" }).click();
   await expect(page.locator(".km-stage")).toHaveAttribute("data-s", "sky");
   await page.getByRole("button", { name: "Free-form" }).click();
   await expect(page.getByRole("button", { name: "Free-form" })).toHaveClass(/on/);
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("group", { name: "Stage style" })).toBeHidden();
+  await expect(page.getByRole("group", { name: "Phong cách canvas" })).toBeHidden();
   await page.getByRole("button", { name: "Thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
   await expect(page.locator("#km-io textarea")).toBeVisible();
@@ -385,4 +385,128 @@ test("detail panel mobile: bottom sheet stops, scrim and close button, definitio
   expect(taBox.y + taBox.height).toBeLessThanOrEqual(844);
   expect(closeBox.y).toBeGreaterThanOrEqual(0);
   expect(closeBox.y + closeBox.height).toBeLessThanOrEqual(844);
+});
+
+test("meta probe is gone and status-bar meta follows the applied theme", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator('meta[name="kwanmind-cicd-probe"]')).toHaveCount(0);
+  const statusBar = page.locator('meta[name="apple-mobile-web-app-status-bar-style"]');
+  await expect(statusBar).toHaveAttribute("content", "default");
+  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "Tối" }).click();
+  await expect(statusBar).toHaveAttribute("content", "black-translucent");
+  await page.getByRole("button", { name: "Sáng" }).click();
+  await expect(statusBar).toHaveAttribute("content", "default");
+});
+
+test("glyph buttons carry UI-language aria-labels in VI and EN", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("toolbar", { name: "Điều khiển Bản đồ" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Mức chi tiết" })).toBeVisible();
+  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page.getByRole("toolbar", { name: "Mind map controls" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Detail level" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "More options" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("note panel jump rows hide the L chip but keep Mức in aria-label", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await expect(page.locator(".km-rail")).not.toContainText("L1");
+  await expect(page.locator(".km-outline-item").first()).toHaveAttribute("aria-label", /Mức 1/);
+});
+
+test("readable text contrast is at least 7:1 across themes and canvas palettes", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  const ratios = await page.evaluate(async () => {
+    const settle = () => new Promise((r) => setTimeout(r, 120));
+    const lum = (rgb: string) => {
+      const parts = rgb.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+      const f = (v: number) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      return 0.2126 * f(parts[0]) + 0.7152 * f(parts[1]) + 0.0722 * f(parts[2]);
+    };
+    const ratio = (fg: string, bg: string) => {
+      const a = lum(fg), b = lum(bg);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    };
+    const out: Record<string, number> = {};
+    const stage = document.querySelector(".km-stage") as HTMLElement;
+    const node = document.querySelector(".km-node") as HTMLElement;
+    const rail = document.querySelector(".km-rail") as HTMLElement;
+    const lb = rail.querySelector(".km-lb") as HTMLElement;
+    const segOn = document.querySelector(".km-seg button.on") as HTMLElement;
+    const err = document.createElement("p"); err.className = "km-hint err"; err.textContent = "e";
+    const ok = document.createElement("p"); ok.className = "km-hint ok"; ok.textContent = "o";
+    document.body.append(err, ok);
+    for (const theme of ["light", "dark", "contrast"]) {
+      document.documentElement.dataset.theme = theme;
+      await settle();
+      for (const pal of ["mono", "sky", "warm", "night"]) {
+        stage.dataset.s = pal;
+        await settle();
+        const nc = getComputedStyle(node);
+        out[theme + "/" + pal + "/node"] = ratio(nc.color, nc.backgroundColor);
+        const small = node.querySelector("small") as HTMLElement | null;
+        if (small) out[theme + "/" + pal + "/small"] = ratio(getComputedStyle(small).color, nc.backgroundColor);
+      }
+      const body = getComputedStyle(document.body);
+      out[theme + "/body"] = ratio(body.color, body.backgroundColor);
+      out[theme + "/mu"] = ratio(getComputedStyle(lb).color, getComputedStyle(rail).backgroundColor);
+      const sc = getComputedStyle(segOn);
+      out[theme + "/segOn"] = ratio(sc.color, sc.backgroundColor);
+      err.remove(); ok.remove();
+      document.body.append(err, ok);
+      await settle(); await settle();
+      out[theme + "/err"] = ratio(getComputedStyle(err).color, body.backgroundColor);
+      out[theme + "/ok"] = ratio(getComputedStyle(ok).color, body.backgroundColor);
+    }
+    err.remove(); ok.remove();
+    delete document.documentElement.dataset.theme;
+    return out;
+  });
+  for (const [k, v] of Object.entries(ratios)) {
+    expect(v, k).toBeGreaterThanOrEqual(7);
+  }
+});
+
+test("every visible button is at least 40px on desktop and at 390px", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  const smallAt = async () =>
+    page.evaluate(() => {
+      const bad: string[] = [];
+      document.querySelectorAll("button").forEach((b) => {
+        const r = b.getBoundingClientRect();
+        const cs = getComputedStyle(b);
+        if (cs.display === "none" || cs.visibility === "hidden" || r.width === 0 || r.height === 0) return;
+        if (b.classList.contains("cb")) return;
+        if (r.width < 39.5 || r.height < 39.5) bad.push(`${b.getAttribute("aria-label") || b.textContent?.trim()} ${r.width}x${r.height}`);
+      });
+      return bad;
+    });
+  expect(await smallAt()).toEqual([]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.waitForTimeout(500);
+  expect(await smallAt()).toEqual([]);
+});
+
+test("first visit UI language follows navigator; saved choice wins", async ({ browser }) => {
+  const enCtx = await browser.newContext({ locale: "en-US" });
+  const enPage = await enCtx.newPage();
+  await enPage.goto("/");
+  await expect(enPage.getByRole("button", { name: "Outline" })).toBeVisible();
+  await expect(enPage.locator("html")).toHaveAttribute("lang", "en");
+  await enCtx.close();
+  const savedCtx = await browser.newContext({ locale: "en-US" });
+  const savedPage = await savedCtx.newPage();
+  await savedPage.addInitScript(() => localStorage.setItem("kwanmind.uiLang", "vi"));
+  await savedPage.goto("/");
+  await expect(savedPage.getByRole("button", { name: "Dàn ý" })).toBeVisible();
+  await savedCtx.close();
 });

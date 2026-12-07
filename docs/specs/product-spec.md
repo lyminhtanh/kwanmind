@@ -164,3 +164,26 @@ otherwise frozen from Layout v2. Decisions Q1–Q4, Q11 of the grill.
   zoom/fit, PNG/File bản đồ export — only commands that already exist on the
   interface, Vietnamese labels per glossary. No cross-map topic search, no
   create-map command.
+
+## UX-1 (done, PO-U1)
+
+- `kwanmind-cicd-probe` meta removed. `apple-mobile-web-app-status-bar-style`
+  follows the applied theme like theme-color (dark/contrast →
+  `black-translucent`, light → `default`) in both the pre-paint init script
+  and `applyTheme`.
+- Glyph-only buttons carry UI-language aria-labels everywhere (Top Bar, dock,
+  floating toolbar, detail panel): ⋯ reads "Xem thêm"/"More options" to
+  screen readers (glyph unchanged in normal mode), dock group labels are
+  localized (“Điều khiển Bản đồ”, “Mức chi tiết”, “Thu phóng”), and every
+  glyph is aria-hidden. The visible L1/L2/L3 chips in the detail panel jump
+  list are gone; rows keep indentation and carry "Mức N" in aria-label.
+- Contrast audit: every readable text pair measures ≥7:1 computed in every
+  theme × canvas style (disabled/separators exempt). Fixed via CSS variables
+  only: light --mu #4f504b (7.5:1 on --sf), --err #9c1a10, --ok #12592c;
+  dark/contrast --err #ff7a6e, --ok #3dd68c, dark --mu #b5b5af; node secondary
+  line no longer uses opacity (full node-ink color). Touch audit: every
+  visible button ≥40×40px at desktop and 390px in normal mode (node-internal
+  collapse toggle excluded — it scales with canvas zoom).
+- First visit with no saved UI language follows navigator.language (vi* → VI,
+  else EN); a saved `kwanmind.uiLang` wins; `<html lang>` always follows the
+  current UI language. No ADR for UX-1 (ADR 0011 belongs to UX-2).

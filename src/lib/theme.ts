@@ -19,7 +19,7 @@ export function isDarkTheme(mode: ThemeMode | null, prefersDark: boolean): boole
 }
 
 /** Runs before first paint so the saved theme never flashes. */
-export const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem('${THEME_STORAGE_KEY}')||'auto';var d=p==='dark'||p==='contrast'||(p==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(p==='light'||p==='dark'||p==='contrast'){r.dataset.theme=p;}else{r.removeAttribute('data-theme');}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',d?'#0a0a0a':'#ffffff');});}catch(e){}})();`;
+export const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem('${THEME_STORAGE_KEY}')||'auto';var d=p==='dark'||p==='contrast'||(p==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(p==='light'||p==='dark'||p==='contrast'){r.dataset.theme=p;}else{r.removeAttribute('data-theme');}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',d?'#0a0a0a':'#ffffff');});document.querySelectorAll('meta[name="apple-mobile-web-app-status-bar-style"]').forEach(function(m){m.setAttribute('content',d?'black-translucent':'default');});}catch(e){}})();`;
 
 /** Apply a theme choice to the document and persist it. */
 export function applyTheme(mode: ThemeMode): void {
@@ -30,6 +30,9 @@ export function applyTheme(mode: ThemeMode): void {
   const dark = isDarkTheme(mode, window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
     m.setAttribute("content", dark ? "#0a0a0a" : "#ffffff");
+  });
+  document.querySelectorAll('meta[name="apple-mobile-web-app-status-bar-style"]').forEach((m) => {
+    m.setAttribute("content", dark ? "black-translucent" : "default");
   });
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, mode);
