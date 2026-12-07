@@ -192,3 +192,19 @@ otherwise frozen from Layout v2. Decisions Q1–Q4, Q11 of the grill.
 - First visit with no saved UI language follows navigator.language (vi* → VI,
   else EN); a saved `kwanmind.uiLang` wins; `<html lang>` always follows the
   current UI language. No ADR for UX-1 (ADR 0011 belongs to UX-2).
+
+## UX-2 — Chế độ dễ đọc (done, PO-U2/U3/U4, ADR 0011)
+
+Opt-in persisted display mode (localStorage `kwanmind.easyRead`, off by
+default), toggled from the Hiển thị popover together with A−/A+ text-size
+steps (`kwanmind.textScale`: 100/112/125%, never below the 100% floor while
+on). Applied pre-paint via the theme init script (html.easy-read class +
+--text-scale) so there is no flash. When on: targets ≥48px, text labels under
+Top Bar and dock icons, dock zoom −/+ always visible with Hoàn tác/Làm lại
+word labels, body text ≥17px and topic text ≥18px (rem-scaled by the step),
+one language at a time on topics at every Mức chi tiết, wider outline
+indent, and a debounced (≥800ms) transient "Đã lưu trên máy này" status chip
+after each save to this device's browser storage. Also landed from PO-U3:
+detail-level segment tooltips (Ý chính/Tất cả), a first-change smart hint
+explaining Mức chi tiết, and an explanatory aria-label on the panel Mức
+select. Turning Easy off restores ADR 0008 chrome exactly.

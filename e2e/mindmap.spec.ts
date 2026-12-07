@@ -612,3 +612,64 @@ test("topic icon picker in the detail panel and floating toolbar sets, changes a
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Không gắn" })).toBeDisabled();
 });
+
+test("easy-to-read mode persists with text step, labels dock, single language, saved chip, and off restores icon chrome", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
+  await page.getByRole("button", { name: "Tăng cỡ chữ" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/easy-read/);
+  await expect(page.getByRole("button", { name: "Chế độ dễ đọc" })).toHaveCount(0);
+  const bodyPx = await page.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize));
+  expect(bodyPx).toBeGreaterThanOrEqual(19);
+  const nodePx = await page.locator('[data-node-id="1"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(nodePx).toBeGreaterThanOrEqual(20);
+  await expect(page.getByRole("button", { name: "Giảm" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hoàn tác" })).toBeVisible();
+  await expect(page.locator(".km-node small")).toHaveCount(0);
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  const smallButtons = await page.evaluate(() => {
+    const bad: string[] = [];
+    document.querySelectorAll("button").forEach((b) => {
+      if (b.classList.contains("cb")) return;
+      const r = b.getBoundingClientRect();
+      const cs = getComputedStyle(b);
+      if (cs.display === "none" || cs.visibility === "hidden" || r.width === 0 || r.height === 0) return;
+      if (r.width < 47.5 || r.height < 47.5) bad.push(`${b.getAttribute("aria-label") || b.textContent?.trim()} ${r.width}x${r.height}`);
+    });
+    return bad;
+  });
+  expect(smallButtons).toEqual([]);
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await editor.fill("Tokens đã sửa");
+  await editor.press("Escape");
+  const saved = page.locator(".km-savedchip");
+  await expect(saved).toBeVisible({ timeout: 4000 });
+  await expect(saved).toContainText("Đã lưu trên máy này");
+  await page.waitForTimeout(2600);
+  await expect(saved).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.waitForTimeout(500);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
+  await expect(page.locator("html")).not.toHaveClass(/easy-read/);
+  await expect(page.getByRole("button", { name: "Giảm", exact: true })).toHaveCount(0);
+});
+
+test("delete removes a topic without confirmation and undo restores it", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').click();
+  await page.keyboard.press("Delete");
+  await expect(page.locator('[data-node-id="2"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(page.locator('[data-node-id="2"]')).toBeVisible();
+});

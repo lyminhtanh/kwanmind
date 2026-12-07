@@ -153,6 +153,31 @@ function getViSnapshot(): UiLang {
   return "vi";
 }
 
+const EASY_KEY = "kwanmind.easyRead";
+const TEXT_SCALE_KEY = "kwanmind.textScale";
+const TEXT_SCALES = [100, 112, 125] as const;
+function readStoredEasy(): boolean {
+  try {
+    return window.localStorage.getItem(EASY_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+function getFalseSnapshot(): boolean {
+  return false;
+}
+function readStoredTextScale(): number {
+  try {
+    const v = Number(window.localStorage.getItem(TEXT_SCALE_KEY));
+    return (TEXT_SCALES as readonly number[]).includes(v) ? v : 100;
+  } catch {
+    return 100;
+  }
+}
+function get100Snapshot(): number {
+  return 100;
+}
+
 function readStoredRailWidth(): number | null {
   try {
     const value = Number(window.localStorage.getItem(RAIL_WIDTH_KEY));
@@ -189,13 +214,13 @@ interface DragState {
   moved: boolean;
 }
 
-type HintId = "child" | "auto" | "free" | "edit" | "crosslink" | "outline";
+type HintId = "child" | "auto" | "free" | "edit" | "crosslink" | "outline" | "level";
 interface HintRec { n: number; off: boolean }
 type HintStore = Record<HintId, HintRec>;
 const HINT_KEY = "kwanmind.hints.v1";
 const emptyHintRec = (): HintRec => ({ n: 0, off: false });
 function freshHintStore(): HintStore {
-  return { child: emptyHintRec(), auto: emptyHintRec(), free: emptyHintRec(), edit: emptyHintRec(), crosslink: emptyHintRec(), outline: emptyHintRec() };
+  return { child: emptyHintRec(), auto: emptyHintRec(), free: emptyHintRec(), edit: emptyHintRec(), crosslink: emptyHintRec(), outline: emptyHintRec(), level: emptyHintRec() };
 }
 function readHintStore(): HintStore {
   try {
@@ -240,6 +265,47 @@ export function MindmapStudio() {
   useEffect(() => {
     document.documentElement.lang = ui;
   }, [ui]);
+  const storedEasy = useSyncExternalStore(subscribeStored, readStoredEasy, getFalseSnapshot);
+  const [easyOverride, setEasyOverride] = useState<boolean | null>(null);
+  const easyRead = easyOverride ?? storedEasy;
+  const storedScale = useSyncExternalStore(subscribeStored, readStoredTextScale, get100Snapshot);
+  const [scaleOverride, setScaleOverride] = useState<number | null>(null);
+  const textScale = scaleOverride ?? storedScale;
+  const setTextScale = (v: number) => {
+    const clamped = TEXT_SCALES.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
+    setScaleOverride(clamped);
+    try {
+      localStorage.setItem(TEXT_SCALE_KEY, String(clamped));
+    } catch {
+      // Preference only.
+    }
+  };
+  const setEasyRead = (on: boolean) => {
+    setEasyOverride(on);
+    try {
+      localStorage.setItem(EASY_KEY, on ? "on" : "off");
+    } catch {
+      // Preference only.
+    }
+  };
+  useEffect(() => {
+    document.documentElement.classList.toggle("easy-read", easyRead);
+    document.documentElement.style.setProperty("--text-scale", String(textScale / 100));
+  }, [easyRead, textScale]);
+  const [savedChip, setSavedChip] = useState(false);
+  const savedFirstRef = useRef(true);
+  useEffect(() => {
+    if (savedFirstRef.current) {
+      savedFirstRef.current = false;
+      return;
+    }
+    if (!easyRead) return;
+    const show = window.setTimeout(() => {
+      setSavedChip(true);
+      window.setTimeout(() => setSavedChip(false), 2000);
+    }, 800);
+    return () => window.clearTimeout(show);
+  }, [session.map, easyRead]);
   const [curSel, setCurSel] = useState<string | null>(null);
   const curLang = curSel && map.langs.includes(curSel) ? curSel : map.langs[0];
   const setCurLang = (lang: string) => setCurSel(lang);
@@ -270,6 +336,8 @@ export function MindmapStudio() {
   const [editSeq, setEditSeq] = useState(0);
   const [armSeq, setArmSeq] = useState(0);
   const [outlineSeq, setOutlineSeq] = useState(0);
+  const levelSeqRef = useRef(0);
+  const [levelHintPending, setLevelHintPending] = useState<number | null>(null);
   const handledSigRef = useRef<string | null>(null);
   const prevEditingRef = useRef<number | null>(null);
   const prevLinkRef = useRef<number | null>(null);
@@ -375,6 +443,14 @@ export function MindmapStudio() {
   const toggleCrosslink = () => {
     if (linkFrom !== null) endCrosslinkEpisode(false);
     setSession(toggleLinkFrom);
+  };
+  const trackLevelChange = (v: number) => {
+    if (v !== maxLevel) {
+      if (activeHint?.id === "level") learnHint("level");
+      setMaxLevel(v);
+      levelSeqRef.current += 1;
+      setLevelHintPending(levelSeqRef.current);
+    }
   };
   const chooseMode = (m: "auto" | "free") => {
     if (m !== mode) {
@@ -1006,6 +1082,8 @@ export function MindmapStudio() {
       };
     } else if (view === "outline" && hintAvail("outline", `outline:${outlineSeq}`)) {
       candidate = { id: "outline", sig: `outline:${outlineSeq}`, text: t.hintOutline };
+    } else if (levelHintPending !== null && hintAvail("level", `level:${levelHintPending}`)) {
+      candidate = { id: "level", sig: `level:${levelHintPending}`, text: t.hintLevel };
     }
   }
   const candidateSig = candidate ? `${candidate.id}:${candidate.sig}` : null;
@@ -1142,6 +1220,7 @@ export function MindmapStudio() {
         <span className="km-popwrap">
           <button className={libOpen ? "on" : ""} aria-label={t.library} title={t.library} aria-pressed={libOpen} aria-expanded={libOpen} onClick={() => { setLibOpen((v) => !v); setDisplayOpen(false); setMoreOpen(false); }}>
             <span aria-hidden="true">{"▤"}</span>
+            <span className="km-easy-label">{t.library}</span>
           </button>
           {libOpen ? (
             <>
@@ -1171,13 +1250,16 @@ export function MindmapStudio() {
           onClick={toggleRail}
         >
           <span aria-hidden="true">{"▣"}</span>
+          <span className="km-easy-label">{t.railToggle}</span>
         </button>
         <button className="km-iconbtn" aria-label={t.focusMode} title={t.focusMode} aria-pressed={focusMode} onClick={enterFocus}>
           <span aria-hidden="true">{"◎"}</span>
+          <span className="km-easy-label">{t.focusShort}</span>
         </button>
         <span className="km-popwrap">
           <button className="km-iconbtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { setMoreOpen((v) => !v); setLibOpen(false); setDisplayOpen(false); }}>
             <span aria-hidden="true">{"⋯"}</span>
+            <span className="km-easy-label">{t.moreActions}</span>
           </button>
           {moreOpen ? (
             <>
@@ -1265,6 +1347,32 @@ export function MindmapStudio() {
                   </button>
                   <button className={ui === "en" ? "on" : ""} onClick={() => setUi("en")}>
                     EN
+                  </button>
+                </div>
+                <div className="km-lb">{t.easyRead}</div>
+                <button
+                  className={easyRead ? "on" : ""}
+                  aria-pressed={easyRead}
+                  onClick={() => setEasyRead(!easyRead)}
+                >
+                  {t.easyRead}
+                </button>
+                <div className="km-lb">{t.textSize}</div>
+                <div className="km-seg km-popseg" role="group" aria-label={t.textSize}>
+                  <button
+                    aria-label={t.textSmaller}
+                    disabled={textScale <= 100}
+                    onClick={() => setTextScale(textScale - 12)}
+                  >
+                    {"A−"}
+                  </button>
+                  <span className="km-scaleval">{textScale}%</span>
+                  <button
+                    aria-label={t.textLarger}
+                    disabled={textScale >= 125}
+                    onClick={() => setTextScale(textScale + 12)}
+                  >
+                    {"A+"}
                   </button>
                 </div>
               </div>
@@ -1480,7 +1588,7 @@ export function MindmapStudio() {
                                 >
                                   {textOf(n)}
                                 </span>
-                                {otherLang && n.text[otherLang] && (maxLevel > 1 || n.id === sel) ? (
+                                {otherLang && n.text[otherLang] && !easyRead && (maxLevel > 1 || n.id === sel) ? (
                                   <small
                                     title={n.text[otherLang]}
                                     style={
@@ -1783,6 +1891,11 @@ export function MindmapStudio() {
           </div>
         </div>
       ) : null}
+      {savedChip && easyRead ? (
+        <div className="km-savedchip" role="status">
+          {t.saved}
+        </div>
+      ) : null}
       {pdfError && !focusMode ? (
         <div className="km-smartchip" role="status">
           <span>{pdfError}</span>
@@ -1801,7 +1914,9 @@ export function MindmapStudio() {
                     ? t.hintAutoMode
                     : activeHint.id === "free"
                       ? t.hintFreeMode
-                      : t.hintOutline}
+                      : activeHint.id === "level"
+                        ? t.hintLevel
+                        : t.hintOutline}
           </span>
           <button aria-label={t.dismissHint} onClick={() => dismissHint(activeHint.id)}>
             {"×"}
@@ -1817,12 +1932,13 @@ export function MindmapStudio() {
       <Dock
         t={t}
         mini={focusMode}
+        easy={easyRead}
         undoDisabled={!session.undoStack.length}
         redoDisabled={!session.redoStack.length}
         maxLevel={maxLevel}
         onUndo={undo}
         onRedo={redo}
-        onLevel={setMaxLevel}
+        onLevel={trackLevelChange}
         onZoomOut={() => setZoomLevel((z) => Math.max(0.3, +(z - 0.15).toFixed(2)))}
         onZoomIn={() => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)))}
         onFit={fitZoom}

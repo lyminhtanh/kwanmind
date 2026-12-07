@@ -31,4 +31,6 @@ test("the init script reads the shared storage key", () => {
   assert.ok(THEME_INIT_SCRIPT.includes("prefers-color-scheme"));
   assert.ok(THEME_INIT_SCRIPT.includes("apple-mobile-web-app-status-bar-style"));
   assert.ok(THEME_INIT_SCRIPT.includes("black-translucent"));
+  assert.ok(THEME_INIT_SCRIPT.includes("easy-read"));
+  assert.ok(THEME_INIT_SCRIPT.includes("kwanmind.textScale"));
 });
