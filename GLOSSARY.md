@@ -13,7 +13,7 @@ Every Bản đồ the person has made, listed in one place to reopen, rename or 
 _Avoid_: Danh sách bản đồ (when the place itself is meant)
 
 **Ngăn chi tiết**:
-The side panel holding the selected topic's Mức and Định nghĩa, with the Dàn ý jump list. On wide screens it docks beside the canvas and can collapse; on narrow screens it becomes a drawer.
+The side panel holding the selected topic's Mức and Định nghĩa, with the Dàn ý jump list. On wide screens it docks beside the canvas, resizable by its edge, and can collapse; under 900px it becomes a two-stop bottom sheet.
 _Avoid_: Cột phải, thanh bên
 
 **Chủ đề gốc**:

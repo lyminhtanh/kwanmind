@@ -118,12 +118,20 @@ otherwise frozen from Layout v2. Decisions Q1–Q4, Q11 of the grill.
   Chi tiết and up show it, ellipsis always carries a full-text tooltip, no
   hover-wrap (glossary updated in the same change). ADR 0009 (bottom sheet)
   and ADR 0010 (Biểu tượng as file content) are saved in docs/adr/ ahead of
-  their batches. Remaining đợt 2: Q8: desktop Ngăn chi tiết resizes by dragging its edge
-  (remembered width) with an in-panel close button. Q7: under 900px Ngăn
-  chi tiết becomes the 2-stop bottom sheet ("Ngăn chi tiết -- thu gọn" /
-  "Ngăn chi tiết -- mở rộng", opens at the expanded stop without covering
-  100% of the screen); needs a glossary change plus a new ADR — drawer rule
-  in Layout v2/glossary is superseded when this lands. Đợt 2.3 — Q10 (done, PO-E1..E7): Dàn ý search box (always visible in the
+  their batches. Đợt 2.4 — Q7/Q8 (done, PO-F1..F6, ADR 0009): desktop Ngăn
+  chi tiết resizes by dragging its left edge (default 300px, min 260px, max
+  480px and ≤45vw, remembered per machine in localStorage
+  `kwanmind.railWidth` shared across Bản đồ; handle: ←/→ 8px, Home/End to
+  min/max) with an in-panel × close button (≥40px). Under 900px it is a
+  two-stop bottom sheet instead of the drawer (thu gọn 30dvh, mở rộng 85dvh
+  under a visible scrim strip; grip-only drag: below 15dvh closes, mid snaps
+  to thu gọn, above 57dvh snaps to mở rộng; scrim/× closes from any stop;
+  focusing Định nghĩa lifts the sheet to mở rộng anchored to visualViewport
+  with the field and close button above the keyboard). Closed by default on
+  every width when nothing is remembered; reopening after a close always
+  lands at mở rộng on narrow screens; crossing 900px while open docks at the
+  remembered width (≥900px) or opens expanded (<900px). Glossary Ngăn chi
+  tiết updated in the same change. Đợt 2.3 — Q10 (done, PO-E1..E7): Dàn ý search box (always visible in the
   Dàn ý toolbar, left of "Chỉ việc chưa xong"; placeholder "Tìm Chủ đề...",
   no global open shortcut). Matches current-language topic text only (never
   Định nghĩa, never other languages, never across Bản đồ), folding đ→d via

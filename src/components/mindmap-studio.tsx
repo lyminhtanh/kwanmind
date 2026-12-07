@@ -75,6 +75,7 @@ type StageStyle = "mono" | "sky" | "warm" | "night";
 const STORAGE_KEY_V1 = "kwanmind.map.v1";
 const STORAGE_KEY = "kwanmind.maps.v2";
 const RAIL_KEY = "kwanmind.rail";
+const RAIL_WIDTH_KEY = "kwanmind.railWidth";
 
 function subscribeStored(): () => void {
   return () => undefined;
@@ -125,6 +126,15 @@ function readStoredLibrary(): LibraryState | null {
     }
     storedLibCache = { key, value };
     return value;
+  } catch {
+    return null;
+  }
+}
+
+function readStoredRailWidth(): number | null {
+  try {
+    const value = Number(window.localStorage.getItem(RAIL_WIDTH_KEY));
+    return Number.isFinite(value) && value > 0 ? value : null;
   } catch {
     return null;
   }
@@ -231,6 +241,58 @@ export function MindmapStudio() {
   const [railOverride, setRailOverride] = useState<boolean | null>(null);
   const railOpen = railOverride ?? storedRail ?? false;
   const setRailOpen = (open: boolean) => setRailOverride(open);
+  const storedRailWidth = useSyncExternalStore(subscribeStored, readStoredRailWidth, getNullSnapshot);
+  const [railWidthOverride, setRailWidthOverride] = useState<number | null>(null);
+  const railWidth = railWidthOverride ?? storedRailWidth ?? 300;
+  const [vw, setVw] = useState(() => (typeof window !== "undefined" ? window.innerWidth : 1280));
+  useEffect(() => {
+    const onResize = () => setVw(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const railMax = Math.min(480, Math.floor(vw * 0.45));
+  const railMin = Math.min(260, railMax);
+  const effRailWidth = Math.max(railMin, Math.min(railMax, railWidth));
+  const setRailWidth = (w: number) =>
+    setRailWidthOverride(Math.max(railMin, Math.min(railMax, Math.round(w))));
+  const [narrow, setNarrow] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 899px)").matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 899px)");
+    const onChange = () => setNarrow(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  const [stopState, setStopState] = useState<{ narrow: boolean; stop: "expanded" | "collapsed" }>({
+    narrow: false,
+    stop: "expanded",
+  });
+  const sheetStop = stopState.narrow === narrow ? stopState.stop : "expanded";
+  const setSheetStop = (stop: "expanded" | "collapsed") => setStopState({ narrow, stop });
+  const [dragSheetH, setDragSheetH] = useState<number | null>(null);
+  const [kbInset, setKbInset] = useState(0);
+  const [vvHeight, setVvHeight] = useState(() => (typeof window !== "undefined" ? window.innerHeight : 800));
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const onResize = () => {
+      setKbInset(Math.max(0, window.innerHeight - vv.height));
+      setVvHeight(vv.height);
+    };
+    vv.addEventListener("resize", onResize);
+    return () => vv.removeEventListener("resize", onResize);
+  }, []);
+  const openRail = () => {
+    setStopState({ narrow, stop: "expanded" });
+    setRailOpen(true);
+  };
+  const closeRail = () => {
+    setRailOpen(false);
+    setDragSheetH(null);
+  };
+  const toggleRail = () => (railOpen ? closeRail() : openRail());
+  const gripMovedRef = useRef(false);
   const [ioText, setIoText] = useState("");
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
@@ -326,6 +388,14 @@ export function MindmapStudio() {
       // Preference is a nicety, not data.
     }
   }, [railOverride]);
+  useEffect(() => {
+    if (railWidthOverride === null) return;
+    try {
+      localStorage.setItem(RAIL_WIDTH_KEY, String(railWidthOverride));
+    } catch {
+      // Preference only.
+    }
+  }, [railWidthOverride]);
 
   // Offline shell, production builds only (dev keeps HMR uncached).
   useEffect(() => {
@@ -447,6 +517,10 @@ export function MindmapStudio() {
         setMoreOpen(false);
         return;
       }
+      if (e.key === "Escape" && railOpen) {
+        setRailOpen(false);
+        return;
+      }
       if (e.key === "Escape" && focusMode) {
         setFocusMode(false);
         return;
@@ -474,7 +548,7 @@ export function MindmapStudio() {
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -884,6 +958,70 @@ export function MindmapStudio() {
   }
   const tbMenuOpen = tbMenuSel !== null && tbMenuSel === sel;
 
+  const startRailResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = effRailWidth;
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => setRailWidth(startW + (startX - ev.clientX));
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  };
+  const onRailResizeKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      setRailWidth(effRailWidth + 8);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      setRailWidth(effRailWidth - 8);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      setRailWidth(railMin);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      setRailWidth(railMax);
+    }
+  };
+  const startSheetDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const startY = e.clientY;
+    const startH =
+      dragSheetH ??
+      (sheetStop === "expanded" ? (kbInset > 0 ? vvHeight : window.innerHeight * 0.85) : window.innerHeight * 0.3);
+    gripMovedRef.current = false;
+    const move = (ev: PointerEvent) => {
+      if (Math.abs(ev.clientY - startY) > 6) gripMovedRef.current = true;
+      setDragSheetH(Math.max(60, startH - (ev.clientY - startY)));
+    };
+    const up = (ev: PointerEvent) => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      const h = startH - (ev.clientY - startY);
+      setDragSheetH(null);
+      const ratio = h / window.innerHeight;
+      if (ratio < 0.15) closeRail();
+      else if (ratio < 0.57) setSheetStop("collapsed");
+      else setSheetStop("expanded");
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  };
+  const sheetHeightCss =
+    dragSheetH !== null
+      ? `${dragSheetH}px`
+      : kbInset > 0 && sheetStop === "expanded"
+        ? `${vvHeight}px`
+        : sheetStop === "expanded"
+          ? "85dvh"
+          : "30dvh";
+
   const enterFocus = () => {
     setLibOpen(false);
     setDisplayOpen(false);
@@ -939,7 +1077,7 @@ export function MindmapStudio() {
           aria-label={t.railToggle}
           title={t.railToggle}
           aria-pressed={railOpen}
-          onClick={() => setRailOpen(!railOpen)}
+          onClick={toggleRail}
         >
           <span aria-hidden="true">{"▣"}</span>
         </button>
@@ -1116,7 +1254,10 @@ export function MindmapStudio() {
         ) : null}
         </>)}
 
-        <div className={`km-wrap${railOpen ? " rail-open" : ""}`}>
+        <div
+          className={`km-wrap${railOpen ? " rail-open" : ""}`}
+          style={{ ["--rail-w" as string]: `${effRailWidth}px` } as React.CSSProperties}
+        >
           <div style={{ minWidth: 0 }}>
             {view === "map" ? (
               <div
@@ -1356,7 +1497,7 @@ export function MindmapStudio() {
                                     <button
                                       role="menuitem"
                                       onClick={() => {
-                                        setRailOpen(true);
+                                        openRail();
                                         setTbMenuSel(null);
                                       }}
                                     >
@@ -1406,11 +1547,49 @@ export function MindmapStudio() {
             <button
               className="km-scrim"
               aria-label={t.closeRail}
-              onClick={() => setRailOpen(false)}
+              onClick={closeRail}
             />
           ) : null}
           <NotePanel
             className="km-rail"
+            style={
+              narrow
+                ? {
+                    height: sheetHeightCss,
+                    bottom: kbInset > 0 ? kbInset : undefined,
+                    transition: dragSheetH !== null ? "none" : undefined,
+                  }
+                : undefined
+            }
+            onClose={closeRail}
+            resizeHandle={
+              <div
+                className="km-railresize"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={t.resizeRail}
+                aria-valuemin={railMin}
+                aria-valuemax={railMax}
+                aria-valuenow={effRailWidth}
+                tabIndex={0}
+                onPointerDown={startRailResize}
+                onKeyDown={onRailResizeKey}
+              />
+            }
+            sheetHandle={
+              <button
+                type="button"
+                className="km-sheetgrip"
+                aria-label={t.sheetGrip}
+                onPointerDown={startSheetDrag}
+                onClick={() => {
+                  if (gripMovedRef.current) return;
+                  setSheetStop(sheetStop === "expanded" ? "collapsed" : "expanded");
+                }}
+              >
+                <span className="km-sheetbar" aria-hidden="true" />
+              </button>
+            }
             t={t}
             crumbs={crumbs}
             selectedLevel={selected?.level ?? 1}
@@ -1423,7 +1602,17 @@ export function MindmapStudio() {
             onLevelChange={(level) => {
               if (selected) commit(setLevel(map, selected.id, level));
             }}
-            onDefinitionFocus={() => setSession(beginDefinitionEdit)}
+            onDefinitionFocus={() => {
+              setSession(beginDefinitionEdit);
+              if (narrow) setSheetStop("expanded");
+            }}
+            onDefinitionKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                e.currentTarget.blur();
+              }
+            }}
             onDefinitionBlur={() => setSession(endDefinitionEdit)}
             onDefinitionChange={(value) => {
               if (selected) setSession((s) => setDefinitionDraft(s, curLang, value));
