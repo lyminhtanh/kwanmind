@@ -14,6 +14,7 @@ import {
   type Topic,
 } from "./mindmap.ts";
 import { truncateLabel, type ExportOptions } from "./export-image.ts";
+import { TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 
 export interface PdfBounds {
   W: number;
@@ -76,6 +77,37 @@ function quad(p0: Pt, p1: Pt, p2: Pt, t: number): Pt {
     x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
     y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
   };
+}
+
+function transformIconPath(d: string, ox: number, oyTop: number, scale: number, pageH: number): string {
+  const tokens = d.match(/[MLCZ]|-?\d*\.?\d+/g) ?? [];
+  const fmt = (n: number) => String(Math.round(n * 10) / 10);
+  const pt = (x: number, y: number) => `${fmt(ox + x * scale)} ${fmt(pageH - (oyTop + y * scale))}`;
+  const out: string[] = [];
+  let cmd = "";
+  let i = 0;
+  while (i < tokens.length) {
+    const tk = tokens[i];
+    if (/^[MLCZ]$/.test(tk)) {
+      cmd = tk;
+      out.push(cmd);
+      i++;
+      if (cmd === "Z") continue;
+    }
+    if (cmd === "M" || cmd === "L") {
+      out.push(pt(Number(tokens[i]), Number(tokens[i + 1])));
+      i += 2;
+      if (cmd === "M") cmd = "L";
+    } else if (cmd === "C") {
+      out.push(
+        `${pt(Number(tokens[i]), Number(tokens[i + 1]))} ${pt(Number(tokens[i + 2]), Number(tokens[i + 3]))} ${pt(Number(tokens[i + 4]), Number(tokens[i + 5]))}`,
+      );
+      i += 6;
+    } else {
+      i++;
+    }
+  }
+  return out.join(" ");
 }
 
 function roundedRectPath(x: number, yBottom: number, w: number, h: number, r: number): string {
@@ -199,7 +231,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const primary = (n.text[lang] ?? Object.values(n.text)[0] ?? "").normalize("NFC");
     const otherLang = state.langs.find((c) => c !== lang && n.text[c]);
     const hasCheckbox = n.done !== null;
-    const textX = x + 12 + (hasCheckbox ? 20 : 0);
+    const textX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0);
     const progress = progressOf(state, n.id, maxLevel);
     const hasKids = childrenOf(state, n.id).length > 0;
 
@@ -225,8 +257,20 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       }
     }
 
+    if (n.icon) {
+      const iconX = x + 12 + (hasCheckbox ? 20 : 0);
+      const iconY = yTop + (NODE_H - 16) / 2;
+      for (const seg of TOPIC_ICON_PATHS[n.icon]) {
+        const pathStr = transformIconPath(seg.d, iconX, iconY, 16 / 24, H);
+        if (seg.filled) {
+          page.drawSvgPath(pathStr, { color: textC, borderColor: textC, borderWidth: 0 });
+        } else {
+          page.drawSvgPath(pathStr, { color: nodeBgC, borderColor: textC, borderWidth: 1.8 });
+        }
+      }
+    }
     const primaryBaseline = yTop + (otherLang ? 19 : 23);
-    page.drawText(truncateLabel(primary, hasCheckbox ? 20 : 22), {
+    page.drawText(truncateLabel(primary, (hasCheckbox ? 20 : 22) - (n.icon ? 3 : 0)), {
       x: textX,
       y: H - primaryBaseline,
       size: 14,
@@ -235,7 +279,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     });
     if (otherLang) {
       const secondary = n.text[otherLang].normalize("NFC");
-      page.drawText(truncateLabel(secondary, 30), {
+      page.drawText(truncateLabel(secondary, 30 - (n.icon ? 3 : 0)), {
         x: textX,
         y: H - (yTop + 34),
         size: 11,

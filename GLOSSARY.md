@@ -36,7 +36,10 @@ A dashed link between two topics that are not parent and child. A pair of topics
 _Avoid_: Cross-link (in Vietnamese UI text; the button keeps the English word)
 
 **Biểu tượng**:
-A small preset mark attached to a Chủ đề, chosen from a built-in set.
+One of eight preset marks (star, flag, lightbulb, question, book, target,
+heart, people) attached to a Chủ đề — at most one per Chủ đề, never on the
+Chủ đề gốc. Stored as an optional field in the File bản đồ; an unknown id
+is dropped and reported on import.
 _Avoid_: Icon (in Vietnamese UI text)
 
 ## Reading a map

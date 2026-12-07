@@ -15,7 +15,6 @@ import {
   getTopic,
   libraryFromMap,
   mapTitle,
-  parseMindmap,
   progressOf,
   removeLibraryEntry,
   renameLibraryEntry,
@@ -27,6 +26,8 @@ import {
   setCollapsed,
   setDone,
   setLevel,
+  setTopicIcon,
+  parseMindmapDetailed,
   visibleTopics,
   withActiveState,
   type LibraryState,
@@ -61,6 +62,9 @@ import {
   type ExportPalette,
 } from "@/lib/export-image";
 import { Dock } from "./studio/Dock";
+import { IconPicker } from "./studio/IconPicker";
+import { TopicIcon } from "./studio/TopicIcon";
+import type { TopicIconId } from "@/lib/topic-icon-paths";
 import { JsonPanel } from "./studio/JsonPanel";
 import { LibraryPanel } from "./studio/LibraryPanel";
 import { NotePanel, type AsideRow } from "./studio/NotePanel";
@@ -255,6 +259,8 @@ export function MindmapStudio() {
   const [focusMode, setFocusMode] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [tbMenuSel, setTbMenuSel] = useState<number | null>(null);
+  const [iconPopSel, setIconPopSel] = useState<number | null>(null);
+  const iconPopOpen = iconPopSel !== null && iconPopSel === sel;
   const [helpOpen, setHelpOpen] = useState(false);
   const [hintStore, setHintStore] = useState<HintStore>(readHintStore);
   const [activeHint, setActiveHint] = useState<{ id: HintId; sig: string } | null>(null);
@@ -339,6 +345,16 @@ export function MindmapStudio() {
   const finishingRef = useRef(false);
 
   const t = STR[ui];
+  const iconLabels: Record<TopicIconId, string> = {
+    star: t.iconStar,
+    flag: t.iconFlag,
+    lightbulb: t.iconLightbulb,
+    question: t.iconQuestion,
+    book: t.iconBook,
+    target: t.iconTarget,
+    heart: t.iconHeart,
+    people: t.iconPeople,
+  };
   const canShowHint = (id: HintId) => {
     const r = hintStore[id];
     if (r.off) return false;
@@ -548,6 +564,10 @@ export function MindmapStudio() {
         setMoreOpen(false);
         return;
       }
+      if (e.key === "Escape" && iconPopOpen) {
+        setIconPopSel(null);
+        return;
+      }
       if (e.key === "Escape" && railOpen) {
         setRailOpen(false);
         return;
@@ -579,7 +599,7 @@ export function MindmapStudio() {
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -866,12 +886,26 @@ export function MindmapStudio() {
 
   const doImport = (raw: string) => {
     try {
-      const next = parseMindmap(JSON.parse(raw) as unknown);
+      const { state: next, skippedIcons } = parseMindmapDetailed(JSON.parse(raw) as unknown);
       commit(next);
       setCurLang(next.langs[0]);
       pick(1);
       setIoErr(false);
-      setIoMsg(ui === "vi" ? `Đã nhập ${next.nodes.length} chủ đề.` : `Imported ${next.nodes.length} topics.`);
+      let msg = ui === "vi" ? `Đã nhập ${next.nodes.length} chủ đề.` : `Imported ${next.nodes.length} topics.`;
+      if (skippedIcons.length) {
+        const parts = skippedIcons.map((w) =>
+          w.root
+            ? ui === "vi"
+              ? `Chủ đề gốc (“${w.id}”)`
+              : `root topic (“${w.id}”)`
+            : `${w.path} (“${w.id}”)`,
+        );
+        msg +=
+          ui === "vi"
+            ? ` Đã bỏ ${skippedIcons.length} Biểu tượng: ${parts.join(", ")}.`
+            : ` Skipped ${skippedIcons.length} marks: ${parts.join(", ")}.`;
+      }
+      setIoMsg(msg);
     } catch (err) {
       setIoErr(true);
       setIoMsg(err instanceof Error ? err.message : String(err));
@@ -1401,6 +1435,11 @@ export function MindmapStudio() {
                               onPointerDown={(e) => e.stopPropagation()}
                             />
                           ) : null}
+                          {n.icon ? (
+                            <span className="km-nodeicon" title={iconLabels[n.icon]}>
+                              <TopicIcon id={n.icon} size={16} />
+                            </span>
+                          ) : null}
                           <div className="tx">
                             {editing === n.id ? (
                               <input
@@ -1546,6 +1585,15 @@ export function MindmapStudio() {
                                     </button>
                                     <button
                                       role="menuitem"
+                                      onClick={() => {
+                                        setIconPopSel(sel);
+                                        setTbMenuSel(null);
+                                      }}
+                                    >
+                                      {t.mark}
+                                    </button>
+                                    <button
+                                      role="menuitem"
                                       className={linkFrom !== null ? "on" : ""}
                                       onClick={() => {
                                         toggleCrosslink();
@@ -1578,6 +1626,30 @@ export function MindmapStudio() {
                                 </div>
                               </>
                             ) : null}
+                            {iconPopOpen ? (
+                              <>
+                                <button
+                                  className="km-popscrim"
+                                  aria-label={t.mark}
+                                  onClick={() => setIconPopSel(null)}
+                                />
+                                <div className="km-pop km-tbpop km-iconpop">
+                                  <IconPicker
+                                    labels={iconLabels}
+                                    value={selTopic.icon}
+                                    noneLabel={t.clearIcon}
+                                    onPick={(id) => {
+                                      commit(setTopicIcon(map, sel, id));
+                                      setIconPopSel(null);
+                                    }}
+                                    onRemove={() => {
+                                      commit(setTopicIcon(map, sel, null));
+                                      setIconPopSel(null);
+                                    }}
+                                  />
+                                </div>
+                              </>
+                            ) : null}
                           </span>
                         </>
                       ) : null}
@@ -1598,6 +1670,7 @@ export function MindmapStudio() {
                 onToggleDone={(id, done) => commit(setDone(map, id, done))}
                 onJump={goToTopic}
                 onResultJump={goToSearchResult}
+                iconLabels={iconLabels}
               />
             )}
 
@@ -1679,6 +1752,14 @@ export function MindmapStudio() {
             }}
             onLangChange={setCurLang}
             onJump={goToTopic}
+            iconValue={selected?.icon ?? null}
+            iconLabels={iconLabels}
+            onPickIcon={(id) => {
+              if (selected) commit(setTopicIcon(map, selected.id, id));
+            }}
+            onRemoveIcon={() => {
+              if (selected) commit(setTopicIcon(map, selected.id, null));
+            }}
           />
         </div>
       </section>

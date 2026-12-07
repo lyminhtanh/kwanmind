@@ -588,3 +588,27 @@ test("export PDF downloads an editable one-page vector PDF with Vietnamese text 
   expect(gonText).toContain("Next Token Prediction");
   expect(gonText).not.toContain("Often tens of thousands");
 });
+
+test("topic icon picker in the detail panel and floating toolbar sets, changes and clears the mark", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await expect(page.locator(".km-iconpicker")).toHaveCount(0);
+  await page.locator('[data-node-id="2"]').click();
+  await expect(page.locator(".km-iconpicker")).toBeVisible();
+  await page.getByRole("button", { name: "Quan trọng" }).click();
+  await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toBeVisible();
+  await expect(page.getByRole("button", { name: "Quan trọng" })).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".km-floatbar").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Biểu tượng" }).click();
+  await expect(page.locator(".km-iconpop")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-iconpop")).toHaveCount(0);
+  await page.locator(".km-floatbar").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Biểu tượng" }).click();
+  await page.locator(".km-iconpop").getByRole("button", { name: "Mốc chính" }).click();
+  await expect(page.locator(".km-iconpop")).toHaveCount(0);
+  await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveAttribute("title", "Mốc chính");
+  await page.getByRole("button", { name: "Không gắn" }).click();
+  await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Không gắn" })).toBeDisabled();
+});

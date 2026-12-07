@@ -15,6 +15,7 @@ import {
   libraryFromMap,
   moveTopic,
   parseMindmap,
+  parseMindmapDetailed,
   progressOf,
   removeLibraryEntry,
   removeTopics,
@@ -22,11 +23,12 @@ import {
   reorderTopic,
   sampleState,
   searchOutline,
-  serializeMindmap,
   setActiveLibraryEntry,
   setCollapsed,
   setDone,
   setLevel,
+  setTopicIcon,
+  serializeMindmap,
   setText,
   visibleTopics,
   withActiveState,
@@ -295,4 +297,62 @@ test("searchOutline: level cap, collapsed branches, only-unfinished, current tex
   // English text is not searched when textOf is Vietnamese.
   assert.deepEqual(searchOutline(state, 2, foldForSearch("straight"), false, vi), []);
   assert.deepEqual(searchOutline(state, 2, "", false, vi), []);
+});
+
+const iconFile = (rootIcon, childIcon) => ({
+  langs: ["vi", "en"],
+  root: {
+    t: { vi: "Gốc", en: "Root" }, d: { vi: "đn", en: "rd" }, l: 1, i: rootIcon,
+    c: [
+      { t: { vi: "Con", en: "Child" }, d: { vi: "đn", en: "rd" }, l: 1, i: childIcon, c: [
+        { t: { vi: "Cháu", en: "Grandchild" }, d: { vi: "đn", en: "rd" }, l: 1, i: "star" },
+      ]},
+    ],
+  },
+});
+
+test("topic icon: missing i imports as null, valid i is kept, round-trip preserves", () => {
+  const missing = parseMindmap(iconFile(undefined, undefined));
+  assert.equal(missing.nodes[0].icon, null);
+  assert.equal(missing.nodes[1].icon, null);
+  const withIcon = parseMindmap(iconFile(undefined, "heart"));
+  assert.equal(withIcon.nodes[1].icon, "heart");
+  assert.equal(withIcon.nodes[2].icon, "star");
+  const reparsed = parseMindmap(serializeMindmap(withIcon, "vi").file);
+  assert.equal(reparsed.nodes[1].icon, "heart");
+  assert.equal(reparsed.nodes[2].icon, "star");
+});
+
+test("topic icon: unknown/root/non-string ids are skipped with warnings", () => {
+  const bad = parseMindmapDetailed(iconFile("flag", "rocket"));
+  assert.equal(bad.state.nodes[0].icon, null);
+  assert.equal(bad.state.nodes[1].icon, null);
+  assert.deepEqual(bad.skippedIcons, [
+    { path: "Gốc", id: "flag", root: true },
+    { path: "Gốc/Con", id: "rocket", root: false },
+  ]);
+  const numeric = parseMindmapDetailed(iconFile(undefined, 42));
+  assert.deepEqual(numeric.skippedIcons, [{ path: "Gốc/Con", id: "42", root: false }]);
+  const nulled = parseMindmapDetailed(iconFile(null, null));
+  assert.deepEqual(nulled.skippedIcons, []);
+});
+
+test("setTopicIcon sets, changes, clears; root and unknown are no-ops; cleared icon leaves no i", () => {
+  let state = parseMindmap(iconFile(undefined, undefined));
+  const child = state.nodes[1];
+  state = setTopicIcon(state, child.id, "book");
+  assert.equal(state.nodes[1].icon, "book");
+  state = setTopicIcon(state, child.id, "target");
+  assert.equal(state.nodes[1].icon, "target");
+  const rootBefore = state;
+  state = setTopicIcon(state, 1, "star");
+  assert.equal(state, rootBefore);
+  state = setTopicIcon(state, 9999, "star");
+  assert.equal(state, rootBefore);
+  const { file } = serializeMindmap(state, "vi");
+  assert.equal(file.root.c[0].i, "target");
+  state = setTopicIcon(state, child.id, null);
+  assert.equal(state.nodes[1].icon, null);
+  const cleared = serializeMindmap(state, "vi").file;
+  assert.equal("i" in cleared.root.c[0], false);
 });
