@@ -14,6 +14,7 @@ interface Props {
   onRedo: () => void;
   onLevel: (level: number) => void;
   onZoomOut: () => void;
+  onZoomMenuOpenChange?: (open: boolean) => void;
   onZoomIn: () => void;
   onFit: () => void;
   onRoot: () => void;
@@ -46,11 +47,15 @@ export function Dock({
   onRedo,
   onLevel,
   onZoomOut,
+  onZoomMenuOpenChange,
   onZoomIn,
   onFit,
   onRoot,
 }: Props) {
   const [zoomOpen, setZoomOpen] = useState(false);
+  useEffect(() => {
+    onZoomMenuOpenChange?.(zoomOpen);
+  }, [zoomOpen, onZoomMenuOpenChange]);
   useEffect(() => {
     if (!zoomOpen) return;
     const onKey = (e: KeyboardEvent) => {

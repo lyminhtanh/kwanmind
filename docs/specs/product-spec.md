@@ -43,7 +43,17 @@ folder path fails on mobile browsers.
    book, target, heart, people) attachable to a topic, chosen from the detail
    panel or the floating toolbar overflow; stored as optional file content
    per ADR 0010 and drawn identically in Bản đồ, Dàn ý, PNG and PDF.
-6. **Pinch zoom.**
+6. **Pinch zoom** (done, PO-C1..C7): two-finger touch pinch (Pointer Events)
+   and Chrome/Edge trackpad pinch (Ctrl/Cmd + wheel) on the canvas, anchored
+   at the pinch centre / cursor within the existing 0.3–2.0 clamp; stage
+   `touch-action: none` with one-finger empty-canvas pan by scrolling the
+   stage. A second finger cancels an in-flight drag (data and undo
+   untouched); the remaining finger only pans and its lift fires no
+   click/double-click. Ignored while editing text, and zoom stays put while
+   Help/palette/popovers are open (cross-link arming survives pinch). Wheel
+   without Ctrl/Cmd keeps default scrolling; page zoom is blocked only on
+   the stage (non-passive wheel + gesturestart shield). View-only: no undo,
+   no persistence, dock zoom/Fit/Root unchanged.
 7. **Lasso multi-select** (rubber-band selection).
 8. **Sync** per ADR 0006, and set the one-time price at that point.
 
