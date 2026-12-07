@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { TopicIcon } from "./TopicIcon";
+import type { TopicIconId } from "@/lib/topic-icon-paths";
 import {
   childrenOf,
   flattenOutline,
@@ -22,6 +24,7 @@ interface Props {
   onToggleDone: (id: number, done: boolean) => void;
   onJump: (id: number) => void;
   onResultJump: (id: number) => void;
+  iconLabels?: Record<TopicIconId, string>;
 }
 
 // Composite rendering: each topic row renders its children with the same
@@ -39,7 +42,14 @@ export function OutlineView({
   onToggleDone,
   onJump,
   onResultJump,
+  iconLabels,
 }: Props) {
+  const icon = (n: Topic) =>
+    n.icon ? (
+      <span className="km-nodeicon" title={iconLabels?.[n.icon]}>
+        <TopicIcon id={n.icon} size={14} />
+      </span>
+    ) : null;
   const unfinishedIds = new Set(
     flattenOutline(displayMap, maxLevel, onlyUnfinished).map((n) => n.id),
   );
@@ -87,6 +97,7 @@ export function OutlineView({
               return (
                 <li key={n.id}>
                   {checkbox(n)}
+                  {icon(n)}
                   <span className="ot" onClick={() => onResultJump(n.id)}>
                     {highlighted(n)}
                   </span>
@@ -111,6 +122,7 @@ export function OutlineView({
     return (
       <li key={n.id}>
         {checkbox(n)}
+        {icon(n)}
         <span className="ot" onClick={() => onJump(n.id)}>
           {textOf(n)}
         </span>
@@ -126,6 +138,7 @@ export function OutlineView({
     return (
       <li key={n.id}>
         {checkbox(n)}
+        {icon(n)}
         <span className="ot" onClick={() => onJump(n.id)}>
           {textOf(n)}
         </span>

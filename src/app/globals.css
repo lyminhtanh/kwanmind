@@ -154,6 +154,7 @@ textarea, select, input[type="text"] { font: inherit; font-size: 14px; color: va
 .km-ol input { margin-right: 8px; accent-color: var(--tx); }
 .km-ol .ot { cursor: pointer; }
 .km-ol .ot:hover { text-decoration: underline dotted; }
+.km-ol .km-nodeicon { display: inline-flex; vertical-align: -2px; margin-right: 4px; }
 .km-searchbox { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 140px; }
 .km-searchbox input { flex: 1; min-width: 0; }
 .km-searchbox button { flex: none; min-width: 40px; min-height: 40px; padding: 4px 10px; }
@@ -192,6 +193,12 @@ textarea, select, input[type="text"] { font: inherit; font-size: 14px; color: va
 .km-seph { width: auto; height: 1px; margin: 4px 2px; }
 .km-danger { color: var(--err); }
 .km-danger:hover { background: color-mix(in srgb, var(--err) 12%, transparent); }
+.km-nodeicon { flex: none; display: flex; align-items: center; color: inherit; }
+.km-iconpicker { display: flex; flex-direction: column; gap: 6px; }
+.km-iconrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.km-iconrow button { min-width: 40px; min-height: 40px; padding: 6px; display: flex; align-items: center; justify-content: center; }
+.km-iconnone { min-height: 40px; width: 100%; }
+.km-iconpop { min-width: 200px; }
 .km-keys { margin-top: 40px; }
 .km-keys h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin: 28px 0 12px; }
 .km-keys table { border-collapse: collapse; width: 100%; font-size: 14px; }

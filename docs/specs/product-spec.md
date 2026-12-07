@@ -39,7 +39,10 @@ folder path fails on mobile browsers.
 4. **Export PNG**, then PDF (done: editable vector PDF, one page at map
    bounds, embedded subset Be Vietnam Pro with full Vietnamese coverage —
    PO-G1..G5, no raster, no print dialog). JSON stays the File bản đồ.
-5. **Biểu tượng** — a small built-in set of marks attachable to a topic.
+5. **Biểu tượng** (done) — 8 preset marks (star, flag, lightbulb, question,
+   book, target, heart, people) attachable to a topic, chosen from the detail
+   panel or the floating toolbar overflow; stored as optional file content
+   per ADR 0010 and drawn identically in Bản đồ, Dàn ý, PNG and PDF.
 6. **Pinch zoom.**
 7. **Lasso multi-select** (rubber-band selection).
 8. **Sync** per ADR 0006, and set the one-time price at that point.

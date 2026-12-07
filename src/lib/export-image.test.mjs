@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoLayout, sampleState, setDone, setText } from "./mindmap.ts";
+import { autoLayout, sampleState, setDone, setText, setTopicIcon } from "./mindmap.ts";
+import { TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { buildMapSvg, truncateLabel } from "./export-image.ts";
 
 const palette = {
@@ -51,4 +52,16 @@ test("topic text is XML-escaped and labels truncate with an ellipsis", () => {
   const long = truncateLabel("x".repeat(40));
   assert.equal(long.length, 26);
   assert.ok(long.endsWith("…"));
+});
+
+test("a topic icon draws its paths, shifts text right 22px and truncates 3 chars sooner", () => {
+  const state = autoLayout(sampleState(), 3);
+  const plain = buildMapSvg(state, { lang: "en", maxLevel: 3, palette });
+  const withIcon = buildMapSvg(setTopicIcon(state, 2, "star"), { lang: "en", maxLevel: 3, palette });
+  assert.ok(withIcon.includes(TOPIC_ICON_PATHS.star[0].d));
+  assert.ok(!plain.includes(TOPIC_ICON_PATHS.star[0].d));
+  const tokensPlain = plain.match(/<text x="([\d.]+)"[^>]*>Tokens<\/text>/)?.[1];
+  const tokensIcon = withIcon.match(/<text x="([\d.]+)"[^>]*>Tokens<\/text>/)?.[1];
+  assert.ok(tokensPlain && tokensIcon);
+  assert.equal(Number(tokensIcon) - Number(tokensPlain), 22);
 });

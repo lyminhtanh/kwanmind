@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { StudioStrings } from "./strings";
+import { IconPicker } from "./IconPicker";
+import type { TopicIconId } from "@/lib/topic-icon-paths";
 
 export interface AsideRow {
   id: number;
@@ -29,6 +31,10 @@ interface Props {
   onLangChange: (lang: string) => void;
   onJump: (id: number) => void;
   onClose: () => void;
+  iconValue?: TopicIconId | null;
+  iconLabels?: Record<TopicIconId, string>;
+  onPickIcon?: (id: TopicIconId) => void;
+  onRemoveIcon?: () => void;
   resizeHandle?: ReactNode;
   sheetHandle?: ReactNode;
 }
@@ -53,6 +59,10 @@ export function NotePanel({
   onLangChange,
   onJump,
   onClose,
+  iconValue = null,
+  iconLabels,
+  onPickIcon,
+  onRemoveIcon,
   resizeHandle,
   sheetHandle,
 }: Props) {
@@ -87,6 +97,17 @@ export function NotePanel({
             ))}
           </select>
         </label>
+        {iconLabels && onPickIcon && onRemoveIcon && !selectedIsRoot ? (
+          <div style={{ marginTop: 10 }}>
+            <IconPicker
+              labels={iconLabels}
+              value={iconValue}
+              noneLabel={t.clearIcon}
+              onPick={onPickIcon}
+              onRemove={onRemoveIcon}
+            />
+          </div>
+        ) : null}
         <label className="km-lb" style={{ display: "block", marginTop: 8 }}>
           {t.definition} ({curLang.toUpperCase()})
         </label>

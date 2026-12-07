@@ -13,6 +13,7 @@ import {
   type MapState,
   type Topic,
 } from "./mindmap.ts";
+import { TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 
 export interface ExportPalette {
   bg: string;
@@ -130,7 +131,7 @@ function nodeSvg(
   const primary = n.text[lang] ?? Object.values(n.text)[0] ?? "";
   const otherLang = state.langs.find((c) => c !== lang && n.text[c]);
   const hasCheckbox = n.done !== null;
-  const textX = x + 12 + (hasCheckbox ? 20 : 0);
+  const textX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0);
   const primaryBaseline = y + (otherLang ? 19 : 23);
   const progress = progressOf(state, n.id, maxLevel);
   const hasKids = childrenOf(state, n.id).length > 0;
@@ -144,9 +145,21 @@ function nodeSvg(
     }
   }
 
-  svg += `<text x="${fmt(textX)}" y="${fmt(primaryBaseline)}" font-size="14" fill="${palette.nodeText}">${escXml(truncateLabel(primary, hasCheckbox ? 20 : 22))}</text>`;
+  if (n.icon) {
+    const iconX = x + 12 + (hasCheckbox ? 20 : 0);
+    const iconY = y + (NODE_H - 16) / 2;
+    const segs = TOPIC_ICON_PATHS[n.icon]
+      .map((seg) =>
+        seg.filled
+          ? `<path d="${seg.d}" fill="${palette.nodeText}" stroke="none"/>`
+          : `<path d="${seg.d}"/>`,
+      )
+      .join("");
+    svg += `<g transform="translate(${fmt(iconX)} ${fmt(iconY)}) scale(0.6667)" fill="none" stroke="${palette.nodeText}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${segs}</g>`;
+  }
+  svg += `<text x="${fmt(textX)}" y="${fmt(primaryBaseline)}" font-size="14" fill="${palette.nodeText}">${escXml(truncateLabel(primary, (hasCheckbox ? 20 : 22) - (n.icon ? 3 : 0)))}</text>`;
   if (otherLang) {
-    svg += `<text x="${fmt(textX)}" y="${fmt(y + 34)}" font-size="11" fill="${palette.nodeText}" opacity="0.7">${escXml(truncateLabel(n.text[otherLang], 30))}</text>`;
+    svg += `<text x="${fmt(textX)}" y="${fmt(y + 34)}" font-size="11" fill="${palette.nodeText}" opacity="0.7">${escXml(truncateLabel(n.text[otherLang], 30 - (n.icon ? 3 : 0)))}</text>`;
   }
 
   if (hasKids) {

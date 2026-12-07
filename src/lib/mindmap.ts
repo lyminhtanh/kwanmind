@@ -2,7 +2,10 @@
 // and returns a new one, so the same rules run in the UI and in unit tests.
 // The file format is the lesson-mindmap JSON shape (ADR 0003).
 
+import { TOPIC_ICON_IDS, type TopicIconId } from "./topic-icon-paths.ts";
+
 export type LangMap = Record<string, string>;
+export type { TopicIconId };
 
 /** One topic as stored in an imported/exported mind-map file. */
 export interface TopicInput {
@@ -10,6 +13,7 @@ export interface TopicInput {
   d?: LangMap;
   l?: number;
   c?: TopicInput[];
+  i?: string;
 }
 
 export interface MindmapFile {
@@ -28,6 +32,8 @@ export interface Topic {
   parent: number;
   /** Lesson depth 1..3. A topic is never below its parent. */
   level: number;
+  /** Biểu tượng preset id (ADR 0010), or null. Never on the root topic. */
+  icon: TopicIconId | null;
   x: number;
   y: number;
   collapsed: boolean;
@@ -208,6 +214,7 @@ export function addTopic(
     x: parent.x + NODE_W + 50,
     y: parent.y + (NODE_H + 18) * siblings.length,
     collapsed: false,
+    icon: null,
   };
   const withParent = patch(state, parentId, { collapsed: false });
   return {
@@ -297,6 +304,13 @@ export function setCollapsed(state: MapState, id: number, collapsed: boolean): M
   return patch(state, id, { collapsed });
 }
 
+/** Set (or clear) a topic's Biểu tượng. Root and unknown ids are a no-op. */
+export function setTopicIcon(state: MapState, id: number, icon: TopicIconId | null): MapState {
+  if (id === 1 || !getTopic(state, id)) return state;
+  if (icon !== null && !(TOPIC_ICON_IDS as readonly string[]).includes(icon)) return state;
+  return patch(state, id, { icon });
+}
+
 /** Raise a topic's level; descendants follow so none stays below its parent. */
 export function setLevel(state: MapState, id: number, level: number): MapState {
   const topic = getTopic(state, id);
@@ -354,7 +368,17 @@ export function autoLayout(state: MapState, maxLevel: number): MapState {
  * text `t` exists for every lang; definitions `d` exist for every lang
  * below level 3; level `l` is 1, 2 or 3 and never below the parent's.
  */
+export interface SkippedIcon {
+  path: string;
+  id: string;
+  root: boolean;
+}
+
 export function parseMindmap(input: unknown): MapState {
+  return parseMindmapDetailed(input).state;
+}
+
+export function parseMindmapDetailed(input: unknown): { state: MapState; skippedIcons: SkippedIcon[] } {
   const errors: string[] = [];
   const file = (input ?? {}) as Partial<MindmapFile>;
   const langs = Array.isArray(file.langs) && file.langs.length ? file.langs : null;
@@ -393,10 +417,23 @@ export function parseMindmap(input: unknown): MapState {
   }
 
   const nodes: Topic[] = [];
+  const skippedIcons: SkippedIcon[] = [];
   let nextId = 1;
-  const build = (n: TopicInput, parent: number, parentLevel: number) => {
+  const build = (n: TopicInput, parent: number, parentLevel: number, path: string) => {
     const level = Math.max(n.l ?? 1, parentLevel);
     const id = nextId++;
+    let icon: TopicIconId | null = null;
+    const rawIcon: unknown = (n as TopicInput).i;
+    if (rawIcon !== null && rawIcon !== undefined) {
+      const iconId = String(rawIcon);
+      if (parent === 0) {
+        skippedIcons.push({ path, id: iconId, root: true });
+      } else if ((TOPIC_ICON_IDS as readonly string[]).includes(iconId)) {
+        icon = iconId as TopicIconId;
+      } else {
+        skippedIcons.push({ path, id: iconId, root: false });
+      }
+    }
     nodes.push({
       id,
       text: { ...n.t },
@@ -407,10 +444,13 @@ export function parseMindmap(input: unknown): MapState {
       x: 0,
       y: 0,
       collapsed: false,
+      icon,
     });
-    (n.c ?? []).forEach((c) => build(c, id, level));
+    (n.c ?? []).forEach((c) =>
+      build(c, id, level, `${path}/${c.t?.[checkedLangs[0]]?.slice(0, 24) ?? "?"}`),
+    );
   };
-  build(rootInput, 0, 1);
+  build(rootInput, 0, 1, rootInput.t?.[checkedLangs[0]]?.slice(0, 24) ?? "root");
   const state: MapState = {
     nodes,
     links: [],
@@ -419,7 +459,7 @@ export function parseMindmap(input: unknown): MapState {
     source: file.source ?? "",
     nextId,
   };
-  return autoLayout(state, MAX_LEVEL);
+  return { state: autoLayout(state, MAX_LEVEL), skippedIcons };
 }
 
 /** Write a state back to the file format, filling gaps with the primary lang. */
@@ -444,6 +484,7 @@ export function serializeMindmap(
     if (!Object.keys(def).length && level <= 2) missingDefinitions += 1;
     const out: TopicInput = { t: text, l: level };
     if (Object.keys(def).length) out.d = def;
+    if (n.id !== 1 && n.icon) out.i = n.icon;
     const kids = childrenOf(state, n.id);
     if (kids.length) out.c = kids.map((c) => build(c, level));
     return out;
@@ -490,6 +531,7 @@ export function blankState(lang: string): MapState {
         x: 24,
         y: 24,
         collapsed: false,
+        icon: null,
       },
     ],
     links: [],
