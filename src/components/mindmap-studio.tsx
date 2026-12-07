@@ -771,21 +771,47 @@ export function MindmapStudio() {
     }
   };
 
-  const exportPng = async () => {
+  const getExportPalette = (): ExportPalette => {
     const rootStyle = getComputedStyle(document.documentElement);
     const cssVar = (name: string, fallback: string) =>
       rootStyle.getPropertyValue(name).trim() || fallback;
-    const palette: ExportPalette =
-      stageStyle === "mono"
-        ? {
-            bg: cssVar("--sf", "#f6f6f5"),
-            nodeBg: cssVar("--bg", "#ffffff"),
-            nodeText: cssVar("--tx", "#0b0b0b"),
-            line: cssVar("--mu", "#6b6b68"),
-            root: cssVar("--ac", "#1c9c85"),
-            progress: cssVar("--ac", "#1c9c85"),
-          }
-        : STAGE_EXPORT_PALETTES[stageStyle];
+    return stageStyle === "mono"
+      ? {
+          bg: cssVar("--sf", "#f6f6f5"),
+          nodeBg: cssVar("--bg", "#ffffff"),
+          nodeText: cssVar("--tx", "#0b0b0b"),
+          line: cssVar("--mu", "#6b6b68"),
+          root: cssVar("--ac", "#1c9c85"),
+          progress: cssVar("--ac", "#1c9c85"),
+        }
+      : STAGE_EXPORT_PALETTES[stageStyle];
+  };
+  const slugMapName = (name: string) =>
+    name.replace(/[^\p{L}\p{N}+-]+/gu, "-").replace(/^-+|-+$/g, "") || "kwanmind-map";
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const exportPdf = async () => {
+    try {
+      const { buildMapPdf } = await import("@/lib/export-pdf");
+      const base = slugMapName(active.name);
+      const bytes = await buildMapPdf(displayMap, {
+        lang: curLang,
+        maxLevel,
+        palette: getExportPalette(),
+        title: base,
+      });
+      const url = URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${base}.pdf`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch {
+      setPdfError(t.pdfError);
+      window.setTimeout(() => setPdfError(null), 6000);
+    }
+  };
+  const exportPng = async () => {
+    const palette = getExportPalette();
     const svg = buildMapSvg(displayMap, { lang: curLang, maxLevel, palette });
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
     try {
@@ -1130,6 +1156,9 @@ export function MindmapStudio() {
                 <div className="km-menucol" role="menu">
                   <button role="menuitem" onClick={() => { setMoreOpen(false); void exportPng(); }}>
                     {t.exportPng}
+                  </button>
+                  <button role="menuitem" onClick={() => { setMoreOpen(false); void exportPdf(); }}>
+                    {t.exportPdf}
                   </button>
                   <button role="menuitem" onClick={() => { setIoOpen((v) => !v); setMoreOpen(false); }}>
                     {t.fileMap}
@@ -1671,6 +1700,11 @@ export function MindmapStudio() {
             <Shortcuts ui={ui} />
             <button onClick={resetHints}>{t.showHintsAgain}</button>
           </div>
+        </div>
+      ) : null}
+      {pdfError && !focusMode ? (
+        <div className="km-smartchip" role="status">
+          <span>{pdfError}</span>
         </div>
       ) : null}
       {activeHint && candidate?.sig === activeHint.sig && !focusMode ? (

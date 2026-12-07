@@ -1,0 +1,269 @@
+// Vector PDF export: the same visible map, palette and geometry as the
+// PNG export (export-image.ts), drawn with pdf-lib and an embedded subset
+// of Be Vietnam Pro so Vietnamese text stays selectable. pdf-lib/fontkit
+// load lazily on first export. Pure bounds helpers are unit-testable.
+
+import {
+  NODE_H,
+  NODE_W,
+  childrenOf,
+  getTopic,
+  progressOf,
+  visibleTopics,
+  type MapState,
+  type Topic,
+} from "./mindmap.ts";
+import { truncateLabel, type ExportOptions } from "./export-image.ts";
+
+export interface PdfBounds {
+  W: number;
+  H: number;
+  minX: number;
+  minY: number;
+}
+
+const PAD = 24;
+
+/** Page size/offsets identical to buildMapSvg (same padding and minimums). */
+export function pdfPageBounds(state: MapState, maxLevel: number): PdfBounds {
+  const visible = visibleTopics(state, maxLevel);
+  let minX = 0;
+  let minY = 0;
+  let maxX = NODE_W;
+  let maxY = NODE_H;
+  for (const n of visible) {
+    minX = Math.min(minX, n.x);
+    minY = Math.min(minY, n.y);
+    maxX = Math.max(maxX, n.x + NODE_W);
+    maxY = Math.max(maxY, n.y + NODE_H);
+  }
+  return {
+    W: Math.max(320, maxX - minX + PAD * 2),
+    H: Math.max(240, maxY - minY + PAD * 2),
+    minX,
+    minY,
+  };
+}
+
+type Rgb = { r: number; g: number; b: number };
+
+function hexRgb(hex: string): Rgb {
+  const m = hex.replace("#", "");
+  const full = m.length === 3 ? m.split("").map((c) => c + c).join("") : m;
+  return {
+    r: parseInt(full.slice(0, 2), 16) / 255,
+    g: parseInt(full.slice(2, 4), 16) / 255,
+    b: parseInt(full.slice(4, 6), 16) / 255,
+  };
+}
+
+interface Pt {
+  x: number;
+  y: number;
+}
+
+function cubic(p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: number): Pt {
+  const u = 1 - t;
+  return {
+    x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+    y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
+  };
+}
+
+function quad(p0: Pt, p1: Pt, p2: Pt, t: number): Pt {
+  const u = 1 - t;
+  return {
+    x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+    y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
+  };
+}
+
+function roundedRectPath(x: number, yBottom: number, w: number, h: number, r: number): string {
+  const k = 0.5523 * r;
+  const x2 = x + w;
+  const y2 = yBottom + h;
+  return [
+    `M ${x + r} ${yBottom}`,
+    `L ${x2 - r} ${yBottom}`,
+    `C ${x2 - r + k} ${yBottom}, ${x2} ${yBottom + k}, ${x2} ${yBottom + r}`,
+    `L ${x2} ${y2 - r}`,
+    `C ${x2} ${y2 - r + k}, ${x2 - r + k} ${y2}, ${x2 - r} ${y2}`,
+    `L ${x + r} ${y2}`,
+    `C ${x + r - k} ${y2}, ${x} ${y2 - r + k}, ${x} ${y2 - r}`,
+    `L ${x} ${yBottom + r}`,
+    `C ${x} ${yBottom + r - k}, ${x + r - k} ${yBottom}, ${x + r} ${yBottom}`,
+    "Z",
+  ].join(" ");
+}
+
+export interface BuildPdfOptions extends ExportOptions {
+  title: string;
+}
+
+export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promise<Uint8Array> {
+  const { lang, maxLevel, palette } = opts;
+  const [{ PDFDocument, rgb }, fontkitMod] = await Promise.all([
+    import("pdf-lib"),
+    import("@pdf-lib/fontkit"),
+  ]);
+  const fontkit = fontkitMod.default;
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const fontBytes = await (await fetch("/fonts/BeVietnamPro-Regular.ttf")).arrayBuffer();
+  const font = await doc.embedFont(fontBytes, { subset: true });
+  doc.setTitle(opts.title);
+
+  const visible = visibleTopics(state, maxLevel);
+  const visibleIds = new Set(visible.map((n) => n.id));
+  const { W, H, minX, minY } = pdfPageBounds(state, maxLevel);
+  const X = (x: number) => x - minX + PAD;
+  const Y = (y: number) => y - minY + PAD;
+  const page = doc.addPage([W, H]);
+  const line = rgb(...Object.values(hexRgb(palette.line)) as [number, number, number]);
+  const rootC = rgb(...Object.values(hexRgb(palette.root)) as [number, number, number]);
+  const textC = rgb(...Object.values(hexRgb(palette.nodeText)) as [number, number, number]);
+  const nodeBgC = rgb(...Object.values(hexRgb(palette.nodeBg)) as [number, number, number]);
+  const progC = rgb(...Object.values(hexRgb(palette.progress)) as [number, number, number]);
+
+  page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: rgb(...Object.values(hexRgb(palette.bg)) as [number, number, number]) });
+
+  const strokePolyline = (pts: Pt[], color: Rgb, width: number, opacity: number) => {
+    const c = rgb(color.r, color.g, color.b);
+    for (let i = 1; i < pts.length; i++) {
+      page.drawLine({ start: pts[i - 1], end: pts[i], thickness: width, color: c, opacity });
+    }
+  };
+  const dashPolyline = (pts: Pt[], color: Rgb, width: number) => {
+    // Walk the polyline placing 5-unit dashes with 4-unit gaps (matches SVG).
+    const lens: number[] = [];
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      lens.push(d);
+      total += d;
+    }
+    const at = (dist: number): Pt => {
+      let rem = dist;
+      for (let i = 0; i < lens.length; i++) {
+        if (rem <= lens[i] || i === lens.length - 1) {
+          const t = lens[i] === 0 ? 0 : Math.min(1, rem / lens[i]);
+          return {
+            x: pts[i].x + (pts[i + 1].x - pts[i].x) * t,
+            y: pts[i].y + (pts[i + 1].y - pts[i].y) * t,
+          };
+        }
+        rem -= lens[i];
+      }
+      return pts[pts.length - 1];
+    };
+    const c = rgb(color.r, color.g, color.b);
+    let d = 0;
+    while (d < total) {
+      page.drawLine({ start: at(d), end: at(Math.min(d + 5, total)), thickness: width, color: c });
+      d += 9;
+    }
+  };
+
+  for (const n of visible) {
+    const parent = getTopic(state, n.parent);
+    if (!parent || !visibleIds.has(parent.id)) continue;
+    const p0 = { x: X(parent.x + NODE_W), y: H - Y(parent.y + NODE_H / 2) };
+    const p3 = { x: X(n.x), y: H - Y(n.y + NODE_H / 2) };
+    const mx = (p0.x + p3.x) / 2;
+    const pts: Pt[] = [];
+    for (let i = 0; i <= 24; i++) pts.push(cubic(p0, { x: mx, y: p0.y }, { x: mx, y: p3.y }, p3, i / 24));
+    strokePolyline(pts, hexRgb(palette.line), 2, 0.7);
+  }
+
+  for (const link of state.links) {
+    const a = getTopic(state, link.from);
+    const b = getTopic(state, link.to);
+    if (!a || !b || !visibleIds.has(a.id) || !visibleIds.has(b.id)) continue;
+    const p0 = { x: X(a.x + NODE_W / 2), y: H - Y(a.y + NODE_H) };
+    const p2 = { x: X(b.x + NODE_W / 2), y: H - Y(b.y + NODE_H) };
+    const p1 = { x: (p0.x + p2.x) / 2, y: H - Y(Math.max(a.y, b.y) + NODE_H + 95) };
+    const pts: Pt[] = [];
+    for (let i = 0; i <= 32; i++) pts.push(quad(p0, p1, p2, i / 32));
+    dashPolyline(pts, hexRgb(palette.root), 2);
+  }
+
+  for (const n of visible) {
+    drawNode(n);
+  }
+
+  function drawNode(n: Topic) {
+    const x = X(n.x);
+    const yTop = Y(n.y);
+    const yBot = H - (yTop + NODE_H);
+    const root = n.id === 1;
+    const primary = (n.text[lang] ?? Object.values(n.text)[0] ?? "").normalize("NFC");
+    const otherLang = state.langs.find((c) => c !== lang && n.text[c]);
+    const hasCheckbox = n.done !== null;
+    const textX = x + 12 + (hasCheckbox ? 20 : 0);
+    const progress = progressOf(state, n.id, maxLevel);
+    const hasKids = childrenOf(state, n.id).length > 0;
+
+    page.drawSvgPath(roundedRectPath(x, yBot, NODE_W, NODE_H, 14), {
+      color: nodeBgC,
+      borderColor: root ? rootC : line,
+      borderWidth: root ? 2.5 : 1.5,
+    });
+
+    if (hasCheckbox) {
+      page.drawSvgPath(roundedRectPath(x + 10, H - (yTop + 12 + 14), 14, 14, 3), {
+        color: nodeBgC,
+        borderColor: line,
+        borderWidth: 1.5,
+      });
+      if (n.done) {
+        const tick: Pt[] = [
+          { x: x + 13, y: H - (yTop + 19) },
+          { x: x + 17, y: H - (yTop + 23) },
+          { x: x + 22, y: H - (yTop + 14) },
+        ];
+        strokePolyline(tick, hexRgb(palette.root), 2, 1);
+      }
+    }
+
+    const primaryBaseline = yTop + (otherLang ? 19 : 23);
+    page.drawText(truncateLabel(primary, hasCheckbox ? 20 : 22), {
+      x: textX,
+      y: H - primaryBaseline,
+      size: 14,
+      font,
+      color: textC,
+    });
+    if (otherLang) {
+      const secondary = n.text[otherLang].normalize("NFC");
+      page.drawText(truncateLabel(secondary, 30), {
+        x: textX,
+        y: H - (yTop + 34),
+        size: 11,
+        font,
+        color: textC,
+        opacity: 0.7,
+      });
+    }
+
+    if (hasKids) {
+      const cx = x + NODE_W - 11;
+      const cy = H - (yTop + NODE_H / 2);
+      page.drawCircle({ x: cx, y: cy, size: 7, borderColor: textC, borderWidth: 1, borderOpacity: 0.7 });
+      const glyph = n.collapsed ? "+" : "−";
+      const gw = font.widthOfTextAtSize(glyph, 10);
+      page.drawText(glyph, { x: cx - gw / 2, y: cy - 3.5, size: 10, font, color: textC, opacity: 0.7 });
+    }
+
+    if (progress !== null) {
+      page.drawRectangle({
+        x: x + 12,
+        y: H - (yTop + NODE_H - 6) - 3.5,
+        width: progress * (NODE_W - 24),
+        height: 3.5,
+        color: progC,
+      });
+    }
+  }
+
+  return doc.save();
+}
