@@ -17,6 +17,7 @@ import {
   removeLibraryEntry,
   removeTopics,
   renameLibraryEntry,
+  reorderTopic,
   sampleState,
   serializeMindmap,
   setActiveLibraryEntry,
@@ -229,4 +230,15 @@ test("library add, activate, rename, and remove keep a valid active entry", () =
   // The last map cannot be removed.
   assert.equal(removeLibraryEntry(lib, "a"), lib);
   assert.equal(setActiveLibraryEntry(lib, "missing"), lib);
+});
+
+test("reorderTopic moves within siblings, to the end when beforeId is null", () => {
+  let state = parseMindmap(smallFile);
+  state = reorderTopic(state, 4, 2);
+  assert.deepEqual(childrenOf(state, 1).map((n) => n.text.en), ["B", "A"]);
+  state = reorderTopic(state, 4, null);
+  assert.deepEqual(childrenOf(state, 1).map((n) => n.text.en), ["A", "B"]);
+  // Cross-parent and root moves are refused.
+  assert.equal(reorderTopic(state, 3, 4), state);
+  assert.equal(reorderTopic(state, 1, null), state);
 });

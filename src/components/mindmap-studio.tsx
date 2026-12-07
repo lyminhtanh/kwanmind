@@ -447,6 +447,19 @@ export function MindmapStudio() {
       if (!cur || !cur.moved) return;
       const targetEl = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
       const targetId = Number(targetEl?.closest("[data-node-id]")?.getAttribute("data-node-id"));
+      let reorderBeforeId: number | null = null;
+      if (mode === "auto" && cur.ids.length === 1 && cur.ids[0] !== 1) {
+        const draggedId = cur.ids[0];
+        const topic = getTopic(map, draggedId);
+        const shown = getTopic(displayMap, draggedId);
+        if (topic && shown) {
+          const dropY = shown.y + cur.dy;
+          const below = childrenOf(displayMap, topic.parent)
+            .filter((c) => c.id !== draggedId && c.level <= maxLevel)
+            .find((c) => c.y > dropY);
+          reorderBeforeId = below ? below.id : null;
+        }
+      }
       setSession((s) =>
         applyDrop(s, {
           ids: cur.ids,
@@ -454,6 +467,7 @@ export function MindmapStudio() {
           dx: cur.dx,
           dy: cur.dy,
           free: mode === "free",
+          reorderBeforeId,
         }),
       );
     };

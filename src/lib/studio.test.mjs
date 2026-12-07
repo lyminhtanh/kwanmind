@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getTopic, parseMindmap, setText } from "./mindmap.ts";
+import { childrenOf, getTopic, parseMindmap, setText } from "./mindmap.ts";
 import {
   addChildSession,
   addSiblingSession,
@@ -158,8 +158,40 @@ test("applyDrop moves in free-form and snaps back in auto layout", () => {
   const after = getTopic(moved.map, 2);
   assert.equal(after.x, before.x + 10);
   assert.equal(after.y, before.y + 20);
-  const snapped = applyDrop(s, { ids: [2], targetId: null, dx: 10, dy: 20, free: false });
+  const snapped = applyDrop(s, { ids: [2, 4], targetId: null, dx: 10, dy: 20, free: false });
   assert.equal(snapped, s);
+});
+
+test("applyDrop reorders a single topic in auto layout, no undo when unchanged", () => {
+  const s = session();
+  const moved = applyDrop(s, {
+    ids: [4],
+    targetId: null,
+    dx: 0,
+    dy: -100,
+    free: false,
+    reorderBeforeId: 2,
+  });
+  assert.deepEqual(childrenOf(moved.map, 1).map((c) => c.id), [4, 2]);
+  assert.equal(moved.undoStack.length, 1);
+  const same = applyDrop(moved, {
+    ids: [4],
+    targetId: null,
+    dx: 0,
+    dy: 0,
+    free: false,
+    reorderBeforeId: 2,
+  });
+  assert.equal(same, moved);
+  const multi = applyDrop(s, {
+    ids: [2, 4],
+    targetId: null,
+    dx: 0,
+    dy: -50,
+    free: false,
+    reorderBeforeId: 2,
+  });
+  assert.equal(multi, s);
 });
 
 test("link mode toggles from selection and clears", () => {

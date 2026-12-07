@@ -38,6 +38,27 @@ test("theme switch sets data-theme through the theme module", async ({ page }) =
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
+test("dragging a topic up reorders it among its siblings in auto layout", async ({ page }) => {
+  await page.goto("/");
+  const training = page.locator(".km-node").filter({ hasText: "Training" });
+  const tokens = page.locator(".km-node").filter({ hasText: "Tokens" });
+  await expect(training).toBeVisible();
+  const from = await training.boundingBox();
+  const above = await tokens.boundingBox();
+  if (!from || !above) throw new Error("node boxes missing");
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(above.x + above.width / 2, above.y - 25, { steps: 12 });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await expect
+    .poll(async () => {
+      const text = (await page.locator(".km-ol").textContent()) ?? "";
+      return text.indexOf("Training") < text.indexOf("Tokens");
+    })
+    .toBe(true);
+});
+
 test("library: create a map, then switch back to the sample", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Thư viện" }).click();
