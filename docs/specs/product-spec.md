@@ -123,12 +123,21 @@ otherwise frozen from Layout v2. Decisions Q1–Q4, Q11 of the grill.
   chi tiết becomes the 2-stop bottom sheet ("Ngăn chi tiết -- thu gọn" /
   "Ngăn chi tiết -- mở rộng", opens at the expanded stop without covering
   100% of the screen); needs a glossary change plus a new ADR — drawer rule
-  in Layout v2/glossary is superseded when this lands. Q10: Dàn ý search
-  ("Tìm Chủ đề...") over current-language text, accent/case-insensitive
-  (đ→d), within the current Mức chi tiết including collapsed Nhánh,
-  intersected with Việc chưa xong when that filter is on; flat results each
-  with their path; clicking a result goes to Bản đồ with ancestor Nhánh
-  expanded. Q12 is the Q5 root rule above.
+  in Layout v2/glossary is superseded when this lands. Đợt 2.3 — Q10 (done, PO-E1..E7): Dàn ý search box (always visible in the
+  Dàn ý toolbar, left of "Chỉ việc chưa xong"; placeholder "Tìm Chủ đề...",
+  no global open shortcut). Matches current-language topic text only (never
+  Định nghĩa, never other languages, never across Bản đồ), folding đ→d via
+  NFD accent-strip, case-insensitive, trimmed, run on committed input (IME
+  composing keeps the last committed results; compositionend filters at
+  once). Results intersect the Mức chi tiết cap and, when on, Việc chưa xong
+  itself; collapsed Nhánh are searched without auto-expanding. Non-empty
+  query renders a flat preorder list with <mark> on the matched span of the
+  original text, the ancestor path from Chủ đề gốc, and per-topic checkboxes;
+  empty query returns the nested outline. Clicking/Enter jumps to the first
+  (or clicked) result: Bản đồ view, collapsed ancestors opened (not the
+  result itself), topic selected and centred, zoom unchanged, no Ngăn, no new
+  undo step. Esc in the box clears the query first (focus stays), then blurs;
+  the query dies when leaving Dàn ý and is never persisted. No new ADR (PO-E8). Q12 is the Q5 root rule above.
 - Đợt 2.1 (done, spirit grill PO-S1..S5): icon-only Top Bar (brand mark only,
   map name and Bản đồ/Dàn ý text kept; Thư viện/Ngăn chi tiết/Chế độ tập trung
   icon-only with tooltips ≥40px), one-column ⋯ menu holding Xuất PNG, File bản

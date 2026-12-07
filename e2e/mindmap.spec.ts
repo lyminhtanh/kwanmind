@@ -210,3 +210,89 @@ test("floating toolbar hides in outline, while editing, and in focus mode", asyn
   await page.getByRole("button", { name: "Chế độ tập trung" }).click();
   await expect(page.locator(".km-floatbar")).toHaveCount(0);
 });
+
+test("outline search: folded match with mark; definitions and other language do not match; Esc clears then blurs", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  const box = page.getByRole("textbox", { name: "Tìm trong Dàn ý" });
+  await box.fill("token");
+  await expect(page.locator(".km-search")).toBeVisible();
+  await expect(page.locator(".km-search mark").first()).toHaveText("Token");
+  await box.fill("small pieces");
+  await expect(page.locator(".km-ol")).toContainText("Không tìm thấy Chủ đề nào.");
+  await box.fill("bo tach");
+  await expect(page.locator(".km-ol")).toContainText("Không tìm thấy Chủ đề nào.");
+  await box.press("Escape");
+  await expect(box).toHaveValue("");
+  await expect(box).toBeFocused();
+  await expect(page.locator(".km-search")).toHaveCount(0);
+  await box.press("Escape");
+  await expect(box).not.toBeFocused();
+});
+
+test("outline search respects level cap, collapsed branches, unfinished filter and result checkbox", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').click();
+  await page.locator(".km-floatbar").getByRole("button", { name: "☑ Checkbox" }).click();
+  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn / Mở" }).click();
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  const box = page.getByRole("textbox", { name: "Tìm trong Dàn ý" });
+  await box.fill("tokenizer");
+  await expect(page.locator(".km-search")).toContainText("Tokenizer");
+  await page.getByRole("button", { name: "Chỉ việc chưa xong" }).click();
+  await expect(page.locator(".km-ol")).toContainText("Không tìm thấy Chủ đề nào.");
+  await page.getByRole("button", { name: "Chỉ việc chưa xong" }).click();
+  await box.fill("often");
+  await page.getByRole("button", { name: "Gọn", exact: true }).click();
+  await expect(page.locator(".km-ol")).toContainText("Không tìm thấy Chủ đề nào.");
+  await page.getByRole("button", { name: "Đầy đủ", exact: true }).click();
+  await expect(page.locator(".km-search")).toContainText("Often tens of thousands of entries");
+  await box.fill("tokens");
+  const rowCheckbox = page.locator(".km-search li").first().locator('input[type="checkbox"]');
+  await expect(rowCheckbox).toBeVisible();
+  await rowCheckbox.check();
+  await page.getByRole("button", { name: "Bản đồ" }).click();
+  await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toBeChecked();
+});
+
+test("clicking a search result expands ancestors, selects and centres it without a new undo step", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="6"]').click();
+  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn / Mở" }).click();
+  const canvasWidth = await page.locator(".km-canvas").evaluate((el) => (el as HTMLElement).style.width);
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("textbox", { name: "Tìm trong Dàn ý" }).fill("logits");
+  await page.locator(".km-search .ot").first().click();
+  await expect(page.locator('[data-node-id="7"]')).toHaveClass(/sel/);
+  await expect(page.locator('[data-node-id="6"] .cb')).toHaveText("−");
+  await expect(page.locator(".km-canvas")).toHaveCSS("width", canvasWidth);
+  await expect
+    .poll(async () => {
+      const stage = await page.locator(".km-stage").boundingBox();
+      const node = await page.locator('[data-node-id="7"]').boundingBox();
+      if (!stage || !node) return 9999;
+      return Math.abs(node.y + node.height / 2 - (stage.y + stage.height / 2));
+    })
+    .toBeLessThan(80);
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(page.locator('[data-node-id="7"]')).toBeVisible();
+  await expect(page.locator('[data-node-id="6"] .cb')).toHaveText("−");
+});
+
+test("outline search keeps input intact while IME composing and filters on compositionend", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  const box = page.getByRole("textbox", { name: "Tìm trong Dàn ý" });
+  await box.evaluate((el) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    setter?.call(el, "duong");
+    el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, data: "duong" }));
+  });
+  await expect(box).toHaveValue("duong");
+  await expect(page.locator(".km-search")).toHaveCount(0);
+  await box.evaluate((el) => {
+    el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+  });
+  await expect(page.locator(".km-ol")).toContainText("Không tìm thấy Chủ đề nào.");
+});
