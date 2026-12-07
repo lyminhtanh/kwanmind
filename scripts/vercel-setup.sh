@@ -210,7 +210,7 @@ banner "Deploy Kwanmind to Vercel from GitHub Actions"
 stage "Vercel: access token"
 say "CI needs a token to deploy. It is stored only as a GitHub secret."
 open_url "https://vercel.com/account/tokens"
-step "Click Create Token. Name: kwanmind-ci. Scope: your account. Expiry: your choice."
+step "Click Create Token. Name: kwanmind-ci. Scope: Full Account (first dropdown option — not a team, not a project). Expiry: your choice."
 step "Copy the token, then paste it at the prompt (Cmd+V / Ctrl+Shift+V / right-click Paste)."
 if [[ -n "${VERCEL_TOKEN:-}" ]]; then
   say "VERCEL_TOKEN is already set in the environment; skipping the prompt."
@@ -228,7 +228,7 @@ fi
 say "Checking the token with Vercel..."
 if ! npx --yes vercel@latest whoami --token "$VERCEL_TOKEN"; then
   warn "Vercel did not accept this token (User not found usually means a wrong, truncated, or revoked token)."
-  step "Create a fresh token at https://vercel.com/account/tokens — scope: your account, not a team."
+  step "Create a fresh token at https://vercel.com/account/tokens — scope: Full Account. Team- or project-scoped tokens fail this user check with the same error."
   step "Copy the whole token in one paste, then rerun this wizard."
   exit 1
 fi
