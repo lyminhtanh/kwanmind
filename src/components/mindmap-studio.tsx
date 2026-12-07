@@ -131,6 +131,24 @@ function readStoredLibrary(): LibraryState | null {
   }
 }
 
+const UI_LANG_KEY = "kwanmind.uiLang";
+function readStoredUiLang(): UiLang {
+  try {
+    const saved = window.localStorage.getItem(UI_LANG_KEY);
+    if (saved === "vi" || saved === "en") return saved;
+  } catch {
+    // Fall through to the browser language.
+  }
+  try {
+    return navigator.language.toLowerCase().startsWith("vi") ? "vi" : "en";
+  } catch {
+    return "vi";
+  }
+}
+function getViSnapshot(): UiLang {
+  return "vi";
+}
+
 function readStoredRailWidth(): number | null {
   try {
     const value = Number(window.localStorage.getItem(RAIL_WIDTH_KEY));
@@ -204,7 +222,20 @@ export function MindmapStudio() {
     setSession(createSession(active.state));
   }
   const { map, sel, multi, editing, editDraft: editText, linkFrom } = session;
-  const [ui, setUi] = useState<UiLang>("vi");
+  const storedUi = useSyncExternalStore(subscribeStored, readStoredUiLang, getViSnapshot);
+  const [uiOverride, setUiOverride] = useState<UiLang | null>(null);
+  const ui = uiOverride ?? storedUi;
+  const setUi = (lang: UiLang) => {
+    setUiOverride(lang);
+    try {
+      localStorage.setItem(UI_LANG_KEY, lang);
+    } catch {
+      // Preference only.
+    }
+  };
+  useEffect(() => {
+    document.documentElement.lang = ui;
+  }, [ui]);
   const [curSel, setCurSel] = useState<string | null>(null);
   const curLang = curSel && map.langs.includes(curSel) ? curSel : map.langs[0];
   const setCurLang = (lang: string) => setCurSel(lang);
@@ -1039,7 +1070,7 @@ export function MindmapStudio() {
           <Unicorn className="lg" />
         </div>
         <span className="km-mapname" title={active.name}>{active.name}</span>
-        <div className="km-seg" role="group" aria-label="View">
+        <div className="km-seg" role="group" aria-label={t.viewGroup}>
           <button className={view === "map" ? "on" : ""} onClick={() => { clearOutlineSearch(); setView("map"); }}>
             {t.map}
           </button>
@@ -1122,7 +1153,7 @@ export function MindmapStudio() {
               />
               <div className="km-pop km-displaypop">
                 <div className="km-lb">{t.themeGroup}</div>
-                <div className="km-seg km-popseg" role="group" aria-label="Theme">
+                <div className="km-seg km-popseg" role="group" aria-label={t.themeGroup}>
                   {(
                     [
                       ["auto", t.themeAuto],
@@ -1137,7 +1168,7 @@ export function MindmapStudio() {
                   ))}
                 </div>
                 <div className="km-lb">{t.canvasStyle}</div>
-                <div className="km-seg km-popseg" role="group" aria-label="Stage style">
+                <div className="km-seg km-popseg" role="group" aria-label={t.canvasStyle}>
                   {(
                     [
                       ["mono", "Mono"],
@@ -1156,7 +1187,7 @@ export function MindmapStudio() {
                   ))}
                 </div>
                 <div className="km-lb">{t.layoutGroup}</div>
-                <div className="km-seg km-popseg" role="group" aria-label="Layout">
+                <div className="km-seg km-popseg" role="group" aria-label={t.layoutGroup}>
                   <button className={mode === "auto" ? "on" : ""} onClick={() => chooseMode("auto")}>
                     Auto layout
                   </button>
@@ -1165,7 +1196,7 @@ export function MindmapStudio() {
                   </button>
                 </div>
                 <div className="km-lb">{t.languageGroup}</div>
-                <div className="km-seg km-popseg" role="group" aria-label="Language">
+                <div className="km-seg km-popseg" role="group" aria-label={t.languageGroup}>
                   <button className={ui === "vi" ? "on" : ""} onClick={() => setUi("vi")}>
                     VI
                   </button>
@@ -1408,7 +1439,7 @@ export function MindmapStudio() {
                               }}
                               onPointerDown={(e) => e.stopPropagation()}
                             >
-                              {n.collapsed ? "+" : "−"}
+                              <span aria-hidden="true">{n.collapsed ? "+" : "−"}</span>
                             </button>
                           ) : null}
                           {progress !== null ? (
@@ -1425,12 +1456,12 @@ export function MindmapStudio() {
                       onDoubleClick={(e) => e.stopPropagation()}
                     >
                       <button aria-label={t.child} title={t.child} onClick={() => addChildAndEdit(sel)}>
-                        {"＋"}
+                        <span aria-hidden="true">{"＋"}</span>
                       </button>
                       {selTopic.id !== 1 ? (
                         <>
                           <button aria-label={t.sibling} title={t.sibling} onClick={() => addSiblingAndEdit(sel)}>
-                            {"⊕"}
+                            <span aria-hidden="true">{"⊕"}</span>
                           </button>
                           <button
                             className={selTopic.done !== null ? "on" : ""}
@@ -1440,7 +1471,7 @@ export function MindmapStudio() {
                               commit(setDone(map, sel, selTopic.done === null ? false : null))
                             }
                           >
-                            {"☑"}
+                            <span aria-hidden="true">{"☑"}</span>
                           </button>
                           {selChildren.length > 0 ? (
                             <button
@@ -1448,7 +1479,7 @@ export function MindmapStudio() {
                               title={t.collapse}
                               onClick={() => commit(setCollapsed(map, sel, !selTopic.collapsed))}
                             >
-                              {selTopic.collapsed ? "+" : "−"}
+                              <span aria-hidden="true">{selTopic.collapsed ? "+" : "−"}</span>
                             </button>
                           ) : null}
                           <span className="km-popwrap">

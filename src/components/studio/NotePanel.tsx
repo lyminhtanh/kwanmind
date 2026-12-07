@@ -69,7 +69,7 @@ export function NotePanel({
           title={t.closeRail}
           onClick={onClose}
         >
-          {"×"}
+          <span aria-hidden="true">{"×"}</span>
         </button>
       </div>
       <div className="km-note">
@@ -100,7 +100,7 @@ export function NotePanel({
           onKeyDown={onDefinitionKeyDown}
         />
         {langs.length > 1 ? (
-          <div className="km-seg" role="group" aria-label="Map language" style={{ marginTop: 10 }}>
+          <div className="km-seg" role="group" aria-label={t.languageGroup} style={{ marginTop: 10 }}>
             {langs.map((lang) => (
               <button
                 key={lang}
@@ -121,11 +121,11 @@ export function NotePanel({
           <div
             key={row.id}
             className={`km-outline-item ${row.active ? "on" : ""}`}
+            aria-label={`${row.text} (${t.level} ${row.level})`}
             style={{ paddingLeft: 10 + row.depth * 12 }}
             onClick={() => onJump(row.id)}
           >
             <span>{row.text}</span>
-            <span className="km-lb">L{row.level}</span>
           </div>
         ))}
       </div>
