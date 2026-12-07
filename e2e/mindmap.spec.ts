@@ -890,12 +890,12 @@ test("command palette in focus mode has only the five commands and running one d
   await page.getByRole("button", { name: "Chế độ tập trung" }).click();
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
-  await expect(palette.locator(".km-paletteitem")).toHaveCount(5);
+  await expect(palette.locator(".km-paletteitem")).toHaveCount(7);
   await palette.locator(".km-paletteitem", { hasText: "Giảm" }).first().click();
   await expect(palette).toHaveCount(0);
   await expect(page.locator(".km-top")).toBeHidden();
   await page.keyboard.press("Control+k");
-  await expect(palette.locator(".km-paletteitem")).toHaveCount(5);
+  await expect(palette.locator(".km-paletteitem")).toHaveCount(7);
   await page.keyboard.press("Escape");
   await expect(palette).toHaveCount(0);
   await expect(page.locator(".km-top")).toBeHidden();
@@ -915,6 +915,68 @@ test("command palette in outline view drops topic and zoom commands; ⋯ menu op
   await expect(palette).toContainText("Xuất PNG");
   await page.keyboard.press("Escape");
   await expect(palette).toHaveCount(0);
+});
+
+test("narrow 390px consolidates header, dock and floatbar into the ⋯ menus", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Chi tiết", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const stage = await page.locator(".km-stage").boundingBox();
+  const root = await page.locator('[data-node-id="1"]').boundingBox();
+  if (!stage || !root) throw new Error("stage/root missing");
+  expect(root.x).toBeGreaterThanOrEqual(stage.x);
+  expect(root.x).toBeLessThan(stage.x + stage.width);
+  await expect(page.getByRole("button", { name: "Thư viện" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Chế độ tập trung" })).toBeHidden();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await expect(page.getByRole("menuitem", { name: "Thư viện" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Chế độ tập trung" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("header").getByRole("button", { name: "Xem thêm" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Làm lại", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Thu phóng và Làm lại" }).click();
+  await expect(page.getByRole("button", { name: /Phóng to/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Thu nhỏ/ })).toBeVisible();
+  await expect(page.locator(".km-zoompop").getByRole("button", { name: /Làm lại/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Thu phóng và Làm lại" })).toBeFocused();
+  await page.locator('[data-node-id="3"]').click();
+  const bar = page.locator(".km-floatbar");
+  await expect(bar).toBeVisible();
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(2);
+  await bar.getByRole("button", { name: "Xem thêm" }).click();
+  await expect(page.getByRole("menuitem", { name: "＋ Cùng cấp" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "☑ Checkbox" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Thu gọn / Mở" })).toHaveCount(0);
+});
+
+test("expand all and collapse all are single undo steps; palette redo reapplies", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').click();
+  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn / Mở" }).click();
+  await expect(page.locator('[data-node-id="2"] .cb')).toHaveText("+");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Mở rộng tất cả" }).click();
+  await expect(page.locator('[data-node-id="2"] .cb')).toHaveText("−");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Thu gọn tất cả" }).click();
+  await expect(page.locator('[data-node-id="2"]')).toHaveCount(0);
+  await expect(page.locator('[data-node-id="1"]')).toHaveClass(/sel/);
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(page.locator('[data-node-id="2"]')).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("làm lại");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-node-id="2"]')).toHaveCount(0);
+});
+
+test("desktop keeps library, redo and full floatbar visible at 1440px", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Thư viện" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Làm lại" })).toBeVisible();
+  await page.locator('[data-node-id="3"]').click();
+  await expect(page.locator(".km-floatbar > button, .km-floatbar .km-popwrap > button")).toHaveCount(4);
 });
 
 const firePointer = (

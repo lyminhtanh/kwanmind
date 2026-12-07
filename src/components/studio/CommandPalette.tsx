@@ -10,6 +10,7 @@ export interface PaletteCommand {
   labelVi: string;
   labelEn: string;
   shortcut?: string;
+  disabled?: boolean;
   run: () => void;
 }
 
@@ -36,7 +37,7 @@ export function CommandPalette({ t, commands, onClose }: Props) {
   const hi = filtered.length ? Math.min(highlight, filtered.length - 1) : 0;
   const runHighlighted = () => {
     const cmd = filtered[hi];
-    if (!cmd) return;
+    if (!cmd || cmd.disabled) return;
     onClose();
     cmd.run();
   };
@@ -73,6 +74,7 @@ export function CommandPalette({ t, commands, onClose }: Props) {
               key={c.id}
               type="button"
               role="option"
+              disabled={c.disabled}
               aria-selected={i === hi}
               className={`km-paletteitem${i === hi ? " on" : ""}`}
               onMouseEnter={() => setHighlight(i)}

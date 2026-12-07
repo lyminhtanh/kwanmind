@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { StudioStrings } from "./strings";
 
 interface Props {
   t: StudioStrings;
   mini?: boolean;
   easy?: boolean;
+  narrow480?: boolean;
   undoDisabled: boolean;
   redoDisabled: boolean;
   maxLevel: number;
@@ -40,6 +41,7 @@ export function Dock({
   t,
   mini = false,
   easy = false,
+  narrow480 = false,
   undoDisabled,
   redoDisabled,
   maxLevel,
@@ -53,13 +55,18 @@ export function Dock({
   onRoot,
 }: Props) {
   const [zoomOpen, setZoomOpen] = useState(false);
+  const zoomBtnRef = useRef<HTMLButtonElement | null>(null);
+  const bottomMore = narrow480 && !mini && !easy;
   useEffect(() => {
     onZoomMenuOpenChange?.(zoomOpen);
   }, [zoomOpen, onZoomMenuOpenChange]);
   useEffect(() => {
     if (!zoomOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setZoomOpen(false);
+      if (e.key === "Escape") {
+        setZoomOpen(false);
+        zoomBtnRef.current?.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -71,19 +78,21 @@ export function Dock({
           <span aria-hidden="true">{"↶"}</span>
           <span className="km-docklab">{t.undone}</span>
         </button>
+        {bottomMore ? null : (
         <button aria-label={t.redone} title={`${t.redone} (Ctrl/⌘+Shift+Z)`} disabled={redoDisabled} onClick={onRedo}>
           <span aria-hidden="true">{"↷"}</span>
           <span className="km-docklab">{t.redone}</span>
         </button>
+        )}
         {mini ? null : (
         <div className="km-seg" role="group" aria-label={t.detailLevel}>
-          <button className={maxLevel === 1 ? "on" : ""} title={t.levelGonTip} onClick={() => onLevel(1)}>
+          <button className={maxLevel === 1 ? "on" : ""} aria-pressed={maxLevel === 1} title={t.levelGonTip} onClick={() => onLevel(1)}>
             {t.short}
           </button>
-          <button className={maxLevel === 2 ? "on" : ""} onClick={() => onLevel(2)}>
+          <button className={maxLevel === 2 ? "on" : ""} aria-pressed={maxLevel === 2} onClick={() => onLevel(2)}>
             {t.details}
           </button>
-          <button className={maxLevel === 3 ? "on" : ""} title={t.levelFullTip} onClick={() => onLevel(3)}>
+          <button className={maxLevel === 3 ? "on" : ""} aria-pressed={maxLevel === 3} title={t.levelFullTip} onClick={() => onLevel(3)}>
             {t.full}
           </button>
         </div>
@@ -108,8 +117,9 @@ export function Dock({
             </button>
             <span className="km-popwrap">
               <button
-                aria-label={t.zoomGroup}
-                title={t.zoomGroup}
+                ref={zoomBtnRef}
+                aria-label={bottomMore ? t.zoomRedo : t.zoomGroup}
+                title={bottomMore ? t.zoomRedo : t.zoomGroup}
                 aria-expanded={zoomOpen}
                 onClick={() => setZoomOpen((v) => !v)}
               >
@@ -123,8 +133,17 @@ export function Dock({
                     onClick={() => setZoomOpen(false)}
                   />
                   <div className="km-pop km-zoompop">
-                    <div className="km-lb">{t.zoomGroup}</div>
+                    <div className="km-lb">{bottomMore ? t.zoomRedo : t.zoomGroup}</div>
                     <div className="km-menucol">
+                      {bottomMore ? (
+                        <>
+                          <button onClick={() => { onZoomIn(); setZoomOpen(false); }}>{"＋ "}{t.zoomIn}</button>
+                          <button onClick={() => { onZoomOut(); setZoomOpen(false); }}>{"− "}{t.zoomOutNarrow}</button>
+                          <span className="km-sep km-seph" aria-hidden="true" />
+                          <button disabled={redoDisabled} onClick={() => { onRedo(); setZoomOpen(false); }}>{"↷ "}{t.redone}</button>
+                        </>
+                      ) : (
+                        <>
                       <button
                         onClick={() => {
                           onZoomOut();
@@ -141,6 +160,8 @@ export function Dock({
                       >
                         {"＋ "}{t.zoomIn}
                       </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 </>
