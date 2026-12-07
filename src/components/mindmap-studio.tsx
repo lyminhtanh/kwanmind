@@ -11,6 +11,7 @@ import {
   blankState,
   childrenOf,
   flattenOutline,
+  foldForSearch,
   getTopic,
   libraryFromMap,
   mapTitle,
@@ -20,6 +21,7 @@ import {
   renameLibraryEntry,
   sampleLibrary,
   sampleState,
+  searchOutline,
   serializeMindmap,
   setActiveLibraryEntry,
   setCollapsed,
@@ -202,6 +204,10 @@ export function MindmapStudio() {
   const [maxLevel, setMaxLevel] = useState(3);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
+  const [outlineQuery, setOutlineQuery] = useState("");
+  const [committedQuery, setCommittedQuery] = useState("");
+  const composingRef = useRef(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [ioOpen, setIoOpen] = useState(false);
   const [libOpen, setLibOpen] = useState(false);
   const [displayOpen, setDisplayOpen] = useState(false);
@@ -619,10 +625,38 @@ export function MindmapStudio() {
     learnHint("child");
   };
 
+  const clearOutlineSearch = () => {
+    setOutlineQuery("");
+    setCommittedQuery("");
+  };
+  const goToSearchResult = (id: number) => {
+    learnHint("outline");
+    clearOutlineSearch();
+    setSession((s) => {
+      let nextMap = s.map;
+      for (let cur = getTopic(s.map, id); cur && cur.parent !== 0; cur = getTopic(s.map, cur.parent)) {
+        if (cur.parent !== 0) nextMap = setCollapsed(nextMap, cur.parent, false);
+      }
+      return pickTopic({ ...s, map: nextMap }, id);
+    });
+    setView("map");
+    window.setTimeout(() => {
+      document
+        .querySelector(`[data-node-id="${id}"]`)
+        ?.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+    }, 60);
+  };
+  const jumpFirstSearchResult = () => {
+    const q = foldForSearch(committedQuery.trim());
+    if (!q) return;
+    const first = searchOutline(displayMap, maxLevel, q, onlyUnfinished, textOf)[0];
+    if (first) goToSearchResult(first.id);
+  };
   const goToTopic = (id: number) => {
     if (view === "outline") learnHint("outline");
     pick(id);
     if (view !== "map") {
+      clearOutlineSearch();
       setView("map");
       window.setTimeout(() => {
         document
@@ -868,7 +902,7 @@ export function MindmapStudio() {
         </div>
         <span className="km-mapname" title={active.name}>{active.name}</span>
         <div className="km-seg" role="group" aria-label="View">
-          <button className={view === "map" ? "on" : ""} onClick={() => setView("map")}>
+          <button className={view === "map" ? "on" : ""} onClick={() => { clearOutlineSearch(); setView("map"); }}>
             {t.map}
           </button>
           <button className={view === "outline" ? "on" : ""} onClick={() => setView("outline")}>
@@ -1013,6 +1047,52 @@ export function MindmapStudio() {
         {focusMode ? null : (<>
         {view === "outline" ? (
           <div className="km-bar km-actions">
+            <span className="km-searchbox">
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={outlineQuery}
+                placeholder={t.searchPlaceholder}
+                aria-label={t.searchInOutline}
+                onChange={(e) => {
+                  setOutlineQuery(e.target.value);
+                  if (!composingRef.current) setCommittedQuery(e.target.value);
+                }}
+                onCompositionStart={() => {
+                  composingRef.current = true;
+                }}
+                onCompositionEnd={(e) => {
+                  composingRef.current = false;
+                  setCommittedQuery(e.currentTarget.value);
+                }}
+                onKeyDown={(e) => {
+                  if (composingRef.current) return;
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    jumpFirstSearchResult();
+                  } else if (e.key === "Escape") {
+                    e.stopPropagation();
+                    if (outlineQuery !== "") {
+                      clearOutlineSearch();
+                    } else {
+                      e.currentTarget.blur();
+                    }
+                  }
+                }}
+              />
+              {outlineQuery !== "" ? (
+                <button
+                  aria-label={t.clearSearch}
+                  title={t.clearSearch}
+                  onClick={() => {
+                    clearOutlineSearch();
+                    searchInputRef.current?.focus();
+                  }}
+                >
+                  {"×"}
+                </button>
+              ) : null}
+            </span>
             <button className={onlyUnfinished ? "on" : ""} onClick={() => setOnlyUnfinished((v) => !v)}>
               {t.onlyUnfinished}
             </button>
@@ -1311,9 +1391,12 @@ export function MindmapStudio() {
                 maxLevel={maxLevel}
                 onlyUnfinished={onlyUnfinished}
                 emptyText={t.emptyOutline}
+                query={committedQuery}
+                noResultsText={t.noResults}
                 textOf={(topic) => textOf(topic)}
                 onToggleDone={(id, done) => commit(setDone(map, id, done))}
                 onJump={goToTopic}
+                onResultJump={goToSearchResult}
               />
             )}
 

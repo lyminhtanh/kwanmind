@@ -2,6 +2,10 @@ import type { ReactNode } from "react";
 import {
   childrenOf,
   flattenOutline,
+  foldForSearch,
+  getTopic,
+  highlightIntervals,
+  searchOutline,
   type MapState,
   type Topic,
 } from "@/lib/mindmap";
@@ -12,22 +16,29 @@ interface Props {
   maxLevel: number;
   onlyUnfinished: boolean;
   emptyText: string;
+  query: string;
+  noResultsText: string;
   textOf: (topic: Topic) => string;
   onToggleDone: (id: number, done: boolean) => void;
   onJump: (id: number) => void;
+  onResultJump: (id: number) => void;
 }
 
 // Composite rendering: each topic row renders its children with the same
-// component shape, recursively forming the nested list.
+// component shape, recursively forming the nested list. With a non-empty
+// search query the outline switches to a flat preorder result list instead.
 export function OutlineView({
   displayMap,
   root,
   maxLevel,
   onlyUnfinished,
   emptyText,
+  query,
+  noResultsText,
   textOf,
   onToggleDone,
   onJump,
+  onResultJump,
 }: Props) {
   const unfinishedIds = new Set(
     flattenOutline(displayMap, maxLevel, onlyUnfinished).map((n) => n.id),
@@ -42,6 +53,58 @@ export function OutlineView({
         onChange={(e) => onToggleDone(n.id, e.target.checked)}
       />
     ) : null;
+
+  const foldedQuery = foldForSearch(query.trim());
+  if (foldedQuery) {
+    const results = searchOutline(displayMap, maxLevel, foldedQuery, onlyUnfinished, textOf);
+    const pathOf = (n: Topic): string[] => {
+      const parts: string[] = [];
+      for (let cur = getTopic(displayMap, n.parent); cur; cur = getTopic(displayMap, cur.parent)) {
+        parts.unshift(textOf(cur));
+      }
+      return parts;
+    };
+    const highlighted = (n: Topic): ReactNode => {
+      const text = textOf(n);
+      const intervals = highlightIntervals(text, foldedQuery);
+      if (!intervals.length) return text;
+      const out: ReactNode[] = [];
+      let pos = 0;
+      intervals.forEach(([a, b], i) => {
+        if (a > pos) out.push(text.slice(pos, a));
+        out.push(<mark key={i}>{text.slice(a, b)}</mark>);
+        pos = b;
+      });
+      if (pos < text.length) out.push(text.slice(pos));
+      return out;
+    };
+    return (
+      <div className="km-ol">
+        {results.length ? (
+          <ul className="km-search">
+            {results.map((n) => {
+              const path = pathOf(n);
+              return (
+                <li key={n.id}>
+                  {checkbox(n)}
+                  <span className="ot" onClick={() => onResultJump(n.id)}>
+                    {highlighted(n)}
+                  </span>
+                  {path.length ? (
+                    <div className="km-path" onClick={() => onResultJump(n.id)}>
+                      {path.join(" › ")}
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="km-lb">{noResultsText}</p>
+        )}
+      </div>
+    );
+  }
 
   const renderNode = (n: Topic): ReactNode => {
     const kids = childrenOf(displayMap, n.id).filter((c) => c.level <= maxLevel);

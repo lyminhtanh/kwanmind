@@ -9,6 +9,8 @@ import {
   blankState,
   childrenOf,
   flattenOutline,
+  foldForSearch,
+  highlightIntervals,
   getTopic,
   libraryFromMap,
   moveTopic,
@@ -19,6 +21,7 @@ import {
   renameLibraryEntry,
   reorderTopic,
   sampleState,
+  searchOutline,
   serializeMindmap,
   setActiveLibraryEntry,
   setCollapsed,
@@ -241,4 +244,55 @@ test("reorderTopic moves within siblings, to the end when beforeId is null", () 
   // Cross-parent and root moves are refused.
   assert.equal(reorderTopic(state, 3, 4), state);
   assert.equal(reorderTopic(state, 1, null), state);
+});
+
+test("foldForSearch folds đ, strips accents and case", () => {
+  assert.equal(foldForSearch("Đường"), "duong");
+  assert.equal(foldForSearch("Tìm Chủ Đề"), "tim chu de");
+  assert.equal(foldForSearch(""), "");
+});
+
+test("highlightIntervals maps folded matches back to the original accented text", () => {
+  assert.deepEqual(highlightIntervals("Đường thẳng", "duong"), [[0, 5]]);
+  assert.deepEqual(highlightIntervals("Tìm Chủ đề", "tim"), [[0, 3]]);
+  assert.deepEqual(highlightIntervals("banana", "ana"), [[1, 6]]);
+  assert.deepEqual(highlightIntervals("abc", ""), []);
+  assert.deepEqual(highlightIntervals("abc", "xyz"), []);
+});
+
+test("searchOutline: level cap, collapsed branches, only-unfinished, current text only", () => {
+  let state = parseMindmap({
+    langs: ["vi", "en"],
+    root: { t: { vi: "Gốc", en: "Root" }, d: { vi: "đn", en: "rd" }, l: 1, c: [
+      { t: { vi: "Đường thẳng", en: "Straight line" }, d: { vi: "đn", en: "rd" }, l: 1, c: [
+        { t: { vi: "Đường sâu", en: "Deep line" }, d: { vi: "đn", en: "rd" }, l: 2 },
+      ]},
+      { t: { vi: "Việc mở", en: "Open task" }, d: { vi: "đn", en: "rd" }, l: 1 },
+    ]},
+  });
+  const vi = (n) => n.text.vi;
+  const duong = searchOutline(state, 2, foldForSearch("duong"), false, vi);
+  assert.deepEqual(duong.map((n) => vi(n)), ["Đường thẳng", "Đường sâu"]);
+  // Collapsed branch is still searched.
+  const straight = duong[0];
+  state = setCollapsed(state, straight.id, true);
+  state = setDone(state, state.nodes.find((n) => vi(n) === "Việc mở")?.id ?? -1, false);
+  assert.deepEqual(
+    searchOutline(state, 2, foldForSearch("duong"), false, vi).map((n) => vi(n)),
+    ["Đường thẳng", "Đường sâu"],
+  );
+  // Level cap excludes the deep topic.
+  assert.deepEqual(
+    searchOutline(state, 1, foldForSearch("duong"), false, vi).map((n) => vi(n)),
+    ["Đường thẳng"],
+  );
+  // Only-unfinished restricts results to Việc chưa xong itself.
+  assert.deepEqual(
+    searchOutline(state, 2, foldForSearch("viec"), true, vi).map((n) => vi(n)),
+    ["Việc mở"],
+  );
+  assert.deepEqual(searchOutline(state, 2, foldForSearch("viec"), true, vi).length, 1);
+  // English text is not searched when textOf is Vietnamese.
+  assert.deepEqual(searchOutline(state, 2, foldForSearch("straight"), false, vi), []);
+  assert.deepEqual(searchOutline(state, 2, "", false, vi), []);
 });

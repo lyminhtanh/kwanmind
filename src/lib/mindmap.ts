@@ -113,6 +113,81 @@ export function flattenOutline(
   return walk(root);
 }
 
+/** Fold a string for outline search: đ→d, strip accents (NFD), lowercase. */
+export function foldForSearch(value: string): string {
+  return foldWithMap(value).folded;
+}
+
+function foldWithMap(value: string): { folded: string; starts: number[]; ends: number[] } {
+  let folded = "";
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let i = 0;
+  for (const cp of value) {
+    const base = cp
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    for (const ch of base.toLowerCase()) {
+      folded += ch;
+      starts.push(i);
+      ends.push(i + cp.length);
+    }
+    i += cp.length;
+  }
+  return { folded, starts, ends };
+}
+
+/**
+ * Intervals [start, end) in the original string covered by every occurrence
+ * of the folded query in the folded text, merged when overlapping.
+ */
+export function highlightIntervals(text: string, foldedQuery: string): [number, number][] {
+  if (!foldedQuery) return [];
+  const { folded, starts, ends } = foldWithMap(text);
+  const raw: [number, number][] = [];
+  let from = 0;
+  for (;;) {
+    const at = folded.indexOf(foldedQuery, from);
+    if (at < 0) break;
+    raw.push([starts[at], ends[at + foldedQuery.length - 1]]);
+    from = at + 1;
+  }
+  const merged: [number, number][] = [];
+  for (const iv of raw) {
+    const last = merged[merged.length - 1];
+    if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1]);
+    else merged.push([...iv]);
+  }
+  return merged;
+}
+
+/**
+ * Outline search over topics at or above maxLevel, ignoring collapsed
+ * branches. Preorder, no result cap. `query` must already be folded+trimmed.
+ */
+export function searchOutline(
+  state: MapState,
+  maxLevel: number,
+  foldedQuery: string,
+  onlyUnfinished: boolean,
+  textOf: (topic: Topic) => string,
+): Topic[] {
+  const root = getTopic(state, 1);
+  if (!root || root.level > maxLevel || !foldedQuery) return [];
+  const walk = (n: Topic): Topic[] => {
+    const self =
+      foldForSearch(textOf(n)).includes(foldedQuery) &&
+      (!onlyUnfinished || (n.done !== null && !n.done));
+    const below = childrenOf(state, n.id)
+      .filter((c) => c.level <= maxLevel)
+      .flatMap(walk);
+    return [...(self ? [n] : []), ...below];
+  };
+  return walk(root);
+}
+
 export function addTopic(
   state: MapState,
   parentId: number,

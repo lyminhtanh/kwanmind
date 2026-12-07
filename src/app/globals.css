@@ -139,6 +139,12 @@ textarea, select, input[type="text"] { font: inherit; font-size: 14px; color: va
 .km-ol input { margin-right: 8px; accent-color: var(--tx); }
 .km-ol .ot { cursor: pointer; }
 .km-ol .ot:hover { text-decoration: underline dotted; }
+.km-searchbox { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 140px; }
+.km-searchbox input { flex: 1; min-width: 0; }
+.km-searchbox button { flex: none; min-width: 36px; min-height: 36px; padding: 4px 10px; }
+.km-ol mark { background: var(--mint); color: inherit; border-radius: 3px; padding: 0 1px; }
+.km-path { color: var(--mu); font-size: 12px; margin: 1px 0 2px 24px; cursor: pointer; }
+.km-path:hover { text-decoration: underline dotted; }
 .km-hint { color: var(--mu); font-size: 13px; margin: 10px 4px 0; }
 .km-hint.err { color: #e5484d; }
 .km-hint.ok { color: #2e9d5f; }
