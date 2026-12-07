@@ -674,6 +674,154 @@ test("delete removes a topic without confirmation and undo restores it", async (
   await expect(page.locator('[data-node-id="2"]')).toBeVisible();
 });
 
+async function installFakeCloud(page: import("@playwright/test").Page) {
+  await page.addInitScript(() => {
+    interface FakeWindow {
+      __cloudContent: string;
+      __written: string[];
+      __perm: string;
+      __missing: boolean;
+      showOpenFilePicker: unknown;
+      showSaveFilePicker: unknown;
+    }
+    const w = window as unknown as FakeWindow;
+    w.__cloudContent = JSON.stringify({
+      langs: ["vi", "en"],
+      title: { vi: "Mây", en: "Cloud" },
+      root: {
+        t: { vi: "Gốc mây", en: "Cloud root" },
+        d: { vi: "đn", en: "rd" },
+        l: 1,
+        c: [{ t: { vi: "Con mây", en: "Cloud child" }, d: { vi: "đn", en: "rd" }, l: 1 }],
+      },
+    });
+    w.__written = [];
+    w.__perm = "granted";
+    w.__missing = false;
+    const handle = {
+      kind: "file",
+      name: "cloud-map.json",
+      getFile: async () => {
+        if (w.__missing) throw new DOMException("not found", "NotFoundError");
+        const text = w.__cloudContent;
+        return { text: async () => text };
+      },
+      createWritable: async () => {
+        let buf = "";
+        return {
+          write: async (d: string) => {
+            buf += d;
+          },
+          close: async () => {
+            w.__written.push(buf);
+            w.__cloudContent = buf;
+          },
+        };
+      },
+      queryPermission: async () => w.__perm,
+      requestPermission: async () => w.__perm,
+      isSameEntry: async (other: unknown) => (other as { name?: string })?.name === "cloud-map.json",
+    };
+    w.showOpenFilePicker = async () => [handle];
+    w.showSaveFilePicker = async () => handle;
+  });
+}
+
+test("cloud link: open creates a linked clean map, edits stay local until save, conflicts and errors follow PO-H", async ({ page }) => {
+  await installFakeCloud(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.getByRole("button", { name: "Mở từ mây" }).click();
+  await expect(page.locator(".km-mapname")).toContainText("cloud-map");
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Cloud child");
+  const ev = <T,>(fn: () => T) => page.evaluate(fn);
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await editor.fill("Con đã sửa");
+  await editor.press("Escape");
+  const cloudAfterEdit = await ev(() => (window as unknown as { __cloudContent: string }).__cloudContent);
+  expect(cloudAfterEdit).not.toContain("Con đã sửa");
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  await expect(page.locator(".km-pop")).toContainText("Chưa lưu lên mây");
+  await page.keyboard.press("Escape");
+  const openFilePanel = async () => {
+    await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+    await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  };
+  await openFilePanel();
+  await expect(page.locator(".km-cloudname")).toContainText("cloud-map.json");
+  await page.getByRole("button", { name: "Lưu lên mây" }).click();
+  await expect(page.locator(".km-cloudname")).toContainText("Đã lưu lên mây");
+  const written1 = await ev(() => (window as unknown as { __written: string[] }).__written);
+  expect(written1.join("\n")).toContain("Con đã sửa");
+  await page.getByRole("button", { name: "Lưu lên mây" }).click();
+  await page.waitForTimeout(300);
+  expect(await ev(() => (window as unknown as { __written: string[] }).__written.length)).toBe(written1.length);
+  await ev(() => {
+    const w = window as unknown as { __cloudContent: string };
+    const parsed = JSON.parse(w.__cloudContent) as { root: { c: { t: Record<string, string> }[] } };
+    parsed.root.c[0].t.vi = "Con ngoài";
+    parsed.root.c[0].t.en = "Outside child";
+    w.__cloudContent = JSON.stringify(parsed);
+  });
+  await page.getByRole("button", { name: "Lưu lên mây" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("File trên mây đã thay đổi");
+  await dialog.getByRole("button", { name: "Hủy" }).click();
+  expect(await ev(() => (window as unknown as { __written: string[] }).__written.length)).toBe(written1.length);
+  await ev(() => {
+    (window as unknown as { __perm: string }).__perm = "denied";
+  });
+  await page.getByRole("button", { name: "Lưu lên mây" }).click();
+  await expect(page.locator("#km-io")).toContainText("Chưa được quyền ghi vào file");
+  await ev(() => {
+    const w = window as unknown as { __perm: string; __cloudContent: string };
+    w.__perm = "granted";
+    w.__cloudContent = "không phải json";
+  });
+  await page.getByRole("button", { name: "Lưu lên mây" }).click();
+  await expect(page.locator("#km-io")).toContainText("không phải File bản đồ hợp lệ");
+  await ev(() => {
+    (window as unknown as { __missing: boolean }).__missing = true;
+  });
+  await page.getByRole("button", { name: "Lưu lên mây" }).click();
+  await expect(page.locator("#km-io")).toContainText("Không còn tìm thấy file");
+  await expect(page.locator(".km-cloudname")).toHaveCount(0);
+});
+
+test("without File System Access there are no cloud buttons and the old panel still works", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "showOpenFilePicker", { value: undefined, configurable: true });
+    Object.defineProperty(window, "showSaveFilePicker", { value: undefined, configurable: true });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  await expect(page.getByRole("button", { name: "Mở từ mây" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await expect(page.locator("#km-io")).toContainText("Trình duyệt này chưa giữ liên kết file");
+  await expect(page.getByRole("button", { name: "Lưu lên mây" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Xuất ra ô" }).click();
+  await expect(page.locator("#km-io textarea")).toHaveValue(/"langs"/);
+});
+
+test("deleting a linked map only unlinks; the cloud file can be opened again as a new map", async ({ page }) => {
+  await installFakeCloud(page);
+  await page.goto("/");
+  page.on("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.getByRole("button", { name: "Mở từ mây" }).click();
+  await expect(page.locator(".km-mapname")).toContainText("cloud-map");
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.locator(".km-outline-item", { hasText: "cloud-map" }).getByRole("button", { name: "Xóa" }).click();
+  await expect(page.locator(".km-mapname")).not.toContainText("cloud-map");
+  await page.getByRole("button", { name: "Mở từ mây" }).click();
+  await expect(page.locator(".km-mapname")).toContainText("cloud-map");
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Cloud child");
+});
+
 test("command palette at the root topic offers only the child command from the topic group", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="1"]').click();

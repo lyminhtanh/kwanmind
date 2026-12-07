@@ -229,6 +229,10 @@ html.easy-read .km-ol ul { padding-left: 36px; }
 .km-paletteitem.on .km-palettekey { color: inherit; opacity: 0.75; }
 .km-paletteempty { color: var(--mu); padding: 10px 4px; }
 .km-menuitemrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; }
+.km-cloudrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
+.km-cloudname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mu); font-size: 13px; }
+.km-confirm { max-width: 480px; }
+.km-confirmrow { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 .km-keys { margin-top: 40px; }
 .km-keys h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin: 28px 0 12px; }
 .km-keys table { border-collapse: collapse; width: 100%; font-size: 14px; }
