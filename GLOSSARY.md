@@ -8,6 +8,10 @@ This context describes mind maps that people draw and read in the app.
 One mind map: a single Chủ đề gốc with every topic under it. A Bản đồ is an ordinary saved thing, like the Bản mẫu.
 _Avoid_: Sơ đồ (for the whole thing), file
 
+**Thư viện**:
+Every Bản đồ the person has made, listed in one place to reopen, rename or delete. The Bản mẫu lives there as an ordinary Bản đồ.
+_Avoid_: Danh sách bản đồ (when the place itself is meant)
+
 **Chủ đề gốc**:
 The one topic at the root of a Bản đồ. The mascot appears only here.
 _Avoid_: Node gốc, nút gốc (outside the brand rules)
@@ -26,6 +30,10 @@ A Chủ đề together with every Chủ đề con below it, at any depth.
 **Liên kết chéo**:
 A dashed link between two topics that are not parent and child. A pair of topics may have many.
 _Avoid_: Cross-link (in Vietnamese UI text; the button keeps the English word)
+
+**Biểu tượng**:
+A small preset mark attached to a Chủ đề, chosen from a built-in set.
+_Avoid_: Icon (in Vietnamese UI text)
 
 ## Reading a map
 
