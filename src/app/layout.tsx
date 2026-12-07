@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
   title: "Kwanmind — Vẽ ý nghĩ, nhẹ như mây",
@@ -20,15 +21,12 @@ export const viewport: Viewport = {
   ],
 };
 
-// Runs before first paint so the saved theme never flashes.
-const themeInit = `(function(){try{var p=localStorage.getItem('kwanmind.theme')||'auto';var d=p==='dark'||p==='contrast'||(p==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(p==='light'||p==='dark'||p==='contrast'){r.dataset.theme=p;}else{r.removeAttribute('data-theme');}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',d?'#0a0a0a':'#ffffff');});}catch(e){}})();`;
-
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="vi" suppressHydrationWarning>
       <head>
         <meta name="kwanmind-cicd-probe" content="probe-1" />
-        <script dangerouslySetInnerHTML={{ __html: themeInit }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>{children}</body>
     </html>

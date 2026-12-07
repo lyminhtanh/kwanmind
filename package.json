@@ -9,7 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "playwright test",
-    "test:unit": "node --experimental-strip-types --test src/lib/mindmap.test.mjs src/lib/studio.test.mjs"
+    "test:unit": "node --experimental-strip-types --test src/lib/mindmap.test.mjs src/lib/studio.test.mjs src/lib/theme.test.mjs"
   },
   "dependencies": {
     "next": "16.5.0",

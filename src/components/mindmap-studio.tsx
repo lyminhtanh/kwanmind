@@ -51,9 +51,9 @@ import {
   undoSession,
   type SessionState,
 } from "@/lib/studio";
+import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
 
 type UiLang = "vi" | "en";
-type ThemeMode = "auto" | "light" | "dark" | "contrast";
 type StageStyle = "mono" | "sky" | "warm" | "night";
 
 const STR = {
@@ -105,7 +105,6 @@ const STR = {
 
 const STORAGE_KEY_V1 = "kwanmind.map.v1";
 const STORAGE_KEY = "kwanmind.maps.v2";
-const THEME_KEY = "kwanmind.theme";
 
 function subscribeStored(): () => void {
   return () => undefined;
@@ -163,7 +162,7 @@ function readStoredLibrary(): LibraryState | null {
 
 function readStoredTheme(): ThemeMode | null {
   try {
-    return window.localStorage.getItem(THEME_KEY) as ThemeMode | null;
+    return window.localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
   } catch {
     return null;
   }
@@ -261,14 +260,7 @@ export function MindmapStudio() {
   }, []);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === "auto") root.removeAttribute("data-theme");
-    else root.dataset.theme = theme;
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      // Theme choice is a nicety, not data.
-    }
+    applyTheme(theme);
   }, [theme]);
 
   const commit = (next: MapState) => {

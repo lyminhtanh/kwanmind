@@ -23,6 +23,14 @@ test("switches to the outline view", async ({ page }) => {
   await expect(page.locator(".km-ol")).toContainText("Tokenizer");
 });
 
+test("theme switch sets data-theme through the theme module", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Tối" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Sáng" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
+
 test("library: create a map, then switch back to the sample", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Thư viện" }).click();
