@@ -27,7 +27,7 @@ test("switches to the outline view", async ({ page }) => {
 test("side panel is off by default and toggles open", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".km-rail")).toBeHidden();
-  await page.getByRole("button", { name: "Ngăn chi tiết" }).click();
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
   await expect(page.locator(".km-rail")).toBeVisible();
 });
 
@@ -295,4 +295,94 @@ test("outline search keeps input intact while IME composing and filters on compo
     el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
   });
   await expect(page.locator(".km-ol")).toContainText("Không tìm thấy Chủ đề nào.");
+});
+
+test("detail panel desktop: drag resize clamps and persists, keyboard resize, close button and Esc chain", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".km-wrap")).not.toHaveClass(/rail-open/);
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  const rail = page.locator(".km-rail");
+  await expect(rail).toBeVisible();
+  const widthOf = async () => (await rail.boundingBox())?.width ?? 0;
+  expect(await widthOf()).toBeGreaterThan(290);
+  expect(await widthOf()).toBeLessThan(310);
+  const handle = page.locator(".km-railresize");
+  const dragHandle = async (dx: number) => {
+    const box = await handle.boundingBox();
+    if (!box) throw new Error("resize handle missing");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2, { steps: 10 });
+    await page.mouse.up();
+  };
+  await dragHandle(-80);
+  expect(await widthOf()).toBeGreaterThan(340);
+  await dragHandle(-600);
+  expect(await widthOf()).toBeLessThanOrEqual(482);
+  await page.reload();
+  await expect(page.locator(".km-wrap")).toHaveClass(/rail-open/);
+  expect(await widthOf()).toBeGreaterThan(340);
+  await handle.focus();
+  const beforeKeys = await widthOf();
+  await page.keyboard.press("ArrowRight");
+  expect(Math.abs((await widthOf()) - (beforeKeys - 8))).toBeLessThanOrEqual(2);
+  await page.keyboard.press("Home");
+  expect(Math.abs((await widthOf()) - 260)).toBeLessThanOrEqual(2);
+  await page.getByRole("button", { name: "Đóng ngăn chi tiết" }).click();
+  await expect(page.locator(".km-wrap")).not.toHaveClass(/rail-open/);
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  const textarea = page.locator(".km-rail textarea");
+  await textarea.click();
+  await page.keyboard.press("Escape");
+  await expect(textarea).not.toBeFocused();
+  await expect(page.locator(".km-wrap")).toHaveClass(/rail-open/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-wrap")).not.toHaveClass(/rail-open/);
+});
+
+test("detail panel mobile: bottom sheet stops, scrim and close button, definition stays reachable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator(".km-wrap")).not.toHaveClass(/rail-open/);
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.waitForTimeout(400);
+  const rail = page.locator(".km-rail");
+  const box0 = await rail.boundingBox();
+  if (!box0) throw new Error("sheet missing");
+  expect(Math.abs(box0.width - 390)).toBeLessThanOrEqual(2);
+  expect(Math.abs(box0.height - 844 * 0.85)).toBeLessThanOrEqual(14);
+  expect(box0.y).toBeGreaterThan(90);
+  const dragGrip = async (dy: number) => {
+    const grip = page.locator(".km-sheetgrip");
+    const box = await grip.boundingBox();
+    if (!box) throw new Error("sheet grip missing");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + dy, { steps: 12 });
+    await page.mouse.up();
+  };
+  await dragGrip(320);
+  const box1 = await rail.boundingBox();
+  expect(Math.abs((box1?.height ?? 0) - 844 * 0.3)).toBeLessThanOrEqual(16);
+  await dragGrip(220);
+  await expect(page.locator(".km-wrap")).not.toHaveClass(/rail-open/);
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.waitForTimeout(400);
+  await expect(page.locator(".km-wrap")).toHaveClass(/rail-open/);
+  await page.mouse.click(195, 50);
+  await expect(page.locator(".km-wrap")).not.toHaveClass(/rail-open/);
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.locator(".km-railclose").click();
+  await expect(page.locator(".km-wrap")).not.toHaveClass(/rail-open/);
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.waitForTimeout(400);
+  const textarea = page.locator(".km-rail textarea");
+  await textarea.click();
+  const taBox = await textarea.boundingBox();
+  const closeBox = await page.locator(".km-railclose").boundingBox();
+  if (!taBox || !closeBox) throw new Error("definition field or close button missing");
+  expect(taBox.y).toBeGreaterThanOrEqual(0);
+  expect(taBox.y + taBox.height).toBeLessThanOrEqual(844);
+  expect(closeBox.y).toBeGreaterThanOrEqual(0);
+  expect(closeBox.y + closeBox.height).toBeLessThanOrEqual(844);
 });

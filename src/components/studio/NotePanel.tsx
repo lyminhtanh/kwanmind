@@ -1,3 +1,4 @@
+import type { CSSProperties, ReactNode } from "react";
 import type { StudioStrings } from "./strings";
 
 export interface AsideRow {
@@ -11,6 +12,7 @@ export interface AsideRow {
 interface Props {
   t: StudioStrings;
   className?: string;
+  style?: CSSProperties;
   crumbs: string[];
   selectedLevel: number;
   selectedIsRoot: boolean;
@@ -23,13 +25,18 @@ interface Props {
   onDefinitionFocus: () => void;
   onDefinitionBlur: () => void;
   onDefinitionChange: (value: string) => void;
+  onDefinitionKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   onLangChange: (lang: string) => void;
   onJump: (id: number) => void;
+  onClose: () => void;
+  resizeHandle?: ReactNode;
+  sheetHandle?: ReactNode;
 }
 
 export function NotePanel({
   t,
   className = "",
+  style,
   crumbs,
   selectedLevel,
   selectedIsRoot,
@@ -42,13 +49,30 @@ export function NotePanel({
   onDefinitionFocus,
   onDefinitionBlur,
   onDefinitionChange,
+  onDefinitionKeyDown,
   onLangChange,
   onJump,
+  onClose,
+  resizeHandle,
+  sheetHandle,
 }: Props) {
   return (
-    <aside aria-label={t.outlineAside} className={className}>
+    <aside aria-label={t.outlineAside} className={className} style={style}>
+      {resizeHandle}
+      <div className="km-railhead">
+        <div className="km-lb km-railcrumbs">{crumbs.join(" › ")}</div>
+        <div className="km-gripwrap">{sheetHandle}</div>
+        <button
+          type="button"
+          className="km-railclose"
+          aria-label={t.closeRail}
+          title={t.closeRail}
+          onClick={onClose}
+        >
+          {"×"}
+        </button>
+      </div>
       <div className="km-note">
-        <div className="km-lb">{crumbs.join(" › ")}</div>
         <label className="km-lb">
           {t.level}{" "}
           <select
@@ -73,6 +97,7 @@ export function NotePanel({
           onFocus={onDefinitionFocus}
           onBlur={onDefinitionBlur}
           onChange={(e) => onDefinitionChange(e.target.value)}
+          onKeyDown={onDefinitionKeyDown}
         />
         {langs.length > 1 ? (
           <div className="km-seg" role="group" aria-label="Map language" style={{ marginTop: 10 }}>
