@@ -1,0 +1,75 @@
+# Kwanmind
+
+This context describes mind maps that people draw and read in the app.
+
+## Maps and topics
+
+**Bản đồ**:
+One mind map: a single Chủ đề gốc with every topic under it. A Bản đồ is an ordinary saved thing, like the Bản mẫu.
+_Avoid_: Sơ đồ (for the whole thing), file
+
+**Chủ đề gốc**:
+The one topic at the root of a Bản đồ. The mascot appears only here.
+_Avoid_: Node gốc, nút gốc (outside the brand rules)
+
+**Chủ đề**:
+One idea in a Bản đồ: a short piece of text, an optional Định nghĩa, and the topics under it.
+_Avoid_: Node (in Vietnamese UI text)
+
+**Chủ đề con**:
+A Chủ đề directly under a parent. Topics at the same parent are siblings.
+_Avoid_: Node con
+
+**Nhánh**:
+A Chủ đề together with every Chủ đề con below it, at any depth.
+
+**Liên kết chéo**:
+A dashed link between two topics that are not parent and child. A pair of topics may have many.
+_Avoid_: Cross-link (in Vietnamese UI text; the button keeps the English word)
+
+## Reading a map
+
+**Mức**:
+A topic's depth in a lesson: 1, 2 or 3. A topic is never below its parent's Mức.
+_Avoid_: Cấp độ (use for Mức chi tiết only when speaking of the view)
+
+**Mức chi tiết**:
+How much of a Bản đồ the view shows: Gọn, Chi tiết or Đầy đủ. It hides topics by Mức; it changes nothing in the map.
+
+**Định nghĩa**:
+An explanation of a Chủ đề, written per language. A Chủ đề may have none.
+_Avoid_: Mô tả
+
+**Dàn ý**:
+A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them.
+_Avoid_: Outline (in Vietnamese UI text)
+
+**Việc chưa xong**:
+A Chủ đề whose checkbox exists and is unticked. The Dàn ý can show only these, with the path to them.
+
+**Tiến độ**:
+The share of done checkbox children under a Chủ đề. It appears only when at least two children have checkboxes.
+_Avoid_: Phần trăm hoàn thành (for anything else)
+
+## Arranging a map
+
+**Bố cục tự động**:
+The app places every Chủ đề by its Nhánh. Dragging a topic onto another makes it a Chủ đề con there.
+_Avoid_: Auto layout (in Vietnamese prose; the control keeps the English label)
+
+**Bố cục tự do**:
+Each Chủ đề stays where the person put it. Dragging moves it anywhere; dropping it on another topic re-parents it.
+_Avoid_: Free-form (in Vietnamese prose; the control keeps the English label)
+
+## Files and languages
+
+**File bản đồ**:
+The JSON form of a Bản đồ, used to import and export. It holds every language the map has.
+_Avoid_: File JSON (when the map format is meant)
+
+**Ngôn ngữ chính**:
+The first language of a File bản đồ. Missing translations are filled from it on export.
+
+**Bản mẫu**:
+The built-in Bản đồ a newcomer opens first. It is an ordinary Bản đồ, and resetting brings it back.
+_Avoid_: Bản demo, dữ liệu mẫu

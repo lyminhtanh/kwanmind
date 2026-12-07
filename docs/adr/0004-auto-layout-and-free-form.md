@@ -1,0 +1,3 @@
+# Two arrangements, one pure layout function
+
+A Bản đồ is drawn two ways, as in the SimpleMind research in the mockup: Bố cục tự động lays topics out left-to-right by Nhánh, and Bố cục tự do keeps each topic where the person put it. Both share one rule — dropping a topic on another makes it a Chủ đề con there — and both keep a collapsed Nhánh to one row. All of it lives in `src/lib/mindmap.ts` as pure functions from MapState to MapState (`autoLayout`, `visibleTopics`, `moveTopic`), so the canvas is a thin renderer and every arrangement rule is unit-testable without a browser. The detail level (Gọn / Chi tiết / Đầy đủ) only filters what is visible; it never rewrites the map.

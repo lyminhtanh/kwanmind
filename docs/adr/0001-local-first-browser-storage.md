@@ -1,0 +1,3 @@
+# Keep maps in the browser first, with JSON file backup
+
+The first release stores the working map only in the learner's browser (`localStorage`, key `kwanmind.map.v1`). There is no Kwanmind-operated server and no account. JSON export and import is the backup and the way maps move between devices, in the File bản đồ format (ADR 0003). The tradeoff is the same one pimsleur-webapp ADR 0001 paid: a cleared site loses the map, and two devices never merge by themselves. If sync comes later, it follows the pimsleur pattern — optional, through the person's own Cloudflare Worker, with the browser copy still the working one — and gets its own ADR before any code.

@@ -1,0 +1,184 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  addCrossLink,
+  addSibling,
+  addTopic,
+  autoLayout,
+  childrenOf,
+  flattenOutline,
+  getTopic,
+  moveTopic,
+  parseMindmap,
+  progressOf,
+  removeTopics,
+  sampleState,
+  serializeMindmap,
+  setCollapsed,
+  setDone,
+  setLevel,
+  visibleTopics,
+} from "./mindmap.ts";
+
+const smallFile = {
+  langs: ["en", "vi"],
+  root: {
+    t: { en: "Root", vi: "Gốc" },
+    d: { en: "root def", vi: "định nghĩa gốc" },
+    l: 1,
+    c: [
+      {
+        t: { en: "A", vi: "A-vi" },
+        d: { en: "a def", vi: "định nghĩa a" },
+        l: 1,
+        c: [{ t: { en: "A1", vi: "A1-vi" }, d: { en: "a1 def", vi: "định nghĩa a1" }, l: 2 }],
+      },
+      { t: { en: "B", vi: "B-vi" }, d: { en: "b def", vi: "định nghĩa b" }, l: 1 },
+    ],
+  },
+};
+
+test("parses the file format into a flat state in depth-first order", () => {
+  const state = parseMindmap(smallFile);
+  assert.equal(state.nodes.length, 4);
+  assert.equal(state.nodes[0].id, 1);
+  assert.equal(getTopic(state, 1).parent, 0);
+  assert.equal(childrenOf(state, 1).length, 2);
+  const a1 = state.nodes.find((n) => n.text.en === "A1");
+  assert.equal(a1.level, 2);
+  assert.equal(getTopic(state, a1.parent).text.en, "A");
+});
+
+test("auto layout puts the root left of its children and stacks leaves", () => {
+  const state = parseMindmap(smallFile);
+  const a1 = state.nodes.find((n) => n.text.en === "A1");
+  const b = state.nodes.find((n) => n.text.en === "B");
+  assert.ok(getTopic(state, 1).x < a1.x);
+  assert.ok(a1.x > getTopic(state, 1).x);
+  assert.notEqual(a1.y, b.y);
+  const laid = autoLayout(state, 3);
+  assert.equal(laid.nodes.length, state.nodes.length);
+});
+
+test("round-trips through serialize and parse", () => {
+  const state = parseMindmap(smallFile);
+  const { file, filledTranslations } = serializeMindmap(state, "en");
+  assert.equal(filledTranslations, 0);
+  assert.equal(file.root.c.length, 2);
+  assert.equal(file.root.c[0].c[0].t.vi, "A1-vi");
+  const again = parseMindmap(file);
+  assert.equal(again.nodes.length, state.nodes.length);
+});
+
+test("validation lists every problem at once", () => {
+  assert.throws(
+    () => parseMindmap({ langs: ["en"], root: { t: {}, l: 9 } }),
+    /Có \d+ vấn đề/,
+  );
+  assert.throws(() => parseMindmap({}), /thiếu langs/);
+  assert.throws(
+    () =>
+      parseMindmap({
+        langs: ["en", "vi"],
+        root: { t: { en: "R", vi: "R" }, d: { en: "x" }, l: 1 },
+      }),
+    /'d' thiếu ngôn ngữ vi/,
+  );
+});
+
+test("add child and sibling keep ids unique and order stable", () => {
+  let state = parseMindmap(smallFile);
+  const added = addTopic(state, 1, "vi");
+  state = added.state;
+  assert.equal(getTopic(state, added.id).parent, 1);
+  assert.equal(getTopic(state, added.id).text.vi, "Ý mới");
+  const sib = addSibling(state, added.id, "vi", "Anh em");
+  state = sib.state;
+  assert.equal(getTopic(state, sib.id).parent, 1);
+  assert.notEqual(sib.id, added.id);
+});
+
+test("removeTopics deletes a whole branch and its cross-links, never the root", () => {
+  let state = parseMindmap(smallFile);
+  const a = state.nodes.find((n) => n.text.en === "A");
+  const b = state.nodes.find((n) => n.text.en === "B");
+  state = addCrossLink(state, a.id, b.id);
+  state = removeTopics(state, [a.id, 1]);
+  assert.equal(state.nodes.length, 2);
+  assert.equal(state.links.length, 0);
+  assert.ok(getTopic(state, 1));
+});
+
+test("collapsed topics hide their branch from visibleTopics", () => {
+  let state = parseMindmap(smallFile);
+  const a = state.nodes.find((n) => n.text.en === "A");
+  state = setCollapsed(state, a.id, true);
+  const visible = visibleTopics(state, 3).map((n) => n.text.en);
+  assert.deepEqual(visible.sort(), ["A", "B", "Root"]);
+});
+
+test("max level hides deeper topics", () => {
+  const state = parseMindmap(smallFile);
+  const visible = visibleTopics(state, 1).map((n) => n.text.en);
+  assert.ok(!visible.includes("A1"));
+});
+
+test("progress needs at least two checkbox children", () => {
+  let state = parseMindmap(smallFile);
+  const [a, b] = childrenOf(state, 1);
+  assert.equal(progressOf(state, 1, 3), null);
+  state = setDone(state, a.id, true);
+  assert.equal(progressOf(state, 1, 3), null);
+  state = setDone(state, b.id, false);
+  assert.equal(progressOf(state, 1, 3), 0.5);
+});
+
+test("setLevel raises descendants and never goes below the parent", () => {
+  let state = parseMindmap(smallFile);
+  const a = state.nodes.find((n) => n.text.en === "A");
+  const a1 = state.nodes.find((n) => n.text.en === "A1");
+  state = setLevel(state, a.id, 2);
+  assert.equal(getTopic(state, a.id).level, 2);
+  assert.equal(getTopic(state, a1.id).level, 2);
+  state = setLevel(state, a1.id, 1);
+  assert.equal(getTopic(state, a1.id).level, 2);
+});
+
+test("moveTopic reparents but refuses cycles and the root", () => {
+  let state = parseMindmap(smallFile);
+  const a = state.nodes.find((n) => n.text.en === "A");
+  const a1 = state.nodes.find((n) => n.text.en === "A1");
+  const refused = moveTopic(state, a.id, a1.id);
+  assert.equal(getTopic(refused, a.id).parent, 1);
+  state = moveTopic(state, a1.id, 1);
+  assert.equal(getTopic(state, a1.id).parent, 1);
+  assert.equal(getTopic(state, 1).parent, 0);
+});
+
+test("cross-links dedupe and ignore self links", () => {
+  let state = parseMindmap(smallFile);
+  const [a, b] = childrenOf(state, 1);
+  state = addCrossLink(state, a.id, b.id);
+  state = addCrossLink(state, a.id, b.id);
+  state = addCrossLink(state, a.id, a.id);
+  assert.equal(state.links.length, 1);
+});
+
+test("flattenOutline respects only-unfinished", () => {
+  let state = parseMindmap(smallFile);
+  const [a, b] = childrenOf(state, 1);
+  state = setDone(setDone(state, a.id, true), b.id, false);
+  const outline = flattenOutline(state, 3, true).map((n) => n.text.en);
+  // Root stays as the path to the unfinished topic; A (done) drops out.
+  assert.ok(outline.includes("B"));
+  assert.ok(!outline.includes("A"));
+  assert.equal(flattenOutline(state, 3).length, 4);
+});
+
+test("the bundled sample parses and serializes", () => {
+  const state = sampleState();
+  assert.ok(state.nodes.length > 10);
+  assert.deepEqual(state.langs, ["en", "vi"]);
+  const { file } = serializeMindmap(state, "en");
+  assert.equal(parseMindmap(file).nodes.length, state.nodes.length);
+});

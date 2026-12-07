@@ -1,0 +1,477 @@
+// Pure mind-map logic. No DOM, no React: every function takes a MapState
+// and returns a new one, so the same rules run in the UI and in unit tests.
+// The file format is the lesson-mindmap JSON shape (ADR 0003).
+
+export type LangMap = Record<string, string>;
+
+/** One topic as stored in an imported/exported mind-map file. */
+export interface TopicInput {
+  t: LangMap;
+  d?: LangMap;
+  l?: number;
+  c?: TopicInput[];
+}
+
+export interface MindmapFile {
+  title?: LangMap;
+  source?: string;
+  langs: string[];
+  root: TopicInput;
+}
+
+export interface Topic {
+  id: number;
+  text: LangMap;
+  def: LangMap;
+  /** Checkbox state: null = no checkbox, false = unfinished, true = done. */
+  done: boolean | null;
+  parent: number;
+  /** Lesson depth 1..3. A topic is never below its parent. */
+  level: number;
+  x: number;
+  y: number;
+  collapsed: boolean;
+}
+
+export interface CrossLink {
+  from: number;
+  to: number;
+}
+
+export interface MapState {
+  nodes: Topic[];
+  links: CrossLink[];
+  langs: string[];
+  title: LangMap;
+  source: string;
+  nextId: number;
+}
+
+export const NODE_W = 200;
+export const NODE_H = 38;
+export const MIN_LEVEL = 1;
+export const MAX_LEVEL = 3;
+
+export function getTopic(state: MapState, id: number): Topic | undefined {
+  return state.nodes.find((n) => n.id === id);
+}
+
+export function childrenOf(state: MapState, id: number): Topic[] {
+  return state.nodes.filter((n) => n.parent === id);
+}
+
+export function descendantsOf(state: MapState, id: number): number[] {
+  return childrenOf(state, id).flatMap((c) => [c.id, ...descendantsOf(state, c.id)]);
+}
+
+function patch(state: MapState, id: number, changes: Partial<Topic>): MapState {
+  return {
+    ...state,
+    nodes: state.nodes.map((n) => (n.id === id ? { ...n, ...changes } : n)),
+  };
+}
+
+/** Topics the canvas may show: at or above the detail level, with no collapsed ancestor. */
+export function visibleTopics(state: MapState, maxLevel: number): Topic[] {
+  const hidden = (n: Topic): boolean => {
+    if (n.level > maxLevel) return true;
+    let p = getTopic(state, n.parent);
+    while (p) {
+      if (p.collapsed || p.level > maxLevel) return true;
+      p = getTopic(state, p.parent);
+    }
+    return false;
+  };
+  return state.nodes.filter((n) => !hidden(n));
+}
+
+/** Done share of a topic's visible checkbox children; null when fewer than two. */
+export function progressOf(state: MapState, id: number, maxLevel: number): number | null {
+  const kids = childrenOf(state, id).filter((c) => c.done !== null && c.level <= maxLevel);
+  if (kids.length < 2) return null;
+  return kids.filter((c) => c.done).length / kids.length;
+}
+
+/**
+ * Depth-first order for the outline view. With `onlyUnfinished`, a topic
+ * stays only when it is an unfinished checkbox topic or has one below it.
+ */
+export function flattenOutline(
+  state: MapState,
+  maxLevel: number,
+  onlyUnfinished = false,
+): Topic[] {
+  const root = getTopic(state, 1);
+  if (!root || root.level > maxLevel) return [];
+  const walk = (n: Topic): Topic[] => {
+    const kids = n.collapsed ? [] : childrenOf(state, n.id).filter((c) => c.level <= maxLevel);
+    const below = kids.flatMap(walk);
+    const selfUnfinished = n.done !== null && !n.done;
+    if (onlyUnfinished && !selfUnfinished && !below.length) return [];
+    return [n, ...below];
+  };
+  return walk(root);
+}
+
+export function addTopic(
+  state: MapState,
+  parentId: number,
+  lang: string,
+  text = "Ý mới",
+): { state: MapState; id: number } {
+  const parent = getTopic(state, parentId);
+  if (!parent) return { state, id: -1 };
+  const id = state.nextId;
+  const siblings = childrenOf(state, parentId);
+  const topic: Topic = {
+    id,
+    text: { [lang]: text },
+    def: {},
+    done: null,
+    parent: parentId,
+    level: parent.level,
+    x: parent.x + NODE_W + 50,
+    y: parent.y + (NODE_H + 18) * siblings.length,
+    collapsed: false,
+  };
+  const withParent = patch(state, parentId, { collapsed: false });
+  return {
+    state: { ...withParent, nodes: [...withParent.nodes, topic], nextId: id + 1 },
+    id,
+  };
+}
+
+export function addSibling(
+  state: MapState,
+  id: number,
+  lang: string,
+  text = "Ý mới",
+): { state: MapState; id: number } {
+  const topic = getTopic(state, id);
+  if (!topic || topic.parent === 0) return { state, id: -1 };
+  return addTopic(state, topic.parent, lang, text);
+}
+
+/** Remove topics and their whole branches. The root (id 1) always stays. */
+export function removeTopics(state: MapState, ids: number[]): MapState {
+  const gone = new Set(
+    ids.filter((id) => id !== 1).flatMap((id) => [id, ...descendantsOf(state, id)]),
+  );
+  if (!gone.size) return state;
+  return {
+    ...state,
+    nodes: state.nodes.filter((n) => !gone.has(n.id)),
+    links: state.links.filter((l) => !gone.has(l.from) && !gone.has(l.to)),
+  };
+}
+
+/** Re-parent a topic; its level rises to at least the new parent's level. */
+export function moveTopic(state: MapState, id: number, newParentId: number): MapState {
+  const topic = getTopic(state, id);
+  const parent = getTopic(state, newParentId);
+  if (!topic || !parent || id === 1) return state;
+  if (newParentId === id || descendantsOf(state, id).includes(newParentId)) return state;
+  if (topic.parent === newParentId) return state;
+  let next = patch(state, id, { parent: newParentId, level: Math.max(topic.level, parent.level) });
+  next = patch(next, newParentId, { collapsed: false });
+  return next;
+}
+
+export function setPosition(state: MapState, id: number, x: number, y: number): MapState {
+  if (!getTopic(state, id)) return state;
+  return patch(state, id, { x: Math.max(0, x), y: Math.max(0, y) });
+}
+
+export function setText(state: MapState, id: number, lang: string, value: string): MapState {
+  const topic = getTopic(state, id);
+  if (!topic) return state;
+  return patch(state, id, { text: { ...topic.text, [lang]: value } });
+}
+
+export function setDefinition(state: MapState, id: number, lang: string, value: string): MapState {
+  const topic = getTopic(state, id);
+  if (!topic) return state;
+  return patch(state, id, { def: { ...topic.def, [lang]: value } });
+}
+
+export function setDone(state: MapState, id: number, done: boolean | null): MapState {
+  if (!getTopic(state, id)) return state;
+  return patch(state, id, { done });
+}
+
+export function setCollapsed(state: MapState, id: number, collapsed: boolean): MapState {
+  if (!getTopic(state, id)) return state;
+  return patch(state, id, { collapsed });
+}
+
+/** Raise a topic's level; descendants follow so none stays below its parent. */
+export function setLevel(state: MapState, id: number, level: number): MapState {
+  const topic = getTopic(state, id);
+  if (!topic) return state;
+  const parent = getTopic(state, topic.parent);
+  const clamped = Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, level, parent?.level ?? MIN_LEVEL));
+  let next = patch(state, id, { level: clamped });
+  for (const childId of descendantsOf(state, id)) {
+    const child = getTopic(next, childId);
+    if (child && child.level < clamped) next = patch(next, childId, { level: clamped });
+  }
+  return next;
+}
+
+export function addCrossLink(state: MapState, from: number, to: number): MapState {
+  if (from === to) return state;
+  if (!getTopic(state, from) || !getTopic(state, to)) return state;
+  if (state.links.some((l) => l.from === from && l.to === to)) return state;
+  return { ...state, links: [...state.links, { from, to }] };
+}
+
+/** Lay topics out left-to-right by branch. Collapsed branches take one row. */
+export function autoLayout(state: MapState, maxLevel: number): MapState {
+  const root = getTopic(state, 1);
+  if (!root) return state;
+  const pos = new Map<number, { x: number; y: number }>();
+  let y = 24;
+  const walk = (n: Topic, depth: number) => {
+    const kids = n.collapsed ? [] : childrenOf(state, n.id).filter((c) => c.level <= maxLevel);
+    if (!kids.length) {
+      pos.set(n.id, { x: 24 + depth * (NODE_W + 50), y });
+      y += NODE_H + 18;
+      return;
+    }
+    kids.forEach((c) => walk(c, depth + 1));
+    const first = pos.get(kids[0].id);
+    const last = pos.get(kids[kids.length - 1].id);
+    if (first && last) pos.set(n.id, { x: 24 + depth * (NODE_W + 50), y: (first.y + last.y) / 2 });
+  };
+  walk(root, 0);
+  return {
+    ...state,
+    nodes: state.nodes.map((n) => {
+      const p = pos.get(n.id);
+      return p ? { ...n, ...p } : n;
+    }),
+  };
+}
+
+/**
+ * Validate and load a mind-map file. Every problem is listed so the caller
+ * can show the full list at once.
+ *
+ * Rules: `langs` is a non-empty array of codes; `root` is a topic; topic
+ * text `t` exists for every lang; definitions `d` exist for every lang
+ * below level 3; level `l` is 1, 2 or 3 and never below the parent's.
+ */
+export function parseMindmap(input: unknown): MapState {
+  const errors: string[] = [];
+  const file = (input ?? {}) as Partial<MindmapFile>;
+  const langs = Array.isArray(file.langs) && file.langs.length ? file.langs : null;
+  if (!langs) errors.push("thiếu langs (mảng mã ngôn ngữ)");
+  if (!file.root || typeof file.root !== "object") errors.push("thiếu root");
+  if (errors.length) throw new Error(`Có ${errors.length} vấn đề cần sửa:\n${errors.join("\n")}`);
+
+  const checkedLangs = langs as string[];
+  const check = (n: TopicInput, parentLevel: number, path: string) => {
+    const level = n.l ?? 1;
+    if (![1, 2, 3].includes(level)) errors.push(`${path}: mức l phải là 1, 2 hoặc 3`);
+    if (level < parentLevel) errors.push(`${path}: mức ${level} thấp hơn mức cha (${parentLevel})`);
+    const fields: [keyof TopicInput, boolean][] = [
+      ["t", true],
+      ["d", level < 3],
+    ];
+    for (const [field, required] of fields) {
+      const value = n[field] as LangMap | undefined;
+      if (value == null) {
+        if (required) errors.push(`${path}: thiếu '${field}'`);
+        continue;
+      }
+      const missing = checkedLangs.filter((c) => !value[c]);
+      if (missing.length) errors.push(`${path}: '${field}' thiếu ngôn ngữ ${missing.join(", ")}`);
+    }
+    (n.c ?? []).forEach((child) =>
+      check(child, level, [...path.split("/").slice(0, -1), child.t?.[checkedLangs[0]]?.slice(0, 24) ?? "?"].join("/")),
+    );
+  };
+  const rootInput = file.root as TopicInput;
+  check(rootInput, 1, rootInput.t?.[checkedLangs[0]]?.slice(0, 24) ?? "root");
+  if (errors.length) {
+    throw new Error(
+      `Có ${errors.length} vấn đề cần sửa:\n${errors.slice(0, 8).join("\n")}${errors.length > 8 ? "\n..." : ""}`,
+    );
+  }
+
+  const nodes: Topic[] = [];
+  let nextId = 1;
+  const build = (n: TopicInput, parent: number, parentLevel: number) => {
+    const level = Math.max(n.l ?? 1, parentLevel);
+    const id = nextId++;
+    nodes.push({
+      id,
+      text: { ...n.t },
+      def: { ...(n.d ?? {}) },
+      done: null,
+      parent,
+      level,
+      x: 0,
+      y: 0,
+      collapsed: false,
+    });
+    (n.c ?? []).forEach((c) => build(c, id, level));
+  };
+  build(rootInput, 0, 1);
+  const state: MapState = {
+    nodes,
+    links: [],
+    langs: checkedLangs,
+    title: file.title ?? {},
+    source: file.source ?? "",
+    nextId,
+  };
+  return autoLayout(state, MAX_LEVEL);
+}
+
+/** Write a state back to the file format, filling gaps with the primary lang. */
+export function serializeMindmap(
+  state: MapState,
+  primaryLang: string,
+): { file: MindmapFile; filledTranslations: number; missingDefinitions: number } {
+  let filledTranslations = 0;
+  let missingDefinitions = 0;
+  const build = (n: Topic, parentLevel: number): TopicInput => {
+    const level = Math.max(n.level, parentLevel);
+    const text: LangMap = {};
+    const def: LangMap = {};
+    for (const lang of state.langs) {
+      if (n.text[lang]) text[lang] = n.text[lang];
+      else {
+        text[lang] = n.text[primaryLang] ?? Object.values(n.text)[0] ?? "";
+        filledTranslations += 1;
+      }
+      if (n.def[lang]) def[lang] = n.def[lang];
+    }
+    if (!Object.keys(def).length && level <= 2) missingDefinitions += 1;
+    const out: TopicInput = { t: text, l: level };
+    if (Object.keys(def).length) out.d = def;
+    const kids = childrenOf(state, n.id);
+    if (kids.length) out.c = kids.map((c) => build(c, level));
+    return out;
+  };
+  const root = getTopic(state, 1);
+  if (!root) throw new Error("Bản đồ thiếu chủ đề gốc.");
+  return {
+    file: { title: state.title, source: state.source, langs: state.langs, root: build(root, 1) },
+    filledTranslations,
+    missingDefinitions,
+  };
+}
+
+/** Clone a state so it can be kept on the undo stack. */
+export function cloneState(state: MapState): MapState {
+  return JSON.parse(JSON.stringify(state)) as MapState;
+}
+
+export const SAMPLE_FILE: MindmapFile = {
+  title: { en: "Next Token Prediction", vi: "Dự đoán token kế tiếp" },
+  source: "demo",
+  langs: ["en", "vi"],
+  root: {
+    t: { en: "Next Token Prediction", vi: "Dự đoán token kế tiếp" },
+    d: {
+      en: "A language model reads text and predicts which token most likely comes next.",
+      vi: "Mô hình ngôn ngữ đọc văn bản và dự đoán token nào có khả năng xuất hiện tiếp theo nhất.",
+    },
+    l: 1,
+    c: [
+      {
+        t: { en: "Tokens", vi: "Token" },
+        d: {
+          en: "The small pieces of text the model reads, such as words or word parts.",
+          vi: "Các mẩu văn bản nhỏ mà mô hình đọc, như từ hoặc một phần của từ.",
+        },
+        l: 1,
+        c: [
+          {
+            t: { en: "Tokenizer", vi: "Bộ tách token (Tokenizer)" },
+            d: { en: "The tool that splits raw text into tokens.", vi: "Công cụ chia văn bản thô thành các token." },
+            l: 2,
+          },
+          {
+            t: { en: "Vocabulary", vi: "Từ vựng (Vocabulary)" },
+            d: { en: "The fixed list of tokens a model knows.", vi: "Danh sách token cố định mà mô hình biết." },
+            l: 2,
+            c: [{ t: { en: "Often tens of thousands of entries", vi: "Thường có hàng chục nghìn mục" }, l: 3 }],
+          },
+        ],
+      },
+      {
+        t: { en: "Probabilities", vi: "Xác suất" },
+        d: {
+          en: "The model scores every token in the vocabulary as the possible next one.",
+          vi: "Mô hình chấm điểm mọi token trong từ vựng như ứng viên kế tiếp.",
+        },
+        l: 1,
+        c: [
+          {
+            t: { en: "Logits", vi: "Logit (Logits)" },
+            d: {
+              en: "Raw scores the model outputs before they become probabilities.",
+              vi: "Điểm thô mô hình xuất ra trước khi thành xác suất.",
+            },
+            l: 2,
+          },
+          {
+            t: { en: "Softmax", vi: "Softmax" },
+            d: {
+              en: "A function that turns logits into probabilities.",
+              vi: "Hàm biến logit thành xác suất.",
+            },
+            l: 2,
+            c: [{ t: { en: "Outputs sum to 1", vi: "Tổng đầu ra bằng 1" }, l: 3 }],
+          },
+        ],
+      },
+      {
+        t: { en: "Sampling", vi: "Lấy mẫu (Sampling)" },
+        d: {
+          en: "Choosing one token from the probabilities.",
+          vi: "Chọn một token từ các xác suất.",
+        },
+        l: 1,
+        c: [
+          {
+            t: { en: "Greedy decoding", vi: "Giải mã tham lam (Greedy)" },
+            d: { en: "Always pick the most likely token.", vi: "Luôn chọn token có khả năng cao nhất." },
+            l: 2,
+          },
+          {
+            t: { en: "Temperature", vi: "Nhiệt độ (Temperature)" },
+            d: { en: "A setting that makes choices more or less random.", vi: "Thiết lập làm lựa chọn ngẫu nhiên hơn hoặc ít hơn." },
+            l: 2,
+            c: [{ t: { en: "Higher means more random", vi: "Càng cao càng ngẫu nhiên" }, l: 3 }],
+          },
+        ],
+      },
+      {
+        t: { en: "Training", vi: "Huấn luyện (Training)" },
+        d: {
+          en: "Adjusting the model so its predictions match real text.",
+          vi: "Điều chỉnh mô hình để dự đoán khớp với văn bản thật.",
+        },
+        l: 1,
+        c: [
+          {
+            t: { en: "Loss function", vi: "Hàm mất mát (Loss)" },
+            d: {
+              en: "A number measuring how wrong the prediction was.",
+              vi: "Con số đo mức sai của dự đoán.",
+            },
+            l: 2,
+          },
+        ],
+      },
+    ],
+  },
+};
+
+export function sampleState(): MapState {
+  return parseMindmap(SAMPLE_FILE);
+}

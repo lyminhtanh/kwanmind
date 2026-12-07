@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Kwanmind — Vẽ ý nghĩ, nhẹ như mây",
+  "short_name": "Kwanmind",
+  "description": "Sơ đồ tư duy dễ thương: chức năng gọn, giao diện yên tĩnh.",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
