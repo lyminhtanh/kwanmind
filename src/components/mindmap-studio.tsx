@@ -180,6 +180,8 @@ export function MindmapStudio() {
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
   const [ioOpen, setIoOpen] = useState(false);
   const [libOpen, setLibOpen] = useState(false);
+  const [displayOpen, setDisplayOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const storedRail = useSyncExternalStore(subscribeStored, readStoredRail, getNullSnapshot);
   const [railOverride, setRailOverride] = useState<boolean | null>(null);
   const railOpen = railOverride ?? storedRail ?? false;
@@ -334,6 +336,14 @@ export function MindmapStudio() {
         setLibOpen(false);
         return;
       }
+      if (e.key === "Escape" && displayOpen) {
+        setDisplayOpen(false);
+        return;
+      }
+      if (e.key === "Escape" && focusMode) {
+        setFocusMode(false);
+        return;
+      }
       if (!inStage && view !== "map") return;
       if (e.key === "Tab") {
         e.preventDefault();
@@ -353,7 +363,7 @@ export function MindmapStudio() {
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, sel, view, curLang, libOpen]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -657,8 +667,16 @@ export function MindmapStudio() {
 
   const hint = linkFrom !== null ? t.hintLink : mode === "auto" ? t.hintAuto : t.hintFree;
 
+  const enterFocus = () => {
+    setLibOpen(false);
+    setDisplayOpen(false);
+    setIoOpen(false);
+    setFocusMode(true);
+  };
+
   return (
-    <main className="km-main">
+    <main className={`km-main${focusMode ? " focus-mode" : ""}`}>
+      {focusMode ? null : (
       <header className="km-top">
         <div className="km-brand">
           <Unicorn className="lg" />
@@ -666,6 +684,7 @@ export function MindmapStudio() {
             <b>Kwan</b>mind
           </span>
         </div>
+        <span className="km-mapname" title={active.name}>{active.name}</span>
         <div className="km-seg" role="group" aria-label="View">
           <button className={view === "map" ? "on" : ""} onClick={() => setView("map")}>
             {t.map}
@@ -674,9 +693,10 @@ export function MindmapStudio() {
             {t.outline}
           </button>
         </div>
+        <div className="km-topright">
         <span className="km-popwrap">
-          <button className={libOpen ? "on" : ""} onClick={() => setLibOpen((v) => !v)}>
-            {t.library}
+          <button className={libOpen ? "on" : ""} aria-label={t.library} aria-pressed={libOpen} aria-expanded={libOpen} onClick={() => { setLibOpen((v) => !v); setDisplayOpen(false); }}>
+            <span className="km-full">{t.library}</span><span className="km-short" aria-hidden="true">{"▤"}</span>
           </button>
           {libOpen ? (
             <>
@@ -698,74 +718,95 @@ export function MindmapStudio() {
             </>
           ) : null}
         </span>
-        <button onClick={() => setIoOpen((v) => !v)}>{`{ } JSON`}</button>
+        <button
+          className={railOpen ? "on" : ""}
+          aria-label={t.railToggle}
+          aria-pressed={railOpen}
+          onClick={() => setRailOpen(!railOpen)}
+        >
+          <span className="km-full">{"▣ "}{t.railToggle}</span><span className="km-short" aria-hidden="true">{"▣"}</span>
+        </button>
+        <button aria-label="{ } JSON" onClick={() => setIoOpen((v) => !v)}><span className="km-full">{`{ } JSON`}</span><span className="km-short" aria-hidden="true">{"{}"}</span></button>
         <button aria-label={t.exportPng} onClick={() => void exportPng()}>
           PNG
         </button>
-        <div style={{ flex: 1 }} />
-        <div className="km-seg" role="group" aria-label="Theme">
-          {(
-            [
-              ["auto", t.themeAuto],
-              ["light", t.themeLight],
-              ["dark", t.themeDark],
-              ["contrast", t.themeContrast],
-            ] as [ThemeMode, string][]
-          ).map(([value, label]) => (
-            <button key={value} className={theme === value ? "on" : ""} onClick={() => setTheme(value)}>
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="km-seg" role="group" aria-label="Language">
-          <button className={ui === "vi" ? "on" : ""} onClick={() => setUi("vi")}>
-            VI
+        <button aria-label={t.focusMode} aria-pressed={focusMode} onClick={enterFocus}>
+          <span className="km-full">{t.focusMode}</span><span className="km-short">{"◎"}</span>
+        </button>
+        <span className="km-popwrap">
+          <button className={displayOpen ? "on" : ""} aria-label={t.display} aria-pressed={displayOpen} aria-expanded={displayOpen} aria-haspopup="true" onClick={() => { setDisplayOpen((v) => !v); setLibOpen(false); }}>
+            <span className="km-full">{t.display}</span><span className="km-short" aria-hidden="true">{"◐"}</span>
           </button>
-          <button className={ui === "en" ? "on" : ""} onClick={() => setUi("en")}>
-            EN
-          </button>
+          {displayOpen ? (
+            <>
+              <button
+                className="km-popscrim"
+                aria-label={t.closeRail}
+                onClick={() => setDisplayOpen(false)}
+              />
+              <div className="km-pop km-displaypop">
+                <div className="km-lb">{t.themeGroup}</div>
+                <div className="km-seg km-popseg" role="group" aria-label="Theme">
+                  {(
+                    [
+                      ["auto", t.themeAuto],
+                      ["light", t.themeLight],
+                      ["dark", t.themeDark],
+                      ["contrast", t.themeContrast],
+                    ] as [ThemeMode, string][]
+                  ).map(([value, label]) => (
+                    <button key={value} className={theme === value ? "on" : ""} onClick={() => setTheme(value)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="km-lb">{t.canvasStyle}</div>
+                <div className="km-seg km-popseg" role="group" aria-label="Stage style">
+                  {(
+                    [
+                      ["mono", "Mono"],
+                      ["sky", "Sky"],
+                      ["warm", "Warm"],
+                      ["night", "Night"],
+                    ] as [StageStyle, string][]
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      className={stageStyle === value ? "on" : ""}
+                      onClick={() => setStageStyle(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="km-lb">{t.layoutGroup}</div>
+                <div className="km-seg km-popseg" role="group" aria-label="Layout">
+                  <button className={mode === "auto" ? "on" : ""} onClick={() => setMode("auto")}>
+                    Auto layout
+                  </button>
+                  <button className={mode === "free" ? "on" : ""} onClick={() => setMode("free")}>
+                    Free-form
+                  </button>
+                </div>
+                <div className="km-lb">{t.languageGroup}</div>
+                <div className="km-seg km-popseg" role="group" aria-label="Language">
+                  <button className={ui === "vi" ? "on" : ""} onClick={() => setUi("vi")}>
+                    VI
+                  </button>
+                  <button className={ui === "en" ? "on" : ""} onClick={() => setUi("en")}>
+                    EN
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </span>
         </div>
       </header>
+      )}
 
       <section aria-label="Kwanmind studio">
-        <div className="km-bar2">
-          <div className="km-seg" role="group" aria-label="Layout">
-            <button className={mode === "auto" ? "on" : ""} onClick={() => setMode("auto")}>
-              Auto layout
-            </button>
-            <button className={mode === "free" ? "on" : ""} onClick={() => setMode("free")}>
-              Free-form
-            </button>
-          </div>
-          <div className="km-seg" role="group" aria-label="Stage style">
-            {(
-              [
-                ["mono", "Mono"],
-                ["sky", "Sky"],
-                ["warm", "Warm"],
-                ["night", "Night"],
-              ] as [StageStyle, string][]
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                className={stageStyle === value ? "on" : ""}
-                onClick={() => setStageStyle(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div style={{ flex: 1 }} />
-          <span className="km-tagline">{t.h1}</span>
-          <button
-            className={railOpen ? "on" : ""}
-            aria-pressed={railOpen}
-            onClick={() => setRailOpen(!railOpen)}
-          >
-            {"▣"} {t.railToggle}
-          </button>
-        </div>
-
+        {focusMode ? null : (<>
         {view === "map" ? (
           <div className="km-bar km-actions">
             <button onClick={() => addChildAndEdit(sel)}>{t.child}</button>
@@ -836,6 +877,7 @@ export function MindmapStudio() {
             onFile={onIoFile}
           />
         ) : null}
+        </>)}
 
         <div className={`km-wrap${railOpen ? " rail-open" : ""}`}>
           <div style={{ minWidth: 0 }}>
@@ -1007,8 +1049,8 @@ export function MindmapStudio() {
                 onJump={goToTopic}
               />
             )}
-            {editing !== null ? <p className="km-hint">{t.editHint}</p> : null}
-            <p className="km-hint">{hint}</p>
+            {!focusMode && editing !== null ? <p className="km-hint">{t.editHint}</p> : null}
+            {focusMode ? null : <p className="km-hint">{hint}</p>}
           </div>
 
           {railOpen ? (
@@ -1043,10 +1085,16 @@ export function MindmapStudio() {
         </div>
       </section>
 
-      <Shortcuts />
+      {focusMode ? null : <Shortcuts />}
 
+      {focusMode ? (
+        <button className="km-exfocus" onClick={() => setFocusMode(false)}>
+          {t.exitFocus}
+        </button>
+      ) : null}
       <Dock
         t={t}
+        mini={focusMode}
         undoDisabled={!session.undoStack.length}
         redoDisabled={!session.redoStack.length}
         maxLevel={maxLevel}

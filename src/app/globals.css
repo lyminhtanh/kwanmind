@@ -49,7 +49,10 @@ button:focus-visible, .km-node:focus-visible, select:focus-visible, textarea:foc
 textarea, select, input[type="text"] { font: inherit; font-size: 14px; color: var(--tx); background: var(--cd); border: 0; border-radius: 12px; padding: 9px 12px; }
 
 .km-main { max-width: 1120px; margin: 0 auto; padding: 10px 20px 120px; }
-.km-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.km-top { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; margin-bottom: 8px; }
+.km-mapname { flex: none; font-weight: 600; font-size: 14px; min-width: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.km-topright { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
+.km-short { display: none; }
 .km-brand { display: flex; align-items: center; gap: 8px; font-size: 20px; letter-spacing: -0.02em; }
 .km-brand .wm { font-weight: 400; }
 .km-brand .wm b { font-weight: 700; }
@@ -57,6 +60,18 @@ textarea, select, input[type="text"] { font: inherit; font-size: 14px; color: va
 .km-uni.lg { width: 34px; height: 34px; }
 .km-tagline { color: var(--mu); font-size: 12.5px; white-space: nowrap; }
 @media (max-width: 640px) { .km-tagline { display: none; } }
+@media (max-width: 640px) {
+  .km-top { gap: 6px; }
+  .km-brand .wm { display: none; }
+  .km-mapname { max-width: 40px; }
+  .km-top .km-seg button { padding: 4px 6px; font-size: 11.5px; white-space: nowrap; }
+  .km-brand .lg { width: 24px; height: 24px; }
+  .km-topright { gap: 4px; }
+  .km-top button { padding: 6px 5px; font-size: 12.5px; min-height: 36px; }
+  .km-top .km-seg button { padding: 5px 8px; }
+  .km-full { display: none; }
+  .km-short { display: inline; }
+}
 .km-seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--cd); border-radius: 999px; }
 .km-seg button { background: transparent; padding: 6px 13px; }
 .km-seg button:hover { background: var(--bd); }
@@ -70,6 +85,8 @@ textarea, select, input[type="text"] { font: inherit; font-size: 14px; color: va
 .km-sep { width: 1px; height: 22px; background: var(--bd); flex: none; }
 .km-popwrap { position: relative; display: inline-flex; }
 .km-pop { position: absolute; top: calc(100% + 8px); left: 0; width: min(320px, 90vw); background: var(--bg); border-radius: 18px; box-shadow: var(--sh), 0 0 0 1px var(--bd); padding: 12px; z-index: 30; margin-bottom: 0; }
+.km-displaypop { left: auto; right: 0; width: min(300px, 90vw); }
+.km-popseg { display: flex; flex-wrap: wrap; margin: 2px 0 10px; }
 .km-popscrim { position: fixed; inset: 0; z-index: 29; background: transparent; border-radius: 0; padding: 0; }
 .km-popscrim:hover { background: transparent; }
 .km-lb { color: var(--mu); font-size: 13px; }
@@ -132,6 +149,9 @@ textarea, select, input[type="text"] { font: inherit; font-size: 14px; color: va
 .km-dock { pointer-events: auto; display: flex; align-items: center; gap: 8px; max-width: 100%; overflow-x: auto; padding: 8px 10px; border-radius: 999px; background: var(--bg); box-shadow: var(--sh), 0 0 0 1px var(--bd); }
 .km-dock > * { flex: none; }
 
+.km-main.focus-mode .km-stage { height: calc(100dvh - 72px); }
+.km-main.focus-mode .km-dockw { justify-content: flex-end; padding-right: 14px; }
+.km-exfocus { position: fixed; left: 14px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 21; box-shadow: var(--sh), 0 0 0 1px var(--bd); }
 .km-keys { margin-top: 40px; }
 .km-keys h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin: 28px 0 12px; }
 .km-keys table { border-collapse: collapse; width: 100%; font-size: 14px; }
