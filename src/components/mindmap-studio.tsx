@@ -7,38 +7,50 @@ import {
   activeEntry,
   addCrossLink,
   addLibraryEntry,
-  addSibling,
-  addTopic,
   autoLayout,
   blankState,
   childrenOf,
-  cloneState,
-  descendantsOf,
   flattenOutline,
   getTopic,
   libraryFromMap,
-  moveTopic,
   parseMindmap,
   progressOf,
   removeLibraryEntry,
-  removeTopics,
   renameLibraryEntry,
   sampleLibrary,
   sampleState,
   serializeMindmap,
   setActiveLibraryEntry,
   setCollapsed,
-  setDefinition,
   setDone,
   setLevel,
-  setPosition,
-  setText,
   visibleTopics,
   withActiveState,
   type LibraryState,
   type MapState,
   type Topic,
 } from "@/lib/mindmap";
+import {
+  addChildSession,
+  addSiblingSession,
+  applyDrop,
+  applyPointerSelect,
+  beginDefinitionEdit,
+  clearLinkFrom,
+  commitMap,
+  createSession,
+  deleteSelectedSession,
+  endDefinitionEdit,
+  finishEditSession,
+  pickTopic,
+  redoSession,
+  setDefinitionDraft,
+  setEditDraft,
+  splitTopicSession,
+  toggleLinkFrom,
+  undoSession,
+  type SessionState,
+} from "@/lib/studio";
 
 type UiLang = "vi" | "en";
 type ThemeMode = "auto" | "light" | "dark" | "contrast";
@@ -187,22 +199,22 @@ export function MindmapStudio() {
   const sampleLib = useMemo(() => sampleLibrary("sample", 0), []);
   const lib = libEdited ?? storedLib ?? sampleLib;
   const active = activeEntry(lib);
-  const [edited, setEdited] = useState<MapState | null>(null);
-  const map = edited ?? active.state;
+  const [session, setSession] = useState<SessionState>(() => createSession(active.state));
+  const [sessionEntryId, setSessionEntryId] = useState(active.id);
+  if (sessionEntryId !== active.id) {
+    setSessionEntryId(active.id);
+    setSession(createSession(active.state));
+  }
+  const { map, sel, multi, editing, editDraft: editText, linkFrom } = session;
   const [ui, setUi] = useState<UiLang>("vi");
   const [curSel, setCurSel] = useState<string | null>(null);
   const curLang = curSel && map.langs.includes(curSel) ? curSel : map.langs[0];
   const setCurLang = (lang: string) => setCurSel(lang);
-  const [sel, setSel] = useState(1);
-  const [multi, setMulti] = useState<number[]>([1]);
   const [mode, setMode] = useState<"auto" | "free">("auto");
   const [stageStyle, setStageStyle] = useState<StageStyle>("mono");
   const [view, setView] = useState<"map" | "outline">("map");
   const [maxLevel, setMaxLevel] = useState(3);
   const [zoomLevel, setZoomLevel] = useState(1);
-  const [editing, setEditing] = useState<number | null>(null);
-  const [editText, setEditText] = useState("");
-  const [linkFrom, setLinkFrom] = useState<number | null>(null);
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
   const [ioOpen, setIoOpen] = useState(false);
   const [libOpen, setLibOpen] = useState(false);
@@ -215,15 +227,11 @@ export function MindmapStudio() {
   const [themeOverride, setThemeOverride] = useState<ThemeMode | null>(null);
   const theme = themeOverride ?? storedTheme ?? "auto";
   const setTheme = (value: ThemeMode) => setThemeOverride(value);
-  const [undoStack, setUndoStack] = useState<MapState[]>([]);
-  const [redoStack, setRedoStack] = useState<MapState[]>([]);
   const [drag, setDrag] = useState<DragState | null>(null);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef(map);
   const dragRef = useRef<DragState | null>(null);
-  const defSnapDone = useRef(false);
   const finishingRef = useRef(false);
 
   const t = STR[ui];
@@ -231,23 +239,19 @@ export function MindmapStudio() {
   const visible = visibleTopics(displayMap, maxLevel);
   const visibleIds = new Set(visible.map((n) => n.id));
 
-  // Keep refs fresh for window drag listeners installed on pointerdown.
+  // Persist only when the session map actually diverges from the stored
+  // entry (selection-only changes keep the stored reference and skip).
   useEffect(() => {
-    mapRef.current = map;
-  }, [map]);
-
-  // Persist edits only. The untouched stored/sample copy is already the
-  // starting point (useSyncExternalStore above), so never write it back.
-  useEffect(() => {
-    if (edited === null && libEdited === null) return;
+    if (session.map === active.state && libEdited === null) return;
     try {
-      const toSave = edited !== null ? withActiveState(lib, edited, Date.now()) : lib;
+      const toSave =
+        session.map === active.state ? lib : withActiveState(lib, session.map, Date.now());
       localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
       localStorage.removeItem(STORAGE_KEY_V1);
     } catch {
       // Storage full or blocked: the maps live on in memory.
     }
-  }, [edited, libEdited, lib]);
+  }, [session, lib, libEdited, active.state]);
 
   // Offline shell, production builds only (dev keeps HMR uncached).
   useEffect(() => {
@@ -267,38 +271,13 @@ export function MindmapStudio() {
     }
   }, [theme]);
 
-  const pushUndo = (base: MapState) => {
-    setUndoStack((s) => [...s.slice(-59), cloneState(base)]);
-    setRedoStack([]);
-  };
-
   const commit = (next: MapState) => {
-    pushUndo(map);
-    setEdited(next);
+    setSession((s) => commitMap(s, next));
   };
 
-  const commitFrom = (base: MapState, next: MapState) => {
-    pushUndo(base);
-    setEdited(next);
-  };
+  const undo = () => setSession(undoSession);
 
-  const undo = () => {
-    const prev = undoStack[undoStack.length - 1];
-    if (!prev) return;
-    setRedoStack((s) => [...s, cloneState(map)]);
-    setUndoStack((s) => s.slice(0, -1));
-    setEdited(prev);
-    setEditing(null);
-  };
-
-  const redo = () => {
-    const next = redoStack[redoStack.length - 1];
-    if (!next) return;
-    setUndoStack((s) => [...s, cloneState(map)]);
-    setRedoStack((s) => s.slice(0, -1));
-    setEdited(next);
-    setEditing(null);
-  };
+  const redo = () => setSession(redoSession);
 
   const textOf = (n: Topic | undefined, lang = curLang): string => {
     if (!n) return "";
@@ -306,41 +285,19 @@ export function MindmapStudio() {
   };
 
   const pick = (id: number) => {
-    setSel(id);
-    setMulti([id]);
+    setSession((s) => pickTopic(s, id));
   };
 
   const addChildAndEdit = (parentId: number, at?: { x: number; y: number }) => {
-    const result = addTopic(map, parentId, curLang);
-    if (result.id < 0) return;
-    let next = result.state;
-    if (at && mode === "free") next = setPosition(next, result.id, at.x - NODE_W / 2, at.y - NODE_H / 2);
-    commit(next);
-    setSel(result.id);
-    setMulti([result.id]);
-    setEditing(result.id);
-    setEditText("");
+    setSession((s) => addChildSession(s, parentId, curLang, at));
   };
 
   const addSiblingAndEdit = (id: number) => {
-    const result = addSibling(map, id, curLang);
-    if (result.id < 0) return;
-    commit(result.state);
-    setSel(result.id);
-    setMulti([result.id]);
-    setEditing(result.id);
-    setEditText("");
+    setSession((s) => addSiblingSession(s, id, curLang));
   };
 
   const deleteSelected = () => {
-    const ids = multi.filter((id) => id !== 1);
-    if (!ids.length) return;
-    const firstParent = getTopic(map, ids[0])?.parent ?? 1;
-    commit(removeTopics(map, ids));
-    const nextSel = ids.includes(firstParent) ? 1 : firstParent;
-    setSel(nextSel);
-    setMulti([nextSel]);
-    setLinkFrom(null);
+    setSession(deleteSelectedSession);
   };
 
   // --- Library (Thư viện): switch, create, rename, delete maps ---
@@ -348,20 +305,10 @@ export function MindmapStudio() {
   const newMapId = () =>
     globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
 
-  const resetToRoot = () => {
-    setEdited(null);
-    setUndoStack([]);
-    setRedoStack([]);
-    setEditing(null);
-    setLinkFrom(null);
-    pick(1);
-  };
-
   const switchToMap = (id: string) => {
     if (id === lib.activeId) return;
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(setActiveLibraryEntry(flushed, id));
-    resetToRoot();
   };
 
   const createMap = () => {
@@ -373,7 +320,6 @@ export function MindmapStudio() {
       state: blankState(curLang),
     };
     setLibEdited(addLibraryEntry(flushed, entry));
-    resetToRoot();
   };
 
   const renameMap = (id: string) => {
@@ -387,7 +333,6 @@ export function MindmapStudio() {
     const flushed = id === lib.activeId ? lib : withActiveState(lib, map, Date.now());
     setLibEdited(removeLibraryEntry(flushed, id));
     if (renamingId === id) setRenamingId(null);
-    if (id === lib.activeId) resetToRoot();
   };
 
   const fmtDate = (ts: number) =>
@@ -399,12 +344,7 @@ export function MindmapStudio() {
     window.setTimeout(() => {
       finishingRef.current = false;
     }, 0);
-    const value = editText.trim();
-    const current = getTopic(map, editing);
-    setEditing(null);
-    if (value && current && value !== textOf(current)) {
-      commit(setText(map, editing, curLang, value));
-    }
+    setSession((s) => finishEditSession(s, curLang));
   };
 
   // Keyboard editing of topics (mockup Shortcuts table).
@@ -441,14 +381,14 @@ export function MindmapStudio() {
         deleteSelected();
       } else if (e.key.toLowerCase() === "l" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
-        setLinkFrom((v) => (v === null ? sel : null));
+        setSession(toggleLinkFrom);
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, sel, multi, map, undoStack, redoStack, view, curLang]);
+  }, [editing, sel, view, curLang]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -479,23 +419,19 @@ export function MindmapStudio() {
 
     if (linkFrom !== null) {
       if (node.id !== linkFrom) commit(addCrossLink(map, linkFrom, node.id));
-      setLinkFrom(null);
+      setSession(clearLinkFrom);
       return;
     }
 
     let dragIds: number[];
     if (e.ctrlKey || e.metaKey) {
-      const nextMulti = multi.includes(node.id)
-        ? multi.filter((id) => id !== node.id)
-        : [...multi, node.id];
-      const effective = nextMulti.length ? nextMulti : [node.id];
-      setMulti(effective);
-      setSel(node.id);
-      dragIds = effective.includes(node.id) ? effective : [node.id];
+      const r = applyPointerSelect(session, node.id, "toggle");
+      setSession(r.session);
+      dragIds = r.ids;
     } else if (e.shiftKey) {
-      dragIds = [node.id, ...descendantsOf(map, node.id)];
-      setMulti(dragIds);
-      setSel(node.id);
+      const r = applyPointerSelect(session, node.id, "branch");
+      setSession(r.session);
+      dragIds = r.ids;
     } else if (multi.includes(node.id) && multi.length > 1) {
       dragIds = multi;
     } else {
@@ -514,7 +450,6 @@ export function MindmapStudio() {
     dragRef.current = start;
     setDrag(start);
 
-    const base = mapRef.current;
     const onMove = (ev: PointerEvent) => {
       const cur = dragRef.current;
       if (!cur) return;
@@ -534,24 +469,15 @@ export function MindmapStudio() {
       if (!cur || !cur.moved) return;
       const targetEl = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
       const targetId = Number(targetEl?.closest("[data-node-id]")?.getAttribute("data-node-id"));
-      const dragged = new Set(cur.ids);
-      if (targetId && !dragged.has(targetId)) {
-        let next = base;
-        const tops = cur.ids.filter((id) => !dragged.has(getTopic(base, id)?.parent ?? -1));
-        for (const id of tops) next = moveTopic(next, id, targetId);
-        next = setCollapsed(next, targetId, false);
-        if (next !== base) commitFrom(base, next);
-        return;
-      }
-      if (mode === "free") {
-        let next = base;
-        for (const id of cur.ids) {
-          const orig = getTopic(base, id);
-          if (orig) next = setPosition(next, id, orig.x + cur.dx, orig.y + cur.dy);
-        }
-        commitFrom(base, next);
-      }
-      // In auto layout a drop on empty space snaps back (mockup behaviour).
+      setSession((s) =>
+        applyDrop(s, {
+          ids: cur.ids,
+          targetId: targetId || null,
+          dx: cur.dx,
+          dy: cur.dy,
+          free: mode === "free",
+        }),
+      );
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
@@ -793,14 +719,14 @@ export function MindmapStudio() {
               className={multi.length > 1 ? "on" : ""}
               onClick={() => {
                 if (multi.length > 1) pick(sel);
-                else setMulti([sel]);
+                else pick(sel);
               }}
             >
               {t.multi}
             </button>
             <button
               className={linkFrom !== null ? "on" : ""}
-              onClick={() => setLinkFrom((v) => (v === null ? sel : null))}
+              onClick={() => setSession(toggleLinkFrom)}
             >
               {t.crosslink}
             </button>
@@ -1007,9 +933,10 @@ export function MindmapStudio() {
                           onPointerDown={(e) => onNodePointerDown(e, n)}
                           onDoubleClick={(e) => {
                             if ((e.target as HTMLElement).closest("input, button")) return;
-                            pick(n.id);
-                            setEditing(n.id);
-                            setEditText(textOf(n));
+                            setSession((s) => {
+                              const p = pickTopic(s, n.id);
+                              return { ...p, editing: n.id, editDraft: textOf(n) };
+                            });
                           }}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" && editing === null) {
@@ -1036,7 +963,7 @@ export function MindmapStudio() {
                                 autoFocus
                                 value={editText}
                                 aria-label={t.editHint}
-                                onChange={(e) => setEditText(e.target.value)}
+                                onChange={(e) => setSession((s) => setEditDraft(s, e.target.value))}
                                 onBlur={finishEdit}
                                 onClick={(e) => e.stopPropagation()}
                                 onPointerDown={(e) => e.stopPropagation()}
@@ -1051,16 +978,7 @@ export function MindmapStudio() {
                                     e.preventDefault();
                                     const input = e.currentTarget;
                                     const pos = input.selectionStart ?? editText.length;
-                                    const left = editText.slice(0, pos).trim() || textOf(n);
-                                    const right = editText.slice(pos).trim();
-                                    let next = setText(map, n.id, curLang, left);
-                                    const added = addSibling(next, n.id, curLang, right || "Ý mới");
-                                    next = added.state;
-                                    commit(next);
-                                    setEditing(added.id);
-                                    setEditText(right);
-                                    setSel(added.id);
-                                    setMulti([added.id]);
+                                    setSession((s) => splitTopicSession(s, curLang, pos));
                                   }
                                 }}
                               />
@@ -1157,17 +1075,10 @@ export function MindmapStudio() {
                 rows={2}
                 value={selected?.def[curLang] ?? ""}
                 placeholder={`${t.definition} (${curLang})`}
-                onFocus={() => {
-                  if (!defSnapDone.current) {
-                    pushUndo(map);
-                    defSnapDone.current = true;
-                  }
-                }}
-                onBlur={() => {
-                  defSnapDone.current = false;
-                }}
+                onFocus={() => setSession(beginDefinitionEdit)}
+                onBlur={() => setSession(endDefinitionEdit)}
                 onChange={(e) => {
-                  if (selected) setEdited(setDefinition(map, selected.id, curLang, e.target.value));
+                  if (selected) setSession((s) => setDefinitionDraft(s, curLang, e.target.value));
                 }}
               />
               {map.langs.length > 1 ? (
@@ -1241,10 +1152,10 @@ export function MindmapStudio() {
 
       <div className="km-dockw">
         <div className="km-dock" role="toolbar" aria-label="Mind map controls">
-          <button aria-label={t.undone} disabled={!undoStack.length} onClick={undo}>
+          <button aria-label={t.undone} disabled={!session.undoStack.length} onClick={undo}>
             ↶
           </button>
-          <button aria-label={t.redone} disabled={!redoStack.length} onClick={redo}>
+          <button aria-label={t.redone} disabled={!session.redoStack.length} onClick={redo}>
             ↷
           </button>
           <div className="km-seg" role="group" aria-label="Detail level">

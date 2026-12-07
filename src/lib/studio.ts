@@ -1,0 +1,268 @@
+// Pure editing-session state for one map: selection, text editing,
+// cross-link mode, and undo/redo history. Every function takes a
+// SessionState and returns a new one (unchanged input on no-ops), so the
+// composite operations the studio component used to inline — delete with
+// selection fallback, split-topic, drop-to-reparent, history snapshots —
+// are unit-testable without a browser. The component owns everything
+// browser-bound: rendering, pointer visuals, persistence, keyboard wiring.
+
+import {
+  NODE_H,
+  NODE_W,
+  addSibling,
+  addTopic,
+  cloneState,
+  descendantsOf,
+  getTopic,
+  moveTopic,
+  removeTopics,
+  setCollapsed,
+  setDefinition,
+  setPosition,
+  setText,
+  type MapState,
+} from "./mindmap.ts";
+
+export interface SessionState {
+  map: MapState;
+  sel: number;
+  multi: number[];
+  editing: number | null;
+  editDraft: string;
+  linkFrom: number | null;
+  undoStack: MapState[];
+  redoStack: MapState[];
+  /** True between focusing the definition box and blurring it. */
+  defSnapDone: boolean;
+}
+
+export function createSession(map: MapState): SessionState {
+  return {
+    map,
+    sel: 1,
+    multi: [1],
+    editing: null,
+    editDraft: "",
+    linkFrom: null,
+    undoStack: [],
+    redoStack: [],
+    defSnapDone: false,
+  };
+}
+
+function pushUndo(s: SessionState, base: MapState): SessionState {
+  return {
+    ...s,
+    undoStack: [...s.undoStack.slice(-59), cloneState(base)],
+    redoStack: [],
+  };
+}
+
+/** Apply a new map as one undoable step. */
+export function commitMap(s: SessionState, next: MapState): SessionState {
+  if (next === s.map) return s;
+  return { ...pushUndo(s, s.map), map: next };
+}
+
+export function undoSession(s: SessionState): SessionState {
+  const prev = s.undoStack[s.undoStack.length - 1];
+  if (!prev) return s;
+  return {
+    ...s,
+    map: prev,
+    undoStack: s.undoStack.slice(0, -1),
+    redoStack: [...s.redoStack, cloneState(s.map)],
+    editing: null,
+  };
+}
+
+export function redoSession(s: SessionState): SessionState {
+  const next = s.redoStack[s.redoStack.length - 1];
+  if (!next) return s;
+  return {
+    ...s,
+    map: next,
+    undoStack: [...s.undoStack, cloneState(s.map)],
+    redoStack: s.redoStack.slice(0, -1),
+    editing: null,
+  };
+}
+
+export function pickTopic(s: SessionState, id: number): SessionState {
+  if (!getTopic(s.map, id) || (s.sel === id && s.multi.length === 1 && s.multi[0] === id)) {
+    return s;
+  }
+  return { ...s, sel: id, multi: [id] };
+}
+
+/**
+ * Selection for a pointer press. Returns the next session plus the ids a
+ * drag should carry (toggle-off drags the clicked topic alone).
+ */
+export function applyPointerSelect(
+  s: SessionState,
+  id: number,
+  kind: "single" | "toggle" | "branch",
+): { session: SessionState; ids: number[] } {
+  if (kind === "branch") {
+    const ids = [id, ...descendantsOf(s.map, id)];
+    return { session: { ...s, sel: id, multi: ids }, ids };
+  }
+  if (kind === "toggle") {
+    const next = s.multi.includes(id)
+      ? s.multi.filter((x) => x !== id)
+      : [...s.multi, id];
+    const effective = next.length ? next : [id];
+    return {
+      session: { ...s, sel: id, multi: effective },
+      ids: effective.includes(id) ? effective : [id],
+    };
+  }
+  return { session: pickTopic(s, id), ids: [id] };
+}
+
+/** Toggle cross-link mode: armed from the selection, or cleared. */
+export function toggleLinkFrom(s: SessionState): SessionState {
+  return { ...s, linkFrom: s.linkFrom === null ? s.sel : null };
+}
+
+export function clearLinkFrom(s: SessionState): SessionState {
+  return s.linkFrom === null ? s : { ...s, linkFrom: null };
+}
+
+/** The draft text shown in the inline editor. */
+export function setEditDraft(s: SessionState, value: string): SessionState {
+  return { ...s, editDraft: value };
+}
+
+function textIn(s: SessionState, id: number, lang: string): string {
+  const topic = getTopic(s.map, id);
+  if (!topic) return "";
+  return topic.text[lang] ?? Object.values(topic.text)[0] ?? "";
+}
+
+export function addChildSession(
+  s: SessionState,
+  parentId: number,
+  lang: string,
+  at?: { x: number; y: number },
+): SessionState {
+  const added = addTopic(s.map, parentId, lang);
+  if (added.id < 0) return s;
+  const next = at
+    ? setPosition(added.state, added.id, at.x - NODE_W / 2, at.y - NODE_H / 2)
+    : added.state;
+  const committed = commitMap(s, next);
+  return { ...committed, sel: added.id, multi: [added.id], editing: added.id, editDraft: "" };
+}
+
+export function addSiblingSession(
+  s: SessionState,
+  id: number,
+  lang: string,
+): SessionState {
+  const added = addSibling(s.map, id, lang);
+  if (added.id < 0) return s;
+  const committed = commitMap(s, added.state);
+  return { ...committed, sel: added.id, multi: [added.id], editing: added.id, editDraft: "" };
+}
+
+/** End inline editing, committing the trimmed draft as one undoable step. */
+export function finishEditSession(s: SessionState, lang: string): SessionState {
+  if (s.editing === null) return s;
+  const value = s.editDraft.trim();
+  const base = { ...s, editing: null };
+  if (!value || value === textIn(base, s.editing, lang)) return base;
+  return commitMap(base, setText(base.map, s.editing, lang, value));
+}
+
+/**
+ * Shift+Tab while editing: keep the text before the cursor on this topic,
+ * move the rest to a new sibling and edit that. One undoable step.
+ */
+export function splitTopicSession(
+  s: SessionState,
+  lang: string,
+  cursorPos: number,
+): SessionState {
+  if (s.editing === null || s.editing === 1) return s;
+  const id = s.editing;
+  const draft = s.editDraft;
+  const left = draft.slice(0, cursorPos).trim() || textIn(s, id, lang);
+  const right = draft.slice(cursorPos).trim();
+  const withText = setText(s.map, id, lang, left);
+  const added = addSibling(withText, id, lang, right || "Ý mới");
+  if (added.id < 0) return s;
+  const committed = commitMap(s, added.state);
+  return {
+    ...committed,
+    sel: added.id,
+    multi: [added.id],
+    editing: added.id,
+    editDraft: right,
+  };
+}
+
+/** Delete the selection (never the root); selection falls back to the parent. */
+export function deleteSelectedSession(s: SessionState): SessionState {
+  const ids = s.multi.filter((id) => id !== 1);
+  if (!ids.length) return s;
+  const firstParent = getTopic(s.map, ids[0])?.parent ?? 1;
+  const nextSel = ids.includes(firstParent) ? 1 : firstParent;
+  const committed = commitMap(s, removeTopics(s.map, ids));
+  return { ...committed, sel: nextSel, multi: [nextSel], linkFrom: null };
+}
+
+/** First focus into the definition box snapshots history exactly once. */
+export function beginDefinitionEdit(s: SessionState): SessionState {
+  if (s.defSnapDone) return s;
+  return { ...pushUndo(s, s.map), defSnapDone: true };
+}
+
+export function endDefinitionEdit(s: SessionState): SessionState {
+  return s.defSnapDone ? { ...s, defSnapDone: false } : s;
+}
+
+/** Typing in the definition box changes the map without its own undo step. */
+export function setDefinitionDraft(
+  s: SessionState,
+  lang: string,
+  value: string,
+): SessionState {
+  return { ...s, map: setDefinition(s.map, s.sel, lang, value) };
+}
+
+export interface DropInput {
+  ids: number[];
+  /** Topic dropped onto, or null for empty space. */
+  targetId: number | null;
+  /** Drag offset in map coordinates (free-form moves only). */
+  dx: number;
+  dy: number;
+  free: boolean;
+}
+
+/**
+ * Decide a finished drag: dropped on a topic → re-parent the dragged
+ * branches there; free-form on empty space → move by the offset; anything
+ * else (auto layout on empty space) snaps back unchanged.
+ */
+export function applyDrop(s: SessionState, drop: DropInput): SessionState {
+  const dragged = new Set(drop.ids);
+  if (drop.targetId !== null && !dragged.has(drop.targetId)) {
+    const tops = drop.ids.filter(
+      (id) => !dragged.has(getTopic(s.map, id)?.parent ?? -1),
+    );
+    let next = s.map;
+    for (const id of tops) next = moveTopic(next, id, drop.targetId);
+    next = setCollapsed(next, drop.targetId, false);
+    return next === s.map ? s : commitMap(s, next);
+  }
+  if (!drop.free) return s;
+  let next = s.map;
+  for (const id of drop.ids) {
+    const orig = getTopic(s.map, id);
+    if (orig) next = setPosition(next, id, orig.x + drop.dx, orig.y + drop.dy);
+  }
+  return next === s.map ? s : commitMap(s, next);
+}
