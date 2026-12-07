@@ -10,6 +10,7 @@ export interface AsideRow {
 
 interface Props {
   t: StudioStrings;
+  className?: string;
   crumbs: string[];
   selectedLevel: number;
   selectedIsRoot: boolean;
@@ -28,6 +29,7 @@ interface Props {
 
 export function NotePanel({
   t,
+  className = "",
   crumbs,
   selectedLevel,
   selectedIsRoot,
@@ -44,7 +46,7 @@ export function NotePanel({
   onJump,
 }: Props) {
   return (
-    <aside aria-label={t.outlineAside}>
+    <aside aria-label={t.outlineAside} className={className}>
       <div className="km-note">
         <div className="km-lb">{crumbs.join(" › ")}</div>
         <label className="km-lb">

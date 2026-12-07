@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kwanmind — layout mockup v2</title>
+<style>
+  :root{--bg:#fff;--sf:#f6f6f5;--tx:#0b0b0b;--mu:#6b6b68;--bd:#e6e6e3;--ac:#1c9c85;--mint:#8fe3cf;--cd:#efefed;--sh:0 1px 2px rgba(0,0,0,.05),0 10px 30px rgba(0,0,0,.10)}
+  *{box-sizing:border-box}
+  body{margin:0;background:#e9e9e6;color:var(--tx);font:14px/1.5 Inter,"Be Vietnam Pro",system-ui,sans-serif;padding:28px 20px 60px}
+  h2{font-size:15px;margin:34px 0 10px;color:#333}
+  h2:first-child{margin-top:0}
+  code{font:12px ui-monospace,monospace;background:#fff;padding:1px 6px;border-radius:6px}
+  .frame{background:var(--bg);border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.12);padding:14px 18px 18px;position:relative;overflow:hidden}
+  .frame.wide{max-width:1240px}
+  .frame.narrow{width:390px}
+  button{font:inherit;font-size:13px;color:var(--tx);background:var(--cd);border:0;border-radius:999px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+  button.on{background:var(--tx);color:var(--bg)}
+  button:disabled{opacity:.35}
+  .seg{display:inline-flex;gap:2px;padding:3px;background:var(--cd);border-radius:999px}
+  .seg button{background:transparent;padding:6px 12px}
+  .seg button.on{background:var(--tx);color:var(--bg)}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:8px;font-size:18px}
+  .brand b{font-weight:700}
+  .spacer{flex:1}
+  .tagline{color:var(--mu);font-size:12.5px}
+  .bar2{margin-top:10px;padding-top:10px;border-top:1px solid var(--bd);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .actions{margin-top:10px;display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .actions::-webkit-scrollbar{display:none}
+  .sep{width:1px;height:22px;background:var(--bd);flex:none}
+  .main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;margin-top:12px;align-items:start}
+  .canvas{height:460px;border-radius:24px;background:var(--sf);box-shadow:inset 0 0 0 1px var(--bd);position:relative;overflow:hidden}
+  .canvas svg{position:absolute;inset:0;width:100%;height:100%}
+  .nd{position:absolute;min-width:150px;max-width:190px;padding:7px 12px;background:#fff;border:1.5px solid #b9b9b4;border-radius:14px;font-size:13px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .nd small{display:block;font-size:11px;color:var(--mu)}
+  .nd.root{border:2px solid var(--ac);font-weight:600}
+  .nd.sel{box-shadow:0 0 0 3px var(--ac)}
+  .rail{background:var(--sf);border-radius:24px;padding:16px}
+  .lb{color:var(--mu);font-size:12.5px}
+  .oi{display:flex;justify-content:space-between;gap:6px;padding:6px 10px;border-radius:12px;font-size:13px}
+  .oi.on{background:var(--mint);color:#083a31;font-weight:600}
+  .fake{border:1.5px dashed #c4c4be;border-radius:12px;background:#fff;color:var(--mu);font-size:12.5px;padding:8px 10px;margin-top:6px}
+  select{font:inherit;font-size:13px;background:var(--cd);border:0;border-radius:12px;padding:7px 10px}
+  .dock{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;display:flex;align-items:center;gap:6px;padding:7px 9px;border-radius:999px;background:var(--bg);box-shadow:var(--sh),0 0 0 1px var(--bd)}
+  .dock button{padding:6px 11px}
+  .pop{position:absolute;top:52px;left:210px;width:300px;background:var(--bg);border-radius:18px;box-shadow:var(--sh),0 0 0 1px var(--bd);padding:12px;z-index:5}
+  .pop .oi{cursor:pointer}
+  .drawerBtn{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:var(--tx);color:var(--bg);border-radius:999px;padding:10px 14px;box-shadow:var(--sh)}
+  .hint{position:absolute;left:16px;bottom:12px;color:var(--mu);font-size:12px;max-width:70%}
+  .note{font-size:12.5px;color:#555;max-width:1240px;margin-top:8px}
+</style>
+</head>
+<body>
+
+<h2>Desktop ≥ 1100px — header hai hàng mỏng, thư viện dạng cửa sổ nhỏ, cột phải 300px có nút đóng</h2>
+<div class="frame wide">
+  <div class="row">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1.5l2.6 6h-5.2z" fill="#ffd98a"/><path d="M6.5 12c-3.5 3-3 9 0 12 .6-3.5 1.6-6 3.4-8z" fill="#c4b5fd"/><circle cx="16" cy="19" r="11" fill="#8fe3cf"/><circle cx="12.3" cy="18.5" r="1.5" fill="#0b0b0b"/><circle cx="19.7" cy="18.5" r="1.5" fill="#0b0b0b"/><ellipse cx="9.6" cy="22.4" rx="2.2" ry="1.5" fill="#ffb3c7"/><ellipse cx="22.4" cy="22.4" rx="2.2" ry="1.5" fill="#ffb3c7"/><path d="M14.2 23.2q1.8 1.8 3.2 0" stroke="#0b0b0b" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>
+      <span><b>Kwan</b>mind</span>
+    </div>
+    <div class="seg"><button class="on">Bản đồ</button><button>Dàn ý</button></div>
+    <button class="on">Thư viện</button>
+    <button>{ } JSON</button>
+    <div class="spacer"></div>
+    <div class="seg"><button class="on">Tự động</button><button>Sáng</button><button>Tối</button><button>Tương phản</button></div>
+    <div class="seg"><button class="on">VI</button><button>EN</button></div>
+  </div>
+
+  <div class="pop">
+    <div class="row" style="margin-bottom:8px"><button>＋ Bản đồ mới</button><span class="lb">2 Thư viện</span></div>
+    <div class="oi on"><span>Next Token Prediction</span><span>7/12/2026 · Đang mở</span></div>
+    <div class="oi"><span>Bản nháp tuần này</span><span>6/12/2026</span></div>
+    <div class="oi"><span>＋ Mở bản đồ</span><span></span></div>
+  </div>
+
+  <div class="bar2">
+    <div class="seg"><button class="on">Auto layout</button><button>Free-form</button></div>
+    <div class="seg"><button class="on">Mono</button><button>Sky</button><button>Warm</button><button>Night</button></div>
+    <div class="spacer"></div>
+    <span class="tagline">Vẽ ý nghĩ, nhẹ như mây</span>
+    <button>▣ Chi tiết</button>
+  </div>
+
+  <div class="actions">
+    <button>＋ Chủ đề con</button><button>＋ Cùng cấp</button>
+    <span class="sep"></span>
+    <button>☑ Checkbox</button><button>Thu gọn / Mở</button><button disabled>▣ Chọn nhiều</button><button>↔ Cross-link</button>
+    <span class="sep"></span>
+    <button>Xóa</button>
+  </div>
+
+  <div class="main">
+    <div class="canvas">
+      <svg viewBox="0 0 800 460" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M190 230 C 250 230, 250 110, 320 110" fill="none" stroke="#6b6b68" stroke-width="2" opacity=".7"/>
+        <path d="M190 230 C 250 230, 250 230, 320 230" fill="none" stroke="#6b6b68" stroke-width="2" opacity=".7"/>
+        <path d="M190 230 C 250 230, 250 350, 320 350" fill="none" stroke="#6b6b68" stroke-width="2" opacity=".7"/>
+        <path d="M510 110 C 570 110, 570 70, 640 70" fill="none" stroke="#6b6b68" stroke-width="2" opacity=".7"/>
+        <path d="M510 110 C 570 110, 570 150, 640 150" fill="none" stroke="#6b6b68" stroke-width="2" opacity=".7"/>
+      </svg>
+      <div class="nd root" style="left:20px;top:206px;width:170px">Next Token Prediction<small>Dự đoán token kế tiếp</small></div>
+      <div class="nd sel" style="left:320px;top:88px">Tokens<small>Token</small></div>
+      <div class="nd" style="left:320px;top:206px">Probabilities<small>Xác suất</small></div>
+      <div class="nd" style="left:320px;top:326px">Sampling<small>Lấy mẫu</small></div>
+      <div class="nd" style="left:640px;top:48px">Tokenizer</div>
+      <div class="nd" style="left:640px;top:128px">Vocabulary</div>
+      <div class="hint">Auto layout: kéo thả lên chủ đề khác để đổi cha. Nhấn đúp vùng trống để thêm chủ đề con.</div>
+    </div>
+    <div class="rail">
+      <div class="lb">Next Token Prediction › Tokens</div>
+      <div style="margin-top:8px"><span class="lb">Mức</span> <select><option>1</option><option>2</option><option>3</option></select></div>
+      <div class="lb" style="margin-top:10px">Định nghĩa (EN)</div>
+      <div class="fake">The small pieces of text the model reads…</div>
+      <div class="seg" style="margin-top:10px"><button class="on">EN</button><button>VI</button></div>
+      <div class="lb" style="margin-top:14px">Dàn ý (bấm để tới chủ đề)</div>
+      <div class="oi on" style="margin-top:4px"><span>Next Token Prediction</span><span>L1</span></div>
+      <div class="oi" style="padding-left:22px"><span>Tokens</span><span>L1</span></div>
+      <div class="oi" style="padding-left:34px"><span>Tokenizer</span><span>L2</span></div>
+      <div class="oi" style="padding-left:34px"><span>Vocabulary</span><span>L2</span></div>
+      <div class="oi" style="padding-left:22px"><span>Probabilities</span><span>L1</span></div>
+    </div>
+  </div>
+
+  <div class="dock">
+    <button>↶</button><button>↷</button>
+    <span class="seg"><button>Gọn</button><button>Chi tiết</button><button class="on">Đầy đủ</button></span>
+    <span class="seg"><button>−</button><button>Vừa khung</button><button>＋</button></span>
+    <button>⌖ Gốc</button>
+  </div>
+  <div style="height:44px"></div>
+</div>
+<p class="note">Desktop: header 2 hàng mỏng, thư viện mở cửa sổ nhỏ đè lên canvas (canvas không bị đẩy xuống), cột phải 300px đóng/mở bằng nút “Chi tiết”, dock nổi thu gọn ở giữa dưới.</p>
+
+<h2>Hẹp &lt; 900px — hàng hành động cuộn ngang, cột phải thành ngăn kéo, dock gọn</h2>
+<div class="frame narrow">
+  <div class="row">
+    <div class="brand"><span><b>Kwan</b>mind</span></div>
+    <div class="spacer"></div>
+    <div class="seg"><button class="on">VI</button><button>EN</button></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <div class="seg"><button class="on">Bản đồ</button><button>Dàn ý</button></div>
+    <button>Thư viện</button><button>{ }</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="seg"><button class="on">Auto</button><button>Free</button></div>
+    <div class="seg"><button class="on">Mono</button><button>Sky</button><button>Warm</button><button>Night</button></div>
+  </div>
+  <div class="actions" style="margin-top:12px">
+    <button>＋ Chủ đề con</button><button>＋ Cùng cấp</button><span class="sep"></span><button>☑</button><button>Thu gọn</button><button>↔</button><span class="sep"></span><button>Xóa</button>
+  </div>
+  <div class="canvas" style="height:400px;margin-top:10px">
+    <svg viewBox="0 0 350 400" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M170 200 C 220 200, 220 110, 270 110" fill="none" stroke="#6b6b68" stroke-width="2" opacity=".7"/>
+      <path d="M170 200 C 220 200, 220 290, 270 290" fill="none" stroke="#6b6b68" stroke-width="2" opacity=".7"/>
+    </svg>
+    <div class="nd root" style="left:14px;top:176px;width:150px">Next Token…</div>
+    <div class="nd" style="left:270px;top:88px;min-width:120px">Tokens</div>
+    <div class="nd" style="left:270px;top:268px;min-width:120px">Sampling</div>
+    <div class="hint" style="max-width:90%">Kéo thả để đổi cha · nhấn đúp để thêm</div>
+  </div>
+  <button class="drawerBtn">▣ Chi tiết</button>
+  <div class="dock" style="width:max-content;max-width:94%">
+    <button>↶</button>
+    <span class="seg"><button>Gọn</button><button class="on">Đầy đủ</button></span>
+    <span class="seg"><button>−</button><button>＋</button></span>
+    <button>⌖</button>
+  </div>
+  <div style="height:52px"></div>
+</div>
+<p class="note">Hẹp: canvas chiếm trọn chiều ngang, hàng hành động cuộn ngang không scrollbar, cột phải đóng thành ngăn kéo mở bằng nút “Chi tiết” ở mép phải, dock thu gọn (bỏ chữ ở nút Gốc và Vừa khung khi quá hẹp).</p>
+
+</body>
+</html>

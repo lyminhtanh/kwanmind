@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("loads the sample map and adds a child topic", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Vẽ ý nghĩ, nhẹ như mây" })).toBeVisible();
+  await expect(page.locator(".km-tagline")).toContainText("Vẽ ý nghĩ, nhẹ như mây");
   // The bundled sample lesson map renders with its root topic.
   await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
   await expect(page.locator('[data-node-id="1"]')).toContainText("Dự đoán token kế tiếp");
@@ -21,6 +21,13 @@ test("switches to the outline view", async ({ page }) => {
   await page.getByRole("button", { name: "Dàn ý" }).click();
   await expect(page.locator(".km-ol")).toContainText("Next Token Prediction");
   await expect(page.locator(".km-ol")).toContainText("Tokenizer");
+});
+
+test("side panel is off by default and toggles open", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".km-rail")).toBeHidden();
+  await page.getByRole("button", { name: "Ngăn chi tiết" }).click();
+  await expect(page.locator(".km-rail")).toBeVisible();
 });
 
 test("theme switch sets data-theme through the theme module", async ({ page }) => {
