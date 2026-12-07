@@ -36,7 +36,9 @@ folder path fails on mobile browsers.
    groundwork (report candidate 1 and 2) so features below land in a
    testable place.
 3. **Drag to reorder siblings** in Bố cục tự động.
-4. **Export PNG**, then PDF. JSON stays the File bản đồ.
+4. **Export PNG**, then PDF (done: editable vector PDF, one page at map
+   bounds, embedded subset Be Vietnam Pro with full Vietnamese coverage —
+   PO-G1..G5, no raster, no print dialog). JSON stays the File bản đồ.
 5. **Biểu tượng** — a small built-in set of marks attachable to a topic.
 6. **Pinch zoom.**
 7. **Lasso multi-select** (rubber-band selection).

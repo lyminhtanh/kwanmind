@@ -1,4 +1,5 @@
-import { statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 
 test("loads the sample map and adds a child topic", async ({ page }) => {
@@ -509,4 +510,81 @@ test("first visit UI language follows navigator; saved choice wins", async ({ br
   await savedPage.goto("/");
   await expect(savedPage.getByRole("button", { name: "Dàn ý" })).toBeVisible();
   await savedCtx.close();
+});
+
+function inflatedStreams(buf: Buffer): string[] {
+  const raw = buf.toString("latin1");
+  const out: string[] = [];
+  for (const m of raw.matchAll(/stream\r?\n/g)) {
+    const start = (m.index ?? 0) + m[0].length;
+    const end = raw.indexOf("endstream", start);
+    if (end < 0) continue;
+    const data = Buffer.from(raw.slice(start, end).replace(/[\r\n]+$/, ""), "latin1");
+    try {
+      out.push(inflateSync(data).toString("latin1"));
+    } catch {
+      out.push(data.toString("latin1"));
+    }
+  }
+  return out;
+}
+
+function extractPdfText(buf: Buffer): string {
+  const streams = inflatedStreams(buf);
+  const cmap = new Map<number, string>();
+  for (const s of streams) {
+    for (const sec of s.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+      for (const pair of sec[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
+        let uni = "";
+        for (let i = 0; i < pair[2].length; i += 4) uni += String.fromCodePoint(parseInt(pair[2].slice(i, i + 4), 16));
+        cmap.set(parseInt(pair[1], 16), uni);
+      }
+    }
+    for (const sec of s.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+      for (const r of sec[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
+        const lo = parseInt(r[1], 16), hi = parseInt(r[2], 16), start = parseInt(r[3], 16);
+        for (let code = lo; code <= hi; code++) cmap.set(code, String.fromCodePoint(start + (code - lo)));
+      }
+    }
+  }
+  const texts: string[] = [];
+  for (const s of streams) {
+    if (!s.includes("Tj") && !s.includes("TJ")) continue;
+    for (const hx of s.matchAll(/<([0-9A-Fa-f\s]+)>\s*Tj/g)) {
+      const h = hx[1].replace(/\s/g, "");
+      let t = "";
+      for (let i = 0; i + 4 <= h.length; i += 4) t += cmap.get(parseInt(h.slice(i, i + 4), 16)) ?? "";
+      if (t) texts.push(t);
+    }
+  }
+  return texts.join("\n");
+}
+
+test("export PDF downloads an editable one-page vector PDF with Vietnamese text and no definitions", async ({ page }) => {
+  await page.goto("/");
+  const downloadPdf = async () => {
+    await page.getByRole("button", { name: "Xem thêm" }).click();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("menuitem", { name: "Xuất PDF" }).click(),
+    ]);
+    const path = await download.path();
+    return { name: download.suggestedFilename(), buf: readFileSync(path as string) };
+  };
+  const full = await downloadPdf();
+  expect(full.name).toBe("Next-Token-Prediction.pdf");
+  expect(full.buf.subarray(0, 4).toString()).toBe("%PDF");
+  const allText = full.buf.toString("latin1") + inflatedStreams(full.buf).join("\n");
+  expect(allText.match(/\/Type\s*\/Page(?!s)/g)?.length ?? 0).toBe(1);
+  const media = allText.match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
+  expect(media).toBeTruthy();
+  const fullText = extractPdfText(full.buf);
+  expect(fullText).toContain("Next Token Prediction");
+  expect(fullText).toContain("Dự đoán token kế tiếp");
+  expect(fullText).not.toContain("The small pieces");
+  await page.getByRole("button", { name: "Gọn", exact: true }).click();
+  const gon = await downloadPdf();
+  const gonText = extractPdfText(gon.buf);
+  expect(gonText).toContain("Next Token Prediction");
+  expect(gonText).not.toContain("Often tens of thousands");
 });
