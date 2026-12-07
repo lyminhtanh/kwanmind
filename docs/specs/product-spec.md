@@ -123,8 +123,19 @@ otherwise frozen from Layout v2. Decisions Q1–Q4, Q11 of the grill.
   (đ→d), within the current Mức chi tiết including collapsed Nhánh,
   intersected with Việc chưa xong when that filter is on; flat results each
   with their path; clicking a result goes to Bản đồ with ancestor Nhánh
-  expanded. Q12 is the Q5 root rule above. Q6 stays deferred: no floating
-  toolbar beside a Chủ đề until Q5 proves insufficient.
+  expanded. Q12 is the Q5 root rule above.
+- Đợt 2.1 (done, spirit grill PO-S1..S5): icon-only Top Bar (brand mark only,
+  map name and Bản đồ/Dàn ý text kept; Thư viện/Ngăn chi tiết/Chế độ tập trung
+  icon-only with tooltips ≥40px), one-column ⋯ menu holding Xuất PNG, File bản
+  đồ, Hiển thị and Trợ giúp; zoom −/＋ hidden in the dock ⋯ ("Thu phóng") with
+  Vừa khung/⌖ Gốc icon-only always visible (mini-dock in Chế độ tập trung keeps
+  Layout v3). Permanent hint lines and the on-screen shortcuts table are gone:
+  Help (⋯ → Trợ giúp, or ? when not editing) holds the shortcuts/gestures table
+  (implemented operations only, no Nguồn column), and at most one smart hint at
+  a time (6s, × dismisses forever, doing the hinted action marks learned, max 3
+  shows per trigger then remembered in localStorage; Help → "Hiện lại gợi ý"
+  clears only the hint flags). The fixed action pill row stays in 2.1 and is
+  replaced by the floating toolbar in 2.2.
 - Đợt 3 — Q15: command palette (⌘K/Ctrl+K) around the open Bản đồ only:
   commands for the selected Chủ đề per the current Action Bar (root rule per
   Q12) plus Bản đồ/Dàn ý, Thư viện, Chế độ tập trung, Mức chi tiết,

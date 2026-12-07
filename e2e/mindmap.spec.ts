@@ -33,7 +33,8 @@ test("side panel is off by default and toggles open", async ({ page }) => {
 
 test("theme switch sets data-theme through the theme module", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "Thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Tối" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("button", { name: "Sáng" }).click();
@@ -63,9 +64,10 @@ test("dragging a topic up reorders it among its siblings in auto layout", async 
 
 test("exports the visible map as a PNG download", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Thêm" }).click();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Xuất PNG" }).click(),
+    page.getByRole("menuitem", { name: "Xuất PNG" }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/\.png$/);
   const path = await download.path();
@@ -89,7 +91,8 @@ test("library: create a map, then switch back to the sample", async ({ page }) =
 
 test("display popover groups theme, canvas style, layout and language", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "Thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await expect(page.getByRole("group", { name: "Stage style" })).toBeVisible();
   await page.getByRole("button", { name: "Sky" }).click();
   await expect(page.locator(".km-stage")).toHaveAttribute("data-s", "sky");
@@ -97,6 +100,9 @@ test("display popover groups theme, canvas style, layout and language", async ({
   await expect(page.getByRole("button", { name: "Free-form" })).toHaveClass(/on/);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("group", { name: "Stage style" })).toBeHidden();
+  await page.getByRole("button", { name: "Thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await expect(page.locator("#km-io textarea")).toBeVisible();
 });
 
 test("focus mode hides chrome and exits on Escape", async ({ page }) => {
@@ -109,4 +115,51 @@ test("focus mode hides chrome and exits on Escape", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.locator(".km-top")).toBeVisible();
   await expect(page.getByRole("button", { name: "＋ Chủ đề con" })).toBeVisible();
+});
+
+test("no permanent hints or shortcuts table on the main screen", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".km-keys")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("Xem bảng phím tắt bên dưới");
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await expect(page.locator("body")).not.toContainText("Tick checkbox để cập nhật bản đồ.");
+});
+
+test("help opens from the ⋯ menu and from the ? key", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Thêm" }).click();
+  await page.getByRole("menuitem", { name: "Trợ giúp" }).click();
+  const dialog = page.getByRole("dialog", { name: "Trợ giúp" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Phím tắt và cử chỉ");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.keyboard.press("?");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+test("smart hint shows at most one and is remembered after dismiss", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
+  const chip = page.locator(".km-smartchip");
+  await expect(chip).toHaveCount(1);
+  await expect(chip).toContainText("Nhấp đúp vùng trống để thêm Chủ đề con.");
+  await page.getByRole("button", { name: "Tắt gợi ý này" }).click();
+  await expect(chip).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".km-smartchip")).toHaveCount(0);
+});
+
+test("? types into the editor while editing instead of opening help", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("");
+  await editor.pressSequentially("?");
+  await expect(editor).toHaveValue("?");
+  await expect(page.getByRole("dialog", { name: "Trợ giúp" })).toHaveCount(0);
 });

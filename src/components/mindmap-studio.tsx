@@ -155,6 +155,30 @@ interface DragState {
   moved: boolean;
 }
 
+type HintId = "child" | "auto" | "free" | "edit" | "crosslink" | "outline";
+interface HintRec { n: number; off: boolean }
+type HintStore = Record<HintId, HintRec>;
+const HINT_KEY = "kwanmind.hints.v1";
+const emptyHintRec = (): HintRec => ({ n: 0, off: false });
+function freshHintStore(): HintStore {
+  return { child: emptyHintRec(), auto: emptyHintRec(), free: emptyHintRec(), edit: emptyHintRec(), crosslink: emptyHintRec(), outline: emptyHintRec() };
+}
+function readHintStore(): HintStore {
+  try {
+    const raw = window.localStorage.getItem(HINT_KEY);
+    if (!raw) return freshHintStore();
+    const parsed = JSON.parse(raw) as Partial<HintStore>;
+    const base = freshHintStore();
+    (Object.keys(base) as HintId[]).forEach((k) => {
+      const r = parsed[k];
+      if (r && typeof r.n === "number") base[k] = { n: Math.max(0, r.n), off: !!r.off };
+    });
+    return base;
+  } catch {
+    return freshHintStore();
+  }
+}
+
 export function MindmapStudio() {
   const storedLib = useSyncExternalStore(subscribeStored, readStoredLibrary, getNullSnapshot);
   const [libEdited, setLibEdited] = useState<LibraryState | null>(null);
@@ -182,6 +206,20 @@ export function MindmapStudio() {
   const [libOpen, setLibOpen] = useState(false);
   const [displayOpen, setDisplayOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [hintStore, setHintStore] = useState<HintStore>(readHintStore);
+  const [activeHint, setActiveHint] = useState<{ id: HintId; sig: string } | null>(null);
+  const [suppressedSigs, setSuppressedSigs] = useState<string[]>([]);
+  const [modeHintPending, setModeHintPending] = useState<{ mode: "auto" | "free"; seq: number } | null>(null);
+  const [modeSeq, setModeSeq] = useState(0);
+  const [editSeq, setEditSeq] = useState(0);
+  const [armSeq, setArmSeq] = useState(0);
+  const [outlineSeq, setOutlineSeq] = useState(0);
+  const handledSigRef = useRef<string | null>(null);
+  const prevEditingRef = useRef<number | null>(null);
+  const prevLinkRef = useRef<number | null>(null);
+  const prevViewRef = useRef<"map" | "outline">("map");
   const storedRail = useSyncExternalStore(subscribeStored, readStoredRail, getNullSnapshot);
   const [railOverride, setRailOverride] = useState<boolean | null>(null);
   const railOpen = railOverride ?? storedRail ?? false;
@@ -201,6 +239,60 @@ export function MindmapStudio() {
   const finishingRef = useRef(false);
 
   const t = STR[ui];
+  const canShowHint = (id: HintId) => {
+    const r = hintStore[id];
+    if (r.off) return false;
+    return id === "crosslink" ? r.n < 2 : r.n < 3;
+  };
+  const learnHint = (id: HintId) => {
+    setActiveHint(null);
+    setHintStore((st) => (st[id].off ? st : { ...st, [id]: { n: st[id].n, off: true } }));
+  };
+  const dismissHint = (id: HintId) => learnHint(id);
+  const endCrosslinkEpisode = (completed: boolean) => {
+    setHintStore((st) => {
+      const n = st.crosslink.n + 1;
+      return { ...st, crosslink: { n, off: completed || n >= 2 || st.crosslink.off } };
+    });
+    if (completed) setActiveHint(null);
+  };
+  const toggleCrosslink = () => {
+    if (linkFrom !== null) endCrosslinkEpisode(false);
+    setSession(toggleLinkFrom);
+  };
+  const chooseMode = (m: "auto" | "free") => {
+    if (m !== mode) {
+      setMode(m);
+      const seq = modeSeq + 1;
+      setModeSeq(seq);
+      setModeHintPending({ mode: m, seq });
+    }
+  };
+  const resetHints = () => {
+    setHintStore(freshHintStore());
+    setSuppressedSigs([]);
+    setActiveHint(null);
+    handledSigRef.current = null;
+  };
+  useEffect(() => {
+    try {
+      localStorage.setItem(HINT_KEY, JSON.stringify(hintStore));
+    } catch {
+      // Preference only.
+    }
+  }, [hintStore]);
+  useEffect(() => {
+    if (editing !== null && prevEditingRef.current === null) setEditSeq((n) => n + 1);
+    prevEditingRef.current = editing;
+  }, [editing]);
+  useEffect(() => {
+    if (linkFrom !== null && prevLinkRef.current === null) setArmSeq((n) => n + 1);
+    prevLinkRef.current = linkFrom;
+  }, [linkFrom]);
+  useEffect(() => {
+    if (view === "outline" && prevViewRef.current !== "outline") setOutlineSeq((n) => n + 1);
+    prevViewRef.current = view;
+  }, [view]);
   const displayMap = mode === "auto" ? autoLayout(map, maxLevel) : map;
   const visible = visibleTopics(displayMap, maxLevel);
   const visibleIds = new Set(visible.map((n) => n.id));
@@ -332,6 +424,10 @@ export function MindmapStudio() {
         redo();
         return;
       }
+      if (e.key === "Escape" && helpOpen) {
+        setHelpOpen(false);
+        return;
+      }
       if (e.key === "Escape" && libOpen) {
         setLibOpen(false);
         return;
@@ -340,8 +436,16 @@ export function MindmapStudio() {
         setDisplayOpen(false);
         return;
       }
+      if (e.key === "Escape" && moreOpen) {
+        setMoreOpen(false);
+        return;
+      }
       if (e.key === "Escape" && focusMode) {
         setFocusMode(false);
+        return;
+      }
+      if (e.key === "?" && !focusMode) {
+        setHelpOpen(true);
         return;
       }
       if (!inStage && view !== "map") return;
@@ -356,14 +460,14 @@ export function MindmapStudio() {
         deleteSelected();
       } else if (e.key.toLowerCase() === "l" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
-        setSession(toggleLinkFrom);
+        toggleCrosslink();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -412,7 +516,12 @@ export function MindmapStudio() {
     if (editing === node.id) return;
 
     if (linkFrom !== null) {
-      if (node.id !== linkFrom) commit(addCrossLink(map, linkFrom, node.id));
+      if (node.id !== linkFrom) {
+        commit(addCrossLink(map, linkFrom, node.id));
+        endCrosslinkEpisode(true);
+      } else {
+        endCrosslinkEpisode(false);
+      }
       setSession(clearLinkFrom);
       return;
     }
@@ -476,6 +585,13 @@ export function MindmapStudio() {
           reorderBeforeId = below ? below.id : null;
         }
       }
+      if (targetId) {
+        const reparented = cur.ids.some((id) => {
+          const before = getTopic(map, id);
+          return before && before.parent !== targetId && before.id !== targetId;
+        });
+        if (reparented) learnHint(mode === "auto" ? "auto" : "free");
+      }
       setSession((s) =>
         applyDrop(s, {
           ids: cur.ids,
@@ -499,9 +615,11 @@ export function MindmapStudio() {
     const x = (e.clientX - rect.left) / zoomLevel;
     const y = (e.clientY - rect.top) / zoomLevel;
     addChildAndEdit(sel, mode === "free" ? { x, y } : undefined);
+    learnHint("child");
   };
 
   const goToTopic = (id: number) => {
+    if (view === "outline") learnHint("outline");
     pick(id);
     if (view !== "map") {
       setView("map");
@@ -665,12 +783,59 @@ export function MindmapStudio() {
     );
   }
 
-  const hint = linkFrom !== null ? t.hintLink : mode === "auto" ? t.hintAuto : t.hintFree;
+  const hintAvail = (id: HintId, sig: string) =>
+    !suppressedSigs.includes(sig) && (canShowHint(id) || activeHint?.sig === sig);
+  let candidate: { id: HintId; sig: string; text: string } | null = null;
+  if (!focusMode && !helpOpen) {
+    if (editing !== null && hintAvail("edit", `edit:${editSeq}`)) {
+      candidate = { id: "edit", sig: `edit:${editSeq}`, text: t.hintEdit };
+    } else if (linkFrom !== null && hintAvail("crosslink", `link:${armSeq}`)) {
+      candidate = { id: "crosslink", sig: `link:${armSeq}`, text: t.hintLink };
+    } else if (view === "map" && childrenOf(map, 1).length === 0 && hintAvail("child", `child:${active.id}`)) {
+      candidate = { id: "child", sig: `child:${active.id}`, text: t.hintChild };
+    } else if (
+      view === "map" &&
+      modeHintPending &&
+      modeHintPending.mode === mode &&
+      hintAvail(mode, `mode:${modeHintPending.seq}`)
+    ) {
+      candidate = {
+        id: mode,
+        sig: `mode:${modeHintPending.seq}`,
+        text: mode === "auto" ? t.hintAutoMode : t.hintFreeMode,
+      };
+    } else if (view === "outline" && hintAvail("outline", `outline:${outlineSeq}`)) {
+      candidate = { id: "outline", sig: `outline:${outlineSeq}`, text: t.hintOutline };
+    }
+  }
+  const candidateSig = candidate ? `${candidate.id}:${candidate.sig}` : null;
+  useEffect(() => {
+    if (!candidate) return;
+    if (handledSigRef.current === candidate.sig) return;
+    handledSigRef.current = candidate.sig;
+    // One-time-per-episode activation; the guarded ref keeps this idempotent.
+    setActiveHint({ id: candidate.id, sig: candidate.sig });
+    if (candidate.id !== "crosslink") {
+      const id = candidate.id;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setHintStore((st) => (st[id].off ? st : { ...st, [id]: { n: st[id].n + 1, off: st[id].off } }));
+    }
+    const sig = candidate.sig;
+    const timer = window.setTimeout(() => {
+      setActiveHint((cur) => (cur?.sig === sig ? null : cur));
+      setSuppressedSigs((arr) => (arr.includes(sig) ? arr : [...arr, sig]));
+    }, 6000);
+    return () => window.clearTimeout(timer);
+    // candidateSig identifies the episode; candidate itself is rebuilt each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candidateSig]);
 
   const enterFocus = () => {
     setLibOpen(false);
     setDisplayOpen(false);
     setIoOpen(false);
+    setMoreOpen(false);
+    setHelpOpen(false);
     setFocusMode(true);
   };
 
@@ -678,11 +843,8 @@ export function MindmapStudio() {
     <main className={`km-main${focusMode ? " focus-mode" : ""}`}>
       {focusMode ? null : (
       <header className="km-top">
-        <div className="km-brand">
+        <div className="km-brand" role="img" aria-label="Kwanmind">
           <Unicorn className="lg" />
-          <span className="wm">
-            <b>Kwan</b>mind
-          </span>
         </div>
         <span className="km-mapname" title={active.name}>{active.name}</span>
         <div className="km-seg" role="group" aria-label="View">
@@ -695,8 +857,8 @@ export function MindmapStudio() {
         </div>
         <div className="km-topright">
         <span className="km-popwrap">
-          <button className={libOpen ? "on" : ""} aria-label={t.library} aria-pressed={libOpen} aria-expanded={libOpen} onClick={() => { setLibOpen((v) => !v); setDisplayOpen(false); }}>
-            <span className="km-full">{t.library}</span><span className="km-short" aria-hidden="true">{"▤"}</span>
+          <button className={libOpen ? "on" : ""} aria-label={t.library} title={t.library} aria-pressed={libOpen} aria-expanded={libOpen} onClick={() => { setLibOpen((v) => !v); setDisplayOpen(false); setMoreOpen(false); }}>
+            <span aria-hidden="true">{"▤"}</span>
           </button>
           {libOpen ? (
             <>
@@ -719,29 +881,51 @@ export function MindmapStudio() {
           ) : null}
         </span>
         <button
-          className={railOpen ? "on" : ""}
+          className="km-iconbtn"
           aria-label={t.railToggle}
+          title={t.railToggle}
           aria-pressed={railOpen}
           onClick={() => setRailOpen(!railOpen)}
         >
-          <span className="km-full">{"▣ "}{t.railToggle}</span><span className="km-short" aria-hidden="true">{"▣"}</span>
+          <span aria-hidden="true">{"▣"}</span>
         </button>
-        <button aria-label="{ } JSON" onClick={() => setIoOpen((v) => !v)}><span className="km-full">{`{ } JSON`}</span><span className="km-short" aria-hidden="true">{"{}"}</span></button>
-        <button aria-label={t.exportPng} onClick={() => void exportPng()}>
-          PNG
-        </button>
-        <button aria-label={t.focusMode} aria-pressed={focusMode} onClick={enterFocus}>
-          <span className="km-full">{t.focusMode}</span><span className="km-short">{"◎"}</span>
+        <button className="km-iconbtn" aria-label={t.focusMode} title={t.focusMode} aria-pressed={focusMode} onClick={enterFocus}>
+          <span aria-hidden="true">{"◎"}</span>
         </button>
         <span className="km-popwrap">
-          <button className={displayOpen ? "on" : ""} aria-label={t.display} aria-pressed={displayOpen} aria-expanded={displayOpen} aria-haspopup="true" onClick={() => { setDisplayOpen((v) => !v); setLibOpen(false); }}>
-            <span className="km-full">{t.display}</span><span className="km-short" aria-hidden="true">{"◐"}</span>
+          <button className="km-iconbtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { setMoreOpen((v) => !v); setLibOpen(false); setDisplayOpen(false); }}>
+            <span aria-hidden="true">{"⋯"}</span>
           </button>
+          {moreOpen ? (
+            <>
+              <button
+                className="km-popscrim"
+                aria-label={t.moreActions}
+                onClick={() => setMoreOpen(false)}
+              />
+              <div className="km-pop km-displaypop">
+                <div className="km-menucol" role="menu">
+                  <button role="menuitem" onClick={() => { setMoreOpen(false); void exportPng(); }}>
+                    {t.exportPng}
+                  </button>
+                  <button role="menuitem" onClick={() => { setIoOpen((v) => !v); setMoreOpen(false); }}>
+                    {t.fileMap}
+                  </button>
+                  <button role="menuitem" onClick={() => { setDisplayOpen(true); setMoreOpen(false); }}>
+                    {t.display}
+                  </button>
+                  <button role="menuitem" onClick={() => { setHelpOpen(true); setMoreOpen(false); }}>
+                    {t.help}
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : null}
           {displayOpen ? (
             <>
               <button
                 className="km-popscrim"
-                aria-label={t.closeRail}
+                aria-label={t.display}
                 onClick={() => setDisplayOpen(false)}
               />
               <div className="km-pop km-displaypop">
@@ -781,10 +965,10 @@ export function MindmapStudio() {
                 </div>
                 <div className="km-lb">{t.layoutGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label="Layout">
-                  <button className={mode === "auto" ? "on" : ""} onClick={() => setMode("auto")}>
+                  <button className={mode === "auto" ? "on" : ""} onClick={() => chooseMode("auto")}>
                     Auto layout
                   </button>
-                  <button className={mode === "free" ? "on" : ""} onClick={() => setMode("free")}>
+                  <button className={mode === "free" ? "on" : ""} onClick={() => chooseMode("free")}>
                     Free-form
                   </button>
                 </div>
@@ -844,7 +1028,7 @@ export function MindmapStudio() {
             </button>
             <button
               className={linkFrom !== null ? "on" : ""}
-              onClick={() => setSession(toggleLinkFrom)}
+              onClick={toggleCrosslink}
             >
               {t.crosslink}
             </button>
@@ -858,7 +1042,6 @@ export function MindmapStudio() {
             <button className={onlyUnfinished ? "on" : ""} onClick={() => setOnlyUnfinished((v) => !v)}>
               {t.onlyUnfinished}
             </button>
-            <span className="km-lb">{t.outlineHint}</span>
           </div>
         )}
 
@@ -977,6 +1160,7 @@ export function MindmapStudio() {
                                   e.stopPropagation();
                                   if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) {
                                     e.preventDefault();
+                                    learnHint("edit");
                                     finishEdit();
                                   } else if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) {
                                     e.preventDefault();
@@ -984,6 +1168,7 @@ export function MindmapStudio() {
                                     e.preventDefault();
                                     const input = e.currentTarget;
                                     const pos = input.selectionStart ?? editText.length;
+                                    learnHint("edit");
                                     setSession((s) => splitTopicSession(s, curLang, pos));
                                   }
                                 }}
@@ -1049,8 +1234,7 @@ export function MindmapStudio() {
                 onJump={goToTopic}
               />
             )}
-            {!focusMode && editing !== null ? <p className="km-hint">{t.editHint}</p> : null}
-            {focusMode ? null : <p className="km-hint">{hint}</p>}
+
           </div>
 
           {railOpen ? (
@@ -1085,7 +1269,45 @@ export function MindmapStudio() {
         </div>
       </section>
 
-      {focusMode ? null : <Shortcuts />}
+      {helpOpen && !focusMode ? (
+        <div className="km-helpwrap">
+          <button
+            className="km-helpscrim"
+            aria-label={t.closeHelp}
+            onClick={() => setHelpOpen(false)}
+          />
+          <div className="km-help" role="dialog" aria-modal="true" aria-label={t.help}>
+            <div className="km-helphead">
+              <b>{t.help}</b>
+              <button aria-label={t.closeHelp} onClick={() => setHelpOpen(false)}>
+                {"×"}
+              </button>
+            </div>
+            <Shortcuts ui={ui} />
+            <button onClick={resetHints}>{t.showHintsAgain}</button>
+          </div>
+        </div>
+      ) : null}
+      {activeHint && candidate?.sig === activeHint.sig && !focusMode ? (
+        <div className="km-smartchip" role="status">
+          <span>
+            {activeHint.id === "edit"
+              ? t.hintEdit
+              : activeHint.id === "crosslink"
+                ? t.hintLink
+                : activeHint.id === "child"
+                  ? t.hintChild
+                  : activeHint.id === "auto"
+                    ? t.hintAutoMode
+                    : activeHint.id === "free"
+                      ? t.hintFreeMode
+                      : t.hintOutline}
+          </span>
+          <button aria-label={t.dismissHint} onClick={() => dismissHint(activeHint.id)}>
+            {"×"}
+          </button>
+        </div>
+      ) : null}
 
       {focusMode ? (
         <button className="km-exfocus" onClick={() => setFocusMode(false)}>
