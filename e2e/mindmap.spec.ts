@@ -768,3 +768,149 @@ test("command palette in outline view drops topic and zoom commands; ⋯ menu op
   await page.keyboard.press("Escape");
   await expect(palette).toHaveCount(0);
 });
+
+const firePointer = (
+  page: import("@playwright/test").Page,
+  type: string,
+  id: number,
+  x: number,
+  y: number,
+  onWindow = false,
+  selector = ".km-stage",
+) =>
+  page.evaluate(
+    (a) => {
+      const target = a.win ? window : document.querySelector(a.sel);
+      target?.dispatchEvent(
+        new PointerEvent(a.t, { pointerId: a.pid, clientX: a.cx, clientY: a.cy, bubbles: true, pointerType: "touch" }),
+      );
+    },
+    { t: type, pid: id, cx: x, cy: y, win: onWindow, sel: selector },
+  );
+
+const canvasWidth = async (page: import("@playwright/test").Page) =>
+  page.locator(".km-canvas").evaluate((el) => parseFloat((el as HTMLElement).style.width));
+
+test("ctrl wheel zooms anchored at the cursor and stops at the 2.0 ceiling; stage touch-action is none", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="1"]').click();
+  expect(await page.locator(".km-stage").evaluate((el) => getComputedStyle(el).touchAction)).toBe("none");
+  const node = await page.locator('[data-node-id="2"]').boundingBox();
+  if (!node) throw new Error("node missing");
+  const cx = node.x + node.width / 2;
+  const cy = node.y + node.height / 2;
+  const before = await canvasWidth(page);
+  const wheel = (dy: number) =>
+    page.evaluate(
+      (a) => {
+        document.querySelector(".km-stage")?.dispatchEvent(
+          new WheelEvent("wheel", { deltaY: a.d, ctrlKey: true, clientX: a.x, clientY: a.y, bubbles: true, cancelable: true }),
+        );
+      },
+      { d: dy, x: cx, y: cy },
+    );
+  await wheel(-120);
+  await page.waitForTimeout(200);
+  expect(await canvasWidth(page)).toBeGreaterThan(before);
+  const after = await page.locator('[data-node-id="2"]').boundingBox();
+  if (!after) throw new Error("node missing after zoom");
+  expect(Math.abs(after.x + after.width / 2 - cx)).toBeLessThan(4);
+  expect(Math.abs(after.y + after.height / 2 - cy)).toBeLessThan(4);
+  for (let i = 0; i < 25; i++) await wheel(-200);
+  await page.waitForTimeout(200);
+  const capped = await canvasWidth(page);
+  for (let i = 0; i < 6; i++) await wheel(-200);
+  await page.waitForTimeout(200);
+  expect(await canvasWidth(page)).toBeLessThanOrEqual(capped + 1);
+});
+
+test("two-pointer pinch zooms apart, pans with the centre, and the remaining finger only pans", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="1"]').click();
+  const stage = await page.locator(".km-stage").boundingBox();
+  if (!stage) throw new Error("stage missing");
+  const cy = stage.y + stage.height / 2;
+  const cx = stage.x + stage.width / 2;
+  const before = await canvasWidth(page);
+  await firePointer(page, "pointerdown", 11, cx - 40, cy);
+  await firePointer(page, "pointerdown", 12, cx + 40, cy);
+  await firePointer(page, "pointermove", 11, cx - 110, cy);
+  await firePointer(page, "pointermove", 12, cx + 110, cy);
+  await page.waitForTimeout(200);
+  expect(await canvasWidth(page)).toBeGreaterThan(before);
+  await firePointer(page, "pointerup", 12, cx + 110, cy);
+  const scrollAfterPinch = await page.locator(".km-stage").evaluate((el) => (el as HTMLElement).scrollLeft);
+  await firePointer(page, "pointermove", 11, cx - 170, cy);
+  await page.waitForTimeout(150);
+  const scrollAfterPan = await page.locator(".km-stage").evaluate((el) => (el as HTMLElement).scrollLeft);
+  expect(Math.abs(scrollAfterPan - scrollAfterPinch)).toBeGreaterThan(20);
+  await firePointer(page, "pointerup", 11, cx - 170, cy);
+});
+
+test("second finger cancels an in-flight topic drag with no data or undo change", async ({ page }) => {
+  await page.goto("/");
+  const node = page.locator('[data-node-id="2"]');
+  await expect(node).toBeVisible();
+  const leftBefore = await node.evaluate((el) => (el as HTMLElement).style.left);
+  const box = await node.boundingBox();
+  if (!box) throw new Error("node missing");
+  const sx = box.x + box.width / 2;
+  const sy = box.y + box.height / 2;
+  await firePointer(page, "pointerdown", 21, sx, sy, false, '[data-node-id="2"]');
+  await firePointer(page, "pointermove", 21, sx + 80, sy, true, "");
+  await page.waitForTimeout(150);
+  const leftDuring = await node.evaluate((el) => (el as HTMLElement).style.left);
+  expect(leftDuring).not.toBe(leftBefore);
+  await firePointer(page, "pointerdown", 22, 300, 300);
+  await page.waitForTimeout(150);
+  expect(await node.evaluate((el) => (el as HTMLElement).style.left)).toBe(leftBefore);
+  await firePointer(page, "pointermove", 21, sx + 80, sy, true, "");
+  await firePointer(page, "pointerup", 21, sx + 80, sy, true, "");
+  await firePointer(page, "pointerup", 22, 300, 300);
+  await expect(page.getByRole("button", { name: "Hoàn tác" })).toBeDisabled();
+});
+
+test("pinch is ignored while editing, keeps cross-link arming without linking, and is ignored under an open popover", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  await expect(page.locator(".km-node .edit")).toBeVisible();
+  const wEdit = await canvasWidth(page);
+  const stage = await page.locator(".km-stage").boundingBox();
+  if (!stage) throw new Error("stage missing");
+  const cy = stage.y + stage.height / 2;
+  const cx = stage.x + stage.width / 2;
+  await firePointer(page, "pointerdown", 31, cx - 40, cy);
+  await firePointer(page, "pointerdown", 32, cx + 40, cy);
+  await firePointer(page, "pointermove", 31, cx - 110, cy);
+  await firePointer(page, "pointermove", 32, cx + 110, cy);
+  await page.waitForTimeout(200);
+  expect(await canvasWidth(page)).toBeCloseTo(wEdit, 0);
+  await expect(page.locator(".km-node .edit")).toBeVisible();
+  await firePointer(page, "pointerup", 31, cx - 110, cy);
+  await firePointer(page, "pointerup", 32, cx + 110, cy);
+  await page.waitForTimeout(750);
+  await page.keyboard.press("Escape");
+  await page.locator('[data-node-id="2"]').click();
+  await page.locator(".km-floatbar").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "↔ Cross-link" }).click();
+  await firePointer(page, "pointerdown", 41, cx - 40, cy);
+  await firePointer(page, "pointerdown", 42, cx + 40, cy);
+  await firePointer(page, "pointermove", 41, cx - 110, cy);
+  await firePointer(page, "pointermove", 42, cx + 110, cy);
+  await page.waitForTimeout(200);
+  await expect(page.locator("path.x")).toHaveCount(0);
+  await firePointer(page, "pointerup", 41, cx - 110, cy);
+  await firePointer(page, "pointerup", 42, cx + 110, cy);
+  await page.locator('[data-node-id="3"]').click();
+  await expect(page.locator("path.x")).toHaveCount(1);
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  const wPop = await canvasWidth(page);
+  await page.evaluate((a) => {
+    document.querySelector(".km-stage")?.dispatchEvent(
+      new WheelEvent("wheel", { deltaY: -200, ctrlKey: true, clientX: a.x, clientY: a.y, bubbles: true, cancelable: true }),
+    );
+  }, { x: cx, y: cy });
+  await page.waitForTimeout(200);
+  expect(await canvasWidth(page)).toBeCloseTo(wPop, 0);
+  await expect(page.locator(".km-pop")).toBeVisible();
+});

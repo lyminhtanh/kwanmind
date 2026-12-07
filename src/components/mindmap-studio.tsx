@@ -414,6 +414,37 @@ export function MindmapStudio() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const dragAbortRef = useRef<(() => void) | null>(null);
+  const zoomRef = useRef(1);
+  const pendingScrollRef = useRef<{ wx: number; wy: number; anchorX: number; anchorY: number } | null>(null);
+  const stagePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{
+    ids: [number, number];
+    startDist: number;
+    startZoom: number;
+    wx: number;
+    wy: number;
+  } | null>(null);
+  const panRef = useRef<{
+    id: number;
+    startX: number;
+    startY: number;
+    startScrollLeft: number;
+    startScrollTop: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressUntilRef = useRef(0);
+  const [dockZoomOpen, setDockZoomOpen] = useState(false);
+  useEffect(() => {
+    zoomRef.current = zoomLevel;
+    const stage = stageRef.current;
+    const pend = pendingScrollRef.current;
+    if (stage && pend) {
+      stage.scrollLeft = pend.wx * zoomLevel - pend.anchorX;
+      stage.scrollTop = pend.wy * zoomLevel - pend.anchorY;
+      pendingScrollRef.current = null;
+    }
+  }, [zoomLevel]);
   const finishingRef = useRef(false);
 
   const t = STR[ui];
@@ -751,6 +782,7 @@ export function MindmapStudio() {
   };
 
   const onNodePointerDown = (e: React.PointerEvent<HTMLDivElement>, node: Topic) => {
+    if (stagePointersRef.current.size >= 1 && !stagePointersRef.current.has(e.pointerId)) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if ((e.target as HTMLElement).closest("input, button")) return;
     if (editing === node.id) return;
@@ -803,7 +835,15 @@ export function MindmapStudio() {
       dragRef.current = next;
       setDrag(next);
     };
+    const abortDrag = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      if (dragAbortRef.current === abortDrag) dragAbortRef.current = null;
+      dragRef.current = null;
+      setDrag(null);
+    };
     const onUp = (ev: PointerEvent) => {
+      if (dragAbortRef.current === abortDrag) dragAbortRef.current = null;
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       const cur = dragRef.current;
@@ -843,11 +883,151 @@ export function MindmapStudio() {
         }),
       );
     };
+    dragAbortRef.current = abortDrag;
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
   };
 
+  const anyPopoverOpen = libOpen || displayOpen || moreOpen || tbMenuOpen || iconPopOpen || dockZoomOpen;
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      if (editing !== null || anyPopoverOpen) return;
+      const rect = stage.getBoundingClientRect();
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * rect.height : e.deltaY;
+      const z0 = zoomRef.current;
+      const z1 = Math.max(0.3, Math.min(2, z0 * Math.exp(-dy * 0.0015)));
+      if (z1 === z0) return;
+      const anchorX = e.clientX - rect.left;
+      const anchorY = e.clientY - rect.top;
+      pendingScrollRef.current = {
+        wx: (stage.scrollLeft + anchorX) / z0,
+        wy: (stage.scrollTop + anchorY) / z0,
+        anchorX,
+        anchorY,
+      };
+      zoomRef.current = z1;
+      setZoomLevel(z1);
+    };
+    const onGesture = (e: Event) => e.preventDefault();
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    stage.addEventListener("gesturestart", onGesture as EventListener, { passive: false });
+    return () => {
+      stage.removeEventListener("wheel", onWheel);
+      stage.removeEventListener("gesturestart", onGesture as EventListener);
+    };
+  }, [editing, anyPopoverOpen]);
+
+  const clampZoom = (z: number) => Math.max(0.3, Math.min(2, z));
+  const onStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (stagePointersRef.current.size === 2 && !pinchRef.current) {
+      if (editing === null && !anyPopoverOpen) {
+        dragAbortRef.current?.();
+        panRef.current = null;
+        const pts = [...stagePointersRef.current.entries()];
+        const [a, b] = pts;
+        const center = { x: (a[1].x + b[1].x) / 2, y: (a[1].y + b[1].y) / 2 };
+        const stage = stageRef.current;
+        if (stage) {
+          const rect = stage.getBoundingClientRect();
+          const anchorX = center.x - rect.left;
+          const anchorY = center.y - rect.top;
+          pinchRef.current = {
+            ids: [a[0], b[0]],
+            startDist: Math.hypot(a[1].x - b[1].x, a[1].y - b[1].y) || 1,
+            startZoom: zoomRef.current,
+            wx: (stage.scrollLeft + anchorX) / zoomRef.current,
+            wy: (stage.scrollTop + anchorY) / zoomRef.current,
+          };
+        }
+      }
+      return;
+    }
+    if (
+      stagePointersRef.current.size === 1 &&
+      e.pointerType === "touch" &&
+      !(e.target as HTMLElement).closest(".km-node") &&
+      stageRef.current
+    ) {
+      panRef.current = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startScrollLeft: stageRef.current.scrollLeft,
+        startScrollTop: stageRef.current.scrollTop,
+        moved: false,
+      };
+    }
+  };
+  const onStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (stagePointersRef.current.has(e.pointerId)) {
+      stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    const pinch = pinchRef.current;
+    const stage = stageRef.current;
+    if (pinch && stage) {
+      const a = stagePointersRef.current.get(pinch.ids[0]);
+      const b = stagePointersRef.current.get(pinch.ids[1]);
+      if (a && b) {
+        const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        const z1 = clampZoom(pinch.startZoom * (dist / pinch.startDist));
+        const rect = stage.getBoundingClientRect();
+        const cx = (a.x + b.x) / 2;
+        const cy = (a.y + b.y) / 2;
+        pendingScrollRef.current = {
+          wx: pinch.wx,
+          wy: pinch.wy,
+          anchorX: cx - rect.left,
+          anchorY: cy - rect.top,
+        };
+        zoomRef.current = z1;
+        setZoomLevel(z1);
+      }
+      return;
+    }
+    const pan = panRef.current;
+    if (pan && pan.id === e.pointerId && stage) {
+      if (Math.hypot(e.clientX - pan.startX, e.clientY - pan.startY) > 6) pan.moved = true;
+      stage.scrollLeft = pan.startScrollLeft - (e.clientX - pan.startX);
+      stage.scrollTop = pan.startScrollTop - (e.clientY - pan.startY);
+    }
+  };
+  const onStagePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    stagePointersRef.current.delete(e.pointerId);
+    const pinch = pinchRef.current;
+    if (pinch && pinch.ids.includes(e.pointerId)) {
+      pinchRef.current = null;
+      // eslint-disable-next-line react-hooks/purity
+      suppressUntilRef.current = performance.now() + 600;
+      const remainingId = pinch.ids.find((id) => id !== e.pointerId);
+      const stage = stageRef.current;
+      const rem = remainingId !== undefined ? stagePointersRef.current.get(remainingId) : undefined;
+      if (remainingId !== undefined && rem && stage) {
+        panRef.current = {
+          id: remainingId,
+          startX: rem.x,
+          startY: rem.y,
+          startScrollLeft: stage.scrollLeft,
+          startScrollTop: stage.scrollTop,
+          moved: true,
+        };
+      }
+      return;
+    }
+    const pan = panRef.current;
+    if (pan && pan.id === e.pointerId) {
+      panRef.current = null;
+      // eslint-disable-next-line react-hooks/purity
+      if (pan.moved) suppressUntilRef.current = performance.now() + 600;
+    }
+  };
+
   const onStageDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (performance.now() < suppressUntilRef.current) return;
     if ((e.target as HTMLElement).closest(".km-node")) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1587,6 +1767,16 @@ export function MindmapStudio() {
                 data-s={stageStyle}
                 data-km-stage=""
                 onDoubleClick={onStageDoubleClick}
+                onPointerDown={onStagePointerDown}
+                onPointerMove={onStagePointerMove}
+                onPointerUp={onStagePointerEnd}
+                onPointerCancel={onStagePointerEnd}
+                onClickCapture={(e) => {
+                  if (performance.now() < suppressUntilRef.current) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                }}
               >
                 <div
                   ref={canvasRef}
@@ -2078,6 +2268,7 @@ export function MindmapStudio() {
         onUndo={undo}
         onRedo={redo}
         onLevel={trackLevelChange}
+        onZoomMenuOpenChange={setDockZoomOpen}
         onZoomOut={() => setZoomLevel((z) => Math.max(0.3, +(z - 0.15).toFixed(2)))}
         onZoomIn={() => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)))}
         onFit={fitZoom}
