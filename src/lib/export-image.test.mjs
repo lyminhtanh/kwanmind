@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { autoLayout, sampleState, setDone, setText } from "./mindmap.ts";
+import { buildMapSvg, truncateLabel } from "./export-image.ts";
+
+const palette = {
+  bg: "#f6f6f5",
+  nodeBg: "#ffffff",
+  nodeText: "#0b0b0b",
+  line: "#6b6b68",
+  root: "#1c9c85",
+  progress: "#1c9c85",
+};
+
+test("buildMapSvg renders the visible sample map as a standalone SVG", () => {
+  const state = autoLayout(sampleState(), 3);
+  const svg = buildMapSvg(state, { lang: "en", maxLevel: 3, palette });
+  assert.ok(svg.startsWith("<svg "));
+  assert.ok(svg.includes('xmlns="http://www.w3.org/2000/svg"'));
+  assert.ok(svg.includes("Next Token Prediction"));
+  assert.ok(svg.includes("Tokenizer"));
+  assert.ok(svg.includes("<path "));
+  const viewBox = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+  assert.ok(viewBox);
+  assert.ok(Number(viewBox[1]) > 320);
+  assert.ok(Number(viewBox[2]) > 240);
+});
+
+test("topics deeper than maxLevel stay out of the image", () => {
+  const state = autoLayout(sampleState(), 3);
+  const svg = buildMapSvg(state, { lang: "en", maxLevel: 1, palette });
+  assert.ok(svg.includes("Tokens"));
+  assert.ok(!svg.includes("Tokenizer"));
+});
+
+test("a done checkbox draws its check; an open one does not", () => {
+  let state = autoLayout(sampleState(), 3);
+  state = setDone(state, 2, true);
+  state = setDone(state, 6, false);
+  const svg = buildMapSvg(state, { lang: "en", maxLevel: 3, palette });
+  assert.equal(svg.match(/<polyline/g)?.length ?? 0, 1);
+});
+
+test("topic text is XML-escaped and labels truncate with an ellipsis", () => {
+  let state = autoLayout(sampleState(), 3);
+  state = setText(state, 1, "en", "A & <B> \"quoted\"");
+  const svg = buildMapSvg(state, { lang: "en", maxLevel: 3, palette });
+  assert.ok(svg.includes("A &amp; &lt;B&gt;"));
+  assert.ok(!svg.includes("<B>"));
+  assert.equal(truncateLabel("short"), "short");
+  const long = truncateLabel("x".repeat(40));
+  assert.equal(long.length, 26);
+  assert.ok(long.endsWith("…"));
+});

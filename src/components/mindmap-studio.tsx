@@ -13,6 +13,7 @@ import {
   flattenOutline,
   getTopic,
   libraryFromMap,
+  mapTitle,
   parseMindmap,
   progressOf,
   removeLibraryEntry,
@@ -52,6 +53,11 @@ import {
   type SessionState,
 } from "@/lib/studio";
 import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
+import {
+  STAGE_EXPORT_PALETTES,
+  buildMapSvg,
+  type ExportPalette,
+} from "@/lib/export-image";
 import { Dock } from "./studio/Dock";
 import { JsonPanel } from "./studio/JsonPanel";
 import { LibraryPanel } from "./studio/LibraryPanel";
@@ -497,6 +503,57 @@ export function MindmapStudio() {
     }
   };
 
+  const exportPng = async () => {
+    const rootStyle = getComputedStyle(document.documentElement);
+    const cssVar = (name: string, fallback: string) =>
+      rootStyle.getPropertyValue(name).trim() || fallback;
+    const palette: ExportPalette =
+      stageStyle === "mono"
+        ? {
+            bg: cssVar("--sf", "#f6f6f5"),
+            nodeBg: cssVar("--bg", "#ffffff"),
+            nodeText: cssVar("--tx", "#0b0b0b"),
+            line: cssVar("--mu", "#6b6b68"),
+            root: cssVar("--ac", "#1c9c85"),
+            progress: cssVar("--ac", "#1c9c85"),
+          }
+        : STAGE_EXPORT_PALETTES[stageStyle];
+    const svg = buildMapSvg(displayMap, { lang: curLang, maxLevel, palette });
+    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+    try {
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("svg load failed"));
+        img.src = url;
+      });
+      const scale = 2;
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth * scale;
+      canvas.height = img.naturalHeight * scale;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/png"),
+      );
+      if (!blob) return;
+      const name =
+        mapTitle(map)
+          .replace(/[^\p{L}\p{N}+-]+/gu, "-")
+          .replace(/^-+|-+$/g, "") || "kwanmind-map";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${name}.png`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    } catch {
+      // Rasterizing failed; the JSON export still works.
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
+
   const doExport = () => {
     try {
       const { file, filledTranslations, missingDefinitions } = serializeMindmap(map, map.langs[0]);
@@ -642,6 +699,9 @@ export function MindmapStudio() {
           ) : null}
         </span>
         <button onClick={() => setIoOpen((v) => !v)}>{`{ } JSON`}</button>
+        <button aria-label={t.exportPng} onClick={() => void exportPng()}>
+          PNG
+        </button>
         <div style={{ flex: 1 }} />
         <div className="km-seg" role="group" aria-label="Theme">
           {(

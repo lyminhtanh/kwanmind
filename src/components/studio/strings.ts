@@ -23,6 +23,7 @@ export const STR = {
     openMap: "Mở", activeMap: "Đang mở", deleteMap: "Xóa",
     deleteMapConfirm: "Xóa bản đồ này? Hành động này không hoàn lại.",
     railToggle: "Ngăn chi tiết", closeRail: "Đóng ngăn chi tiết",
+    exportPng: "Xuất PNG",
   },
   en: {
     h1: "Mind maps, soft and simple",
@@ -46,6 +47,7 @@ export const STR = {
     openMap: "Open", activeMap: "Open now", deleteMap: "Delete",
     deleteMapConfirm: "Delete this map? This cannot be undone.",
     railToggle: "Side panel", closeRail: "Close side panel",
+    exportPng: "Export PNG",
   },
 } as const;
 
