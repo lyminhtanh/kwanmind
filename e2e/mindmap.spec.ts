@@ -163,3 +163,50 @@ test("? types into the editor while editing instead of opening help", async ({ p
   await expect(editor).toHaveValue("?");
   await expect(page.getByRole("dialog", { name: "Trợ giúp" })).toHaveCount(0);
 });
+
+test("floating toolbar: root has only the child action; regular topic has no dead buttons", async ({ page }) => {
+  await page.goto("/");
+  const bar = page.locator(".km-floatbar");
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole("button")).toHaveCount(1);
+  await expect(bar.getByRole("button", { name: "＋ Chủ đề con" })).toBeVisible();
+  await page.locator('[data-node-id="2"]').click();
+  await expect(bar.getByRole("button")).toHaveCount(5);
+  await expect(bar.locator("button:disabled")).toHaveCount(0);
+  await bar.getByRole("button", { name: "Thêm" }).click();
+  await expect(page.getByRole("menuitem", { name: "▣ Chọn nhiều" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "↔ Cross-link" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Mở Ngăn chi tiết" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Xóa" })).toBeVisible();
+});
+
+test("Gọn hides the second-language line except on the selected topic; nodes carry a full-text tooltip", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator('[data-node-id="3"] small')).toBeVisible();
+  await page.getByRole("button", { name: "Gọn", exact: true }).click();
+  await expect(page.locator('[data-node-id="1"] small')).toBeVisible();
+  await page.locator('[data-node-id="2"]').click();
+  await expect(page.locator('[data-node-id="2"] small')).toBeVisible();
+  await expect(page.locator('[data-node-id="3"] small')).toHaveCount(0);
+  await page.getByRole("button", { name: "Chi tiết", exact: true }).click();
+  await expect(page.locator('[data-node-id="3"] small')).toBeVisible();
+  await page.getByRole("button", { name: "Đầy đủ", exact: true }).click();
+  const long = page.locator(".km-node").filter({ hasText: "Thường có hàng chục nghìn mục" }).first();
+  await expect(long).toHaveAttribute("title", "Often tens of thousands of entries");
+});
+
+test("floating toolbar hides in outline, while editing, and in focus mode", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".km-floatbar")).toBeVisible();
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await expect(page.locator(".km-floatbar")).toHaveCount(0);
+  await page.getByRole("button", { name: "Bản đồ" }).click();
+  await expect(page.locator(".km-floatbar")).toBeVisible();
+  await page.locator('[data-node-id="2"]').dblclick();
+  await expect(page.locator(".km-node .edit")).toBeVisible();
+  await expect(page.locator(".km-floatbar")).toHaveCount(0);
+  await page.locator(".km-node .edit").press("Escape");
+  await expect(page.locator(".km-floatbar")).toBeVisible();
+  await page.getByRole("button", { name: "Chế độ tập trung" }).click();
+  await expect(page.locator(".km-floatbar")).toHaveCount(0);
+});

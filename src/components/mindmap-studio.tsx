@@ -207,6 +207,7 @@ export function MindmapStudio() {
   const [displayOpen, setDisplayOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [tbMenuSel, setTbMenuSel] = useState<number | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [hintStore, setHintStore] = useState<HintStore>(readHintStore);
   const [activeHint, setActiveHint] = useState<{ id: HintId; sig: string } | null>(null);
@@ -830,6 +831,25 @@ export function MindmapStudio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [candidateSig]);
 
+  const selTopic = selected;
+  const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
+  const showFloatbar =
+    view === "map" && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id);
+  const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : selChildren.length > 0 ? 5 : 4;
+  const fbEstW = floatCount * 44 + Math.max(0, floatCount - 1) * 4 + 16;
+  const selPos = selTopic ? posOf(selTopic) : null;
+  let fbLeft = 0;
+  let fbTop = 0;
+  if (selPos) {
+    const rightX = (selPos.x + NODE_W) * zoomLevel + 8;
+    fbLeft =
+      canvasW * zoomLevel - rightX >= fbEstW + 8
+        ? rightX
+        : Math.max(0, selPos.x * zoomLevel - fbEstW - 8);
+    fbTop = Math.max(0, selPos.y * zoomLevel + (NODE_H * zoomLevel - 40) / 2);
+  }
+  const tbMenuOpen = tbMenuSel !== null && tbMenuSel === sel;
+
   const enterFocus = () => {
     setLibOpen(false);
     setDisplayOpen(false);
@@ -991,59 +1011,13 @@ export function MindmapStudio() {
 
       <section aria-label="Kwanmind studio">
         {focusMode ? null : (<>
-        {view === "map" ? (
-          <div className="km-bar km-actions">
-            <button onClick={() => addChildAndEdit(sel)}>{t.child}</button>
-            <button disabled={sel === 1} onClick={() => sel !== 1 && addSiblingAndEdit(sel)}>
-              {t.sibling}
-            </button>
-            <span className="km-sep" aria-hidden="true" />
-            <button
-              disabled={sel === 1}
-              className={sel !== 1 && selected?.done !== null ? "on" : ""}
-              onClick={() => {
-                if (sel === 1 || !selected) return;
-                commit(setDone(map, sel, selected.done === null ? false : null));
-              }}
-            >
-              {t.checkbox}
-            </button>
-            <button
-              disabled={!selected || !childrenOf(map, sel).length}
-              onClick={() => {
-                if (!selected || !childrenOf(map, sel).length) return;
-                commit(setCollapsed(map, sel, !selected.collapsed));
-              }}
-            >
-              {t.collapse}
-            </button>
-            <button
-              className={multi.length > 1 ? "on" : ""}
-              onClick={() => {
-                if (multi.length > 1) pick(sel);
-                else pick(sel);
-              }}
-            >
-              {t.multi}
-            </button>
-            <button
-              className={linkFrom !== null ? "on" : ""}
-              onClick={toggleCrosslink}
-            >
-              {t.crosslink}
-            </button>
-            <span className="km-sep" aria-hidden="true" />
-            <button disabled={!multi.some((id) => id !== 1)} onClick={deleteSelected}>
-              {t.del}
-            </button>
-          </div>
-        ) : (
+        {view === "outline" ? (
           <div className="km-bar km-actions">
             <button className={onlyUnfinished ? "on" : ""} onClick={() => setOnlyUnfinished((v) => !v)}>
               {t.onlyUnfinished}
             </button>
           </div>
-        )}
+        ) : null}
 
         {ioOpen ? (
           <JsonPanel
@@ -1109,6 +1083,7 @@ export function MindmapStudio() {
                           data-node-id={n.id}
                           tabIndex={0}
                           role="button"
+                          title={textOf(n)}
                           aria-label={textOf(n)}
                           className={[
                             "km-node",
@@ -1176,6 +1151,7 @@ export function MindmapStudio() {
                             ) : (
                               <>
                                 <span
+                                  title={textOf(n)}
                                   style={
                                     n.id === 1
                                       ? { whiteSpace: "normal", overflow: "visible", textOverflow: "clip" }
@@ -1184,8 +1160,9 @@ export function MindmapStudio() {
                                 >
                                   {textOf(n)}
                                 </span>
-                                {otherLang && n.text[otherLang] ? (
+                                {otherLang && n.text[otherLang] && (maxLevel > 1 || n.id === sel) ? (
                                   <small
+                                    title={n.text[otherLang]}
                                     style={
                                       n.id === 1
                                         ? { whiteSpace: "normal", overflow: "visible", textOverflow: "clip" }
@@ -1220,6 +1197,111 @@ export function MindmapStudio() {
                       );
                     })}
                   </div>
+                  {showFloatbar && selTopic && selPos ? (
+                    <div
+                      className="km-floatbar"
+                      style={{ left: fbLeft, top: fbTop }}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                    >
+                      <button aria-label={t.child} title={t.child} onClick={() => addChildAndEdit(sel)}>
+                        {"＋"}
+                      </button>
+                      {selTopic.id !== 1 ? (
+                        <>
+                          <button aria-label={t.sibling} title={t.sibling} onClick={() => addSiblingAndEdit(sel)}>
+                            {"⊕"}
+                          </button>
+                          <button
+                            className={selTopic.done !== null ? "on" : ""}
+                            aria-label={t.checkbox}
+                            title={t.checkbox}
+                            onClick={() =>
+                              commit(setDone(map, sel, selTopic.done === null ? false : null))
+                            }
+                          >
+                            {"☑"}
+                          </button>
+                          {selChildren.length > 0 ? (
+                            <button
+                              aria-label={t.collapse}
+                              title={t.collapse}
+                              onClick={() => commit(setCollapsed(map, sel, !selTopic.collapsed))}
+                            >
+                              {selTopic.collapsed ? "+" : "−"}
+                            </button>
+                          ) : null}
+                          <span className="km-popwrap">
+                            <button
+                              aria-label={t.moreActions}
+                              title={t.moreActions}
+                              aria-expanded={tbMenuOpen}
+                              onClick={() => setTbMenuSel(tbMenuOpen ? null : sel)}
+                            >
+                              <span aria-hidden="true">{"⋯"}</span>
+                              {multi.length > 1 ? (
+                                <span className="km-badge" aria-hidden="true">
+                                  {"●"}
+                                </span>
+                              ) : null}
+                            </button>
+                            {tbMenuOpen ? (
+                              <>
+                                <button
+                                  className="km-popscrim"
+                                  aria-label={t.moreActions}
+                                  onClick={() => setTbMenuSel(null)}
+                                />
+                                <div className="km-pop km-tbpop">
+                                  <div className="km-menucol" role="menu">
+                                    <button
+                                      role="menuitem"
+                                      className={multi.length > 1 ? "on" : ""}
+                                      onClick={() => {
+                                        pick(sel);
+                                        setTbMenuSel(null);
+                                      }}
+                                    >
+                                      {t.multi}
+                                    </button>
+                                    <button
+                                      role="menuitem"
+                                      className={linkFrom !== null ? "on" : ""}
+                                      onClick={() => {
+                                        toggleCrosslink();
+                                        setTbMenuSel(null);
+                                      }}
+                                    >
+                                      {t.crosslink}
+                                    </button>
+                                    <button
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setRailOpen(true);
+                                        setTbMenuSel(null);
+                                      }}
+                                    >
+                                      {t.openRail}
+                                    </button>
+                                    <span className="km-sep km-seph" aria-hidden="true" />
+                                    <button
+                                      role="menuitem"
+                                      className="km-danger"
+                                      onClick={() => {
+                                        deleteSelected();
+                                        setTbMenuSel(null);
+                                      }}
+                                    >
+                                      {t.del}
+                                    </button>
+                                  </div>
+                                </div>
+                              </>
+                            ) : null}
+                          </span>
+                        </>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             ) : (

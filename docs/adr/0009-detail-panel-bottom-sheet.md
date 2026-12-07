@@ -1,0 +1,3 @@
+# Detail panel becomes a two-stop bottom sheet on narrow screens
+
+Under 900 px, Ngăn chi tiết is no longer the right-hand drawer from Layout v2: it opens as a two-stop bottom sheet at the expanded stop without covering the whole screen, so the Bản đồ remains visible behind it, can be dragged down to “Ngăn chi tiết -- thu gọn”, and closes fully by a further drag, scrim tap, or the in-panel close button. The same Mức and Định nghĩa content applies, and when the on-screen keyboard is open the active Định nghĩa field and the close control stay reachable. On wide screens Ngăn chi tiết still docks beside the canvas and is resizable by its edge. This supersedes the drawer wording in GLOSSARY and Layout v2, which must be updated in the same change.
