@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 test("loads the sample map and adds a child topic", async ({ page }) => {
@@ -57,6 +58,18 @@ test("dragging a topic up reorders it among its siblings in auto layout", async 
       return text.indexOf("Training") < text.indexOf("Tokens");
     })
     .toBe(true);
+});
+
+test("exports the visible map as a PNG download", async ({ page }) => {
+  await page.goto("/");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Xuất PNG" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/\.png$/);
+  const path = await download.path();
+  expect(path).toBeTruthy();
+  expect(statSync(path as string).size).toBeGreaterThan(5000);
 });
 
 test("library: create a map, then switch back to the sample", async ({ page }) => {
