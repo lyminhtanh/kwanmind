@@ -46,7 +46,7 @@ A topic's depth in a lesson: 1, 2 or 3. A topic is never below its parent's Mứ
 _Avoid_: Cấp độ (use for Mức chi tiết only when speaking of the view)
 
 **Mức chi tiết**:
-How much of a Bản đồ the view shows: Gọn, Chi tiết or Đầy đủ. It hides topics by Mức; it changes nothing in the map.
+How much of a Bản đồ the view shows: Gọn, Chi tiết or Đầy đủ. It hides topics by Mức, and at Gọn it also hides each topic's second-language line except on the selected Chủ đề; it changes nothing in the map.
 
 **Chế độ tập trung**:
 A view-only mode that hides the Top Bar and toolbars, leaving the canvas with a small floating toolbar (undo, redo, zoom, fit, root). It changes nothing in the Bản đồ.

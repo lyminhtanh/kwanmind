@@ -107,13 +107,18 @@ otherwise frozen from Layout v2. Decisions Q1–Q4, Q11 of the grill.
 
 ## Backlog đợt 2–3 (grill decisions, not yet built)
 
-- Đợt 2 — Q5: contextual Action Bar (at Chủ đề gốc only "+ Chủ đề con";
-  otherwise the full set plus opening Ngăn chi tiết; no dead disabled
-  buttons; Tab/Enter/double-click-empty keep working; no deselected state).
-  Q9: Mức chi tiết Gọn hides the second-language line (except on the selected
-  Chủ đề), Chi tiết and up show it; ellipsis always gets a full-text tooltip
-  on hover/focus; no hover-wrap. (Glossary definition of Mức chi tiết changes
-  with this.) Q8: desktop Ngăn chi tiết resizes by dragging its edge
+- Đợt 2.2 (done, PO-T2 — floating toolbar + Q9): the fixed pill row is gone in
+  Bản đồ view. An icon-only floating toolbar sits beside the selected Chủ đề
+  (primary "+ Chủ đề con"; at Chủ đề gốc that is the only button, no ⋯; at a
+  regular Chủ đề: + Cùng cấp, Checkbox, Thu gọn/Mở only with children, and a
+  ⋯ holding Chọn nhiều/Cross-link/Mở Ngăn chi tiết/Xóa). It hides while
+  editing, dragging, in Chế độ tập trung, and in Dàn ý (which keeps its own
+  "Chỉ việc chưa xong" row), and flips side near the canvas edge. Q9 landed
+  with it: Gọn hides the second-language line except on the selected Chủ đề,
+  Chi tiết and up show it, ellipsis always carries a full-text tooltip, no
+  hover-wrap (glossary updated in the same change). ADR 0009 (bottom sheet)
+  and ADR 0010 (Biểu tượng as file content) are saved in docs/adr/ ahead of
+  their batches. Remaining đợt 2: Q8: desktop Ngăn chi tiết resizes by dragging its edge
   (remembered width) with an in-panel close button. Q7: under 900px Ngăn
   chi tiết becomes the 2-stop bottom sheet ("Ngăn chi tiết -- thu gọn" /
   "Ngăn chi tiết -- mở rộng", opens at the expanded stop without covering

@@ -1,0 +1,3 @@
+# Built-in Biểu tượng is file content in File bản đồ
+
+A Biểu tượng is file content, not browser-only editing state: each Chủ đề may carry at most one Biểu tượng, a preset id from Kwanmind's small built-in set, stored as an optional additive topic field in the File bản đồ (ADR 0003), so PNG and PDF exports render the same mark. Files without the field import with no Biểu tượng; an unknown preset id imports that Chủ đề with no Biểu tượng and is reported in import feedback, rather than failing the whole Bản đồ or substituting another mark. User-uploaded images are not Biểu tượng and remain out of scope. The set stays small and curated — Kwanmind does not compete on icon-library size.
