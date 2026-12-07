@@ -22,6 +22,7 @@ export const STR = {
     library: "Thư viện", newMap: "＋ Bản đồ mới", rename: "Đổi tên", saveName: "Lưu",
     openMap: "Mở", activeMap: "Đang mở", deleteMap: "Xóa",
     deleteMapConfirm: "Xóa bản đồ này? Hành động này không hoàn lại.",
+    railToggle: "Ngăn chi tiết", closeRail: "Đóng ngăn chi tiết",
   },
   en: {
     h1: "Mind maps, soft and simple",
@@ -44,6 +45,7 @@ export const STR = {
     library: "Library", newMap: "＋ New map", rename: "Rename", saveName: "Save",
     openMap: "Open", activeMap: "Open now", deleteMap: "Delete",
     deleteMapConfirm: "Delete this map? This cannot be undone.",
+    railToggle: "Side panel", closeRail: "Close side panel",
   },
 } as const;
 

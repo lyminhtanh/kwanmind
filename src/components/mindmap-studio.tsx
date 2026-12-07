@@ -66,6 +66,7 @@ type StageStyle = "mono" | "sky" | "warm" | "night";
 
 const STORAGE_KEY_V1 = "kwanmind.map.v1";
 const STORAGE_KEY = "kwanmind.maps.v2";
+const RAIL_KEY = "kwanmind.rail";
 
 function subscribeStored(): () => void {
   return () => undefined;
@@ -121,6 +122,15 @@ function readStoredLibrary(): LibraryState | null {
   }
 }
 
+function readStoredRail(): boolean | null {
+  try {
+    const value = window.localStorage.getItem(RAIL_KEY);
+    return value === "open" ? true : value === "closed" ? false : null;
+  } catch {
+    return null;
+  }
+}
+
 function readStoredTheme(): ThemeMode | null {
   try {
     return window.localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
@@ -164,6 +174,10 @@ export function MindmapStudio() {
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
   const [ioOpen, setIoOpen] = useState(false);
   const [libOpen, setLibOpen] = useState(false);
+  const storedRail = useSyncExternalStore(subscribeStored, readStoredRail, getNullSnapshot);
+  const [railOverride, setRailOverride] = useState<boolean | null>(null);
+  const railOpen = railOverride ?? storedRail ?? false;
+  const setRailOpen = (open: boolean) => setRailOverride(open);
   const [ioText, setIoText] = useState("");
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
@@ -196,6 +210,15 @@ export function MindmapStudio() {
       // Storage full or blocked: the maps live on in memory.
     }
   }, [session, lib, libEdited, active.state]);
+
+  useEffect(() => {
+    if (railOverride === null) return;
+    try {
+      localStorage.setItem(RAIL_KEY, railOverride ? "open" : "closed");
+    } catch {
+      // Preference is a nicety, not data.
+    }
+  }, [railOverride]);
 
   // Offline shell, production builds only (dev keeps HMR uncached).
   useEffect(() => {
@@ -301,6 +324,10 @@ export function MindmapStudio() {
         redo();
         return;
       }
+      if (e.key === "Escape" && libOpen) {
+        setLibOpen(false);
+        return;
+      }
       if (!inStage && view !== "map") return;
       if (e.key === "Tab") {
         e.preventDefault();
@@ -320,7 +347,7 @@ export function MindmapStudio() {
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, sel, view, curLang]);
+  }, [editing, sel, view, curLang, libOpen]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -568,37 +595,66 @@ export function MindmapStudio() {
             <b>Kwan</b>mind
           </span>
         </div>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <div className="km-seg" role="group" aria-label="Theme">
-            {(
-              [
-                ["auto", t.themeAuto],
-                ["light", t.themeLight],
-                ["dark", t.themeDark],
-                ["contrast", t.themeContrast],
-              ] as [ThemeMode, string][]
-            ).map(([value, label]) => (
-              <button key={value} className={theme === value ? "on" : ""} onClick={() => setTheme(value)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="km-seg" role="group" aria-label="Language">
-            <button className={ui === "vi" ? "on" : ""} onClick={() => setUi("vi")}>
-              VI
+        <div className="km-seg" role="group" aria-label="View">
+          <button className={view === "map" ? "on" : ""} onClick={() => setView("map")}>
+            {t.map}
+          </button>
+          <button className={view === "outline" ? "on" : ""} onClick={() => setView("outline")}>
+            {t.outline}
+          </button>
+        </div>
+        <span className="km-popwrap">
+          <button className={libOpen ? "on" : ""} onClick={() => setLibOpen((v) => !v)}>
+            {t.library}
+          </button>
+          {libOpen ? (
+            <>
+              <button
+                className="km-popscrim"
+                aria-label={t.closeRail}
+                onClick={() => setLibOpen(false)}
+              />
+              <LibraryPanel
+                className="km-pop"
+                t={t}
+                ui={ui}
+                lib={lib}
+                onCreate={createMap}
+                onSwitch={switchToMap}
+                onRename={renameMap}
+                onDelete={deleteMap}
+              />
+            </>
+          ) : null}
+        </span>
+        <button onClick={() => setIoOpen((v) => !v)}>{`{ } JSON`}</button>
+        <div style={{ flex: 1 }} />
+        <div className="km-seg" role="group" aria-label="Theme">
+          {(
+            [
+              ["auto", t.themeAuto],
+              ["light", t.themeLight],
+              ["dark", t.themeDark],
+              ["contrast", t.themeContrast],
+            ] as [ThemeMode, string][]
+          ).map(([value, label]) => (
+            <button key={value} className={theme === value ? "on" : ""} onClick={() => setTheme(value)}>
+              {label}
             </button>
-            <button className={ui === "en" ? "on" : ""} onClick={() => setUi("en")}>
-              EN
-            </button>
-          </div>
+          ))}
+        </div>
+        <div className="km-seg" role="group" aria-label="Language">
+          <button className={ui === "vi" ? "on" : ""} onClick={() => setUi("vi")}>
+            VI
+          </button>
+          <button className={ui === "en" ? "on" : ""} onClick={() => setUi("en")}>
+            EN
+          </button>
         </div>
       </header>
 
-      <h1 className="km-h1">{t.h1}</h1>
-      <p className="km-sub">{t.sub}</p>
-
       <section aria-label="Kwanmind studio">
-        <div className="km-bar">
+        <div className="km-bar2">
           <div className="km-seg" role="group" aria-label="Layout">
             <button className={mode === "auto" ? "on" : ""} onClick={() => setMode("auto")}>
               Auto layout
@@ -625,25 +681,26 @@ export function MindmapStudio() {
               </button>
             ))}
           </div>
-          <div className="km-seg" role="group" aria-label="View">
-            <button className={view === "map" ? "on" : ""} onClick={() => setView("map")}>
-              {t.map}
-            </button>
-            <button className={view === "outline" ? "on" : ""} onClick={() => setView("outline")}>
-              {t.outline}
-            </button>
-          </div>
-          <button className={libOpen ? "on" : ""} onClick={() => setLibOpen((v) => !v)}>
-            {t.library}
+          <div style={{ flex: 1 }} />
+          <span className="km-tagline">{t.h1}</span>
+          <button
+            className={railOpen ? "on" : ""}
+            aria-pressed={railOpen}
+            onClick={() => setRailOpen(!railOpen)}
+          >
+            {"▣"} {t.railToggle}
           </button>
-          <button onClick={() => setIoOpen((v) => !v)}>{`{ } JSON`}</button>
         </div>
 
         {view === "map" ? (
-          <div className="km-bar">
+          <div className="km-bar km-actions">
             <button onClick={() => addChildAndEdit(sel)}>{t.child}</button>
-            <button onClick={() => sel !== 1 && addSiblingAndEdit(sel)}>{t.sibling}</button>
+            <button disabled={sel === 1} onClick={() => sel !== 1 && addSiblingAndEdit(sel)}>
+              {t.sibling}
+            </button>
+            <span className="km-sep" aria-hidden="true" />
             <button
+              disabled={sel === 1}
               className={sel !== 1 && selected?.done !== null ? "on" : ""}
               onClick={() => {
                 if (sel === 1 || !selected) return;
@@ -653,6 +710,7 @@ export function MindmapStudio() {
               {t.checkbox}
             </button>
             <button
+              disabled={!selected || !childrenOf(map, sel).length}
               onClick={() => {
                 if (!selected || !childrenOf(map, sel).length) return;
                 commit(setCollapsed(map, sel, !selected.collapsed));
@@ -675,28 +733,19 @@ export function MindmapStudio() {
             >
               {t.crosslink}
             </button>
-            <button onClick={deleteSelected}>{t.del}</button>
+            <span className="km-sep" aria-hidden="true" />
+            <button disabled={!multi.some((id) => id !== 1)} onClick={deleteSelected}>
+              {t.del}
+            </button>
           </div>
         ) : (
-          <div className="km-bar">
+          <div className="km-bar km-actions">
             <button className={onlyUnfinished ? "on" : ""} onClick={() => setOnlyUnfinished((v) => !v)}>
               {t.onlyUnfinished}
             </button>
             <span className="km-lb">{t.outlineHint}</span>
           </div>
         )}
-
-        {libOpen ? (
-          <LibraryPanel
-            t={t}
-            ui={ui}
-            lib={lib}
-            onCreate={createMap}
-            onSwitch={switchToMap}
-            onRename={renameMap}
-            onDelete={deleteMap}
-          />
-        ) : null}
 
         {ioOpen ? (
           <JsonPanel
@@ -714,7 +763,7 @@ export function MindmapStudio() {
           />
         ) : null}
 
-        <div className="km-wrap">
+        <div className={`km-wrap${railOpen ? " rail-open" : ""}`}>
           <div style={{ minWidth: 0 }}>
             {view === "map" ? (
               <div
@@ -888,7 +937,15 @@ export function MindmapStudio() {
             <p className="km-hint">{hint}</p>
           </div>
 
+          {railOpen ? (
+            <button
+              className="km-scrim"
+              aria-label={t.closeRail}
+              onClick={() => setRailOpen(false)}
+            />
+          ) : null}
           <NotePanel
+            className="km-rail"
             t={t}
             crumbs={crumbs}
             selectedLevel={selected?.level ?? 1}

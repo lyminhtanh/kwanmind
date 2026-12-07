@@ -8,13 +8,14 @@ interface Props {
   t: StudioStrings;
   ui: UiLang;
   lib: LibraryState;
+  className?: string;
   onCreate: () => void;
   onSwitch: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
 }
 
-export function LibraryPanel({ t, ui, lib, onCreate, onSwitch, onRename, onDelete }: Props) {
+export function LibraryPanel({ t, ui, lib, className = "", onCreate, onSwitch, onRename, onDelete }: Props) {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
 
@@ -27,7 +28,7 @@ export function LibraryPanel({ t, ui, lib, onCreate, onSwitch, onRename, onDelet
   };
 
   return (
-    <div className="km-bar" style={{ display: "block", marginBottom: 12 }}>
+    <div className={`km-bar ${className}`} style={{ display: "block" }}>
       <div className="km-bar">
         <button onClick={onCreate}>{t.newMap}</button>
         <span className="km-lb">
