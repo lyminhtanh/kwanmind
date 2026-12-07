@@ -1,35 +1,55 @@
-export function Shortcuts() {
+import type { UiLang } from "./strings";
+
+const ROWS: {
+  op: [string, string];
+  keys: [string, string];
+  touch: [string, string];
+}[] = [
+  { op: ["Thêm Chủ đề con", "Add a child topic"], keys: ["Tab", "Tab"], touch: ["Chạm đúp vùng trống", "Double-tap empty space"] },
+  { op: ["Thêm cùng cấp", "Add a sibling"], keys: ["Enter", "Enter"], touch: ["Nút ＋ Cùng cấp", "＋ Sibling button"] },
+  { op: ["Sửa chữ", "Edit text"], keys: ["Nhấp đúp", "Double-click"], touch: ["Chạm đúp", "Double-tap"] },
+  { op: ["Thoát sửa", "Finish editing"], keys: ["Esc, ⌘/Ctrl+Enter", "Esc, ⌘/Ctrl+Enter"], touch: ["Chạm ra ngoài", "Tap outside"] },
+  { op: ["Tách Chủ đề tại con trỏ", "Split topic at cursor"], keys: ["Shift+Tab khi đang sửa", "Shift+Tab while editing"], touch: ["–", "–"] },
+  { op: ["Cross-link", "Cross-link"], keys: ["Ctrl/⌘+L hoặc nút ↔", "Ctrl/⌘+L or the ↔ button"], touch: ["Nút ↔", "↔ button"] },
+  { op: ["Hoàn tác, làm lại", "Undo, redo"], keys: ["Ctrl/⌘+Z, thêm Shift để làm lại", "Ctrl/⌘+Z, add Shift to redo"], touch: ["Nút ↶ ↷", "↶ ↷ buttons"] },
+  { op: ["Xóa", "Delete"], keys: ["Del", "Del"], touch: ["Nút Xóa", "Delete button"] },
+  { op: ["Chọn cả Nhánh", "Select whole branch"], keys: ["Shift+nhấp", "Shift+click"], touch: ["–", "–"] },
+  { op: ["Chọn nhiều", "Select several"], keys: ["Ctrl/⌘+nhấp", "Ctrl/⌘+click"], touch: ["–", "–"] },
+  { op: ["Đổi cha", "Change parent"], keys: ["Kéo Chủ đề thả lên Chủ đề cha mới", "Drag a topic onto its new parent"], touch: ["Kéo Chủ đề thả lên Chủ đề cha mới", "Drag a topic onto its new parent"] },
+  { op: ["Mở Trợ giúp", "Open Help"], keys: ["?", "?"], touch: ["⋯ → Trợ giúp", "⋯ → Help"] },
+];
+
+const CAPTION: Record<UiLang, [string, string, string]> = {
+  vi: ["Phím tắt và cử chỉ", "Thao tác", "Bàn phím / chuột"],
+  en: ["Shortcuts and gestures", "Action", "Keyboard / mouse"],
+};
+
+export function Shortcuts({ ui }: { ui: UiLang }) {
+  const i = ui === "en" ? 1 : 0;
+  const [title, opHead, keysHead] = CAPTION[ui];
   return (
-    <section className="km-keys" aria-label="Phím tắt">
-      <h2>Phím tắt và cử chỉ</h2>
+    <section className="km-keys" aria-label={title}>
+      <h2>{title}</h2>
       <div style={{ overflowX: "auto" }}>
         <table>
           <thead>
             <tr>
-              <th>Thao tác</th>
-              <th>Bàn phím / chuột</th>
-              <th>Cảm ứng</th>
-              <th>Nguồn</th>
+              <th>{opHead}</th>
+              <th>{keysHead}</th>
+              <th>{ui === "en" ? "Touch" : "Cảm ứng"}</th>
             </tr>
           </thead>
           <tbody>
-            <tr><td>Thêm chủ đề con</td><td><kbd>Tab</kbd></td><td>Chạm đúp vùng trống</td><td>SimpleMind</td></tr>
-            <tr><td>Thêm cùng cấp</td><td><kbd>Enter</kbd></td><td>Nút ＋ Cùng cấp</td><td>SimpleMind</td></tr>
-            <tr><td>Sửa chữ</td><td>Nhấp đúp</td><td>Chạm đúp</td><td>SimpleMind</td></tr>
-            <tr><td>Thoát sửa</td><td><kbd>Esc</kbd>, <kbd>⌘</kbd>/<kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Chạm ra ngoài</td><td>Esc, ⌘+Enter: SimpleMind. Ctrl+Enter: Kwanmind</td></tr>
-            <tr><td>Tách chủ đề tại con trỏ</td><td><kbd>Shift</kbd>+<kbd>Tab</kbd> khi đang sửa</td><td>–</td><td>SimpleMind</td></tr>
-            <tr><td>Cross-link</td><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>L</kbd> hoặc nút ↔</td><td>Nút ↔</td><td>SimpleMind</td></tr>
-            <tr><td>Hoàn tác, làm lại</td><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd>, thêm <kbd>Shift</kbd> để làm lại</td><td>Nút ↶ ↷</td><td>Kwanmind</td></tr>
-            <tr><td>Xóa</td><td><kbd>Del</kbd></td><td>Nút Xóa</td><td>SimpleMind</td></tr>
-            <tr><td>Chọn cả nhánh</td><td><kbd>Shift</kbd>+nhấp</td><td>–</td><td>SimpleMind</td></tr>
-            <tr><td>Chọn nhiều</td><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+nhấp</td><td>–</td><td>SimpleMind</td></tr>
-            <tr><td>Đổi cha</td><td colSpan={2}>Kéo chủ đề thả lên chủ đề cha mới</td><td>SimpleMind</td></tr>
+            {ROWS.map((r) => (
+              <tr key={r.op[0]}>
+                <td>{r.op[i]}</td>
+                <td>{r.keys[i]}</td>
+                <td>{r.touch[i]}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
-      <p className="src">
-        Chưa mô phỏng ở bản này: kéo quét chọn, pinch zoom và kéo hai ngón. Hành vi còn lại theo mẫu đính kèm của Kwanmind và tài liệu SimpleMind.
-      </p>
     </section>
   );
 }

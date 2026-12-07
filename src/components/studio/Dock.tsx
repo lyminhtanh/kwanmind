@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import type { StudioStrings } from "./strings";
 
 interface Props {
@@ -15,6 +18,22 @@ interface Props {
   onRoot: () => void;
 }
 
+function FitIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function RootIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <circle cx="8" cy="8" r="3.2" />
+      <path d="M8 1v3M8 12v3M1 8h3M12 8h3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function Dock({
   t,
   mini = false,
@@ -29,13 +48,22 @@ export function Dock({
   onFit,
   onRoot,
 }: Props) {
+  const [zoomOpen, setZoomOpen] = useState(false);
+  useEffect(() => {
+    if (!zoomOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setZoomOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [zoomOpen]);
   return (
     <div className="km-dockw">
       <div className="km-dock" role="toolbar" aria-label="Mind map controls">
-        <button aria-label={t.undone} disabled={undoDisabled} onClick={onUndo}>
+        <button aria-label={t.undone} title={`${t.undone} (Ctrl/⌘+Z)`} disabled={undoDisabled} onClick={onUndo}>
           ↶
         </button>
-        <button aria-label={t.redone} disabled={redoDisabled} onClick={onRedo}>
+        <button aria-label={t.redone} title={`${t.redone} (Ctrl/⌘+Shift+Z)`} disabled={redoDisabled} onClick={onRedo}>
           ↷
         </button>
         {mini ? null : (
@@ -51,16 +79,68 @@ export function Dock({
           </button>
         </div>
         )}
-        <div className="km-seg" role="group" aria-label="Zoom">
-          <button aria-label="Zoom out" onClick={onZoomOut}>
-            −
-          </button>
-          <button onClick={onFit}>{t.fit}</button>
-          <button aria-label="Zoom in" onClick={onZoomIn}>
-            ＋
-          </button>
-        </div>
-        <button onClick={onRoot}>{t.rootBtn}</button>
+        {mini ? (
+          <div className="km-seg" role="group" aria-label="Zoom">
+            <button aria-label={t.zoomOut} onClick={onZoomOut}>
+              −
+            </button>
+            <button aria-label={t.fit} title={t.fit} onClick={onFit}>
+              <FitIcon />
+            </button>
+            <button aria-label={t.zoomIn} onClick={onZoomIn}>
+              ＋
+            </button>
+          </div>
+        ) : (
+          <>
+            <button aria-label={t.fit} title={t.fit} onClick={onFit}>
+              <FitIcon />
+            </button>
+            <span className="km-popwrap">
+              <button
+                aria-label={t.zoomGroup}
+                title={t.zoomGroup}
+                aria-expanded={zoomOpen}
+                onClick={() => setZoomOpen((v) => !v)}
+              >
+                {"⋯"}
+              </button>
+              {zoomOpen ? (
+                <>
+                  <button
+                    className="km-popscrim"
+                    aria-label={t.zoomGroup}
+                    onClick={() => setZoomOpen(false)}
+                  />
+                  <div className="km-pop km-zoompop">
+                    <div className="km-lb">{t.zoomGroup}</div>
+                    <div className="km-menucol">
+                      <button
+                        onClick={() => {
+                          onZoomOut();
+                          setZoomOpen(false);
+                        }}
+                      >
+                        {"− "}{t.zoomOut}
+                      </button>
+                      <button
+                        onClick={() => {
+                          onZoomIn();
+                          setZoomOpen(false);
+                        }}
+                      >
+                        {"＋ "}{t.zoomIn}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : null}
+            </span>
+          </>
+        )}
+        <button aria-label={t.rootTip} title={t.rootTip} onClick={onRoot}>
+          <RootIcon />
+        </button>
       </div>
     </div>
   );
