@@ -1206,12 +1206,12 @@ export function MindmapStudio() {
       rootStyle.getPropertyValue(name).trim() || fallback;
     return stageStyle === "mono"
       ? {
-          bg: cssVar("--sf", "#f6f6f5"),
-          nodeBg: cssVar("--bg", "#ffffff"),
-          nodeText: cssVar("--tx", "#0b0b0b"),
-          line: cssVar("--mu", "#6b6b68"),
-          root: cssVar("--ac", "#1c9c85"),
-          progress: cssVar("--ac", "#1c9c85"),
+          bg: cssVar("--surface", ""),
+          nodeBg: cssVar("--bg", ""),
+          nodeText: cssVar("--ink", ""),
+          line: cssVar("--muted", ""),
+          root: cssVar("--accent", ""),
+          progress: cssVar("--accent", ""),
         }
       : STAGE_EXPORT_PALETTES[stageStyle];
   };
