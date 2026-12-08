@@ -1256,3 +1256,48 @@ test("guide FAB shows above 480px with the unicorn, hides at narrow widths and i
   await page.getByRole("menuitem", { name: "Trợ lý vẽ bản đồ" }).click();
   await expect(page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" })).toBeVisible();
 });
+
+test("header buttons draw SVG icons that follow the theme and mark open states", async ({ page }) => {
+  const fontRequests: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes(".woff") || r.url().includes("fonts.g")) fontRequests.push(r.url());
+  });
+  await page.goto("/");
+  const libraryBtn = page.locator("header").getByRole("button", { name: "Thư viện" });
+  await expect(libraryBtn.locator("svg")).toBeVisible();
+  await expect(page.locator("header").getByRole("button", { name: "Ngăn chi tiết", exact: true }).locator("svg")).toBeVisible();
+  await expect(page.locator("header").getByRole("button", { name: "Xem thêm" }).locator("svg")).toBeVisible();
+  const lightColor = await libraryBtn.locator("svg").evaluate((el) => getComputedStyle(el).color);
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await expect(page.locator("header").getByRole("button", { name: "Ngăn chi tiết", exact: true })).toHaveClass(/on/);
+  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  await expect(page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" })).toHaveClass(/on/);
+  await page.keyboard.press("Escape");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "Tối" }).click();
+  const darkColor = await libraryBtn.locator("svg").evaluate((el) => getComputedStyle(el).color);
+  expect(darkColor).not.toBe(lightColor);
+  expect(fontRequests).toEqual([]);
+});
+
+test("a long map name ellipsises on one line with title at 390px without horizontal overflow", async ({ page }) => {
+  await page.goto("/");
+  const longName = "Bản đồ học tập rất dài để kiểm tra cắt chữ";
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  const row = page.locator(".km-outline-item", { hasText: "Next Token Prediction" });
+  await row.getByRole("button", { name: "Đổi tên" }).click();
+  await page.getByRole("textbox", { name: "Đổi tên" }).fill(longName);
+  await page.getByRole("button", { name: "Lưu" }).click();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  const nameEl = page.locator(".km-mapname");
+  await expect(nameEl).toHaveAttribute("title", longName);
+  const box = await nameEl.boundingBox();
+  if (!box) throw new Error("map name missing");
+  expect(box.width).toBeGreaterThanOrEqual(48);
+  expect(box.height).toBeLessThan(40);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});

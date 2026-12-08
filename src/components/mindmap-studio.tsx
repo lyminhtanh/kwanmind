@@ -65,6 +65,7 @@ import {
   type ExportPalette,
 } from "@/lib/export-image";
 import { Dock } from "./studio/Dock";
+import { HeaderIcon } from "./studio/HeaderIcon";
 import {
   loadFirstMap,
   saveFirstMap,
@@ -1873,7 +1874,7 @@ export function MindmapStudio() {
         <div className="km-topright">
         <span className="km-popwrap km-libwrap">
           <button className={libOpen ? "on" : ""} aria-label={t.library} title={t.library} aria-pressed={libOpen} aria-expanded={libOpen} onClick={() => { setLibOpen((v) => !v); setDisplayOpen(false); setMoreOpen(false); }}>
-            <span aria-hidden="true">{"▤"}</span>
+            <HeaderIcon id="library" />
             <span className="km-easy-label">{t.library}</span>
           </button>
           {libOpen ? (
@@ -1900,33 +1901,33 @@ export function MindmapStudio() {
           ) : null}
         </span>
         <button
-          className="km-iconbtn"
+          className={`km-iconbtn${railOpen ? " on" : ""}`}
           aria-label={t.railToggle}
           title={t.railToggle}
           aria-pressed={railOpen}
           onClick={toggleRail}
         >
-          <span aria-hidden="true">{"▣"}</span>
+          <HeaderIcon id="rail" />
           <span className="km-easy-label">{t.railToggle}</span>
         </button>
         <button
           ref={guideBtnRef}
-          className="km-iconbtn km-guidebtn"
+          className={`km-iconbtn km-guidebtn${guideOpen ? " on" : ""}`}
           aria-label={t.guideAssistant}
           title={t.guideAssistant}
           aria-pressed={guideOpen}
           onClick={() => setGuideOpen((v) => !v)}
         >
-          <span aria-hidden="true">{"?"}</span>
+          <HeaderIcon id="guide" />
           <span className="km-easy-label">{t.guideShort}</span>
         </button>
         <button className="km-iconbtn km-focusbtn" aria-label={t.focusMode} title={t.focusMode} aria-pressed={focusMode} onClick={enterFocus}>
-          <span aria-hidden="true">{"◎"}</span>
+          <HeaderIcon id="focus" />
           <span className="km-easy-label">{t.focusShort}</span>
         </button>
         <span className="km-popwrap">
           <button ref={moreBtnRef} className="km-iconbtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { setMoreOpen((v) => !v); setLibOpen(false); setDisplayOpen(false); }}>
-            <span aria-hidden="true">{"⋯"}</span>
+            <HeaderIcon id="more" />
             <span className="km-easy-label">{t.moreActions}</span>
           </button>
           {moreOpen ? (
