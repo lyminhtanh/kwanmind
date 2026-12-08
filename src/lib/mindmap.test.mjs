@@ -43,6 +43,8 @@ import {
   setLevel,
   setPosition,
   setTopicIcon,
+  normalizeExternalUrl,
+  setTopicUrl,
   topicSize,
   wrapLines,
   createLibraryFolder,
@@ -502,6 +504,68 @@ test("setTopicIcon sets, changes, clears; root and unknown are no-ops; cleared i
   assert.equal(state.nodes[1].icon, null);
   const cleared = serializeMindmap(state, "vi").file;
   assert.equal("i" in cleared.root.c[0], false);
+});
+
+const linkFile = (rootUrl, childUrl) => ({
+  langs: ["vi", "en"],
+  root: {
+    t: { vi: "Gốc", en: "Root" }, d: { vi: "đn", en: "rd" }, l: 1, u: rootUrl,
+    c: [{ t: { vi: "Con", en: "Child" }, d: { vi: "đn", en: "rd" }, l: 1, u: childUrl }],
+  },
+});
+
+test("external link: normalize accepts http/https trimmed, rejects other schemes/garbage/overlong", () => {
+  assert.equal(normalizeExternalUrl("  https://example.com/a?b=1 "), "https://example.com/a?b=1");
+  assert.equal(normalizeExternalUrl("http://example.com"), "http://example.com");
+  assert.equal(normalizeExternalUrl("javascript:alert(1)"), null);
+  assert.equal(normalizeExternalUrl("data:text/html,hi"), null);
+  assert.equal(normalizeExternalUrl("file:///etc/passwd"), null);
+  assert.equal(normalizeExternalUrl("not a url"), null);
+  assert.equal(normalizeExternalUrl(""), null);
+  assert.equal(normalizeExternalUrl(42), null);
+  assert.equal(normalizeExternalUrl(`https://example.com/${"a".repeat(2048)}`), null);
+});
+
+test("external link: missing u imports as null, valid u kept incl root, round-trip preserves", () => {
+  const missing = parseMindmap(linkFile(undefined, undefined));
+  assert.equal(missing.nodes[0].url ?? null, null);
+  assert.equal(missing.nodes[1].url ?? null, null);
+  const withLinks = parseMindmap(linkFile("https://root.example/", "https://child.example/a"));
+  assert.equal(withLinks.nodes[0].url, "https://root.example/");
+  assert.equal(withLinks.nodes[1].url, "https://child.example/a");
+  const file = serializeMindmap(withLinks, "vi").file;
+  assert.equal(file.root.u, "https://root.example/");
+  assert.equal(file.root.c[0].u, "https://child.example/a");
+  const reparsed = parseMindmap(file);
+  assert.equal(reparsed.nodes[1].url, "https://child.example/a");
+});
+
+test("external link: dangerous/broken/non-string u are skipped with warnings, topics kept", () => {
+  const bad = parseMindmapDetailed(linkFile("javascript:alert(1)", "data:text/html,hi"));
+  assert.equal(bad.state.nodes[0].url ?? null, null);
+  assert.equal(bad.state.nodes[1].url ?? null, null);
+  assert.deepEqual(bad.skippedExternalLinks, [
+    { path: "Gốc", url: "javascript:alert(1)" },
+    { path: "Gốc/Con", url: "data:text/html,hi" },
+  ]);
+  const numeric = parseMindmapDetailed(linkFile(undefined, 42));
+  assert.deepEqual(numeric.skippedExternalLinks, [{ path: "Gốc/Con", url: "42" }]);
+  const nulled = parseMindmapDetailed(linkFile(null, null));
+  assert.deepEqual(nulled.skippedExternalLinks, []);
+});
+
+test("setTopicUrl sets, trims, clears, invalid is no-op; cleared link leaves no u", () => {
+  let state = parseMindmap(linkFile(undefined, undefined));
+  const child = state.nodes[1];
+  state = setTopicUrl(state, child.id, "  https://example.com/x ");
+  assert.equal(state.nodes[1].url, "https://example.com/x");
+  const before = state;
+  state = setTopicUrl(state, child.id, "javascript:alert(1)");
+  assert.equal(state, before);
+  state = setTopicUrl(state, child.id, null);
+  assert.equal(state.nodes[1].url, null);
+  const cleared = serializeMindmap(state, "vi").file;
+  assert.equal("u" in cleared.root.c[0], false);
 });
 
 test("library folders: create/rename/move/delete keep maps, cap at 50, names trimmed to 60", () => {

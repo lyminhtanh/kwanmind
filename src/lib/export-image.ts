@@ -15,7 +15,7 @@ import {
   type NodeSize,
   type Topic,
 } from "./mindmap.ts";
-import { TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
+import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 
 export interface ExportPalette {
   bg: string;
@@ -181,7 +181,7 @@ function nodeSvg(
   const autoLike = opts.layout === "auto" || opts.layout === "topdown";
   const showSub = !!otherLang && (autoLike ? size.subLines > 0 : true);
   const hasCheckbox = n.done !== null;
-  const textX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0);
+  const textX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);
   const progress = progressOf(state, n.id, maxLevel);
   const hasKids = childrenOf(state, n.id).length > 0;
   const availChars = Math.max(
@@ -212,6 +212,12 @@ function nodeSvg(
       )
       .join("");
     svg += `<g transform="translate(${fmt(iconX)} ${fmt(iconY)}) scale(0.6667)" fill="none" stroke="${palette.nodeText}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${segs}</g>`;
+  }
+  if (n.url) {
+    const linkX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0);
+    const iconY = y + (size.height - 16) / 2;
+    const segs = LINK_ICON_PATHS.map((seg) => `<path d="${seg.d}"/>`).join("");
+    svg += `<g transform="translate(${fmt(linkX)} ${fmt(iconY)}) scale(0.6667)" fill="none" stroke="${palette.nodeText}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${segs}</g>`;
   }
   primaryLines.forEach((line, i) => {
     svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + 13 + i * 18)}" font-size="14" fill="${palette.nodeText}">${escXml(line)}</text>`;

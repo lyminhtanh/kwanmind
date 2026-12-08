@@ -1,7 +1,8 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type { StudioStrings } from "./strings";
 import { IconPicker } from "./IconPicker";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
+import { normalizeExternalUrl } from "@/lib/mindmap";
 
 export interface AsideRow {
   id: number;
@@ -36,6 +37,8 @@ interface Props {
   iconLabels?: Record<TopicIconId, string>;
   onPickIcon?: (id: TopicIconId) => void;
   onRemoveIcon?: () => void;
+  externalUrl?: string | null;
+  onExternalUrlChange?: (value: string) => void;
   resizeHandle?: ReactNode;
   sheetHandle?: ReactNode;
 }
@@ -65,9 +68,27 @@ export function NotePanel({
   iconLabels,
   onPickIcon,
   onRemoveIcon,
+  externalUrl = null,
+  onExternalUrlChange,
   resizeHandle,
   sheetHandle,
 }: Props) {
+  const [urlError, setUrlError] = useState(false);
+  const commitUrl = (raw: string) => {
+    const v = raw.trim();
+    if (!v) {
+      setUrlError(false);
+      if (externalUrl) onExternalUrlChange?.("");
+      return;
+    }
+    const normalized = normalizeExternalUrl(v);
+    if (!normalized) {
+      setUrlError(true);
+      return;
+    }
+    setUrlError(false);
+    onExternalUrlChange?.(normalized);
+  };
   return (
     <aside aria-label={t.outlineAside} className={className} style={style}>
       {resizeHandle}
@@ -110,6 +131,57 @@ export function NotePanel({
               onPick={onPickIcon}
               onRemove={onRemoveIcon}
             />
+          </div>
+        ) : null}
+        {onExternalUrlChange ? (
+          <div style={{ marginTop: 10 }}>
+            <label className="km-lb" htmlFor="km-ext-url">
+              {t.externalLink}
+            </label>
+            <div style={{ display: "flex", gap: 6, marginTop: 4, alignItems: "center" }}>
+              <input
+                id="km-ext-url"
+                key={externalUrl ?? ""}
+                type="text"
+                inputMode="url"
+                defaultValue={externalUrl ?? ""}
+                placeholder={t.externalLinkPlaceholder}
+                aria-label={t.externalLink}
+                aria-invalid={urlError}
+                readOnly={locked}
+                style={{ flex: 1, minWidth: 0 }}
+                onChange={() => setUrlError(false)}
+                onBlur={(e) => commitUrl(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    commitUrl(e.currentTarget.value);
+                  } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    e.currentTarget.value = externalUrl ?? "";
+                    setUrlError(false);
+                    e.currentTarget.blur();
+                  }
+                }}
+              />
+              {externalUrl ? (
+                <button
+                  type="button"
+                  aria-label={t.openExternalLink}
+                  title={t.openExternalLink}
+                  onClick={() =>
+                    window.open(externalUrl, "_blank", "noopener,noreferrer")
+                  }
+                >
+                  {t.openExternalLink}
+                </button>
+              ) : null}
+            </div>
+            {urlError ? (
+              <div className="km-lb" role="alert" style={{ color: "var(--danger)", marginTop: 4 }}>
+                {t.invalidExternalLink}
+              </div>
+            ) : null}
           </div>
         ) : null}
         <label className="km-lb" style={{ display: "block", marginTop: 8 }}>

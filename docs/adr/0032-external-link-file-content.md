@@ -1,0 +1,3 @@
+# External link is file content in File bản đồ
+
+A Liên kết ngoài is file content, not browser-only state: each Chủ đề may carry at most one http/https URL, stored as optional additive topic field `u` in the File bản đồ (ADR 0003), so PNG and PDF exports show that a link exists. Files without `u` import with no Liên kết ngoài; a URL with any other scheme, or one that does not parse, imports that Chủ đề with no Liên kết ngoài and is reported in import feedback, rather than failing the whole Bản đồ. Kwanmind never fetches a stored URL and never executes file content. Liên kết ngoài is distinct from Liên kết chéo, the existing internal dashed link between two topics, which does not change.

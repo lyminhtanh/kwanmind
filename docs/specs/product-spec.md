@@ -50,6 +50,11 @@ the one-time price is decided in a separate session after sync has run.) Editing
    book, target, heart, people) attachable to a topic, chosen from the detail
    panel or the floating toolbar overflow; stored as optional file content
    per ADR 0010 and drawn identically in Bản đồ, Dàn ý, PNG and PDF.
+   **Liên kết ngoài** (done, PO-EN, ADR 0032) — one http/https URL per
+   Chủ đề (field `u`, root included), edited in the Ngăn chi tiết, opened
+   from its own chip on the node or Dàn ý, drawn as a small link mark in
+   PNG/PDF without the URL text; invalid schemes are dropped and reported
+   on import.
 6. **Pinch zoom** (done, PO-C1..C7): two-finger touch pinch (Pointer Events)
    and Chrome/Edge trackpad pinch (Ctrl/Cmd + wheel) on the canvas, anchored
    at the pinch centre / cursor within the existing 0.3–2.0 clamp; stage

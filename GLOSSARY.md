@@ -47,6 +47,14 @@ A Chủ đề together with every Chủ đề con below it, at any depth.
 A dashed link between two topics that are not parent and child. A pair of topics may have many.
 _Avoid_: Cross-link (in Vietnamese UI text; the button keeps the English word)
 
+**Liên kết ngoài**:
+A URL (http/https only) attached to one Chủ đề, opened from its link chip,
+the Ngăn chi tiết, or the Dàn ý. Stored as the optional field `u` in the
+File bản đồ; an invalid or non-http(s) value is dropped and reported on
+import.
+_Avoid_: Liên kết chéo (the internal dashed link), hyperlink (in
+Vietnamese UI text)
+
 **Biểu tượng**:
 One of eight preset marks (star, flag, lightbulb, question, book, target,
 heart, people) attached to a Chủ đề — at most one per Chủ đề, never on the

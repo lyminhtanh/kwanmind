@@ -41,6 +41,7 @@ import {
   setLevel,
   setText,
   setTopicIcon,
+  setTopicUrl,
   topicSize,
   MAX_LIBRARY_FOLDERS,
   createLibraryFolder,
@@ -131,7 +132,7 @@ import type { FeatureChip, FeatureHandle, FeaturePorts } from "@/lib/features/po
 import { CommandPalette, type PaletteCommand } from "./studio/CommandPalette";
 import { FindReplacePanel } from "./studio/FindReplacePanel";
 import { IconPicker } from "./studio/IconPicker";
-import { TopicIcon } from "./studio/TopicIcon";
+import { LinkIcon, TopicIcon } from "./studio/TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 import { JsonPanel } from "./studio/JsonPanel";
 import { LibraryPanel } from "./studio/LibraryPanel";
@@ -2698,7 +2699,9 @@ export function MindmapStudio() {
 
   const doImport = (raw: string) => {
     try {
-      const { state: next, skippedIcons } = parseMindmapDetailed(JSON.parse(raw) as unknown);
+      const { state: next, skippedIcons, skippedExternalLinks } = parseMindmapDetailed(
+        JSON.parse(raw) as unknown,
+      );
       commit(next);
       setCurLang(next.langs[0]);
       pick(1);
@@ -2716,6 +2719,13 @@ export function MindmapStudio() {
           ui === "vi"
             ? ` Đã bỏ ${skippedIcons.length} Biểu tượng: ${parts.join(", ")}.`
             : ` Skipped ${skippedIcons.length} marks: ${parts.join(", ")}.`;
+      }
+      if (skippedExternalLinks.length) {
+        const parts = skippedExternalLinks.map((w) => `${w.path} (“${w.url}”)`);
+        msg +=
+          ui === "vi"
+            ? ` Đã bỏ ${skippedExternalLinks.length} Liên kết ngoài: ${parts.join(", ")}.`
+            : ` Skipped ${skippedExternalLinks.length} external links: ${parts.join(", ")}.`;
       }
       setIoMsg(msg);
     } catch (err) {
@@ -3801,6 +3811,21 @@ export function MindmapStudio() {
                               <TopicIcon id={n.icon} size={16} />
                             </span>
                           ) : null}
+                          {n.url && editing !== n.id ? (
+                            <a
+                              className="km-nodeicon"
+                              href={n.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={t.openExternalLink}
+                              title={t.openExternalLink}
+                              onClick={(e) => e.stopPropagation()}
+                              onPointerDown={(e) => e.stopPropagation()}
+                              onDoubleClick={(e) => e.stopPropagation()}
+                            >
+                              <LinkIcon size={16} />
+                            </a>
+                          ) : null}
                           <div className="tx">
                             {editing === n.id ? (
                               <textarea
@@ -4209,6 +4234,7 @@ export function MindmapStudio() {
                 onJump={goToTopic}
                 onResultJump={goToSearchResult}
                 iconLabels={iconLabels}
+                externalLinkLabel={t.openExternalLink}
               />
             )}
 
@@ -4296,6 +4322,14 @@ export function MindmapStudio() {
             onLangChange={setCurLang}
             onJump={goToTopic}
             iconValue={selected?.icon ?? null}
+            externalUrl={selected?.url ?? null}
+            onExternalUrlChange={(value) => {
+              if (!selected) return;
+              const current = selected.url ?? null;
+              const next = value === "" ? null : value;
+              if (next === current) return;
+              commit(setTopicUrl(map, selected.id, next));
+            }}
             iconLabels={iconLabels}
             onPickIcon={(id) => {
               if (selected) commit(setTopicIcon(map, selected.id, id));
