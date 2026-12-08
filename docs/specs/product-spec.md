@@ -278,3 +278,32 @@ nhiều dòng thì gộp ngắt dòng thành khoảng trắng. Trong lúc IME đ
 không lưu, thoát hay tạo Chủ đề. Wheel zoom và pinch bị bỏ qua khi đang gõ;
 kéo/pan/bấm ra ngoài vẫn blur lưu đúng một lần; trên di động, nhấp đúp hai
 chạm một ngón mở sửa và vùng canvas cuộn để node nằm trên bàn phím ảo.
+
+## PO-CV + PO-CS — Canvas vừa khung hai trục và full-bleed (hoàn thành, ADR 0022/0023)
+
+PO-CV: hàm thuần `fitView(bounds, viewport, insets)` trong lib đo cả hai trục
+với inset an toàn 24px hai bên và trên, 72px dưới né dock, căn tâm cây vào
+tâm vùng nhìn thấy, kẹp fit [0.3, 1.5] (zoom tay/pinch giữ [0.3, 2.0]).
+Áp dụng ở lần đầu tải trên desktop >480px và ở nút Vừa khung mọi bề rộng;
+≤480px lần đầu tải giữ PO-M5 (zoom 1.0 neo Chủ đề gốc). Chỉ Bố cục tự động
+nới node theo chữ: bề rộng kẹp [200, 320] theo `48 + ký tự dòng dài nhất
+× 7px` của ngôn ngữ chính, cột theo độ sâu lấy bề rộng lớn nhất của cột
+trước cộng 48px, chiều cao theo số dòng suy từ bề rộng lòng trong (chính
+trần 3 dòng rồi truncate kèm tooltip, cộng dòng ngôn ngữ hai khi hiển thị),
+nhịp dọc theo chiều cao cây con đo được, cha giữa con đầu/cuối. Bố cục tự
+do giữ node 200px và nguyên mọi tọa độ đã lưu; File bản đồ không đổi format;
+editor ăn theo bề rộng node của chế độ hiện tại. Xuất PNG/PDF dùng đúng hàm
+kích thước thuần theo chế độ đang xem, bounds xuất khớp bounds hiển thị
+cùng state (parity test).
+
+PO-CS: khung app `.km-main` bỏ `max-width:1120px` và padding cũ về 0 cộng
+safe-area (trên/trái/phải), cao 100dvh dạng flex cột; stage lấp phần còn lại
+của viewport sau Header in-flow (Header giữ padding riêng 16px desktop /
+8px hẹp bằng token spacing), bo góc về 0 bằng token `--radius-stage: 0`,
+bỏ viền inset; nền khung app là `var(--stage-bg)` theo canvas style, stage
+trong suốt trên nền đó nên không còn seam; dock fixed overlay giữ nguyên.
+Fit đo từ stage đã full-bleed với các inset PO-CV giữ nguyên số. Đổi cỡ,
+xoay máy, mở/đóng Ngăn hay Focus không tự fit lại mà giữ điểm tâm nhìn theo
+tọa độ cây, trừ thay đổi chiều cao <80px do thanh URL mobile thì bỏ qua
+hoàn toàn. Focus mode full-bleed bốn cạnh; Ngăn docked desktop vẫn thu hẹp
+stage trong cột grid như ADR 0009.

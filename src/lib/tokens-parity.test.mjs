@@ -46,6 +46,10 @@ test("canvas palettes in tokens.css match STAGE_EXPORT_PALETTES in export-image.
   }
 });
 
+test("the stage radius token is 0 (full-bleed, PO-CS)", () => {
+  assert.match(css, /--radius-stage:\s*0;/);
+});
+
 test("mono stage maps to the semantic theme tokens", () => {
   const monoStart = css.indexOf(".km-stage {");
   const mono = css.slice(monoStart, css.indexOf("}", monoStart));

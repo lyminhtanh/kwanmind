@@ -58,6 +58,184 @@ export const NODE_H = 38;
 export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 3;
 
+/** Bố cục tự động node sizing (PO-CV, ADR 0022): width from the longest
+ *  line of the primary text at 7px/char over a 48px base, clamped to
+ *  [200, 320]; depth columns start 48px after the widest node of the
+ *  previous column. Bố cục tự do keeps NODE_W/NODE_H exactly. */
+export const AUTO_NODE_W_MIN = 200;
+export const AUTO_NODE_W_MAX = 320;
+export const AUTO_NODE_CHAR_W = 7;
+export const AUTO_NODE_BASE_W = 48;
+export const AUTO_NODE_GAP_X = 48;
+export const AUTO_NODE_GAP_Y = 18;
+export const AUTO_NODE_LINE_H = 18;
+export const AUTO_NODE_SUB_H = 14;
+export const AUTO_NODE_MAX_LINES = 3;
+
+export interface NodeSizeOptions {
+  primaryLang?: string;
+  secondLang?: string | null;
+  showSecond?: boolean;
+}
+
+export interface NodeSize {
+  width: number;
+  height: number;
+  lines: number;
+  subLines: number;
+}
+
+/** Greedy word wrap into at most `maxLines` lines of `charsPerLine`
+ *  characters; a word longer than a line is hard-split, and overflow past
+ *  the cap ends the last line with an ellipsis. Pure heuristic (7px/char
+ *  at the control font size), locked by unit tests. */
+export function wrapLines(text: string, charsPerLine: number, maxLines: number): string[] {
+  const per = Math.max(1, Math.floor(charsPerLine));
+  const cap = Math.max(1, Math.floor(maxLines));
+  const out: string[] = [];
+  for (const para of text.split("\n")) {
+    const words = para.split(/\s+/).filter(Boolean);
+    if (!words.length) {
+      out.push("");
+      continue;
+    }
+    let line = "";
+    const flush = () => {
+      if (line) {
+        out.push(line);
+        line = "";
+      }
+    };
+    for (const word of words) {
+      if (word.length > per) {
+        flush();
+        let rest = word;
+        while (rest.length > per) {
+          out.push(rest.slice(0, per));
+          rest = rest.slice(per);
+        }
+        line = rest;
+      } else if (!line) {
+        line = word;
+      } else if (line.length + 1 + word.length <= per) {
+        line += ` ${word}`;
+      } else {
+        out.push(line);
+        line = word;
+      }
+    }
+    flush();
+  }
+  if (!out.length) return [""];
+  if (out.length <= cap) return out;
+  const cut = out.slice(0, cap);
+  const last = cut[cap - 1];
+  cut[cap - 1] =
+    last.length >= per ? `${last.slice(0, Math.max(1, per - 1)).trimEnd()}…` : `${last}…`;
+  return cut;
+}
+
+/** Pure derived size of one node in Bố cục tự động (PO-CV2): width from
+ *  the longest line of the primary-language text, height from the lines
+ *  that width produces (primary capped at 3, then ellipsis) plus one
+ *  second-language line while that line is shown. */
+export function nodeSizeFor(topic: Topic, opts: NodeSizeOptions = {}): NodeSize {
+  const primary =
+    (opts.primaryLang ? topic.text[opts.primaryLang] : undefined) ??
+    Object.values(topic.text)[0] ??
+    "";
+  const longest = primary.split("\n").reduce((m, l) => Math.max(m, l.length), 0);
+  const width = Math.min(
+    AUTO_NODE_W_MAX,
+    Math.max(AUTO_NODE_W_MIN, AUTO_NODE_BASE_W + longest * AUTO_NODE_CHAR_W),
+  );
+  const charsPerLine = Math.max(1, Math.floor((width - AUTO_NODE_BASE_W) / AUTO_NODE_CHAR_W));
+  const lines = wrapLines(primary, charsPerLine, AUTO_NODE_MAX_LINES).length;
+  const subLines =
+    opts.showSecond && opts.secondLang && topic.text[opts.secondLang] ? 1 : 0;
+  const height = Math.max(
+    NODE_H,
+    15 + lines * AUTO_NODE_LINE_H + subLines * AUTO_NODE_SUB_H,
+  );
+  return { width, height, lines, subLines };
+}
+
+/** Size of a node in the arrangement being viewed: derived in Bố cục tự
+ *  động, the fixed NODE_W×NODE_H in Bố cục tự do. */
+export function topicSize(
+  topic: Topic,
+  mode: "auto" | "free",
+  opts: NodeSizeOptions = {},
+): NodeSize {
+  if (mode === "free") return { width: NODE_W, height: NODE_H, lines: 1, subLines: 0 };
+  return nodeSizeFor(topic, opts);
+}
+
+export interface FitBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface FitViewport {
+  width: number;
+  height: number;
+}
+
+export interface FitInsets {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Safe insets of the visible stage area (PO-CV1/PO-CS3): 24px sides and
+ *  top (from the Header's lower edge), 72px bottom to clear the dock. */
+export const FIT_INSETS: FitInsets = { left: 24, top: 24, right: 24, bottom: 72 };
+
+export interface FitView {
+  zoom: number;
+  scrollLeft: number;
+  scrollTop: number;
+  /** Centre of the visible (inset) area in stage pixels. */
+  centerX: number;
+  centerY: number;
+}
+
+/** Pure fit-bounds (PO-CV1): zoom frames both axes inside the insets,
+ *  clamped to the fit range [0.3, 1.5] (manual zoom keeps [0.3, 2.0]),
+ *  and the scroll puts the bounds centre on the visible-area centre.
+ *  The host only measures the viewport and applies zoom/scroll. */
+export function fitView(bounds: FitBounds, viewport: FitViewport, insets: FitInsets = FIT_INSETS): FitView {
+  const availW = Math.max(1, viewport.width - insets.left - insets.right);
+  const availH = Math.max(1, viewport.height - insets.top - insets.bottom);
+  const zw = bounds.width > 0 ? availW / bounds.width : Number.POSITIVE_INFINITY;
+  const zh = bounds.height > 0 ? availH / bounds.height : Number.POSITIVE_INFINITY;
+  const zoom = Math.min(1.5, Math.max(0.3, Math.min(zw, zh)));
+  const centerX = insets.left + availW / 2;
+  const centerY = insets.top + availH / 2;
+  return {
+    zoom,
+    scrollLeft: (bounds.x + bounds.width / 2) * zoom - centerX,
+    scrollTop: (bounds.y + bounds.height / 2) * zoom - centerY,
+    centerX,
+    centerY,
+  };
+}
+
+/** Tight bounds of sized nodes in world coordinates; null when empty. */
+export function boundsOfSized(
+  nodes: { x: number; y: number; width: number; height: number }[],
+): FitBounds | null {
+  if (!nodes.length) return null;
+  const minX = Math.min(...nodes.map((n) => n.x));
+  const minY = Math.min(...nodes.map((n) => n.y));
+  const maxX = Math.max(...nodes.map((n) => n.x + n.width));
+  const maxY = Math.max(...nodes.map((n) => n.y + n.height));
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
 export function getTopic(state: MapState, id: number): Topic | undefined {
   return state.nodes.find((n) => n.id === id);
 }
@@ -332,25 +510,103 @@ export function addCrossLink(state: MapState, from: number, to: number): MapStat
   return { ...state, links: [...state.links, { from, to }] };
 }
 
-/** Lay topics out left-to-right by branch. Collapsed branches take one row. */
-export function autoLayout(state: MapState, maxLevel: number): MapState {
+export interface AutoLayoutOptions extends NodeSizeOptions {
+  /** Per-topic override for showing the second-language line (the studio
+   *  passes its render rule: hidden in Easy mode, selected-only at Gọn). */
+  showSecondFor?: (topic: Topic) => boolean;
+}
+
+/**
+ * Lay topics out left-to-right by branch (PO-CV2, ADR 0022). Collapsed
+ * branches take one row. Node sizes are derived purely from text (see
+ * nodeSizeFor); each depth column starts 48px after the widest node of
+ * the previous column; vertical rhythm comes from each subtree's
+ * measured height instead of a fixed stride, and a parent is centred
+ * between the centres of its first and last visible children. Only
+ * visible topics move — hidden topics keep their stored positions.
+ */
+export function autoLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
   const root = getTopic(state, 1);
   if (!root) return state;
+  const primaryLang = opts.primaryLang ?? state.langs[0];
+  const secondLang =
+    opts.secondLang === undefined
+      ? (state.langs.find((c) => c !== primaryLang) ?? null)
+      : opts.secondLang;
+  const sizeOf = (n: Topic): NodeSize =>
+    nodeSizeFor(n, {
+      primaryLang,
+      secondLang,
+      showSecond:
+        secondLang !== null &&
+        (opts.showSecondFor ? opts.showSecondFor(n) : (opts.showSecond ?? maxLevel > 1)),
+    });
+  const kidsOf = (n: Topic): Topic[] =>
+    n.collapsed ? [] : childrenOf(state, n.id).filter((c) => c.level <= maxLevel);
+
+  // Column widths from the widest visible node at each depth.
+  const sizes = new Map<number, NodeSize>();
+  const colW: number[] = [];
+  const collect = (n: Topic, depth: number) => {
+    const s = sizeOf(n);
+    sizes.set(n.id, s);
+    colW[depth] = Math.max(colW[depth] ?? 0, s.width);
+    kidsOf(n).forEach((c) => collect(c, depth + 1));
+  };
+  collect(root, 0);
+  const colX: number[] = [];
+  for (let d = 0; d < colW.length; d++) {
+    colX[d] = d === 0 ? 24 : colX[d - 1] + colW[d - 1] + AUTO_NODE_GAP_X;
+  }
+
+  // Vertical pass in a local frame whose origin is the subtree extent's
+  // top; returns the extent height so sibling subtrees stack by their
+  // measured heights. A parent taller than the gap between its extreme
+  // children extends the extent above the first child — handled by the
+  // final shift.
   const pos = new Map<number, { x: number; y: number }>();
-  let y = 24;
-  const walk = (n: Topic, depth: number) => {
-    const kids = n.collapsed ? [] : childrenOf(state, n.id).filter((c) => c.level <= maxLevel);
+  const layoutY = (n: Topic, depth: number): { ids: number[]; height: number } => {
+    const size = sizes.get(n.id) ?? nodeSizeFor(n);
+    const kids = kidsOf(n);
     if (!kids.length) {
-      pos.set(n.id, { x: 24 + depth * (NODE_W + 50), y });
-      y += NODE_H + 18;
-      return;
+      pos.set(n.id, { x: colX[depth], y: 0 });
+      return { ids: [n.id], height: size.height };
     }
-    kids.forEach((c) => walk(c, depth + 1));
+    const ids: number[] = [n.id];
+    let cursor = 0;
+    for (const kid of kids) {
+      const r = layoutY(kid, depth + 1);
+      for (const id of r.ids) {
+        const p = pos.get(id);
+        if (p) p.y += cursor;
+        ids.push(id);
+      }
+      cursor += r.height + AUTO_NODE_GAP_Y;
+    }
     const first = pos.get(kids[0].id);
     const last = pos.get(kids[kids.length - 1].id);
-    if (first && last) pos.set(n.id, { x: 24 + depth * (NODE_W + 50), y: (first.y + last.y) / 2 });
+    const firstSize = sizes.get(kids[0].id);
+    const lastSize = sizes.get(kids[kids.length - 1].id);
+    let parentY = 0;
+    if (first && last && firstSize && lastSize) {
+      const firstCenter = first.y + firstSize.height / 2;
+      const lastCenter = last.y + lastSize.height / 2;
+      parentY = (firstCenter + lastCenter) / 2 - size.height / 2;
+    }
+    pos.set(n.id, { x: colX[depth], y: parentY });
+    const extentTop = Math.min(0, parentY);
+    const extentBottom = Math.max(cursor - AUTO_NODE_GAP_Y, parentY + size.height);
+    if (extentTop !== 0) {
+      for (const id of ids) {
+        const p = pos.get(id);
+        if (p) p.y -= extentTop;
+      }
+    }
+    return { ids, height: extentBottom - extentTop };
   };
-  walk(root, 0);
+  layoutY(root, 0);
+  for (const p of pos.values()) p.y += 24;
+
   return {
     ...state,
     nodes: state.nodes.map((n) => {
