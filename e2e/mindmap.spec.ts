@@ -1301,3 +1301,71 @@ test("a long map name ellipsises on one line with title at 390px without horizon
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
+
+test("guide AI setup card walks five steps and checks the Worker healthy", async ({ page }) => {
+  await page.context().grantPermissions(["clipboard-write", "clipboard-read"]);
+  await page.route("https://worker.example.dev/health", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, version: 1, features: ["ai-guide"] }) }),
+  );
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
+  await dialog.getByRole("button", { name: "Cài AI từng bước" }).click();
+  const keyInput = dialog.locator(".km-stepcard input").first();
+  await expect(keyInput).toBeVisible();
+  const keyLen = await keyInput.evaluate((el) => (el as HTMLInputElement).value.length);
+  expect(keyLen).toBeGreaterThanOrEqual(32);
+  await dialog.getByRole("button", { name: "Tiếp" }).click();
+  await dialog.getByRole("button", { name: "Sao chép mã Worker" }).click();
+  await expect(dialog).toContainText("Đã sao chép");
+  await dialog.getByRole("button", { name: "Tiếp" }).click();
+  await dialog.getByRole("button", { name: "Tiếp" }).click();
+  await dialog.getByRole("button", { name: "Tiếp" }).click();
+  await dialog.getByRole("textbox", { name: "Địa chỉ Worker" }).fill("https://worker.example.dev");
+  await dialog.getByRole("button", { name: "Kiểm tra" }).click();
+  await expect(dialog).toContainText("AI sẵn sàng", { timeout: 10000 });
+  await expect(dialog.getByRole("button", { name: "Gỡ cấu hình AI" })).toBeVisible();
+});
+
+test("guide AI answer shows with sources and warning; payload carries no map content", async ({ page }) => {
+  const bodies: string[] = [];
+  await page.addInitScript(() => {
+    localStorage.setItem("kwanmind.guideai.v1", JSON.stringify({ url: "https://worker.example.dev", key: "test-key" }));
+  });
+  await page.route("https://worker.example.dev/ai/guide", async (route) => {
+    bodies.push(route.request().postData() ?? "");
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ answer: "Nhấn Tab để thêm Chủ đề con.", used: ["add-child"] }),
+    });
+  });
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
+  await dialog.getByRole("textbox", { name: "Câu hỏi cách dùng" }).fill("làm sao thêm chủ đề con");
+  await dialog.getByRole("button", { name: "Hỏi" }).click();
+  await expect(dialog).toContainText("Nhấn Tab để thêm Chủ đề con.");
+  await expect(dialog).toContainText("Nguồn");
+  await expect(dialog).toContainText("AI có thể sai");
+  expect(bodies.length).toBe(1);
+  const payload = JSON.parse(bodies[0]) as Record<string, unknown>;
+  expect(Object.keys(payload).sort()).toEqual(["lang", "passages", "question"]);
+  expect(bodies[0]).not.toContain("Next Token Prediction");
+});
+
+test("guide AI quota failure falls back to the bundled guide card silently", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("kwanmind.guideai.v1", JSON.stringify({ url: "https://worker.example.dev", key: "test-key" }));
+  });
+  await page.route("https://worker.example.dev/ai/guide", (route) =>
+    route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "quota_exhausted" }) }),
+  );
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
+  await dialog.getByRole("textbox", { name: "Câu hỏi cách dùng" }).fill("làm sao thêm chủ đề con");
+  await dialog.getByRole("button", { name: "Hỏi" }).click();
+  await expect(dialog).toContainText("vùng trống");
+  await expect(dialog).not.toContainText("429");
+});

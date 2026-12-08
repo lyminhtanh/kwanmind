@@ -9,7 +9,10 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "playwright test",
-    "test:unit": "node --experimental-strip-types --test src/lib/mindmap.test.mjs src/lib/studio.test.mjs src/lib/theme.test.mjs src/lib/export-image.test.mjs src/lib/export-pdf.test.mjs src/lib/tokens-parity.test.mjs src/lib/guide/first-map.test.mjs src/lib/guide/passages.test.mjs"
+    "test:unit": "node --experimental-strip-types --test src/lib/mindmap.test.mjs src/lib/studio.test.mjs src/lib/theme.test.mjs src/lib/export-image.test.mjs src/lib/export-pdf.test.mjs src/lib/tokens-parity.test.mjs src/lib/guide/first-map.test.mjs src/lib/guide/passages.test.mjs src/lib/guide/setup-machine.test.mjs src/lib/guide/ai-guide.test.mjs cloud-guide/worker/index.test.mjs",
+    "prebuild": "node scripts/sync-cloud-guide.mjs",
+    "sync:cloud-guide": "node scripts/sync-cloud-guide.mjs",
+    "sync:cloud-guide:check": "node scripts/sync-cloud-guide.mjs --check"
   },
   "dependencies": {
     "@langchain/core": "^1.5.2",
