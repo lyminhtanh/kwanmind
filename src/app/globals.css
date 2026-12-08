@@ -257,6 +257,10 @@ html.easy-read .km-guide { font-size: calc(var(--text-easy) * var(--text-scale, 
 .km-libdrawer { position: fixed; left: 0; top: 0; bottom: 0; width: min(320px, 88vw); background: var(--bg); color: var(--ink); z-index: 39; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md); }
 .km-libdrawerhead { display: flex; align-items: center; justify-content: space-between; }
 .km-libdrawerbtns { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
+.km-libsearch { display: flex; gap: var(--space-xs); align-items: center; }
+.km-libsearch input { flex: 1; min-width: 0; }
+.km-libsearch button { min-width: var(--control-min); min-height: var(--control-min); flex: none; }
+.km-libempty { color: var(--muted); font-size: var(--text-sm); margin: 0; }
 .km-libtree { overflow: auto; flex: 1; display: flex; flex-direction: column; gap: var(--space-xs); }
 .km-libfolder, .km-libentry { min-height: 44px; border-radius: var(--radius-control); position: relative; }
 html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }

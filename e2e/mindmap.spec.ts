@@ -3118,3 +3118,141 @@ test("burger in easy mode shows its dynamic label at at least 48px and hides wit
   await expect(page.locator(".km-libdrawer")).toHaveCount(0);
   await expect(page.locator("header .km-libwrap")).toHaveCount(0);
 });
+
+// PO-LS: filter the library tree by folded map name, in place.
+async function seedLibraryForSearch(page: import("@playwright/test").Page) {
+  await page.addInitScript(() => {
+    const node = (id: number, parent: number) => ({
+      id,
+      parent,
+      level: parent === 0 ? 1 : 2,
+      text: { vi: `Chủ ${id}` },
+      def: {},
+      done: null,
+      icon: null,
+      x: 0,
+      y: 0,
+      collapsed: false,
+    });
+    const mk = (id: string, name: string, folderId: string | null) => ({
+      id,
+      name,
+      updatedAt: 1,
+      folderId,
+      state: { nodes: [node(1, 0)], links: [], langs: ["vi"], title: { vi: name }, source: "", nextId: 2 },
+    });
+    localStorage.setItem(
+      "kwanmind.maps.v2",
+      JSON.stringify({
+        entries: [
+          mk("m-duong", "Đường lên đỉnh", "f-duong"),
+          mk("m-hoc", "Học tiếng Nhật", "f-hoc"),
+          mk("m-goc", "Bản đồ gốc", null),
+        ],
+        activeId: "m-hoc",
+        folders: [
+          { id: "f-hoc", name: "Học tập", seq: 0 },
+          { id: "f-duong", name: "Leo núi", seq: 1 },
+        ],
+      }),
+    );
+    localStorage.setItem("kwanmind.libFolders", JSON.stringify(["f-hoc", "__root"]));
+  });
+}
+
+test("library search: folded match opens its folder temporarily, marks the hit, and Esc layers clear query then drawer", async ({ page }) => {
+  await seedLibraryForSearch(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Mở Thư viện" }).click();
+  const search = page.getByPlaceholder("Tìm Bản đồ theo tên...");
+  await expect(search).toBeVisible();
+  await expect(search).not.toBeFocused();
+  await expect(page.locator('[data-entry-row="m-duong"]')).toHaveCount(0);
+  await search.fill("Leo núi");
+  await expect(page.locator(".km-libempty")).toContainText("Không tìm thấy Bản đồ nào.");
+  await search.fill("duong");
+  await expect(page.locator('[data-entry-row="m-duong"]')).toBeVisible();
+  await expect(page.locator('[data-entry-row="m-duong"] mark')).toContainText("Đường");
+  await expect(page.locator('[data-entry-row="m-hoc"]')).toHaveCount(0);
+  await expect(page.locator('[data-entry-row="m-goc"]')).toHaveCount(0);
+  const folderRow = page.locator(".km-libfolder").filter({ hasText: "Leo núi" });
+  await expect(folderRow).toHaveAttribute("aria-expanded", "true");
+  await expect(folderRow.locator(".km-libcount")).toContainText("1");
+  await expect(page.locator(".km-libdrawerhead")).toContainText("3 Thư viện");
+  await search.fill("Đường");
+  await expect(page.locator('[data-entry-row="m-duong"]')).toBeVisible();
+  await search.fill("DUONG");
+  await expect(page.locator('[data-entry-row="m-duong"]')).toBeVisible();
+  await page.getByRole("button", { name: "Xóa tìm kiếm" }).click();
+  await expect(search).toHaveValue("");
+  await expect(page.locator('[data-entry-row="m-hoc"]')).toBeVisible();
+  await expect(page.locator('[data-entry-row="m-goc"]')).toBeVisible();
+  await expect(page.locator('[data-entry-row="m-duong"]')).toHaveCount(0);
+  await search.fill("duong");
+  await search.press("Enter");
+  await expect(page.locator(".km-mapname")).toContainText("Đường lên đỉnh");
+  await expect(page.locator(".km-libdrawer")).toBeVisible();
+  await expect(search).toHaveValue("duong");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(page.locator(".km-libdrawer")).toBeVisible();
+  await expect(page.locator('[data-entry-row="m-hoc"]')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("kwanmind.libFolders"))).toBe(JSON.stringify(["f-hoc", "__root"]));
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-libdrawer")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mở Thư viện" })).toBeFocused();
+  await page.getByRole("button", { name: "Mở Thư viện" }).click();
+  await expect(page.getByPlaceholder("Tìm Bản đồ theo tên...")).toHaveValue("");
+});
+
+test("library search: IME composition updates the box but filters only after compositionend", async ({ page }) => {
+  await seedLibraryForSearch(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Mở Thư viện" }).click();
+  const search = page.getByPlaceholder("Tìm Bản đồ theo tên...");
+  await search.click();
+  await search.evaluate((el) => {
+    el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  });
+  await search.pressSequentially("duong");
+  await expect(search).toHaveValue("duong");
+  await expect(page.locator('[data-entry-row="m-hoc"]')).toBeVisible();
+  await expect(page.locator('[data-entry-row="m-duong"]')).toHaveCount(0);
+  await search.evaluate((el) => {
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true }));
+    el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "duong" }));
+  });
+  await expect(page.locator('[data-entry-row="m-duong"]')).toBeVisible();
+  await expect(page.locator('[data-entry-row="m-hoc"]')).toHaveCount(0);
+  await expect(page.locator(".km-mapname")).toContainText("Học tiếng Nhật");
+});
+
+test("library search: creating a map while filtering clears the query first", async ({ page }) => {
+  await seedLibraryForSearch(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Mở Thư viện" }).click();
+  const search = page.getByPlaceholder("Tìm Bản đồ theo tên...");
+  await search.fill("duong");
+  await expect(page.locator('[data-entry-row="m-duong"]')).toBeVisible();
+  await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
+  await expect(search).toHaveValue("");
+  await expect(page.locator(".km-libentry", { hasText: "Bản đồ mới" })).toBeVisible();
+});
+
+test("library search at 390px does not overflow", async ({ page }) => {
+  await seedLibraryForSearch(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Thư viện" }).click();
+  const search = page.getByPlaceholder("Tìm Bản đồ theo tên...");
+  await expect(search).toBeVisible();
+  await search.fill("duong");
+  await expect(page.locator('[data-entry-row="m-duong"]')).toBeVisible();
+  const overflow = await page.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+  }));
+  expect(overflow.scrollW).toBeLessThanOrEqual(overflow.innerW);
+});

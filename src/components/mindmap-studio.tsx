@@ -1304,7 +1304,8 @@ export function MindmapStudio() {
       const target = e.target as HTMLElement | null;
       if (
         editing !== null ||
-        target?.closest("textarea, input, select, [contenteditable='true']")
+        (target?.closest("textarea, input, select, [contenteditable='true']") &&
+          !(e.key === "Escape" && target?.closest(".km-libsearch")))
       ) {
         return;
       }
