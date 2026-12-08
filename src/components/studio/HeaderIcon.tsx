@@ -2,7 +2,7 @@
 
 import type { CloudStatus } from "@/lib/cloud-status";
 
-export type HeaderIconId = "library" | "rail" | "guide" | "focus" | "more" | "lock" | "unlock" | "cloud";
+export type HeaderIconId = "burger" | "rail" | "guide" | "focus" | "more" | "lock" | "unlock" | "cloud";
 
 export function HeaderIcon({ id, size = 20, cloudState = "unlinked" }: { id: HeaderIconId; size?: number; cloudState?: CloudStatus }) {
   return (
@@ -18,12 +18,11 @@ export function HeaderIcon({ id, size = 20, cloudState = "unlinked" }: { id: Hea
       aria-hidden="true"
       focusable={false}
     >
-      {id === "library" ? (
+      {id === "burger" ? (
         <>
-          <path d="M3 19 L21 19" />
-          <rect x={4} y={6} width={4} height={13} rx={1} />
-          <rect x={10} y={4} width={4} height={15} rx={1} />
-          <rect x={16} y={7} width={4} height={12} rx={1} />
+          <path d="M4 7h16" />
+          <path d="M4 12h16" />
+          <path d="M4 17h16" />
         </>
       ) : id === "rail" ? (
         <>
