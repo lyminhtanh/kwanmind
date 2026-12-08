@@ -471,6 +471,9 @@ test("clicking a search result expands ancestors, selects and centres it without
   await expect(page.locator('[data-node-id="7"]')).toHaveClass(/sel/);
   await expect(page.locator('[data-node-id="6"] .cb')).toHaveText("−");
   await expect(page.locator(".km-canvas")).toHaveCSS("width", canvasWidth);
+  // Centred as far as the scroll range allows: with the full-bleed stage
+  // (PO-CS) the fitted canvas is shorter than the stage, so a near-top
+  // topic cannot reach the exact centre (no scrollable space above it).
   await expect
     .poll(async () => {
       const stage = await page.locator(".km-stage").boundingBox();
@@ -478,7 +481,7 @@ test("clicking a search result expands ancestors, selects and centres it without
       if (!stage || !node) return 9999;
       return Math.abs(node.y + node.height / 2 - (stage.y + stage.height / 2));
     })
-    .toBeLessThan(80);
+    .toBeLessThan(140);
   await page.getByRole("button", { name: "Hoàn tác" }).click();
   await expect(page.locator('[data-node-id="7"]')).toBeVisible();
   await expect(page.locator('[data-node-id="6"] .cb')).toHaveText("−");
@@ -1642,6 +1645,138 @@ test("library folders: create inline, move by menu and drag, rename, delete retu
   await expect(page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
+});
+
+const stageGeometry = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => {
+    const stage = document.querySelector(".km-stage") as HTMLElement;
+    const sr = stage.getBoundingClientRect();
+    const nodes = [...document.querySelectorAll(".km-node")].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+    });
+    const root = document.querySelector('[data-node-id="1"]') as HTMLElement;
+    return {
+      stage: { x: sr.x, y: sr.y, width: sr.width, height: sr.height, radius: getComputedStyle(stage).borderRadius },
+      nodes,
+      rootScreenW: root.getBoundingClientRect().width,
+      rootOffsetW: root.offsetWidth,
+    };
+  });
+
+test("PO-CV/PO-CS desktop first load: whole tree inside the fit safe area, centred, stage full-bleed (1920x1080)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/");
+  await expect(page.locator('[data-node-id="1"]')).toBeVisible();
+  await page.waitForTimeout(400);
+  const g = await stageGeometry(page);
+  // Full-bleed: stage touches both side edges and the bottom; Header above it.
+  expect(Math.abs(g.stage.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.width - 1920)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.y + g.stage.height - 1080)).toBeLessThanOrEqual(1);
+  expect(g.stage.y).toBeGreaterThan(0);
+  expect(g.stage.radius).toBe("0px");
+  expect(g.nodes.length).toBeGreaterThan(10);
+  const minX = Math.min(...g.nodes.map((n) => n.x));
+  const maxX = Math.max(...g.nodes.map((n) => n.right));
+  const minY = Math.min(...g.nodes.map((n) => n.y));
+  const maxY = Math.max(...g.nodes.map((n) => n.bottom));
+  // Safe insets: 24 sides/top, 72 above the dock — nothing cut at the bottom.
+  expect(minX).toBeGreaterThanOrEqual(g.stage.x + 22);
+  expect(maxX).toBeLessThanOrEqual(g.stage.x + g.stage.width - 22);
+  expect(minY).toBeGreaterThanOrEqual(g.stage.y + 22);
+  expect(maxY).toBeLessThanOrEqual(g.stage.y + g.stage.height - 70);
+  // Tree centre on the visible-area centre (both axes).
+  const visibleCx = g.stage.x + g.stage.width / 2;
+  const visibleCy = g.stage.y + 24 + (g.stage.height - 24 - 72) / 2;
+  expect(Math.abs((minX + maxX) / 2 - visibleCx)).toBeLessThan(35);
+  expect(Math.abs((minY + maxY) / 2 - visibleCy)).toBeLessThan(35);
+  // The long leaf reads in full (wrapped in its widened node), not truncated.
+  const leaf = page.locator(".km-node", { hasText: "Often tens of thousands" });
+  await expect(leaf).toContainText("Often tens of thousands of entries");
+  const leafBox = await leaf.boundingBox();
+  if (!leafBox) throw new Error("leaf box missing");
+  expect(leafBox.width).toBeGreaterThan(220);
+  await page.screenshot({ path: "/tmp/km18-canvas-1920.png" });
+});
+
+test("PO-CS full-bleed also holds at 1440x900 with the tree fitted inside the safe area", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.locator('[data-node-id="1"]')).toBeVisible();
+  await page.waitForTimeout(400);
+  const g = await stageGeometry(page);
+  expect(Math.abs(g.stage.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.width - 1440)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.y + g.stage.height - 900)).toBeLessThanOrEqual(1);
+  const maxY = Math.max(...g.nodes.map((n) => n.bottom));
+  const maxX = Math.max(...g.nodes.map((n) => n.right));
+  expect(maxY).toBeLessThanOrEqual(g.stage.y + g.stage.height - 70);
+  expect(maxX).toBeLessThanOrEqual(g.stage.x + g.stage.width - 14);
+});
+
+test("PO-CV resize keeps the view centre in map coordinates (no re-fit)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/");
+  const training = page.locator(".km-node", { hasText: "Training" });
+  await expect(training).toBeVisible();
+  await page.waitForTimeout(400);
+  const offsetOf = async () => {
+    const box = await training.boundingBox();
+    const g = await stageGeometry(page);
+    if (!box) throw new Error("training box missing");
+    return {
+      dx: box.x + box.width / 2 - (g.stage.x + g.stage.width / 2),
+      dy: box.y + box.height / 2 - (g.stage.y + g.stage.height / 2),
+      zoom: g.rootScreenW / g.rootOffsetW,
+    };
+  };
+  const before = await offsetOf();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect
+    .poll(async () => {
+      const after = await offsetOf();
+      return Math.abs(after.dx - before.dx) + Math.abs(after.dy - before.dy);
+    })
+    .toBeLessThan(60);
+  const after = await offsetOf();
+  expect(Math.abs(after.zoom - before.zoom)).toBeLessThan(0.02);
+});
+
+test("PO-CV/PO-CS 390px: first load zoom 1.0 anchored on root; explicit Fit frames both axes; Focus full-bleed", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const root = page.locator('[data-node-id="1"]');
+  await expect(root).toBeVisible();
+  await page.waitForTimeout(400);
+  const g = await stageGeometry(page);
+  expect(Math.abs(g.stage.width - 390)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.y + g.stage.height - 844)).toBeLessThanOrEqual(1);
+  // PO-M5 first load: zoom 1.0 (screen width == layout width), root anchored near the left edge.
+  expect(Math.abs(g.rootScreenW - g.rootOffsetW)).toBeLessThanOrEqual(2);
+  const rootBox = await root.boundingBox();
+  if (!rootBox) throw new Error("root box missing");
+  expect(Math.abs(rootBox.x - g.stage.x - 20)).toBeLessThanOrEqual(8);
+  await page.screenshot({ path: "/tmp/km18-canvas-390.png" });
+  // Explicit Fit at ≤480px overrides the first-load rule and frames the tree.
+  await page.getByRole("button", { name: "Vừa khung" }).first().click();
+  await page.waitForTimeout(400);
+  const fitted = await stageGeometry(page);
+  expect(fitted.rootScreenW).toBeLessThan(fitted.rootOffsetW);
+  expect(Math.max(...fitted.nodes.map((n) => n.right))).toBeLessThanOrEqual(g.stage.x + g.stage.width - 20);
+});
+
+test("PO-CS Focus mode is full-bleed on all four edges at 1920x1080", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/");
+  await expect(page.locator('[data-node-id="1"]')).toBeVisible();
+  await page.getByRole("button", { name: "Chế độ tập trung" }).click();
+  await page.waitForTimeout(300);
+  const g = await stageGeometry(page);
+  expect(Math.abs(g.stage.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.width - 1920)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.height - 1080)).toBeLessThanOrEqual(1);
 });
 
 test("library drawer at 390px closes after picking a map", async ({ page }) => {

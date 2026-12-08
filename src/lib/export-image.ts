@@ -4,13 +4,14 @@
 // and unit-testable without a browser.
 
 import {
-  NODE_H,
-  NODE_W,
   childrenOf,
   getTopic,
   progressOf,
+  topicSize,
   visibleTopics,
+  wrapLines,
   type MapState,
+  type NodeSize,
   type Topic,
 } from "./mindmap.ts";
 import { TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
@@ -35,6 +36,32 @@ export interface ExportOptions {
   lang: string;
   maxLevel: number;
   palette: ExportPalette;
+  /** Arrangement being viewed (PO-CV3): node boxes use the same pure
+   *  sizing as the screen in that mode. Defaults to "free". */
+  layout?: "auto" | "free";
+  /** Whether the second-language line is shown; defaults to maxLevel > 1. */
+  showSecond?: boolean;
+}
+
+/** Pure per-node sizes for an export, identical to the on-screen sizes
+ *  for the arrangement in `opts.layout` (PO-CV6 parity). */
+export function exportNodeSizes(
+  state: MapState,
+  opts: ExportOptions | { lang: string; maxLevel: number; layout?: "auto" | "free"; showSecond?: boolean },
+): Map<number, NodeSize> {
+  const secondLang = state.langs.find((c) => c !== opts.lang) ?? null;
+  const sizes = new Map<number, NodeSize>();
+  for (const n of visibleTopics(state, opts.maxLevel)) {
+    sizes.set(
+      n.id,
+      topicSize(n, opts.layout ?? "free", {
+        primaryLang: opts.lang,
+        secondLang,
+        showSecond: opts.showSecond ?? opts.maxLevel > 1,
+      }),
+    );
+  }
+  return sizes;
 }
 
 const PAD = 24;
@@ -61,16 +88,20 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
   const { maxLevel, palette } = opts;
   const visible = visibleTopics(state, maxLevel);
   const visibleIds = new Set(visible.map((n) => n.id));
+  const sizes = exportNodeSizes(state, opts);
+  const sizeOf = (n: Topic): NodeSize =>
+    sizes.get(n.id) ?? { width: 200, height: 38, lines: 1, subLines: 0 };
 
   let minX = 0;
   let minY = 0;
-  let maxX = NODE_W;
-  let maxY = NODE_H;
+  let maxX = 0;
+  let maxY = 0;
   for (const n of visible) {
+    const s = sizeOf(n);
     minX = Math.min(minX, n.x);
     minY = Math.min(minY, n.y);
-    maxX = Math.max(maxX, n.x + NODE_W);
-    maxY = Math.max(maxY, n.y + NODE_H);
+    maxX = Math.max(maxX, n.x + s.width);
+    maxY = Math.max(maxY, n.y + s.height);
   }
   const W = Math.max(320, maxX - minX + PAD * 2);
   const H = Math.max(240, maxY - minY + PAD * 2);
@@ -85,10 +116,12 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
   for (const n of visible) {
     const parent = getTopic(state, n.parent);
     if (!parent || !visibleIds.has(parent.id)) continue;
-    const x1 = X(parent.x + NODE_W);
-    const y1 = Y(parent.y + NODE_H / 2);
+    const ps = sizeOf(parent);
+    const ns = sizeOf(n);
+    const x1 = X(parent.x + ps.width);
+    const y1 = Y(parent.y + ps.height / 2);
     const x2 = X(n.x);
-    const y2 = Y(n.y + NODE_H / 2);
+    const y2 = Y(n.y + ns.height / 2);
     const mx = (x1 + x2) / 2;
     parts.push(
       `<path d="M${fmt(x1)} ${fmt(y1)}C${fmt(mx)} ${fmt(y1)} ${fmt(mx)} ${fmt(y2)} ${fmt(x2)} ${fmt(y2)}" fill="none" stroke="${palette.line}" stroke-width="2" opacity="0.7"/>`,
@@ -99,18 +132,20 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
     const a = getTopic(state, link.from);
     const b = getTopic(state, link.to);
     if (!a || !b || !visibleIds.has(a.id) || !visibleIds.has(b.id)) continue;
-    const ax = X(a.x + NODE_W / 2);
-    const ay = Y(a.y + NODE_H);
-    const bx = X(b.x + NODE_W / 2);
-    const by = Y(b.y + NODE_H);
-    const qy = Y(Math.max(a.y, b.y) + NODE_H + 95);
+    const as = sizeOf(a);
+    const bs = sizeOf(b);
+    const ax = X(a.x + as.width / 2);
+    const ay = Y(a.y + as.height);
+    const bx = X(b.x + bs.width / 2);
+    const by = Y(b.y + bs.height);
+    const qy = Y(Math.max(a.y + as.height, b.y + bs.height) + 57);
     parts.push(
       `<path d="M${fmt(ax)} ${fmt(ay)}Q${fmt((ax + bx) / 2)} ${fmt(qy)} ${fmt(bx)} ${fmt(by)}" fill="none" stroke="${palette.root}" stroke-width="2" stroke-dasharray="5 4" opacity="1"/>`,
     );
   }
 
   for (const n of visible) {
-    parts.push(nodeSvg(state, n, opts, X, Y));
+    parts.push(nodeSvg(state, n, opts, X, Y, sizeOf(n)));
   }
 
   parts.push("</svg>");
@@ -123,6 +158,7 @@ function nodeSvg(
   opts: ExportOptions,
   X: (x: number) => number,
   Y: (y: number) => number,
+  size: NodeSize,
 ): string {
   const { lang, maxLevel, palette } = opts;
   const x = X(n.x);
@@ -130,13 +166,20 @@ function nodeSvg(
   const root = n.id === 1;
   const primary = n.text[lang] ?? Object.values(n.text)[0] ?? "";
   const otherLang = state.langs.find((c) => c !== lang && n.text[c]);
+  const showSub = !!otherLang && (opts.layout === "auto" ? size.subLines > 0 : true);
   const hasCheckbox = n.done !== null;
   const textX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0);
-  const primaryBaseline = y + (otherLang ? 19 : 23);
   const progress = progressOf(state, n.id, maxLevel);
   const hasKids = childrenOf(state, n.id).length > 0;
+  const availChars = Math.max(
+    8,
+    Math.floor((size.width - (textX - x) - 12 - (hasKids ? 18 : 0)) / 7),
+  );
+  const primaryLines = wrapLines(primary, availChars, opts.layout === "auto" ? 3 : 1);
+  const blockH = primaryLines.length * 18 + (showSub ? 14 : 0);
+  const blockTop = y + Math.max(4, (size.height - blockH) / 2);
 
-  let svg = `<rect x="${fmt(x)}" y="${fmt(y)}" width="${NODE_W}" height="${NODE_H}" rx="14" fill="${palette.nodeBg}" stroke="${root ? palette.root : palette.line}" stroke-width="${root ? 2.5 : 1.5}"/>`;
+  let svg = `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="14" fill="${palette.nodeBg}" stroke="${root ? palette.root : palette.line}" stroke-width="${root ? 2.5 : 1.5}"/>`;
 
   if (hasCheckbox) {
     svg += `<rect x="${fmt(x + 10)}" y="${fmt(y + 12)}" width="14" height="14" rx="3" fill="none" stroke="${palette.line}" stroke-width="1.5"/>`;
@@ -147,7 +190,7 @@ function nodeSvg(
 
   if (n.icon) {
     const iconX = x + 12 + (hasCheckbox ? 20 : 0);
-    const iconY = y + (NODE_H - 16) / 2;
+    const iconY = y + (size.height - 16) / 2;
     const segs = TOPIC_ICON_PATHS[n.icon]
       .map((seg) =>
         seg.filled
@@ -157,18 +200,20 @@ function nodeSvg(
       .join("");
     svg += `<g transform="translate(${fmt(iconX)} ${fmt(iconY)}) scale(0.6667)" fill="none" stroke="${palette.nodeText}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${segs}</g>`;
   }
-  svg += `<text x="${fmt(textX)}" y="${fmt(primaryBaseline)}" font-size="14" fill="${palette.nodeText}">${escXml(truncateLabel(primary, (hasCheckbox ? 20 : 22) - (n.icon ? 3 : 0)))}</text>`;
-  if (otherLang) {
-    svg += `<text x="${fmt(textX)}" y="${fmt(y + 34)}" font-size="11" fill="${palette.nodeText}" opacity="0.7">${escXml(truncateLabel(n.text[otherLang], 30 - (n.icon ? 3 : 0)))}</text>`;
+  primaryLines.forEach((line, i) => {
+    svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + 13 + i * 18)}" font-size="14" fill="${palette.nodeText}">${escXml(line)}</text>`;
+  });
+  if (showSub && otherLang) {
+    svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + primaryLines.length * 18 + 11)}" font-size="11" fill="${palette.nodeText}" opacity="0.7">${escXml(truncateLabel(n.text[otherLang], Math.max(8, availChars + 8)))}</text>`;
   }
 
   if (hasKids) {
-    svg += `<circle cx="${fmt(x + NODE_W - 11)}" cy="${fmt(y + NODE_H / 2)}" r="7" fill="none" stroke="${palette.nodeText}" stroke-width="1" opacity="0.7"/>`;
-    svg += `<text x="${fmt(x + NODE_W - 11)}" y="${fmt(y + NODE_H / 2 + 3.5)}" font-size="10" fill="${palette.nodeText}" text-anchor="middle">${n.collapsed ? "+" : "−"}</text>`;
+    svg += `<circle cx="${fmt(x + size.width - 11)}" cy="${fmt(y + size.height / 2)}" r="7" fill="none" stroke="${palette.nodeText}" stroke-width="1" opacity="0.7"/>`;
+    svg += `<text x="${fmt(x + size.width - 11)}" y="${fmt(y + size.height / 2 + 3.5)}" font-size="10" fill="${palette.nodeText}" text-anchor="middle">${n.collapsed ? "+" : "−"}</text>`;
   }
 
   if (progress !== null) {
-    svg += `<rect x="${fmt(x + 12)}" y="${fmt(y + NODE_H - 6)}" width="${fmt(progress * (NODE_W - 24))}" height="3.5" rx="2" fill="${palette.progress}"/>`;
+    svg += `<rect x="${fmt(x + 12)}" y="${fmt(y + size.height - 6)}" width="${fmt(progress * (size.width - 24))}" height="3.5" rx="2" fill="${palette.progress}"/>`;
   }
 
   return svg;

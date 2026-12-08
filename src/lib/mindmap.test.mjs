@@ -7,13 +7,16 @@ import {
   addTopic,
   autoLayout,
   blankState,
+  boundsOfSized,
   childrenOf,
+  fitView,
   flattenOutline,
   foldForSearch,
   highlightIntervals,
   getTopic,
   libraryFromMap,
   moveTopic,
+  nodeSizeFor,
   parseMindmap,
   parseMindmapDetailed,
   progressOf,
@@ -28,7 +31,10 @@ import {
   setCollapsed,
   setDone,
   setLevel,
+  setPosition,
   setTopicIcon,
+  topicSize,
+  wrapLines,
   createLibraryFolder,
   moveLibraryEntry,
   removeLibraryFolder,
@@ -389,6 +395,145 @@ test("library folders: create/rename/move/delete keep maps, cap at 50, names tri
   }
   assert.equal(capped.folders.length, MAX_LIBRARY_FOLDERS);
   assert.equal(createLibraryFolder(capped, "over", "Over"), capped);
+});
+
+test("nodeSizeFor clamps width [200,320] from the longest primary line and caps height at 3 lines", () => {
+  const topic = (en, vi) => ({ text: vi ? { en, vi } : { en } });
+  assert.deepEqual(nodeSizeFor(topic("Hi"), {}), { width: 200, height: 38, lines: 1, subLines: 0 });
+  // 30-char longest line: 48 + 30*7 = 258.
+  assert.equal(nodeSizeFor(topic("x".repeat(30)), {}).width, 258);
+  // A newline breaks lines: the longer segment is what counts.
+  assert.equal(nodeSizeFor(topic(`ab\n${"y".repeat(30)}`), {}).width, 258);
+  // Very long text hits the 320 ceiling and wraps within the inner width.
+  const long = nodeSizeFor(topic("word ".repeat(40).trim()), {});
+  assert.equal(long.width, 320);
+  assert.equal(long.lines, 3);
+  assert.equal(long.height, 15 + 3 * 18);
+  // Second-language line adds one sub line only while shown.
+  const two = topic("Hello", "Xin chào");
+  assert.equal(nodeSizeFor(two, { secondLang: "vi", showSecond: true }).height, 15 + 18 + 14);
+  assert.equal(nodeSizeFor(two, { secondLang: "vi", showSecond: true }).subLines, 1);
+  assert.equal(nodeSizeFor(two, { secondLang: "vi", showSecond: false }).height, 38);
+  // Free mode stays the fixed 200x38 whatever the text.
+  assert.deepEqual(topicSize(topic("word ".repeat(40).trim()), "free", {}), {
+    width: 200,
+    height: 38,
+    lines: 1,
+    subLines: 0,
+  });
+});
+
+test("wrapLines hard-splits long words and ellipsises past the cap", () => {
+  assert.deepEqual(wrapLines("aa bb cc", 3, 3), ["aa", "bb", "cc"]);
+  assert.deepEqual(wrapLines("abcdefghij", 4, 3), ["abcd", "efgh", "ij"]);
+  const capped = wrapLines("one two three four five", 7, 2);
+  assert.equal(capped.length, 2);
+  assert.ok(capped[1].endsWith("…"));
+  assert.ok(capped.every((l) => l.length <= 7));
+});
+
+test("fitView frames both axes inside the insets, centred, clamped [0.3,1.5]", () => {
+  const bounds = { x: 24, y: 24, width: 1000, height: 500 };
+  const fit = fitView(bounds, { width: 1920, height: 1080 });
+  // avail 1872x984 (24/24/72 insets): min(1.872, 1.968) = 1.872 -> capped 1.5.
+  assert.equal(fit.zoom, 1.5);
+  assert.equal(fit.centerX, 960);
+  assert.equal(fit.centerY, 516);
+  assert.equal(fit.scrollLeft, (24 + 500) * 1.5 - 960);
+  assert.equal(fit.scrollTop, (24 + 250) * 1.5 - 516);
+  // Height is the limiting axis here.
+  const tall = fitView(bounds, { width: 4000, height: 600 });
+  assert.equal(tall.zoom, (600 - 24 - 72) / 500);
+  // Width is the limiting axis here.
+  const wide = fitView(bounds, { width: 800, height: 4000 });
+  assert.equal(wide.zoom, (800 - 48) / 1000);
+  // Floor 0.3 for an enormous tree; insets are honoured before the clamp.
+  assert.equal(fitView({ x: 0, y: 0, width: 100000, height: 100000 }, { width: 1920, height: 1080 }).zoom, 0.3);
+  const noInsets = fitView(bounds, { width: 2000, height: 1000 }, { left: 0, top: 0, right: 0, bottom: 0 });
+  assert.equal(noInsets.zoom, 1.5);
+  assert.equal(noInsets.centerX, 1000);
+  assert.equal(noInsets.centerY, 500);
+  // Bounds from sized nodes.
+  assert.deepEqual(
+    boundsOfSized([
+      { x: 24, y: 24, width: 200, height: 38 },
+      { x: 300, y: 100, width: 320, height: 69 },
+    ]),
+    { x: 24, y: 24, width: 596, height: 145 },
+  );
+  assert.equal(boundsOfSized([]), null);
+});
+
+test("autoLayout: next column starts after the widest node of the previous column", () => {
+  const long = "word ".repeat(20).trim();
+  const state = parseMindmap({
+    langs: ["en"],
+    root: {
+      t: { en: "R" },
+      d: { en: "r" },
+      l: 1,
+      c: [
+        { t: { en: long }, d: { en: "a" }, l: 1 },
+        {
+          t: { en: "B" },
+          d: { en: "b" },
+          l: 1,
+          c: [{ t: { en: "B1" }, d: { en: "b1" }, l: 2 }],
+        },
+      ],
+    },
+  });
+  const laid = autoLayout(state, 2);
+  const a = laid.nodes.find((n) => n.text.en === long);
+  const b1 = laid.nodes.find((n) => n.text.en === "B1");
+  const root = getTopic(laid, 1);
+  assert.equal(root.x, 24);
+  assert.equal(a.x, 24 + nodeSizeFor(root, {}).width + 48);
+  // Column 1 is as wide as its widest node (the long A at 320), so B1
+  // starts after A, not after a fixed 200px step.
+  assert.equal(b1.x, a.x + 320 + 48);
+});
+
+test("autoLayout: parent centre sits between first/last child centres at variable heights", () => {
+  const state = parseMindmap({
+    langs: ["en"],
+    root: {
+      t: { en: "Root" },
+      d: { en: "r" },
+      l: 1,
+      c: [
+        { t: { en: "word ".repeat(30).trim() }, d: { en: "a" }, l: 1 },
+        { t: { en: "Bee" }, d: { en: "b" }, l: 1 },
+      ],
+    },
+  });
+  const laid = autoLayout(state, 1);
+  const [a, b] = childrenOf(laid, 1);
+  const root = getTopic(laid, 1);
+  const sizeA = nodeSizeFor(a, {});
+  const sizeB = nodeSizeFor(b, {});
+  const sizeRoot = nodeSizeFor(root, {});
+  assert.ok(sizeA.height > sizeB.height);
+  const expectedCenter = (a.y + sizeA.height / 2 + (b.y + sizeB.height / 2)) / 2;
+  assert.equal(root.y + sizeRoot.height / 2, expectedCenter);
+  // Siblings stack by measured subtree height + gap, never overlapping.
+  assert.equal(b.y, a.y + sizeA.height + 18);
+});
+
+test("autoLayout leaves hidden topics at their stored positions (free-form fixture intact)", () => {
+  let state = parseMindmap(smallFile);
+  const a1 = state.nodes.find((n) => n.text.en === "A1");
+  state = setPosition(state, a1.id, 1234, 5678);
+  state = setCollapsed(state, state.nodes.find((n) => n.text.en === "A").id, true);
+  const laid = autoLayout(state, 3);
+  const kept = laid.nodes.find((n) => n.text.en === "A1");
+  assert.equal(kept.x, 1234);
+  assert.equal(kept.y, 5678);
+  // The file format carries no positions at all, so free-form coordinates
+  // can never leak into a Bản đồ file.
+  const { file } = serializeMindmap(state, "en");
+  assert.ok(!("x" in file.root));
+  assert.ok(!JSON.stringify(file).includes('"x"'));
 });
 
 test("serializeMindmap never writes folder metadata", () => {

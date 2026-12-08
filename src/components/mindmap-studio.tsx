@@ -3,15 +3,15 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import {
-  NODE_H,
-  NODE_W,
   activeEntry,
   addTopic,
   addCrossLink,
   addLibraryEntry,
   autoLayout,
   blankState,
+  boundsOfSized,
   childrenOf,
+  fitView,
   flattenOutline,
   foldForSearch,
   getTopic,
@@ -30,6 +30,7 @@ import {
   setLevel,
   setText,
   setTopicIcon,
+  topicSize,
   MAX_LIBRARY_FOLDERS,
   createLibraryFolder,
   moveLibraryEntry,
@@ -542,6 +543,9 @@ export function MindmapStudio() {
   const dragAbortRef = useRef<(() => void) | null>(null);
   const zoomRef = useRef(1);
   const pendingScrollRef = useRef<{ wx: number; wy: number; anchorX: number; anchorY: number } | null>(null);
+  const stageSizeRef = useRef<{ w: number; h: number } | null>(null);
+  const preserveCenterRef = useRef(false);
+  const prevFocusRef = useRef(false);
   const stagePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pinchRef = useRef<{
     ids: [number, number];
@@ -560,16 +564,66 @@ export function MindmapStudio() {
   } | null>(null);
   const suppressUntilRef = useRef(0);
   const [dockZoomOpen, setDockZoomOpen] = useState(false);
+  // The flex-centred canvas (.km-center) sits behind an auto margin when
+  // the scaled canvas is smaller than the stage; every world<->screen
+  // scroll conversion must include that margin.
+  const marginFor = (stageW: number, stageH: number) => {
+    const c = canvasRef.current;
+    if (!c) return { x: 0, y: 0 };
+    return {
+      x: Math.max(0, (stageW - c.offsetWidth) / 2),
+      y: Math.max(0, (stageH - c.offsetHeight) / 2),
+    };
+  };
   useEffect(() => {
     zoomRef.current = zoomLevel;
     const stage = stageRef.current;
     const pend = pendingScrollRef.current;
     if (stage && pend) {
-      stage.scrollLeft = pend.wx * zoomLevel - pend.anchorX;
-      stage.scrollTop = pend.wy * zoomLevel - pend.anchorY;
+      const m = marginFor(stage.clientWidth, stage.clientHeight);
+      stage.scrollLeft = Math.max(0, m.x + pend.wx * zoomLevel - pend.anchorX);
+      stage.scrollTop = Math.max(0, m.y + pend.wy * zoomLevel - pend.anchorY);
       pendingScrollRef.current = null;
     }
   }, [zoomLevel]);
+  // PO-CV4/PO-CS5: resizes never re-fit; they keep the view centre in map
+  // coordinates. A height-only wobble under 80px (mobile URL bar) is
+  // ignored entirely; entering/leaving Focus always re-anchors.
+  useEffect(() => {
+    if (prevFocusRef.current !== focusMode) {
+      preserveCenterRef.current = true;
+      prevFocusRef.current = focusMode;
+    }
+  }, [focusMode]);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const ro = new ResizeObserver(() => {
+      const w = stage.clientWidth;
+      const h = stage.clientHeight;
+      const prev = stageSizeRef.current;
+      if (!prev) {
+        stageSizeRef.current = { w, h };
+        return;
+      }
+      const dw = w - prev.w;
+      const dh = h - prev.h;
+      stageSizeRef.current = { w, h };
+      if (dw === 0 && dh === 0) return;
+      const force = preserveCenterRef.current;
+      preserveCenterRef.current = false;
+      if (dw === 0 && Math.abs(dh) < 80 && !force) return;
+      const zoom = zoomRef.current;
+      const mOld = marginFor(prev.w, prev.h);
+      const mNew = marginFor(w, h);
+      const wx = (stage.scrollLeft - mOld.x + prev.w / 2) / zoom;
+      const wy = (stage.scrollTop - mOld.y + prev.h / 2) / zoom;
+      stage.scrollLeft = Math.max(0, mNew.x + wx * zoom - w / 2);
+      stage.scrollTop = Math.max(0, mNew.y + wy * zoom - h / 2);
+    });
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, [view]);
   const finishingRef = useRef(false);
 
   const t = STR[ui];
@@ -659,7 +713,26 @@ export function MindmapStudio() {
     if (view === "outline" && prevViewRef.current !== "outline") setOutlineSeq((n) => n + 1);
     prevViewRef.current = view;
   }, [view]);
-  const displayMap = mode === "auto" ? autoLayout(map, maxLevel) : map;
+  const secondLangCode = map.langs.find((c) => c !== curLang) ?? null;
+  const showSecondLine = (n: Topic): boolean =>
+    !!secondLangCode &&
+    !!n.text[secondLangCode] &&
+    !easyRead &&
+    (maxLevel > 1 || n.id === sel);
+  const displayMap =
+    mode === "auto"
+      ? autoLayout(map, maxLevel, {
+          primaryLang: curLang,
+          secondLang: secondLangCode,
+          showSecondFor: showSecondLine,
+        })
+      : map;
+  const sizeOf = (n: Topic) =>
+    topicSize(getTopic(displayMap, n.id) ?? n, mode, {
+      primaryLang: curLang,
+      secondLang: secondLangCode,
+      showSecond: showSecondLine(n),
+    });
   const visible = visibleTopics(displayMap, maxLevel);
   const visibleIds = new Set(visible.map((n) => n.id));
 
@@ -988,10 +1061,43 @@ export function MindmapStudio() {
     return { x: shown.x, y: shown.y };
   };
 
-  const canvasW = Math.max(320, ...visible.map((n) => posOf(n).x + NODE_W + 40));
-  const canvasH = Math.max(320, ...visible.map((n) => posOf(n).y + 80));
+  const sizedVisible = visible.map((n) => {
+    const p = posOf(n);
+    const s = sizeOf(n);
+    return { x: p.x, y: p.y, width: s.width, height: s.height };
+  });
+  const treeBounds = boundsOfSized(sizedVisible);
+  const canvasW = Math.max(320, ...sizedVisible.map((n) => n.x + n.width + 40));
+  const canvasH = Math.max(320, ...sizedVisible.map((n) => n.y + n.height + 80));
 
-  // Fit the whole map into the stage on first mount, when it is wider.
+  // PO-CV1: fit frames the whole visible tree on both axes inside the
+  // safe insets (pure fitView in lib; the browser only measures/applies).
+  // Applied on first load above 480px and by the Fit command at every
+  // width; ≤480px first load keeps PO-M5 (zoom 1.0 anchored on the root).
+  const applyFitToStage = (stage: HTMLDivElement) => {
+    if (!treeBounds) return;
+    const fit = fitView(treeBounds, { width: stage.clientWidth, height: stage.clientHeight });
+    zoomRef.current = fit.zoom;
+    pendingScrollRef.current = {
+      wx: treeBounds.x + treeBounds.width / 2,
+      wy: treeBounds.y + treeBounds.height / 2,
+      anchorX: fit.centerX,
+      anchorY: fit.centerY,
+    };
+    setZoomLevel(fit.zoom);
+    // When the zoom value is unchanged the zoom effect never runs; apply
+    // the pending scroll on the next frame if it is still waiting.
+    window.requestAnimationFrame(() => {
+      const pend = pendingScrollRef.current;
+      if (pend && stageRef.current === stage) {
+        const m = marginFor(stage.clientWidth, stage.clientHeight);
+        stage.scrollLeft = Math.max(0, m.x + pend.wx * fit.zoom - pend.anchorX);
+        stage.scrollTop = Math.max(0, m.y + pend.wy * fit.zoom - pend.anchorY);
+        pendingScrollRef.current = null;
+      }
+    });
+  };
+
   const fitDoneRef = useRef(false);
   const stageCallbackRef = (el: HTMLDivElement | null) => {
     stageRef.current = el;
@@ -1001,29 +1107,30 @@ export function MindmapStudio() {
         const root = getTopic(displayMap, 1);
         if (root) {
           el.scrollLeft = Math.max(0, root.x - 20);
-          el.scrollTop = Math.max(0, root.y + NODE_H / 2 - el.clientHeight / 2);
+          el.scrollTop = Math.max(0, root.y + sizeOf(root).height / 2 - el.clientHeight / 2);
         }
         return;
       }
-      const fit = el.clientWidth / canvasW;
-      if (fit < 1) setZoomLevel(Math.max(0.3, Math.min(1.5, fit)));
+      applyFitToStage(el);
     }
   };
 
   const fitZoom = () => {
     const stage = stageRef.current;
-    if (stage) {
-      setZoomLevel(Math.max(0.3, Math.min(1.5, stage.clientWidth / canvasW)));
-    }
+    if (stage) applyFitToStage(stage);
   };
 
   const centreRoot = () => {
     const stage = stageRef.current;
     const root = getTopic(displayMap, 1);
     if (stage && root) {
+      const m = marginFor(stage.clientWidth, stage.clientHeight);
       stage.scrollTo({
-        left: Math.max(0, root.x * zoomLevel - 20),
-        top: Math.max(0, (root.y + NODE_H / 2) * zoomLevel - stage.clientHeight / 2),
+        left: Math.max(0, m.x + root.x * zoomLevel - 20),
+        top: Math.max(
+          0,
+          m.y + (root.y + sizeOf(root).height / 2) * zoomLevel - stage.clientHeight / 2,
+        ),
         behavior: "smooth",
       });
     }
@@ -1151,9 +1258,10 @@ export function MindmapStudio() {
       if (z1 === z0) return;
       const anchorX = e.clientX - rect.left;
       const anchorY = e.clientY - rect.top;
+      const mOld = marginFor(stage.clientWidth, stage.clientHeight);
       pendingScrollRef.current = {
-        wx: (stage.scrollLeft + anchorX) / z0,
-        wy: (stage.scrollTop + anchorY) / z0,
+        wx: (stage.scrollLeft - mOld.x + anchorX) / z0,
+        wy: (stage.scrollTop - mOld.y + anchorY) / z0,
         anchorX,
         anchorY,
       };
@@ -1184,12 +1292,13 @@ export function MindmapStudio() {
           const rect = stage.getBoundingClientRect();
           const anchorX = center.x - rect.left;
           const anchorY = center.y - rect.top;
+          const mOld = marginFor(stage.clientWidth, stage.clientHeight);
           pinchRef.current = {
             ids: [a[0], b[0]],
             startDist: Math.hypot(a[1].x - b[1].x, a[1].y - b[1].y) || 1,
             startZoom: zoomRef.current,
-            wx: (stage.scrollLeft + anchorX) / zoomRef.current,
-            wy: (stage.scrollTop + anchorY) / zoomRef.current,
+            wx: (stage.scrollLeft - mOld.x + anchorX) / zoomRef.current,
+            wy: (stage.scrollTop - mOld.y + anchorY) / zoomRef.current,
           };
         }
       }
@@ -1355,6 +1464,8 @@ export function MindmapStudio() {
         maxLevel,
         palette: getExportPalette(),
         title: base,
+        layout: mode,
+        showSecond: !easyRead && maxLevel > 1,
       });
       const url = URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" }));
       const a = document.createElement("a");
@@ -1533,7 +1644,13 @@ export function MindmapStudio() {
 
   const exportPng = async () => {
     const palette = getExportPalette();
-    const svg = buildMapSvg(displayMap, { lang: curLang, maxLevel, palette });
+    const svg = buildMapSvg(displayMap, {
+      lang: curLang,
+      maxLevel,
+      palette,
+      layout: mode,
+      showSecond: !easyRead && maxLevel > 1,
+    });
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
     try {
       const img = new Image();
@@ -1665,11 +1782,13 @@ export function MindmapStudio() {
     if (!parent || !visibleIds.has(parent.id)) continue;
     const p = posOf(parent);
     const c = posOf(n);
-    const x1 = p.x + NODE_W;
-    const y1 = p.y + NODE_H / 2;
+    const pSize = sizeOf(parent);
+    const cSize = sizeOf(n);
+    const x1 = p.x + pSize.width;
+    const y1 = p.y + pSize.height / 2;
     const mx = (x1 + c.x) / 2;
     lines.push(
-      `M${x1} ${y1}C${mx} ${y1} ${mx} ${c.y + NODE_H / 2} ${c.x} ${c.y + NODE_H / 2}`,
+      `M${x1} ${y1}C${mx} ${y1} ${mx} ${c.y + cSize.height / 2} ${c.x} ${c.y + cSize.height / 2}`,
     );
   }
   const crossPaths: string[] = [];
@@ -1679,8 +1798,10 @@ export function MindmapStudio() {
     if (!a || !b || !visibleIds.has(a.id) || !visibleIds.has(b.id)) continue;
     const pa = posOf(a);
     const pb = posOf(b);
+    const paSize = sizeOf(a);
+    const pbSize = sizeOf(b);
     crossPaths.push(
-      `M${pa.x + NODE_W / 2} ${pa.y + NODE_H}Q${(pa.x + pb.x) / 2 + NODE_W / 2} ${Math.max(pa.y, pb.y) + 95} ${pb.x + NODE_W / 2} ${pb.y + NODE_H}`,
+      `M${pa.x + paSize.width / 2} ${pa.y + paSize.height}Q${(pa.x + pb.x) / 2 + paSize.width / 2} ${Math.max(pa.y + paSize.height, pb.y + pbSize.height) + 57} ${pb.x + pbSize.width / 2} ${pb.y + pbSize.height}`,
     );
   }
 
@@ -1742,13 +1863,14 @@ export function MindmapStudio() {
   const selPos = selTopic ? posOf(selTopic) : null;
   let fbLeft = 0;
   let fbTop = 0;
-  if (selPos) {
-    const rightX = (selPos.x + NODE_W) * zoomLevel + 8;
+  if (selPos && selTopic) {
+    const selSize = sizeOf(selTopic);
+    const rightX = (selPos.x + selSize.width) * zoomLevel + 8;
     fbLeft =
       canvasW * zoomLevel - rightX >= fbEstW + 8
         ? rightX
         : Math.max(0, selPos.x * zoomLevel - fbEstW - 8);
-    fbTop = Math.max(0, selPos.y * zoomLevel + (NODE_H * zoomLevel - 40) / 2);
+    fbTop = Math.max(0, selPos.y * zoomLevel + (selSize.height * zoomLevel - 40) / 2);
   }
   const cloudStatus: Record<string, { fileName: string; dirty: boolean }> = {};
   if (libOpen || ioOpen) {
@@ -1984,7 +2106,13 @@ export function MindmapStudio() {
 
 
   return (
-    <main className={`km-main${focusMode ? " focus-mode" : ""}`}>
+    <main
+      className={`km-main${focusMode ? " focus-mode" : ""}`}
+      style={{
+        background:
+          stageStyle === "mono" ? "var(--surface)" : STAGE_EXPORT_PALETTES[stageStyle].bg,
+      }}
+    >
       {focusMode ? null : (
       <header className="km-top">
         <div className="km-brand" role="img" aria-label="Kwanmind">
@@ -2244,7 +2372,7 @@ export function MindmapStudio() {
       </header>
       )}
 
-      <section aria-label="Kwanmind studio">
+      <section className="km-section" aria-label="Kwanmind studio">
         {focusMode ? null : (<>
         {view === "outline" ? (
           <div className="km-bar km-actions">
@@ -2324,7 +2452,7 @@ export function MindmapStudio() {
           className={`km-wrap${railOpen ? " rail-open" : ""}`}
           style={{ ["--rail-w" as string]: `${effRailWidth}px` } as React.CSSProperties}
         >
-          <div style={{ minWidth: 0 }}>
+          <div style={{ minWidth: 0, minHeight: 0, height: "100%" }}>
             {view === "map" ? (
               <div
                 ref={stageCallbackRef}
@@ -2343,6 +2471,7 @@ export function MindmapStudio() {
                   }
                 }}
               >
+                <div className="km-center">
                 <div
                   ref={canvasRef}
                   className="km-canvas"
@@ -2372,6 +2501,7 @@ export function MindmapStudio() {
                     </svg>
                     {visible.map((n) => {
                       const p = posOf(n);
+                      const sz = sizeOf(n);
                       const progress = progressOf(displayMap, n.id, maxLevel);
                       const otherLang = map.langs.find((c) => c !== curLang);
                       return (
@@ -2384,13 +2514,14 @@ export function MindmapStudio() {
                           aria-label={textOf(n)}
                           className={[
                             "km-node",
+                            mode === "auto" ? "auto" : "",
                             n.id === 1 ? "root" : "",
                             multi.includes(n.id) ? "sel" : "",
                             linkFrom !== null && n.id !== linkFrom ? "tg" : "",
                           ]
                             .filter(Boolean)
                             .join(" ")}
-                          style={{ left: p.x, top: p.y }}
+                          style={{ left: p.x, top: p.y, width: sz.width, minHeight: sz.height }}
                           onPointerDown={(e) => onNodePointerDown(e, n)}
                           onDoubleClick={(e) => {
                             if ((e.target as HTMLElement).closest("input, textarea, button")) return;
@@ -2487,7 +2618,7 @@ export function MindmapStudio() {
                                 <span
                                   title={textOf(n)}
                                   style={
-                                    n.id === 1
+                                    mode === "free" && n.id === 1
                                       ? { whiteSpace: "normal", overflow: "visible", textOverflow: "clip" }
                                       : undefined
                                   }
@@ -2498,7 +2629,7 @@ export function MindmapStudio() {
                                   <small
                                     title={n.text[otherLang]}
                                     style={
-                                      n.id === 1
+                                      mode === "free" && n.id === 1
                                         ? { whiteSpace: "normal", overflow: "visible", textOverflow: "clip" }
                                         : undefined
                                     }
@@ -2715,6 +2846,7 @@ export function MindmapStudio() {
                       ) : null}
                     </div>
                   ) : null}
+                </div>
                 </div>
               </div>
             ) : (
