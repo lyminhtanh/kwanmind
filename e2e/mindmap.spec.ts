@@ -85,7 +85,6 @@ test("library: create a map, then switch back to the sample", async ({ page }) =
   await page
     .locator(".km-outline-item")
     .filter({ hasText: "Next Token Prediction" })
-    .getByRole("button", { name: "Mở" })
     .click();
   await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
 });
@@ -145,6 +144,7 @@ test("smart hint shows at most one and is remembered after dismiss", async ({ pa
   await page.goto("/");
   await page.getByRole("button", { name: "Thư viện" }).click();
   await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
+  await page.keyboard.press("Escape");
   const chip = page.locator(".km-smartchip");
   await expect(chip).toHaveCount(1);
   await expect(chip).toContainText("Nhấp đúp vùng trống để thêm Chủ đề con.");
@@ -742,7 +742,7 @@ test("cloud link: open creates a linked clean map, edits stay local until save, 
   const cloudAfterEdit = await ev(() => (window as unknown as { __cloudContent: string }).__cloudContent);
   expect(cloudAfterEdit).not.toContain("Con đã sửa");
   await page.getByRole("button", { name: "Thư viện" }).click();
-  await expect(page.locator(".km-pop")).toContainText("Chưa lưu lên mây");
+  await expect(page.locator(".km-libdrawer")).toContainText("Chưa lưu lên mây");
   await page.keyboard.press("Escape");
   const openFilePanel = async () => {
     await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
@@ -815,7 +815,9 @@ test("deleting a linked map only unlinks; the cloud file can be opened again as 
   await page.getByRole("button", { name: "Mở từ mây" }).click();
   await expect(page.locator(".km-mapname")).toContainText("cloud-map");
   await page.getByRole("button", { name: "Thư viện" }).click();
-  await page.locator(".km-outline-item", { hasText: "cloud-map" }).getByRole("button", { name: "Xóa" }).click();
+  const cloudRow = page.locator(".km-outline-item", { hasText: "cloud-map" });
+  await cloudRow.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Xóa" }).click();
   await expect(page.locator(".km-mapname")).not.toContainText("cloud-map");
   await page.getByRole("button", { name: "Mở từ mây" }).click();
   await expect(page.locator(".km-mapname")).toContainText("cloud-map");
@@ -1113,7 +1115,9 @@ test("pinch is ignored while editing, keeps cross-link arming without linking, a
   await firePointer(page, "pointerup", 42, cx + 110, cy);
   await page.locator('[data-node-id="3"]').click();
   await expect(page.locator("path.x")).toHaveCount(1);
-  await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await expect(page.locator(".km-pop")).toBeVisible();
   const wPop = await canvasWidth(page);
   await page.evaluate((a) => {
     document.querySelector(".km-stage")?.dispatchEvent(
@@ -1285,8 +1289,9 @@ test("a long map name ellipsises on one line with title at 390px without horizon
   await page.goto("/");
   const longName = "Bản đồ học tập rất dài để kiểm tra cắt chữ";
   await page.getByRole("button", { name: "Thư viện" }).click();
-  const row = page.locator(".km-outline-item", { hasText: "Next Token Prediction" });
-  await row.getByRole("button", { name: "Đổi tên" }).click();
+  const row = page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" });
+  await row.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Đổi tên" }).click();
   await page.getByRole("textbox", { name: "Đổi tên" }).fill(longName);
   await page.getByRole("button", { name: "Lưu" }).click();
   await page.keyboard.press("Escape");
@@ -1391,4 +1396,57 @@ test("sprout mark shows in header, root topic, FAB and panel; app icon PNGs serv
     expect(body.readUInt32BE(16)).toBe(size);
     expect(body.readUInt32BE(20)).toBe(size);
   }
+});
+
+test("library folders: create inline, move by menu and drag, rename, delete returns maps to root", async ({ page }) => {
+  page.on("dialog", (d) => void d.accept());
+  await page.goto("/");
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  const drawer = page.locator(".km-libdrawer");
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toContainText("Chưa vào thư mục");
+  await expect(page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" })).toHaveAttribute("aria-current", "true");
+  await drawer.getByRole("button", { name: "＋ Thư mục" }).click();
+  const folderInput = drawer.getByRole("textbox", { name: "Đổi tên" });
+  await expect(folderInput).toBeVisible();
+  await folderInput.fill("Học tập");
+  await folderInput.press("Enter");
+  const folderRow = page.locator(".km-libfolder", { hasText: "Học tập" });
+  await expect(folderRow).toBeVisible();
+  const entryRow = page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" });
+  await entryRow.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Chuyển vào thư mục" }).click();
+  await page.getByRole("menuitem", { name: "Học tập", exact: true }).click();
+  await expect(folderRow).toContainText("1");
+  await expect(page.locator(".km-libtree")).toContainText("Next Token Prediction");
+  // Create a second map at the root so the root group row exists, then drag back.
+  await drawer.getByRole("button", { name: "＋ Bản đồ mới" }).click();
+  // Create a second map at the root so the root group row exists, then drag back.
+  await drawer.getByRole("button", { name: "＋ Bản đồ mới" }).click();
+  await page.dragAndDrop('.km-libdrawer .km-outline-item:has-text("Next Token Prediction")', '.km-libfolder:has-text("Chưa vào thư mục")');
+  await expect(page.locator(".km-libtree")).toContainText("Chưa vào thư mục");
+  // Rename the folder via its menu, then delete it (maps return to root, none lost).
+  await folderRow.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Đổi tên" }).click();
+  const renameInput = drawer.getByRole("textbox", { name: "Đổi tên" });
+  await renameInput.fill("Trường học");
+  await renameInput.press("Enter");
+  await expect(page.locator(".km-libfolder", { hasText: "Trường học" })).toBeVisible();
+  await page.locator(".km-libfolder", { hasText: "Trường học" }).getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Xoá thư mục" }).click();
+  await expect(page.locator(".km-libfolder", { hasText: "Trường học" })).toHaveCount(0);
+  await expect(page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+});
+
+test("library drawer at 390px closes after picking a map", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Thư viện" }).click();
+  await expect(page.locator(".km-libdrawer")).toBeVisible();
+  await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
+  await expect(page.locator(".km-libdrawer")).toHaveCount(0);
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Ý mới");
 });

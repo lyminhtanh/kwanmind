@@ -505,16 +505,27 @@ export function cloneState(state: MapState): MapState {
 
 // --- Library: many maps in one place (Thư viện) ---
 
+export interface LibraryFolder {
+  id: string;
+  name: string;
+  seq: number;
+}
+
+export const MAX_LIBRARY_FOLDERS = 50;
+
 export interface LibraryEntry {
   id: string;
   name: string;
   updatedAt: number;
   state: MapState;
+  /** Folder id, or null for the root group ("Chưa vào thư mục"). */
+  folderId: string | null;
 }
 
 export interface LibraryState {
   entries: LibraryEntry[];
   activeId: string;
+  folders: LibraryFolder[];
 }
 
 /** A blank map: one root topic, ready to grow. */
@@ -553,7 +564,11 @@ export function mapTitle(state: MapState, fallback = "Chưa đặt tên"): strin
 }
 
 export function libraryFromMap(id: string, updatedAt: number, state: MapState): LibraryState {
-  return { entries: [{ id, name: mapTitle(state), updatedAt, state }], activeId: id };
+  return {
+    entries: [{ id, name: mapTitle(state), updatedAt, state, folderId: null }],
+    activeId: id,
+    folders: [],
+  };
 }
 
 export function sampleLibrary(id: string, updatedAt: number): LibraryState {
@@ -573,7 +588,7 @@ export function withActiveState(lib: LibraryState, state: MapState, updatedAt: n
 }
 
 export function addLibraryEntry(lib: LibraryState, entry: LibraryEntry): LibraryState {
-  return { entries: [...lib.entries, entry], activeId: entry.id };
+  return { ...lib, entries: [...lib.entries, entry], activeId: entry.id };
 }
 
 export function renameLibraryEntry(lib: LibraryState, id: string, name: string): LibraryState {
@@ -589,7 +604,52 @@ export function removeLibraryEntry(lib: LibraryState, id: string): LibraryState 
   if (lib.entries.length <= 1) return lib;
   const entries = lib.entries.filter((e) => e.id !== id);
   if (entries.length === lib.entries.length) return lib;
-  return { entries, activeId: lib.activeId === id ? entries[0].id : lib.activeId };
+  return { ...lib, entries, activeId: lib.activeId === id ? entries[0].id : lib.activeId };
+}
+
+function cleanFolderName(name: string): string {
+  return name.trim().slice(0, 60);
+}
+
+export function createLibraryFolder(lib: LibraryState, id: string, name: string): LibraryState {
+  if (lib.folders.length >= MAX_LIBRARY_FOLDERS || lib.folders.some((f) => f.id === id)) return lib;
+  const seq = lib.folders.reduce((m, f) => Math.max(m, f.seq), -1) + 1;
+  return {
+    ...lib,
+    folders: [...lib.folders, { id, name: cleanFolderName(name), seq }],
+  };
+}
+
+export function renameLibraryFolder(lib: LibraryState, id: string, name: string): LibraryState {
+  const trimmed = cleanFolderName(name);
+  if (!trimmed || !lib.folders.some((f) => f.id === id)) return lib;
+  return {
+    ...lib,
+    folders: lib.folders.map((f) => (f.id === id ? { ...f, name: trimmed } : f)),
+  };
+}
+
+/** Deleting a folder returns its maps to the root; it never deletes a map. */
+export function removeLibraryFolder(lib: LibraryState, id: string): LibraryState {
+  if (!lib.folders.some((f) => f.id === id)) return lib;
+  return {
+    ...lib,
+    folders: lib.folders.filter((f) => f.id !== id),
+    entries: lib.entries.map((e) => (e.folderId === id ? { ...e, folderId: null } : e)),
+  };
+}
+
+export function moveLibraryEntry(
+  lib: LibraryState,
+  entryId: string,
+  folderId: string | null,
+): LibraryState {
+  if (!lib.entries.some((e) => e.id === entryId)) return lib;
+  if (folderId !== null && !lib.folders.some((f) => f.id === folderId)) return lib;
+  return {
+    ...lib,
+    entries: lib.entries.map((e) => (e.id === entryId ? { ...e, folderId } : e)),
+  };
 }
 
 export function setActiveLibraryEntry(lib: LibraryState, id: string): LibraryState {
