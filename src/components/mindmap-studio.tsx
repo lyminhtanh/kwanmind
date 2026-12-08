@@ -446,6 +446,9 @@ export function MindmapStudio() {
     typeof window !== "undefined" && window.matchMedia("(max-width: 480px)").matches ? 2 : 3,
   );
   const [zoomLevel, setZoomLevel] = useState(1);
+  // Stage viewport in scroll-content pixels; synced (rAF-throttled) from
+  // scroll/resize so the floatbar can flip/clamp against what is visible.
+  const [stageView, setStageView] = useState({ x: 0, y: 0, w: 0, h: 0 });
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
   const [outlineQuery, setOutlineQuery] = useState("");
   const [committedQuery, setCommittedQuery] = useState("");
@@ -714,6 +717,35 @@ export function MindmapStudio() {
       pendingScrollRef.current = null;
     }
   }, [zoomLevel]);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    let raf = 0;
+    const sync = () => {
+      raf = 0;
+      setStageView((v) => {
+        const next = {
+          x: stage.scrollLeft,
+          y: stage.scrollTop,
+          w: stage.clientWidth,
+          h: stage.clientHeight,
+        };
+        return v.x === next.x && v.y === next.y && v.w === next.w && v.h === next.h ? v : next;
+      });
+    };
+    const schedule = () => {
+      if (!raf) raf = window.requestAnimationFrame(sync);
+    };
+    schedule();
+    stage.addEventListener("scroll", schedule, { passive: true });
+    const ro = new ResizeObserver(schedule);
+    ro.observe(stage);
+    return () => {
+      stage.removeEventListener("scroll", schedule);
+      ro.disconnect();
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, [view]);
   // PO-CV4/PO-CS5: resizes never re-fit; they keep the view centre in map
   // coordinates. A height-only wobble under 80px (mobile URL bar) is
   // ignored entirely; entering/leaving Focus always re-anchors.
@@ -2811,47 +2843,92 @@ export function MindmapStudio() {
   const showFloatbar =
     view === "map" && !presentation && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id);
   const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : narrow480 ? 2 : selChildren.length > 0 ? 5 : 4;
-  const fbEstW = floatCount * 44 + Math.max(0, floatCount - 1) * 4 + 16;
-  const fbEstH = 48;
+  // The floatbar is a child of .km-canvas but OUTSIDE the scale(zoomLevel)
+  // world div, so its left/top are outer-canvas pixels (world coords times
+  // zoom), while the buttons keep their screen size (40px, 48px Easy) at
+  // every zoom. PR #48 dropped the zoom factor assuming the bar sat inside
+  // the scaled world; it does not, so the bar drifted off the selected
+  // topic as soon as zoom differed from 1.
+  const fbButton = easyRead ? 48 : 40;
+  const fbEstW = floatCount * fbButton + Math.max(0, floatCount - 1) * 4 + 8;
+  const fbEstH = fbButton + 8;
   const selPos = selTopic ? posOf(selTopic) : null;
   let fbLeft = 0;
   let fbTop = 0;
   if (selPos && selTopic) {
     const selSize = sizeOf(selTopic);
-    // The floatbar renders inside the scale(zoomLevel) world, so its
-    // left/top are unscaled canvas coordinates (never pre-multiplied).
-    const selRight = selPos.x + selSize.width;
+    const z = zoomLevel;
+    const selLeft = selPos.x * z;
+    const selRight = selLeft + selSize.width * z;
+    const selTop = selPos.y * z;
+    const selH = selSize.height * z;
+    const canvasOuterW = canvasW * z;
+    const canvasOuterH = canvasH * z;
+    // Visible stage rect in outer-canvas coords; subtract the auto margin
+    // the flex-centred canvas gets when it is smaller than the stage.
+    const hasViewport = stageView.w > 0 && stageView.h > 0;
+    const visLeft = stageView.x - Math.max(0, (stageView.w - canvasOuterW) / 2);
+    const visTop = stageView.y - Math.max(0, (stageView.h - canvasOuterH) / 2);
+    const visRight = visLeft + stageView.w;
+    const visBottom = visTop + stageView.h;
+    const rightX = selRight + 8;
+    const rawLeft = selLeft - 8 - fbEstW;
+    const fitsRightCanvas = canvasOuterW - selRight - 8 >= fbEstW + 8;
+    const fitsRightViewport = !hasViewport || rightX + fbEstW <= visRight - 8;
+    const fitsLeftViewport = !hasViewport || rawLeft >= Math.max(0, visLeft);
     fbLeft =
-      canvasW - selRight - 8 >= fbEstW + 8
-        ? selRight + 8
-        : Math.max(0, selPos.x - 8 - fbEstW);
-    const centeredTop = Math.max(0, selPos.y + (selSize.height - fbEstH) / 2);
+      fitsRightCanvas && fitsRightViewport
+        ? rightX
+        : fitsLeftViewport
+          ? Math.max(0, rawLeft)
+          : fitsRightViewport
+            ? rightX
+            : Math.max(0, rawLeft);
+    const centeredTop = Math.max(0, selTop + (selH - fbEstH) / 2);
     fbTop = centeredTop;
     const coversNeighbour = (top: number) =>
       sizedVisible.some(
         (r, i) =>
           visible[i].id !== selTopic.id &&
-          fbLeft < r.x + r.width &&
-          fbLeft + fbEstW > r.x &&
-          top < r.y + r.height &&
-          top + fbEstH > r.y,
+          fbLeft < (r.x + r.width) * z &&
+          fbLeft + fbEstW > r.x * z &&
+          top < (r.y + r.height) * z &&
+          top + fbEstH > r.y * z,
       );
     if (coversNeighbour(fbTop)) {
       // Flipped-left at a deep right-edge topic, the bar lands on the parent
       // beside it. Nudge it vertically into the nearest free band that still
-      // sits within the selected topic's frame (just above to just below).
-      const candidates = new Set<number>([centeredTop, selPos.y - fbEstH - 8, selPos.y + selSize.height + 8]);
+      // sits within the selected topic's frame (just above to just below),
+      // preferring a band inside the visible stage rect.
+      const candidates = new Set<number>([centeredTop, selTop - fbEstH - 8, selTop + selH + 8]);
       for (const r of sizedVisible) {
-        candidates.add(r.y - fbEstH - 8);
-        candidates.add(r.y + r.height + 8);
+        candidates.add(r.y * z - fbEstH - 8);
+        candidates.add((r.y + r.height) * z + 8);
       }
       let best: number | null = null;
+      let bestInView: number | null = null;
       for (const top of candidates) {
-        if (top < selPos.y - fbEstH - 8 || top > selPos.y + selSize.height + 8 || top < 0) continue;
+        if (top < selTop - fbEstH - 8 || top > selTop + selH + 8 || top < 0) continue;
         if (coversNeighbour(top)) continue;
         if (best === null || Math.abs(top - centeredTop) < Math.abs(best - centeredTop)) best = top;
+        const inView = !hasViewport || (top >= visTop && top + fbEstH <= visBottom);
+        if (inView && (bestInView === null || Math.abs(top - centeredTop) < Math.abs(bestInView - centeredTop))) {
+          bestInView = top;
+        }
       }
-      if (best !== null) fbTop = best;
+      const chosen = bestInView ?? best;
+      if (chosen !== null) fbTop = chosen;
+    }
+    if (hasViewport) {
+      // Keep the bar clickable when the selected topic is only partially
+      // visible: clamp it into the visible rect without detaching it from
+      // the topic when it already fits.
+      const loX = Math.max(0, visLeft);
+      const hiX = visRight - fbEstW;
+      if (hiX >= loX) fbLeft = Math.min(Math.max(fbLeft, loX), hiX);
+      const loY = Math.max(0, visTop);
+      const hiY = visBottom - fbEstH;
+      if (hiY >= loY) fbTop = Math.min(Math.max(fbTop, loY), hiY);
     }
   }
   const cloudStatus: Record<string, { fileName: string; dirty: boolean }> = {};
