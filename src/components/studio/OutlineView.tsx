@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { TopicIcon } from "./TopicIcon";
+import { LinkIcon, TopicIcon } from "./TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 import {
   childrenOf,
@@ -25,6 +25,7 @@ interface Props {
   onJump: (id: number) => void;
   onResultJump: (id: number) => void;
   iconLabels?: Record<TopicIconId, string>;
+  externalLinkLabel?: string;
 }
 
 // Composite rendering: each topic row renders its children with the same
@@ -43,12 +44,28 @@ export function OutlineView({
   onJump,
   onResultJump,
   iconLabels,
+  externalLinkLabel,
 }: Props) {
   const icon = (n: Topic) =>
     n.icon ? (
       <span className="km-nodeicon" title={iconLabels?.[n.icon]}>
         <TopicIcon id={n.icon} size={14} />
       </span>
+    ) : null;
+  const linkIcon = (n: Topic) =>
+    n.url ? (
+      <a
+        className="km-nodeicon"
+        href={n.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={externalLinkLabel}
+        title={externalLinkLabel}
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <LinkIcon size={14} />
+      </a>
     ) : null;
   const unfinishedIds = new Set(
     flattenOutline(displayMap, maxLevel, onlyUnfinished).map((n) => n.id),
@@ -98,6 +115,7 @@ export function OutlineView({
                 <li key={n.id}>
                   {checkbox(n)}
                   {icon(n)}
+                  {linkIcon(n)}
                   <span className="ot" onClick={() => onResultJump(n.id)}>
                     {highlighted(n)}
                   </span>
@@ -123,6 +141,7 @@ export function OutlineView({
       <li key={n.id}>
         {checkbox(n)}
         {icon(n)}
+        {linkIcon(n)}
         <span className="ot" onClick={() => onJump(n.id)}>
           {textOf(n)}
         </span>
@@ -139,6 +158,7 @@ export function OutlineView({
       <li key={n.id}>
         {checkbox(n)}
         {icon(n)}
+        {linkIcon(n)}
         <span className="ot" onClick={() => onJump(n.id)}>
           {textOf(n)}
         </span>

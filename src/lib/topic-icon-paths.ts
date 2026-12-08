@@ -77,3 +77,10 @@ export const TOPIC_ICON_PATHS: Record<TopicIconId, IconSegment[]> = {
     { d: "M 15.9 14.9 C 17.9 15.4 19.4 16.9 20.1 19.4" },
   ],
 };
+
+/** External-link chain mark (two interlocking rings), drawn wherever a
+ *  topic carries a Liên kết ngoài — canvas, outline and exports share it. */
+export const LINK_ICON_PATHS: IconSegment[] = [
+  { d: circlePath(9, 15, 4.3) },
+  { d: circlePath(15, 9, 4.3) },
+];

@@ -14,6 +14,7 @@ export interface TopicInput {
   l?: number;
   c?: TopicInput[];
   i?: string;
+  u?: string;
 }
 
 export interface MindmapFile {
@@ -34,6 +35,8 @@ export interface Topic {
   level: number;
   /** Biểu tượng preset id (ADR 0010), or null. Never on the root topic. */
   icon: TopicIconId | null;
+  /** Liên kết ngoài URL (http/https only), or null. Root may carry one. */
+  url?: string | null;
   x: number;
   y: number;
   collapsed: boolean;
@@ -615,6 +618,7 @@ export function addTopic(
     y: parent.y + (NODE_H + 18) * siblings.length,
     collapsed: false,
     icon: null,
+    url: null,
   };
   const withParent = patch(state, parentId, { collapsed: false });
   return {
@@ -721,7 +725,8 @@ export function isCollapsedOnlyChange(a: MapState, b: MapState): boolean {
       x.level !== y.level ||
       x.x !== y.x ||
       x.y !== y.y ||
-      x.icon !== y.icon
+      x.icon !== y.icon ||
+      (x.url ?? null) !== (y.url ?? null)
     ) {
       return false;
     }
@@ -739,6 +744,31 @@ export function setTopicIcon(state: MapState, id: number, icon: TopicIconId | nu
   if (id === 1 || !getTopic(state, id)) return state;
   if (icon !== null && !(TOPIC_ICON_IDS as readonly string[]).includes(icon)) return state;
   return patch(state, id, { icon });
+}
+
+/**
+ * Validate a Liên kết ngoài value: http/https only, trimmed, max 2048 chars.
+ * Returns the trimmed original string, or null when invalid.
+ */
+export function normalizeExternalUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const v = value.trim();
+  if (!v || v.length > 2048) return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === "http:" || u.protocol === "https:" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Set (or clear) a topic's Liên kết ngoài. Invalid values are a no-op. */
+export function setTopicUrl(state: MapState, id: number, url: string | null): MapState {
+  if (!getTopic(state, id)) return state;
+  if (url === null) return patch(state, id, { url: null });
+  const normalized = normalizeExternalUrl(url);
+  if (!normalized) return state;
+  return patch(state, id, { url: normalized });
 }
 
 /** Raise a topic's level; descendants follow so none stays below its parent. */
@@ -994,11 +1024,20 @@ export interface SkippedIcon {
   root: boolean;
 }
 
+export interface SkippedExternalLink {
+  path: string;
+  url: string;
+}
+
 export function parseMindmap(input: unknown): MapState {
   return parseMindmapDetailed(input).state;
 }
 
-export function parseMindmapDetailed(input: unknown): { state: MapState; skippedIcons: SkippedIcon[] } {
+export function parseMindmapDetailed(input: unknown): {
+  state: MapState;
+  skippedIcons: SkippedIcon[];
+  skippedExternalLinks: SkippedExternalLink[];
+} {
   const errors: string[] = [];
   const file = (input ?? {}) as Partial<MindmapFile>;
   const langs = Array.isArray(file.langs) && file.langs.length ? file.langs : null;
@@ -1038,6 +1077,7 @@ export function parseMindmapDetailed(input: unknown): { state: MapState; skipped
 
   const nodes: Topic[] = [];
   const skippedIcons: SkippedIcon[] = [];
+  const skippedExternalLinks: SkippedExternalLink[] = [];
   let nextId = 1;
   const build = (n: TopicInput, parent: number, parentLevel: number, path: string) => {
     const level = Math.max(n.l ?? 1, parentLevel);
@@ -1054,6 +1094,13 @@ export function parseMindmapDetailed(input: unknown): { state: MapState; skipped
         skippedIcons.push({ path, id: iconId, root: false });
       }
     }
+    let url: string | null = null;
+    const rawUrl: unknown = (n as TopicInput).u;
+    if (rawUrl !== null && rawUrl !== undefined) {
+      const normalized = normalizeExternalUrl(rawUrl);
+      if (normalized) url = normalized;
+      else skippedExternalLinks.push({ path, url: String(rawUrl) });
+    }
     nodes.push({
       id,
       text: { ...n.t },
@@ -1065,6 +1112,7 @@ export function parseMindmapDetailed(input: unknown): { state: MapState; skipped
       y: 0,
       collapsed: false,
       icon,
+      url,
     });
     (n.c ?? []).forEach((c) =>
       build(c, id, level, `${path}/${c.t?.[checkedLangs[0]]?.slice(0, 24) ?? "?"}`),
@@ -1079,7 +1127,7 @@ export function parseMindmapDetailed(input: unknown): { state: MapState; skipped
     source: file.source ?? "",
     nextId,
   };
-  return { state: autoLayout(state, MAX_LEVEL), skippedIcons };
+  return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks };
 }
 
 /** Write a state back to the file format, filling gaps with the primary lang. */
@@ -1105,6 +1153,7 @@ export function serializeMindmap(
     const out: TopicInput = { t: text, l: level };
     if (Object.keys(def).length) out.d = def;
     if (n.id !== 1 && n.icon) out.i = n.icon;
+    if (n.url) out.u = n.url;
     const kids = childrenOf(state, n.id);
     if (kids.length) out.c = kids.map((c) => build(c, level));
     return out;

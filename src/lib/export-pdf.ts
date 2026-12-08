@@ -15,7 +15,7 @@ import {
   type Topic,
 } from "./mindmap.ts";
 import { exportNodeSizes, truncateLabel, type ExportOptions } from "./export-image.ts";
-import { TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
+import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { basePathUrl } from "./base-path.ts";
 
 export interface PdfBounds {
@@ -272,7 +272,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const autoLike = opts.layout === "auto" || opts.layout === "topdown";
     const showSub = !!otherLang && (autoLike ? size.subLines > 0 : true);
     const hasCheckbox = n.done !== null;
-    const textX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0);
+    const textX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);
     const progress = progressOf(state, n.id, maxLevel);
     const hasKids = childrenOf(state, n.id).length > 0;
     const availChars = Math.max(
@@ -315,6 +315,14 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
         } else {
           page.drawSvgPath(pathStr, { color: nodeBgC, borderColor: textC, borderWidth: 1.8 });
         }
+      }
+    }
+    if (n.url) {
+      const linkX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0);
+      const iconY = yTop + (size.height - 16) / 2;
+      for (const seg of LINK_ICON_PATHS) {
+        const pathStr = transformIconPath(seg.d, linkX, iconY, 16 / 24, H);
+        page.drawSvgPath(pathStr, { color: nodeBgC, borderColor: textC, borderWidth: 1.8 });
       }
     }
     primaryLines.forEach((line, i) => {
