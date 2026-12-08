@@ -1840,29 +1840,29 @@ test("PO-MB3 tall tree opens in the outline at 390px; first Bản đồ switch a
   await expect(page.locator(".km-ol")).toContainText("Con 40");
   await page.screenshot({ path: "/tmp/km19-mobile-outline.png" });
   // Manual switch to Bản đồ: PO-M5 applies now (zoom 1.0, root anchored).
+  // Poll: the anchor scroll lands on the next frame after the stage mounts.
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   await expect(page.locator(".km-stage")).toBeVisible();
-  const geo = await page.evaluate(() => {
-    const stage = document.querySelector(".km-stage") as HTMLElement;
-    const root = document.querySelector('[data-node-id="1"]') as HTMLElement;
-    const sr = stage.getBoundingClientRect();
-    const rr = root.getBoundingClientRect();
-    const inner = stage.querySelector<HTMLElement>(".km-canvas > div");
-    return {
-      scale: inner?.style.transform ?? "",
-      stageX: sr.x,
-      stageY: sr.y,
-      stageW: sr.width,
-      stageH: sr.height,
-      rootCX: rr.x + rr.width / 2,
-      rootCY: rr.y + rr.height / 2,
-      rootX: rr.x,
-    };
-  });
-  expect(geo.scale).toContain("scale(1)");
-  expect(geo.rootX).toBeGreaterThanOrEqual(geo.stageX);
-  expect(geo.rootX).toBeLessThanOrEqual(geo.stageX + 60);
-  expect(Math.abs(geo.rootCY - (geo.stageY + geo.stageH / 2))).toBeLessThanOrEqual(geo.stageH / 2);
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const stage = document.querySelector(".km-stage") as HTMLElement;
+          const root = document.querySelector('[data-node-id="1"]') as HTMLElement;
+          const sr = stage.getBoundingClientRect();
+          const rr = root.getBoundingClientRect();
+          const inner = stage.querySelector<HTMLElement>(".km-canvas > div");
+          const scale = inner?.style.transform ?? "";
+          return (
+            scale.includes("scale(1)") &&
+            rr.x >= sr.x &&
+            rr.x <= sr.x + 60 &&
+            Math.abs(rr.y + rr.height / 2 - (sr.y + sr.height / 2)) <= sr.height / 2
+          );
+        }),
+      { timeout: 10000 },
+    )
+    .toBe(true);
   // Vừa khung after that still fits both axes (PO-CV), not the PO-M5 anchor.
   await page.getByRole("button", { name: "Vừa khung" }).first().click();
   await page.waitForTimeout(300);
