@@ -450,6 +450,139 @@ export function searchOutline(
   return walk(root);
 }
 
+/** Occurrences a find-and-replace would really change, per PO-FR7/FR10. */
+export interface FindReplaceStats {
+  occurrences: number;
+  topics: number;
+  /** Topics with matches left unchanged: excluded ids, or a result that
+   *  trims to empty (a topic name may never be empty). */
+  skipped: number;
+}
+
+export interface FindReplaceResult extends FindReplaceStats {
+  state: MapState;
+}
+
+/** Non-overlapping match intervals of `needle` in `text`, left to right.
+ *  Folded mode searches the folded text and maps each span back onto the
+ *  original; exact mode searches the original verbatim. Never a regex. */
+function findReplaceIntervals(text: string, needle: string, exactMatch: boolean): [number, number][] {
+  if (!needle) return [];
+  const intervals: [number, number][] = [];
+  if (exactMatch) {
+    let from = 0;
+    for (;;) {
+      const at = text.indexOf(needle, from);
+      if (at < 0) break;
+      intervals.push([at, at + needle.length]);
+      from = at + needle.length;
+    }
+    return intervals;
+  }
+  const { folded, starts, ends } = foldWithMap(text);
+  let from = 0;
+  for (;;) {
+    const at = folded.indexOf(needle, from);
+    if (at < 0) break;
+    intervals.push([starts[at], ends[at + needle.length - 1]]);
+    from = at + needle.length;
+  }
+  return intervals;
+}
+
+interface FindReplacePlan {
+  stats: FindReplaceStats;
+  nextTextById: Map<number, string>;
+}
+
+/** One scan shared by count and apply so the preview always equals the
+ *  real change (PO-FR10): every topic in `state.nodes` (root included,
+ *  any level, collapsed or not) in the single language `lang`. Topics
+ *  without that language key never participate. */
+function planFindReplace(
+  state: MapState,
+  lang: string,
+  query: string,
+  replacement: string,
+  exactMatch: boolean,
+  excludeIds: Iterable<number>,
+): FindReplacePlan {
+  const stats: FindReplaceStats = { occurrences: 0, topics: 0, skipped: 0 };
+  const nextTextById = new Map<number, string>();
+  const needle = exactMatch ? query.trim() : foldForSearch(query.trim());
+  if (!needle) return { stats, nextTextById };
+  const excluded = new Set(excludeIds);
+  for (const topic of state.nodes) {
+    const text = topic.text[lang];
+    if (typeof text !== "string") continue;
+    const intervals = findReplaceIntervals(text, needle, exactMatch);
+    if (!intervals.length) continue;
+    if (excluded.has(topic.id)) {
+      stats.skipped += 1;
+      continue;
+    }
+    let replaced = "";
+    let pos = 0;
+    for (const [a, b] of intervals) {
+      replaced += text.slice(pos, a) + replacement;
+      pos = b;
+    }
+    replaced += text.slice(pos);
+    const trimmed = replaced.trim();
+    if (!trimmed) {
+      stats.skipped += 1;
+      continue;
+    }
+    if (trimmed === text) continue;
+    stats.occurrences += intervals.length;
+    stats.topics += 1;
+    nextTextById.set(topic.id, trimmed);
+  }
+  return { stats, nextTextById };
+}
+
+/** Preview a find-and-replace (PO-FR6/FR10): the exact statistics
+ *  `applyFindReplace` with the same inputs would report. */
+export function countFindReplace(
+  state: MapState,
+  lang: string,
+  query: string,
+  replacement: string,
+  exactMatch: boolean,
+  excludeIds: Iterable<number> = [],
+): FindReplaceStats {
+  return planFindReplace(state, lang, query, replacement, exactMatch, excludeIds).stats;
+}
+
+/** Replace every non-overlapping match in the single language `lang`
+ *  (PO-FR1..FR4). The trimmed query is matched as plain text — folded
+ *  (đ→d, accents stripped, case-insensitive) by default, verbatim when
+ *  `exactMatch`. The replacement is inserted verbatim and the result
+ *  trimmed at both ends; a topic whose result would trim to empty is
+ *  skipped unchanged, as is any id in `excludeIds`. With nothing to
+ *  change the input state is returned by reference. */
+export function applyFindReplace(
+  state: MapState,
+  lang: string,
+  query: string,
+  replacement: string,
+  exactMatch: boolean,
+  excludeIds: Iterable<number> = [],
+): FindReplaceResult {
+  const { stats, nextTextById } = planFindReplace(state, lang, query, replacement, exactMatch, excludeIds);
+  if (!nextTextById.size) return { ...stats, state };
+  return {
+    ...stats,
+    state: {
+      ...state,
+      nodes: state.nodes.map((n) => {
+        const next = nextTextById.get(n.id);
+        return next === undefined ? n : { ...n, text: { ...n.text, [lang]: next } };
+      }),
+    },
+  };
+}
+
 export function addTopic(
   state: MapState,
   parentId: number,

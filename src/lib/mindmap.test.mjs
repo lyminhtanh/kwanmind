@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   addCrossLink,
   addLibraryEntry,
+  applyFindReplace,
   addSibling,
   addTopic,
   autoLayout,
@@ -14,6 +15,7 @@ import {
   OUTLINE_FIRST_WIDTH_RATIO,
   shouldOpenOutlineFirst,
   childrenOf,
+  countFindReplace,
   fitView,
   flattenOutline,
   foldForSearch,
@@ -314,6 +316,131 @@ test("searchOutline: level cap, collapsed branches, only-unfinished, current tex
   // English text is not searched when textOf is Vietnamese.
   assert.deepEqual(searchOutline(state, 2, foldForSearch("straight"), false, vi), []);
   assert.deepEqual(searchOutline(state, 2, "", false, vi), []);
+});
+
+// PO-FR fixture: ids root=1, matched branch 2>3>4 (levels 1,2,3), sibling=5.
+const frState = () =>
+  parseMindmap({
+    langs: ["vi", "en"],
+    title: { vi: "Bản đồ đường", en: "Duong map" },
+    root: { t: { vi: "Đường gốc", en: "Root duong" }, d: { vi: "định nghĩa đường", en: "root def" }, l: 1, c: [
+      { t: { vi: "Đường thẳng", en: "Straight duong" }, d: { vi: "đn thẳng", en: "rd1" }, l: 1, c: [
+        { t: { vi: "Đường sâu", en: "Deep duong" }, d: { vi: "đn sâu", en: "rd2" }, l: 2, c: [
+          { t: { vi: "Cháu đường", en: "Grand duong" }, d: { vi: "đn cháu", en: "rd3" }, l: 3 },
+        ]},
+      ]},
+      { t: { vi: "Việc khác", en: "Other duong" }, d: { vi: "đn việc", en: "rd4" }, l: 1 },
+    ]},
+  });
+
+test("findReplace folded: unaccented query replaces the accented original in every topic incl. root, deep and collapsed", () => {
+  let state = frState();
+  state = setCollapsed(state, 2, true);
+  const before = state;
+  const preview = countFindReplace(state, "vi", "duong", "đoạn", false);
+  const result = applyFindReplace(state, "vi", "duong", "đoạn", false);
+  assert.deepEqual({ occurrences: result.occurrences, topics: result.topics, skipped: result.skipped }, preview);
+  assert.deepEqual(preview, { occurrences: 4, topics: 4, skipped: 0 });
+  assert.equal(getTopic(result.state, 1).text.vi, "đoạn gốc");
+  assert.equal(getTopic(result.state, 2).text.vi, "đoạn thẳng");
+  assert.equal(getTopic(result.state, 3).text.vi, "đoạn sâu");
+  assert.equal(getTopic(result.state, 4).text.vi, "Cháu đoạn");
+  assert.equal(getTopic(result.state, 5).text.vi, "Việc khác");
+  // Only the chosen language changes: other language, definitions and the
+  // map title stay byte-identical.
+  for (const n of before.nodes) {
+    assert.equal(getTopic(result.state, n.id).text.en, n.text.en);
+    assert.deepEqual(getTopic(result.state, n.id).def, n.def);
+  }
+  assert.deepEqual(result.state.title, before.title);
+  assert.equal(getTopic(result.state, 2).collapsed, true);
+});
+
+test("findReplace exact: case and accents must match verbatim", () => {
+  const state = frState();
+  assert.deepEqual(countFindReplace(state, "vi", "duong", "đoạn", true), { occurrences: 0, topics: 0, skipped: 0 });
+  // Lowercase đ only matches the one topic written that way.
+  assert.equal(countFindReplace(state, "vi", "đường", "đoạn", true).occurrences, 1);
+  const hit = applyFindReplace(state, "vi", "Đường", "đoạn", true);
+  assert.equal(hit.occurrences, 3);
+  assert.equal(getTopic(hit.state, 2).text.vi, "đoạn thẳng");
+  // "Cháu đường" has a lowercase đ: exact "Đường" must not touch it.
+  assert.equal(getTopic(hit.state, 4).text.vi, "Cháu đường");
+});
+
+test("findReplace scans left to right without overlap and counts every spot in a topic", () => {
+  const state = parseMindmap({
+    langs: ["vi"],
+    root: { t: { vi: "banana ana" }, d: { vi: "đn" }, l: 1, c: [{ t: { vi: "banana" }, d: { vi: "đn" }, l: 1 }] },
+  });
+  assert.deepEqual(countFindReplace(state, "vi", "ana", "X", false), { occurrences: 3, topics: 2, skipped: 0 });
+  const result = applyFindReplace(state, "vi", "ana", "X", false);
+  assert.equal(getTopic(result.state, 1).text.vi, "bXna X");
+  assert.equal(getTopic(result.state, 2).text.vi, "bXna");
+});
+
+test("findReplace empty replacement deletes the cluster but skips topics that would trim to empty", () => {
+  const dn = { vi: "đn" };
+  const state = parseMindmap({
+    langs: ["vi"],
+    root: { t: { vi: "Gốc" }, d: dn, l: 1, c: [
+      { t: { vi: "ana" }, d: dn, l: 1 },
+      { t: { vi: "banana" }, d: dn, l: 1 },
+      { t: { vi: "Đường" }, d: dn, l: 1 },
+    ]},
+  });
+  const preview = countFindReplace(state, "vi", "ana", "", false);
+  const result = applyFindReplace(state, "vi", "ana", "", false);
+  assert.deepEqual(preview, { occurrences: 1, topics: 1, skipped: 1 });
+  assert.deepEqual(
+    { occurrences: result.occurrences, topics: result.topics, skipped: result.skipped },
+    preview,
+  );
+  assert.equal(getTopic(result.state, 2).text.vi, "ana");
+  assert.equal(getTopic(result.state, 3).text.vi, "bna");
+  // A whitespace-only replacement empties "Đường" the same way.
+  const spaced = applyFindReplace(state, "vi", "duong", " ", false);
+  assert.equal(spaced.skipped, 1);
+  assert.equal(getTopic(spaced.state, 4).text.vi, "Đường");
+});
+
+test("findReplace trims the result ends and keeps inner spacing", () => {
+  let state = frState();
+  state = setText(state, 2, "vi", "  Đường  thẳng  ");
+  const result = applyFindReplace(state, "vi", "duong", "đoạn", false);
+  assert.equal(getTopic(result.state, 2).text.vi, "đoạn  thẳng");
+});
+
+test("findReplace with no match (or blank query) returns the input state by reference", () => {
+  const state = frState();
+  assert.equal(applyFindReplace(state, "vi", "zzzz", "x", false).state, state);
+  assert.equal(applyFindReplace(state, "vi", "   ", "x", false).state, state);
+  assert.deepEqual(countFindReplace(state, "vi", "", "x", false), { occurrences: 0, topics: 0, skipped: 0 });
+  // Replacing with the very text found changes nothing and spends no commit.
+  assert.equal(applyFindReplace(state, "vi", "Đường", "Đường", true).state, state);
+});
+
+test("findReplace honours excluded ids and topics lacking the chosen language", () => {
+  const parsed = parseMindmap({
+    langs: ["vi", "en"],
+    root: { t: { vi: "Đường gốc", en: "Root" }, d: { vi: "đn", en: "rd" }, l: 1, c: [
+      { t: { vi: "Đường con", en: "Child" }, d: { vi: "đn", en: "rd" }, l: 1 },
+      { t: { vi: "Tạm", en: "duong only english" }, d: { vi: "đn", en: "rd" }, l: 1 },
+    ]},
+  });
+  // A topic created in one language only (addTopic) has no key for the other.
+  const state = {
+    ...parsed,
+    nodes: parsed.nodes.map((n) => (n.id === 3 ? { ...n, text: { en: "duong only english" } } : n)),
+  };
+  const excluded = applyFindReplace(state, "vi", "duong", "đoạn", false, [2]);
+  assert.deepEqual(
+    { occurrences: excluded.occurrences, topics: excluded.topics, skipped: excluded.skipped },
+    { occurrences: 1, topics: 1, skipped: 1 },
+  );
+  assert.equal(getTopic(excluded.state, 2).text.vi, "Đường con");
+  assert.equal(getTopic(excluded.state, 3).text.en, "duong only english");
+  assert.equal("vi" in getTopic(excluded.state, 3).text, false);
 });
 
 const iconFile = (rootIcon, childIcon) => ({

@@ -11,6 +11,9 @@ import {
   NODE_W,
   addSibling,
   addTopic,
+  applyFindReplace,
+  countFindReplace,
+  type FindReplaceStats,
   childrenOf,
   cloneState,
   descendantsOf,
@@ -72,6 +75,46 @@ export function commitMap(s: SessionState, next: MapState): SessionState {
   if (next === s.map) return s;
   if (s.locked && !isCollapsedOnlyChange(s.map, next)) return s;
   return { ...pushUndo(s, s.map), map: next };
+}
+
+/** Topics a find-and-replace must leave alone: the one being edited. */
+function findReplaceExcludeIds(s: SessionState): number[] {
+  return s.editing === null ? [] : [s.editing];
+}
+
+/**
+ * Live preview for find-and-replace (PO-FR6): exactly what
+ * `replaceAllSession` would change. Locked sessions preview nothing.
+ */
+export function countFindReplaceSession(
+  s: SessionState,
+  lang: string,
+  query: string,
+  replacement: string,
+  exactMatch: boolean,
+): FindReplaceStats {
+  if (s.locked) return { occurrences: 0, topics: 0, skipped: 0 };
+  return countFindReplace(s.map, lang, query, replacement, exactMatch, findReplaceExcludeIds(s));
+}
+
+/**
+ * Replace-all as one undoable step (PO-FR7/FR10): the topic being
+ * edited is excluded and counted as skipped, selection/multi/linkFrom
+ * carry over untouched, and a batch with nothing to change returns the
+ * session by reference (no undo step spent). Locked sessions refuse.
+ */
+export function replaceAllSession(
+  s: SessionState,
+  lang: string,
+  query: string,
+  replacement: string,
+  exactMatch: boolean,
+): { session: SessionState; stats: FindReplaceStats } {
+  if (s.locked) return { session: s, stats: { occurrences: 0, topics: 0, skipped: 0 } };
+  const result = applyFindReplace(s.map, lang, query, replacement, exactMatch, findReplaceExcludeIds(s));
+  const { state, ...stats } = result;
+  if (state === s.map) return { session: s, stats };
+  return { session: commitMap(s, state), stats };
 }
 
 export function undoSession(s: SessionState): SessionState {
