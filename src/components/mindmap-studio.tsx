@@ -12,6 +12,10 @@ import {
   addCrossLink,
   addLibraryEntry,
   autoLayout,
+  topDownLayout,
+  normalizeLayoutMode,
+  setLibraryEntryLayout,
+  type LayoutMode,
   blankState,
   boundsOfSized,
   childrenOf,
@@ -148,7 +152,7 @@ interface PresentationSession {
   collapsedAtEntry: number[];
   lang: string;
   steps: PresentationStep[];
-  mode: "auto" | "free";
+  mode: LayoutMode;
   restore: {
     zoom: number;
     scrollLeft: number;
@@ -223,6 +227,7 @@ function readStoredLibrary(): LibraryState | null {
             ...e,
             folderId: typeof e.folderId === "string" && folderIds.has(e.folderId) ? e.folderId : null,
             locked: e.locked === true,
+            layout: normalizeLayoutMode(e.layout),
           })),
           activeId: parsed.entries.some((e) => e.id === parsed.activeId) ? parsed.activeId : parsed.entries[0].id,
           folders,
@@ -339,13 +344,13 @@ interface DragState {
   moved: boolean;
 }
 
-type HintId = "child" | "auto" | "free" | "edit" | "crosslink" | "outline" | "level" | "lock";
+type HintId = "child" | "auto" | "topdown" | "free" | "edit" | "crosslink" | "outline" | "level" | "lock";
 interface HintRec { n: number; off: boolean }
 type HintStore = Record<HintId, HintRec>;
 const HINT_KEY = "kwanmind.hints.v1";
 const emptyHintRec = (): HintRec => ({ n: 0, off: false });
 function freshHintStore(): HintStore {
-  return { child: emptyHintRec(), auto: emptyHintRec(), free: emptyHintRec(), edit: emptyHintRec(), crosslink: emptyHintRec(), outline: emptyHintRec(), level: emptyHintRec(), lock: emptyHintRec() };
+  return { child: emptyHintRec(), auto: emptyHintRec(), topdown: emptyHintRec(), free: emptyHintRec(), edit: emptyHintRec(), crosslink: emptyHintRec(), outline: emptyHintRec(), level: emptyHintRec(), lock: emptyHintRec() };
 }
 function readHintStore(): HintStore {
   try {
@@ -434,7 +439,7 @@ export function MindmapStudio() {
   const [curSel, setCurSel] = useState<string | null>(null);
   const curLang = curSel && map.langs.includes(curSel) ? curSel : map.langs[0];
   const setCurLang = (lang: string) => setCurSel(lang);
-  const [mode, setMode] = useState<"auto" | "free">("auto");
+  const mode: LayoutMode = normalizeLayoutMode(active.layout);
   const [stageStyle, setStageStyle] = useState<StageStyle>("mono");
   const [view, setView] = useState<"map" | "outline">("map");
   const [maxLevel, setMaxLevel] = useState(() =>
@@ -467,7 +472,7 @@ export function MindmapStudio() {
   const [hintStore, setHintStore] = useState<HintStore>(readHintStore);
   const [activeHint, setActiveHint] = useState<{ id: HintId; sig: string } | null>(null);
   const [suppressedSigs, setSuppressedSigs] = useState<string[]>([]);
-  const [modeHintPending, setModeHintPending] = useState<{ mode: "auto" | "free"; seq: number } | null>(null);
+  const [modeHintPending, setModeHintPending] = useState<{ mode: LayoutMode; seq: number } | null>(null);
   const [modeSeq, setModeSeq] = useState(0);
   const [editSeq, setEditSeq] = useState(0);
   const [armSeq, setArmSeq] = useState(0);
@@ -823,9 +828,10 @@ export function MindmapStudio() {
       setLevelHintPending(levelSeqRef.current);
     }
   };
-  const chooseMode = (m: "auto" | "free") => {
+  const chooseMode = (m: LayoutMode) => {
     if (m !== mode) {
-      setMode(m);
+      const flushed = withActiveState(lib, map, active.updatedAt);
+      setLibEdited(setLibraryEntryLayout(flushed, active.id, m));
       const seq = modeSeq + 1;
       setModeSeq(seq);
       setModeHintPending({ mode: m, seq });
@@ -866,23 +872,27 @@ export function MindmapStudio() {
     ? (() => {
         const idx = Math.min(presentIndex, presentation.steps.length - 1);
         const virtual = presentationVirtualState(presentation.snapshotState, presentation.steps, idx);
+        const layoutOpts = {
+          primaryLang: presentation.lang,
+          secondLang: presentation.snapshotState.langs.find((c) => c !== presentation.lang) ?? null,
+          showSecondFor: showSecondLine,
+        };
         return presentation.mode === "auto"
-          ? autoLayout(virtual, presentation.maxLevel, {
-              primaryLang: presentation.lang,
-              secondLang: presentation.snapshotState.langs.find((c) => c !== presentation.lang) ?? null,
-              showSecondFor: showSecondLine,
-            })
-          : virtual;
+          ? autoLayout(virtual, presentation.maxLevel, layoutOpts)
+          : presentation.mode === "topdown"
+            ? topDownLayout(virtual, presentation.maxLevel, layoutOpts)
+            : virtual;
       })()
     : null;
   const displayMap = presentLayoutMap
-    ?? (mode === "auto"
-      ? autoLayout(map, maxLevel, {
+    ?? (mode === "auto" || mode === "topdown"
+      ? (mode === "auto" ? autoLayout : topDownLayout)(map, maxLevel, {
           primaryLang: curLang,
           secondLang: secondLangCode,
           showSecondFor: showSecondLine,
         })
       : map);
+  const effectiveMode: LayoutMode = presentation ? presentation.mode : mode;
   const sizeOf = (n: Topic) =>
     topicSize(getTopic(displayMap, n.id) ?? n, mode, {
       primaryLang: curLang,
@@ -1732,15 +1742,16 @@ export function MindmapStudio() {
       const targetEl = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
       const targetId = Number(targetEl?.closest("[data-node-id]")?.getAttribute("data-node-id"));
       let reorderBeforeId: number | null = null;
-      if (mode === "auto" && cur.ids.length === 1 && cur.ids[0] !== 1) {
+      if (mode !== "free" && cur.ids.length === 1 && cur.ids[0] !== 1) {
         const draggedId = cur.ids[0];
         const topic = getTopic(map, draggedId);
         const shown = getTopic(displayMap, draggedId);
         if (topic && shown) {
-          const dropY = shown.y + cur.dy;
-          const below = childrenOf(displayMap, topic.parent)
-            .filter((c) => c.id !== draggedId && c.level <= maxLevel)
-            .find((c) => c.y > dropY);
+          const sibs = childrenOf(displayMap, topic.parent)
+            .filter((c) => c.id !== draggedId && c.level <= maxLevel);
+          const below = mode === "topdown"
+            ? sibs.find((c) => c.x > shown.x + cur.dx)
+            : sibs.find((c) => c.y > shown.y + cur.dy);
           reorderBeforeId = below ? below.id : null;
         }
       }
@@ -1749,7 +1760,7 @@ export function MindmapStudio() {
           const before = getTopic(map, id);
           return before && before.parent !== targetId && before.id !== targetId;
         });
-        if (reparented) learnHint(mode === "auto" ? "auto" : "free");
+        if (reparented) learnHint(mode === "free" ? "free" : "auto");
       }
       setSession((s) =>
         applyDrop(s, {
@@ -2715,6 +2726,14 @@ export function MindmapStudio() {
     const c = posOf(n);
     const pSize = sizeOf(parent);
     const cSize = sizeOf(n);
+    if (effectiveMode === "topdown") {
+      const x1 = p.x + pSize.width / 2;
+      const y1 = p.y + pSize.height;
+      const x2 = c.x + cSize.width / 2;
+      const my = (y1 + c.y) / 2;
+      lines.push(`M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${c.y}`);
+      continue;
+    }
     const x1 = p.x + pSize.width;
     const y1 = p.y + pSize.height / 2;
     const mx = (x1 + c.x) / 2;
@@ -2757,7 +2776,7 @@ export function MindmapStudio() {
       candidate = {
         id: mode,
         sig: `mode:${modeHintPending.seq}`,
-        text: mode === "auto" ? t.hintAutoMode : t.hintFreeMode,
+        text: mode === "auto" ? t.hintAutoMode : mode === "topdown" ? t.hintTopdownMode : t.hintFreeMode,
       };
     } else if (view === "outline" && hintAvail("outline", `outline:${outlineSeq}`)) {
       candidate = { id: "outline", sig: `outline:${outlineSeq}`, text: t.hintOutline };
@@ -3050,6 +3069,9 @@ export function MindmapStudio() {
         cmd("zoomIn", V.zoomIn, E.zoomIn, zoomIn),
         cmd("fit", V.fit, E.fit, fitZoom),
         cmd("root", V.rootTip, E.rootTip, centreRoot),
+        cmd("layoutAuto", V.layoutAuto, E.layoutAuto, () => chooseMode("auto")),
+        cmd("layoutTopdown", V.layoutTopdown, E.layoutTopdown, () => chooseMode("topdown")),
+        cmd("layoutFree", V.layoutFree, E.layoutFree, () => chooseMode("free")),
       );
     }
     out.push(
@@ -3425,6 +3447,9 @@ export function MindmapStudio() {
                   <button className={mode === "auto" ? "on" : ""} onClick={() => chooseMode("auto")}>
                     Auto layout
                   </button>
+                  <button className={mode === "topdown" ? "on" : ""} onClick={() => chooseMode("topdown")}>
+                    Top-down
+                  </button>
                   <button className={mode === "free" ? "on" : ""} onClick={() => chooseMode("free")}>
                     Free-form
                   </button>
@@ -3622,7 +3647,7 @@ export function MindmapStudio() {
                           aria-label={textOf(n)}
                           className={[
                             "km-node",
-                            mode === "auto" ? "auto" : "",
+                            mode !== "free" ? "auto" : "",
                             n.id === 1 ? "root" : "",
                             !presentation && multi.includes(n.id) ? "sel" : "",
                             presentation && n.id === presentTopicId ? "present-target" : "",
@@ -4348,7 +4373,9 @@ export function MindmapStudio() {
                   ? t.hintChild
                   : activeHint.id === "auto"
                     ? t.hintAutoMode
-                    : activeHint.id === "free"
+                    : activeHint.id === "topdown"
+                      ? t.hintTopdownMode
+                      : activeHint.id === "free"
                       ? t.hintFreeMode
                       : activeHint.id === "level"
                         ? t.hintLevel

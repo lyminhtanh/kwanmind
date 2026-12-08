@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildMapSvg, STAGE_EXPORT_PALETTES } from "./export-image.ts";
 import { pdfPageBounds } from "./export-pdf.ts";
-import { autoLayout, blankState, nodeSizeFor, sampleState, visibleTopics } from "./mindmap.ts";
+import { autoLayout, blankState, nodeSizeFor, sampleState, topDownLayout, visibleTopics } from "./mindmap.ts";
 
 test("pdfPageBounds matches the SVG size for the same visible map", () => {
   const state = sampleState();
@@ -65,6 +65,37 @@ test("auto-layout export bounds match PNG/PDF and the displayed variable node si
   assert.notEqual(b.W, free.W);
   assert.ok(shown.some((s) => s.width > 200));
   assert.ok(svg.includes("Often tens of thousands of entries"));
+});
+
+test("topdown export bounds match PNG/PDF/displayed bounds and connector leaves the parent bottom", () => {
+  const state = topDownLayout(sampleState(), 3);
+  const opts = { lang: "en", maxLevel: 3, palette: STAGE_EXPORT_PALETTES.sky, layout: "topdown", showSecond: true };
+  const svg = buildMapSvg(state, opts);
+  const m = svg.match(/width="([\d.]+)" height="([\d.]+)"/);
+  assert.ok(m);
+  const b = pdfPageBounds(state, 3, { layout: "topdown", lang: "en", showSecond: true });
+  assert.equal(b.W, Number(m[1]));
+  assert.equal(b.H, Number(m[2]));
+  const shown = visibleTopics(state, 3).map((n) => {
+    const s = nodeSizeFor(n, { primaryLang: "en", secondLang: "vi", showSecond: true });
+    return { x: n.x, y: n.y, width: s.width, height: s.height };
+  });
+  const minX = Math.min(0, ...shown.map((s) => s.x));
+  const minY = Math.min(0, ...shown.map((s) => s.y));
+  const maxX = Math.max(0, ...shown.map((s) => s.x + s.width));
+  const maxY = Math.max(0, ...shown.map((s) => s.y + s.height));
+  assert.equal(b.W, Math.max(320, maxX - minX + 48));
+  assert.equal(b.H, Math.max(240, maxY - minY + 48));
+  // First parent→child path starts at the parent's bottom-centre (the root
+  // is the first visible topic in node order, at y=24 after normalisation).
+  const rootNode = visibleTopics(state, 3)[0];
+  const rootSize = nodeSizeFor(rootNode, { primaryLang: "en", secondLang: "vi", showSecond: true });
+  const root = { x: rootNode.x, y: rootNode.y, width: rootSize.width, height: rootSize.height };
+  assert.equal(root.y, 24);
+  const firstPath = svg.match(/<path d="M([\d.]+) ([\d.]+)C/);
+  assert.ok(firstPath, svg.slice(0, 400));
+  assert.equal(Number(firstPath[1]), Math.round((root.x + root.width / 2 + 24) * 10) / 10);
+  assert.equal(Number(firstPath[2]), Math.round((root.y + root.height + 24) * 10) / 10);
 });
 
 test("pdfPageBounds handles a root-only map", () => {

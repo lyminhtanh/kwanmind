@@ -262,6 +262,20 @@ test("applyDrop reorders a single topic in auto layout, no undo when unchanged",
   assert.equal(multi, s);
 });
 
+test("applyDrop in topdown mode uses auto semantics (studio passes free:false for topdown)", () => {
+  const s = session();
+  // Multi-topic drop on empty space snaps back — never a free move.
+  const snapped = applyDrop(s, { ids: [2, 4], targetId: null, dx: 30, dy: 40, free: false });
+  assert.equal(snapped, s);
+  // Drop on a topic re-parents as one undoable step, exactly like Auto layout.
+  const reparented = applyDrop(pickTopic(s, 4), { ids: [4], targetId: 2, dx: 0, dy: 0, free: false });
+  assert.equal(getTopic(reparented.map, 4).parent, 2);
+  assert.equal(reparented.undoStack.length, 1);
+  // Single-topic drop on empty space reorders among siblings.
+  const moved = applyDrop(s, { ids: [4], targetId: null, dx: 0, dy: 0, free: false, reorderBeforeId: 2 });
+  assert.deepEqual(childrenOf(moved.map, 1).map((c) => c.id), [4, 2]);
+});
+
 test("link mode toggles from selection and clears", () => {
   let s = pickTopic(session(), 2);
   s = toggleLinkFrom(s);

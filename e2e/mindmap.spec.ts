@@ -2904,3 +2904,70 @@ test("opml import while locked creates a new unlocked map and keeps the locked o
   expect(snap.activeName).toBe("Mở khóa mới");
   await expect(page.locator(".km-lockchip")).toHaveCount(0);
 });
+
+test("layout: Horizontal → Top-down → Free-form restores stored positions; choice persists per map", async ({ page }) => {
+  await page.goto("/");
+  const posOf = async (id: number) =>
+    page.locator(`[data-node-id="${id}"]`).evaluate((el) => {
+      const e = el as HTMLElement;
+      return { left: e.style.left, top: e.style.top };
+    });
+  const autoPos = await posOf(2);
+  await page.getByRole("button", { name: "Thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "Top-down" }).click();
+  await expect(page.getByRole("button", { name: "Top-down" })).toHaveClass(/on/);
+  // Root sits above every child depth in Top-down.
+  const rootBox = await page.locator('[data-node-id="1"]').boundingBox();
+  const childBox = await page.locator('[data-node-id="2"]').boundingBox();
+  if (!rootBox || !childBox) throw new Error("node boxes missing");
+  expect(rootBox.y).toBeLessThan(childBox.y);
+  await page.keyboard.press("Escape");
+  const topdownPos = await posOf(2);
+  expect(topdownPos).not.toEqual(autoPos);
+  await page.screenshot({ path: "test-results/topdown-desktop.png" });
+  // Persisted per map in on-device library metadata, and survives reload.
+  await page.waitForTimeout(300);
+  const storedLayout = await page.evaluate(() => {
+    const raw = localStorage.getItem("kwanmind.maps.v2");
+    if (!raw) return "missing";
+    const parsed = JSON.parse(raw) as { entries: { layout?: string }[] };
+    return parsed.entries.map((e) => e.layout ?? null).join(",");
+  });
+  expect(storedLayout).toContain("topdown");
+  await page.reload();
+  const rootBox2 = await page.locator('[data-node-id="1"]').boundingBox();
+  const childBox2 = await page.locator('[data-node-id="2"]').boundingBox();
+  if (!rootBox2 || !childBox2) throw new Error("node boxes missing after reload");
+  expect(rootBox2.y).toBeLessThan(childBox2.y);
+  // Free-form restores the exact stored coordinates seen under Auto layout.
+  await page.getByRole("button", { name: "Thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "Free-form" }).click();
+  await expect(page.getByRole("button", { name: "Free-form" })).toHaveClass(/on/);
+  expect(await posOf(2)).toEqual(autoPos);
+  // Locked maps still allow switching layout (a view operation).
+  await page.keyboard.press("Escape");
+  await page.locator(".km-lockbtn").click();
+  await expect(page.locator(".km-lockchip")).toBeVisible();
+  await page.getByRole("button", { name: "Thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "Top-down" }).click();
+  await expect(page.getByRole("button", { name: "Top-down" })).toHaveClass(/on/);
+});
+
+test("layout: 390px Top-down after Fit shows root above children without cut nodes", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "Top-down" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Vừa khung" }).first().click();
+  await page.waitForTimeout(400);
+  const rootBox = await page.locator('[data-node-id="1"]').boundingBox();
+  const childBox = await page.locator('[data-node-id="2"]').boundingBox();
+  if (!rootBox || !childBox) throw new Error("node boxes missing");
+  expect(rootBox.y).toBeLessThan(childBox.y);
+  await page.screenshot({ path: "test-results/topdown-390.png" });
+});
