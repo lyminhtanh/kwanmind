@@ -2229,3 +2229,125 @@ test("drive without OAuth env reports unconfigured and the FSA path still works"
   await page.getByRole("button", { name: "Mở từ mây" }).click();
   await expect(page.locator(".km-mapname")).toContainText("cloud-map");
 });
+
+// PO-PM: the package implementation chunk is identified by a string that
+// exists only in package code (host registry/strings chunks never carry it).
+async function trackPomodoroPackage(page: import("@playwright/test").Page) {
+  const hits: string[] = [];
+  page.on("response", async (res) => {
+    const url = res.url();
+    if (!url.includes("/_next/static/") || !url.endsWith(".js")) return;
+    try {
+      if ((await res.text()).includes("Hết giờ làm")) hits.push(url);
+    } catch {
+      // Response already consumed; the poll on hits decides.
+    }
+  });
+  return hits;
+}
+
+async function seedPomodoroStorage(page: import("@playwright/test").Page, sessions: unknown[] = []) {
+  await page.addInitScript((seedSessions) => {
+    localStorage.setItem(
+      "kwanmind.pomodoro.v1",
+      JSON.stringify({
+        v: 1,
+        settings: { workMin: 10, breakMin: 1, sound: false, vibrate: false },
+        sessions: seedSessions,
+      }),
+    );
+  }, sessions);
+}
+
+test("pomodoro: off loads no package chunk; enabling loads it and a finished session marks done in one undo step", async ({ page }) => {
+  const pkgChunks = await trackPomodoroPackage(page);
+  await page.clock.install();
+  await seedPomodoroStorage(page);
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  expect(pkgChunks).toHaveLength(0);
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).not.toContainText("Bắt đầu phiên tập trung");
+  await page.keyboard.press("Escape");
+  await page.locator('[data-node-id="2"]').click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  const panel = page.getByTestId("pomodoro-panel");
+  await expect(panel).toBeVisible();
+  await expect.poll(() => pkgChunks.length).toBeGreaterThan(0);
+  await panel.getByRole("button", { name: "Bắt đầu" }).click();
+  await expect(page.locator(".km-pomodorochip")).toContainText("Làm 10:00");
+  await page.clock.fastForward(10 * 60 * 1000);
+  await expect(panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" })).toBeVisible();
+  await expect(panel).toContainText("Phiên tập trung đã hoàn thành: 1");
+  await panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" }).click();
+  await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toBeChecked();
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toHaveCount(0);
+});
+
+test("pomodoro: mark done is refused while locked, then works after unlocking", async ({ page }) => {
+  await page.clock.install();
+  await seedPomodoroStorage(page);
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  const panel = page.getByTestId("pomodoro-panel");
+  await expect(panel).toBeVisible();
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await panel.getByRole("button", { name: "Bắt đầu" }).click();
+  await page.clock.fastForward(10 * 60 * 1000);
+  await panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" }).click();
+  await expect(page.locator(".km-toast")).toContainText("Đang khóa — bấm nút ổ khóa");
+  await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toHaveCount(0);
+  await page.locator("header").getByRole("button", { name: "Mở khóa" }).click();
+  await panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" }).click();
+  await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toBeChecked();
+});
+
+test("pomodoro: disabling mid-session hides chip and command; re-enabling keeps stored data", async ({ page }) => {
+  await page.clock.install();
+  await seedPomodoroStorage(page, [{ topicId: 2, endedAt: 123, workMin: 10 }]);
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  const panel = page.getByTestId("pomodoro-panel");
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "Bắt đầu" }).click();
+  await expect(page.locator(".km-pomodorochip")).toBeVisible();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Bật" }).click();
+  await expect(page.locator(".km-pomodorochip")).toHaveCount(0);
+  await expect(page.getByTestId("pomodoro-panel")).toHaveCount(0);
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).not.toContainText("Bắt đầu phiên tập trung");
+  await page.keyboard.press("Escape");
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("kwanmind.pomodoro.v1") ?? "null") as { sessions: unknown[]; settings: { workMin: number } });
+  expect(stored.sessions).toHaveLength(1);
+  expect(stored.settings.workMin).toBe(10);
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  await expect(page.getByTestId("pomodoro-panel")).toBeVisible();
+});
+
+test("pomodoro panel at 390px is a bottom sheet without horizontal overflow", async ({ page }) => {
+  await seedPomodoroStorage(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  const panel = page.getByTestId("pomodoro-panel");
+  await expect(panel).toBeVisible();
+  const box = await panel.boundingBox();
+  if (!box) throw new Error("panel box missing");
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(391);
+  expect(Math.abs(box.y + box.height - 844)).toBeLessThanOrEqual(2);
+  const overflow = await page.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+  }));
+  expect(overflow.scrollW).toBeLessThanOrEqual(overflow.innerW);
+});
