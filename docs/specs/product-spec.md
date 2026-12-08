@@ -66,9 +66,11 @@ the one-time price is decided in a separate session after sync has run.) Editing
 
 ## Not now
 
-- Import from other apps (OPML or anything else). Note: an earlier
-  research line calling `.itmz` a SimpleMind file was wrong; the format
-  question is parked entirely, not just that extension.
+- Import/export in other formats. OPML is done (PO-OP, ADR 0029): a
+  two-way interchange adapter outside the File bản đồ format. Still
+  parked: Markdown/text outlines, `.mm`, and `.itmz` — which is an
+  **iThoughts** file (SimpleMind imports it), not a SimpleMind file, an
+  earlier research line had that backwards.
 - iThoughts-style task fields (start/due dates, priority, effort/cost).
   A checkbox and Tiến độ are enough for this audience.
 - Real-time collaboration. Neither reference app has it; shared files

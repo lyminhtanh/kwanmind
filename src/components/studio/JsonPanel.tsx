@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { StudioStrings, UiLang } from "./strings";
 
 export interface CloudPanelInfo {
@@ -26,6 +27,8 @@ interface Props {
   onSaveCloud?: () => void;
   onSaveToDrive?: () => void;
   onUnlinkCloud?: () => void;
+  onExportOpml?: () => void;
+  onImportOpmlFile?: (file: File) => void;
 }
 
 export function JsonPanel({
@@ -44,7 +47,10 @@ export function JsonPanel({
   onSaveCloud,
   onSaveToDrive,
   onUnlinkCloud,
+  onExportOpml,
+  onImportOpmlFile,
 }: Props) {
+  const opmlFileRef = useRef<HTMLInputElement | null>(null);
   return (
     <div id="km-io" className="km-bar" style={{ display: "block", marginBottom: 12 }}>
       <div className="km-bar">
@@ -90,6 +96,23 @@ export function JsonPanel({
           </>
         )
       ) : null}
+      <div className="km-cloudrow">
+        <button onClick={onExportOpml}>{t.exportOpml}</button>
+        <button onClick={() => opmlFileRef.current?.click()}>{t.importOpml}</button>
+        <input
+          ref={opmlFileRef}
+          type="file"
+          accept=".opml,text/x-opml,application/xml"
+          hidden
+          aria-label={t.importOpml}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) onImportOpmlFile?.(file);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      <p className="km-hint">{t.opmlLossy}</p>
       <textarea
         rows={8}
         spellCheck={false}
