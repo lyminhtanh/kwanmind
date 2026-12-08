@@ -16,6 +16,7 @@ const ROWS: {
   { op: ["Chọn cả Nhánh", "Select whole branch"], keys: ["Shift+nhấp", "Shift+click"], touch: ["–", "–"] },
   { op: ["Chọn nhiều", "Select several"], keys: ["Ctrl/⌘+nhấp", "Ctrl/⌘+click"], touch: ["–", "–"] },
   { op: ["Đổi cha", "Change parent"], keys: ["Kéo Chủ đề thả lên Chủ đề cha mới", "Drag a topic onto its new parent"], touch: ["Kéo Chủ đề thả lên Chủ đề cha mới", "Drag a topic onto its new parent"] },
+  { op: ["Đổi bố cục", "Change layout"], keys: ["Popover Hiển thị → Bố cục", "Display popover → Layout"], touch: ["⋯/Hiển thị → Bố cục", "⋯/Display → Layout"] },
   { op: ["Thu phóng", "Zoom"], keys: ["Ctrl/⌘ + cuộn chuột trên canvas", "Ctrl/⌘ + scroll over the canvas"], touch: ["Hai ngón trên canvas: mở để phóng to, chụm để thu nhỏ", "Two fingers on the canvas: spread to zoom in, pinch to zoom out"] },
   { op: ["Mở bảng lệnh", "Open command palette"], keys: ["⌘K / Ctrl+K", "⌘K / Ctrl+K"], touch: ["⋯ → Tìm lệnh", "⋯ → Find command"] },
   { op: ["Điều hướng bảng lệnh", "Command palette navigation"], keys: ["↑ ↓ chọn · Enter chạy · Esc đóng", "↑ ↓ select · Enter run · Esc close"], touch: ["Chạm lệnh trực tiếp", "Tap a command directly"] },

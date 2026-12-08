@@ -9,6 +9,7 @@ import {
   progressOf,
   visibleTopics,
   wrapLines,
+  type LayoutMode,
   type MapState,
   type NodeSize,
   type Topic,
@@ -27,7 +28,7 @@ export interface PdfBounds {
 const PAD = 24;
 
 export interface PdfBoundsOptions {
-  layout?: "auto" | "free";
+  layout?: LayoutMode;
   lang?: string;
   showSecond?: boolean;
 }
@@ -227,11 +228,18 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     if (!parent || !visibleIds.has(parent.id)) continue;
     const ps = sizeOf(parent);
     const ns = sizeOf(n);
-    const p0 = { x: X(parent.x + ps.width), y: H - Y(parent.y + ps.height / 2) };
-    const p3 = { x: X(n.x), y: H - Y(n.y + ns.height / 2) };
-    const mx = (p0.x + p3.x) / 2;
     const pts: Pt[] = [];
-    for (let i = 0; i <= 24; i++) pts.push(cubic(p0, { x: mx, y: p0.y }, { x: mx, y: p3.y }, p3, i / 24));
+    if (opts.layout === "topdown") {
+      const p0 = { x: X(parent.x + ps.width / 2), y: H - Y(parent.y + ps.height) };
+      const p3 = { x: X(n.x + ns.width / 2), y: H - Y(n.y) };
+      const my = (p0.y + p3.y) / 2;
+      for (let i = 0; i <= 24; i++) pts.push(cubic(p0, { x: p0.x, y: my }, { x: p3.x, y: my }, p3, i / 24));
+    } else {
+      const p0 = { x: X(parent.x + ps.width), y: H - Y(parent.y + ps.height / 2) };
+      const p3 = { x: X(n.x), y: H - Y(n.y + ns.height / 2) };
+      const mx = (p0.x + p3.x) / 2;
+      for (let i = 0; i <= 24; i++) pts.push(cubic(p0, { x: mx, y: p0.y }, { x: mx, y: p3.y }, p3, i / 24));
+    }
     strokePolyline(pts, hexRgb(palette.line), 2, 0.7);
   }
 
@@ -261,7 +269,8 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const root = n.id === 1;
     const primary = (n.text[lang] ?? Object.values(n.text)[0] ?? "").normalize("NFC");
     const otherLang = state.langs.find((c) => c !== lang && n.text[c]);
-    const showSub = !!otherLang && (opts.layout === "auto" ? size.subLines > 0 : true);
+    const autoLike = opts.layout === "auto" || opts.layout === "topdown";
+    const showSub = !!otherLang && (autoLike ? size.subLines > 0 : true);
     const hasCheckbox = n.done !== null;
     const textX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0);
     const progress = progressOf(state, n.id, maxLevel);
@@ -270,7 +279,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       8,
       Math.floor((size.width - (textX - x) - 12 - (hasKids ? 18 : 0)) / 7),
     );
-    const primaryLines = wrapLines(primary, availChars, opts.layout === "auto" ? 3 : 1);
+    const primaryLines = wrapLines(primary, availChars, autoLike ? 3 : 1);
     const blockH = primaryLines.length * 18 + (showSub ? 14 : 0);
     const blockTop = yTop + Math.max(4, (size.height - blockH) / 2);
 

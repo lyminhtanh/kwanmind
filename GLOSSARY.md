@@ -146,6 +146,10 @@ _Avoid_: Auto layout (in Vietnamese prose; the control keeps the English label)
 Each Chủ đề stays where the person put it. Dragging moves it anywhere; dropping it on another topic re-parents it.
 _Avoid_: Free-form (in Vietnamese prose; the control keeps the English label)
 
+**Bố cục từ trên xuống**:
+Bố cục tự động dạng chuyển vị: Chủ đề gốc ở trên cùng, mỗi cấp là một hàng bên dưới, các Nhánh xếp trái sang phải.
+_Avoid_: Top-down (in Vietnamese prose; the control keeps the English label)
+
 ## Files and languages
 
 **File bản đồ**:

@@ -7,6 +7,9 @@ import {
   addSibling,
   addTopic,
   autoLayout,
+  topDownLayout,
+  normalizeLayoutMode,
+  setLibraryEntryLayout,
   blankState,
   boundsOfSized,
   buildPresentationSteps,
@@ -694,6 +697,116 @@ test("autoLayout leaves hidden topics at their stored positions (free-form fixtu
   const { file } = serializeMindmap(state, "en");
   assert.ok(!("x" in file.root));
   assert.ok(!JSON.stringify(file).includes('"x"'));
+});
+
+test("topDownLayout: root on top, rows by structural depth 48px after tallest, parent centred, siblings 18px apart", () => {
+  const long = "word ".repeat(30).trim();
+  const state = parseMindmap({
+    langs: ["en"],
+    root: {
+      t: { en: "Root" },
+      d: { en: "r" },
+      l: 1,
+      c: [
+        {
+          t: { en: "A" },
+          d: { en: "a" },
+          l: 1,
+          c: [{ t: { en: "A1" }, d: { en: "a1" }, l: 2 }],
+        },
+        { t: { en: long }, d: { en: "b" }, l: 1 },
+      ],
+    },
+  });
+  const laid = topDownLayout(state, 3);
+  const root = getTopic(laid, 1);
+  const a = laid.nodes.find((n) => n.text.en === "A");
+  const b = laid.nodes.find((n) => n.text.en === long);
+  const a1 = laid.nodes.find((n) => n.text.en === "A1");
+  assert.equal(nodeSizeFor(b, {}).width, 320);
+  assert.equal(nodeSizeFor(b, {}).height, 69);
+  // Rows: root 38 tall at 24; row 1 starts 48 after it (110); row 2 starts
+  // 48 after the tallest row-1 node (B at 69 tall) → 110+69+48 = 227.
+  assert.equal(root.y, 24);
+  assert.equal(a.y, 110);
+  assert.equal(b.y, 110);
+  assert.equal(a1.y, 227);
+  // Horizontal: A subtree 200 wide at x=24; B (320) 18px after it at 242.
+  assert.equal(a.x, 24);
+  assert.equal(b.x, 242);
+  assert.equal(b.x - (a.x + 200), 18);
+  assert.equal(a1.x, 24);
+  // Root centred between first/last child centres: (124 + 402) / 2 = 263.
+  assert.equal(root.x, 163);
+  assert.equal(root.x + 100, (a.x + 100 + (b.x + 160)) / 2);
+  const bounds = boundsOfSized(
+    visibleTopics(laid, 3).map((n) => ({ x: n.x, y: n.y, ...nodeSizeFor(n, {}) })),
+  );
+  assert.equal(bounds.x, 24);
+  assert.equal(bounds.y, 24);
+});
+
+test("topDownLayout: no visible rects overlap on wide and narrow trees", () => {
+  const rectsOf = (laid) =>
+    visibleTopics(laid, 3).map((n) => ({ id: n.id, x: n.x, y: n.y, ...nodeSizeFor(n, {}) }));
+  for (const laid of [topDownLayout(sampleState(), 3), topDownLayout(parseMindmap(smallFile), 3)]) {
+    const rects = rectsOf(laid);
+    for (let i = 0; i < rects.length; i++) {
+      for (let j = i + 1; j < rects.length; j++) {
+        const r = rects[i];
+        const s = rects[j];
+        const overlap =
+          r.x < s.x + s.width && s.x < r.x + r.width && r.y < s.y + s.height && s.y < r.y + r.height;
+        assert.equal(overlap, false, `rects ${r.id} and ${s.id} overlap`);
+      }
+    }
+    const b = boundsOfSized(rects);
+    assert.equal(b.x, 24);
+    assert.equal(b.y, 24);
+  }
+});
+
+test("topDownLayout: collapsed branch is one node and hidden topics keep stored positions", () => {
+  let state = parseMindmap(smallFile);
+  const a1 = state.nodes.find((n) => n.text.en === "A1");
+  state = setPosition(state, a1.id, 1234, 5678);
+  state = setCollapsed(state, state.nodes.find((n) => n.text.en === "A").id, true);
+  const laid = topDownLayout(state, 3);
+  const kept = laid.nodes.find((n) => n.text.en === "A1");
+  assert.equal(kept.x, 1234);
+  assert.equal(kept.y, 5678);
+  assert.ok(!visibleTopics(laid, 3).some((n) => n.id === a1.id));
+  // Viewing topdown never leaks into the File bản đồ: identical serialization,
+  // no layout key, no position keys.
+  const before = serializeMindmap(state, "en").file;
+  const after = serializeMindmap(laid, "en").file;
+  assert.deepEqual(after, before);
+  assert.ok(!JSON.stringify(after).includes('"layout"'));
+  assert.ok(!JSON.stringify(after).includes('"x"'));
+  // Round trip back to Horizontal reproduces autoLayout exactly.
+  const back = autoLayout(laid, 3);
+  const direct = autoLayout(state, 3);
+  assert.deepEqual(
+    back.nodes.map((n) => [n.id, n.x, n.y]),
+    direct.nodes.map((n) => [n.id, n.x, n.y]),
+  );
+});
+
+test("normalizeLayoutMode: absent or bogus blob values fall back to auto without throwing", () => {
+  assert.equal(normalizeLayoutMode(undefined), "auto");
+  assert.equal(normalizeLayoutMode(null), "auto");
+  assert.equal(normalizeLayoutMode("bogus"), "auto");
+  assert.equal(normalizeLayoutMode(42), "auto");
+  assert.equal(normalizeLayoutMode({}), "auto");
+  assert.equal(normalizeLayoutMode("auto"), "auto");
+  assert.equal(normalizeLayoutMode("topdown"), "topdown");
+  assert.equal(normalizeLayoutMode("free"), "free");
+  const lib = libraryFromMap("m1", 0, blankState("en"));
+  const bogus = { ...lib, entries: [{ ...lib.entries[0], layout: "bogus" }] };
+  assert.equal(normalizeLayoutMode(bogus.entries[0].layout), "auto");
+  const set = setLibraryEntryLayout(lib, "m1", "topdown");
+  assert.equal(set.entries[0].layout, "topdown");
+  assert.equal(set.entries[0].state, lib.entries[0].state);
 });
 
 test("buildPresentationSteps walks preorder including collapsed branches and freezes the level", () => {
