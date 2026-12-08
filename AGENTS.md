@@ -10,7 +10,7 @@
   `docs/adr/` in the same PR. Decisions left only in chat or a subagent
   transcript are lost work — backfill them before reporting done.
 - UI text is Vietnamese first, with the EN toggle. Keep both dictionaries
-  in `src/components/mindmap-studio.tsx` in step.
+  in `src/components/studio/strings.ts` in step.
 
 ## Code shape
 
