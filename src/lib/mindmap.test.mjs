@@ -8,6 +8,9 @@ import {
   autoLayout,
   blankState,
   boundsOfSized,
+  OUTLINE_FIRST_HEIGHT_RATIO,
+  OUTLINE_FIRST_WIDTH_RATIO,
+  shouldOpenOutlineFirst,
   childrenOf,
   fitView,
   flattenOutline,
@@ -462,6 +465,34 @@ test("fitView frames both axes inside the insets, centred, clamped [0.3,1.5]", (
     { x: 24, y: 24, width: 596, height: 145 },
   );
   assert.equal(boundsOfSized([]), null);
+});
+
+test("shouldOpenOutlineFirst: exactly at a threshold keeps the canvas, just past it opens the outline (PO-MB3)", () => {
+  const stage = { width: 390, height: 844 };
+  assert.equal(OUTLINE_FIRST_HEIGHT_RATIO, 2.2);
+  assert.equal(OUTLINE_FIRST_WIDTH_RATIO, 3.0);
+  // Exactly 2.2x stage height / 3x stage width: not larger yet.
+  assert.equal(
+    shouldOpenOutlineFirst({ x: 0, y: 0, width: 390, height: OUTLINE_FIRST_HEIGHT_RATIO * 844 }, stage),
+    false,
+  );
+  assert.equal(
+    shouldOpenOutlineFirst({ x: 0, y: 0, width: OUTLINE_FIRST_WIDTH_RATIO * 390, height: 100 }, stage),
+    false,
+  );
+  // One pixel past either threshold opens the outline.
+  assert.equal(
+    shouldOpenOutlineFirst({ x: 0, y: 0, width: 390, height: OUTLINE_FIRST_HEIGHT_RATIO * 844 + 1 }, stage),
+    true,
+  );
+  assert.equal(
+    shouldOpenOutlineFirst({ x: 0, y: 0, width: OUTLINE_FIRST_WIDTH_RATIO * 390 + 1, height: 100 }, stage),
+    true,
+  );
+  // Either axis alone is enough; a small tree keeps the canvas.
+  assert.equal(shouldOpenOutlineFirst({ x: 0, y: 0, width: 100, height: 100 }, stage), false);
+  assert.equal(shouldOpenOutlineFirst(null, stage), false);
+  assert.equal(shouldOpenOutlineFirst({ x: 0, y: 0, width: 99999, height: 99999 }, { width: 0, height: 0 }), false);
 });
 
 test("autoLayout: next column starts after the widest node of the previous column", () => {

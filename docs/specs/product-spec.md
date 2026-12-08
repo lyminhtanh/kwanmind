@@ -307,3 +307,29 @@ xoay máy, mở/đóng Ngăn hay Focus không tự fit lại mà giữ điểm t
 tọa độ cây, trừ thay đổi chiều cao <80px do thanh URL mobile thì bỏ qua
 hoàn toàn. Focus mode full-bleed bốn cạnh; Ngăn docked desktop vẫn thu hẹp
 stage trong cột grid như ADR 0009.
+
+## PO-MB — Mobile outline-first và editor trên bàn phím ảo (hoàn thành, ADR 0024)
+
+PO-MB3 supersede một phần có điều kiện PO-M5: ở lần đầu tải ≤480px, hàm thuần
+`shouldOpenOutlineFirst(bounds, stage)` trong `src/lib/mindmap.ts` so bounds
+hiển thị hiện hành (đúng layout/bounds thuần theo Bố cục đang xem, gồm cả
+nhánh thu gọn) ở zoom 1.0 với stage: cao hơn `OUTLINE_FIRST_HEIGHT_RATIO`
+2.2 lần chiều cao stage hoặc rộng hơn `OUTLINE_FIRST_WIDTH_RATIO` 3 lần bề
+rộng stage thì mở ở Dàn ý; đúng ngưỡng biên vẫn là Canvas. Quyết định chỉ áp
+một lần lúc tải đầu trong phiên: xoay máy/đổi cỡ, chuyển Bản đồ trong Thư
+viện sau đó hay bấm Vừa khung không tự đổi view, và người dùng bấm tay sang
+Bản đồ/Dàn ý luôn thắng. Nếu mở Dàn ý do điều kiện này, lần chuyển sang Bản
+đầu bằng tay áp đúng PO-M5 (zoom 1.0 neo Chủ đề gốc) thay vì fit-bounds; nút
+Vừa khung sau đó vẫn fit hai trục như PO-CV ở mọi bề rộng. Cây vừa giữ nguyên
+PO-M5 ở lần đầu tải.
+
+PO-MB4 lát mobile của PO-TY: Typing đã có sẵn effect cuộn stage theo
+`visualViewport` khi editor mở (`kbInset`/`vvHeight`, kể cả khi bàn phím mở
+sau khi editor đã mở) nên batch này không làm lại; phần còn thiếu được kiểm
+chứng trên node ở mép dưới màn hình và vá đúng ba điểm: giới hạn cuộn dùng
+đáy vùng nhìn thấy gồm `offsetTop` của visualViewport, effect cuộn chạy lại
+khi textarea tự giãn theo chữ đang gõ, và canvas nới thêm đúng `kbInset`
+phòng cuộn trong lúc sửa (padding đáy cố định 80px không đủ đưa node đáy lên
+trên bàn phím cao). Không đổi bảng phím PO-TY, không đổi textarea tự giãn.
+Ngoài phạm vi: tìm trong Thư viện (park PO-LIB5), dock/toolbar/Header, Lock,
+Drive/Pomodoro/Presentation/OPML/Thay chữ.
