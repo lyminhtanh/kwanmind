@@ -81,6 +81,11 @@ shipped guide code, used only for Trả lời AI.
 An answer rewritten by the person's own Worker from bundled guide passages.
 _Avoid_: Chat AI
 
+**Đang khóa**:
+The per-Bản đồ locked state on this device: touch and keys cannot edit the
+Bản đồ while viewing, scrolling, zooming and selecting stay normal.
+_Avoid_: readonly, chế độ chỉ đọc (in Vietnamese UI text)
+
 **Chế độ tập trung**:
 A view-only mode that hides the Top Bar and toolbars, leaving the canvas with a small floating toolbar (undo, redo, zoom, fit, root). It changes nothing in the Bản đồ.
 _Avoid_: Zen mode (in Vietnamese UI text)

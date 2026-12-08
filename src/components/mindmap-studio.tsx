@@ -15,6 +15,7 @@ import {
   flattenOutline,
   foldForSearch,
   getTopic,
+  isCollapsedOnlyChange,
   libraryFromMap,
   mapTitle,
   progressOf,
@@ -165,6 +166,7 @@ function readStoredLibrary(): LibraryState | null {
           entries: parsed.entries.map((e) => ({
             ...e,
             folderId: typeof e.folderId === "string" && folderIds.has(e.folderId) ? e.folderId : null,
+            locked: e.locked === true,
           })),
           activeId: parsed.entries.some((e) => e.id === parsed.activeId) ? parsed.activeId : parsed.entries[0].id,
           folders,
@@ -281,13 +283,13 @@ interface DragState {
   moved: boolean;
 }
 
-type HintId = "child" | "auto" | "free" | "edit" | "crosslink" | "outline" | "level";
+type HintId = "child" | "auto" | "free" | "edit" | "crosslink" | "outline" | "level" | "lock";
 interface HintRec { n: number; off: boolean }
 type HintStore = Record<HintId, HintRec>;
 const HINT_KEY = "kwanmind.hints.v1";
 const emptyHintRec = (): HintRec => ({ n: 0, off: false });
 function freshHintStore(): HintStore {
-  return { child: emptyHintRec(), auto: emptyHintRec(), free: emptyHintRec(), edit: emptyHintRec(), crosslink: emptyHintRec(), outline: emptyHintRec(), level: emptyHintRec() };
+  return { child: emptyHintRec(), auto: emptyHintRec(), free: emptyHintRec(), edit: emptyHintRec(), crosslink: emptyHintRec(), outline: emptyHintRec(), level: emptyHintRec(), lock: emptyHintRec() };
 }
 function readHintStore(): HintStore {
   try {
@@ -311,11 +313,11 @@ export function MindmapStudio() {
   const sampleLib = useMemo(() => sampleLibrary("sample", 0), []);
   const lib = libEdited ?? storedLib ?? sampleLib;
   const active = activeEntry(lib);
-  const [session, setSession] = useState<SessionState>(() => createSession(active.state));
+  const [session, setSession] = useState<SessionState>(() => createSession(active.state, active.locked === true));
   const [sessionEntryId, setSessionEntryId] = useState(active.id);
   if (sessionEntryId !== active.id) {
     setSessionEntryId(active.id);
-    setSession(createSession(active.state));
+    setSession(createSession(active.state, active.locked === true));
   }
   const { map, sel, multi, editing, editDraft: editText, linkFrom } = session;
   const storedUi = useSyncExternalStore(subscribeStored, readStoredUiLang, getViSnapshot);
@@ -412,6 +414,10 @@ export function MindmapStudio() {
   const [outlineSeq, setOutlineSeq] = useState(0);
   const levelSeqRef = useRef(0);
   const [levelHintPending, setLevelHintPending] = useState<number | null>(null);
+  const [lockHintPending, setLockHintPending] = useState(false);
+  const [lockSeq, setLockSeq] = useState(0);
+  const lockAttemptedRef = useRef(false);
+  const lockDownRef = useRef<{ x: number; y: number } | null>(null);
   const handledSigRef = useRef<string | null>(null);
   const prevEditingRef = useRef<number | null>(null);
   const prevLinkRef = useRef<number | null>(null);
@@ -420,6 +426,12 @@ export function MindmapStudio() {
   const [railOverride, setRailOverride] = useState<boolean | null>(null);
   const railOpen = railOverride ?? storedRail ?? false;
   const setRailOpen = (open: boolean) => setRailOverride(open);
+  const locked = active.locked === true;
+  const [lockedSync, setLockedSync] = useState(locked);
+  if (lockedSync !== locked) {
+    setLockedSync(locked);
+    setSession((s) => (s.locked === locked ? s : { ...s, locked }));
+  }
   const storedRailWidth = useSyncExternalStore(subscribeStored, readStoredRailWidth, getNullSnapshot);
   const [railWidthOverride, setRailWidthOverride] = useState<number | null>(null);
   const railWidth = railWidthOverride ?? storedRailWidth ?? 300;
@@ -611,6 +623,26 @@ export function MindmapStudio() {
   const expandAllDisabled = !map.nodes.some((n) => n.collapsed && n.level <= maxLevel);
   const collapseAllDisabled =
     getTopic(map, 1)?.collapsed === true || childrenOf(map, 1).length === 0;
+  const noteLockAttempt = () => {
+    if (!locked || lockAttemptedRef.current) return;
+    lockAttemptedRef.current = true;
+    setLockHintPending(true);
+  };
+  const activeHintRefLock = activeHint?.id === "lock";
+  const toggleLock = () => {
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    setLibEdited({
+      ...flushed,
+      entries: flushed.entries.map((e) => (e.id === active.id ? { ...e, locked: !(e.locked === true) } : e)),
+    });
+    if (locked) {
+      if (activeHintRefLock) learnHint("lock");
+      setLockHintPending(false);
+      lockAttemptedRef.current = false;
+    } else {
+      setLockSeq((n) => n + 1);
+    }
+  };
   const trackLevelChange = (v: number) => {
     if (v !== maxLevel) {
       if (activeHint?.id === "level") learnHint("level");
@@ -699,12 +731,25 @@ export function MindmapStudio() {
   }, [theme]);
 
   const commit = (next: MapState) => {
+    if (locked && !isCollapsedOnlyChange(map, next)) noteLockAttempt();
     setSession((s) => commitMap(s, next));
   };
 
-  const undo = () => setSession(undoSession);
+  const undo = () => {
+    if (locked) {
+      noteLockAttempt();
+      return;
+    }
+    setSession(undoSession);
+  };
 
-  const redo = () => setSession(redoSession);
+  const redo = () => {
+    if (locked) {
+      noteLockAttempt();
+      return;
+    }
+    setSession(redoSession);
+  };
 
   const textOf = (n: Topic | undefined, lang = curLang): string => {
     if (!n) return "";
@@ -824,6 +869,21 @@ export function MindmapStudio() {
         return;
       }
       const inStage = Boolean(target?.closest("[data-km-stage]"));
+      if (locked && (e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {
+        e.preventDefault();
+        noteLockAttempt();
+        return;
+      }
+      if (
+        locked &&
+        inStage &&
+        (e.key === "Tab" || e.key === "Enter" || e.key === "Delete" || e.key === "Backspace" ||
+          ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "l"))
+      ) {
+        if (e.key === "Tab" || e.key === "Enter") e.preventDefault();
+        noteLockAttempt();
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         if (e.shiftKey) redo();
@@ -906,7 +966,7 @@ export function MindmapStudio() {
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, tbMenuOpen, cloudConfirm, guideOpen]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, tbMenuOpen, cloudConfirm, guideOpen, locked]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -962,6 +1022,19 @@ export function MindmapStudio() {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if ((e.target as HTMLElement).closest("input, button")) return;
     if (editing === node.id) return;
+    if (locked) {
+      if (e.ctrlKey || e.metaKey) {
+        const r = applyPointerSelect(session, node.id, "toggle");
+        setSession(r.session);
+      } else if (e.shiftKey) {
+        const r = applyPointerSelect(session, node.id, "branch");
+        setSession(r.session);
+      } else if (!(multi.includes(node.id) && multi.length > 1)) {
+        pick(node.id);
+      }
+      lockDownRef.current = { x: e.clientX, y: e.clientY };
+      return;
+    }
 
     if (linkFrom !== null) {
       if (node.id !== linkFrom) {
@@ -1140,6 +1213,10 @@ export function MindmapStudio() {
     }
   };
   const onStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (locked && lockDownRef.current && Math.hypot(e.clientX - lockDownRef.current.x, e.clientY - lockDownRef.current.y) > 6) {
+      noteLockAttempt();
+      lockDownRef.current = null;
+    }
     if (stagePointersRef.current.has(e.pointerId)) {
       stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
@@ -1204,6 +1281,10 @@ export function MindmapStudio() {
 
   const onStageDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (performance.now() < suppressUntilRef.current) return;
+    if (locked) {
+      noteLockAttempt();
+      return;
+    }
     if ((e.target as HTMLElement).closest(".km-node")) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1619,6 +1700,8 @@ export function MindmapStudio() {
       candidate = { id: "edit", sig: `edit:${editSeq}`, text: t.hintEdit };
     } else if (linkFrom !== null && hintAvail("crosslink", `link:${armSeq}`)) {
       candidate = { id: "crosslink", sig: `link:${armSeq}`, text: t.hintLink };
+    } else if (locked && lockHintPending && hintAvail("lock", `lock:${lockSeq}`)) {
+      candidate = { id: "lock", sig: `lock:${lockSeq}`, text: t.lockHint };
     } else if (view === "map" && childrenOf(map, 1).length === 0 && hintAvail("child", `child:${active.id}`)) {
       candidate = { id: "child", sig: `child:${active.id}`, text: t.hintChild };
     } else if (
@@ -1698,6 +1781,7 @@ export function MindmapStudio() {
 
   const guideServices: FirstMapServices = {
     apply: async (payload, signal) => {
+      if (locked) throw new Error(t.lockedReviewHint);
       if (signal.aborted) throw new Error("aborted");
       let next = map;
       const name = payload.centerName.trim();
@@ -1780,24 +1864,23 @@ export function MindmapStudio() {
         cmd("zoomIn", V.zoomIn, E.zoomIn, zoomIn),
         cmd("fit", V.fit, E.fit, fitZoom),
         cmd("root", V.rootTip, E.rootTip, centreRoot),
-        cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", !session.undoStack.length),
-        cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", !session.redoStack.length),
+        cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length),
+        cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length),
         cmd("exitFocus", V.exitFocus, E.exitFocus, () => setFocusMode(false)),
       ];
     }
     const out: PaletteCommand[] = [];
     if (view === "map" && selTopic) {
-      out.push(cmd("child", V.child, E.child, () => addChildAndEdit(sel), "Tab"));
+      out.push(cmd("child", V.child, E.child, () => addChildAndEdit(sel), "Tab", locked));
       if (selTopic.id !== 1) {
         out.push(
-          cmd("sibling", V.sibling, E.sibling, () => addSiblingAndEdit(sel), "Enter"),
+          cmd("sibling", V.sibling, E.sibling, () => addSiblingAndEdit(sel), "Enter", locked),
           cmd("checkbox", V.checkbox, E.checkbox, () =>
-            commit(setDone(map, sel, selTopic.done === null ? false : null)),
-          ),
+            commit(setDone(map, sel, selTopic.done === null ? false : null)), undefined, locked),
           cmd("multi", V.multi, E.multi, () => pick(sel)),
-          cmd("crosslink", V.crosslink, E.crosslink, toggleCrosslink, "Ctrl/⌘+L"),
+          cmd("crosslink", V.crosslink, E.crosslink, toggleCrosslink, "Ctrl/⌘+L", locked),
           cmd("openRail", V.openRail, E.openRail, openRail),
-          cmd("del", V.del, E.del, deleteSelected, "Del"),
+          cmd("del", V.del, E.del, deleteSelected, "Del", locked),
         );
         if (selChildren.length > 0) {
           out.push(
@@ -1834,8 +1917,8 @@ export function MindmapStudio() {
     out.push(
       cmd("expandAll", V.expandAll, E.expandAll, expandAll, undefined, expandAllDisabled),
       cmd("collapseAll", V.collapseAll, E.collapseAll, collapseAll, undefined, collapseAllDisabled),
-      cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", !session.undoStack.length),
-      cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", !session.redoStack.length),
+      cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length),
+      cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length),
       cmd("focus", V.focusMode, E.focusMode, enterFocus),
       cmd("png", V.exportPng, E.exportPng, () => void exportPng()),
       cmd("filemap", V.fileMap, E.fileMap, () => setIoOpen((v) => !v)),
@@ -1973,6 +2056,16 @@ export function MindmapStudio() {
           <span className="km-easy-label">{t.railToggle}</span>
         </button>
         <button
+          className={`km-iconbtn km-lockbtn${locked ? " on" : ""}`}
+          aria-label={locked ? t.unlockEditing : t.lockEditing}
+          title={locked ? t.unlockEditing : t.lockEditing}
+          aria-pressed={locked}
+          onClick={toggleLock}
+        >
+          <HeaderIcon id={locked ? "lock" : "unlock"} />
+          <span className="km-easy-label">{locked ? t.unlockEditing : t.lockEditing}</span>
+        </button>
+        <button
           ref={guideBtnRef}
           className={`km-iconbtn km-guidebtn${guideOpen ? " on" : ""}`}
           aria-label={t.guideAssistant}
@@ -2072,6 +2165,15 @@ export function MindmapStudio() {
                   </button>
                   <button role="menuitem" onClick={() => { setMoreOpen(false); setGuideOpen(true); }}>
                     {t.guideAssistant}
+                  </button>
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      toggleLock();
+                    }}
+                  >
+                    {locked ? t.unlockEditing : t.lockEditing}
                   </button>
                 </div>
               </div>
@@ -2320,6 +2422,10 @@ export function MindmapStudio() {
                           style={{ left: p.x, top: p.y }}
                           onPointerDown={(e) => onNodePointerDown(e, n)}
                           onDoubleClick={(e) => {
+                            if (locked) {
+                              noteLockAttempt();
+                              return;
+                            }
                             if ((e.target as HTMLElement).closest("input, button")) return;
                             setSession((s) => {
                               const p = pickTopic(s, n.id);
@@ -2432,18 +2538,19 @@ export function MindmapStudio() {
                       style={{ left: fbLeft, top: fbTop }}
                       onDoubleClick={(e) => e.stopPropagation()}
                     >
-                      <button aria-label={t.child} title={t.child} onClick={() => addChildAndEdit(sel)}>
+                      <button aria-label={t.child} title={t.child} disabled={locked} onClick={() => addChildAndEdit(sel)}>
                         <span aria-hidden="true">{"＋"}</span>
                       </button>
                       {selTopic.id !== 1 ? (
                         <>
                           {!narrow480 ? (
                           <>
-                          <button aria-label={t.sibling} title={t.sibling} onClick={() => addSiblingAndEdit(sel)}>
+                          <button aria-label={t.sibling} title={t.sibling} disabled={locked} onClick={() => addSiblingAndEdit(sel)}>
                             <span aria-hidden="true">{"⊕"}</span>
                           </button>
                           <button
                             className={selTopic.done !== null ? "on" : ""}
+                            disabled={locked}
                             aria-label={t.checkbox}
                             title={t.checkbox}
                             onClick={() =>
@@ -2491,6 +2598,7 @@ export function MindmapStudio() {
                                       <>
                                         <button
                                           role="menuitem"
+                                          disabled={locked}
                                           onClick={() => {
                                             addSiblingAndEdit(sel);
                                             setTbMenuSel(null);
@@ -2501,6 +2609,7 @@ export function MindmapStudio() {
                                         {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
                                         <button
                                           role="menuitem"
+                                          disabled={locked}
                                           aria-pressed={selTopic.done !== null}
                                           className={selTopic.done !== null ? "on" : ""}
                                           onClick={() => {
@@ -2538,6 +2647,7 @@ export function MindmapStudio() {
                                     </button>
                                     <button
                                       role="menuitem"
+                                      disabled={locked}
                                       onClick={() => {
                                         setIconPopSel(sel);
                                         setTbMenuSel(null);
@@ -2548,6 +2658,7 @@ export function MindmapStudio() {
                                     {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
                                     <button
                                       role="menuitem"
+                                      disabled={locked}
                                       aria-pressed={linkFrom !== null}
                                       className={linkFrom !== null ? "on" : ""}
                                       onClick={() => {
@@ -2569,6 +2680,7 @@ export function MindmapStudio() {
                                     <span className="km-sep km-seph" aria-hidden="true" />
                                     <button
                                       role="menuitem"
+                                      disabled={locked}
                                       className="km-danger"
                                       onClick={() => {
                                         deleteSelected();
@@ -2650,6 +2762,7 @@ export function MindmapStudio() {
                 : undefined
             }
             onClose={closeRail}
+            locked={locked}
             resizeHandle={
               <div
                 className="km-railresize"
@@ -2788,6 +2901,7 @@ export function MindmapStudio() {
           onCancel={() => runFlow({ type: "CANCEL" })}
           onConfirm={() => runFlow({ type: "CONFIRM" })}
           onRetry={() => runFlow({ type: "RETRY" })}
+          locked={locked}
         />
       ) : null}
       {paletteOpen ? (
@@ -2825,6 +2939,12 @@ export function MindmapStudio() {
           </div>
         </div>
       ) : null}
+      {locked && !focusMode ? (
+        <div className="km-lockchip" aria-hidden="true">
+          <HeaderIcon id="lock" size={14} />
+          <span>{t.locked}</span>
+        </div>
+      ) : null}
       {savedChip && easyRead ? (
         <div className="km-savedchip" role="status">
           {t.saved}
@@ -2850,7 +2970,9 @@ export function MindmapStudio() {
                       ? t.hintFreeMode
                       : activeHint.id === "level"
                         ? t.hintLevel
-                        : t.hintOutline}
+                        : activeHint.id === "lock"
+                          ? t.lockHint
+                          : t.hintOutline}
           </span>
           <button aria-label={t.dismissHint} onClick={() => dismissHint(activeHint.id)}>
             {"×"}
