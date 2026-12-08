@@ -11,6 +11,34 @@ const BASE = self.location.pathname.replace(/\/sw\.js$/, "");
 const PAGES = [`${BASE}/`];
 const EXTRA = [`${BASE}/offline.html`, `${BASE}/manifest.webmanifest`, `${BASE}/icon.svg`];
 let refreshing = null;
+// Ids of optional feature packages the person enabled (PO-PM2/ADR 0027),
+// sent by the page via KWANMIND_FEATURES; their lazy chunks are exempt from
+// the shell-refresh eviction below so they keep working offline. Unknown
+// message shapes (older pages) are simply ignored.
+let enabledFeatures = new Set();
+// Turbopack names lazy chunks by hash, not by the webpackChunkName magic
+// comment, so a filename pattern alone would miss them: also exempt a
+// cached chunk whose body carries the enabled package's implementation
+// marker (a string that exists only inside the package code, never in the
+// host registry/strings chunks).
+const FEATURE_MARKERS = { pomodoro: "Hết giờ làm" };
+
+async function featureExempt(request, cache, path) {
+  for (const id of enabledFeatures) {
+    if (!/^[a-z0-9-]+$/.test(id)) continue;
+    if (path.includes(`/feature-${id}-`)) return true;
+    const marker = FEATURE_MARKERS[id];
+    if (marker) {
+      try {
+        const hit = await cache.match(request);
+        if (hit && (await hit.clone().text()).includes(marker)) return true;
+      } catch {
+        // Unreadable cache entry: fall through to the eviction.
+      }
+    }
+  }
+  return false;
+}
 
 function assetsIn(html) {
   const found = new Set();
@@ -35,7 +63,7 @@ async function refreshShell() {
   await Promise.all(EXTRA.map((path) => cache.add(path).catch(() => undefined)));
   for (const request of await cache.keys()) {
     const path = new URL(request.url).pathname;
-    if (path.startsWith(`${BASE}/_next/static/`) && !needed.has(path)) await cache.delete(request);
+    if (path.startsWith(`${BASE}/_next/static/`) && !needed.has(path) && !(await featureExempt(request, cache, path))) await cache.delete(request);
   }
 }
 
@@ -96,4 +124,7 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "KWANMIND_REFRESH") refreshInBackground();
+  if (event.data?.type === "KWANMIND_FEATURES" && Array.isArray(event.data.ids)) {
+    enabledFeatures = new Set(event.data.ids.filter((id) => typeof id === "string"));
+  }
 });

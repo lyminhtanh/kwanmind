@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import dynamic from "next/dynamic";
 import {
   activeEntry,
@@ -115,6 +115,8 @@ import {
 import { downloadDriveFileText, ensureKwanmindDriveFolder, uploadDriveFile } from "@/lib/drive/drive";
 import { INITIAL_DRIVE, runDrive, type DriveEvent, type DriveServices, type DriveState } from "@/lib/guide/flow/drive-flow";
 import { DRIVE_STORAGE_KEY, loadDrive, saveDrive } from "@/lib/guide/flow/drive-storage";
+import { commandsForEnabledFeatures, getFeatureManifest, type FeatureManifest } from "@/lib/features/registry";
+import type { FeatureChip, FeatureHandle, FeaturePorts } from "@/lib/features/ports";
 import { CommandPalette, type PaletteCommand } from "./studio/CommandPalette";
 import { IconPicker } from "./studio/IconPicker";
 import { TopicIcon } from "./studio/TopicIcon";
@@ -124,11 +126,14 @@ import { LibraryPanel } from "./studio/LibraryPanel";
 import { NotePanel, type AsideRow } from "./studio/NotePanel";
 import { OutlineView } from "./studio/OutlineView";
 import { Shortcuts } from "./studio/Shortcuts";
-import { STR, type UiLang } from "./studio/strings";
+import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { Sprout } from "./studio/Sprout";
 
 type StageStyle = "mono" | "sky" | "warm" | "night";
 
+
+const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
+const FEATURES_ENABLED_KEY = "kwanmind.features.v1";
 
 const STORAGE_KEY_V1 = "kwanmind.map.v1";
 const STORAGE_KEY = "kwanmind.maps.v2";
@@ -456,6 +461,12 @@ export function MindmapStudio() {
     setLockedSync(locked);
     setSession((s) => (s.locked === locked ? s : { ...s, locked }));
   }
+  const pomodoroMapRef = useRef(map);
+  const pomodoroSelRef = useRef(sel);
+  const pomodoroLangRef = useRef(curLang);
+  const pomodoroUiRef = useRef(ui);
+  const pomodoroFocusRef = useRef(focusMode);
+  const pomodoroLockedRef = useRef(locked);
   const storedRailWidth = useSyncExternalStore(subscribeStored, readStoredRailWidth, getNullSnapshot);
   const [railWidthOverride, setRailWidthOverride] = useState<number | null>(null);
   const railWidth = railWidthOverride ?? storedRailWidth ?? 300;
@@ -520,6 +531,26 @@ export function MindmapStudio() {
       // Preference only.
     }
   }, [driveFlow]);
+  const [enabledFeatures, setEnabledFeatures] = useState<Set<string>>(() => {
+    try {
+      const parsed = JSON.parse(window.localStorage.getItem(FEATURES_ENABLED_KEY) ?? "{}") as Record<string, unknown>;
+      return new Set(Object.entries(parsed).filter(([, v]) => v === true).map(([k]) => k));
+    } catch {
+      return new Set();
+    }
+  });
+  const [loadedFeatures, setLoadedFeatures] = useState<Set<string>>(new Set());
+  const [featureRegisteredCommands, setFeatureRegisteredCommands] = useState<
+    Array<{ featureId: string; id: string; label: { vi: string; en: string }; run: () => void }>
+  >([]);
+  const [pomodoroPanelOpen, setPomodoroPanelOpen] = useState(false);
+  const [pomodoroPanelComponent, setPomodoroPanelComponent] = useState<ComponentType<{ t: StudioStrings; onClose?: () => void }> | null>(null);
+  const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
+  const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
+  const [featureLoadError, setFeatureLoadError] = useState(false);
+  const featureHandlesRef = useRef<Map<string, FeatureHandle>>(new Map());
+  const pomodoroToastTimerRef = useRef<number | null>(null);
+  const featureAutoLoadRef = useRef(false);
   useEffect(() => {
     let alive = true;
     listCloudLinks().then((rs) => {
@@ -854,6 +885,16 @@ export function MindmapStudio() {
     if (!isCollapsedOnlyChange(map, next)) setCloudLastErrorKind((k) => (k === "relogin" ? k : null));
     setSession((s) => commitMap(s, next));
   };
+  const pomodoroCommitRef = useRef(commit);
+  useEffect(() => {
+    pomodoroMapRef.current = map;
+    pomodoroSelRef.current = sel;
+    pomodoroLangRef.current = curLang;
+    pomodoroUiRef.current = ui;
+    pomodoroFocusRef.current = focusMode;
+    pomodoroLockedRef.current = locked;
+    pomodoroCommitRef.current = commit;
+  });
 
   const undo = () => {
     if (locked) {
@@ -1964,6 +2005,146 @@ export function MindmapStudio() {
     await withCloudSaving(() => persistDriveMap(serializeMap(session.map)));
   };
 
+  const persistEnabledFeatures = (ids: Set<string>) => {
+    try {
+      window.localStorage.setItem(FEATURES_ENABLED_KEY, JSON.stringify(Object.fromEntries([...ids].map((id) => [id, true]))));
+    } catch {
+      // Preference only.
+    }
+    try {
+      navigator.serviceWorker?.controller?.postMessage({ type: "KWANMIND_FEATURES", ids: [...ids] });
+    } catch {
+      // No service worker yet; the next enable/load re-sends the list.
+    }
+  };
+  const buildFeaturePorts = (manifest: FeatureManifest): FeaturePorts => ({
+    map: {
+      selection: () => {
+        const topic = getTopic(pomodoroMapRef.current, pomodoroSelRef.current);
+        if (!topic) return null;
+        const lang = pomodoroLangRef.current;
+        return { id: topic.id, text: topic.text[lang] ?? Object.values(topic.text)[0] ?? "" };
+      },
+      writeDone: (topicId, done) => {
+        if (pomodoroLockedRef.current) {
+          if (!lockAttemptedRef.current) {
+            lockAttemptedRef.current = true;
+            setLockHintPending(true);
+          }
+          return { ok: false, reason: "locked" };
+        }
+        const current = pomodoroMapRef.current;
+        if (!getTopic(current, topicId)) return { ok: false, reason: "missing" };
+        pomodoroCommitRef.current(setDone(current, topicId, done));
+        return { ok: true };
+      },
+    },
+    clock: {
+      now: () => Date.now(),
+      every: (ms, cb) => {
+        const id = window.setInterval(cb, ms);
+        return () => window.clearInterval(id);
+      },
+    },
+    storage: {
+      get: () => {
+        try {
+          const raw = window.localStorage.getItem(manifest.storageNamespace);
+          return raw ? (JSON.parse(raw) as unknown) : null;
+        } catch {
+          return null;
+        }
+      },
+      set: (value) => {
+        try {
+          window.localStorage.setItem(manifest.storageNamespace, JSON.stringify(value));
+        } catch {
+          // Storage can be unavailable; the session still runs in memory.
+        }
+      },
+      clear: () => {
+        try {
+          window.localStorage.removeItem(manifest.storageNamespace);
+        } catch {
+          // Nothing to clear.
+        }
+      },
+    },
+    notify: (message) => {
+      if (pomodoroFocusRef.current) return;
+      setPomodoroToast(pomodoroUiRef.current === "en" ? message.en : message.vi);
+      if (pomodoroToastTimerRef.current !== null) window.clearTimeout(pomodoroToastTimerRef.current);
+      pomodoroToastTimerRef.current = window.setTimeout(() => setPomodoroToast(null), 6000);
+    },
+    ui: {
+      palette: {
+        register: (command) => {
+          setFeatureRegisteredCommands((prev) =>
+            prev.some((c) => c.featureId === manifest.id && c.id === command.id)
+              ? prev
+              : [...prev, { featureId: manifest.id, id: command.id, label: command.label, run: command.run }],
+          );
+        },
+      },
+      chip: { set: (chip) => setPomodoroChip(chip) },
+      openPanel: () => setPomodoroPanelOpen(true),
+    },
+  });
+  const loadFeature = async (manifest: FeatureManifest): Promise<boolean> => {
+    if (featureHandlesRef.current.has(manifest.id)) return true;
+    try {
+      const mod = await manifest.loader();
+      const handle = mod.create(buildFeaturePorts(manifest));
+      featureHandlesRef.current.set(manifest.id, handle);
+      setPomodoroPanelComponent(
+        () => mod.Panel as ComponentType<{ t: StudioStrings; onClose?: () => void }>,
+      );
+      setLoadedFeatures((prev) => new Set(prev).add(manifest.id));
+      setFeatureLoadError(false);
+      return true;
+    } catch {
+      setFeatureLoadError(true);
+      return false;
+    }
+  };
+  const toggleFeature = async (manifest: FeatureManifest) => {
+    if (enabledFeatures.has(manifest.id)) {
+      featureHandlesRef.current.get(manifest.id)?.dispose();
+      featureHandlesRef.current.delete(manifest.id);
+      const next = new Set(enabledFeatures);
+      next.delete(manifest.id);
+      setEnabledFeatures(next);
+      persistEnabledFeatures(next);
+      setLoadedFeatures((prev) => {
+        const copy = new Set(prev);
+        copy.delete(manifest.id);
+        return copy;
+      });
+      setFeatureRegisteredCommands((prev) => prev.filter((c) => c.featureId !== manifest.id));
+      setPomodoroChip(null);
+      setPomodoroPanelOpen(false);
+      setPomodoroPanelComponent(null);
+      setFeatureLoadError(false);
+      return;
+    }
+    const next = new Set(enabledFeatures).add(manifest.id);
+    setEnabledFeatures(next);
+    persistEnabledFeatures(next);
+    const ok = await loadFeature(manifest);
+    if (ok) setPomodoroPanelOpen(true);
+  };
+  useEffect(() => {
+    if (featureAutoLoadRef.current) return;
+    featureAutoLoadRef.current = true;
+    if (enabledFeatures.size === 0) return;
+    persistEnabledFeatures(enabledFeatures);
+    for (const manifest of [POMODORO_MANIFEST]) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time lazy load of a previously enabled package
+      if (enabledFeatures.has(manifest.id)) void loadFeature(manifest);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const exportPng = async () => {
     const palette = getExportPalette();
     const svg = buildMapSvg(displayMap, {
@@ -2324,6 +2505,8 @@ export function MindmapStudio() {
     setMoreOpen(false);
     setHelpOpen(false);
     setGuideOpen(false);
+    setPomodoroPanelOpen(false);
+    setPomodoroToast(null);
     setFocusMode(true);
   };
   /* eslint-disable react-hooks/refs -- command handlers run only on user activation */
@@ -2414,6 +2597,16 @@ export function MindmapStudio() {
       cmd("filemap", V.fileMap, E.fileMap, () => setIoOpen((v) => !v)),
       cmd("guide", V.guideAssistant, E.guideAssistant, () => setGuideOpen(true)),
     );
+    for (const fc of commandsForEnabledFeatures(enabledFeatures, loadedFeatures)) {
+      out.push(
+        cmd(fc.id, fc.label.vi, fc.label.en, () =>
+          featureHandlesRef.current.get(fc.featureId)?.runCommand(fc.id),
+        ),
+      );
+    }
+    for (const rc of featureRegisteredCommands) {
+      if (!out.some((c) => c.id === rc.id)) out.push(cmd(rc.id, rc.label.vi, rc.label.en, rc.run));
+    }
     return out;
   })();
   /* eslint-enable react-hooks/refs */
@@ -2694,6 +2887,18 @@ export function MindmapStudio() {
                   >
                     {locked ? t.unlockEditing : t.lockEditing}
                   </button>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-PM toggle state */}
+                  <button
+                    role="menuitem"
+                    aria-pressed={enabledFeatures.has(POMODORO_MANIFEST.id)}
+                    onClick={() => {
+                      setMoreOpen(false);
+                      void toggleFeature(POMODORO_MANIFEST);
+                    }}
+                  >
+                    {`${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
+                  </button>
+                  {featureLoadError ? <div className="km-lb">{t.pomodoroLoadError}</div> : null}
                 </div>
               </div>
             </>
@@ -3462,6 +3667,27 @@ export function MindmapStudio() {
           driveBusy={driveBusy}
           onDriveEvent={(event) => void runDriveEvent(event)}
         />
+      ) : null}
+      {pomodoroPanelOpen && !focusMode && pomodoroPanelComponent && enabledFeatures.has(POMODORO_MANIFEST.id)
+        ? (() => {
+            const PomodoroPanelComponent = pomodoroPanelComponent;
+            return <PomodoroPanelComponent t={t} onClose={() => setPomodoroPanelOpen(false)} />;
+          })()
+        : null}
+      {pomodoroChip && enabledFeatures.has(POMODORO_MANIFEST.id) && !focusMode ? (
+        <button
+          type="button"
+          className="km-pomodorochip"
+          aria-label={pomodoroChip.label[ui]}
+          onClick={() => setPomodoroPanelOpen(true)}
+        >
+          {pomodoroChip.label[ui]}
+        </button>
+      ) : null}
+      {pomodoroToast && !focusMode ? (
+        <div className="km-toast" role="status">
+          {pomodoroToast}
+        </div>
       ) : null}
       {paletteOpen ? (
         <div className="km-helpwrap">

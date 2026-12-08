@@ -86,6 +86,17 @@ The per-Bản đồ locked state on this device: touch and keys cannot edit the
 Bản đồ while viewing, scrolling, zooming and selecting stay normal.
 _Avoid_: readonly, chế độ chỉ đọc (in Vietnamese UI text)
 
+**Hẹn giờ tập trung**:
+The optional Focus timer package: a work/break countdown attached to the
+Chủ đề selected when a session starts. Off by default until enabled in
+the ⋯ menu; finishing work never ticks a checkbox by itself.
+_Avoid_: Pomodoro (in Vietnamese UI text)
+
+**Phiên tập trung**:
+One completed work stretch of the Hẹn giờ tập trung, counted per Chủ đề
+on this device only. It is never written into the File bản đồ.
+_Avoid_: Pomodoro (in Vietnamese UI text)
+
 **Chế độ tập trung**:
 A view-only mode that hides the Top Bar and toolbars, leaving the canvas with a small floating toolbar (undo, redo, zoom, fit, root). It changes nothing in the Bản đồ.
 _Avoid_: Zen mode (in Vietnamese UI text)

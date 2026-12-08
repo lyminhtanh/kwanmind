@@ -1,0 +1,72 @@
+// Static in-repo feature registry (PO-PM2, ADR 0027): id → manifest with a
+// dynamic `import()` loader. The host imports only this file and the port
+// interfaces; package implementations load on first enable. Packages are
+// off by default: no palette commands, no chip, no chunk request.
+
+import type { FeatureModule } from "./ports";
+
+export interface FeatureManifestCommand {
+  id: string;
+  label: { vi: string; en: string };
+}
+
+export interface FeatureManifest {
+  id: string;
+  version: string;
+  apiVersion: string;
+  name: { vi: string; en: string };
+  loader: () => Promise<FeatureModule>;
+  paletteCommands: FeatureManifestCommand[];
+  ports: string[];
+  storageNamespace: string;
+}
+
+export const HOST_API_VERSION = "1";
+
+export const FEATURES: FeatureManifest[] = [
+  {
+    id: "pomodoro",
+    version: "1.0.0",
+    apiVersion: "1",
+    name: { vi: "Hẹn giờ tập trung", en: "Focus timer" },
+    loader: () =>
+      import(
+        /* webpackChunkName: "feature-pomodoro" */
+        "../../features/pomodoro"
+      ).then((m) => m.default),
+    paletteCommands: [
+      { id: "pomodoro.open", label: { vi: "Bắt đầu phiên tập trung", en: "Start a focus session" } },
+    ],
+    ports: ["map.selection", "map.writeDone", "clock", "storage", "notify", "ui.palette", "ui.chip", "ui.openPanel"],
+    storageNamespace: "kwanmind.pomodoro.v1",
+  },
+];
+
+export function getFeatureManifest(id: string): FeatureManifest | null {
+  return FEATURES.find((f) => f.id === id) ?? null;
+}
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Chunk path pattern the service worker exempts for an enabled package
+ * (mirrors `path.includes("/feature-{id}-")` in public/sw.js). */
+export function featureChunkPattern(id: string): RegExp {
+  return new RegExp(`/feature-${escapeRegExp(id)}-`);
+}
+
+export interface VisibleFeatureCommand extends FeatureManifestCommand {
+  featureId: string;
+}
+
+/** Palette commands are visible only for features both enabled and loaded. */
+export function commandsForEnabledFeatures(
+  enabledIds: ReadonlySet<string>,
+  loadedIds: ReadonlySet<string>,
+): VisibleFeatureCommand[] {
+  const out: VisibleFeatureCommand[] = [];
+  for (const manifest of FEATURES) {
+    if (!enabledIds.has(manifest.id) || !loadedIds.has(manifest.id)) continue;
+    for (const command of manifest.paletteCommands) out.push({ ...command, featureId: manifest.id });
+  }
+  return out;
+}
