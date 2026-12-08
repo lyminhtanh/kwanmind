@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { childrenOf, getTopic, parseMindmap, setText } from "./mindmap.ts";
+import { childrenOf, getTopic, isCollapsedOnlyChange, parseMindmap, setCollapsed, setText } from "./mindmap.ts";
 import {
   addChildSession,
   addSiblingSession,
@@ -268,4 +268,22 @@ test("link mode toggles from selection and clears", () => {
   assert.equal(s.linkFrom, null);
   assert.equal(clearLinkFrom(s), s);
   assert.equal(setEditDraft(s, "x").editDraft, "x");
+});
+
+test("isCollapsedOnlyChange distinguishes view-only collapse toggles from content edits", () => {
+  const base = session().map;
+  assert.equal(isCollapsedOnlyChange(base, base), true);
+  assert.equal(isCollapsedOnlyChange(base, setCollapsed(base, 2, true)), true);
+  assert.equal(isCollapsedOnlyChange(base, setText(base, 2, "en", "changed")), false);
+});
+
+test("locked session refuses content commits but allows collapse-only commits", () => {
+  const lockedSession = { ...createSession(session().map), locked: true };
+  const textNext = setText(lockedSession.map, 2, "en", "changed");
+  assert.equal(commitMap(lockedSession, textNext), lockedSession);
+  const collapsedNext = setCollapsed(lockedSession.map, 2, true);
+  const after = commitMap(lockedSession, collapsedNext);
+  assert.notEqual(after, lockedSession);
+  assert.equal(getTopic(after.map, 2).collapsed, true);
+  assert.equal(after.undoStack.length, 1);
 });

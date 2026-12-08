@@ -31,6 +31,7 @@ interface Props {
   onLangChange: (lang: string) => void;
   onJump: (id: number) => void;
   onClose: () => void;
+  locked?: boolean;
   iconValue?: TopicIconId | null;
   iconLabels?: Record<TopicIconId, string>;
   onPickIcon?: (id: TopicIconId) => void;
@@ -59,6 +60,7 @@ export function NotePanel({
   onLangChange,
   onJump,
   onClose,
+  locked = false,
   iconValue = null,
   iconLabels,
   onPickIcon,
@@ -89,7 +91,7 @@ export function NotePanel({
             aria-label={t.levelSelectLabel}
             title={t.levelSelectLabel}
             value={selectedLevel}
-            disabled={selectedIsRoot}
+            disabled={selectedIsRoot || locked}
             onChange={(e) => onLevelChange(Number(e.target.value))}
           >
             {[1, 2, 3].map((value) => (
@@ -114,6 +116,7 @@ export function NotePanel({
           {t.definition} ({curLang.toUpperCase()})
         </label>
         <textarea
+          readOnly={locked}
           rows={2}
           value={definition}
           placeholder={`${t.definition} (${curLang})`}

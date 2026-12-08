@@ -1790,6 +1790,94 @@ test("library drawer at 390px closes after picking a map", async ({ page }) => {
   await expect(page.locator('[data-node-id="1"]')).toContainText("Ý mới");
 });
 
+test("lock mode blocks every edit path but keeps reading open; unlocking restores edits with one undo step", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').click();
+  const lockBtn = page.locator("header .km-lockbtn");
+  await lockBtn.click();
+  await expect(lockBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".km-lockchip")).toContainText("Đang khóa");
+  const node = page.locator('[data-node-id="2"]');
+  const leftBefore = await node.evaluate((el) => (el as HTMLElement).style.left);
+  const box = await node.boundingBox();
+  if (!box) throw new Error("node missing");
+  const sx = box.x + box.width / 2;
+  const sy = box.y + box.height / 2;
+  await firePointer(page, "pointerdown", 51, sx, sy, false, '[data-node-id="2"]');
+  await firePointer(page, "pointermove", 51, sx + 80, sy, false, ".km-stage");
+  await firePointer(page, "pointerup", 51, sx + 80, sy, false, ".km-stage");
+  expect(await node.evaluate((el) => (el as HTMLElement).style.left)).toBe(leftBefore);
+  await expect(page.getByRole("button", { name: "Hoàn tác" })).toBeDisabled();
+  await expect(page.locator(".km-smartchip")).toContainText("Đang khóa — bấm nút ổ khóa");
+  await node.dblclick();
+  await expect(page.locator(".km-node .edit")).toHaveCount(0);
+  const nodeCount = await page.locator(".km-node").count();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Delete");
+  expect(await page.locator(".km-node").count()).toBe(nodeCount);
+  await expect(page.locator(".km-floatbar").getByRole("button", { name: "☑ Checkbox" })).toBeDisabled();
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await expect(page.locator(".km-rail textarea")).toHaveAttribute("readonly", "");
+  await expect(page.locator(".km-rail select")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.locator("header").getByRole("button", { name: "Mở khóa" }).click();
+  await expect(page.locator(".km-lockchip")).toHaveCount(0);
+  await node.dblclick();
+  const editor = page.locator(".km-node .edit");
+  await editor.fill("Tokens đã sửa");
+  await editor.press("Escape");
+  await expect(node).toContainText("Tokens đã sửa");
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(node).toContainText("Tokens");
+  await expect(node).not.toContainText("Tokens đã sửa");
+});
+
+test("lock state persists per map across reload and switching; export carries no lock field", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.reload();
+  await expect(page.locator(".km-lockchip")).toBeVisible();
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
+  await expect(page.locator(".km-lockchip")).toHaveCount(0);
+  await page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" }).click();
+  await expect(page.locator(".km-lockchip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await page.getByRole("button", { name: "Xuất ra ô" }).click();
+  await expect(page.locator("#km-io textarea")).not.toHaveValue(/"locked"/);
+});
+
+test("guide confirm is disabled while locked and applies once after unlocking", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
+  await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
+  await dialog.getByRole("button", { name: "Học một chủ đề" }).click();
+  await dialog.locator(".km-stepcard input").first().fill("Bản đồ khóa");
+  await dialog.getByRole("button", { name: "Tiếp" }).click();
+  await dialog.locator(".km-stepcard input").first().fill("Chủ đề khóa");
+  await dialog.getByRole("button", { name: "Tiếp" }).click();
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await expect(dialog).toContainText("Đang khóa — mở khóa để sửa");
+  await expect(dialog.getByRole("button", { name: "Xác nhận" })).toBeDisabled();
+  await page.locator("header").getByRole("button", { name: "Mở khóa" }).click();
+  await dialog.getByRole("button", { name: "Xác nhận" }).click();
+  await expect(dialog).toContainText("Đã xong");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Bản đồ khóa");
+  await expect(page.locator(".km-node").filter({ hasText: "Chủ đề khóa" })).toHaveCount(1);
+});
+
+test("lock toggle lives in the header menu at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator("header").getByRole("button", { name: "Khóa sửa" })).toBeHidden();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
+  await expect(page.locator(".km-lockchip")).toBeVisible();
+});
+
 // PO-MB3/PO-MB4: seed a map directly in library storage (root + N level-2
 // children) so the first-load decision sees a known displayed tree size.
 async function seedFlatMap(page: import("@playwright/test").Page, childCount: number) {

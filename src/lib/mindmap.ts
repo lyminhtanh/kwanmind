@@ -501,6 +501,36 @@ export function setDone(state: MapState, id: number, done: boolean | null): MapS
   return patch(state, id, { done });
 }
 
+/**
+ * True when two maps differ only in collapsed flags (a view operation).
+ * The editing lock (studio session gate) allows only these changes.
+ */
+export function isCollapsedOnlyChange(a: MapState, b: MapState): boolean {
+  if (a === b) return true;
+  if (a.nodes.length !== b.nodes.length) return false;
+  if (JSON.stringify(a.links) !== JSON.stringify(b.links)) return false;
+  if (JSON.stringify(a.langs) !== JSON.stringify(b.langs)) return false;
+  if (JSON.stringify(a.title) !== JSON.stringify(b.title)) return false;
+  for (let i = 0; i < a.nodes.length; i++) {
+    const x = a.nodes[i];
+    const y = b.nodes[i];
+    if (x.id !== y.id) return false;
+    if (
+      JSON.stringify(x.text) !== JSON.stringify(y.text) ||
+      JSON.stringify(x.def) !== JSON.stringify(y.def) ||
+      x.done !== y.done ||
+      x.parent !== y.parent ||
+      x.level !== y.level ||
+      x.x !== y.x ||
+      x.y !== y.y ||
+      x.icon !== y.icon
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function setCollapsed(state: MapState, id: number, collapsed: boolean): MapState {
   if (!getTopic(state, id)) return state;
   return patch(state, id, { collapsed });
@@ -800,6 +830,8 @@ export interface LibraryEntry {
   state: MapState;
   /** Folder id, or null for the root group ("Chưa vào thư mục"). */
   folderId: string | null;
+  /** Per-device editing lock (PO-LK); never written into the File bản đồ. */
+  locked?: boolean;
 }
 
 export interface LibraryState {

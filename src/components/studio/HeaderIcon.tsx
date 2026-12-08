@@ -1,6 +1,6 @@
 "use client";
 
-export type HeaderIconId = "library" | "rail" | "guide" | "focus" | "more";
+export type HeaderIconId = "library" | "rail" | "guide" | "focus" | "more" | "lock" | "unlock";
 
 export function HeaderIcon({ id, size = 20 }: { id: HeaderIconId; size?: number }) {
   return (
@@ -37,6 +37,16 @@ export function HeaderIcon({ id, size = 20 }: { id: HeaderIconId; size?: number 
         </>
       ) : id === "focus" ? (
         <path d="M4 9 L4 4 L9 4 M15 4 L20 4 L20 9 M20 15 L20 20 L15 20 M9 20 L4 20 L4 15" />
+      ) : id === "lock" ? (
+        <>
+          <path d="M8 10 V7 a4 4 0 0 1 8 0 V10" />
+          <rect x={5} y={10} width={14} height={10} rx={2} fill="currentColor" stroke="none" />
+        </>
+      ) : id === "unlock" ? (
+        <>
+          <path d="M8 10 V7 a4 4 0 0 1 7.8 -1.4" />
+          <rect x={5} y={10} width={14} height={10} rx={2} />
+        </>
       ) : (
         <>
           <circle cx={5} cy={12} r={1.8} fill="currentColor" stroke="none" />

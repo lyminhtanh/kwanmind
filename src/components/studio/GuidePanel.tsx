@@ -29,6 +29,7 @@ interface Props {
   onCancel: () => void;
   onConfirm: () => void;
   onRetry: () => void;
+  locked?: boolean;
 }
 
 interface Bubble {
@@ -57,6 +58,7 @@ export function GuidePanel({
   onCancel,
   onConfirm,
   onRetry,
+  locked = false,
 }: Props) {
   const [messages, setMessages] = useState<Bubble[]>([{ role: "guide", text: t.guideGreeting }]);
   const [input, setInput] = useState("");
@@ -222,6 +224,7 @@ export function GuidePanel({
               onCancel={onCancel}
               onConfirm={onConfirm}
               onRetry={onRetry}
+              locked={locked}
             />
           ) : flow.step === "idle" ? (
             <div className="km-stepcard">
@@ -284,6 +287,7 @@ function StepCard({
   onCancel,
   onConfirm,
   onRetry,
+  locked = false,
 }: {
   t: StudioStrings;
   flow: FirstMapState;
@@ -299,6 +303,7 @@ function StepCard({
   onCancel: () => void;
   onConfirm: () => void;
   onRetry: () => void;
+  locked?: boolean;
 }) {
   const [centerDraft, setCenterDraft] = useState(flow.centerName ?? currentRootName);
   const [branchDrafts, setBranchDrafts] = useState<string[]>(
@@ -358,6 +363,7 @@ function StepCard({
       {flow.step === "review" ? (
         <>
           <b>{t.reviewTitle}</b>
+          {locked ? <p className="km-lb">{t.lockedReviewHint}</p> : null}
           {reviewLines.map((line, i) => (
             <div key={i}>{line}</div>
           ))}
@@ -389,7 +395,7 @@ function StepCard({
           </button>
         ) : null}
         {flow.step === "review" ? (
-          <button type="button" disabled={busy} onClick={onConfirm}>
+          <button type="button" disabled={busy || locked} onClick={onConfirm}>
             {t.confirmBtn}
           </button>
         ) : null}

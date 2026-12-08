@@ -200,8 +200,8 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-confirm { max-width: 480px; }
 .km-confirmrow { display: flex; gap: var(--space-sm); justify-content: flex-end; margin-top: calc(var(--space-xs) * 3.5); }
 @media (max-width: 480px) {
-  .km-top .km-libwrap > button, .km-top .km-focusbtn, .km-top .km-guidebtn { display: none; }
-  html.easy-read .km-top .km-libwrap > button, html.easy-read .km-top .km-focusbtn { display: none; }
+  .km-top .km-libwrap > button, .km-top .km-focusbtn, .km-top .km-guidebtn, .km-top .km-lockbtn { display: none; }
+  html.easy-read .km-top .km-libwrap > button, html.easy-read .km-top .km-focusbtn, html.easy-read .km-top .km-lockbtn { display: none; }
   .km-top { gap: var(--space-xs); }
   .km-topright { gap: 0; }
   .km-top .km-seg button { padding: calc(var(--space-xs) * 0.75) var(--space-xs); font-size: var(--text-caption); }
@@ -256,6 +256,8 @@ html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }
 .km-libdate { flex: none; }
 @media (max-width: 480px) { .km-libdate { display: none; } }
 .km-libpop { top: 100%; left: auto; right: 0; width: max-content; min-width: 190px; z-index: 41; }
+.km-lockchip { position: fixed; left: calc(var(--space-lg) + env(safe-area-inset-left, 0px)); top: calc(64px + env(safe-area-inset-top, 0px)); z-index: 24; display: flex; align-items: center; gap: var(--space-xs); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-md); pointer-events: none; font-size: var(--text-sm); }
+html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
 .km-keys { margin-top: calc(var(--space-xs) * 10); }
 .km-keys h2 { font-size: var(--text-lg); font-weight: 600; letter-spacing: var(--tracking-title); margin: calc(var(--space-xs) * 7) 0 var(--space-md); }
 .km-keys table { border-collapse: collapse; width: 100%; font-size: var(--text-control); }

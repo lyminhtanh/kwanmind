@@ -15,6 +15,7 @@ import {
   cloneState,
   descendantsOf,
   getTopic,
+  isCollapsedOnlyChange,
   moveTopic,
   removeTopics,
   reorderTopic,
@@ -38,9 +39,11 @@ export interface SessionState {
   redoStack: MapState[];
   /** True between focusing the definition box and blurring it. */
   defSnapDone: boolean;
+  /** Editing lock gate (PO-LK): content changes are refused while true. */
+  locked?: boolean;
 }
 
-export function createSession(map: MapState): SessionState {
+export function createSession(map: MapState, locked = false): SessionState {
   return {
     map,
     sel: 1,
@@ -52,6 +55,7 @@ export function createSession(map: MapState): SessionState {
     undoStack: [],
     redoStack: [],
     defSnapDone: false,
+    locked,
   };
 }
 
@@ -66,6 +70,7 @@ function pushUndo(s: SessionState, base: MapState): SessionState {
 /** Apply a new map as one undoable step. */
 export function commitMap(s: SessionState, next: MapState): SessionState {
   if (next === s.map) return s;
+  if (s.locked && !isCollapsedOnlyChange(s.map, next)) return s;
   return { ...pushUndo(s, s.map), map: next };
 }
 
@@ -157,7 +162,7 @@ function textIn(s: SessionState, id: number, lang: string): string {
 }
 
 export function beginEditSession(s: SessionState, id: number, lang: string): SessionState {
-  if (!getTopic(s.map, id)) return s;
+  if (s.locked || !getTopic(s.map, id)) return s;
   const picked = pickTopic(s, id);
   return { ...picked, editing: id, editDraft: textIn(s, id, lang), editSelectAll: false };
 }
@@ -186,6 +191,7 @@ export function addChildSession(
   lang: string,
   at?: { x: number; y: number },
 ): SessionState {
+  if (s.locked) return s;
   const added = addTopic(s.map, parentId, lang);
   if (added.id < 0) return s;
   const next = at
@@ -200,6 +206,7 @@ export function addSiblingSession(
   id: number,
   lang: string,
 ): SessionState {
+  if (s.locked) return s;
   const added = addSibling(s.map, id, lang);
   if (added.id < 0) return s;
   const committed = commitMap(s, added.state);
@@ -249,7 +256,7 @@ export function splitTopicSession(
   lang: string,
   cursorPos: number,
 ): SessionState {
-  if (s.editing === null || s.editing === 1) return s;
+  if (s.locked || s.editing === null || s.editing === 1) return s;
   const id = s.editing;
   const draft = normalizeEditDraft(s.editDraft);
   const left = draft.slice(0, cursorPos).trim() || textIn(s, id, lang);
@@ -270,6 +277,7 @@ export function splitTopicSession(
 
 /** Delete the selection (never the root); selection falls back to the parent. */
 export function deleteSelectedSession(s: SessionState): SessionState {
+  if (s.locked) return s;
   const ids = s.multi.filter((id) => id !== 1);
   if (!ids.length) return s;
   const firstParent = getTopic(s.map, ids[0])?.parent ?? 1;
@@ -315,6 +323,7 @@ export interface DropInput {
  * layout on empty space → reorder a single dragged topic among siblings.
  */
 export function applyDrop(s: SessionState, drop: DropInput): SessionState {
+  if (s.locked) return s;
   const dragged = new Set(drop.ids);
   if (drop.targetId !== null && !dragged.has(drop.targetId)) {
     const tops = drop.ids.filter(
