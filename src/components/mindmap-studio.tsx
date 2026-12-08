@@ -27,6 +27,7 @@ import {
   setActiveLibraryEntry,
   setCollapsed,
   setDone,
+  shouldOpenOutlineFirst,
   setLevel,
   setText,
   setTopicIcon,
@@ -508,12 +509,14 @@ export function MindmapStudio() {
   const [dragSheetH, setDragSheetH] = useState<number | null>(null);
   const [kbInset, setKbInset] = useState(0);
   const [vvHeight, setVvHeight] = useState(() => (typeof window !== "undefined" ? window.innerHeight : 800));
+  const [vvBottom, setVvBottom] = useState(() => (typeof window !== "undefined" ? window.innerHeight : 800));
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
     const onResize = () => {
       setKbInset(Math.max(0, window.innerHeight - vv.height));
       setVvHeight(vv.height);
+      setVvBottom(vv.offsetTop + vv.height);
     };
     vv.addEventListener("resize", onResize);
     return () => vv.removeEventListener("resize", onResize);
@@ -914,14 +917,16 @@ export function MindmapStudio() {
     if (!stage || !nodeEl) return;
     const rect = nodeEl.getBoundingClientRect();
     const stageRect = stage.getBoundingClientRect();
-    const visibleBottom = kbInset > 0 ? vvHeight : stageRect.bottom;
+    const visibleBottom = kbInset > 0 ? vvBottom : stageRect.bottom;
     const bottomLimit = Math.min(stageRect.bottom, visibleBottom) - 12;
     if (rect.bottom > bottomLimit) {
       stage.scrollTop += rect.bottom - bottomLimit;
     } else if (rect.top < stageRect.top + 8) {
       stage.scrollTop -= stageRect.top + 8 - rect.top;
     }
-  }, [editing, kbInset, vvHeight]);
+    // editText included: the auto-growing textarea can push the node's
+    // bottom back under the keyboard as the person types.
+  }, [editing, kbInset, vvBottom, editText]);
 
   const openPalette = () => {
     if (editing !== null) finishEdit();
@@ -1068,12 +1073,18 @@ export function MindmapStudio() {
   });
   const treeBounds = boundsOfSized(sizedVisible);
   const canvasW = Math.max(320, ...sizedVisible.map((n) => n.x + n.width + 40));
-  const canvasH = Math.max(320, ...sizedVisible.map((n) => n.y + n.height + 80));
+  // While editing, the canvas grows by the keyboard inset (PO-MB4): the
+  // fixed 80px bottom padding alone cannot scroll a bottom-edge node fully
+  // above a tall virtual keyboard, so the extra room is scrollable space.
+  const canvasH =
+    Math.max(320, ...sizedVisible.map((n) => n.y + n.height + 80)) +
+    (editing !== null ? kbInset : 0);
 
   // PO-CV1: fit frames the whole visible tree on both axes inside the
   // safe insets (pure fitView in lib; the browser only measures/applies).
   // Applied on first load above 480px and by the Fit command at every
-  // width; ≤480px first load keeps PO-M5 (zoom 1.0 anchored on the root).
+  // width; ≤480px first load keeps PO-M5 (zoom 1.0 anchored on the root)
+  // unless PO-MB3 sends a large tree to the outline first.
   const applyFitToStage = (stage: HTMLDivElement) => {
     if (!treeBounds) return;
     const fit = fitView(treeBounds, { width: stage.clientWidth, height: stage.clientHeight });
@@ -1099,11 +1110,25 @@ export function MindmapStudio() {
   };
 
   const fitDoneRef = useRef(false);
+  // PO-MB3: a narrow first load of a large tree opens in the outline; the
+  // first manual switch to Bản đồ then applies the PO-M5 first load (zoom
+  // 1.0 anchored on the root) exactly once, whenever it happens.
+  const outlineFirstPendingRef = useRef(false);
   const stageCallbackRef = (el: HTMLDivElement | null) => {
     stageRef.current = el;
     if (el && !fitDoneRef.current) {
       fitDoneRef.current = true;
       if (firstNarrowRef.current) {
+        if (
+          shouldOpenOutlineFirst(treeBounds, {
+            width: el.clientWidth,
+            height: el.clientHeight,
+          })
+        ) {
+          outlineFirstPendingRef.current = true;
+          setView("outline");
+          return;
+        }
         const root = getTopic(displayMap, 1);
         if (root) {
           el.scrollLeft = Math.max(0, root.x - 20);
@@ -1114,6 +1139,25 @@ export function MindmapStudio() {
       applyFitToStage(el);
     }
   };
+
+  useEffect(() => {
+    if (view !== "map" || !outlineFirstPendingRef.current) return;
+    setZoomLevel(1);
+    const raf = window.requestAnimationFrame(() => {
+      // Clear only once applied: a StrictMode remount cancels the first
+      // frame, and the flag must survive so the remount can re-apply.
+      outlineFirstPendingRef.current = false;
+      const stage = stageRef.current;
+      const root = getTopic(displayMap, 1);
+      if (stage && root) {
+        stage.scrollLeft = Math.max(0, root.x - 20);
+        stage.scrollTop = Math.max(0, root.y + sizeOf(root).height / 2 - stage.clientHeight / 2);
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+    // Runs once per entry into the map view by design.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
 
   const fitZoom = () => {
     const stage = stageRef.current;

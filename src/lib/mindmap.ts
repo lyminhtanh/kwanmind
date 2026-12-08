@@ -224,6 +224,30 @@ export function fitView(bounds: FitBounds, viewport: FitViewport, insets: FitIns
   };
 }
 
+/** Outline-first thresholds (PO-MB3, ADR 0024): at zoom 1.0 a displayed
+ *  tree taller than this multiple of the stage height opens in the outline
+ *  on a narrow first load instead of the canvas. */
+export const OUTLINE_FIRST_HEIGHT_RATIO = 2.2;
+
+/** Outline-first width threshold (PO-MB3): displayed bounds wider than this
+ *  multiple of the stage width also open in the outline on narrow first load. */
+export const OUTLINE_FIRST_WIDTH_RATIO = 3.0;
+
+/** Pure outline-first decision (PO-MB3): true when the displayed bounds at
+ *  zoom 1.0 exceed either named threshold against the stage size. Bounds
+ *  exactly at a threshold keep the canvas (the map is not yet "large");
+ *  empty bounds or an unmeasured stage never trigger the outline. */
+export function shouldOpenOutlineFirst(
+  bounds: FitBounds | null,
+  stage: FitViewport,
+): boolean {
+  if (!bounds || stage.width <= 0 || stage.height <= 0) return false;
+  return (
+    bounds.height > OUTLINE_FIRST_HEIGHT_RATIO * stage.height ||
+    bounds.width > OUTLINE_FIRST_WIDTH_RATIO * stage.width
+  );
+}
+
 /** Tight bounds of sized nodes in world coordinates; null when empty. */
 export function boundsOfSized(
   nodes: { x: number; y: number; width: number; height: number }[],

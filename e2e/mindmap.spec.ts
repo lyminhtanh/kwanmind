@@ -1789,3 +1789,198 @@ test("library drawer at 390px closes after picking a map", async ({ page }) => {
   await expect(page.locator(".km-libdrawer")).toHaveCount(0);
   await expect(page.locator('[data-node-id="1"]')).toContainText("Ý mới");
 });
+
+// PO-MB3/PO-MB4: seed a map directly in library storage (root + N level-2
+// children) so the first-load decision sees a known displayed tree size.
+async function seedFlatMap(page: import("@playwright/test").Page, childCount: number) {
+  await page.addInitScript((count) => {
+    const node = (id: number, parent: number, level: number, x: number, y: number, text: string) => ({
+      id,
+      text: { vi: text },
+      def: {},
+      done: null,
+      parent,
+      level,
+      x,
+      y,
+      collapsed: false,
+      icon: null,
+    });
+    const nodes = [node(1, 0, 1, 24, 24, "Gốc mẫu")];
+    for (let i = 0; i < count; i++) {
+      nodes.push(node(2 + i, 1, 2, 320, 24 + i * 90, `Con ${i + 1}`));
+    }
+    const state = {
+      nodes,
+      links: [],
+      langs: ["vi"],
+      title: { vi: "Cây mẫu" },
+      source: "",
+      nextId: 2 + count,
+    };
+    localStorage.setItem(
+      "kwanmind.maps.v2",
+      JSON.stringify({
+        entries: [{ id: "seeded", name: "Cây mẫu", updatedAt: 1, state, folderId: null }],
+        activeId: "seeded",
+        folders: [],
+      }),
+    );
+    localStorage.setItem("kwanmind.uiLang", "vi");
+  }, childCount);
+}
+
+test("PO-MB3 tall tree opens in the outline at 390px; first Bản đồ switch anchors the root at zoom 1.0", async ({ page }) => {
+  await seedFlatMap(page, 40);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  // Large displayed tree: narrow first load goes to the outline.
+  await expect(page.locator(".km-ol")).toBeVisible();
+  await expect(page.locator(".km-stage")).toHaveCount(0);
+  await expect(page.locator(".km-ol")).toContainText("Con 40");
+  await page.screenshot({ path: "/tmp/km19-mobile-outline.png" });
+  // Manual switch to Bản đồ: PO-M5 applies now (zoom 1.0, root anchored).
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await expect(page.locator(".km-stage")).toBeVisible();
+  const geo = await page.evaluate(() => {
+    const stage = document.querySelector(".km-stage") as HTMLElement;
+    const root = document.querySelector('[data-node-id="1"]') as HTMLElement;
+    const sr = stage.getBoundingClientRect();
+    const rr = root.getBoundingClientRect();
+    const inner = stage.querySelector<HTMLElement>(".km-canvas > div");
+    return {
+      scale: inner?.style.transform ?? "",
+      stageX: sr.x,
+      stageY: sr.y,
+      stageW: sr.width,
+      stageH: sr.height,
+      rootCX: rr.x + rr.width / 2,
+      rootCY: rr.y + rr.height / 2,
+      rootX: rr.x,
+    };
+  });
+  expect(geo.scale).toContain("scale(1)");
+  expect(geo.rootX).toBeGreaterThanOrEqual(geo.stageX);
+  expect(geo.rootX).toBeLessThanOrEqual(geo.stageX + 60);
+  expect(Math.abs(geo.rootCY - (geo.stageY + geo.stageH / 2))).toBeLessThanOrEqual(geo.stageH / 2);
+  // Vừa khung after that still fits both axes (PO-CV), not the PO-M5 anchor.
+  await page.getByRole("button", { name: "Vừa khung" }).first().click();
+  await page.waitForTimeout(300);
+  const fitted = await page.evaluate(() => {
+    const inner = document.querySelector<HTMLElement>(".km-canvas > div");
+    return inner?.style.transform ?? "";
+  });
+  expect(fitted).not.toContain("scale(1)");
+});
+
+test("PO-MB3 small tree keeps the PO-M5 canvas first load at 390px", async ({ page }) => {
+  await seedFlatMap(page, 2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator(".km-stage")).toBeVisible();
+  await expect(page.locator(".km-ol")).toHaveCount(0);
+  const geo = await page.evaluate(() => {
+    const stage = document.querySelector(".km-stage") as HTMLElement;
+    const root = document.querySelector('[data-node-id="1"]') as HTMLElement;
+    const sr = stage.getBoundingClientRect();
+    const rr = root.getBoundingClientRect();
+    const inner = stage.querySelector<HTMLElement>(".km-canvas > div");
+    return {
+      scale: inner?.style.transform ?? "",
+      stageX: sr.x,
+      rootX: rr.x,
+      rootCY: rr.y + rr.height / 2,
+      stageCY: sr.y + sr.height / 2,
+    };
+  });
+  expect(geo.scale).toContain("scale(1)");
+  // PO-M5 anchor: root pinned near the stage's left edge at zoom 1.0 (the
+  // vertical centre carries the flex-centring margin of a small canvas).
+  expect(geo.rootX).toBeGreaterThanOrEqual(geo.stageX);
+  expect(geo.rootX).toBeLessThanOrEqual(geo.stageX + 60);
+  expect(Math.abs(geo.rootCY - geo.stageCY)).toBeLessThanOrEqual(120);
+});
+
+test("PO-MB4 tall tree at 360x740 opens in the outline with no horizontal overflow", async ({ page }) => {
+  await seedFlatMap(page, 40);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await expect(page.locator(".km-ol")).toBeVisible();
+  const overflow = await page.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+  }));
+  expect(overflow.scrollW).toBeLessThanOrEqual(overflow.innerW);
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await expect(page.locator(".km-stage")).toBeVisible();
+  const stageOverflow = await page.evaluate(() => {
+    const stage = document.querySelector(".km-stage") as HTMLElement;
+    const sr = stage.getBoundingClientRect();
+    return { stageW: sr.width, right: sr.right, innerW: window.innerWidth };
+  });
+  expect(stageOverflow.right).toBeLessThanOrEqual(stageOverflow.innerW + 1);
+});
+
+test("PO-MB4 editor on the bottom node scrolls fully above a shrunken visualViewport", async ({ page }) => {
+  // Fake visualViewport installed before the app boots: the app listens to
+  // this object, so shrinking it replays the virtual keyboard opening.
+  await page.addInitScript(() => {
+    interface FakeVV extends EventTarget {
+      height: number;
+      width: number;
+      offsetTop: number;
+      offsetLeft: number;
+      scale: number;
+      pageTop: number;
+      pageLeft: number;
+    }
+    interface FakeWindow extends Window {
+      __setVVHeight?: (h: number) => void;
+    }
+    const fake = new EventTarget() as FakeVV;
+    fake.height = window.innerHeight;
+    fake.width = window.innerWidth;
+    fake.offsetTop = 0;
+    fake.offsetLeft = 0;
+    fake.scale = 1;
+    fake.pageTop = 0;
+    fake.pageLeft = 0;
+    Object.defineProperty(window, "visualViewport", { value: fake, configurable: true });
+    (window as FakeWindow).__setVVHeight = (h: number) => {
+      fake.height = h;
+      fake.dispatchEvent(new Event("resize"));
+    };
+  });
+  await seedFlatMap(page, 12);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator(".km-stage")).toBeVisible();
+  // Bottom-most child pinned to the stage's bottom edge, then edited.
+  await page.evaluate(() => {
+    document.querySelector('[data-node-id="13"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+  await page.waitForTimeout(250);
+  await page.locator('[data-node-id="13"]').dblclick();
+  await expect(page.locator('[data-node-id="13"] .edit')).toBeVisible();
+  await page.locator('[data-node-id="13"] .edit').fill("Đang sửa node đáy");
+  // Keyboard opens after the editor: visualViewport shrinks to 400px.
+  await page.evaluate(() => {
+    (window as unknown as { __setVVHeight: (h: number) => void }).__setVVHeight(400);
+  });
+  await page.waitForTimeout(300);
+  const seen = await page.evaluate(() => {
+    const node = document.querySelector('[data-node-id="13"]') as HTMLElement;
+    const stage = document.querySelector(".km-stage") as HTMLElement;
+    const r = node.getBoundingClientRect();
+    const s = stage.getBoundingClientRect();
+    return { bottom: r.bottom, top: r.top, stageTop: s.top };
+  });
+  expect(seen.bottom).toBeLessThanOrEqual(400 - 8);
+  expect(seen.top).toBeGreaterThanOrEqual(seen.stageTop);
+  await page.screenshot({ path: "/tmp/km19-mobile-editor.png" });
+  // Keyboard closes again; the editor stays open and usable.
+  await page.evaluate(() => {
+    (window as unknown as { __setVVHeight: (h: number) => void }).__setVVHeight(844);
+  });
+  await expect(page.locator('[data-node-id="13"] .edit')).toBeVisible();
+});
