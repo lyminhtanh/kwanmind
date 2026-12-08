@@ -1,0 +1,14 @@
+name = "kwanmind-guide"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+[ai]
+binding = "AI"
+
+# Origin(s) allowed to call this Worker, comma separated, on top of the
+# production app origin built into the code. Add each preview origin
+# explicitly; never use "*".
+[vars]
+ALLOWED_ORIGINS = ""
+
+# APP_KEY is a secret, never commit it: `npx wrangler secret put APP_KEY`

@@ -7,6 +7,8 @@ import {
   type GoalId,
 } from "@/lib/guide/first-map";
 import { GUIDE_PASSAGES, searchGuide } from "@/lib/guide/passages";
+import { askGuideModel, hasGuideAiConfig } from "@/lib/guide/ai-guide";
+import { GuideSetupCard } from "./GuideSetupCard";
 import type { StudioStrings, UiLang } from "./strings";
 import { Unicorn } from "./Unicorn";
 
@@ -33,6 +35,7 @@ interface Bubble {
   role: "user" | "guide";
   text: string;
   sources?: string[];
+  warning?: boolean;
 }
 
 const STEP_ORDER = ["goal", "center", "branches", "review"] as const;
@@ -58,6 +61,10 @@ export function GuidePanel({
   const [messages, setMessages] = useState<Bubble[]>([{ role: "guide", text: t.guideGreeting }]);
   const [input, setInput] = useState("");
   const [kbInset, setKbInset] = useState(0);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [askPending, setAskPending] = useState(false);
+  const [, setCfgTick] = useState(0);
+  const configured = hasGuideAiConfig();
   const gripStartY = useRef<number | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -100,11 +107,27 @@ export function GuidePanel({
       return;
     }
     const hits = searchGuide(text, ui);
-    if (hits.length) {
-      push({ role: "guide", text: hits[0].body, sources: hits.map((h) => h.title) });
-    } else {
+    if (!hits.length) {
       push({ role: "guide", text: t.noGuide });
+      return;
     }
+    setAskPending(true);
+    void askGuideModel(
+      text,
+      hits.map((h) => ({ id: h.passage.id, title: h.title, text: h.body })),
+      ui,
+    )
+      .then((ai) => {
+        if (ai) {
+          const titles = ai.used
+            .map((id) => hits.find((h) => h.passage.id === id)?.title)
+            .filter((x): x is string => Boolean(x));
+          push({ role: "guide", text: ai.answer, sources: titles, warning: true });
+        } else {
+          push({ role: "guide", text: hits[0].body, sources: hits.map((h) => h.title) });
+        }
+      })
+      .finally(() => setAskPending(false));
   };
 
   const stepIndex = STEP_ORDER.indexOf(flow.step as (typeof STEP_ORDER)[number]);
@@ -167,10 +190,22 @@ export function GuidePanel({
                   {t.sourcesLabel}: {m.sources.join(", ")}
                 </span>
               ) : null}
+              {m.warning ? <span className="km-guidesources">{t.aiWarning}</span> : null}
             </div>
           ))}
-          {busy ? <p className="km-lb">{t.guideBusy}</p> : null}
-          {flow.step !== "idle" && flow.step !== "done" ? (
+          {busy || askPending ? <p className="km-lb">{t.guideBusy}</p> : null}
+          {!configured && !setupOpen ? (
+            <button type="button" onClick={() => setSetupOpen(true)}>
+              {t.setupAi}
+            </button>
+          ) : null}
+          {setupOpen ? (
+            <GuideSetupCard
+              t={t}
+              onCloseSetup={() => setSetupOpen(false)}
+              onConfiguredChange={() => setCfgTick((n) => n + 1)}
+            />
+          ) : flow.step !== "idle" && flow.step !== "done" ? (
             <StepCard
               key={`${flow.step}-${flow.applyId ?? ""}`}
               t={t}
@@ -225,7 +260,7 @@ export function GuidePanel({
             aria-label={t.howtoLabel}
             onChange={(e) => setInput(e.target.value)}
           />
-          <button type="submit" disabled={busy || !input.trim()}>
+          <button type="submit" disabled={busy || askPending || !input.trim()}>
             {t.askBtn}
           </button>
         </form>

@@ -56,6 +56,19 @@ An opt-in display mode, off by default, with larger touch targets and text,
 text labels under icon buttons, and one language at a time on topics. It
 changes presentation only.
 
+**Mã trợ lý**:
+The per-device assistant key generated on this device for the person's own
+Worker; it lives only in local storage here and as the `APP_KEY` secret on
+that Worker. _Avoid_: appKey, token (in Vietnamese UI text)
+
+**Worker của bạn**:
+The Cloudflare Worker a person deploys into their own account from the
+shipped guide code, used only for Trả lời AI.
+
+**Trả lời AI**:
+An answer rewritten by the person's own Worker from bundled guide passages.
+_Avoid_: Chat AI
+
 **Chế độ tập trung**:
 A view-only mode that hides the Top Bar and toolbars, leaving the canvas with a small floating toolbar (undo, redo, zoom, fit, root). It changes nothing in the Bản đồ.
 _Avoid_: Zen mode (in Vietnamese UI text)
