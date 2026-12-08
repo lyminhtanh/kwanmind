@@ -1129,7 +1129,7 @@ test("map guide assistant walks the first-map wizard and applies only at confirm
   const external: string[] = [];
   page.on("request", (r) => external.push(r.url()));
   await page.goto("/");
-  await page.getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("Xin chào");
@@ -1153,7 +1153,7 @@ test("map guide assistant walks the first-map wizard and applies only at confirm
 
 test("map guide assistant cancel mid-flow leaves the map unchanged and how-to answers offline", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
   await dialog.getByRole("button", { name: "Lên kế hoạch" }).click();
@@ -1190,7 +1190,8 @@ test("map guide assistant opens from the header menu and palette, closes on Esc 
 test("map guide assistant on mobile is a bottom sheet closable by scrim and grip, then resumes", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Trợ lý vẽ bản đồ" }).click();
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();
@@ -1200,7 +1201,8 @@ test("map guide assistant on mobile is a bottom sheet closable by scrim and grip
   await dialog.getByRole("button", { name: "Ghi ý tưởng" }).click();
   await page.mouse.click(195, 40);
   await expect(dialog).toHaveCount(0);
-  await page.getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Trợ lý vẽ bản đồ" }).click();
   await expect(dialog).toContainText("Bước 2 trên 4");
   const grip = dialog.getByRole("button", { name: /Kéo để thu gọn/ });
   const gbox = await grip.boundingBox();
@@ -1218,7 +1220,7 @@ test("map guide assistant respects Easy targets and closes when entering focus m
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
   await page.keyboard.press("Escape");
-  const entry = page.getByRole("button", { name: "Trợ lý vẽ bản đồ" });
+  const entry = page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" });
   const ebox = await entry.boundingBox();
   if (!ebox) throw new Error("guide entry missing");
   expect(ebox.height).toBeGreaterThanOrEqual(47.5);
@@ -1229,5 +1231,28 @@ test("map guide assistant respects Easy targets and closes when entering focus m
   expect(panelPx).toBeGreaterThanOrEqual(17);
   await page.getByRole("button", { name: "Chế độ tập trung" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Trợ lý vẽ bản đồ" })).toBeHidden();
+  await expect(page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" })).toBeHidden();
+});
+
+test("guide FAB shows above 480px with the unicorn, hides at narrow widths and in focus mode; panel header carries the unicorn", async ({ page }) => {
+  await page.goto("/");
+  const fab = page.locator(".km-guidefab");
+  await expect(fab).toBeVisible();
+  await expect(fab.locator(".km-uni")).toBeVisible();
+  await fab.click();
+  const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(".km-guidehead .km-uni.lg")).toBeVisible();
+  await expect(fab).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(fab).toBeVisible();
+  await page.getByRole("button", { name: "Chế độ tập trung" }).click();
+  await expect(fab).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(page.locator(".km-guidefab")).toHaveCount(0);
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Trợ lý vẽ bản đồ" }).click();
+  await expect(page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" })).toBeVisible();
 });

@@ -67,7 +67,6 @@ import {
 import { Dock } from "./studio/Dock";
 import {
   loadFirstMap,
-  runFirstMap,
   saveFirstMap,
   type FirstMapEvent,
   type FirstMapServices,
@@ -1663,7 +1662,10 @@ export function MindmapStudio() {
     if (flowBusyRef.current) return;
     flowBusyRef.current = true;
     setFlowBusy(true);
-    void runFirstMap(flow, ev, guideServices)
+    void (async () => {
+      const { runFirstMap } = await import("@/lib/guide/first-map-machine");
+      return runFirstMap(flow, ev, guideServices);
+    })()
       .then((next) => setFlow(next))
       .finally(() => {
         flowBusyRef.current = false;
@@ -2693,6 +2695,17 @@ export function MindmapStudio() {
             </div>
           </div>
         </div>
+      ) : null}
+      {!guideOpen && !focusMode && !narrow480 ? (
+        <button
+          type="button"
+          className="km-guidefab"
+          aria-label={t.guideAssistant}
+          title={t.guideAssistant}
+          onClick={() => setGuideOpen(true)}
+        >
+          <Unicorn />
+        </button>
       ) : null}
       {guideOpen && !focusMode ? (
         <GuidePanel

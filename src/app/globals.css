@@ -233,7 +233,7 @@ html.easy-read .km-ol ul { padding-left: 36px; }
 .km-confirm { max-width: 480px; }
 .km-confirmrow { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 @media (max-width: 480px) {
-  .km-libwrap > button, .km-focusbtn { display: none; }
+  .km-libwrap > button, .km-focusbtn, .km-guidebtn { display: none; }
   .km-top { gap: 4px; }
   .km-topright { gap: 0; }
   .km-top .km-seg button { padding: 3px 4px; font-size: 10.5px; }
@@ -269,6 +269,8 @@ html.easy-read .km-guide { font-size: calc(17px * var(--text-scale, 1)); }
   .km-guide { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 85dvh; max-height: 85dvh; border-radius: 24px 24px 0 0; }
   .km-guide .km-gripwrap { display: flex; }
 }
+.km-guidefab { position: fixed; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; padding: 0; z-index: 24; box-shadow: var(--sh), 0 0 0 1px var(--bd); }
+.km-guidehead .km-uni { flex: none; }
 .km-keys { margin-top: 40px; }
 .km-keys h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin: 28px 0 12px; }
 .km-keys table { border-collapse: collapse; width: 100%; font-size: 14px; }
