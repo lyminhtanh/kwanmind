@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import { BASE_PATH } from "@/lib/base-path";
 
 export const metadata: Metadata = {
   title: "Kwanmind — Vẽ ý nghĩ, nhẹ như mây",
   description: "Sơ đồ tư duy dễ thương: chức năng gọn, giao diện yên tĩnh.",
   applicationName: "Kwanmind",
-  manifest: "/manifest.webmanifest",
-  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
+  manifest: `${BASE_PATH}/manifest.webmanifest`,
+  icons: { icon: `${BASE_PATH}/icon.svg`, apple: `${BASE_PATH}/apple-touch-icon.png` },
   appleWebApp: { capable: true, title: "Kwanmind", statusBarStyle: "default" },
 };
 

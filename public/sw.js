@@ -4,13 +4,17 @@
 // and only then are the pages stored. After a deploy the offline copy
 // never mixes HTML with missing JS. (Pattern from pimsleur-webapp public/sw.js.)
 const CACHE_NAME = "kwanmind-shell-v1";
-const PAGES = ["/"];
-const EXTRA = ["/offline.html", "/manifest.webmanifest", "/icon.svg"];
+// "" at the domain root (Vercel), "/kwanmind" under GitHub Pages: this
+// file is served from the deployment base, so strip "/sw.js" from its
+// own URL to derive the prefix instead of hardcoding either one.
+const BASE = self.location.pathname.replace(/\/sw\.js$/, "");
+const PAGES = [`${BASE}/`];
+const EXTRA = [`${BASE}/offline.html`, `${BASE}/manifest.webmanifest`, `${BASE}/icon.svg`];
 let refreshing = null;
 
 function assetsIn(html) {
   const found = new Set();
-  for (const match of html.matchAll(/["'(](\/_next\/static\/[^"'()\s\\]+)/g)) found.add(match[1]);
+  for (const match of html.matchAll(/["'(]((?:\/[^"'()\s/]+)*\/_next\/static\/[^"'()\s\\]+)/g)) found.add(match[1]);
   return [...found];
 }
 
@@ -31,7 +35,7 @@ async function refreshShell() {
   await Promise.all(EXTRA.map((path) => cache.add(path).catch(() => undefined)));
   for (const request of await cache.keys()) {
     const path = new URL(request.url).pathname;
-    if (path.startsWith("/_next/static/") && !needed.has(path)) await cache.delete(request);
+    if (path.startsWith(`${BASE}/_next/static/`) && !needed.has(path)) await cache.delete(request);
   }
 }
 
@@ -70,7 +74,7 @@ self.addEventListener("fetch", (event) => {
           return response;
         } catch {
           const cache = await caches.open(CACHE_NAME);
-          return (await cache.match(request.url)) || (await cache.match("/")) || (await cache.match("/offline.html"));
+          return (await cache.match(request.url)) || (await cache.match(`${BASE}/`)) || (await cache.match(`${BASE}/offline.html`));
         }
       })(),
     );
