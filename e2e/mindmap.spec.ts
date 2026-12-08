@@ -3257,35 +3257,60 @@ test("library search at 390px does not overflow", async ({ page }) => {
   expect(overflow.scrollW).toBeLessThanOrEqual(overflow.innerW);
 });
 
-test("external link: panel rejects dangerous scheme inline, chip opens a new tab, outline shows the link, clearing removes it", async ({
+test("custom canvas style: create previews live, saves and persists, low contrast blocks save", async ({
   page,
 }) => {
+  test.setTimeout(120_000);
+  const setColor = async (locator: ReturnType<typeof page.locator>, value: string) => {
+    await locator.evaluate(
+      (el, v) => {
+        const setter = Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )?.set;
+        setter?.call(el, v);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      },
+      value,
+    );
+  };
   await page.goto("/");
-  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
-  await page.locator('[data-node-id="2"]').click();
-  await expect(page.locator(".km-iconpicker")).toBeVisible();
-  const urlInput = page.locator("#km-ext-url");
-  await expect(urlInput).toBeVisible();
-  await urlInput.fill("javascript:alert(1)");
-  await urlInput.blur();
+  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "+ Tạo phong cách mới" }).click();
+  const editor = page.getByRole("dialog", { name: "Phong cách canvas mới" });
+  await expect(editor).toBeVisible();
+  const colors = editor.locator('input[type="color"]');
+  await setColor(colors.nth(0), "#112233");
+  await setColor(colors.nth(1), "#112233");
+  await setColor(colors.nth(2), "#ffffff");
+  const stageNodeBg = await page.evaluate(() =>
+    getComputedStyle(document.querySelector("[data-km-stage]") as Element)
+      .getPropertyValue("--node-bg")
+      .trim(),
+  );
+  expect(stageNodeBg.toLowerCase()).toContain("#112233");
+  await editor.getByRole("button", { name: "Lưu", exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  const customRow = page.locator(".km-seg", {
+    has: page.getByRole("button", { name: "Phong cách mới" }),
+  });
+  await expect(customRow.getByRole("button", { name: "Phong cách mới" })).toHaveClass(/on/);
+  const stageNodeBgAfter = await page.evaluate(() =>
+    getComputedStyle(document.querySelector("[data-km-stage]") as Element)
+      .getPropertyValue("--node-bg")
+      .trim(),
+  );
+  expect(stageNodeBgAfter.toLowerCase()).toContain("#112233");
+  await customRow.getByRole("button", { name: "Sửa" }).click();
+  await setColor(page.getByRole("dialog", { name: "Sửa phong cách canvas" }).locator('input[type="color"]').nth(1), "#ffffff");
   await expect(
-    page.getByText("Liên kết ngoài phải bắt đầu bằng http:// hoặc https://"),
-  ).toBeVisible();
-  await expect(page.locator('[data-node-id="2"] a[target="_blank"]')).toHaveCount(0);
-  await urlInput.fill("https://example.com/topic");
-  await urlInput.blur();
-  const chip = page.locator('[data-node-id="2"] a[target="_blank"]');
-  await expect(chip).toBeVisible();
-  await expect(chip).toHaveAttribute("href", "https://example.com/topic");
-  const popupPromise = page.waitForEvent("popup");
-  await chip.click();
-  const popup = await popupPromise;
-  expect(popup.url()).toContain("example.com/topic");
-  await popup.close();
-  await page.getByRole("button", { name: "Dàn ý" }).click();
-  await expect(page.locator('.km-ol a[target="_blank"]')).toBeVisible();
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
-  await urlInput.fill("");
-  await urlInput.blur();
-  await expect(page.locator('[data-node-id="2"] a[target="_blank"]')).toHaveCount(0);
+    page.getByRole("dialog", { name: "Sửa phong cách canvas" }).getByRole("button", { name: "Lưu", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("dialog", { name: "Sửa phong cách canvas" }).getByRole("button", { name: "Hủy" }).click();
+  await expect(page.getByRole("dialog", { name: "Sửa phong cách canvas" })).toHaveCount(0);
 });

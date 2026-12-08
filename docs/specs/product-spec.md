@@ -54,7 +54,11 @@ the one-time price is decided in a separate session after sync has run.) Editing
    Chủ đề (field `u`, root included), edited in the Ngăn chi tiết, opened
    from its own chip on the node or Dàn ý, drawn as a small link mark in
    PNG/PDF without the URL text; invalid schemes are dropped and reported
-   on import.
+   on import. **Phong cách tự tạo** (done, PO-ST, ADR 0033) — up to 20
+   user palettes (six hex colors, device-local only, never in the File bản
+   đồ) created from the Display popover with live preview and a contrast
+   guard (save blocked below 4.5:1), applied as inline canvas variables and
+   reused by PNG/PDF export.
 6. **Pinch zoom** (done, PO-C1..C7): two-finger touch pinch (Pointer Events)
    and Chrome/Edge trackpad pinch (Ctrl/Cmd + wheel) on the canvas, anchored
    at the pinch centre / cursor within the existing 0.3–2.0 clamp; stage

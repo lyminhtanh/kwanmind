@@ -1,0 +1,3 @@
+# Custom canvas styles are user runtime data, not design tokens
+
+A person-created canvas style is six plain #RRGGBB hex values stored on the device in localStorage (kwanmind.canvasStyles.v1), applied as inline CSS variables on the canvas stage only, and handed to PNG/PDF export through the same ExportPalette object the screen preview uses; it never enters the map file or the static token sheet. The four built-in palettes in tokens.css and STAGE_EXPORT_PALETTES are unchanged and remain under the existing parity test, extended by one shared field-to-CSS-variable-to-export-field mapping so a runtime palette's preview colors and exported colors are proven equal by construction.
