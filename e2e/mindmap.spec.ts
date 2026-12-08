@@ -1180,6 +1180,45 @@ test("expand all and collapse all are single undo steps; palette redo reapplies"
   await expect(page.locator('[data-node-id="2"]')).toHaveCount(0);
 });
 
+test("mobile floatbar at a deep right-edge topic stays clear of its parent and its buttons hit-test on top", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  // Greedy decoding (11) is a deep leaf at the right edge; its parent
+  // Sampling (10) sits immediately to its left on the same row band.
+  await page.locator('[data-node-id="11"]').click();
+  const bar = page.locator(".km-floatbar");
+  await expect(bar).toBeVisible();
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(2);
+  const probe = await page.evaluate(() => {
+    const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const barRect = document.querySelector(".km-floatbar")!.getBoundingClientRect();
+    const parentRect = document.querySelector('[data-node-id="10"]')!.getBoundingClientRect();
+    const buttons = [...document.querySelectorAll(".km-floatbar > button, .km-floatbar .km-popwrap > button")].map((b) => {
+      const r = b.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return {
+        aria: b.getAttribute("aria-label"),
+        inFloatbar: !!hit?.closest(".km-floatbar"),
+        nodeId: hit?.closest("[data-node-id]")?.getAttribute("data-node-id") ?? null,
+      };
+    });
+    return { buttons, overlapsParent: overlaps(barRect, parentRect) };
+  });
+  expect(probe.overlapsParent).toBe(false);
+  for (const b of probe.buttons) {
+    expect(b.inFloatbar, `${b.aria} center must hit the floatbar button`).toBe(true);
+    expect(b.nodeId).toBeNull();
+  }
+  await bar.getByRole("button", { name: "＋ Chủ đề con" }).click();
+  await expect(page.locator(".km-node .edit")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator('[data-node-id="11"]').click();
+  await page.locator(".km-floatbar").getByRole("button", { name: "Xem thêm" }).click();
+  await expect(page.getByRole("menuitem", { name: "☑ Checkbox" })).toBeVisible();
+});
+
 test("desktop keeps library, redo and full floatbar visible at 1440px", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
@@ -1187,6 +1226,9 @@ test("desktop keeps library, redo and full floatbar visible at 1440px", async ({
   await expect(page.getByRole("button", { name: "Làm lại" })).toBeVisible();
   await page.locator('[data-node-id="3"]').click();
   await expect(page.locator(".km-floatbar > button, .km-floatbar .km-popwrap > button")).toHaveCount(4);
+  await page.locator(".km-floatbar").getByRole("button", { name: "＋ Chủ đề con" }).click();
+  await expect(page.locator(".km-node .edit")).toBeVisible();
+  await page.keyboard.press("Escape");
 });
 
 const firePointer = (

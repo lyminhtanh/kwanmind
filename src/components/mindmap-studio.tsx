@@ -2697,19 +2697,49 @@ export function MindmapStudio() {
   const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
   const showFloatbar =
     view === "map" && !presentation && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id);
-  const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : selChildren.length > 0 ? 5 : 4;
+  const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : narrow480 ? 2 : selChildren.length > 0 ? 5 : 4;
   const fbEstW = floatCount * 44 + Math.max(0, floatCount - 1) * 4 + 16;
+  const fbEstH = 48;
   const selPos = selTopic ? posOf(selTopic) : null;
   let fbLeft = 0;
   let fbTop = 0;
   if (selPos && selTopic) {
     const selSize = sizeOf(selTopic);
-    const rightX = (selPos.x + selSize.width) * zoomLevel + 8;
+    // The floatbar renders inside the scale(zoomLevel) world, so its
+    // left/top are unscaled canvas coordinates (never pre-multiplied).
+    const selRight = selPos.x + selSize.width;
     fbLeft =
-      canvasW * zoomLevel - rightX >= fbEstW + 8
-        ? rightX
-        : Math.max(0, selPos.x * zoomLevel - fbEstW - 8);
-    fbTop = Math.max(0, selPos.y * zoomLevel + (selSize.height * zoomLevel - 40) / 2);
+      canvasW - selRight - 8 >= fbEstW + 8
+        ? selRight + 8
+        : Math.max(0, selPos.x - 8 - fbEstW);
+    const centeredTop = Math.max(0, selPos.y + (selSize.height - fbEstH) / 2);
+    fbTop = centeredTop;
+    const coversNeighbour = (top: number) =>
+      sizedVisible.some(
+        (r, i) =>
+          visible[i].id !== selTopic.id &&
+          fbLeft < r.x + r.width &&
+          fbLeft + fbEstW > r.x &&
+          top < r.y + r.height &&
+          top + fbEstH > r.y,
+      );
+    if (coversNeighbour(fbTop)) {
+      // Flipped-left at a deep right-edge topic, the bar lands on the parent
+      // beside it. Nudge it vertically into the nearest free band that still
+      // sits within the selected topic's frame (just above to just below).
+      const candidates = new Set<number>([centeredTop, selPos.y - fbEstH - 8, selPos.y + selSize.height + 8]);
+      for (const r of sizedVisible) {
+        candidates.add(r.y - fbEstH - 8);
+        candidates.add(r.y + r.height + 8);
+      }
+      let best: number | null = null;
+      for (const top of candidates) {
+        if (top < selPos.y - fbEstH - 8 || top > selPos.y + selSize.height + 8 || top < 0) continue;
+        if (coversNeighbour(top)) continue;
+        if (best === null || Math.abs(top - centeredTop) < Math.abs(best - centeredTop)) best = top;
+      }
+      if (best !== null) fbTop = best;
+    }
   }
   const cloudStatus: Record<string, { fileName: string; dirty: boolean }> = {};
   if (libOpen || ioOpen) {
