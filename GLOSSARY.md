@@ -17,7 +17,7 @@ The side panel holding the selected topic's Mức and Định nghĩa, with the D
 _Avoid_: Cột phải, thanh bên
 
 **Chủ đề gốc**:
-The one topic at the root of a Bản đồ. The mascot appears only here.
+The one topic at the root of a Bản đồ. The mascot appears only here, and as the logo of the Trợ lý vẽ bản đồ (Map guide assistant).
 _Avoid_: Node gốc, nút gốc (outside the brand rules)
 
 **Chủ đề**:
