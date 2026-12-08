@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   MAX_LIBRARY_FOLDERS,
   foldForSearch,
+  highlightIntervals,
   type LibraryFolder,
   type LibraryState,
 } from "@/lib/mindmap";
@@ -61,6 +62,10 @@ export function LibraryPanel({
   const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
   const [moveForEntry, setMoveForEntry] = useState<string | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
+  const [searchText, setSearchText] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchComposingRef = useRef(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [focusKey, setFocusKey] = useState<string>(`entry:${lib.activeId}`);
   const rowRefs = useRef<Record<string, HTMLElement | null>>({});
   const editInputRef = useRef<HTMLInputElement | null>(null);
@@ -78,6 +83,18 @@ export function LibraryPanel({
   const entriesOf = (folderId: string | null) =>
     lib.entries.filter((e) => (folderId === null ? !e.folderId || !folderIds.has(e.folderId) : e.folderId === folderId));
   const rootEntries = entriesOf(null);
+
+  const foldedQuery = foldForSearch(searchQuery.trim());
+  const filtering = foldedQuery.length > 0;
+  const matchesQuery = (name: string) => !filtering || foldForSearch(name).includes(foldedQuery);
+  const filteredEntriesOf = (folderId: string | null) => entriesOf(folderId).filter((e) => matchesQuery(e.name));
+  const folderHasMatch = (folderId: string | null) => filteredEntriesOf(folderId).length > 0;
+  const displayOpen = (key: string) => filtering || expanded.includes(key);
+  const clearSearch = (focusInput = true) => {
+    setSearchText("");
+    setSearchQuery("");
+    if (focusInput) searchInputRef.current?.focus();
+  };
 
   useEffect(() => {
     if (mountedRef.current) return;
@@ -100,20 +117,22 @@ export function LibraryPanel({
     onExpandedChange(ids);
   };
   const toggleExpand = (key: string) => {
+    if (filtering) return;
     setExpandedBoth(expanded.includes(key) ? expanded.filter((k) => k !== key) : [...expanded, key]);
   };
 
   const visibleRows: { key: string; kind: "folder" | "root" | "entry"; id: string | null }[] = [];
   for (const f of folders) {
+    if (filtering && !folderHasMatch(f.id)) continue;
     visibleRows.push({ key: `folder:${f.id}`, kind: "folder", id: f.id });
-    if (expanded.includes(f.id)) {
-      for (const e of entriesOf(f.id)) visibleRows.push({ key: `entry:${e.id}`, kind: "entry", id: e.id });
+    if (displayOpen(f.id)) {
+      for (const e of filteredEntriesOf(f.id)) visibleRows.push({ key: `entry:${e.id}`, kind: "entry", id: e.id });
     }
   }
-  if (rootEntries.length) {
+  if ((!filtering && rootEntries.length) || (filtering && folderHasMatch(null))) {
     visibleRows.push({ key: ROOT_KEY, kind: "root", id: null });
-    if (expanded.includes(ROOT_KEY)) {
-      for (const e of rootEntries) visibleRows.push({ key: `entry:${e.id}`, kind: "entry", id: e.id });
+    if (displayOpen(ROOT_KEY)) {
+      for (const e of filteredEntriesOf(null)) visibleRows.push({ key: `entry:${e.id}`, kind: "entry", id: e.id });
     }
   }
 
@@ -139,7 +158,7 @@ export function LibraryPanel({
       const row = visibleRows[idx];
       if (row && (row.kind === "folder" || row.kind === "root")) {
         const key = row.kind === "root" ? ROOT_KEY : row.id!;
-        if (!expanded.includes(key)) toggleExpand(key);
+        if (!displayOpen(key)) toggleExpand(key);
         else {
           const first = visibleRows[idx + 1];
           if (first?.kind === "entry") focusRow(first.key);
@@ -236,7 +255,23 @@ export function LibraryPanel({
         ) : (
           <>
             <span className="km-libentrymain">
-              <span className="km-libentryname">{entry.name}</span>
+              <span className="km-libentryname">
+                {filtering
+                  ? (() => {
+                      const intervals = highlightIntervals(entry.name, foldedQuery);
+                      if (!intervals.length) return entry.name;
+                      const out: React.ReactNode[] = [];
+                      let pos = 0;
+                      intervals.forEach(([a, b], i) => {
+                        if (a > pos) out.push(entry.name.slice(pos, a));
+                        out.push(<mark key={i}>{entry.name.slice(a, b)}</mark>);
+                        pos = b;
+                      });
+                      if (pos < entry.name.length) out.push(entry.name.slice(pos));
+                      return out;
+                    })()
+                  : entry.name}
+              </span>
               {cloud ? (
                 <span className="km-lb km-libcloud" title={cloud.fileName}>
                   {cloud.fileName} · {cloud.dirty ? t.notSavedToCloud : t.savedToCloud}
@@ -339,8 +374,8 @@ export function LibraryPanel({
   const renderFolderRow = (folder: LibraryFolder | null) => {
     const key = folder ? folder.id : ROOT_KEY;
     const rowKey = folder ? `folder:${folder.id}` : ROOT_KEY;
-    const entries = entriesOf(folder?.id ?? null);
-    const isOpen = expanded.includes(key);
+    const entries = filtering ? filteredEntriesOf(folder?.id ?? null) : entriesOf(folder?.id ?? null);
+    const isOpen = displayOpen(key);
     const name = folder ? folder.name : t.notInFolder;
     const editing = folder !== null && editingFolderId === folder.id;
     return (
@@ -482,10 +517,55 @@ export function LibraryPanel({
           <span aria-hidden="true">{"×"}</span>
         </button>
       </div>
+      <div className="km-libsearch">
+        <input
+          ref={searchInputRef}
+          type="text"
+          value={searchText}
+          placeholder={t.libSearchPlaceholder}
+          aria-label={t.libSearchLabel}
+          onChange={(e) => {
+            setSearchText(e.target.value);
+            if (!searchComposingRef.current) setSearchQuery(e.target.value);
+          }}
+          onCompositionStart={() => {
+            searchComposingRef.current = true;
+          }}
+          onCompositionEnd={(e) => {
+            searchComposingRef.current = false;
+            setSearchText(e.currentTarget.value);
+            setSearchQuery(e.currentTarget.value);
+          }}
+          onKeyDown={(e) => {
+            if (searchComposingRef.current || (e.nativeEvent as KeyboardEvent).isComposing) return;
+            if (e.key === "Escape") {
+              if (searchText.trim() || searchQuery.trim()) {
+                e.preventDefault();
+                e.nativeEvent.stopImmediatePropagation();
+                clearSearch();
+              }
+              return;
+            }
+            if (e.key === "Enter") {
+              const first = visibleRows.find((r) => r.kind === "entry");
+              if (!first?.id) return;
+              e.preventDefault();
+              e.stopPropagation();
+              openEntry(first.id);
+            }
+          }}
+        />
+        {searchText ? (
+          <button type="button" aria-label={t.clearSearch} title={t.clearSearch} onClick={() => clearSearch()}>
+            <span aria-hidden="true">{"×"}</span>
+          </button>
+        ) : null}
+      </div>
       <div className="km-libdrawerbtns">
         <button
           type="button"
           onClick={() => {
+            if (filtering) clearSearch(false);
             onCreate();
             if (closeOnSelect) onClose();
           }}
@@ -497,6 +577,7 @@ export function LibraryPanel({
           disabled={atFolderCap}
           title={atFolderCap ? t.folderLimit : undefined}
           onClick={() => {
+            if (filtering) clearSearch(false);
             const id = onCreateFolder();
             if (id) {
               setEditingFolderId(id);
@@ -513,24 +594,31 @@ export function LibraryPanel({
           </button>
         ) : null}
       </div>
-      <div className="km-libtree" role="tree" aria-label={t.library} onKeyDown={onTreeKeyDown}>
-        {folders.map((f) => (
-          <div key={f.id} role="group" aria-label={f.name}>
-            {renderFolderRow(f)}
-            {expanded.includes(f.id)
-              ? entriesOf(f.id).map((e) => renderEntry(e, 2))
-              : null}
-          </div>
-        ))}
-        {rootEntries.length ? (
-          <div role="group" aria-label={t.notInFolder}>
-            {renderFolderRow(null)}
-            {expanded.includes(ROOT_KEY)
-              ? rootEntries.map((e) => renderEntry(e, 2))
-              : null}
-          </div>
-        ) : null}
-      </div>
+      {filtering && !visibleRows.some((r) => r.kind === "entry") ? (
+        <p className="km-libempty">{t.noMapsFound}</p>
+      ) : (
+        <div className="km-libtree" role="tree" aria-label={t.library} onKeyDown={onTreeKeyDown}>
+          {folders.map((f) => {
+            if (filtering && !folderHasMatch(f.id)) return null;
+            return (
+              <div key={f.id} role="group" aria-label={f.name}>
+                {renderFolderRow(f)}
+                {displayOpen(f.id)
+                  ? filteredEntriesOf(f.id).map((e) => renderEntry(e, 2))
+                  : null}
+              </div>
+            );
+          })}
+          {(!filtering && rootEntries.length) || (filtering && folderHasMatch(null)) ? (
+            <div role="group" aria-label={t.notInFolder}>
+              {renderFolderRow(null)}
+              {displayOpen(ROOT_KEY)
+                ? filteredEntriesOf(null).map((e) => renderEntry(e, 2))
+                : null}
+            </div>
+          ) : null}
+        </div>
+      )}
     </aside>
   );
 }
