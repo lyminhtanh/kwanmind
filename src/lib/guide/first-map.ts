@@ -55,10 +55,6 @@ export const INITIAL_FIRST_MAP: FirstMapState = {
 const HISTORY_CAP = 20;
 const STEPS: FirstMapStep[] = ["idle", "goal", "center", "branches", "review", "done", "failed"];
 
-function go(state: FirstMapState, step: FirstMapStep): FirstMapState {
-  return { ...state, step, history: [...state.history, state.step].slice(-HISTORY_CAP), error: null };
-}
-
 function cleanBranches(input: string[] | undefined, fallback: string[]): string[] {
   const src = input ?? fallback;
   const seen = new Set<string>();
@@ -71,86 +67,6 @@ function cleanBranches(input: string[] | undefined, fallback: string[]): string[
     if (out.length >= 3) break;
   }
   return out;
-}
-
-export async function runFirstMap(
-  state: FirstMapState,
-  event: FirstMapEvent,
-  services: FirstMapServices,
-): Promise<FirstMapState> {
-  if (state.busy) return state;
-  switch (event.type) {
-    case "HELP":
-      return state;
-    case "CANCEL":
-      return state.step === "idle" ? state : { ...INITIAL_FIRST_MAP };
-    case "START":
-      return state.step === "idle" ? go(state, "goal") : state;
-    case "BACK": {
-      if (state.step === "idle" || state.step === "done") return state;
-      const prev = state.history[state.history.length - 1];
-      if (!prev) return state;
-      return { ...state, step: prev, history: state.history.slice(0, -1), error: null };
-    }
-    case "PICK_GOAL":
-      if (state.step !== "goal") return state;
-      return go({ ...state, goal: event.goal }, "center");
-    case "NEXT": {
-      if (state.step === "center") {
-        const name = (event.name ?? state.centerName ?? "").trim();
-        return go({ ...state, centerName: name }, "branches");
-      }
-      if (state.step === "branches") {
-        return go({ ...state, branches: cleanBranches(event.branches, state.branches) }, "review");
-      }
-      return state;
-    }
-    case "RETRY":
-      if (state.step !== "failed") return state;
-      return { ...state, step: "review", error: null };
-    case "CONFIRM": {
-      if (state.step !== "review") return state;
-      const applyId =
-        state.applyId ??
-        (services.makeApplyId ? services.makeApplyId() : `apply-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
-      const working: FirstMapState = { ...state, applyId, busy: true, error: null };
-      const controller = new AbortController();
-      const timeoutMs = services.timeoutMs ?? 20000;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const timeout = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          controller.abort();
-          reject(new Error("timeout"));
-        }, timeoutMs);
-      });
-      try {
-        await Promise.race([
-          services.apply(
-            {
-              goal: working.goal,
-              centerName: working.centerName ?? "",
-              branches: working.branches,
-              applyId,
-            },
-            controller.signal,
-          ),
-          timeout,
-        ]);
-        if (timer) clearTimeout(timer);
-        return { ...working, step: "done", busy: false };
-      } catch (err) {
-        if (timer) clearTimeout(timer);
-        return {
-          ...working,
-          step: "failed",
-          busy: false,
-          error: err instanceof Error ? err.message : String(err),
-        };
-      }
-    }
-    default:
-      return state;
-  }
 }
 
 /** Text commands understood at the center/branches steps (≤2 tokens folded). */

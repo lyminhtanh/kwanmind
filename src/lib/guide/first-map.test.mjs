@@ -4,9 +4,9 @@ import {
   INITIAL_FIRST_MAP,
   parseCommand,
   restoreFirstMap,
-  runFirstMap,
   serializeFirstMap,
 } from "./first-map.ts";
+import { runFirstMap } from "./first-map-machine.ts";
 
 function fakeServices(behavior = {}) {
   const calls = [];

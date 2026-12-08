@@ -8,6 +8,7 @@ import {
 } from "@/lib/guide/first-map";
 import { GUIDE_PASSAGES, searchGuide } from "@/lib/guide/passages";
 import type { StudioStrings, UiLang } from "./strings";
+import { Unicorn } from "./Unicorn";
 
 interface Props {
   t: StudioStrings;
@@ -144,6 +145,7 @@ export function GuidePanel({
               <span className="km-sheetbar" aria-hidden="true" />
             </button>
           </div>
+          <Unicorn className="lg" />
           <b>{t.guideAssistant}</b>
           <button
             type="button"
@@ -167,6 +169,7 @@ export function GuidePanel({
               ) : null}
             </div>
           ))}
+          {busy ? <p className="km-lb">{t.guideBusy}</p> : null}
           {flow.step !== "idle" && flow.step !== "done" ? (
             <StepCard
               key={`${flow.step}-${flow.applyId ?? ""}`}

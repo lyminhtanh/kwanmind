@@ -258,5 +258,7 @@ commands; busy-locked events; versioned localStorage restore with reset
 notice; AbortSignal timeouts) and local bundled how-to retrieval (top-3,
 same-language answers with sources, no invented answers). The AI service is
 a stub returning null behind its interface — no Cloudflare/Worker call, no
-Bản đồ content leaves the device, no LangGraph. Worker/AI and the parked
+Bản đồ content leaves the device. Worker/AI and the parked
 per-topic Q&A / speaking practice roles remain for later decisions.
+(PO-KR correction, ADR 0015: the flow engine is now LangGraph.js
+lazy-loaded on the first flow event, with the unicorn as assistant logo.)
