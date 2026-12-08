@@ -262,3 +262,74 @@ Bản đồ content leaves the device. Worker/AI and the parked
 per-topic Q&A / speaking practice roles remain for later decisions.
 (PO-KR correction, ADR 0015: the flow engine is now LangGraph.js
 lazy-loaded on the first flow event, with the unicorn as assistant logo.)
+
+## PO-TY — Trải nghiệm gõ chữ trên Bản đồ (hoàn thành, ADR 0021)
+
+Bảng phím theo ADR 0021: khi không gõ, `Enter` thêm Chủ đề cùng cấp và sửa
+node mới, `Tab` thêm Chủ đề con và sửa node mới, `F2` mở sửa Chủ đề đang
+chọn với caret ở cuối; khi đang gõ, `Enter` lưu rồi thêm cùng cấp, `Tab` lưu
+rồi thêm con (node mới mở với chữ mẫu "Ý mới" được chọn hết), `Ctrl/⌘+Enter`
+và `Esc` lưu và thoát đúng một bước undo, `Shift+Tab` tách tại caret, các
+phím mũi tên/Home/End chạy caret trong editor. Editor là textarea một dòng
+ngữ nghĩa trong node rộng 200px, tự giãn chiều cao tới trần 4 dòng rồi cuộn
+trong, từ dài không dấu cách xuống dòng bằng `overflow-wrap:anywhere`, dán
+nhiều dòng thì gộp ngắt dòng thành khoảng trắng. Trong lúc IME đang tổ hợp
+(`isComposing`/keyCode 229), `Enter`/`Esc`/`Tab`/`Shift+Tab` thuộc về IME và
+không lưu, thoát hay tạo Chủ đề. Wheel zoom và pinch bị bỏ qua khi đang gõ;
+kéo/pan/bấm ra ngoài vẫn blur lưu đúng một lần; trên di động, nhấp đúp hai
+chạm một ngón mở sửa và vùng canvas cuộn để node nằm trên bàn phím ảo.
+
+## PO-CV + PO-CS — Canvas vừa khung hai trục và full-bleed (hoàn thành, ADR 0022/0023)
+
+PO-CV: hàm thuần `fitView(bounds, viewport, insets)` trong lib đo cả hai trục
+với inset an toàn 24px hai bên và trên, 72px dưới né dock, căn tâm cây vào
+tâm vùng nhìn thấy, kẹp fit [0.3, 1.5] (zoom tay/pinch giữ [0.3, 2.0]).
+Áp dụng ở lần đầu tải trên desktop >480px và ở nút Vừa khung mọi bề rộng;
+≤480px lần đầu tải giữ PO-M5 (zoom 1.0 neo Chủ đề gốc). Chỉ Bố cục tự động
+nới node theo chữ: bề rộng kẹp [200, 320] theo `48 + ký tự dòng dài nhất
+× 7px` của ngôn ngữ chính, cột theo độ sâu lấy bề rộng lớn nhất của cột
+trước cộng 48px, chiều cao theo số dòng suy từ bề rộng lòng trong (chính
+trần 3 dòng rồi truncate kèm tooltip, cộng dòng ngôn ngữ hai khi hiển thị),
+nhịp dọc theo chiều cao cây con đo được, cha giữa con đầu/cuối. Bố cục tự
+do giữ node 200px và nguyên mọi tọa độ đã lưu; File bản đồ không đổi format;
+editor ăn theo bề rộng node của chế độ hiện tại. Xuất PNG/PDF dùng đúng hàm
+kích thước thuần theo chế độ đang xem, bounds xuất khớp bounds hiển thị
+cùng state (parity test).
+
+PO-CS: khung app `.km-main` bỏ `max-width:1120px` và padding cũ về 0 cộng
+safe-area (trên/trái/phải), cao 100dvh dạng flex cột; stage lấp phần còn lại
+của viewport sau Header in-flow (Header giữ padding riêng 16px desktop /
+8px hẹp bằng token spacing), bo góc về 0 bằng token `--radius-stage: 0`,
+bỏ viền inset; nền khung app là `var(--stage-bg)` theo canvas style, stage
+trong suốt trên nền đó nên không còn seam; dock fixed overlay giữ nguyên.
+Fit đo từ stage đã full-bleed với các inset PO-CV giữ nguyên số. Đổi cỡ,
+xoay máy, mở/đóng Ngăn hay Focus không tự fit lại mà giữ điểm tâm nhìn theo
+tọa độ cây, trừ thay đổi chiều cao <80px do thanh URL mobile thì bỏ qua
+hoàn toàn. Focus mode full-bleed bốn cạnh; Ngăn docked desktop vẫn thu hẹp
+stage trong cột grid như ADR 0009.
+
+## PO-MB — Mobile outline-first và editor trên bàn phím ảo (hoàn thành, ADR 0024)
+
+PO-MB3 supersede một phần có điều kiện PO-M5: ở lần đầu tải ≤480px, hàm thuần
+`shouldOpenOutlineFirst(bounds, stage)` trong `src/lib/mindmap.ts` so bounds
+hiển thị hiện hành (đúng layout/bounds thuần theo Bố cục đang xem, gồm cả
+nhánh thu gọn) ở zoom 1.0 với stage: cao hơn `OUTLINE_FIRST_HEIGHT_RATIO`
+2.2 lần chiều cao stage hoặc rộng hơn `OUTLINE_FIRST_WIDTH_RATIO` 3 lần bề
+rộng stage thì mở ở Dàn ý; đúng ngưỡng biên vẫn là Canvas. Quyết định chỉ áp
+một lần lúc tải đầu trong phiên: xoay máy/đổi cỡ, chuyển Bản đồ trong Thư
+viện sau đó hay bấm Vừa khung không tự đổi view, và người dùng bấm tay sang
+Bản đồ/Dàn ý luôn thắng. Nếu mở Dàn ý do điều kiện này, lần chuyển sang Bản
+đầu bằng tay áp đúng PO-M5 (zoom 1.0 neo Chủ đề gốc) thay vì fit-bounds; nút
+Vừa khung sau đó vẫn fit hai trục như PO-CV ở mọi bề rộng. Cây vừa giữ nguyên
+PO-M5 ở lần đầu tải.
+
+PO-MB4 lát mobile của PO-TY: Typing đã có sẵn effect cuộn stage theo
+`visualViewport` khi editor mở (`kbInset`/`vvHeight`, kể cả khi bàn phím mở
+sau khi editor đã mở) nên batch này không làm lại; phần còn thiếu được kiểm
+chứng trên node ở mép dưới màn hình và vá đúng ba điểm: giới hạn cuộn dùng
+đáy vùng nhìn thấy gồm `offsetTop` của visualViewport, effect cuộn chạy lại
+khi textarea tự giãn theo chữ đang gõ, và canvas nới thêm đúng `kbInset`
+phòng cuộn trong lúc sửa (padding đáy cố định 80px không đủ đưa node đáy lên
+trên bàn phím cao). Không đổi bảng phím PO-TY, không đổi textarea tự giãn.
+Ngoài phạm vi: tìm trong Thư viện (park PO-LIB5), dock/toolbar/Header, Lock,
+Drive/Pomodoro/Presentation/OPML/Thay chữ.

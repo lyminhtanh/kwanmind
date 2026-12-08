@@ -165,6 +165,210 @@ test("? types into the editor while editing instead of opening help", async ({ p
   await expect(page.getByRole("dialog", { name: "Trợ giúp" })).toHaveCount(0);
 });
 
+test("typing: IME composing Enter/Esc/Tab neither exit nor create topics; compositionend only clears the flag", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  expect(await editor.evaluate((el) => (el as HTMLElement).tagName)).toBe("TEXTAREA");
+  await editor.fill("Token đang gõ");
+  const nodeCount = await page.locator(".km-node").count();
+  await editor.evaluate((el) => {
+    el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true }));
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true }));
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", isComposing: true, bubbles: true, cancelable: true }));
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, isComposing: true, bubbles: true, cancelable: true }));
+  });
+  await expect(editor).toBeVisible();
+  expect(await page.locator(".km-node").count()).toBe(nodeCount);
+  await editor.evaluate((el) => {
+    el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+  });
+  await expect(editor).toBeVisible();
+  await editor.press("Escape");
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Token đang gõ");
+});
+
+test("typing: Enter while editing adds a sibling and Tab adds a child, each opening with the sample selected", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Token đã sửa");
+  await editor.press("Enter");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("Ý mới");
+  const siblingSel = await editor.evaluate((el) => {
+    const t = el as HTMLTextAreaElement;
+    return { start: t.selectionStart, end: t.selectionEnd, len: t.value.length, node: t.closest("[data-node-id]")?.getAttribute("data-node-id") };
+  });
+  expect(siblingSel.node).not.toBe("2");
+  expect(siblingSel.start).toBe(0);
+  expect(siblingSel.end).toBe(siblingSel.len);
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Token đã sửa");
+  await editor.pressSequentially("Anh em");
+  await expect(editor).toHaveValue("Anh em");
+  const beforeTab = await page.locator(".km-node").count();
+  await editor.press("Tab");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("Ý mới");
+  expect(await page.locator(".km-node").count()).toBe(beforeTab + 1);
+  const childSel = await editor.evaluate((el) => {
+    const t = el as HTMLTextAreaElement;
+    return { start: t.selectionStart, end: t.selectionEnd, len: t.value.length };
+  });
+  expect(childSel.start).toBe(0);
+  expect(childSel.end).toBe(childSel.len);
+  await editor.press("Escape");
+  await expect(page.locator(".km-node").filter({ hasText: "Anh em" })).toBeVisible();
+});
+
+test("typing: caret keys move inside the editor; Shift+Tab splits at the caret as one undo step", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Token phần hai");
+  await editor.evaluate((el) => {
+    (el as HTMLTextAreaElement).setSelectionRange(5, 5);
+  });
+  await editor.press("Home");
+  expect(await editor.evaluate((el) => (el as HTMLTextAreaElement).selectionStart)).toBe(0);
+  await editor.press("ArrowRight");
+  expect(await editor.evaluate((el) => (el as HTMLTextAreaElement).selectionStart)).toBe(1);
+  await editor.press("End");
+  expect(await editor.evaluate((el) => (el as HTMLTextAreaElement).selectionStart)).toBe("Token phần hai".length);
+  await editor.evaluate((el) => {
+    (el as HTMLTextAreaElement).setSelectionRange(5, 5);
+  });
+  const before = await page.locator(".km-node").count();
+  await editor.press("Shift+Tab");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("phần hai");
+  expect(await page.locator(".km-node").count()).toBe(before + 1);
+  await editor.press("Escape");
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  expect(await page.locator(".km-node").count()).toBe(before);
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Token");
+});
+
+test("typing: a long unspaced word stays in the 200px node, grows to the cap, then scrolls inside", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  const longWord = "x".repeat(160);
+  await editor.fill(longWord);
+  const dims = await editor.evaluate((el) => {
+    const t = el as HTMLTextAreaElement;
+    const node = t.closest("[data-node-id]") as HTMLElement;
+    return {
+      clientH: t.clientHeight,
+      scrollH: t.scrollHeight,
+      clientW: t.clientWidth,
+      scrollW: t.scrollWidth,
+      nodeW: node.clientWidth,
+    };
+  });
+  expect(dims.scrollW).toBeLessThanOrEqual(dims.clientW + 1);
+  expect(dims.clientW).toBeLessThanOrEqual(dims.nodeW);
+  expect(dims.clientH).toBeGreaterThan(40);
+  expect(dims.clientH).toBeLessThanOrEqual(140);
+  expect(dims.scrollH).toBeGreaterThan(dims.clientH);
+  await editor.press("Escape");
+  await expect(page.locator('[data-node-id="2"]')).toHaveAttribute("title", longWord);
+});
+
+test("typing: pasted line breaks fold to a space; unchanged exit makes no undo entry and Esc commits exactly one", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.press("Escape");
+  await expect(page.getByRole("button", { name: "Hoàn tác" })).toBeDisabled();
+  await page.locator('[data-node-id="2"]').dblclick();
+  await expect(editor).toBeVisible();
+  await editor.fill("dòng một\ndòng hai");
+  await expect(editor).toHaveValue("dòng một dòng hai");
+  await editor.press("Escape");
+  await expect(page.locator('[data-node-id="2"]')).toContainText("dòng một dòng hai");
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Token");
+});
+
+test("typing: blur commits once and one undo reverts it", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Token blur");
+  await editor.evaluate((el) => {
+    el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  });
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Token blur");
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Token");
+});
+
+test("typing: wheel zoom is ignored while editing and leaves text and caret intact", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Token giữ nguyên");
+  await editor.evaluate((el) => {
+    (el as HTMLTextAreaElement).setSelectionRange(5, 5);
+  });
+  const widthBefore = await page.locator(".km-canvas").evaluate((el) => (el as HTMLElement).style.width);
+  const stage = await page.locator(".km-stage").boundingBox();
+  if (!stage) throw new Error("stage missing");
+  await page.evaluate((a) => {
+    document.querySelector(".km-stage")?.dispatchEvent(
+      new WheelEvent("wheel", { deltaY: -240, ctrlKey: true, clientX: a.x, clientY: a.y, bubbles: true, cancelable: true }),
+    );
+  }, { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 });
+  await page.waitForTimeout(200);
+  expect(await page.locator(".km-canvas").evaluate((el) => (el as HTMLElement).style.width)).toBe(widthBefore);
+  await expect(editor).toHaveValue("Token giữ nguyên");
+  expect(await editor.evaluate((el) => (el as HTMLTextAreaElement).selectionStart)).toBe(5);
+});
+
+test("typing: F2 and double-click open an existing topic with the caret at the end; Enter/Tab outside editing keep the old meaning", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').click();
+  await page.keyboard.press("F2");
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  const caretAtEnd = await editor.evaluate((el) => {
+    const t = el as HTMLTextAreaElement;
+    return { start: t.selectionStart, end: t.selectionEnd, len: t.value.length };
+  });
+  expect(caretAtEnd.start).toBe(caretAtEnd.len);
+  expect(caretAtEnd.end).toBe(caretAtEnd.len);
+  await editor.press("Escape");
+  await page.locator('[data-node-id="2"]').dblclick();
+  await expect(editor).toBeVisible();
+  const dblCaret = await editor.evaluate((el) => {
+    const t = el as HTMLTextAreaElement;
+    return { start: t.selectionStart, len: t.value.length };
+  });
+  expect(dblCaret.start).toBe(dblCaret.len);
+  await editor.press("Escape");
+  await page.locator('[data-node-id="2"]').click();
+  await page.keyboard.press("Tab");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("Ý mới");
+  await editor.press("Escape");
+  await page.locator('[data-node-id="2"]').click();
+  await page.keyboard.press("Enter");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("Ý mới");
+  await editor.press("Escape");
+});
+
 test("floating toolbar: root has only the child action; regular topic has no dead buttons", async ({ page }) => {
   await page.goto("/");
   const bar = page.locator(".km-floatbar");
@@ -267,6 +471,9 @@ test("clicking a search result expands ancestors, selects and centres it without
   await expect(page.locator('[data-node-id="7"]')).toHaveClass(/sel/);
   await expect(page.locator('[data-node-id="6"] .cb')).toHaveText("−");
   await expect(page.locator(".km-canvas")).toHaveCSS("width", canvasWidth);
+  // Centred as far as the scroll range allows: with the full-bleed stage
+  // (PO-CS) the fitted canvas is shorter than the stage, so a near-top
+  // topic cannot reach the exact centre (no scrollable space above it).
   await expect
     .poll(async () => {
       const stage = await page.locator(".km-stage").boundingBox();
@@ -274,7 +481,7 @@ test("clicking a search result expands ancestors, selects and centres it without
       if (!stage || !node) return 9999;
       return Math.abs(node.y + node.height / 2 - (stage.y + stage.height / 2));
     })
-    .toBeLessThan(80);
+    .toBeLessThan(140);
   await page.getByRole("button", { name: "Hoàn tác" }).click();
   await expect(page.locator('[data-node-id="7"]')).toBeVisible();
   await expect(page.locator('[data-node-id="6"] .cb')).toHaveText("−");
@@ -1440,6 +1647,138 @@ test("library folders: create inline, move by menu and drag, rename, delete retu
   await expect(drawer).toHaveCount(0);
 });
 
+const stageGeometry = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => {
+    const stage = document.querySelector(".km-stage") as HTMLElement;
+    const sr = stage.getBoundingClientRect();
+    const nodes = [...document.querySelectorAll(".km-node")].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+    });
+    const root = document.querySelector('[data-node-id="1"]') as HTMLElement;
+    return {
+      stage: { x: sr.x, y: sr.y, width: sr.width, height: sr.height, radius: getComputedStyle(stage).borderRadius },
+      nodes,
+      rootScreenW: root.getBoundingClientRect().width,
+      rootOffsetW: root.offsetWidth,
+    };
+  });
+
+test("PO-CV/PO-CS desktop first load: whole tree inside the fit safe area, centred, stage full-bleed (1920x1080)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/");
+  await expect(page.locator('[data-node-id="1"]')).toBeVisible();
+  await page.waitForTimeout(400);
+  const g = await stageGeometry(page);
+  // Full-bleed: stage touches both side edges and the bottom; Header above it.
+  expect(Math.abs(g.stage.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.width - 1920)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.y + g.stage.height - 1080)).toBeLessThanOrEqual(1);
+  expect(g.stage.y).toBeGreaterThan(0);
+  expect(g.stage.radius).toBe("0px");
+  expect(g.nodes.length).toBeGreaterThan(10);
+  const minX = Math.min(...g.nodes.map((n) => n.x));
+  const maxX = Math.max(...g.nodes.map((n) => n.right));
+  const minY = Math.min(...g.nodes.map((n) => n.y));
+  const maxY = Math.max(...g.nodes.map((n) => n.bottom));
+  // Safe insets: 24 sides/top, 72 above the dock — nothing cut at the bottom.
+  expect(minX).toBeGreaterThanOrEqual(g.stage.x + 22);
+  expect(maxX).toBeLessThanOrEqual(g.stage.x + g.stage.width - 22);
+  expect(minY).toBeGreaterThanOrEqual(g.stage.y + 22);
+  expect(maxY).toBeLessThanOrEqual(g.stage.y + g.stage.height - 70);
+  // Tree centre on the visible-area centre (both axes).
+  const visibleCx = g.stage.x + g.stage.width / 2;
+  const visibleCy = g.stage.y + 24 + (g.stage.height - 24 - 72) / 2;
+  expect(Math.abs((minX + maxX) / 2 - visibleCx)).toBeLessThan(35);
+  expect(Math.abs((minY + maxY) / 2 - visibleCy)).toBeLessThan(35);
+  // The long leaf reads in full (wrapped in its widened node), not truncated.
+  const leaf = page.locator(".km-node", { hasText: "Often tens of thousands" });
+  await expect(leaf).toContainText("Often tens of thousands of entries");
+  const leafBox = await leaf.boundingBox();
+  if (!leafBox) throw new Error("leaf box missing");
+  expect(leafBox.width).toBeGreaterThan(220);
+  await page.screenshot({ path: "/tmp/km18-canvas-1920.png" });
+});
+
+test("PO-CS full-bleed also holds at 1440x900 with the tree fitted inside the safe area", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.locator('[data-node-id="1"]')).toBeVisible();
+  await page.waitForTimeout(400);
+  const g = await stageGeometry(page);
+  expect(Math.abs(g.stage.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.width - 1440)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.y + g.stage.height - 900)).toBeLessThanOrEqual(1);
+  const maxY = Math.max(...g.nodes.map((n) => n.bottom));
+  const maxX = Math.max(...g.nodes.map((n) => n.right));
+  expect(maxY).toBeLessThanOrEqual(g.stage.y + g.stage.height - 70);
+  expect(maxX).toBeLessThanOrEqual(g.stage.x + g.stage.width - 14);
+});
+
+test("PO-CV resize keeps the view centre in map coordinates (no re-fit)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/");
+  const training = page.locator(".km-node", { hasText: "Training" });
+  await expect(training).toBeVisible();
+  await page.waitForTimeout(400);
+  const offsetOf = async () => {
+    const box = await training.boundingBox();
+    const g = await stageGeometry(page);
+    if (!box) throw new Error("training box missing");
+    return {
+      dx: box.x + box.width / 2 - (g.stage.x + g.stage.width / 2),
+      dy: box.y + box.height / 2 - (g.stage.y + g.stage.height / 2),
+      zoom: g.rootScreenW / g.rootOffsetW,
+    };
+  };
+  const before = await offsetOf();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect
+    .poll(async () => {
+      const after = await offsetOf();
+      return Math.abs(after.dx - before.dx) + Math.abs(after.dy - before.dy);
+    })
+    .toBeLessThan(60);
+  const after = await offsetOf();
+  expect(Math.abs(after.zoom - before.zoom)).toBeLessThan(0.02);
+});
+
+test("PO-CV/PO-CS 390px: first load zoom 1.0 anchored on root; explicit Fit frames both axes; Focus full-bleed", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const root = page.locator('[data-node-id="1"]');
+  await expect(root).toBeVisible();
+  await page.waitForTimeout(400);
+  const g = await stageGeometry(page);
+  expect(Math.abs(g.stage.width - 390)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.y + g.stage.height - 844)).toBeLessThanOrEqual(1);
+  // PO-M5 first load: zoom 1.0 (screen width == layout width), root anchored near the left edge.
+  expect(Math.abs(g.rootScreenW - g.rootOffsetW)).toBeLessThanOrEqual(2);
+  const rootBox = await root.boundingBox();
+  if (!rootBox) throw new Error("root box missing");
+  expect(Math.abs(rootBox.x - g.stage.x - 20)).toBeLessThanOrEqual(8);
+  await page.screenshot({ path: "/tmp/km18-canvas-390.png" });
+  // Explicit Fit at ≤480px overrides the first-load rule and frames the tree.
+  await page.getByRole("button", { name: "Vừa khung" }).first().click();
+  await page.waitForTimeout(400);
+  const fitted = await stageGeometry(page);
+  expect(fitted.rootScreenW).toBeLessThan(fitted.rootOffsetW);
+  expect(Math.max(...fitted.nodes.map((n) => n.right))).toBeLessThanOrEqual(g.stage.x + g.stage.width - 20);
+});
+
+test("PO-CS Focus mode is full-bleed on all four edges at 1920x1080", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/");
+  await expect(page.locator('[data-node-id="1"]')).toBeVisible();
+  await page.getByRole("button", { name: "Chế độ tập trung" }).click();
+  await page.waitForTimeout(300);
+  const g = await stageGeometry(page);
+  expect(Math.abs(g.stage.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.width - 1920)).toBeLessThanOrEqual(1);
+  expect(Math.abs(g.stage.height - 1080)).toBeLessThanOrEqual(1);
+});
+
 test("library drawer at 390px closes after picking a map", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
@@ -1537,4 +1876,199 @@ test("lock toggle lives in the header menu at 390px", async ({ page }) => {
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
+});
+
+// PO-MB3/PO-MB4: seed a map directly in library storage (root + N level-2
+// children) so the first-load decision sees a known displayed tree size.
+async function seedFlatMap(page: import("@playwright/test").Page, childCount: number) {
+  await page.addInitScript((count) => {
+    const node = (id: number, parent: number, level: number, x: number, y: number, text: string) => ({
+      id,
+      text: { vi: text },
+      def: {},
+      done: null,
+      parent,
+      level,
+      x,
+      y,
+      collapsed: false,
+      icon: null,
+    });
+    const nodes = [node(1, 0, 1, 24, 24, "Gốc mẫu")];
+    for (let i = 0; i < count; i++) {
+      nodes.push(node(2 + i, 1, 2, 320, 24 + i * 90, `Con ${i + 1}`));
+    }
+    const state = {
+      nodes,
+      links: [],
+      langs: ["vi"],
+      title: { vi: "Cây mẫu" },
+      source: "",
+      nextId: 2 + count,
+    };
+    localStorage.setItem(
+      "kwanmind.maps.v2",
+      JSON.stringify({
+        entries: [{ id: "seeded", name: "Cây mẫu", updatedAt: 1, state, folderId: null }],
+        activeId: "seeded",
+        folders: [],
+      }),
+    );
+    localStorage.setItem("kwanmind.uiLang", "vi");
+  }, childCount);
+}
+
+test("PO-MB3 tall tree opens in the outline at 390px; first Bản đồ switch anchors the root at zoom 1.0", async ({ page }) => {
+  await seedFlatMap(page, 40);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  // Large displayed tree: narrow first load goes to the outline.
+  await expect(page.locator(".km-ol")).toBeVisible();
+  await expect(page.locator(".km-stage")).toHaveCount(0);
+  await expect(page.locator(".km-ol")).toContainText("Con 40");
+  await page.screenshot({ path: "/tmp/km19-mobile-outline.png" });
+  // Manual switch to Bản đồ: PO-M5 applies now (zoom 1.0, root anchored).
+  // Poll: the anchor scroll lands on the next frame after the stage mounts.
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await expect(page.locator(".km-stage")).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const stage = document.querySelector(".km-stage") as HTMLElement;
+          const root = document.querySelector('[data-node-id="1"]') as HTMLElement;
+          const sr = stage.getBoundingClientRect();
+          const rr = root.getBoundingClientRect();
+          const inner = stage.querySelector<HTMLElement>(".km-canvas > div");
+          const scale = inner?.style.transform ?? "";
+          return (
+            scale.includes("scale(1)") &&
+            rr.x >= sr.x &&
+            rr.x <= sr.x + 60 &&
+            Math.abs(rr.y + rr.height / 2 - (sr.y + sr.height / 2)) <= sr.height / 2
+          );
+        }),
+      { timeout: 10000 },
+    )
+    .toBe(true);
+  // Vừa khung after that still fits both axes (PO-CV), not the PO-M5 anchor.
+  await page.getByRole("button", { name: "Vừa khung" }).first().click();
+  await page.waitForTimeout(300);
+  const fitted = await page.evaluate(() => {
+    const inner = document.querySelector<HTMLElement>(".km-canvas > div");
+    return inner?.style.transform ?? "";
+  });
+  expect(fitted).not.toContain("scale(1)");
+});
+
+test("PO-MB3 small tree keeps the PO-M5 canvas first load at 390px", async ({ page }) => {
+  await seedFlatMap(page, 2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator(".km-stage")).toBeVisible();
+  await expect(page.locator(".km-ol")).toHaveCount(0);
+  const geo = await page.evaluate(() => {
+    const stage = document.querySelector(".km-stage") as HTMLElement;
+    const root = document.querySelector('[data-node-id="1"]') as HTMLElement;
+    const sr = stage.getBoundingClientRect();
+    const rr = root.getBoundingClientRect();
+    const inner = stage.querySelector<HTMLElement>(".km-canvas > div");
+    return {
+      scale: inner?.style.transform ?? "",
+      stageX: sr.x,
+      rootX: rr.x,
+      rootCY: rr.y + rr.height / 2,
+      stageCY: sr.y + sr.height / 2,
+    };
+  });
+  expect(geo.scale).toContain("scale(1)");
+  // PO-M5 anchor: root pinned near the stage's left edge at zoom 1.0 (the
+  // vertical centre carries the flex-centring margin of a small canvas).
+  expect(geo.rootX).toBeGreaterThanOrEqual(geo.stageX);
+  expect(geo.rootX).toBeLessThanOrEqual(geo.stageX + 60);
+  expect(Math.abs(geo.rootCY - geo.stageCY)).toBeLessThanOrEqual(120);
+});
+
+test("PO-MB4 tall tree at 360x740 opens in the outline with no horizontal overflow", async ({ page }) => {
+  await seedFlatMap(page, 40);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await expect(page.locator(".km-ol")).toBeVisible();
+  const overflow = await page.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+  }));
+  expect(overflow.scrollW).toBeLessThanOrEqual(overflow.innerW);
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await expect(page.locator(".km-stage")).toBeVisible();
+  const stageOverflow = await page.evaluate(() => {
+    const stage = document.querySelector(".km-stage") as HTMLElement;
+    const sr = stage.getBoundingClientRect();
+    return { stageW: sr.width, right: sr.right, innerW: window.innerWidth };
+  });
+  expect(stageOverflow.right).toBeLessThanOrEqual(stageOverflow.innerW + 1);
+});
+
+test("PO-MB4 editor on the bottom node scrolls fully above a shrunken visualViewport", async ({ page }) => {
+  // Fake visualViewport installed before the app boots: the app listens to
+  // this object, so shrinking it replays the virtual keyboard opening.
+  await page.addInitScript(() => {
+    interface FakeVV extends EventTarget {
+      height: number;
+      width: number;
+      offsetTop: number;
+      offsetLeft: number;
+      scale: number;
+      pageTop: number;
+      pageLeft: number;
+    }
+    interface FakeWindow extends Window {
+      __setVVHeight?: (h: number) => void;
+    }
+    const fake = new EventTarget() as FakeVV;
+    fake.height = window.innerHeight;
+    fake.width = window.innerWidth;
+    fake.offsetTop = 0;
+    fake.offsetLeft = 0;
+    fake.scale = 1;
+    fake.pageTop = 0;
+    fake.pageLeft = 0;
+    Object.defineProperty(window, "visualViewport", { value: fake, configurable: true });
+    (window as FakeWindow).__setVVHeight = (h: number) => {
+      fake.height = h;
+      fake.dispatchEvent(new Event("resize"));
+    };
+  });
+  await seedFlatMap(page, 12);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator(".km-stage")).toBeVisible();
+  // Bottom-most child pinned to the stage's bottom edge, then edited.
+  await page.evaluate(() => {
+    document.querySelector('[data-node-id="13"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+  await page.waitForTimeout(250);
+  await page.locator('[data-node-id="13"]').dblclick();
+  await expect(page.locator('[data-node-id="13"] .edit')).toBeVisible();
+  await page.locator('[data-node-id="13"] .edit').fill("Đang sửa node đáy");
+  // Keyboard opens after the editor: visualViewport shrinks to 400px.
+  await page.evaluate(() => {
+    (window as unknown as { __setVVHeight: (h: number) => void }).__setVVHeight(400);
+  });
+  await page.waitForTimeout(300);
+  const seen = await page.evaluate(() => {
+    const node = document.querySelector('[data-node-id="13"]') as HTMLElement;
+    const stage = document.querySelector(".km-stage") as HTMLElement;
+    const r = node.getBoundingClientRect();
+    const s = stage.getBoundingClientRect();
+    return { bottom: r.bottom, top: r.top, stageTop: s.top };
+  });
+  expect(seen.bottom).toBeLessThanOrEqual(400 - 8);
+  expect(seen.top).toBeGreaterThanOrEqual(seen.stageTop);
+  await page.screenshot({ path: "/tmp/km19-mobile-editor.png" });
+  // Keyboard closes again; the editor stays open and usable.
+  await page.evaluate(() => {
+    (window as unknown as { __setVVHeight: (h: number) => void }).__setVVHeight(844);
+  });
+  await expect(page.locator('[data-node-id="13"] .edit')).toBeVisible();
 });

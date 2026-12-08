@@ -4,16 +4,16 @@
 // load lazily on first export. Pure bounds helpers are unit-testable.
 
 import {
-  NODE_H,
-  NODE_W,
   childrenOf,
   getTopic,
   progressOf,
   visibleTopics,
+  wrapLines,
   type MapState,
+  type NodeSize,
   type Topic,
 } from "./mindmap.ts";
-import { truncateLabel, type ExportOptions } from "./export-image.ts";
+import { exportNodeSizes, truncateLabel, type ExportOptions } from "./export-image.ts";
 import { TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { basePathUrl } from "./base-path.ts";
 
@@ -26,18 +26,36 @@ export interface PdfBounds {
 
 const PAD = 24;
 
-/** Page size/offsets identical to buildMapSvg (same padding and minimums). */
-export function pdfPageBounds(state: MapState, maxLevel: number): PdfBounds {
+export interface PdfBoundsOptions {
+  layout?: "auto" | "free";
+  lang?: string;
+  showSecond?: boolean;
+}
+
+/** Page size/offsets identical to buildMapSvg (same padding, minimums and
+ *  per-node sizes for the arrangement being exported, PO-CV6 parity). */
+export function pdfPageBounds(
+  state: MapState,
+  maxLevel: number,
+  opts: PdfBoundsOptions = {},
+): PdfBounds {
+  const sizes = exportNodeSizes(state, {
+    lang: opts.lang ?? state.langs[0] ?? "en",
+    maxLevel,
+    layout: opts.layout,
+    showSecond: opts.showSecond,
+  });
   const visible = visibleTopics(state, maxLevel);
   let minX = 0;
   let minY = 0;
-  let maxX = NODE_W;
-  let maxY = NODE_H;
+  let maxX = 0;
+  let maxY = 0;
   for (const n of visible) {
+    const s = sizes.get(n.id) ?? { width: 200, height: 38 };
     minX = Math.min(minX, n.x);
     minY = Math.min(minY, n.y);
-    maxX = Math.max(maxX, n.x + NODE_W);
-    maxY = Math.max(maxY, n.y + NODE_H);
+    maxX = Math.max(maxX, n.x + s.width);
+    maxY = Math.max(maxY, n.y + s.height);
   }
   return {
     W: Math.max(320, maxX - minX + PAD * 2),
@@ -148,7 +166,14 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
 
   const visible = visibleTopics(state, maxLevel);
   const visibleIds = new Set(visible.map((n) => n.id));
-  const { W, H, minX, minY } = pdfPageBounds(state, maxLevel);
+  const sizes = exportNodeSizes(state, opts);
+  const sizeOf = (n: Topic): NodeSize =>
+    sizes.get(n.id) ?? { width: 200, height: 38, lines: 1, subLines: 0 };
+  const { W, H, minX, minY } = pdfPageBounds(state, maxLevel, {
+    layout: opts.layout,
+    lang: opts.lang,
+    showSecond: opts.showSecond,
+  });
   const X = (x: number) => x - minX + PAD;
   const Y = (y: number) => y - minY + PAD;
   const page = doc.addPage([W, H]);
@@ -200,8 +225,10 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
   for (const n of visible) {
     const parent = getTopic(state, n.parent);
     if (!parent || !visibleIds.has(parent.id)) continue;
-    const p0 = { x: X(parent.x + NODE_W), y: H - Y(parent.y + NODE_H / 2) };
-    const p3 = { x: X(n.x), y: H - Y(n.y + NODE_H / 2) };
+    const ps = sizeOf(parent);
+    const ns = sizeOf(n);
+    const p0 = { x: X(parent.x + ps.width), y: H - Y(parent.y + ps.height / 2) };
+    const p3 = { x: X(n.x), y: H - Y(n.y + ns.height / 2) };
     const mx = (p0.x + p3.x) / 2;
     const pts: Pt[] = [];
     for (let i = 0; i <= 24; i++) pts.push(cubic(p0, { x: mx, y: p0.y }, { x: mx, y: p3.y }, p3, i / 24));
@@ -212,9 +239,11 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const a = getTopic(state, link.from);
     const b = getTopic(state, link.to);
     if (!a || !b || !visibleIds.has(a.id) || !visibleIds.has(b.id)) continue;
-    const p0 = { x: X(a.x + NODE_W / 2), y: H - Y(a.y + NODE_H) };
-    const p2 = { x: X(b.x + NODE_W / 2), y: H - Y(b.y + NODE_H) };
-    const p1 = { x: (p0.x + p2.x) / 2, y: H - Y(Math.max(a.y, b.y) + NODE_H + 95) };
+    const as = sizeOf(a);
+    const bs = sizeOf(b);
+    const p0 = { x: X(a.x + as.width / 2), y: H - Y(a.y + as.height) };
+    const p2 = { x: X(b.x + bs.width / 2), y: H - Y(b.y + bs.height) };
+    const p1 = { x: (p0.x + p2.x) / 2, y: H - Y(Math.max(a.y + as.height, b.y + bs.height) + 57) };
     const pts: Pt[] = [];
     for (let i = 0; i <= 32; i++) pts.push(quad(p0, p1, p2, i / 32));
     dashPolyline(pts, hexRgb(palette.root), 2);
@@ -225,18 +254,27 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
   }
 
   function drawNode(n: Topic) {
+    const size = sizeOf(n);
     const x = X(n.x);
     const yTop = Y(n.y);
-    const yBot = H - (yTop + NODE_H);
+    const yBot = H - (yTop + size.height);
     const root = n.id === 1;
     const primary = (n.text[lang] ?? Object.values(n.text)[0] ?? "").normalize("NFC");
     const otherLang = state.langs.find((c) => c !== lang && n.text[c]);
+    const showSub = !!otherLang && (opts.layout === "auto" ? size.subLines > 0 : true);
     const hasCheckbox = n.done !== null;
     const textX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0);
     const progress = progressOf(state, n.id, maxLevel);
     const hasKids = childrenOf(state, n.id).length > 0;
+    const availChars = Math.max(
+      8,
+      Math.floor((size.width - (textX - x) - 12 - (hasKids ? 18 : 0)) / 7),
+    );
+    const primaryLines = wrapLines(primary, availChars, opts.layout === "auto" ? 3 : 1);
+    const blockH = primaryLines.length * 18 + (showSub ? 14 : 0);
+    const blockTop = yTop + Math.max(4, (size.height - blockH) / 2);
 
-    page.drawSvgPath(roundedRectPath(x, yBot, NODE_W, NODE_H, 14), {
+    page.drawSvgPath(roundedRectPath(x, yBot, size.width, size.height, 14), {
       color: nodeBgC,
       borderColor: root ? rootC : line,
       borderWidth: root ? 2.5 : 1.5,
@@ -260,7 +298,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
 
     if (n.icon) {
       const iconX = x + 12 + (hasCheckbox ? 20 : 0);
-      const iconY = yTop + (NODE_H - 16) / 2;
+      const iconY = yTop + (size.height - 16) / 2;
       for (const seg of TOPIC_ICON_PATHS[n.icon]) {
         const pathStr = transformIconPath(seg.d, iconX, iconY, 16 / 24, H);
         if (seg.filled) {
@@ -270,19 +308,20 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
         }
       }
     }
-    const primaryBaseline = yTop + (otherLang ? 19 : 23);
-    page.drawText(truncateLabel(primary, (hasCheckbox ? 20 : 22) - (n.icon ? 3 : 0)), {
-      x: textX,
-      y: H - primaryBaseline,
-      size: 14,
-      font,
-      color: textC,
-    });
-    if (otherLang) {
-      const secondary = n.text[otherLang].normalize("NFC");
-      page.drawText(truncateLabel(secondary, 30 - (n.icon ? 3 : 0)), {
+    primaryLines.forEach((line, i) => {
+      page.drawText(line, {
         x: textX,
-        y: H - (yTop + 34),
+        y: H - (blockTop + 13 + i * 18),
+        size: 14,
+        font,
+        color: textC,
+      });
+    });
+    if (showSub && otherLang) {
+      const secondary = n.text[otherLang].normalize("NFC");
+      page.drawText(truncateLabel(secondary, Math.max(8, availChars + 8)), {
+        x: textX,
+        y: H - (blockTop + primaryLines.length * 18 + 11),
         size: 11,
         font,
         color: textC,
@@ -291,8 +330,8 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     }
 
     if (hasKids) {
-      const cx = x + NODE_W - 11;
-      const cy = H - (yTop + NODE_H / 2);
+      const cx = x + size.width - 11;
+      const cy = H - (yTop + size.height / 2);
       page.drawCircle({ x: cx, y: cy, size: 7, borderColor: textC, borderWidth: 1, borderOpacity: 0.7 });
       const glyph = n.collapsed ? "+" : "−";
       const gw = font.widthOfTextAtSize(glyph, 10);
@@ -302,8 +341,8 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     if (progress !== null) {
       page.drawRectangle({
         x: x + 12,
-        y: H - (yTop + NODE_H - 6) - 3.5,
-        width: progress * (NODE_W - 24),
+        y: H - (yTop + size.height - 6) - 3.5,
+        width: progress * (size.width - 24),
         height: 3.5,
         color: progC,
       });

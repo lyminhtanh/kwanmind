@@ -32,6 +32,8 @@ export interface SessionState {
   multi: number[];
   editing: number | null;
   editDraft: string;
+  /** True when the editor opens on a brand-new topic whose sample text starts selected. */
+  editSelectAll: boolean;
   linkFrom: number | null;
   undoStack: MapState[];
   redoStack: MapState[];
@@ -48,6 +50,7 @@ export function createSession(map: MapState, locked = false): SessionState {
     multi: [1],
     editing: null,
     editDraft: "",
+    editSelectAll: false,
     linkFrom: null,
     undoStack: [],
     redoStack: [],
@@ -80,6 +83,7 @@ export function undoSession(s: SessionState): SessionState {
     undoStack: s.undoStack.slice(0, -1),
     redoStack: [...s.redoStack, cloneState(s.map)],
     editing: null,
+    editSelectAll: false,
   };
 }
 
@@ -92,6 +96,7 @@ export function redoSession(s: SessionState): SessionState {
     undoStack: [...s.undoStack, cloneState(s.map)],
     redoStack: s.redoStack.slice(0, -1),
     editing: null,
+    editSelectAll: false,
   };
 }
 
@@ -137,15 +142,47 @@ export function clearLinkFrom(s: SessionState): SessionState {
   return s.linkFrom === null ? s : { ...s, linkFrom: null };
 }
 
+export function normalizeEditDraft(value: string): string {
+  return value.replace(/[\r\n]+/g, " ");
+}
+
+export function isImeComposing(e: { isComposing?: boolean; keyCode?: number }): boolean {
+  return !!e.isComposing || e.keyCode === 229;
+}
+
 /** The draft text shown in the inline editor. */
 export function setEditDraft(s: SessionState, value: string): SessionState {
-  return { ...s, editDraft: value };
+  return { ...s, editDraft: normalizeEditDraft(value) };
 }
 
 function textIn(s: SessionState, id: number, lang: string): string {
   const topic = getTopic(s.map, id);
   if (!topic) return "";
   return topic.text[lang] ?? Object.values(topic.text)[0] ?? "";
+}
+
+export function beginEditSession(s: SessionState, id: number, lang: string): SessionState {
+  if (s.locked || !getTopic(s.map, id)) return s;
+  const picked = pickTopic(s, id);
+  return { ...picked, editing: id, editDraft: textIn(s, id, lang), editSelectAll: false };
+}
+
+function draftCommittedMap(s: SessionState, lang: string): MapState {
+  if (s.editing === null) return s.map;
+  const value = normalizeEditDraft(s.editDraft).trim();
+  if (!value || value === textIn(s, s.editing, lang)) return s.map;
+  return setText(s.map, s.editing, lang, value);
+}
+
+function openedNewTopic(s: SessionState, id: number, lang: string): SessionState {
+  return {
+    ...s,
+    sel: id,
+    multi: [id],
+    editing: id,
+    editDraft: textIn(s, id, lang),
+    editSelectAll: true,
+  };
 }
 
 export function addChildSession(
@@ -161,7 +198,7 @@ export function addChildSession(
     ? setPosition(added.state, added.id, at.x - NODE_W / 2, at.y - NODE_H / 2)
     : added.state;
   const committed = commitMap(s, next);
-  return { ...committed, sel: added.id, multi: [added.id], editing: added.id, editDraft: "" };
+  return openedNewTopic(committed, added.id, lang);
 }
 
 export function addSiblingSession(
@@ -173,14 +210,39 @@ export function addSiblingSession(
   const added = addSibling(s.map, id, lang);
   if (added.id < 0) return s;
   const committed = commitMap(s, added.state);
-  return { ...committed, sel: added.id, multi: [added.id], editing: added.id, editDraft: "" };
+  return openedNewTopic(committed, added.id, lang);
+}
+
+export function commitAndAddChildSession(
+  s: SessionState,
+  lang: string,
+  at?: { x: number; y: number },
+): SessionState {
+  if (s.editing === null) return addChildSession(s, s.sel, lang, at);
+  const baseMap = draftCommittedMap(s, lang);
+  const added = addTopic(baseMap, s.editing, lang);
+  if (added.id < 0) return finishEditSession(s, lang);
+  const next = at
+    ? setPosition(added.state, added.id, at.x - NODE_W / 2, at.y - NODE_H / 2)
+    : added.state;
+  const committed = commitMap({ ...s, editing: null, editSelectAll: false }, next);
+  return openedNewTopic(committed, added.id, lang);
+}
+
+export function commitAndAddSiblingSession(s: SessionState, lang: string): SessionState {
+  if (s.editing === null) return addSiblingSession(s, s.sel, lang);
+  const baseMap = draftCommittedMap(s, lang);
+  const added = addSibling(baseMap, s.editing, lang);
+  if (added.id < 0) return finishEditSession(s, lang);
+  const committed = commitMap({ ...s, editing: null, editSelectAll: false }, added.state);
+  return openedNewTopic(committed, added.id, lang);
 }
 
 /** End inline editing, committing the trimmed draft as one undoable step. */
 export function finishEditSession(s: SessionState, lang: string): SessionState {
   if (s.editing === null) return s;
-  const value = s.editDraft.trim();
-  const base = { ...s, editing: null };
+  const value = normalizeEditDraft(s.editDraft).trim();
+  const base = { ...s, editing: null, editSelectAll: false };
   if (!value || value === textIn(base, s.editing, lang)) return base;
   return commitMap(base, setText(base.map, s.editing, lang, value));
 }
@@ -196,7 +258,7 @@ export function splitTopicSession(
 ): SessionState {
   if (s.locked || s.editing === null || s.editing === 1) return s;
   const id = s.editing;
-  const draft = s.editDraft;
+  const draft = normalizeEditDraft(s.editDraft);
   const left = draft.slice(0, cursorPos).trim() || textIn(s, id, lang);
   const right = draft.slice(cursorPos).trim();
   const withText = setText(s.map, id, lang, left);
@@ -208,7 +270,8 @@ export function splitTopicSession(
     sel: added.id,
     multi: [added.id],
     editing: added.id,
-    editDraft: right,
+    editDraft: right || textIn({ ...s, map: added.state }, added.id, lang),
+    editSelectAll: !right,
   };
 }
 
