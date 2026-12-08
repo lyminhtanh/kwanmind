@@ -106,6 +106,7 @@ import {
   type CloudLinkRecord,
 } from "@/lib/cloud-link";
 import { deriveCloudStatus, type CloudLastErrorKind } from "@/lib/cloud-status";
+import { buildOpml, parseOpml, OpmlError, OPML_MAX_BYTES } from "@/lib/opml";
 import {
   DriveReloginError,
   disconnectGoogle,
@@ -2203,6 +2204,64 @@ export function MindmapStudio() {
     setCloudLastErrorKind(null);
     setLibOpen(false);
   };
+  const exportOpml = () => {
+    const title = map.title[ui] || map.title[map.langs[0]] || active.name;
+    let result: ReturnType<typeof buildOpml>;
+    try {
+      result = buildOpml(map, { uiLang: ui, title });
+    } catch {
+      return;
+    }
+    const blob = new Blob([result.xml], { type: "text/xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${slugMapName(active.name)}.opml`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    ioFeedback(
+      t.opmlExported.replace("{n}", String(result.topicCount)).replace("{filled}", String(result.filled)),
+      false,
+    );
+  };
+  const importOpmlFile = async (file: File) => {
+    if (file.size > OPML_MAX_BYTES) {
+      ioFeedback(t.opmlTooLarge, true);
+      return;
+    }
+    let text: string;
+    try {
+      text = await file.text();
+    } catch (err) {
+      ioFeedback(t.opmlInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
+      return;
+    }
+    let result: ReturnType<typeof parseOpml>;
+    try {
+      result = parseOpml(text, { lang: ui, fileName: file.name, rootFallback: t.opmlRootFallback });
+    } catch (err) {
+      if (err instanceof OpmlError && err.code === "empty") ioFeedback(t.opmlEmpty, true);
+      else if (err instanceof OpmlError && err.code === "limit") ioFeedback(t.opmlLimit, true);
+      else if (err instanceof OpmlError && err.code === "no-text")
+        ioFeedback(t.opmlNoText.replace("{n}", String(err.index ?? 1)), true);
+      else
+        ioFeedback(
+          t.opmlInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)),
+          true,
+        );
+      return;
+    }
+    const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
+    const entry = { id: entryId, name: result.mapName, updatedAt: Date.now(), state: result.state, folderId: null };
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    setLibEdited(addLibraryEntry(flushed, entry));
+    setIoText(serializeMap(result.state));
+    ioFeedback(
+      t.opmlImported.replace("{n}", String(result.topicCount)).replace("{name}", result.mapName),
+      false,
+    );
+  };
+
   const saveToCloud = async () => {
     if (cloudSavingRef.current) return;
     cloudSavingRef.current = true;
@@ -3445,6 +3504,8 @@ export function MindmapStudio() {
             onSaveCloud={() => void saveToCloud()}
             onSaveToDrive={() => void saveToDriveFromPanel()}
             onUnlinkCloud={unlinkCloud}
+            onExportOpml={exportOpml}
+            onImportOpmlFile={(file) => void importOpmlFile(file)}
           />
         ) : null}
         </>)}

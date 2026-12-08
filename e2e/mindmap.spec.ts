@@ -2581,3 +2581,227 @@ test("presentation: a locked map still presents and nothing edits while presenti
   await expect(page.locator(".km-present-bar")).toHaveCount(0);
   await expect(page.locator(".km-lockchip")).toBeVisible();
 });
+
+// PO-OP: OPML interchange beside the File bản đồ panel.
+async function openFilePanel(page: import("@playwright/test").Page) {
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await expect(page.locator("#km-io")).toBeVisible();
+}
+
+async function importOpml(page: import("@playwright/test").Page, name: string, content: string | Buffer) {
+  await page.locator('#km-io input[type="file"][accept*=".opml"]').setInputFiles({
+    name,
+    mimeType: "text/x-opml",
+    buffer: Buffer.isBuffer(content) ? content : Buffer.from(content),
+  });
+}
+
+async function librarySnapshot(page: import("@playwright/test").Page) {
+  return page.evaluate(() => {
+    const lib = JSON.parse(localStorage.getItem("kwanmind.maps.v2") ?? "{}") as {
+      entries: Array<{ id: string; name: string; state: { langs: string[]; nodes: Array<Record<string, unknown>>; title: Record<string, string> } }>;
+      activeId: string;
+    };
+    const entries = lib.entries ?? [];
+    if (entries.length === 0) {
+      return { count: 1, activeId: "sample", activeName: "Next Token Prediction", active: undefined };
+    }
+    const active = entries.find((e) => e.id === lib.activeId);
+    return { count: entries.length, activeId: lib.activeId, activeName: active?.name ?? "", active };
+  });
+}
+
+test("opml import: many roots synthesize a titled root, junk attributes are ignored and nothing is fetched", async ({ page }) => {
+  const fetched: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().includes("evil.example")) fetched.push(req.url());
+  });
+  await page.goto("/");
+  await openFilePanel(page);
+  const before = await librarySnapshot(page);
+  const fixture = `<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0"><head><title> Bản đồ nhập </title></head><body>
+<outline text="Một" htmlUrl="https://evil.example/x" category="junk"><outline text="Một con" _note="ghi chú một"/></outline>
+<outline text="Hai" xmlUrl="https://evil.example/y"/>
+</body></opml>`;
+  await importOpml(page, "nhap.opml", fixture);
+  await expect(page.locator("#km-io")).toContainText("Đã nhập 3 Chủ đề từ OPML và tạo Bản đồ mới “Bản đồ nhập”");
+  const after = await librarySnapshot(page);
+  expect(after.count).toBe(before.count + 1);
+  expect(after.activeName).toBe("Bản đồ nhập");
+  const state = after.active?.state;
+  expect(state?.langs).toEqual(["vi"]);
+  expect(state?.title).toEqual({ vi: "Bản đồ nhập" });
+  const byText = (t: string) => state?.nodes.find((n) => (n.text as Record<string, string>).vi === t);
+  const root = state?.nodes[0];
+  expect(root?.text).toEqual({ vi: "Bản đồ nhập" });
+  expect(root?.level).toBe(1);
+  expect(byText("Một")?.parent).toBe(root?.id);
+  expect(byText("Một")?.level).toBe(1);
+  expect(byText("Một con")?.parent).toBe(byText("Một")?.id);
+  expect(byText("Một con")?.level).toBe(2);
+  expect(byText("Một con")?.def).toEqual({ vi: "ghi chú một" });
+  expect(byText("Hai")?.parent).toBe(root?.id);
+  for (const n of state?.nodes ?? []) {
+    expect(n.done).toBeNull();
+    expect(n.icon).toBeNull();
+  }
+  await page.waitForTimeout(300);
+  expect(fetched).toEqual([]);
+  await importOpml(page, "nhap-lai.opml", fixture);
+  await expect.poll(async () => (await librarySnapshot(page)).count).toBe(after.count + 1);
+  const again = await librarySnapshot(page);
+  expect(again.count).toBe(after.count + 1);
+  expect(again.activeName).toBe("Bản đồ nhập");
+});
+
+test("opml import: a single root outline becomes the root topic itself", async ({ page }) => {
+  await page.goto("/");
+  await openFilePanel(page);
+  await importOpml(
+    page,
+    "mot-goc.opml",
+    `<opml><body><outline text="Gốc đơn"><outline text="Con đơn" _note="n1"/></outline></body></opml>`,
+  );
+  await expect(page.locator("#km-io")).toContainText("đã nhập 2 Chủ đề từ OPML".replace("đã nhập", "Đã nhập"));
+  const snap = await librarySnapshot(page);
+  expect(snap.activeName).toBe("Gốc đơn");
+  expect(snap.active?.state.nodes).toHaveLength(2);
+  expect(snap.active?.state.nodes[0].text).toEqual({ vi: "Gốc đơn" });
+  expect(snap.active?.state.nodes[1].def).toEqual({ vi: "n1" });
+});
+
+test("opml round-trip: Vietnamese text, multiline definition and hierarchy survive export then import", async ({ page }) => {
+  await page.addInitScript(() => {
+    const node = (id: number, parent: number, level: number, vi: string, en: string, extra: Record<string, unknown> = {}) => ({
+      id, parent, level, text: { vi, en }, def: {}, done: null, icon: null, x: 0, y: 0, collapsed: false, ...extra,
+    });
+    const state = {
+      langs: ["vi", "en"],
+      title: { vi: "Bản đồ VI" },
+      source: "",
+      links: [],
+      nextId: 4,
+      nodes: [
+        node(1, 0, 1, "Gốc VI", "Root EN", { def: { vi: "dòng một\ndòng hai" } }),
+        node(2, 1, 2, "Con VI", "Child EN", { done: false, icon: "star" }),
+        node(3, 2, 3, "Cháu VI", "Grandchild EN", { done: true }),
+      ],
+    };
+    localStorage.setItem(
+      "kwanmind.maps.v2",
+      JSON.stringify({
+        entries: [{ id: "seed-vi", name: "Bản đồ VI", updatedAt: 1, folderId: null, state }],
+        activeId: "seed-vi",
+        folders: [],
+      }),
+    );
+  });
+  await page.goto("/");
+  await expect(page.locator(".km-mapname")).toContainText("Bản đồ VI");
+  await openFilePanel(page);
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Xuất OPML" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toContain(".opml");
+  const path = await download.path();
+  if (!path) throw new Error("download path missing");
+  const xml = readFileSync(path, "utf8");
+  expect(xml).toContain("&#10;");
+  expect(xml).toContain("dòng một");
+  const before = await librarySnapshot(page);
+  await importOpml(page, "roundtrip.opml", xml);
+  await expect.poll(async () => (await librarySnapshot(page)).count).toBe(before.count + 1);
+  const snap = await librarySnapshot(page);
+  expect(snap.activeName).toBe("Bản đồ VI");
+  expect(snap.active?.state.langs).toEqual(["vi"]);
+  const nodes = snap.active?.state.nodes ?? [];
+  expect(nodes.map((n) => (n.text as Record<string, string>).vi)).toEqual(["Gốc VI", "Con VI", "Cháu VI"]);
+  expect(nodes.map((n) => n.parent)).toEqual([0, 1, 2]);
+  expect(nodes.map((n) => n.level)).toEqual([1, 1, 2]);
+  expect(nodes[0].def).toEqual({ vi: "dòng một\ndòng hai" });
+  for (const n of nodes) {
+    expect(n.done).toBeNull();
+    expect(n.icon).toBeNull();
+  }
+});
+
+test("opml import errors create no entry and leave the open map untouched", async ({ page }) => {
+  await page.goto("/");
+  await openFilePanel(page);
+  const before = await librarySnapshot(page);
+  const deep = (depth: number) => {
+    let open = "";
+    let close = "";
+    for (let i = 1; i <= depth; i += 1) {
+      open += `<outline text="sâu ${i}">`;
+      close = `</outline>${close}`;
+    }
+    return `<opml><body>${open}${close}</body></opml>`;
+  };
+  const many = `<opml><body><outline text="G">${"<outline text=\"c\"/>".repeat(5000)}</outline></body></opml>`;
+  const cases: Array<[string, string, string]> = [
+    ["hong.opml", `<opml><body><outline text="x">`, "không phải OPML hợp lệ"],
+    ["sai-goc.opml", `<?xml version="1.0"?><feed><body/></feed>`, "không phải OPML hợp lệ"],
+    ["rong.opml", `<opml><head><title>T</title></head><body></body></opml>`, "không có Chủ đề nào"],
+    [
+      "thieu-chu.opml",
+      `<opml><body><outline text="Gốc"><outline text="Con một"/><outline/></outline></body></opml>`,
+      "Chủ đề thứ 3 trong file không có chữ",
+    ],
+    ["entity.opml", `<?xml version="1.0"?><!DOCTYPE opml [<!ENTITY x "y">]><opml><body><outline text="A"/></body></opml>`, "không phải OPML hợp lệ"],
+    ["subset.opml", `<?xml version="1.0"?><!DOCTYPE opml [<!ELEMENT opml ANY>]><opml><body><outline text="A"/></body></opml>`, "không phải OPML hợp lệ"],
+    ["sau.opml", deep(33), "lồng quá sâu"],
+    ["nhieu.opml", many, "quá nhiều Chủ đề"],
+  ];
+  for (const [name, content, expected] of cases) {
+    await importOpml(page, name, content);
+    await expect(page.locator("#km-io")).toContainText(expected);
+    const snap = await librarySnapshot(page);
+    expect(snap.count).toBe(before.count);
+    expect(snap.activeId).toBe(before.activeId);
+  }
+  const big = Buffer.alloc(2 * 1024 * 1024 + 64, 120);
+  await importOpml(page, "qua-lon.opml", big);
+  await expect(page.locator("#km-io")).toContainText("quá lớn (tối đa 2 MB)");
+  const snap = await librarySnapshot(page);
+  expect(snap.count).toBe(before.count);
+  expect(snap.activeId).toBe(before.activeId);
+});
+
+test("opml import at the exact depth and node limits succeeds", async ({ page }) => {
+  await page.goto("/");
+  await openFilePanel(page);
+  const before = await librarySnapshot(page);
+  let open = "";
+  let close = "";
+  for (let i = 1; i <= 32; i += 1) {
+    open += `<outline text="sâu ${i}">`;
+    close = `</outline>${close}`;
+  }
+  await importOpml(page, "sau-32.opml", `<opml><body>${open}${close}</body></opml>`);
+  await expect.poll(async () => (await librarySnapshot(page)).count, { timeout: 15000 }).toBe(before.count + 1);
+  const wide = `<opml><body><outline text="Gốc rộng">${"<outline text=\"c\"/>".repeat(4999)}</outline></body></opml>`;
+  await importOpml(page, "rong-5000.opml", wide);
+  await expect.poll(async () => (await librarySnapshot(page)).count, { timeout: 20000 }).toBe(before.count + 2);
+  const snap = await librarySnapshot(page);
+  expect(snap.active?.state.nodes).toHaveLength(5000);
+});
+
+test("opml import while locked creates a new unlocked map and keeps the locked one intact", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await expect(page.locator(".km-lockchip")).toBeVisible();
+  await openFilePanel(page);
+  const before = await librarySnapshot(page);
+  await importOpml(
+    page,
+    "khoa.opml",
+    `<opml><head><title>Mở khóa mới</title></head><body><outline text="Gốc mới"/></body></opml>`,
+  );
+  await expect.poll(async () => (await librarySnapshot(page)).count).toBe(before.count + 1);
+  const snap = await librarySnapshot(page);
+  expect(snap.activeName).toBe("Mở khóa mới");
+  await expect(page.locator(".km-lockchip")).toHaveCount(0);
+});
