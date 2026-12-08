@@ -4,7 +4,7 @@
 // Bindings: AI (Workers AI).
 // Secrets and vars: APP_KEY (required secret, set via
 // `npx wrangler secret put APP_KEY`), ALLOWED_ORIGINS (optional, comma
-// separated, adds to the default app address; never use "*"),
+// separated, adds to the default app addresses; never use "*"),
 // AI_MODEL (optional).
 //
 // The Origin allowlist is only a browser filter (curl can fake an Origin);
@@ -13,7 +13,7 @@
 // plus guide passages, and logs never include request bodies.
 
 const VERSION = 1;
-const DEFAULT_ORIGIN = "https://kwanmind.vercel.app";
+const DEFAULT_ORIGINS = ["https://kwanmind.vercel.app", "https://lyminhtanh.github.io"];
 
 const GUIDE_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const GUIDE_MAX_PASSAGES = 3;
@@ -131,7 +131,7 @@ const worker = {
     const origin = request.headers.get("Origin") ?? "";
     const url = new URL(request.url);
 
-    const allowed = [DEFAULT_ORIGIN, ...(env.ALLOWED_ORIGINS ?? "").split(",").map((item) => item.trim()).filter(Boolean)];
+    const allowed = [...DEFAULT_ORIGINS, ...(env.ALLOWED_ORIGINS ?? "").split(",").map((item) => item.trim()).filter(Boolean)];
     if (!origin || !allowed.includes(origin)) return json({ error: "origin_not_allowed" }, 403, {});
     const cors = corsHeaders(origin);
 

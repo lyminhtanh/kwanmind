@@ -3,6 +3,7 @@ import { test } from "node:test";
 import worker from "./index.js";
 
 const ORIGIN = "https://kwanmind.vercel.app";
+const PAGES_ORIGIN = "https://lyminhtanh.github.io";
 const KEY = "test-key";
 
 function envWith(aiRun) {
@@ -38,6 +39,17 @@ test("origin allowlist runs before bearer: unknown origin + wrong key → 403", 
   assert.deepEqual(await res.json(), { error: "origin_not_allowed" });
   const noOrigin = await worker.fetch(req("/health", { origin: null, key: KEY }), envWith(goodAi));
   assert.equal(noOrigin.status, 403);
+});
+
+test("GitHub Pages origin passes the origin gate but still needs the right key", async () => {
+  const ok = await worker.fetch(req("/health", { origin: PAGES_ORIGIN }), envWith(goodAi));
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get("Access-Control-Allow-Origin"), PAGES_ORIGIN);
+  const denied = await worker.fetch(req("/health", { origin: PAGES_ORIGIN, key: "wrong" }), envWith(goodAi));
+  assert.equal(denied.status, 401);
+  const unknown = await worker.fetch(req("/health", { origin: "https://evil.example.com" }), envWith(goodAi));
+  assert.equal(unknown.status, 403);
+  assert.deepEqual(await unknown.json(), { error: "origin_not_allowed" });
 });
 
 test("allowed origin + wrong key → 401", async () => {
