@@ -17,8 +17,13 @@ The side panel holding the selected topic's Mức and Định nghĩa, with the D
 _Avoid_: Cột phải, thanh bên
 
 **Chủ đề gốc**:
-The one topic at the root of a Bản đồ. The mascot appears only here, and as the logo of the Trợ lý vẽ bản đồ (Map guide assistant).
+The one topic at the root of a Bản đồ. The Sprout (Mầm) appears only here, and as the logo of the Trợ lý vẽ bản đồ (Map guide assistant).
 _Avoid_: Node gốc, nút gốc (outside the brand rules)
+
+**Mầm**:
+The Sprout mascot: a root dot branching into three leaf-rounds, drawn in
+the mint accent, used as the app logo and on the Chủ đề gốc.
+_Avoid_: Unicorn (retired mascot)
 
 **Chủ đề**:
 One idea in a Bản đồ: a short piece of text, an optional Định nghĩa, and the topics under it.

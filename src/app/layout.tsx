@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "Sơ đồ tư duy dễ thương: chức năng gọn, giao diện yên tĩnh.",
   applicationName: "Kwanmind",
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Kwanmind", statusBarStyle: "default" },
 };
 

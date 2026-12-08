@@ -96,7 +96,7 @@ import { NotePanel, type AsideRow } from "./studio/NotePanel";
 import { OutlineView } from "./studio/OutlineView";
 import { Shortcuts } from "./studio/Shortcuts";
 import { STR, type UiLang } from "./studio/strings";
-import { Unicorn } from "./studio/Unicorn";
+import { Sprout } from "./studio/Sprout";
 
 type StageStyle = "mono" | "sky" | "warm" | "night";
 
@@ -1860,7 +1860,7 @@ export function MindmapStudio() {
       {focusMode ? null : (
       <header className="km-top">
         <div className="km-brand" role="img" aria-label="Kwanmind">
-          <Unicorn className="lg" />
+          <Sprout className="lg" />
         </div>
         <span className="km-mapname" title={active.name}>{active.name}</span>
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
@@ -2271,7 +2271,7 @@ export function MindmapStudio() {
                             }
                           }}
                         >
-                          {n.id === 1 ? <Unicorn /> : null}
+                          {n.id === 1 ? <Sprout /> : null}
                           {n.done !== null ? (
                             <input
                               type="checkbox"
@@ -2705,7 +2705,7 @@ export function MindmapStudio() {
           title={t.guideAssistant}
           onClick={() => setGuideOpen(true)}
         >
-          <Unicorn />
+          <Sprout />
         </button>
       ) : null}
       {guideOpen && !focusMode ? (
