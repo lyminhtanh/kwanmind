@@ -97,6 +97,26 @@ One completed work stretch of the Hẹn giờ tập trung, counted per Chủ đ�
 on this device only. It is never written into the File bản đồ.
 _Avoid_: Pomodoro (in Vietnamese UI text)
 
+**Chế độ trình bày**:
+A read-only walk over a frozen snapshot of the Bản đồ, one Bước trình bày
+at a time; it never edits the Bản đồ and restores the exact view on exit.
+_Avoid_: Slideshow (in Vietnamese UI text)
+
+**Bước trình bày**:
+One step of the Chế độ trình bày walk: the Tổng quan first, then each
+Chủ đề in preorder. The frozen list does not change while presenting.
+_Avoid_: Slide (for a presentation step)
+
+**Tổng quan**:
+The opening Bước trình bày showing the whole visible Bản đồ as it was at
+entry, before the walk narrows to individual Chủ đề.
+_Avoid_: Trang bìa
+
+**Ghi chú người trình bày**:
+A Chủ đề's Định nghĩa shown only to the presenter during Chế độ trình bày;
+it is presentation-only and never enters the Bản đồ or its File bản đồ.
+_Avoid_: Phụ đề
+
 **Chế độ tập trung**:
 A view-only mode that hides the Top Bar and toolbars, leaving the canvas with a small floating toolbar (undo, redo, zoom, fit, root). It changes nothing in the Bản đồ.
 _Avoid_: Zen mode (in Vietnamese UI text)

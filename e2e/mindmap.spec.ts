@@ -1095,17 +1095,17 @@ test("command palette while editing commits the draft instead of losing it", asy
   await expect(page.locator('[data-node-id="2"]')).toContainText("Tokens nháp");
 });
 
-test("command palette in focus mode has only the five commands and running one does not exit focus", async ({ page }) => {
+test("command palette in focus mode has only the focus commands plus present and running one does not exit focus", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Chế độ tập trung" }).click();
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
-  await expect(palette.locator(".km-paletteitem")).toHaveCount(7);
+  await expect(palette.locator(".km-paletteitem")).toHaveCount(8);
   await palette.locator(".km-paletteitem", { hasText: "Giảm" }).first().click();
   await expect(palette).toHaveCount(0);
   await expect(page.locator(".km-top")).toBeHidden();
   await page.keyboard.press("Control+k");
-  await expect(palette.locator(".km-paletteitem")).toHaveCount(7);
+  await expect(palette.locator(".km-paletteitem")).toHaveCount(8);
   await page.keyboard.press("Escape");
   await expect(palette).toHaveCount(0);
   await expect(page.locator(".km-top")).toBeHidden();
@@ -2350,4 +2350,192 @@ test("pomodoro panel at 390px is a bottom sheet without horizontal overflow", as
     innerW: window.innerWidth,
   }));
   expect(overflow.scrollW).toBeLessThanOrEqual(overflow.innerW);
+});
+
+// PO-SL: presentation is a frozen preorder walk over an entry snapshot.
+test("presentation: keyboard walk follows preorder, collapsed branches open virtually, and exit restores view and undo", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"] button.cb').click();
+  await expect(page.locator('[data-node-id="3"]')).toHaveCount(0);
+  await page.locator('[data-node-id="2"]').click();
+  const stateBefore = await page.evaluate(() => {
+    const lib = JSON.parse(localStorage.getItem("kwanmind.maps.v2") ?? "{}") as { entries: Array<{ state: unknown }>; activeId: string };
+    const entry = lib.entries.find((e) => e.state) ?? lib.entries[0];
+    const stage = document.querySelector(".km-stage") as HTMLElement;
+    const inner = stage.querySelector<HTMLElement>(".km-canvas > div");
+    return {
+      mapJson: JSON.stringify(entry.state),
+      scrollLeft: stage.scrollLeft,
+      scrollTop: stage.scrollTop,
+      transform: inner?.style.transform ?? "",
+    };
+  });
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Trình bày" }).click();
+  const bar = page.locator(".km-present-bar");
+  await expect(bar).toBeVisible();
+  await expect(page.locator(".km-stage")).toHaveAttribute("data-present-anim-duration", "450");
+  const barText = (await bar.textContent()) ?? "";
+  const total = Number(/Bước \d+ \/ (\d+)/.exec(barText)?.[1]);
+  expect(total).toBeGreaterThan(4);
+  await expect(bar).toContainText(`Bước 1 / ${total}`);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(bar).toContainText("Bước 3");
+  await page.keyboard.press("ArrowRight");
+  await expect(bar).toContainText("Bước 4");
+  await expect(page.locator('[data-node-id="3"]')).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(bar).toContainText("Bước 3");
+  await page.keyboard.press("End");
+  await expect(bar).toContainText(`Bước ${total} / ${total}`);
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".km-present-end")).toContainText("Đã hết các bước");
+  await page.keyboard.press("ArrowLeft");
+  await expect(bar).toContainText(`Bước ${total} / ${total}`);
+  await page.keyboard.press("ArrowRight");
+  await page.getByRole("button", { name: "Trình bày lại" }).click();
+  await expect(bar).toContainText("Bước 1");
+  await expect(page.locator('[data-node-id="3"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-present-bar")).toHaveCount(0);
+  const restored = await page.evaluate(() => {
+    const stage = document.querySelector(".km-stage") as HTMLElement;
+    const inner = stage.querySelector<HTMLElement>(".km-canvas > div");
+    return { scrollLeft: stage.scrollLeft, scrollTop: stage.scrollTop, transform: inner?.style.transform ?? "" };
+  });
+  expect(restored.transform).toBe(stateBefore.transform);
+  expect(restored.scrollLeft).toBe(stateBefore.scrollLeft);
+  expect(restored.scrollTop).toBe(stateBefore.scrollTop);
+  await expect(page.locator('[data-node-id="2"]')).toHaveClass(/sel/);
+  await expect(page.locator('[data-node-id="3"]')).toHaveCount(0);
+  const mapAfter = await page.evaluate(() => {
+    const lib = JSON.parse(localStorage.getItem("kwanmind.maps.v2") ?? "{}") as { entries: Array<{ state: unknown }> };
+    return JSON.stringify(lib.entries[0].state);
+  });
+  expect(mapAfter).toBe(stateBefore.mapJson);
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(page.locator('[data-node-id="3"]')).toBeVisible();
+});
+
+test("presentation: entering from focus and from outline restores focus mode and outline view", async ({ page }) => {
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = function () {
+      return Promise.reject(new Error("denied"));
+    };
+  });
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').click();
+  await page.locator("header").getByRole("button", { name: "Chế độ tập trung" }).click();
+  await expect(page.locator(".km-top")).toBeHidden();
+  await page.getByRole("button", { name: "Trình bày" }).click();
+  await expect(page.locator(".km-present-bar")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-present-bar")).toHaveCount(0);
+  await expect(page.locator(".km-top")).toBeHidden();
+  await expect(page.locator(".km-exfocus").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-top")).toBeVisible();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Trình bày" }).click();
+  await expect(page.locator(".km-present-bar")).toBeVisible();
+  await expect(page.locator(".km-stage")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-ol")).toBeVisible();
+});
+
+test("presentation: fullscreen rejection falls back in-app and reduced motion animates in 0ms", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { matchMedia: typeof window.matchMedia };
+    const orig = w.matchMedia.bind(window);
+    w.matchMedia = (query: string) => {
+      const mql = orig(query);
+      if (query.includes("prefers-reduced-motion")) {
+        Object.defineProperty(mql, "matches", { value: true, configurable: true });
+      }
+      return mql;
+    };
+    Element.prototype.requestFullscreen = function () {
+      return Promise.reject(new Error("denied"));
+    };
+  });
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Trình bày" }).click();
+  await expect(page.locator(".km-present-bar")).toBeVisible();
+  await expect(page.locator(".km-stage")).toHaveAttribute("data-present-anim-duration", "0");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".km-present-bar")).toContainText("Bước 2");
+  await expect(page.locator(".km-stage")).toHaveAttribute("data-present-anim-duration", "0");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-top")).toBeVisible();
+});
+
+test("presentation at 390px: taps and swipes navigate and buttons meet size minimums in easy mode", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Trình bày" }).click();
+  const bar = page.locator(".km-present-bar");
+  await expect(bar).toContainText("Bước 1");
+  const fireTouch = (x: number, y: number, type: string) =>
+    page.evaluate(
+      ([tx, ty, tt]) => {
+        const el = document.querySelector(".km-stage") as HTMLElement;
+        el.dispatchEvent(new PointerEvent(tt as string, { bubbles: true, pointerType: "touch", clientX: tx as number, clientY: ty as number, pointerId: 77 }));
+      },
+      [x, y, type] as const,
+    );
+  const tap = async (x: number, y: number) => {
+    await fireTouch(x, y, "pointerdown");
+    await fireTouch(x, y, "pointerup");
+  };
+  await tap(350, 400);
+  await expect(bar).toContainText("Bước 2");
+  await fireTouch(300, 400, "pointerdown");
+  await fireTouch(200, 405, "pointermove");
+  await fireTouch(200, 405, "pointerup");
+  await expect(bar).toContainText("Bước 3");
+  await tap(40, 400);
+  await expect(bar).toContainText("Bước 2");
+  const nextBtn = page.getByRole("button", { name: "Sau" });
+  const nextBox = await nextBtn.boundingBox();
+  if (!nextBox) throw new Error("next button missing");
+  expect(nextBox.height).toBeGreaterThanOrEqual(40);
+  expect(nextBox.width).toBeGreaterThanOrEqual(40);
+  await page.keyboard.press("Escape");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
+  await page.keyboard.press("Escape");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Trình bày" }).click();
+  await expect(bar).toBeVisible();
+  const easyBox = await nextBtn.boundingBox();
+  if (!easyBox) throw new Error("next button missing in easy mode");
+  expect(easyBox.height).toBeGreaterThanOrEqual(48);
+  expect(easyBox.width).toBeGreaterThanOrEqual(48);
+});
+
+test("presentation: a locked map still presents and nothing edits while presenting", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await expect(page.locator(".km-lockchip")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("Trình bày");
+  await page.locator(".km-paletteitem", { hasText: "Trình bày" }).first().click();
+  await expect(page.locator(".km-present-bar")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  const before = await page.locator(".km-node").count();
+  await page.locator('[data-node-id="2"]').dblclick();
+  await expect(page.locator(".km-node .edit")).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Control+z");
+  expect(await page.locator(".km-node").count()).toBe(before);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-present-bar")).toHaveCount(0);
+  await expect(page.locator(".km-lockchip")).toBeVisible();
 });
