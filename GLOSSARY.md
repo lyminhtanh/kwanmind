@@ -12,6 +12,13 @@ _Avoid_: Sơ đồ (for the whole thing), file
 Every Bản đồ the person has made, listed in one place to reopen, rename or delete. The Bản mẫu lives there as an ordinary Bản đồ.
 _Avoid_: Danh sách bản đồ (when the place itself is meant)
 
+**Thư mục**:
+A flat, one-level folder in the Thư viện holding Bản đồ references; deleting
+it returns its Bản đồ to the root and never deletes a Bản đồ.
+
+**Chưa vào thư mục**:
+The root group of Bản đồ that are in no Thư mục.
+
 **Ngăn chi tiết**:
 The side panel holding the selected topic's Mức and Định nghĩa, with the Dàn ý jump list. On wide screens it docks beside the canvas, resizable by its edge, and can collapse; under 900px it becomes a two-stop bottom sheet.
 _Avoid_: Cột phải, thanh bên

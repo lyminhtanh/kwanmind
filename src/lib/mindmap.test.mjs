@@ -21,6 +21,7 @@ import {
   removeTopics,
   renameLibraryEntry,
   reorderTopic,
+  sampleLibrary,
   sampleState,
   searchOutline,
   setActiveLibraryEntry,
@@ -28,6 +29,11 @@ import {
   setDone,
   setLevel,
   setTopicIcon,
+  createLibraryFolder,
+  moveLibraryEntry,
+  removeLibraryFolder,
+  renameLibraryFolder,
+  MAX_LIBRARY_FOLDERS,
   serializeMindmap,
   setText,
   visibleTopics,
@@ -355,4 +361,39 @@ test("setTopicIcon sets, changes, clears; root and unknown are no-ops; cleared i
   assert.equal(state.nodes[1].icon, null);
   const cleared = serializeMindmap(state, "vi").file;
   assert.equal("i" in cleared.root.c[0], false);
+});
+
+test("library folders: create/rename/move/delete keep maps, cap at 50, names trimmed to 60", () => {
+  let lib = sampleLibrary("s", 0);
+  assert.deepEqual(lib.folders, []);
+  assert.equal(lib.entries[0].folderId, null);
+  lib = createLibraryFolder(lib, "f1", "  Học tập  ");
+  assert.equal(lib.folders[0].name, "Học tập");
+  lib = createLibraryFolder(lib, "f2", "x".repeat(80));
+  assert.equal(lib.folders[1].name.length, 60);
+  lib = moveLibraryEntry(lib, "s", "f1");
+  assert.equal(lib.entries[0].folderId, "f1");
+  const noop = moveLibraryEntry(lib, "s", "missing-folder");
+  assert.equal(noop, lib);
+  lib = renameLibraryFolder(lib, "f1", "   ");
+  assert.equal(lib.folders[0].name, "Học tập");
+  lib = renameLibraryFolder(lib, "f1", "Trường học");
+  assert.equal(lib.folders[0].name, "Trường học");
+  lib = removeLibraryFolder(lib, "f1");
+  assert.equal(lib.folders.length, 1);
+  assert.equal(lib.entries[0].folderId, null);
+  assert.equal(lib.entries.length, 1);
+  let capped = lib;
+  for (let i = capped.folders.length; i < MAX_LIBRARY_FOLDERS; i++) {
+    capped = createLibraryFolder(capped, `fx${i}`, `F${i}`);
+  }
+  assert.equal(capped.folders.length, MAX_LIBRARY_FOLDERS);
+  assert.equal(createLibraryFolder(capped, "over", "Over"), capped);
+});
+
+test("serializeMindmap never writes folder metadata", () => {
+  let lib = createLibraryFolder(sampleLibrary("s", 0), "f1", "Học tập");
+  lib = moveLibraryEntry(lib, "s", "f1");
+  const { file } = serializeMindmap(lib.entries[0].state, "en");
+  assert.ok(!JSON.stringify(file).includes("folder"));
 });

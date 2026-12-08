@@ -30,6 +30,11 @@ import {
   setLevel,
   setText,
   setTopicIcon,
+  MAX_LIBRARY_FOLDERS,
+  createLibraryFolder,
+  moveLibraryEntry,
+  removeLibraryFolder,
+  renameLibraryFolder,
   parseMindmapDetailed,
   visibleTopics,
   withActiveState,
@@ -145,9 +150,25 @@ function readStoredLibrary(): LibraryState | null {
         parsed.entries.length > 0 &&
         parsed.entries.every((e) => e && typeof e.id === "string" && validMapState(e.state))
       ) {
-        value = parsed.entries.some((e) => e.id === parsed.activeId)
-          ? parsed
-          : { ...parsed, activeId: parsed.entries[0].id };
+        const seenFolders = new Set<string>();
+        const folders = (Array.isArray(parsed.folders) ? parsed.folders : []).filter(
+          (f) =>
+            f &&
+            typeof f.id === "string" &&
+            typeof f.name === "string" &&
+            typeof f.seq === "number" &&
+            !seenFolders.has(f.id) &&
+            (seenFolders.add(f.id), true),
+        );
+        const folderIds = new Set(folders.map((f) => f.id));
+        value = {
+          entries: parsed.entries.map((e) => ({
+            ...e,
+            folderId: typeof e.folderId === "string" && folderIds.has(e.folderId) ? e.folderId : null,
+          })),
+          activeId: parsed.entries.some((e) => e.id === parsed.activeId) ? parsed.activeId : parsed.entries[0].id,
+          folders,
+        };
       }
     }
     if (!value && rawV1) {
@@ -423,6 +444,21 @@ export function MindmapStudio() {
   useEffect(() => {
     saveFirstMap(flow);
   }, [flow]);
+  const [libExpandedInit] = useState<string[] | null>(() => {
+    try {
+      const v = JSON.parse(window.localStorage.getItem("kwanmind.libFolders") ?? "null") as unknown;
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : null;
+    } catch {
+      return null;
+    }
+  });
+  const onLibExpandedChange = (ids: string[]) => {
+    try {
+      localStorage.setItem("kwanmind.libFolders", JSON.stringify(ids));
+    } catch {
+      // Preference only.
+    }
+  };
   const [cloudConfirm, setCloudConfirm] = useState<{
     fileName: string;
     resolve: (ok: boolean) => void;
@@ -702,6 +738,23 @@ export function MindmapStudio() {
     setLibEdited(setActiveLibraryEntry(flushed, id));
   };
 
+  const createFolder = (): string | null => {
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    if (flushed.folders.length >= MAX_LIBRARY_FOLDERS) return null;
+    const id = globalThis.crypto?.randomUUID?.() ?? `folder-${Date.now()}`;
+    setLibEdited(createLibraryFolder(flushed, id, t.newFolder));
+    return id;
+  };
+  const renameFolder = (id: string, name: string) => {
+    setLibEdited(renameLibraryFolder(withActiveState(lib, map, active.updatedAt), id, name));
+  };
+  const deleteFolder = (id: string) => {
+    setLibEdited(removeLibraryFolder(withActiveState(lib, map, active.updatedAt), id));
+  };
+  const moveEntryToFolder = (entryId: string, folderId: string | null) => {
+    setLibEdited(moveLibraryEntry(withActiveState(lib, map, active.updatedAt), entryId, folderId));
+  };
+
   const createMap = () => {
     const flushed = withActiveState(lib, map, Date.now());
     const entry = {
@@ -709,6 +762,7 @@ export function MindmapStudio() {
       name: ui === "vi" ? "Bản đồ mới" : "New map",
       updatedAt: Date.now(),
       state: blankState(curLang),
+      folderId: null,
     };
     setLibEdited(addLibraryEntry(flushed, entry));
   };
@@ -1322,7 +1376,7 @@ export function MindmapStudio() {
     }
     const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
     const name = handle.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
-    const entry = { id: entryId, name, updatedAt: Date.now(), state: parsed.state };
+    const entry = { id: entryId, name, updatedAt: Date.now(), state: parsed.state, folderId: null };
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(addLibraryEntry(flushed, entry));
     await applyCloudRecord({
@@ -1881,12 +1935,11 @@ export function MindmapStudio() {
           {libOpen ? (
             <>
               <button
-                className="km-popscrim"
+                className="km-drawerscrim"
                 aria-label={t.closeRail}
                 onClick={() => setLibOpen(false)}
               />
               <LibraryPanel
-                className="km-pop"
                 t={t}
                 ui={ui}
                 lib={lib}
@@ -1897,6 +1950,14 @@ export function MindmapStudio() {
                 cloudSupported={cloudFileSupport()}
                 cloudStatus={cloudStatus}
                 onOpenFromCloud={() => void openFromCloud()}
+                onClose={() => setLibOpen(false)}
+                closeOnSelect={narrow}
+                initialExpanded={libExpandedInit}
+                onExpandedChange={onLibExpandedChange}
+                onCreateFolder={createFolder}
+                onRenameFolder={renameFolder}
+                onDeleteFolder={deleteFolder}
+                onMoveEntry={moveEntryToFolder}
               />
             </>
           ) : null}

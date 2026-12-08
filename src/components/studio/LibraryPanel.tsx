@@ -1,14 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import type { LibraryState } from "@/lib/mindmap";
+import { useEffect, useRef, useState } from "react";
+import {
+  MAX_LIBRARY_FOLDERS,
+  foldForSearch,
+  type LibraryFolder,
+  type LibraryState,
+} from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
+
+const ROOT_KEY = "__root";
 
 interface Props {
   t: StudioStrings;
   ui: UiLang;
   lib: LibraryState;
-  className?: string;
   onCreate: () => void;
   onSwitch: (id: string) => void;
   onRename: (id: string, name: string) => void;
@@ -16,97 +22,515 @@ interface Props {
   cloudSupported?: boolean;
   cloudStatus?: Record<string, { fileName: string; dirty: boolean }>;
   onOpenFromCloud?: () => void;
+  onClose: () => void;
+  closeOnSelect: boolean;
+  initialExpanded: string[] | null;
+  onExpandedChange: (ids: string[]) => void;
+  onCreateFolder: () => string | null;
+  onRenameFolder: (id: string, name: string) => void;
+  onDeleteFolder: (id: string) => void;
+  onMoveEntry: (entryId: string, folderId: string | null) => void;
 }
 
-export function LibraryPanel({ t, ui, lib, className = "", onCreate, onSwitch, onRename, onDelete, cloudSupported = false, cloudStatus, onOpenFromCloud }: Props) {
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+export function LibraryPanel({
+  t,
+  ui,
+  lib,
+  onCreate,
+  onSwitch,
+  onRename,
+  onDelete,
+  cloudSupported = false,
+  cloudStatus,
+  onOpenFromCloud,
+  onClose,
+  closeOnSelect,
+  initialExpanded,
+  onExpandedChange,
+  onCreateFolder,
+  onRenameFolder,
+  onDeleteFolder,
+  onMoveEntry,
+}: Props) {
+  const activeEntry = lib.entries.find((e) => e.id === lib.activeId) ?? lib.entries[0];
+  const activeFolderKey = activeEntry?.folderId ?? ROOT_KEY;
+  const [expanded, setExpanded] = useState<string[]>(() => initialExpanded ?? [activeFolderKey]);
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+  const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState("");
+  const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
+  const [moveForEntry, setMoveForEntry] = useState<string | null>(null);
+  const [dragOverKey, setDragOverKey] = useState<string | null>(null);
+  const [focusKey, setFocusKey] = useState<string>(`entry:${lib.activeId}`);
+  const rowRefs = useRef<Record<string, HTMLElement | null>>({});
+  const editInputRef = useRef<HTMLInputElement | null>(null);
+  const mountedRef = useRef(false);
 
   const fmtDate = (ts: number) =>
     ts > 0 ? new Date(ts).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US") : "";
 
-  const saveRename = (id: string) => {
-    onRename(id, draft);
-    setRenamingId(null);
+  const folders = [...lib.folders].sort((a, b) => {
+    const fa = foldForSearch(a.name);
+    const fb = foldForSearch(b.name);
+    return fa < fb ? -1 : fa > fb ? 1 : a.seq - b.seq;
+  });
+  const folderIds = new Set(folders.map((f) => f.id));
+  const entriesOf = (folderId: string | null) =>
+    lib.entries.filter((e) => (folderId === null ? !e.folderId || !folderIds.has(e.folderId) : e.folderId === folderId));
+  const rootEntries = entriesOf(null);
+
+  useEffect(() => {
+    if (mountedRef.current) return;
+    mountedRef.current = true;
+    const el = rowRefs.current[`entry:${lib.activeId}`];
+    el?.scrollIntoView({ block: "nearest" });
+    el?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (editingEntryId || editingFolderId) {
+      editInputRef.current?.focus();
+      editInputRef.current?.select();
+    }
+  }, [editingEntryId, editingFolderId]);
+
+  const setExpandedBoth = (ids: string[]) => {
+    setExpanded(ids);
+    onExpandedChange(ids);
+  };
+  const toggleExpand = (key: string) => {
+    setExpandedBoth(expanded.includes(key) ? expanded.filter((k) => k !== key) : [...expanded, key]);
   };
 
+  const visibleRows: { key: string; kind: "folder" | "root" | "entry"; id: string | null }[] = [];
+  for (const f of folders) {
+    visibleRows.push({ key: `folder:${f.id}`, kind: "folder", id: f.id });
+    if (expanded.includes(f.id)) {
+      for (const e of entriesOf(f.id)) visibleRows.push({ key: `entry:${e.id}`, kind: "entry", id: e.id });
+    }
+  }
+  if (rootEntries.length) {
+    visibleRows.push({ key: ROOT_KEY, kind: "root", id: null });
+    if (expanded.includes(ROOT_KEY)) {
+      for (const e of rootEntries) visibleRows.push({ key: `entry:${e.id}`, kind: "entry", id: e.id });
+    }
+  }
+
+  const focusRow = (key: string) => {
+    setFocusKey(key);
+    rowRefs.current[key]?.focus();
+  };
+
+  const openEntry = (id: string) => {
+    onSwitch(id);
+    if (closeOnSelect) onClose();
+  };
+
+  const onTreeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("input, textarea, select")) return;
+    const idx = visibleRows.findIndex((r) => r.key === focusKey);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = e.key === "ArrowDown" ? Math.min(idx + 1, visibleRows.length - 1) : Math.max(idx - 1, 0);
+      const row = visibleRows[next];
+      if (row) focusRow(row.key);
+    } else if (e.key === "ArrowRight") {
+      const row = visibleRows[idx];
+      if (row && (row.kind === "folder" || row.kind === "root")) {
+        const key = row.kind === "root" ? ROOT_KEY : row.id!;
+        if (!expanded.includes(key)) toggleExpand(key);
+        else {
+          const first = visibleRows[idx + 1];
+          if (first?.kind === "entry") focusRow(first.key);
+        }
+      }
+    } else if (e.key === "ArrowLeft") {
+      const row = visibleRows[idx];
+      if (!row) return;
+      if (row.kind === "entry") {
+        const entry = lib.entries.find((x) => x.id === row.id);
+        focusRow(entry?.folderId ? `folder:${entry.folderId}` : ROOT_KEY);
+      } else {
+        const key = row.kind === "root" ? ROOT_KEY : row.id!;
+        if (expanded.includes(key)) toggleExpand(key);
+      }
+    } else if (e.key === "Enter" || e.key === " ") {
+      const row = visibleRows[idx];
+      if (!row) return;
+      e.preventDefault();
+      if (row.kind === "entry" && row.id) openEntry(row.id);
+      else toggleExpand(row.kind === "root" ? ROOT_KEY : row.id!);
+    }
+  };
+
+  const saveFolderName = () => {
+    if (editingFolderId) onRenameFolder(editingFolderId, draftName);
+    setEditingFolderId(null);
+  };
+  const saveEntryName = () => {
+    if (editingEntryId) onRename(editingEntryId, draftName);
+    setEditingEntryId(null);
+  };
+
+  const renderEntry = (entry: (typeof lib.entries)[number], level: number) => {
+    const cloud = cloudStatus?.[entry.id];
+    const isActive = entry.id === lib.activeId;
+    const key = `entry:${entry.id}`;
+    const dateText = fmtDate(entry.updatedAt);
+    const aria = [
+      entry.name,
+      isActive ? t.activeMap : null,
+      cloud ? `${cloud.fileName}, ${cloud.dirty ? t.notSavedToCloud : t.savedToCloud}` : null,
+      dateText || null,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    return (
+      <div
+        key={entry.id}
+        ref={(el) => {
+          rowRefs.current[key] = el;
+        }}
+        role="treeitem"
+        aria-selected={isActive}
+        aria-current={isActive ? "true" : undefined}
+        aria-level={level}
+        aria-label={aria}
+        tabIndex={focusKey === key ? 0 : -1}
+        data-entry-row={entry.id}
+        className={`km-outline-item km-libentry${isActive ? " on sel" : ""}`}
+        style={{ paddingLeft: 10 + level * 18 }}
+        draggable={!editingEntryId}
+        onDragStart={(e) => {
+          e.dataTransfer.setData("text/plain", entry.id);
+          e.dataTransfer.effectAllowed = "move";
+        }}
+        onFocus={() => setFocusKey(key)}
+        onClick={(e) => {
+          if (editingEntryId === entry.id) return;
+          if ((e.target as HTMLElement).closest("button, input")) return;
+          openEntry(entry.id);
+        }}
+      >
+        {editingEntryId === entry.id ? (
+          <>
+            <input
+              ref={editInputRef}
+              type="text"
+              value={draftName}
+              aria-label={t.rename}
+              style={{ flex: 1, minWidth: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => setDraftName(e.target.value)}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === "Enter") saveEntryName();
+                if (e.key === "Escape") setEditingEntryId(null);
+              }}
+            />
+            <button type="button" onClick={(ev) => { ev.stopPropagation(); saveEntryName(); }}>
+              {t.saveName}
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="km-libentrymain">
+              <span className="km-libentryname">{entry.name}</span>
+              {cloud ? (
+                <span className="km-lb km-libcloud" title={cloud.fileName}>
+                  {cloud.fileName} · {cloud.dirty ? t.notSavedToCloud : t.savedToCloud}
+                </span>
+              ) : null}
+            </span>
+            {dateText ? <span className="km-lb km-libdate">{dateText}</span> : null}
+            {isActive ? <span className="km-lb">{t.activeMap}</span> : null}
+            <span className="km-popwrap">
+              <button
+                type="button"
+                aria-label={t.moreActions}
+                title={t.moreActions}
+                aria-expanded={openMenuKey === key}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpenMenuKey(openMenuKey === key ? null : key);
+                  setMoveForEntry(null);
+                }}
+              >
+                <span aria-hidden="true">{"⋯"}</span>
+              </button>
+              {openMenuKey === key ? (
+                <>
+                  <button
+                    className="km-popscrim"
+                    aria-label={t.moreActions}
+                    onClick={() => {
+                      setOpenMenuKey(null);
+                      setMoveForEntry(null);
+                    }}
+                  />
+                  <div className="km-pop km-libpop">
+                    <div className="km-menucol" role="menu">
+                      <button
+                        role="menuitem"
+                        onClick={() => {
+                          setEditingEntryId(entry.id);
+                          setDraftName(entry.name);
+                          setOpenMenuKey(null);
+                        }}
+                      >
+                        {t.rename}
+                      </button>
+                      <button
+                        role="menuitem"
+                        aria-expanded={moveForEntry === entry.id}
+                        onClick={() => setMoveForEntry(moveForEntry === entry.id ? null : entry.id)}
+                      >
+                        {t.moveToFolder}
+                      </button>
+                      {moveForEntry === entry.id ? (
+                        <>
+                          <button
+                            role="menuitem"
+                            onClick={() => {
+                              onMoveEntry(entry.id, null);
+                              setOpenMenuKey(null);
+                              setMoveForEntry(null);
+                            }}
+                          >
+                            {t.notInFolder}
+                          </button>
+                          {folders.map((f) => (
+                            <button
+                              key={f.id}
+                              role="menuitem"
+                              onClick={() => {
+                                onMoveEntry(entry.id, f.id);
+                                setOpenMenuKey(null);
+                                setMoveForEntry(null);
+                              }}
+                            >
+                              {f.name}
+                            </button>
+                          ))}
+                        </>
+                      ) : null}
+                      <button
+                        role="menuitem"
+                        disabled={lib.entries.length <= 1}
+                        onClick={() => {
+                          setOpenMenuKey(null);
+                          onDelete(entry.id);
+                        }}
+                      >
+                        {t.deleteMap}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : null}
+            </span>
+          </>
+        )}
+      </div>
+    );
+  };
+
+  const renderFolderRow = (folder: LibraryFolder | null) => {
+    const key = folder ? folder.id : ROOT_KEY;
+    const rowKey = folder ? `folder:${folder.id}` : ROOT_KEY;
+    const entries = entriesOf(folder?.id ?? null);
+    const isOpen = expanded.includes(key);
+    const name = folder ? folder.name : t.notInFolder;
+    const editing = folder !== null && editingFolderId === folder.id;
+    return (
+      <div
+        key={rowKey}
+        ref={(el) => {
+          rowRefs.current[rowKey] = el;
+        }}
+        role="treeitem"
+        aria-selected={false}
+        aria-expanded={isOpen}
+        aria-level={1}
+        aria-label={`${name}, ${t.folder}, ${entries.length}`}
+        tabIndex={focusKey === rowKey ? 0 : -1}
+        className={`km-outline-item km-libfolder${dragOverKey === rowKey ? " km-drop" : ""}`}
+        style={{ cursor: "pointer" }}
+        onFocus={() => setFocusKey(rowKey)}
+        onClick={(e) => {
+          if (editing) return;
+          if ((e.target as HTMLElement).closest("button, input")) return;
+          if (!editing) toggleExpand(key);
+        }}
+        onDoubleClick={(e) => {
+          if (!folder || editing) return;
+          if ((e.target as HTMLElement).closest("button, input")) return;
+          setEditingFolderId(folder.id);
+          setDraftName(folder.name);
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          setDragOverKey(rowKey);
+        }}
+        onDragLeave={() => setDragOverKey((k) => (k === rowKey ? null : k))}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOverKey(null);
+          const entryId = e.dataTransfer.getData("text/plain");
+          if (entryId) onMoveEntry(entryId, folder?.id ?? null);
+        }}
+      >
+        <span className="km-libchev" aria-hidden="true">
+          {isOpen ? "▾" : "▸"}
+        </span>
+        {editing && folder ? (
+          <>
+            <input
+              ref={editInputRef}
+              type="text"
+              value={draftName}
+              aria-label={t.rename}
+              style={{ flex: 1, minWidth: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => setDraftName(e.target.value)}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === "Enter") saveFolderName();
+                if (e.key === "Escape") setEditingFolderId(null);
+              }}
+            />
+            <button type="button" onClick={(ev) => { ev.stopPropagation(); saveFolderName(); }}>
+              {t.saveName}
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="km-libfoldername">{name}</span>
+            <span className="km-lb km-libcount">{entries.length}</span>
+            {folder ? (
+              <span className="km-popwrap">
+                <button
+                  type="button"
+                  aria-label={t.moreActions}
+                  title={t.moreActions}
+                  aria-expanded={openMenuKey === rowKey}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setOpenMenuKey(openMenuKey === rowKey ? null : rowKey);
+                  }}
+                >
+                  <span aria-hidden="true">{"⋯"}</span>
+                </button>
+                {openMenuKey === rowKey ? (
+                  <>
+                    <button
+                      className="km-popscrim"
+                      aria-label={t.moreActions}
+                      onClick={() => setOpenMenuKey(null)}
+                    />
+                    <div className="km-pop km-libpop">
+                      <div className="km-menucol" role="menu">
+                        <button
+                          role="menuitem"
+                          onClick={() => {
+                            setEditingFolderId(folder.id);
+                            setDraftName(folder.name);
+                            setOpenMenuKey(null);
+                          }}
+                        >
+                          {t.rename}
+                        </button>
+                        <button
+                          role="menuitem"
+                          className="km-danger"
+                          onClick={() => {
+                            setOpenMenuKey(null);
+                            if (window.confirm(t.deleteFolderConfirm)) onDeleteFolder(folder.id);
+                          }}
+                        >
+                          {t.deleteFolder}
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                ) : null}
+              </span>
+            ) : null}
+          </>
+        )}
+      </div>
+    );
+  };
+
+  const atFolderCap = lib.folders.length >= MAX_LIBRARY_FOLDERS;
+
   return (
-    <div className={`km-bar ${className}`} style={{ display: "block" }}>
-      <div className="km-bar">
-        <button onClick={onCreate}>{t.newMap}</button>
-        {cloudSupported ? <button onClick={onOpenFromCloud}>{t.openFromCloud}</button> : null}
+    <aside className="km-libdrawer" aria-label={t.library}>
+      <div className="km-libdrawerhead">
         <span className="km-lb">
           {lib.entries.length} {t.library}
         </span>
+        <button
+          type="button"
+          className="km-railclose"
+          aria-label={t.closePanel}
+          title={t.closePanel}
+          onClick={onClose}
+        >
+          <span aria-hidden="true">{"×"}</span>
+        </button>
       </div>
-      <div>
-        {lib.entries.map((entry) => (
-          <div
-            key={entry.id}
-            className={`km-outline-item ${entry.id === lib.activeId ? "on" : ""}`}
-            style={{ cursor: "default" }}
-          >
-            {renamingId === entry.id ? (
-              <>
-                <input
-                  type="text"
-                  value={draft}
-                  autoFocus
-                  aria-label={t.rename}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") saveRename(entry.id);
-                    if (e.key === "Escape") setRenamingId(null);
-                  }}
-                  style={{ flex: 1, minWidth: 0 }}
-                />
-                <button onClick={() => saveRename(entry.id)}>{t.saveName}</button>
-              </>
-            ) : (
-              <>
-                <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-                  <span
-                    style={{
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {entry.name}
-                  </span>
-                  {cloudStatus?.[entry.id] ? (
-                    <span
-                      className="km-lb"
-                      title={cloudStatus[entry.id].fileName}
-                      style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                    >
-                      {cloudStatus[entry.id].fileName} ·{" "}
-                      {cloudStatus[entry.id].dirty ? t.notSavedToCloud : t.savedToCloud}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="km-lb">{fmtDate(entry.updatedAt)}</span>
-                {entry.id === lib.activeId ? (
-                  <span className="km-lb">{t.activeMap}</span>
-                ) : (
-                  <button onClick={() => onSwitch(entry.id)}>{t.openMap}</button>
-                )}
-                <button
-                  onClick={() => {
-                    setRenamingId(entry.id);
-                    setDraft(entry.name);
-                  }}
-                >
-                  {t.rename}
-                </button>
-                <button disabled={lib.entries.length <= 1} onClick={() => onDelete(entry.id)}>
-                  {t.deleteMap}
-                </button>
-              </>
-            )}
+      <div className="km-libdrawerbtns">
+        <button
+          type="button"
+          onClick={() => {
+            onCreate();
+            if (closeOnSelect) onClose();
+          }}
+        >
+          {t.newMap}
+        </button>
+        <button
+          type="button"
+          disabled={atFolderCap}
+          title={atFolderCap ? t.folderLimit : undefined}
+          onClick={() => {
+            const id = onCreateFolder();
+            if (id) {
+              setEditingFolderId(id);
+              setDraftName(t.newFolder);
+              if (!expanded.includes(id)) setExpandedBoth([...expanded, id]);
+            }
+          }}
+        >
+          {t.addFolder}
+        </button>
+        {cloudSupported ? (
+          <button type="button" onClick={onOpenFromCloud}>
+            {t.openFromCloud}
+          </button>
+        ) : null}
+      </div>
+      <div className="km-libtree" role="tree" aria-label={t.library} onKeyDown={onTreeKeyDown}>
+        {folders.map((f) => (
+          <div key={f.id} role="group" aria-label={f.name}>
+            {renderFolderRow(f)}
+            {expanded.includes(f.id)
+              ? entriesOf(f.id).map((e) => renderEntry(e, 2))
+              : null}
           </div>
         ))}
+        {rootEntries.length ? (
+          <div role="group" aria-label={t.notInFolder}>
+            {renderFolderRow(null)}
+            {expanded.includes(ROOT_KEY)
+              ? rootEntries.map((e) => renderEntry(e, 2))
+              : null}
+          </div>
+        ) : null}
       </div>
-    </div>
+    </aside>
   );
 }

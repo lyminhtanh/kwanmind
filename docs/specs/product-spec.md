@@ -33,7 +33,7 @@ itself — only the explicit Save to cloud action does, with permission
 re-check and an overwrite confirmation on external changes (last-save-wins,
 no merge). Browsers without File System Access keep manual download/upload
 with a guidance line. First release is free: no paywall, no payment code;
-the one-time price is decided in a separate session after sync has run.) The optional guide AI runs on the person's own Worker (ADR 0017): checksum-verified code shipped in the repo, setup card generates the assistant key on-device, /ai/guide answers only from bundled passages and fails silently back to them; no Google Picker/OAuth, Drive stays the user's folder via existing pickers.
+the one-time price is decided in a separate session after sync has run.) Thư viện is a one-level folder tree in a left drawer (PO-LIB, ADR 0020): flat folders sorted by folded name, maps keep insertion order, folder state is device-local metadata never written into the File bản đồ, deleting a folder returns its maps to the root. The optional guide AI runs on the person's own Worker (ADR 0017): checksum-verified code shipped in the repo, setup card generates the assistant key on-device, /ai/guide answers only from bundled passages and fails silently back to them; no Google Picker/OAuth, Drive stays the user's folder via existing pickers.
 
 ## Feature order (Q6–Q9, proposed sequence in Q13)
 
