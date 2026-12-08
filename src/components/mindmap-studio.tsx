@@ -100,6 +100,21 @@ import {
   type CloudHandleLike,
   type CloudLinkRecord,
 } from "@/lib/cloud-link";
+import { deriveCloudStatus, type CloudLastErrorKind } from "@/lib/cloud-status";
+import {
+  DriveReloginError,
+  disconnectGoogle,
+  driveReloginNeeded,
+  getDriveToken,
+  hasStoredDriveToken,
+  isDriveOriginSupported,
+  isGoogleDriveConfigured,
+  signInWithGoogle,
+  storedDriveEmail,
+} from "@/lib/drive/auth";
+import { downloadDriveFileText, ensureKwanmindDriveFolder, uploadDriveFile } from "@/lib/drive/drive";
+import { INITIAL_DRIVE, runDrive, type DriveEvent, type DriveServices, type DriveState } from "@/lib/guide/flow/drive-flow";
+import { DRIVE_STORAGE_KEY, loadDrive, saveDrive } from "@/lib/guide/flow/drive-storage";
 import { CommandPalette, type PaletteCommand } from "./studio/CommandPalette";
 import { IconPicker } from "./studio/IconPicker";
 import { TopicIcon } from "./studio/TopicIcon";
@@ -484,6 +499,27 @@ export function MindmapStudio() {
     fileName: string;
     resolve: (ok: boolean) => void;
   } | null>(null);
+  const [cloudSaving, setCloudSaving] = useState(false);
+  const cloudSavingRef = useRef(false);
+  const [cloudLastErrorKind, setCloudLastErrorKind] = useState<CloudLastErrorKind>(null);
+  const [driveRelogin, setDriveRelogin] = useState(() => driveReloginNeeded());
+  const [driveFlowInit] = useState(() => {
+    try {
+      return loadDrive(window.localStorage.getItem(DRIVE_STORAGE_KEY));
+    } catch {
+      return { state: INITIAL_DRIVE, reset: false };
+    }
+  });
+  const [driveFlow, setDriveFlow] = useState<DriveState>(driveFlowInit.state);
+  const [driveBusy, setDriveBusy] = useState(false);
+  const driveFailureRef = useRef("");
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(DRIVE_STORAGE_KEY, saveDrive(driveFlow));
+    } catch {
+      // Preference only.
+    }
+  }, [driveFlow]);
   useEffect(() => {
     let alive = true;
     listCloudLinks().then((rs) => {
@@ -815,6 +851,7 @@ export function MindmapStudio() {
 
   const commit = (next: MapState) => {
     if (locked && !isCollapsedOnlyChange(map, next)) noteLockAttempt();
+    if (!isCollapsedOnlyChange(map, next)) setCloudLastErrorKind((k) => (k === "relogin" ? k : null));
     setSession((s) => commitMap(s, next));
   };
 
@@ -1643,8 +1680,99 @@ export function MindmapStudio() {
   };
   const cloudWriteError = (err: unknown, fileName: string) => {
     const name = err instanceof Error ? err.name : "";
+    setCloudLastErrorKind("error");
     if (name === "QuotaExceededError") ioFeedback(t.cloudQuota.replace("{name}", fileName), true);
     else ioFeedback(t.cloudPermission.replace("{name}", fileName), true);
+  };
+  const driveFileNameFor = (entryId: string, mapName: string) => {
+    const id8 = (entryId.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8) || "00000000").padEnd(8, "0").slice(0, 8);
+    return `${slugMapName(mapName)}-${id8}.json`;
+  };
+  const withCloudSaving = async (fn: () => Promise<boolean>): Promise<boolean> => {
+    if (cloudSavingRef.current) return false;
+    cloudSavingRef.current = true;
+    setCloudSaving(true);
+    try {
+      return await fn();
+    } finally {
+      cloudSavingRef.current = false;
+      setCloudSaving(false);
+    }
+  };
+  /** Save/link the active Bản đồ on its Drive file. Throws nothing: failures
+   * land in ioFeedback + driveFailureRef (for the guide card) and return false. */
+  const persistDriveMap = async (content: string): Promise<boolean> => {
+    const entryId = active.id;
+    const rec = cloudRecords[entryId] ?? null;
+    try {
+      const token = await getDriveToken();
+      const folder = await ensureKwanmindDriveFolder(token);
+      const blob = new Blob([content], { type: "application/json" });
+      if (rec?.backend === "drive") {
+        let remoteText: string;
+        try {
+          remoteText = await downloadDriveFileText(token, rec.fileId);
+        } catch (err) {
+          if (err instanceof DriveReloginError) throw err;
+          if (err instanceof Error && /\b404\b/.test(err.message)) {
+            await removeCloudRecord(entryId);
+            setCloudLastErrorKind("error");
+            const msg = t.cloudMissing.replace("{name}", rec.fileName);
+            ioFeedback(msg, true);
+            driveFailureRef.current = msg;
+            return false;
+          }
+          throw err;
+        }
+        let normalized: string;
+        try {
+          normalized = normalizeCloudText(remoteText);
+        } catch (err) {
+          setCloudLastErrorKind("error");
+          const msg = t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err));
+          ioFeedback(msg, true);
+          driveFailureRef.current = msg;
+          return false;
+        }
+        if (normalized === content) {
+          await applyCloudRecord({ ...rec, content });
+          setCloudLastErrorKind(null);
+          ioFeedback(t.savedToCloud, false);
+          return true;
+        }
+        if (normalized !== rec.content) {
+          const ok = await confirmOverwrite(rec.fileName);
+          if (!ok) {
+            driveFailureRef.current = t.driveSaveCancelled;
+            return false;
+          }
+        }
+        const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: rec.fileName, content: blob, mimeType: "application/json", existingId: rec.fileId });
+        await applyCloudRecord({ ...rec, fileName: uploaded.name || rec.fileName, content });
+        setCloudLastErrorKind(null);
+        ioFeedback(t.savedToCloud, false);
+        return true;
+      }
+      const fileName = driveFileNameFor(entryId, active.name);
+      const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: fileName, content: blob, mimeType: "application/json" });
+      await applyCloudRecord({ backend: "drive", entryId, fileName: uploaded.name || fileName, content, fileId: uploaded.id });
+      setCloudLastErrorKind(null);
+      ioFeedback(t.savedToCloud, false);
+      return true;
+    } catch (err) {
+      if (err instanceof DriveReloginError) {
+        setDriveRelogin(true);
+        setCloudLastErrorKind("relogin");
+        ioFeedback(t.driveReloginMsg, true);
+        driveFailureRef.current = t.driveReloginMsg;
+        return false;
+      }
+      const msg = err instanceof Error ? err.message : String(err);
+      setCloudLastErrorKind("error");
+      ioFeedback(msg, true);
+      driveFailureRef.current = msg;
+      return false;
+    }
   };
   const openFromCloud = async () => {
     const w = pickerWindow();
@@ -1661,6 +1789,7 @@ export function MindmapStudio() {
     const handle = handles[0];
     if (!handle) return;
     for (const rec of Object.values(cloudRecords)) {
+      if (rec.backend !== "fsa") continue;
       let same = false;
       try {
         same = rec.handle.isSameEntry ? await rec.handle.isSameEntry(handle) : false;
@@ -1680,6 +1809,7 @@ export function MindmapStudio() {
     } catch (err) {
       setLibOpen(false);
       setIoOpen(true);
+      setCloudLastErrorKind("error");
       ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
       return;
     }
@@ -1689,18 +1819,35 @@ export function MindmapStudio() {
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(addLibraryEntry(flushed, entry));
     await applyCloudRecord({
+      backend: "fsa",
       entryId,
       fileName: handle.name,
       content: serializeMap(parsed.state),
       handle,
     });
+    setCloudLastErrorKind(null);
     setLibOpen(false);
   };
   const saveToCloud = async () => {
+    if (cloudSavingRef.current) return;
+    cloudSavingRef.current = true;
+    setCloudSaving(true);
+    try {
+      await saveToCloudInner();
+    } finally {
+      cloudSavingRef.current = false;
+      setCloudSaving(false);
+    }
+  };
+  const saveToCloudInner = async () => {
     const w = pickerWindow();
     const entryId = active.id;
     const content = serializeMap(session.map);
     const rec = cloudRecords[entryId] ?? null;
+    if (rec?.backend === "drive") {
+      await persistDriveMap(content);
+      return;
+    }
     if (!rec) {
       if (!w.showSaveFilePicker) return;
       let handle: CloudHandleLike;
@@ -1713,6 +1860,7 @@ export function MindmapStudio() {
         return;
       }
       if (!(await ensureWritePermission(handle))) {
+        setCloudLastErrorKind("error");
         ioFeedback(t.cloudPermission.replace("{name}", handle.name), true);
         return;
       }
@@ -1722,11 +1870,13 @@ export function MindmapStudio() {
         cloudWriteError(err, handle.name);
         return;
       }
-      await applyCloudRecord({ entryId, fileName: handle.name, content, handle });
+      await applyCloudRecord({ backend: "fsa", entryId, fileName: handle.name, content, handle });
+      setCloudLastErrorKind(null);
       ioFeedback(t.savedToCloud, false);
       return;
     }
     if (!(await ensureWritePermission(rec.handle))) {
+      setCloudLastErrorKind("error");
       ioFeedback(t.cloudPermission.replace("{name}", rec.fileName), true);
       return;
     }
@@ -1735,6 +1885,7 @@ export function MindmapStudio() {
       cloudText = await (await rec.handle.getFile()).text();
     } catch {
       await removeCloudRecord(entryId);
+      setCloudLastErrorKind("error");
       ioFeedback(t.cloudMissing.replace("{name}", rec.fileName), true);
       return;
     }
@@ -1742,11 +1893,13 @@ export function MindmapStudio() {
     try {
       normalized = normalizeCloudText(cloudText);
     } catch (err) {
+      setCloudLastErrorKind("error");
       ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
       return;
     }
     if (normalized === content) {
       await applyCloudRecord({ ...rec, content });
+      setCloudLastErrorKind(null);
       ioFeedback(t.savedToCloud, false);
       return;
     }
@@ -1761,10 +1914,54 @@ export function MindmapStudio() {
       return;
     }
     await applyCloudRecord({ ...rec, content });
+    setCloudLastErrorKind(null);
     ioFeedback(t.savedToCloud, false);
   };
   const unlinkCloud = () => {
+    setCloudLastErrorKind(null);
     void removeCloudRecord(active.id);
+  };
+
+  const driveServices: DriveServices = {
+    configured: () => isGoogleDriveConfigured(),
+    originSupported: () => isDriveOriginSupported(),
+    active: () => ({ linked: cloudRecords[active.id]?.backend === "drive", email: storedDriveEmail() }),
+    signIn: async () => {
+      const result = await signInWithGoogle();
+      setDriveRelogin(false);
+      setCloudLastErrorKind((k) => (k === "relogin" ? null : k));
+      return result.email;
+    },
+    link: async () => {
+      const ok = await withCloudSaving(() => persistDriveMap(serializeMap(session.map)));
+      if (!ok) throw new Error(driveFailureRef.current || t.driveSaveCancelled);
+    },
+    disconnect: async () => {
+      await disconnectGoogle();
+      setDriveRelogin(false);
+      const rec = cloudRecords[active.id];
+      if (rec?.backend === "drive") await removeCloudRecord(active.id);
+    },
+  };
+  const runDriveEvent = async (event: DriveEvent) => {
+    setDriveBusy(true);
+    try {
+      setDriveFlow(await runDrive(driveFlow, event, driveServices));
+    } finally {
+      setDriveBusy(false);
+    }
+  };
+  const openDriveCard = () => {
+    setGuideOpen(true);
+    void runDriveEvent({ type: "OPEN" });
+  };
+  const saveToDriveFromPanel = async () => {
+    if (!hasStoredDriveToken()) {
+      if (!isGoogleDriveConfigured()) ioFeedback(t.driveNotConfigured, true);
+      openDriveCard();
+      return;
+    }
+    await withCloudSaving(() => persistDriveMap(serializeMap(session.map)));
   };
 
   const exportPng = async () => {
@@ -2012,10 +2209,64 @@ export function MindmapStudio() {
     }
   }
   const activeCloudRec = cloudRecords[active.id] ?? null;
+  const activeSerialized = serializeMap(session.map);
+  const fsaSupported = cloudFileSupport();
+  const driveOriginOk = typeof window !== "undefined" ? isDriveOriginSupported(window.location.hostname) : false;
+  const driveConfiguredNow = isGoogleDriveConfigured() && driveOriginOk;
+  const activeCloudStatus = deriveCloudStatus({
+    supported: activeCloudRec?.backend === "drive" ? true : fsaSupported || driveConfiguredNow,
+    rec: activeCloudRec,
+    serialized: activeSerialized,
+    saving: cloudSaving,
+    lastErrorKind: cloudLastErrorKind,
+    relogin: driveRelogin && activeCloudRec?.backend === "drive",
+  });
+  const cloudStatusLabel =
+    activeCloudStatus === "clean"
+      ? t.cloudCleanNamed.replace("{file}", activeCloudRec?.fileName ?? "")
+      : activeCloudStatus === "dirty"
+        ? t.cloudDirtyNamed.replace("{file}", activeCloudRec?.fileName ?? "")
+        : activeCloudStatus === "saving"
+          ? t.cloudSavingLabel
+          : activeCloudStatus === "failed"
+            ? t.cloudFailedLabel
+            : activeCloudStatus === "relogin"
+              ? t.cloudReloginLabel
+              : activeCloudStatus === "unsupported"
+                ? t.cloudUnsupportedLabel
+                : t.cloudUnlinked;
+  const cloudShortLabel =
+    activeCloudStatus === "clean"
+      ? t.cloudShortSaved
+      : activeCloudStatus === "dirty"
+        ? t.cloudShortUnsaved
+        : activeCloudStatus === "saving"
+          ? t.cloudShortSaving
+          : activeCloudStatus === "failed"
+            ? t.cloudShortError
+            : activeCloudStatus === "relogin"
+              ? t.cloudShortRelogin
+              : activeCloudStatus === "unsupported"
+                ? t.cloudShortUnsupported
+                : t.cloudShortUnlinked;
+  const onCloudPress = () => {
+    if (activeCloudStatus === "saving") return;
+    if (activeCloudStatus === "dirty") {
+      void saveToCloud();
+      return;
+    }
+    if (activeCloudStatus === "relogin") {
+      openDriveCard();
+      return;
+    }
+    setIoOpen(true);
+  };
   const cloudPanelInfo = {
-    supported: cloudFileSupport(),
+    supported: fsaSupported,
     fileName: activeCloudRec?.fileName ?? null,
-    dirty: activeCloudRec ? serializeMap(session.map) !== activeCloudRec.content : false,
+    dirty: activeCloudRec ? activeSerialized !== activeCloudRec.content : false,
+    backend: activeCloudRec?.backend ?? null,
+    driveConfigured: isGoogleDriveConfigured(),
   };
 
   const guideServices: FirstMapServices = {
@@ -2291,6 +2542,17 @@ export function MindmapStudio() {
           ) : null}
         </span>
         <button
+          className={`km-iconbtn km-cloudbtn${activeCloudStatus === "dirty" ? " on" : ""}`}
+          aria-label={cloudStatusLabel}
+          title={cloudStatusLabel}
+          aria-disabled={activeCloudStatus === "saving"}
+          data-cloud-status={activeCloudStatus}
+          onClick={onCloudPress}
+        >
+          <HeaderIcon id="cloud" cloudState={activeCloudStatus} />
+          <span className="km-easy-label">{cloudShortLabel}</span>
+        </button>
+        <button
           className={`km-iconbtn${railOpen ? " on" : ""}`}
           aria-label={t.railToggle}
           title={t.railToggle}
@@ -2366,6 +2628,18 @@ export function MindmapStudio() {
                       }}
                     >
                       {t.library}
+                    </button>
+                  ) : null}
+                  {narrow480 ? (
+                    <button
+                      role="menuitem"
+                      data-cloud-status={activeCloudStatus}
+                      onClick={() => {
+                        setMoreOpen(false);
+                        onCloudPress();
+                      }}
+                    >
+                      {activeCloudStatus === "dirty" ? `${t.notSavedToCloud} — ${t.saveToCloud}` : cloudStatusLabel}
                     </button>
                   ) : null}
                   <button
@@ -2589,6 +2863,7 @@ export function MindmapStudio() {
             onFile={onIoFile}
             cloud={cloudPanelInfo}
             onSaveCloud={() => void saveToCloud()}
+            onSaveToDrive={() => void saveToDriveFromPanel()}
             onUnlinkCloud={unlinkCloud}
           />
         ) : null}
@@ -3183,6 +3458,9 @@ export function MindmapStudio() {
           onConfirm={() => runFlow({ type: "CONFIRM" })}
           onRetry={() => runFlow({ type: "RETRY" })}
           locked={locked}
+          driveState={driveFlow}
+          driveBusy={driveBusy}
+          onDriveEvent={(event) => void runDriveEvent(event)}
         />
       ) : null}
       {paletteOpen ? (

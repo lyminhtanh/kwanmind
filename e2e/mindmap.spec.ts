@@ -47,6 +47,7 @@ test("dragging a topic up reorders it among its siblings in auto layout", async 
   const training = page.locator(".km-node").filter({ hasText: "Training" });
   const tokens = page.locator(".km-node").filter({ hasText: "Tokens" });
   await expect(training).toBeVisible();
+  await expect(tokens).toBeVisible();
   const from = await training.boundingBox();
   const above = await tokens.boundingBox();
   if (!from || !above) throw new Error("node boxes missing");
@@ -957,11 +958,11 @@ test("cloud link: open creates a linked clean map, edits stay local until save, 
   };
   await openFilePanel();
   await expect(page.locator(".km-cloudname")).toContainText("cloud-map.json");
-  await page.getByRole("button", { name: "Lưu lên mây" }).click();
+  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
   await expect(page.locator(".km-cloudname")).toContainText("Đã lưu lên mây");
   const written1 = await ev(() => (window as unknown as { __written: string[] }).__written);
   expect(written1.join("\n")).toContain("Con đã sửa");
-  await page.getByRole("button", { name: "Lưu lên mây" }).click();
+  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
   await page.waitForTimeout(300);
   expect(await ev(() => (window as unknown as { __written: string[] }).__written.length)).toBe(written1.length);
   await ev(() => {
@@ -971,7 +972,7 @@ test("cloud link: open creates a linked clean map, edits stay local until save, 
     parsed.root.c[0].t.en = "Outside child";
     w.__cloudContent = JSON.stringify(parsed);
   });
-  await page.getByRole("button", { name: "Lưu lên mây" }).click();
+  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("File trên mây đã thay đổi");
@@ -980,19 +981,19 @@ test("cloud link: open creates a linked clean map, edits stay local until save, 
   await ev(() => {
     (window as unknown as { __perm: string }).__perm = "denied";
   });
-  await page.getByRole("button", { name: "Lưu lên mây" }).click();
+  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
   await expect(page.locator("#km-io")).toContainText("Chưa được quyền ghi vào file");
   await ev(() => {
     const w = window as unknown as { __perm: string; __cloudContent: string };
     w.__perm = "granted";
     w.__cloudContent = "không phải json";
   });
-  await page.getByRole("button", { name: "Lưu lên mây" }).click();
+  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
   await expect(page.locator("#km-io")).toContainText("không phải File bản đồ hợp lệ");
   await ev(() => {
     (window as unknown as { __missing: boolean }).__missing = true;
   });
-  await page.getByRole("button", { name: "Lưu lên mây" }).click();
+  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
   await expect(page.locator("#km-io")).toContainText("Không còn tìm thấy file");
   await expect(page.locator(".km-cloudname")).toHaveCount(0);
 });
@@ -1009,7 +1010,7 @@ test("without File System Access there are no cloud buttons and the old panel st
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
   await expect(page.locator("#km-io")).toContainText("Trình duyệt này chưa giữ liên kết file");
-  await expect(page.getByRole("button", { name: "Lưu lên mây" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Lưu lên mây", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Xuất ra ô" }).click();
   await expect(page.locator("#km-io textarea")).toHaveValue(/"langs"/);
 });
@@ -2071,4 +2072,160 @@ test("PO-MB4 editor on the bottom node scrolls fully above a shrunken visualView
     (window as unknown as { __setVVHeight: (h: number) => void }).__setVVHeight(844);
   });
   await expect(page.locator('[data-node-id="13"] .edit')).toBeVisible();
+});
+
+// PO-DR2: fake Google Drive REST + a seeded on-device token (no real Google).
+async function installFakeDrive(page: import("@playwright/test").Page) {
+  const state = { created: 0, patched: 0, folderCreates: 0, unauthorized: false, remoteText: "", lastPatchBody: "", fileName: "" };
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "kwanmind.driveToken.v1",
+      JSON.stringify({ token: "seed-token", expiresAt: Date.now() + 3600000, email: "me@example.com" }),
+    );
+  });
+  await page.route("https://www.googleapis.com/drive/v3/files**", async (route) => {
+    const url = route.request().url();
+    const json = (body: unknown) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    if (url.includes("alt=media")) {
+      return route.fulfill({ status: 200, contentType: "application/json", body: state.remoteText });
+    }
+    if (route.request().method() === "POST") {
+      state.folderCreates++;
+      return json({ id: "folder-new", name: "Kwanmind", mimeType: "application/vnd.google-apps.folder" });
+    }
+    return json({ files: [{ id: "folder-1", name: "Kwanmind", mimeType: "application/vnd.google-apps.folder" }] });
+  });
+  await page.route("https://www.googleapis.com/upload/drive/v3/files**", async (route) => {
+    const json = (body: unknown) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    if (route.request().method() === "PATCH") {
+      if (state.unauthorized) {
+        return route.fulfill({
+          status: 401,
+          contentType: "application/json",
+          body: JSON.stringify({ error: { message: "Unauthorized", errors: [{ reason: "authError" }] } }),
+        });
+      }
+      state.patched++;
+      state.lastPatchBody = route.request().postData() ?? "";
+      state.remoteText = state.lastPatchBody;
+      return json({ id: "drive-file-1", name: state.fileName, mimeType: "application/json" });
+    }
+    state.created++;
+    const body = route.request().postData() ?? "";
+    const nameMatch = body.match(/"name":"([^"]+)"/);
+    state.fileName = nameMatch?.[1] ?? "map.json";
+    const metaEnd = body.indexOf('"mimeType":"application/json"}');
+    const contentStart = body.indexOf("\r\n\r\n", metaEnd) + 4;
+    const contentEnd = body.lastIndexOf("\r\n--");
+    state.remoteText = contentStart > 3 && contentEnd > contentStart ? body.slice(contentStart, contentEnd) : body;
+    return json({ id: "drive-file-1", name: state.fileName, mimeType: "application/json" });
+  });
+  return state;
+}
+
+test("drive backend: link creates the file, dirty icon saves it, clean icon only opens the panel, 401 goes relogin to the Drive card", async ({ page }) => {
+  const drive = await installFakeDrive(page);
+  await page.goto("/");
+  const cloudBtn = page.locator("header .km-cloudbtn");
+  await expect(cloudBtn).toHaveAttribute("aria-label", "Chưa liên kết file mây");
+  await cloudBtn.click();
+  await expect(page.locator("#km-io")).toBeVisible();
+  await page.getByRole("button", { name: "Lưu vào Google Drive của tôi" }).click();
+  await expect.poll(() => drive.created).toBe(1);
+  await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
+  const toggleIo = async () => {
+    await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+    await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  };
+  await toggleIo();
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await editor.fill("Drive đã sửa");
+  await editor.press("Escape");
+  await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa lưu lên mây:/);
+  await cloudBtn.click();
+  await expect.poll(() => drive.patched).toBe(1);
+  await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
+  expect(drive.lastPatchBody).toContain("Drive đã sửa");
+  await cloudBtn.click();
+  await expect(page.locator("#km-io")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(drive.patched).toBe(1);
+  expect(drive.created).toBe(1);
+  await toggleIo();
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor2 = page.locator(".km-node .edit");
+  await editor2.fill("Drive sửa hai");
+  await editor2.press("Escape");
+  drive.unauthorized = true;
+  await cloudBtn.click();
+  await expect(cloudBtn).toHaveAttribute("aria-label", "Cần đăng nhập lại Google");
+  await cloudBtn.click();
+  const card = page.getByTestId("drive-card");
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("Đồng bộ Google Drive");
+});
+
+test("drive at 390px: the cloud status lives in the ⋯ menu and saving works from there", async ({ page }) => {
+  const drive = await installFakeDrive(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator("header .km-cloudbtn")).toBeHidden();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Chưa liên kết file mây" }).click();
+  await expect(page.locator("#km-io")).toBeVisible();
+  await page.getByRole("button", { name: "Lưu vào Google Drive của tôi" }).click();
+  await expect.poll(() => drive.created).toBe(1);
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await page.locator('[data-node-id="2"]').click();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Chưa lưu lên mây — Lưu lên mây" }).click();
+  await expect.poll(() => drive.patched).toBe(1);
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await expect(page.getByRole("menuitem", { name: /Đã lưu lên mây:/ })).toBeVisible();
+});
+
+test("drive cloud button in easy mode shows its short label at at least 48px", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
+  const cloudBtn = page.locator("header .km-cloudbtn");
+  await expect(cloudBtn).toBeVisible();
+  await expect(cloudBtn).toContainText("Chưa liên kết");
+  const box = await cloudBtn.boundingBox();
+  if (!box) throw new Error("cloud button missing");
+  expect(box.height).toBeGreaterThanOrEqual(48);
+  expect(box.width).toBeGreaterThanOrEqual(48);
+});
+
+test("guide intent: typing about Drive opens the Drive card instead of a passage answer", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.getByPlaceholder("Hỏi cách dùng Kwanmind...").fill("đồng bộ drive là sao?");
+  await page.getByRole("button", { name: "Hỏi", exact: true }).click();
+  const card = page.getByTestId("drive-card");
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("Đăng nhập và lưu vào Drive");
+});
+
+test("drive without OAuth env reports unconfigured and the FSA path still works", async ({ page }) => {
+  await installFakeCloud(page);
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await page.getByRole("button", { name: "Lưu vào Google Drive của tôi" }).click();
+  const card = page.getByTestId("drive-card");
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Đăng nhập và lưu vào Drive" }).click();
+  await expect(card).toContainText(/chưa được cấu hình/);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.getByRole("button", { name: "Mở từ mây" }).click();
+  await expect(page.locator(".km-mapname")).toContainText("cloud-map");
 });

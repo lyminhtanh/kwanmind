@@ -197,11 +197,14 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-menuitemrow { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); width: 100%; }
 .km-cloudrow { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; margin: 0 0 calc(var(--space-xs) * 2.5); }
 .km-cloudname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-sm); }
+.km-cloudspin { transform-origin: 18px 6px; animation: km-cloudspin 1.1s linear infinite; }
+@keyframes km-cloudspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .km-cloudspin { animation: none; } }
 .km-confirm { max-width: 480px; }
 .km-confirmrow { display: flex; gap: var(--space-sm); justify-content: flex-end; margin-top: calc(var(--space-xs) * 3.5); }
 @media (max-width: 480px) {
-  .km-top .km-libwrap > button, .km-top .km-focusbtn, .km-top .km-guidebtn, .km-top .km-lockbtn { display: none; }
-  html.easy-read .km-top .km-libwrap > button, html.easy-read .km-top .km-focusbtn, html.easy-read .km-top .km-lockbtn { display: none; }
+  .km-top .km-libwrap > button, .km-top .km-focusbtn, .km-top .km-guidebtn, .km-top .km-lockbtn, .km-top .km-cloudbtn { display: none; }
+  html.easy-read .km-top .km-libwrap > button, html.easy-read .km-top .km-focusbtn, html.easy-read .km-top .km-lockbtn, html.easy-read .km-top .km-cloudbtn { display: none; }
   .km-top { gap: var(--space-xs); }
   .km-topright { gap: 0; }
   .km-top .km-seg button { padding: calc(var(--space-xs) * 0.75) var(--space-xs); font-size: var(--text-caption); }

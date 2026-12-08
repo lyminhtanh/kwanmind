@@ -127,3 +127,13 @@ The first language of a File bản đồ. Missing translations are filled from i
 **Bản mẫu**:
 The built-in Bản đồ a newcomer opens first. It is an ordinary Bản đồ, and resetting brings it back.
 _Avoid_: Bản demo, dữ liệu mẫu
+
+**Tài khoản Google**:
+The person's Google account, named only next to a Drive action. Shown by
+its email address when signed in on this device.
+_Avoid_: Tài khoản Gmail (in app prose)
+
+**Thư mục Kwanmind trên Drive**:
+The visible `Kwanmind/` folder this app creates in the person's own Google
+Drive; each linked Bản đồ keeps one file there, named once at link time.
+_Avoid_: Thư mục đồng bộ (it is not a sync folder; saving stays manual)

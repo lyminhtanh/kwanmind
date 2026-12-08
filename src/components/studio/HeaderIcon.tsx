@@ -1,8 +1,10 @@
 "use client";
 
-export type HeaderIconId = "library" | "rail" | "guide" | "focus" | "more" | "lock" | "unlock";
+import type { CloudStatus } from "@/lib/cloud-status";
 
-export function HeaderIcon({ id, size = 20 }: { id: HeaderIconId; size?: number }) {
+export type HeaderIconId = "library" | "rail" | "guide" | "focus" | "more" | "lock" | "unlock" | "cloud";
+
+export function HeaderIcon({ id, size = 20, cloudState = "unlinked" }: { id: HeaderIconId; size?: number; cloudState?: CloudStatus }) {
   return (
     <svg
       width={size}
@@ -46,6 +48,15 @@ export function HeaderIcon({ id, size = 20 }: { id: HeaderIconId; size?: number 
         <>
           <path d="M8 10 V7 a4 4 0 0 1 7.8 -1.4" />
           <rect x={5} y={10} width={14} height={10} rx={2} />
+        </>
+      ) : id === "cloud" ? (
+        <>
+          <path d="M7 18.5 h9.8 a3.9 3.9 0 0 0 .3-7.78 A5.4 5.4 0 0 0 6.8 12 a3.4 3.4 0 0 0 .2 6.5 Z" />
+          {cloudState === "clean" ? <path d="M15.2 19.6 l1.9 1.9 l3.4-4" /> : null}
+          {cloudState === "dirty" ? <circle cx={18.4} cy={6.8} r={2.1} fill="currentColor" stroke="none" /> : null}
+          {cloudState === "saving" ? <path className="km-cloudspin" d="M18.6 3.2 a3.1 3.1 0 1 1 -2.2 2.9" /> : null}
+          {cloudState === "failed" ? <path d="M16.6 16.4 l4.2 4.2 M20.8 16.4 l-4.2 4.2" /> : null}
+          {cloudState === "unsupported" || cloudState === "relogin" ? <path d="M4.6 19.4 L19.4 4.6" /> : null}
         </>
       ) : (
         <>
