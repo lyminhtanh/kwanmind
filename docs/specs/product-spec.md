@@ -262,3 +262,19 @@ Bản đồ content leaves the device. Worker/AI and the parked
 per-topic Q&A / speaking practice roles remain for later decisions.
 (PO-KR correction, ADR 0015: the flow engine is now LangGraph.js
 lazy-loaded on the first flow event, with the unicorn as assistant logo.)
+
+## PO-TY — Trải nghiệm gõ chữ trên Bản đồ (hoàn thành, ADR 0021)
+
+Bảng phím theo ADR 0021: khi không gõ, `Enter` thêm Chủ đề cùng cấp và sửa
+node mới, `Tab` thêm Chủ đề con và sửa node mới, `F2` mở sửa Chủ đề đang
+chọn với caret ở cuối; khi đang gõ, `Enter` lưu rồi thêm cùng cấp, `Tab` lưu
+rồi thêm con (node mới mở với chữ mẫu "Ý mới" được chọn hết), `Ctrl/⌘+Enter`
+và `Esc` lưu và thoát đúng một bước undo, `Shift+Tab` tách tại caret, các
+phím mũi tên/Home/End chạy caret trong editor. Editor là textarea một dòng
+ngữ nghĩa trong node rộng 200px, tự giãn chiều cao tới trần 4 dòng rồi cuộn
+trong, từ dài không dấu cách xuống dòng bằng `overflow-wrap:anywhere`, dán
+nhiều dòng thì gộp ngắt dòng thành khoảng trắng. Trong lúc IME đang tổ hợp
+(`isComposing`/keyCode 229), `Enter`/`Esc`/`Tab`/`Shift+Tab` thuộc về IME và
+không lưu, thoát hay tạo Chủ đề. Wheel zoom và pinch bị bỏ qua khi đang gõ;
+kéo/pan/bấm ra ngoài vẫn blur lưu đúng một lần; trên di động, nhấp đúp hai
+chạm một ngón mở sửa và vùng canvas cuộn để node nằm trên bàn phím ảo.

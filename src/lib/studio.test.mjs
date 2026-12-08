@@ -7,12 +7,17 @@ import {
   applyDrop,
   applyPointerSelect,
   beginDefinitionEdit,
+  beginEditSession,
   clearLinkFrom,
+  commitAndAddChildSession,
+  commitAndAddSiblingSession,
   commitMap,
   createSession,
   deleteSelectedSession,
   endDefinitionEdit,
   finishEditSession,
+  isImeComposing,
+  normalizeEditDraft,
   pickTopic,
   redoSession,
   setDefinitionDraft,
@@ -102,6 +107,67 @@ test("add child enters editing; root has no sibling", () => {
   assert.equal(s.sel, 5);
   assert.equal(getTopic(s.map, 5).parent, 1);
   assert.equal(addSiblingSession(session(), 1, "vi").sel, 1);
+});
+
+test("new topics open with the sample text selected; existing topics open at the end", () => {
+  const child = addChildSession(session(), 1, "vi");
+  assert.equal(child.editDraft, "Ý mới");
+  assert.equal(child.editSelectAll, true);
+  const sibling = addSiblingSession(session(), 2, "vi");
+  assert.equal(sibling.editDraft, "Ý mới");
+  assert.equal(sibling.editSelectAll, true);
+  const existing = beginEditSession(session(), 2, "vi");
+  assert.equal(existing.editing, 2);
+  assert.equal(existing.sel, 2);
+  assert.equal(existing.editDraft, "A");
+  assert.equal(existing.editSelectAll, false);
+  assert.equal(beginEditSession(session(), 999, "vi").editing, null);
+});
+
+test("Enter and Tab while editing commit the draft and open the new topic as one undo step", () => {
+  let s = { ...session(), editing: 2, editDraft: "A đã sửa", sel: 2, multi: [2] };
+  s = commitAndAddSiblingSession(s, "vi");
+  assert.equal(getTopic(s.map, 2).text.vi, "A đã sửa");
+  assert.equal(getTopic(s.map, s.editing).parent, 1);
+  assert.equal(s.editDraft, "Ý mới");
+  assert.equal(s.editSelectAll, true);
+  assert.equal(s.undoStack.length, 1);
+  const undone = undoSession(s);
+  assert.equal(getTopic(undone.map, 2).text.vi, "A");
+  assert.equal(getTopic(undone.map, 5), undefined);
+
+  let c = { ...session(), editing: 2, editDraft: "A con", sel: 2, multi: [2] };
+  c = commitAndAddChildSession(c, "vi");
+  assert.equal(getTopic(c.map, 2).text.vi, "A con");
+  assert.equal(getTopic(c.map, c.editing).parent, 2);
+  assert.equal(c.editSelectAll, true);
+  assert.equal(c.undoStack.length, 1);
+});
+
+test("Enter while editing the root only commits and exits", () => {
+  let s = { ...session(), editing: 1, editDraft: "Gốc mới", sel: 1, multi: [1] };
+  s = commitAndAddSiblingSession(s, "vi");
+  assert.equal(s.editing, null);
+  assert.equal(getTopic(s.map, 1).text.vi, "Gốc mới");
+  assert.equal(s.undoStack.length, 1);
+});
+
+test("finishing twice creates a single undo entry; unchanged drafts create none", () => {
+  let s = { ...session(), editing: 2, editDraft: "A mới" };
+  s = finishEditSession(s, "vi");
+  s = finishEditSession(s, "vi");
+  assert.equal(s.undoStack.length, 1);
+  let same = { ...session(), editing: 2, editDraft: "A" };
+  same = finishEditSession(same, "vi");
+  assert.equal(same.undoStack.length, 0);
+});
+
+test("edit drafts fold line breaks to one space and IME states are detected", () => {
+  assert.equal(normalizeEditDraft("một\nhai\r\nba\r"), "một hai ba ");
+  assert.equal(setEditDraft(session(), "a\nb").editDraft, "a b");
+  assert.equal(isImeComposing({ isComposing: true }), true);
+  assert.equal(isImeComposing({ keyCode: 229 }), true);
+  assert.equal(isImeComposing({ isComposing: false, keyCode: 13 }), false);
 });
 
 test("finishEditSession commits trimmed text; unchanged text only exits", () => {
