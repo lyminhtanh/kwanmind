@@ -457,6 +457,19 @@ export function MindmapStudio() {
   const editRef = useRef<HTMLTextAreaElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const moreBtnRef = useRef<HTMLButtonElement | null>(null);
+  const cloudBtnRef = useRef<HTMLButtonElement | null>(null);
+  const burgerBtnRef = useRef<HTMLButtonElement | null>(null);
+  const libOpenerRef = useRef<"burger" | "more">("burger");
+  const focusLibOpener = () => {
+    const burger = burgerBtnRef.current;
+    if (libOpenerRef.current === "burger" && burger && burger.offsetParent !== null) burger.focus();
+    else moreBtnRef.current?.focus();
+  };
+  const focusCloudBtn = () => {
+    const cloud = cloudBtnRef.current;
+    if (cloud && cloud.offsetParent !== null) cloud.focus();
+    else moreBtnRef.current?.focus();
+  };
   const tbBtnRef = useRef<HTMLButtonElement | null>(null);
   const [ioOpen, setIoOpen] = useState(false);
   const [libOpen, setLibOpen] = useState(false);
@@ -1336,6 +1349,7 @@ export function MindmapStudio() {
       }
       if (e.key === "Escape" && libOpen) {
         setLibOpen(false);
+        focusLibOpener();
         return;
       }
       if (e.key === "Escape" && displayOpen) {
@@ -1345,6 +1359,11 @@ export function MindmapStudio() {
       if (e.key === "Escape" && moreOpen) {
         setMoreOpen(false);
         moreBtnRef.current?.focus();
+        return;
+      }
+      if (e.key === "Escape" && ioOpen) {
+        setIoOpen(false);
+        focusCloudBtn();
         return;
       }
       if (e.key === "Escape" && tbMenuOpen) {
@@ -1413,7 +1432,7 @@ export function MindmapStudio() {
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, cloudConfirm, guideOpen, locked, presentation, presentIndex]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -2984,6 +3003,11 @@ export function MindmapStudio() {
               : activeCloudStatus === "unsupported"
                 ? t.cloudShortUnsupported
                 : t.cloudShortUnlinked;
+  const cloudTogglesPanel =
+    activeCloudStatus === "clean" ||
+    activeCloudStatus === "unlinked" ||
+    activeCloudStatus === "failed" ||
+    activeCloudStatus === "unsupported";
   const onCloudPress = () => {
     if (activeCloudStatus === "saving") return;
     if (activeCloudStatus === "dirty") {
@@ -2994,7 +3018,7 @@ export function MindmapStudio() {
       openDriveCard();
       return;
     }
-    setIoOpen(true);
+    setIoOpen((v) => !v);
   };
   const cloudPanelInfo = {
     supported: fsaSupported,
@@ -3127,6 +3151,7 @@ export function MindmapStudio() {
       }),
       cmd("outline", V.outline, E.outline, () => setView("outline")),
       cmd("library", V.library, E.library, () => {
+        libOpenerRef.current = narrow480 ? "more" : "burger";
         setLibOpen((v) => !v);
         setDisplayOpen(false);
         setMoreOpen(false);
@@ -3251,23 +3276,10 @@ export function MindmapStudio() {
     >
       {focusMode ? null : (
       <header className="km-top">
-        <div className="km-brand" role="img" aria-label="Kwanmind">
-          <Sprout className="lg" />
-        </div>
-        <span className="km-mapname" title={active.name}>{active.name}</span>
-        <div className="km-seg" role="group" aria-label={t.viewGroup}>
-          <button className={view === "map" ? "on" : ""} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
-            {t.map}
-          </button>
-          <button className={view === "outline" ? "on" : ""} aria-pressed={view === "outline"} onClick={() => setView("outline")}>
-            {t.outline}
-          </button>
-        </div>
-        <div className="km-topright">
         <span className="km-popwrap km-libwrap">
-          <button className={libOpen ? "on" : ""} aria-label={t.library} title={t.library} aria-pressed={libOpen} aria-expanded={libOpen} onClick={() => { setLibOpen((v) => !v); setDisplayOpen(false); setMoreOpen(false); }}>
-            <HeaderIcon id="library" />
-            <span className="km-easy-label">{t.library}</span>
+          <button ref={burgerBtnRef} className={libOpen ? "on" : ""} aria-label={libOpen ? t.closeLibrary : t.openLibrary} title={libOpen ? t.closeLibrary : t.openLibrary} aria-expanded={libOpen} onClick={() => { libOpenerRef.current = "burger"; setLibOpen((v) => !v); setDisplayOpen(false); setMoreOpen(false); }}>
+            <HeaderIcon id="burger" />
+            <span className="km-easy-label">{libOpen ? t.closeLibrary : t.openLibrary}</span>
           </button>
           {libOpen ? (
             <>
@@ -3299,10 +3311,25 @@ export function MindmapStudio() {
             </>
           ) : null}
         </span>
+        <div className="km-brand" role="img" aria-label="Kwanmind">
+          <Sprout className="lg" />
+        </div>
+        <span className="km-mapname" title={active.name}>{active.name}</span>
+        <div className="km-seg" role="group" aria-label={t.viewGroup}>
+          <button className={view === "map" ? "on" : ""} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
+            {t.map}
+          </button>
+          <button className={view === "outline" ? "on" : ""} aria-pressed={view === "outline"} onClick={() => setView("outline")}>
+            {t.outline}
+          </button>
+        </div>
+        <div className="km-topright">
         <button
-          className={`km-iconbtn km-cloudbtn${activeCloudStatus === "dirty" ? " on" : ""}`}
+          ref={cloudBtnRef}
+          className={`km-iconbtn km-cloudbtn${activeCloudStatus === "dirty" || (cloudTogglesPanel && ioOpen) ? " on" : ""}`}
           aria-label={cloudStatusLabel}
           title={cloudStatusLabel}
+          aria-expanded={cloudTogglesPanel ? ioOpen : undefined}
           aria-disabled={activeCloudStatus === "saving"}
           data-cloud-status={activeCloudStatus}
           onClick={onCloudPress}
@@ -3381,6 +3408,7 @@ export function MindmapStudio() {
                       role="menuitem"
                       onClick={() => {
                         setMoreOpen(false);
+                        libOpenerRef.current = "more";
                         setLibOpen(true);
                         setDisplayOpen(false);
                       }}

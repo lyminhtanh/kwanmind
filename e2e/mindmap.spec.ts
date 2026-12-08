@@ -2271,16 +2271,15 @@ test("drive backend: link creates the file, dirty icon saves it, clean icon only
   await page.goto("/");
   const cloudBtn = page.locator("header .km-cloudbtn");
   await expect(cloudBtn).toHaveAttribute("aria-label", "Chưa liên kết file mây");
+  await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
   await cloudBtn.click();
   await expect(page.locator("#km-io")).toBeVisible();
+  await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: "Lưu vào Google Drive của tôi" }).click();
   await expect.poll(() => drive.created).toBe(1);
   await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
-  const toggleIo = async () => {
-    await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-    await page.getByRole("menuitem", { name: "File bản đồ" }).click();
-  };
-  await toggleIo();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
   await page.locator('[data-node-id="2"]').dblclick();
   const editor = page.locator(".km-node .edit");
   await editor.fill("Drive đã sửa");
@@ -2292,10 +2291,13 @@ test("drive backend: link creates the file, dirty icon saves it, clean icon only
   expect(drive.lastPatchBody).toContain("Drive đã sửa");
   await cloudBtn.click();
   await expect(page.locator("#km-io")).toBeVisible();
+  await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
+  await cloudBtn.click();
+  await expect(page.locator("#km-io")).toHaveCount(0);
+  await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
   await page.waitForTimeout(300);
   expect(drive.patched).toBe(1);
   expect(drive.created).toBe(1);
-  await toggleIo();
   await page.locator('[data-node-id="2"]').dblclick();
   const editor2 = page.locator(".km-node .edit");
   await editor2.fill("Drive sửa hai");
@@ -2970,4 +2972,149 @@ test("layout: 390px Top-down after Fit shows root above children without cut nod
   if (!rootBox || !childBox) throw new Error("node boxes missing");
   expect(rootBox.y).toBeLessThan(childBox.y);
   await page.screenshot({ path: "test-results/topdown-390.png" });
+});
+
+// PO-BG: cloud icon toggles the file panel outside dirty/saving/relogin,
+// and the Library drawer opens from a burger at the left of the Top Bar.
+test("cloud toggle: clean press toggles the panel regardless of opener, Esc closes it back to the cloud button", async ({ page }) => {
+  await page.goto("/");
+  const cloudBtn = page.locator("header .km-cloudbtn");
+  await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
+  await cloudBtn.click();
+  await expect(page.locator("#km-io")).toBeVisible();
+  await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
+  await cloudBtn.click();
+  await expect(page.locator("#km-io")).toHaveCount(0);
+  await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await expect(page.locator("#km-io")).toBeVisible();
+  await cloudBtn.click();
+  await expect(page.locator("#km-io")).toHaveCount(0);
+  await page.keyboard.press("Control+k");
+  await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("File bản đồ");
+  await page.locator(".km-paletteitem", { hasText: "File bản đồ" }).first().click();
+  await expect(page.locator("#km-io")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("File bản đồ");
+  await page.locator(".km-paletteitem", { hasText: "File bản đồ" }).first().click();
+  await expect(page.locator("#km-io")).toHaveCount(0);
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await expect(page.locator("#km-io")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#km-io")).toHaveCount(0);
+  await expect(cloudBtn).toBeFocused();
+});
+
+test("cloud toggle: a dirty press saves without closing a menu-opened panel, the next press closes it", async ({ page }) => {
+  const drive = await installFakeDrive(page);
+  await page.goto("/");
+  const cloudBtn = page.locator("header .km-cloudbtn");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await page.getByRole("button", { name: "Lưu vào Google Drive của tôi" }).click();
+  await expect.poll(() => drive.created).toBe(1);
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await expect(page.locator("#km-io")).toHaveCount(0);
+  await page.locator('[data-node-id="2"]').dblclick();
+  await page.locator(".km-node .edit").fill("Drive dirty again");
+  await page.locator(".km-node .edit").press("Escape");
+  await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa lưu lên mây:/);
+  expect(await cloudBtn.getAttribute("aria-expanded")).toBeNull();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await expect(page.locator("#km-io")).toBeVisible();
+  await cloudBtn.click();
+  await expect.poll(() => drive.patched).toBe(1);
+  await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
+  await expect(page.locator("#km-io")).toBeVisible();
+  await cloudBtn.click();
+  await expect(page.locator("#km-io")).toHaveCount(0);
+  await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
+});
+
+test("burger: first header element opens the library drawer, Esc returns focus, palette still toggles", async ({ page }) => {
+  await page.goto("/");
+  const firstChild = await page.evaluate(() => {
+    const header = document.querySelector("header.km-top");
+    return header?.firstElementChild?.className ?? "";
+  });
+  expect(firstChild).toContain("km-libwrap");
+  expect(await page.evaluate(() => document.querySelector(".km-topright .km-libwrap"))).toBeNull();
+  const burger = page.getByRole("button", { name: "Mở Thư viện" });
+  await expect(burger).toBeVisible();
+  expect(await burger.getAttribute("aria-pressed")).toBeNull();
+  const burgerBox = await burger.boundingBox();
+  const brandBox = await page.locator(".km-brand").boundingBox();
+  if (!burgerBox || !brandBox) throw new Error("burger/brand box missing");
+  expect(burgerBox.x).toBeLessThan(brandBox.x);
+  await burger.click();
+  await expect(page.locator(".km-libdrawer")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Đóng Thư viện" })).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-libdrawer")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mở Thư viện" })).toBeFocused();
+  await page.getByRole("button", { name: "Mở Thư viện" }).click();
+  await expect(page.locator(".km-libdrawer")).toBeVisible();
+  await page.locator(".km-drawerscrim").click();
+  await expect(page.locator(".km-libdrawer")).toHaveCount(0);
+  await page.keyboard.press("Control+k");
+  await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("Thư viện");
+  await page.locator(".km-paletteitem", { hasText: "Thư viện" }).first().click();
+  await expect(page.locator(".km-libdrawer")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await expect(page.locator(".km-libdrawer")).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("Thư viện");
+  await page.locator(".km-paletteitem", { hasText: "Thư viện" }).first().click();
+  await expect(page.locator(".km-libdrawer")).toBeVisible();
+});
+
+test("burger at 390px is hidden, the ⋯ library entry opens the drawer, and Esc returns focus to ⋯", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator("header .km-libwrap > button")).toBeHidden();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Thư viện" }).click();
+  await expect(page.locator(".km-libdrawer")).toBeVisible();
+  const overflow = await page.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+  }));
+  expect(overflow.scrollW).toBeLessThanOrEqual(overflow.innerW);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-libdrawer")).toHaveCount(0);
+  await expect(page.locator("header").getByRole("button", { name: "Xem thêm" })).toBeFocused();
+});
+
+test("burger in easy mode shows its dynamic label at at least 48px and hides with focus", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
+  await page.keyboard.press("Escape");
+  const burger = page.getByRole("button", { name: "Mở Thư viện" });
+  await expect(burger).toBeVisible();
+  await expect(burger).toContainText("Mở Thư viện");
+  let box = await burger.boundingBox();
+  if (!box) throw new Error("burger missing");
+  expect(box.height).toBeGreaterThanOrEqual(48);
+  expect(box.width).toBeGreaterThanOrEqual(48);
+  await burger.click();
+  await expect(page.locator(".km-libdrawer")).toBeVisible();
+  const closeBurger = page.getByRole("button", { name: "Đóng Thư viện" });
+  await expect(closeBurger).toContainText("Đóng Thư viện");
+  box = await closeBurger.boundingBox();
+  if (!box) throw new Error("burger missing while open");
+  expect(box.height).toBeGreaterThanOrEqual(48);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-libdrawer")).toHaveCount(0);
+  await page.getByRole("button", { name: "Mở Thư viện" }).click();
+  await expect(page.locator(".km-libdrawer")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("tập trung");
+  await page.locator(".km-paletteitem", { hasText: "Chế độ tập trung" }).first().click();
+  await expect(page.locator(".km-libdrawer")).toHaveCount(0);
+  await expect(page.locator("header .km-libwrap")).toHaveCount(0);
 });
