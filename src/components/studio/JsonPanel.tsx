@@ -1,9 +1,13 @@
 import type { StudioStrings, UiLang } from "./strings";
 
 export interface CloudPanelInfo {
+  /** File System Access picker support (the FSA backend). */
   supported: boolean;
   fileName: string | null;
   dirty: boolean;
+  backend?: "fsa" | "drive" | null;
+  /** The Google Drive backend is built with a client ID. */
+  driveConfigured?: boolean;
 }
 
 interface Props {
@@ -20,6 +24,7 @@ interface Props {
   onFile: (file: File) => void;
   cloud?: CloudPanelInfo;
   onSaveCloud?: () => void;
+  onSaveToDrive?: () => void;
   onUnlinkCloud?: () => void;
 }
 
@@ -37,6 +42,7 @@ export function JsonPanel({
   onFile,
   cloud,
   onSaveCloud,
+  onSaveToDrive,
   onUnlinkCloud,
 }: Props) {
   return (
@@ -59,22 +65,29 @@ export function JsonPanel({
         </label>
       </div>
       {cloud ? (
-        cloud.supported ? (
+        cloud.fileName ? (
           <div className="km-cloudrow">
-            {cloud.fileName ? (
-              <>
-                <span className="km-cloudname" title={cloud.fileName}>
-                  {cloud.fileName} · {cloud.dirty ? t.notSavedToCloud : t.savedToCloud}
-                </span>
-                <button onClick={onSaveCloud}>{t.saveToCloud}</button>
-                <button onClick={onUnlinkCloud}>{t.unlinkFile}</button>
-              </>
-            ) : (
-              <button onClick={onSaveCloud}>{t.saveToCloud}</button>
-            )}
+            <span className="km-cloudname" title={cloud.fileName}>
+              {cloud.fileName} · {cloud.dirty ? t.notSavedToCloud : t.savedToCloud}
+            </span>
+            <button onClick={onSaveCloud}>{t.saveToCloud}</button>
+            <button onClick={onUnlinkCloud}>{t.unlinkFile}</button>
           </div>
         ) : (
-          <p className="km-hint">{t.cloudUnsupported}</p>
+          <>
+            {cloud.supported ? (
+              <div className="km-cloudrow">
+                <button onClick={onSaveCloud}>{t.saveToCloud}</button>
+                <button onClick={onSaveToDrive}>{t.saveToDrive}</button>
+              </div>
+            ) : (
+              <div className="km-cloudrow">
+                <button onClick={onSaveToDrive}>{t.saveToDrive}</button>
+              </div>
+            )}
+            {!cloud.supported ? <p className="km-hint">{t.cloudUnsupported}</p> : null}
+            <p className="km-hint">{t.driveDesktopHint}</p>
+          </>
         )
       ) : null}
       <textarea

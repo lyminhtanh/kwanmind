@@ -29,8 +29,8 @@ export const GUIDE_PASSAGES: GuidePassage[] = [
     id: "save-map",
     titleVi: "Lưu Bản đồ",
     titleEn: "Save a map",
-    bodyVi: "Bản đồ tự động lưu trên máy này vào bộ lưu trình duyệt mỗi khi bạn sửa. Muốn giữ thêm một bản trên mây của chính bạn: liên kết file qua mục File bản đồ trong Xem thêm (⋯), bấm Lưu lên mây — file chỉ đổi khi bạn bấm Lưu, không tự ghi. Ngắt liên kết bằng nút cùng tên trong panel File bản đồ; xóa Bản đồ trong Thư viện chỉ ngắt liên kết, không xóa file trên mây.",
-    bodyEn: "Your map autosaves to this device's browser storage whenever you edit. To keep a copy in your own cloud folder: link a file from the Map file panel in More (⋯) and press Save to cloud — the file only changes when you press Save, never by itself. Unlink from the same panel; deleting the map in the Library only unlinks, it never deletes the cloud file.",
+    bodyVi: "Bản đồ tự động lưu trên máy này vào bộ lưu trình duyệt mỗi khi bạn sửa. Muốn giữ thêm một bản trên mây của chính bạn: liên kết file qua mục File bản đồ trong Xem thêm (⋯), bấm Lưu lên mây — file chỉ đổi khi bạn bấm Lưu, không tự ghi. Ngắt liên kết bằng nút cùng tên trong panel File bản đồ; xóa Bản đồ trong Thư viện chỉ ngắt liên kết, không xóa file trên mây. Thay vì file trên máy này, bạn có thể bấm Lưu vào Google Drive của tôi để app tạo một tệp trong thư mục Kwanmind trên Drive của bạn rồi liên kết Bản đồ với tệp đó.",
+    bodyEn: "Your map autosaves to this device's browser storage whenever you edit. To keep a copy in your own cloud folder: link a file from the Map file panel in More (⋯) and press Save to cloud — the file only changes when you press Save, never by itself. Unlink from the same panel; deleting the map in the Library only unlinks, it never deletes the cloud file. Instead of a file on this device, you can press Save to my Google Drive so the app creates a file in the Kwanmind folder on your Drive and links the map to it.",
   },
   {
     id: "open-library",

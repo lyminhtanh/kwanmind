@@ -8,7 +8,9 @@ import {
 } from "@/lib/guide/first-map";
 import { GUIDE_PASSAGES, searchGuide } from "@/lib/guide/passages";
 import { askGuideModel, hasGuideAiConfig } from "@/lib/guide/ai-guide";
+import { matchDriveIntent, type DriveEvent, type DriveState } from "@/lib/guide/flow/drive-flow";
 import { GuideSetupCard } from "./GuideSetupCard";
+import { GuideDriveCard } from "./GuideDriveCard";
 import type { StudioStrings, UiLang } from "./strings";
 import { Sprout } from "./Sprout";
 
@@ -30,6 +32,9 @@ interface Props {
   onConfirm: () => void;
   onRetry: () => void;
   locked?: boolean;
+  driveState?: DriveState;
+  driveBusy?: boolean;
+  onDriveEvent?: (event: DriveEvent) => void;
 }
 
 interface Bubble {
@@ -59,6 +64,9 @@ export function GuidePanel({
   onConfirm,
   onRetry,
   locked = false,
+  driveState,
+  driveBusy = false,
+  onDriveEvent,
 }: Props) {
   const [messages, setMessages] = useState<Bubble[]>([{ role: "guide", text: t.guideGreeting }]);
   const [input, setInput] = useState("");
@@ -106,6 +114,10 @@ export function GuidePanel({
       }
       if (flow.step === "center") onNextCenter(text);
       else onNextBranches(text.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 3));
+      return;
+    }
+    if (onDriveEvent && matchDriveIntent(text)) {
+      onDriveEvent({ type: "OPEN" });
       return;
     }
     const hits = searchGuide(text, ui);
@@ -207,7 +219,16 @@ export function GuidePanel({
               onCloseSetup={() => setSetupOpen(false)}
               onConfiguredChange={() => setCfgTick((n) => n + 1)}
             />
-          ) : flow.step !== "idle" && flow.step !== "done" ? (
+          ) : null}
+          {driveState && driveState.step === "idle" && onDriveEvent ? (
+            <button type="button" onClick={() => onDriveEvent({ type: "OPEN" })}>
+              {t.driveCardTitle}
+            </button>
+          ) : null}
+          {driveState && onDriveEvent ? (
+            <GuideDriveCard t={t} state={driveState} busy={driveBusy} onEvent={onDriveEvent} />
+          ) : null}
+          {setupOpen ? null : flow.step !== "idle" && flow.step !== "done" ? (
             <StepCard
               key={`${flow.step}-${flow.applyId ?? ""}`}
               t={t}

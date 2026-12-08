@@ -105,6 +105,30 @@ to stop serving entirely, set Settings → Pages → Source to `None`.
 Local data note: the Pages origin has its own localStorage, so maps
 saved on Vercel do not appear there.
 
+## Google Drive OAuth client (one time, ADR 0026)
+
+The Drive backend needs Kwanmind's **own** OAuth web client (the
+`drive.file` scope only exposes files created by that client, so sharing
+Kwantalk's client would blur the two apps' files). Steps, by hand in the
+Google Cloud console — there is no wizard script for this:
+
+1. In the owner's Google Cloud project, enable the **Google Drive API**.
+2. APIs & Services → Credentials → Create credentials → OAuth client ID →
+   Web application. Authorized JavaScript origins:
+   `https://kwanmind.vercel.app`, `https://lyminhtanh.github.io`,
+   `http://localhost:3000`, `http://127.0.0.1:3000`. No redirect URI is
+   needed for the GIS token popup.
+3. Copy the client ID (it is public by design, safe in git variables) and
+   set `NEXT_PUBLIC_GOOGLE_CLIENT_ID`:
+   - Vercel project → Settings → Environment Variables → Production
+     (a rebuild/redeploy is required; `NEXT_PUBLIC_*` is baked at build).
+   - GitHub repo → Settings → Secrets and variables → Actions →
+     Variables tab: `NEXT_PUBLIC_GOOGLE_CLIENT_ID`. The Pages workflow
+     passes it into the static build.
+4. Without the variable the app still builds and the file-picker (FSA)
+   cloud path works unchanged; only the Drive button reports that this
+   build is not configured for Google Drive.
+
 ## Rules learned the hard way
 
 - A project that deploys to Vercel from `main` needs **no local deploy**:
