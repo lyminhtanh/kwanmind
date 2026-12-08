@@ -1127,6 +1127,105 @@ test("command palette in outline view drops topic and zoom commands; ⋯ menu op
   await expect(palette).toHaveCount(0);
 });
 
+test("find and replace: folded palette command opens panel, live count, replace-all is one undo step keeping selection", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').click();
+  await expect(page.locator('[data-node-id="2"]')).toHaveClass(/sel/);
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
+  await palette.getByRole("textbox", { name: "Tìm lệnh" }).fill("tim va thay the");
+  await expect(palette.locator(".km-paletteitem").first()).toContainText("Tìm và thay thế");
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("dialog", { name: "Tìm và thay thế…" });
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("toàn Bản đồ");
+  const replaceAll = panel.getByRole("button", { name: "Thay tất cả" });
+  await expect(replaceAll).toBeDisabled();
+  await expect(panel).toContainText("0 chỗ khớp trong 0 Chủ đề.");
+  await panel.getByRole("textbox", { name: "Tìm" }).fill("token");
+  await expect(panel).toContainText("3 chỗ khớp trong 3 Chủ đề.");
+  await expect(replaceAll).toBeEnabled();
+  // Enter in Tìm moves to Thay bằng; Enter there runs replace-all.
+  await panel.getByRole("textbox", { name: "Tìm" }).press("Enter");
+  await expect(panel.getByRole("textbox", { name: "Thay bằng" })).toBeFocused();
+  await panel.getByRole("textbox", { name: "Thay bằng" }).fill("XYZ");
+  await panel.getByRole("textbox", { name: "Thay bằng" }).press("Enter");
+  await expect(panel).toContainText("Đã thay 3 chỗ trong 3 Chủ đề.");
+  await expect(panel).toContainText("0 chỗ khớp trong 0 Chủ đề.");
+  await expect(replaceAll).toBeDisabled();
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Next XYZ Prediction");
+  await expect(page.locator('[data-node-id="2"]')).toContainText("XYZs");
+  await expect(page.locator('[data-node-id="2"]')).toHaveClass(/sel/);
+  await panel.getByRole("textbox", { name: "Thay bằng" }).press("Escape");
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Tokens");
+});
+
+test("find and replace via Dàn ý button: Esc closes panel returning focus to the opener", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  const opener = page.getByRole("button", { name: "Thay thế…" });
+  await opener.click();
+  const panel = page.getByRole("dialog", { name: "Tìm và thay thế…" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("textbox", { name: "Tìm" })).toBeFocused();
+  await panel.getByRole("textbox", { name: "Tìm" }).press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
+test("find and replace over 20 spots asks first; Esc cancels the confirm before the panel", async ({ page }) => {
+  await page.addInitScript(() => {
+    const node = (id: number, parent: number, level: number, x: number, y: number, text: string) => ({
+      id, text: { vi: text }, def: {}, done: null, parent, level, x, y, collapsed: false, icon: null,
+    });
+    const nodes = [node(1, 0, 1, 24, 24, "token gốc")];
+    for (let i = 0; i < 22; i++) nodes.push(node(2 + i, 1, 2, 320, 24 + i * 56, `token con ${i + 1}`));
+    const state = { nodes, links: [], langs: ["vi"], title: { vi: "Nhiều token" }, source: "", nextId: 24 };
+    localStorage.setItem("kwanmind.maps.v2", JSON.stringify({
+      entries: [{ id: "seeded-fr", name: "Nhiều token", updatedAt: 1, state, folderId: null }],
+      activeId: "seeded-fr", folders: [],
+    }));
+    localStorage.setItem("kwanmind.uiLang", "vi");
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Thay thế…" }).click();
+  const panel = page.getByRole("dialog", { name: "Tìm và thay thế…" });
+  await panel.getByRole("textbox", { name: "Tìm" }).fill("token");
+  await expect(panel).toContainText("23 chỗ khớp trong 23 Chủ đề.");
+  await panel.getByRole("textbox", { name: "Thay bằng" }).fill("mã");
+  await panel.getByRole("button", { name: "Thay tất cả" }).click();
+  const confirm = panel.getByRole("alertdialog");
+  await expect(confirm).toBeVisible();
+  await expect(confirm).toContainText("Thay 23 chỗ trong 23 Chủ đề?");
+  await page.keyboard.press("Escape");
+  await expect(confirm).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  await expect(page.locator(".km-ol")).toContainText("token gốc");
+  await panel.getByRole("button", { name: "Thay tất cả" }).click();
+  await panel.getByRole("alertdialog").getByRole("button", { name: "Thay tất cả" }).click();
+  await expect(panel).toContainText("Đã thay 23 chỗ trong 23 Chủ đề.");
+  await expect(page.locator(".km-ol")).toContainText("mã gốc");
+  await expect(page.locator(".km-ol")).not.toContainText("token con 1");
+});
+
+test("find and replace is absent while locked: no Dàn ý button, no palette command, no panel", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.locator("header .km-lockbtn").click();
+  await expect(page.locator(".km-lockchip")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thay thế…" })).toHaveCount(0);
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
+  await palette.getByRole("textbox", { name: "Tìm lệnh" }).fill("tim va thay the");
+  await expect(palette).toContainText("Không có lệnh nào khớp.");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Tìm và thay thế…" })).toHaveCount(0);
+});
+
 test("narrow 390px consolidates header, dock and floatbar into the ⋯ menus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");

@@ -69,6 +69,7 @@ import {
   normalizeEditDraft,
   pickTopic,
   redoSession,
+  replaceAllSession,
   setDefinitionDraft,
   setEditDraft,
   splitTopicSession,
@@ -124,6 +125,7 @@ import { DRIVE_STORAGE_KEY, loadDrive, saveDrive } from "@/lib/guide/flow/drive-
 import { commandsForEnabledFeatures, getFeatureManifest, type FeatureManifest } from "@/lib/features/registry";
 import type { FeatureChip, FeatureHandle, FeaturePorts } from "@/lib/features/ports";
 import { CommandPalette, type PaletteCommand } from "./studio/CommandPalette";
+import { FindReplacePanel } from "./studio/FindReplacePanel";
 import { IconPicker } from "./studio/IconPicker";
 import { TopicIcon } from "./studio/TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
@@ -454,6 +456,8 @@ export function MindmapStudio() {
   const [focusMode, setFocusMode] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [frOpen, setFrOpen] = useState(false);
+  const frReturnRef = useRef<HTMLElement | null>(null);
   const [defFocused, setDefFocused] = useState(false);
   const [tbMenuSel, setTbMenuSel] = useState<number | null>(null);
   const [iconPopSel, setIconPopSel] = useState<number | null>(null);
@@ -972,6 +976,14 @@ export function MindmapStudio() {
     setSession(redoSession);
   };
 
+  // Find-and-replace (PO-FR): one commitMap step via the session wrapper;
+  // the topic being edited is excluded there and counted as skipped.
+  const findReplaceAll = (query: string, replacement: string, exactMatch: boolean) => {
+    const result = replaceAllSession(session, curLang, query, replacement, exactMatch);
+    if (result.session !== session) setSession(result.session);
+    return result.stats;
+  };
+
   const textOf = (n: Topic | undefined, lang = curLang): string => {
     if (!n) return "";
     return n.text[lang] ?? Object.values(n.text)[0] ?? "";
@@ -1122,7 +1134,25 @@ export function MindmapStudio() {
     setMoreOpen(false);
     setIconPopSel(null);
     setTbMenuSel(null);
+    setFrOpen(false);
     setPaletteOpen(true);
+  };
+
+  // Locked maps get no find-and-replace path at all (PO-FR7); focus mode
+  // and presentation keep the command absent like the other editors.
+  const openFindReplace = (opener?: HTMLElement | null) => {
+    if (locked || focusMode || presentation) return;
+    if (opener) frReturnRef.current = opener;
+    else if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+      frReturnRef.current = document.activeElement;
+    }
+    setPaletteOpen(false);
+    setFrOpen(true);
+  };
+
+  const closeFindReplace = () => {
+    setFrOpen(false);
+    frReturnRef.current?.focus();
   };
 
   const pokePresentChrome = () => {
@@ -1254,6 +1284,10 @@ export function MindmapStudio() {
         setPaletteOpen(false);
         return;
       }
+      if (e.key === "Escape" && frOpen) {
+        closeFindReplace();
+        return;
+      }
       if (e.key === "Escape" && helpOpen) {
         setHelpOpen(false);
         return;
@@ -1307,6 +1341,7 @@ export function MindmapStudio() {
         e.key === "F2" &&
         view === "map" &&
         !paletteOpen &&
+        !frOpen &&
         !helpOpen &&
         !libOpen &&
         !displayOpen &&
@@ -1336,7 +1371,7 @@ export function MindmapStudio() {
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, tbMenuOpen, cloudConfirm, guideOpen, locked, presentation, presentIndex]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, cloudConfirm, guideOpen, locked, presentation, presentIndex]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -2928,6 +2963,7 @@ export function MindmapStudio() {
     setMoreOpen(false);
     setHelpOpen(false);
     setGuideOpen(false);
+    setFrOpen(false);
     setPomodoroPanelOpen(false);
     setPomodoroToast(null);
     setFocusMode(true);
@@ -3003,6 +3039,11 @@ export function MindmapStudio() {
       cmd("level2", `${V.detailLevel} — ${V.details}`, `${E.detailLevel} — ${E.details}`, () => trackLevelChange(2)),
       cmd("level3", `${V.detailLevel} — ${V.full}`, `${E.detailLevel} — ${E.full}`, () => trackLevelChange(3)),
     );
+    if (!locked) {
+      out.push(
+        cmd("findReplace", V.frCommand, E.frCommand, () => openFindReplace(moreBtnRef.current)),
+      );
+    }
     if (view === "map") {
       out.push(
         cmd("zoomOut", V.zoomOut, E.zoomOut, zoomOut),
@@ -3481,6 +3522,9 @@ export function MindmapStudio() {
                 </button>
               ) : null}
             </span>
+            {locked ? null : (
+              <button onClick={(e) => openFindReplace(e.currentTarget)}>{t.frOpen}</button>
+            )}
             <button className={onlyUnfinished ? "on" : ""} onClick={() => setOnlyUnfinished((v) => !v)}>
               {t.onlyUnfinished}
             </button>
@@ -4222,6 +4266,24 @@ export function MindmapStudio() {
       {pomodoroToast && !focusMode ? (
         <div className="km-toast" role="status">
           {pomodoroToast}
+        </div>
+      ) : null}
+      {frOpen ? (
+        <div className="km-helpwrap">
+          <button
+            className="km-helpscrim"
+            aria-label={t.closePanel}
+            onClick={closeFindReplace}
+          />
+          <div className="km-help km-frpanel" role="dialog" aria-modal="true" aria-label={t.frCommand}>
+            <FindReplacePanel
+              t={t}
+              lang={curLang}
+              session={session}
+              onClose={closeFindReplace}
+              onReplaceAll={findReplaceAll}
+            />
+          </div>
         </div>
       ) : null}
       {paletteOpen ? (

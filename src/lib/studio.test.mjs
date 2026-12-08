@@ -12,6 +12,7 @@ import {
   commitAndAddChildSession,
   commitAndAddSiblingSession,
   commitMap,
+  countFindReplaceSession,
   createSession,
   deleteSelectedSession,
   endDefinitionEdit,
@@ -20,6 +21,7 @@ import {
   normalizeEditDraft,
   pickTopic,
   redoSession,
+  replaceAllSession,
   setDefinitionDraft,
   setEditDraft,
   splitTopicSession,
@@ -286,4 +288,75 @@ test("locked session refuses content commits but allows collapse-only commits", 
   assert.notEqual(after, lockedSession);
   assert.equal(getTopic(after.map, 2).collapsed, true);
   assert.equal(after.undoStack.length, 1);
+});
+
+const frSession = () => {
+  let base = session().map;
+  base = setText(base, 1, "vi", "Gốc đường");
+  base = setText(base, 2, "vi", "Đường A");
+  base = setText(base, 3, "vi", "Đường A1");
+  return createSession(base);
+};
+
+test("replaceAllSession is one undo step and keeps selection, multi and linkFrom", () => {
+  let s = frSession();
+  s = pickTopic(s, 2);
+  s = toggleLinkFrom(s);
+  assert.deepEqual(countFindReplaceSession(s, "vi", "duong", "đoạn", false), {
+    occurrences: 3,
+    topics: 3,
+    skipped: 0,
+  });
+  const { session: next, stats } = replaceAllSession(s, "vi", "duong", "đoạn", false);
+  assert.deepEqual(stats, { occurrences: 3, topics: 3, skipped: 0 });
+  assert.equal(next.undoStack.length, 1);
+  assert.equal(next.sel, 2);
+  assert.deepEqual(next.multi, [2]);
+  assert.equal(next.linkFrom, 2);
+  assert.equal(getTopic(next.map, 1).text.vi, "Gốc đoạn");
+  assert.equal(getTopic(next.map, 3).text.vi, "đoạn A1");
+  const undone = undoSession(next);
+  assert.equal(getTopic(undone.map, 2).text.vi, "Đường A");
+  assert.equal(getTopic(redoSession(undone).map, 2).text.vi, "đoạn A");
+});
+
+test("replaceAllSession excludes the topic being edited and reports it skipped", () => {
+  let s = frSession();
+  s = beginEditSession(s, 3, "vi");
+  assert.deepEqual(countFindReplaceSession(s, "vi", "duong", "đoạn", false), {
+    occurrences: 2,
+    topics: 2,
+    skipped: 1,
+  });
+  const { session: next, stats } = replaceAllSession(s, "vi", "duong", "đoạn", false);
+  assert.deepEqual(stats, { occurrences: 2, topics: 2, skipped: 1 });
+  assert.equal(getTopic(next.map, 3).text.vi, "Đường A1");
+  assert.equal(next.editing, 3);
+  assert.equal(next.editDraft, "Đường A1");
+});
+
+test("replaceAllSession skips topics that would become empty and spends no undo on no match", () => {
+  let base = session().map;
+  base = setText(base, 2, "vi", "Đường");
+  base = setText(base, 3, "vi", "Đường A1");
+  const s = createSession(base);
+  const { session: next, stats } = replaceAllSession(s, "vi", "duong", "", false);
+  assert.deepEqual(stats, { occurrences: 1, topics: 1, skipped: 1 });
+  assert.equal(getTopic(next.map, 2).text.vi, "Đường");
+  assert.equal(getTopic(next.map, 3).text.vi, "A1");
+  const none = replaceAllSession(s, "vi", "zzzz", "x", false);
+  assert.equal(none.session, s);
+  assert.deepEqual(none.stats, { occurrences: 0, topics: 0, skipped: 0 });
+});
+
+test("locked session has no find-and-replace path: no preview, no commit", () => {
+  const s = createSession(frSession().map, true);
+  assert.deepEqual(countFindReplaceSession(s, "vi", "duong", "đoạn", false), {
+    occurrences: 0,
+    topics: 0,
+    skipped: 0,
+  });
+  const { session: next, stats } = replaceAllSession(s, "vi", "duong", "đoạn", false);
+  assert.equal(next, s);
+  assert.deepEqual(stats, { occurrences: 0, topics: 0, skipped: 0 });
 });

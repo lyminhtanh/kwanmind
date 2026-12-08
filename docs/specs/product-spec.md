@@ -335,3 +335,37 @@ phòng cuộn trong lúc sửa (padding đáy cố định 80px không đủ đ�
 trên bàn phím cao). Không đổi bảng phím PO-TY, không đổi textarea tự giãn.
 Ngoài phạm vi: tìm trong Thư viện (park PO-LIB5), dock/toolbar/Header, Lock,
 Drive/Pomodoro/Presentation/OPML/Thay chữ.
+
+## PO-FR — Tìm và thay thế toàn Bản đồ (done, no new ADR)
+
+Thay chữ hàng loạt là thao tác sửa model (không phải lọc view như tìm Dàn ý
+PO-E), một lần Thay tất cả đúng một `commitMap`/một bước Hoàn tác. Hàm thuần
+`countFindReplace`/`applyFindReplace` trong `src/lib/mindmap.ts` (dùng lại
+`foldWithMap`) quét trái→phải không chồng lấp trên `Topic.text` của mọi Chủ đề
+gồm Chủ đề gốc, mọi Mức và nhánh thu gọn, bất kể lọc Việc chưa xong, trong một
+ngôn ngữ Bản đồ đang chọn (`curLang`) duy nhất — Định nghĩa, ngôn ngữ còn lại
+và tên Bản đồ nguyên vẹn từng ký tự. Mặc định gấp đ→d/bỏ dấu/không phân biệt
+hoa thường và ánh xạ khoảng khớp ngược về chữ gốc có dấu; checkbox “Chính xác
+từng chữ” bật thì phân biệt cả hoa thường lẫn dấu. Cấm regex: chuỗi tìm luôn là
+chữ thường, đếm cho trước bằng thống kê của apply cùng đầu vào (nhiều chỗ trong
+một Chủ đề tính đủ, `ana` trong `banana` = 1). Thay bằng rỗng xóa cụm được
+phép, nhưng Chủ đề cho kết quả trim rỗng bị bỏ qua giữ nguyên tên và tính vào
+skipped; kết quả thay xong trim hai đầu, giữ khoảng trắng giữa câu; không khớp
+trả nguyên trạng tham chiếu cũ, không tốn bước undo.
+
+Panel riêng `FindReplacePanel` (không nới thanh Dàn ý) mở từ lệnh palette
+“Tìm và thay thế…” (vắng mặt khi Lock mode và trong Chế độ tập trung) và nút
+“Thay thế…” cạnh ô tìm trong Dàn ý (vắng mặt khi khóa): hai ô Tìm/Thay bằng,
+checkbox Chính xác từng chữ, dòng đếm sống `{n} chỗ khớp trong {m} Chủ đề.`,
+dòng phạm vi “Thay trong toàn Bản đồ, gồm Chủ đề đang ẩn.” cùng nhãn ngôn ngữ,
+nút Thay tất cả disabled khi 0 khớp thực thay; Enter ở ô Tìm sang ô Thay bằng,
+Enter ở ô Thay bằng = Thay tất cả khi enabled; IME composing giữ đếm cũ. Số chỗ
+thực thay > 20 hiện hộp xác nhận ghi rõ số chỗ/số Chủ đề trước khi áp. Esc đóng
+từng lớp (xác nhận trước, panel sau, focus về nút đã mở). Wrapper trong
+`src/lib/studio.ts` (`replaceAllSession`/`countFindReplaceSession`) bọc commit
+một bước và loại Chủ đề đang sửa khỏi đợt (tính vào skipped); sau thay giữ
+nguyên chọn/`multi`/`linkFrom`, panel giữ mở và đếm lại trên dữ liệu mới.
+Thông báo `aria-live` đúng mẫu VI/EN: đã thay / không khớp / bỏ qua. Đang Lock
+mode lệnh bị disable hẳn — không mở panel, không xem trước, không đường dẫn tới
+commit (gate ở cả panel, `replaceAllSession` và `commitMap`). Không cần ADR mới
+(PO-FR12): tiền lệ PO-E8, phép thuần trên model đã có undo một bước.
