@@ -1238,11 +1238,11 @@ test("guide FAB shows above 480px with the unicorn, hides at narrow widths and i
   await page.goto("/");
   const fab = page.locator(".km-guidefab");
   await expect(fab).toBeVisible();
-  await expect(fab.locator(".km-uni")).toBeVisible();
+  await expect(fab.locator(".km-sprout")).toBeVisible();
   await fab.click();
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.locator(".km-guidehead .km-uni.lg")).toBeVisible();
+  await expect(dialog.locator(".km-guidehead .km-sprout.lg")).toBeVisible();
   await expect(fab).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(fab).toBeVisible();
@@ -1368,4 +1368,27 @@ test("guide AI quota failure falls back to the bundled guide card silently", asy
   await dialog.getByRole("button", { name: "Hỏi" }).click();
   await expect(dialog).toContainText("vùng trống");
   await expect(dialog).not.toContainText("429");
+});
+
+test("sprout mark shows in header, root topic, FAB and panel; app icon PNGs serve at their sizes", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("header .km-sprout.lg")).toBeVisible();
+  await expect(page.locator('[data-node-id="1"] .km-sprout')).toBeVisible();
+  const fab = page.locator(".km-guidefab");
+  await expect(fab.locator(".km-sprout")).toBeVisible();
+  await fab.click();
+  const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
+  await expect(dialog.locator(".km-guidehead .km-sprout.lg")).toBeVisible();
+  for (const [path, size] of [
+    ["/icon-192.png", 192],
+    ["/icon-512.png", 512],
+    ["/maskable-512.png", 512],
+    ["/apple-touch-icon.png", 180],
+  ] as const) {
+    const res = await page.request.get(path);
+    expect(res.status(), path).toBe(200);
+    const body = await res.body();
+    expect(body.readUInt32BE(16)).toBe(size);
+    expect(body.readUInt32BE(20)).toBe(size);
+  }
 });
