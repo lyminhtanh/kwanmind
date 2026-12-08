@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
 import {
   NODE_H,
   NODE_W,
   activeEntry,
+  addTopic,
   addCrossLink,
   addLibraryEntry,
   autoLayout,
@@ -26,6 +28,7 @@ import {
   setCollapsed,
   setDone,
   setLevel,
+  setText,
   setTopicIcon,
   parseMindmapDetailed,
   visibleTopics,
@@ -62,6 +65,20 @@ import {
   type ExportPalette,
 } from "@/lib/export-image";
 import { Dock } from "./studio/Dock";
+import {
+  loadFirstMap,
+  runFirstMap,
+  saveFirstMap,
+  type FirstMapEvent,
+  type FirstMapServices,
+  type FirstMapState as GuideFlowState,
+  type GoalId,
+} from "@/lib/guide/first-map";
+
+const GuidePanel = dynamic(
+  () => import("./studio/GuidePanel").then((m) => m.GuidePanel),
+  { ssr: false },
+);
 import {
   deleteCloudLink,
   listCloudLinks,
@@ -396,6 +413,15 @@ export function MindmapStudio() {
   const setRailWidth = (w: number) =>
     setRailWidthOverride(Math.max(railMin, Math.min(railMax, Math.round(w))));
   const [cloudRecords, setCloudRecords] = useState<Record<string, CloudLinkRecord>>({});
+  const [guideInit] = useState(loadFirstMap);
+  const [flow, setFlow] = useState<GuideFlowState>(guideInit.state);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [flowBusy, setFlowBusy] = useState(false);
+  const flowBusyRef = useRef(false);
+  const guideBtnRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    saveFirstMap(flow);
+  }, [flow]);
   const [cloudConfirm, setCloudConfirm] = useState<{
     fileName: string;
     resolve: (ok: boolean) => void;
@@ -789,6 +815,11 @@ export function MindmapStudio() {
         setCloudConfirm(null);
         return;
       }
+      if (e.key === "Escape" && guideOpen) {
+        setGuideOpen(false);
+        guideBtnRef.current?.focus();
+        return;
+      }
       if (e.key === "Escape" && railOpen) {
         setRailOpen(false);
         return;
@@ -820,7 +851,7 @@ export function MindmapStudio() {
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, tbMenuOpen, cloudConfirm]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, tbMenuOpen, cloudConfirm, guideOpen]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -1610,12 +1641,57 @@ export function MindmapStudio() {
     dirty: activeCloudRec ? serializeMap(session.map) !== activeCloudRec.content : false,
   };
 
+  const guideServices: FirstMapServices = {
+    apply: async (payload, signal) => {
+      if (signal.aborted) throw new Error("aborted");
+      let next = map;
+      const name = payload.centerName.trim();
+      const rootNow = getTopic(map, 1);
+      if (name && rootNow && name !== (rootNow.text[curLang] ?? "")) {
+        next = setText(next, 1, curLang, name);
+      }
+      for (const b of payload.branches) {
+        const nm = b.trim();
+        if (!nm) continue;
+        if (childrenOf(next, 1).some((c) => (c.text[curLang] ?? "").trim().toLowerCase() === nm.toLowerCase())) continue;
+        next = addTopic(next, 1, curLang, nm).state;
+      }
+      if (next !== map) commit(next);
+    },
+  };
+  const runFlow = (ev: FirstMapEvent) => {
+    if (flowBusyRef.current) return;
+    flowBusyRef.current = true;
+    setFlowBusy(true);
+    void runFirstMap(flow, ev, guideServices)
+      .then((next) => setFlow(next))
+      .finally(() => {
+        flowBusyRef.current = false;
+        setFlowBusy(false);
+      });
+  };
+  const guideReviewLines: string[] = [];
+  if (flow.step === "review") {
+    const rootNow = getTopic(map, 1);
+    const nm = (flow.centerName ?? "").trim();
+    if (rootNow && nm && nm !== (rootNow.text[curLang] ?? "")) {
+      guideReviewLines.push(`${t.reviewRename}: ${rootNow.text[curLang] ?? ""} → ${nm}`);
+    }
+    for (const b of flow.branches) {
+      if (!childrenOf(map, 1).some((c) => (c.text[curLang] ?? "").trim().toLowerCase() === b.toLowerCase())) {
+        guideReviewLines.push(`${t.reviewAdd}: ${b}`);
+      }
+    }
+    if (!guideReviewLines.length) guideReviewLines.push(t.reviewNothing);
+  }
+
   const enterFocus = () => {
     setLibOpen(false);
     setDisplayOpen(false);
     setIoOpen(false);
     setMoreOpen(false);
     setHelpOpen(false);
+    setGuideOpen(false);
     setFocusMode(true);
   };
   /* eslint-disable react-hooks/refs -- command handlers run only on user activation */
@@ -1705,6 +1781,7 @@ export function MindmapStudio() {
       cmd("focus", V.focusMode, E.focusMode, enterFocus),
       cmd("png", V.exportPng, E.exportPng, () => void exportPng()),
       cmd("filemap", V.fileMap, E.fileMap, () => setIoOpen((v) => !v)),
+      cmd("guide", V.guideAssistant, E.guideAssistant, () => setGuideOpen(true)),
     );
     return out;
   })();
@@ -1830,6 +1907,17 @@ export function MindmapStudio() {
           <span aria-hidden="true">{"▣"}</span>
           <span className="km-easy-label">{t.railToggle}</span>
         </button>
+        <button
+          ref={guideBtnRef}
+          className="km-iconbtn km-guidebtn"
+          aria-label={t.guideAssistant}
+          title={t.guideAssistant}
+          aria-pressed={guideOpen}
+          onClick={() => setGuideOpen((v) => !v)}
+        >
+          <span aria-hidden="true">{"?"}</span>
+          <span className="km-easy-label">{t.guideShort}</span>
+        </button>
         <button className="km-iconbtn km-focusbtn" aria-label={t.focusMode} title={t.focusMode} aria-pressed={focusMode} onClick={enterFocus}>
           <span aria-hidden="true">{"◎"}</span>
           <span className="km-easy-label">{t.focusShort}</span>
@@ -1916,6 +2004,9 @@ export function MindmapStudio() {
                   </button>
                   <button role="menuitem" onClick={() => { setHelpOpen(true); setMoreOpen(false); }}>
                     {t.help}
+                  </button>
+                  <button role="menuitem" onClick={() => { setMoreOpen(false); setGuideOpen(true); }}>
+                    {t.guideAssistant}
                   </button>
                 </div>
               </div>
@@ -2602,6 +2693,26 @@ export function MindmapStudio() {
             </div>
           </div>
         </div>
+      ) : null}
+      {guideOpen && !focusMode ? (
+        <GuidePanel
+          t={t}
+          ui={ui}
+          flow={flow}
+          busy={flowBusy}
+          resetNotice={guideInit.reset}
+          reviewLines={guideReviewLines}
+          currentRootName={getTopic(map, 1)?.text[curLang] ?? ""}
+          onClose={() => setGuideOpen(false)}
+          onStart={() => runFlow({ type: "START" })}
+          onPickGoal={(goal: GoalId) => runFlow({ type: "PICK_GOAL", goal })}
+          onNextCenter={(name) => runFlow({ type: "NEXT", name })}
+          onNextBranches={(branches) => runFlow({ type: "NEXT", branches })}
+          onBack={() => runFlow({ type: "BACK" })}
+          onCancel={() => runFlow({ type: "CANCEL" })}
+          onConfirm={() => runFlow({ type: "CONFIRM" })}
+          onRetry={() => runFlow({ type: "RETRY" })}
+        />
       ) : null}
       {paletteOpen ? (
         <div className="km-helpwrap">

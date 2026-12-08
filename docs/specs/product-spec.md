@@ -248,3 +248,15 @@ Mức chi tiết Chi tiết, zoom 1.0 scrolled to the Chủ đề gốc (desktop
 Đầy đủ + fit); never re-applied on rotate/map switch. Esc-closing a ⋯ menu
 returns focus to its button; view/detail-level segments and floatbar toggle
 menuitems carry aria-pressed.
+
+## PO-K lát đầu — Trợ lý vẽ bản đồ (done, ADR 0014)
+
+Offline first slice: a guide panel (Top Bar icon, ⋯ menu, ⌘K palette) with a
+pure async first-map state machine (idle→goal→center→branches→review→done,
+CONFIRM applies once through the existing commit path; BACK/CANCEL/help text
+commands; busy-locked events; versioned localStorage restore with reset
+notice; AbortSignal timeouts) and local bundled how-to retrieval (top-3,
+same-language answers with sources, no invented answers). The AI service is
+a stub returning null behind its interface — no Cloudflare/Worker call, no
+Bản đồ content leaves the device, no LangGraph. Worker/AI and the parked
+per-topic Q&A / speaking practice roles remain for later decisions.

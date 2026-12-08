@@ -239,7 +239,35 @@ html.easy-read .km-ol ul { padding-left: 36px; }
   .km-top .km-seg button { padding: 3px 4px; font-size: 10.5px; }
   .km-mapname { max-width: 28px; }
   html.easy-read .km-dock { flex-wrap: wrap; justify-content: center; }
+  html.easy-read .km-top .km-guidebtn { display: none; }
   html.easy-read .km-easy-label { font-size: 9.5px; max-width: 50px; text-align: center; }
+}
+.km-guidewrap { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
+.km-guide-scrim { display: none; }
+.km-guide { position: absolute; top: 76px; right: 16px; width: min(360px, 92vw); max-height: calc(100dvh - 96px); display: flex; flex-direction: column; background: var(--bg); color: var(--tx); border-radius: 20px; box-shadow: var(--sh), 0 0 0 1px var(--bd); pointer-events: auto; overflow: hidden; }
+.km-guidehead { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; }
+.km-guidehead b { flex: 1; }
+.km-guidemsgs { overflow: auto; padding: 8px 14px; display: flex; flex-direction: column; gap: 10px; }
+.km-guidebubble { max-width: 92%; border-radius: 16px; padding: 9px 12px; background: var(--sf); align-self: flex-start; display: flex; flex-direction: column; gap: 4px; }
+.km-guidebubble.user { align-self: flex-end; background: var(--cd); }
+.km-guidesources { color: var(--mu); font-size: 12px; }
+.km-stepcard { border: 1px solid var(--bd); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
+.km-stepcard p { margin: 0; }
+.km-stepcard input { width: 100%; }
+.km-stepgoals { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.km-stepactions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.km-guideform { display: flex; gap: 8px; padding: 10px 14px 14px; border-top: 1px solid var(--bd); }
+.km-guideform input { flex: 1; min-width: 0; }
+.km-guidetopics details { border-top: 1px solid var(--bd); padding: 6px 0; }
+.km-guidetopics summary { cursor: pointer; font-weight: 600; }
+.km-guidetopics p { color: var(--mu); margin: 6px 0 2px; }
+html.easy-read .km-guide { font-size: calc(17px * var(--text-scale, 1)); }
+@media (max-width: 899px) {
+  .km-guidewrap { pointer-events: auto; }
+  .km-guide-scrim { display: block; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.35); border-radius: 0; padding: 0; min-height: 0; }
+  .km-guide-scrim:hover { background: rgba(0, 0, 0, 0.35); }
+  .km-guide { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 85dvh; max-height: 85dvh; border-radius: 24px 24px 0 0; }
+  .km-guide .km-gripwrap { display: flex; }
 }
 .km-keys { margin-top: 40px; }
 .km-keys h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin: 28px 0 12px; }
