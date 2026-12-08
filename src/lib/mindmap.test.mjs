@@ -8,6 +8,8 @@ import {
   autoLayout,
   blankState,
   boundsOfSized,
+  buildPresentationSteps,
+  presentationVirtualState,
   OUTLINE_FIRST_HEIGHT_RATIO,
   OUTLINE_FIRST_WIDTH_RATIO,
   shouldOpenOutlineFirst,
@@ -565,6 +567,80 @@ test("autoLayout leaves hidden topics at their stored positions (free-form fixtu
   const { file } = serializeMindmap(state, "en");
   assert.ok(!("x" in file.root));
   assert.ok(!JSON.stringify(file).includes('"x"'));
+});
+
+test("buildPresentationSteps walks preorder including collapsed branches and freezes the level", () => {
+  const file = {
+    langs: ["en"],
+    root: {
+      t: { en: "Root" },
+      d: { en: "def" },
+      l: 1,
+      c: [
+        {
+          t: { en: "A" },
+          d: { en: "def" },
+          l: 2,
+          c: [
+            { t: { en: "A1" }, d: { en: "def" }, l: 3 },
+            { t: { en: "A2" }, d: { en: "def" }, l: 3 },
+          ],
+        },
+        { t: { en: "B" }, d: { en: "def" }, l: 2 },
+      ],
+    },
+  };
+  let state = parseMindmap(file);
+  const a = state.nodes.find((n) => n.text.en === "A");
+  state = setCollapsed(state, a.id, true);
+  const steps = buildPresentationSteps(state, 3, new Set([a.id]));
+  assert.deepEqual(
+    steps.map((s) => (s.kind === "overview" ? "overview" : getTopic(state, s.topicId).text.en)),
+    ["overview", "Root", "A", "A1", "A2", "B"],
+  );
+  const expanded = setCollapsed(state, a.id, false);
+  assert.deepEqual(
+    steps.slice(1).map((s) => s.topicId),
+    flattenOutline(expanded, 3).map((n) => n.id),
+  );
+  const shallow = buildPresentationSteps(state, 2, new Set([a.id]));
+  assert.deepEqual(
+    shallow.map((s) => (s.kind === "overview" ? "overview" : getTopic(state, s.topicId).text.en)),
+    ["overview", "Root", "A", "B"],
+  );
+});
+
+test("presentationVirtualState expands ancestors by prefix on a clone only", () => {
+  const file = {
+    langs: ["en"],
+    root: {
+      t: { en: "Root" },
+      d: { en: "def" },
+      l: 1,
+      c: [
+        {
+          t: { en: "A" },
+          d: { en: "def" },
+          l: 2,
+          c: [{ t: { en: "A1" }, d: { en: "def" }, l: 3 }],
+        },
+        { t: { en: "B" }, d: { en: "def" }, l: 2, c: [{ t: { en: "B1" }, d: { en: "def" }, l: 3 }] },
+      ],
+    },
+  };
+  let state = parseMindmap(file);
+  const a = state.nodes.find((n) => n.text.en === "A");
+  const b = state.nodes.find((n) => n.text.en === "B");
+  state = setCollapsed(setCollapsed(state, a.id, true), b.id, true);
+  const steps = buildPresentationSteps(state, 3, new Set([a.id, b.id]));
+  const names = (s) => visibleTopics(s, 3).map((n) => n.text.en);
+  // Overview and the A step itself keep A collapsed; A1's step opens A virtually.
+  assert.ok(!names(presentationVirtualState(state, steps, 0)).includes("A1"));
+  assert.ok(!names(presentationVirtualState(state, steps, 2)).includes("A1"));
+  assert.ok(names(presentationVirtualState(state, steps, 3)).includes("A1"));
+  // Snapshot untouched, and going back to A's step re-collapses by prefix.
+  assert.equal(getTopic(state, a.id).collapsed, true);
+  assert.ok(!names(presentationVirtualState(state, steps, 2)).includes("A1"));
 });
 
 test("serializeMindmap never writes folder metadata", () => {

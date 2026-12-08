@@ -5,12 +5,17 @@ import dynamic from "next/dynamic";
 import {
   activeEntry,
   addTopic,
+  buildPresentationSteps,
+  cloneState,
+  presentationVirtualState,
+  type PresentationStep,
   addCrossLink,
   addLibraryEntry,
   autoLayout,
   blankState,
   boundsOfSized,
   childrenOf,
+  FIT_INSETS,
   fitView,
   flattenOutline,
   foldForSearch,
@@ -133,6 +138,27 @@ type StageStyle = "mono" | "sky" | "warm" | "night";
 
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
+
+interface PresentationSession {
+  snapshotState: MapState;
+  maxLevel: number;
+  collapsedAtEntry: number[];
+  lang: string;
+  steps: PresentationStep[];
+  mode: "auto" | "free";
+  restore: {
+    zoom: number;
+    scrollLeft: number;
+    scrollTop: number;
+    sel: number;
+    multi: number[];
+    view: "map" | "outline";
+    focusMode: boolean;
+    railOpen: boolean;
+    ui: UiLang;
+    curSel: string | null;
+  };
+}
 const FEATURES_ENABLED_KEY = "kwanmind.features.v1";
 
 const STORAGE_KEY_V1 = "kwanmind.map.v1";
@@ -551,6 +577,16 @@ export function MindmapStudio() {
   const featureHandlesRef = useRef<Map<string, FeatureHandle>>(new Map());
   const pomodoroToastTimerRef = useRef<number | null>(null);
   const featureAutoLoadRef = useRef(false);
+  const [presentation, setPresentation] = useState<PresentationSession | null>(null);
+  const [presentIndex, setPresentIndex] = useState(0);
+  const [presentNotesOn, setPresentNotesOn] = useState(false);
+  const [presentChromeVisible, setPresentChromeVisible] = useState(true);
+  const [presentAnimMs, setPresentAnimMs] = useState(0);
+  const presentationRef = useRef<PresentationSession | null>(null);
+  const presentChromeTimerRef = useRef<number | null>(null);
+  const presentAnimTokenRef = useRef(0);
+  const presentTouchRef = useRef<{ x: number; y: number; id: number; onNode: boolean } | null>(null);
+  const presentRestoreScrollRef = useRef<{ left: number; top: number } | null>(null);
   useEffect(() => {
     let alive = true;
     listCloudLinks().then((rs) => {
@@ -821,22 +857,44 @@ export function MindmapStudio() {
     !!n.text[secondLangCode] &&
     !easyRead &&
     (maxLevel > 1 || n.id === sel);
-  const displayMap =
-    mode === "auto"
+  const presentLayoutMap = presentation
+    ? (() => {
+        const idx = Math.min(presentIndex, presentation.steps.length - 1);
+        const virtual = presentationVirtualState(presentation.snapshotState, presentation.steps, idx);
+        return presentation.mode === "auto"
+          ? autoLayout(virtual, presentation.maxLevel, {
+              primaryLang: presentation.lang,
+              secondLang: presentation.snapshotState.langs.find((c) => c !== presentation.lang) ?? null,
+              showSecondFor: showSecondLine,
+            })
+          : virtual;
+      })()
+    : null;
+  const displayMap = presentLayoutMap
+    ?? (mode === "auto"
       ? autoLayout(map, maxLevel, {
           primaryLang: curLang,
           secondLang: secondLangCode,
           showSecondFor: showSecondLine,
         })
-      : map;
+      : map);
   const sizeOf = (n: Topic) =>
     topicSize(getTopic(displayMap, n.id) ?? n, mode, {
       primaryLang: curLang,
       secondLang: secondLangCode,
       showSecond: showSecondLine(n),
     });
-  const visible = visibleTopics(displayMap, maxLevel);
+  const visible = visibleTopics(displayMap, presentation ? presentation.maxLevel : maxLevel);
   const visibleIds = new Set(visible.map((n) => n.id));
+  const presentStepObj = presentation ? presentation.steps[Math.min(presentIndex, presentation.steps.length - 1)] : null;
+  const presentTopicId = presentStepObj?.kind === "topic" ? presentStepObj.topicId : null;
+  const presentAtEnd = !!presentation && presentIndex >= presentation.steps.length;
+  const presentNotesText = (() => {
+    if (!presentation || presentTopicId === null) return "";
+    const topic = getTopic(presentation.snapshotState, presentTopicId);
+    return topic ? (topic.def[presentation.lang] ?? topic.def[presentation.snapshotState.langs[0]] ?? "") : "";
+  })();
+  const presentChromeShown = !presentation || easyRead || presentChromeVisible;
 
   // Persist only when the session map actually diverges from the stored
   // entry (selection-only changes keep the stored reference and skip).
@@ -894,6 +952,7 @@ export function MindmapStudio() {
     pomodoroFocusRef.current = focusMode;
     pomodoroLockedRef.current = locked;
     pomodoroCommitRef.current = commit;
+    presentationRef.current = presentation;
   });
 
   const undo = () => {
@@ -1065,9 +1124,91 @@ export function MindmapStudio() {
     setPaletteOpen(true);
   };
 
+  const pokePresentChrome = () => {
+    setPresentChromeVisible(true);
+    if (presentChromeTimerRef.current !== null) window.clearTimeout(presentChromeTimerRef.current);
+    presentChromeTimerRef.current = window.setTimeout(() => setPresentChromeVisible(false), 3000);
+  };
+
+  const goPresentStep = (next: number) => {
+    const sess = presentationRef.current;
+    if (!sess) return;
+    setPresentIndex(Math.max(0, Math.min(sess.steps.length, next)));
+    pokePresentChrome();
+  };
+
+  const exitPresentation = () => {
+    const sess = presentationRef.current;
+    if (!sess) return;
+    presentationRef.current = null;
+    presentAnimTokenRef.current += 1;
+    setPresentation(null);
+    setPresentNotesOn(false);
+    if (document.fullscreenElement) {
+      try {
+        void document.exitFullscreen().catch(() => undefined);
+      } catch {
+        // Already leaving fullscreen; state restore continues regardless.
+      }
+    }
+    const r = sess.restore;
+    zoomRef.current = r.zoom;
+    setZoomLevel(r.zoom);
+    setSession((s) => ({ ...s, sel: r.sel, multi: r.multi, editing: null, editDraft: "" }));
+    setView(r.view);
+    setFocusMode(r.focusMode);
+    setRailOverride(r.railOpen);
+    setUiOverride(r.ui);
+    setCurSel(r.curSel);
+    presentRestoreScrollRef.current = r.view === "map" ? { left: r.scrollLeft, top: r.scrollTop } : null;
+  };
+
+  const handlePresentKey = (e: KeyboardEvent) => {
+    const sess = presentationRef.current;
+    if (!sess) return;
+    pokePresentChrome();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      exitPresentation();
+      return;
+    }
+    const ae = document.activeElement as HTMLElement | null;
+    if (
+      (e.key === " " || e.key === "Enter") &&
+      ae &&
+      (ae.dataset?.kmPresentExit !== undefined || ae.dataset?.kmPresentAgain !== undefined)
+    ) {
+      return;
+    }
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      goPresentStep(presentIndex + 1);
+    } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+      e.preventDefault();
+      goPresentStep(presentIndex - 1);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      goPresentStep(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      goPresentStep(sess.steps.length - 1);
+    } else if ((e.key === "n" || e.key === "N") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const step = sess.steps[Math.min(presentIndex, sess.steps.length - 1)];
+      if (step.kind === "topic") {
+        const topic = getTopic(sess.snapshotState, step.topicId);
+        const def = topic ? (topic.def[sess.lang] ?? topic.def[sess.snapshotState.langs[0]] ?? "").trim() : "";
+        if (def) setPresentNotesOn((v) => !v);
+      }
+    }
+  };
+
   // Keyboard editing of topics (mockup Shortcuts table).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (presentation) {
+        handlePresentKey(e);
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (paletteOpen) setPaletteOpen(false);
@@ -1194,7 +1335,7 @@ export function MindmapStudio() {
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, tbMenuOpen, cloudConfirm, guideOpen, locked]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, tbMenuOpen, cloudConfirm, guideOpen, locked, presentation, presentIndex]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -1246,6 +1387,157 @@ export function MindmapStudio() {
       }
     });
   };
+
+  const animatePresentationTo = (targetZoom: number, targetX: number, targetY: number) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const token = ++presentAnimTokenRef.current;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setPresentAnimMs(reduced ? 0 : 450);
+    if (reduced) {
+      zoomRef.current = targetZoom;
+      setZoomLevel(targetZoom);
+      stage.scrollLeft = Math.max(0, targetX);
+      stage.scrollTop = Math.max(0, targetY);
+      return;
+    }
+    const fromZoom = zoomRef.current;
+    const fromX = stage.scrollLeft;
+    const fromY = stage.scrollTop;
+    // eslint-disable-next-line react-hooks/purity -- animation start timestamp, same pattern as pinch suppression below
+    const t0 = performance.now();
+    const frame = (now: number) => {
+      if (presentAnimTokenRef.current !== token) return;
+      const p = Math.min(1, (now - t0) / 450);
+      const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      const z = fromZoom + (targetZoom - fromZoom) * e;
+      zoomRef.current = z;
+      setZoomLevel(z);
+      stage.scrollLeft = Math.max(0, fromX + (targetX - fromX) * e);
+      stage.scrollTop = Math.max(0, fromY + (targetY - fromY) * e);
+      if (p < 1) window.requestAnimationFrame(frame);
+    };
+    window.requestAnimationFrame(frame);
+  };
+
+  const framePresentationStep = (index: number) => {
+    const sess = presentationRef.current;
+    const stage = stageRef.current;
+    if (!sess || !stage) return;
+    const step = sess.steps[Math.min(index, sess.steps.length - 1)];
+    let bounds: { x: number; y: number; width: number; height: number } | null = null;
+    if (step.kind === "overview") {
+      bounds = boundsOfSized(sizedVisible);
+    } else {
+      const ids = new Set<number>([step.topicId]);
+      const topic = getTopic(displayMap, step.topicId);
+      if (topic?.parent) ids.add(topic.parent);
+      for (const n of visible) if (n.parent === step.topicId) ids.add(n.id);
+      bounds = boundsOfSized(sizedVisible.filter((_, i) => ids.has(visible[i].id)));
+    }
+    if (!bounds) return;
+    const insets = {
+      left: FIT_INSETS.left + 48,
+      top: FIT_INSETS.top + 48,
+      right: FIT_INSETS.right + 48,
+      bottom: FIT_INSETS.bottom + 48,
+    };
+    const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, insets);
+    const zoom = Math.min(2, Math.max(0.3, fit.zoom));
+    const m = marginFor(stage.clientWidth, stage.clientHeight);
+    animatePresentationTo(
+      zoom,
+      m.x + (bounds.x + bounds.width / 2) * zoom - fit.centerX,
+      m.y + (bounds.y + bounds.height / 2) * zoom - fit.centerY,
+    );
+  };
+
+  const enterPresentation = () => {
+    if (presentationRef.current) return;
+    const stage = stageRef.current;
+    const collapsedAtEntry = map.nodes.filter((n) => n.collapsed).map((n) => n.id);
+    const sess: PresentationSession = {
+      snapshotState: cloneState(map),
+      maxLevel,
+      collapsedAtEntry,
+      lang: curLang,
+      steps: buildPresentationSteps(map, maxLevel, new Set(collapsedAtEntry)),
+      mode,
+      restore: {
+        zoom: zoomLevel,
+        scrollLeft: stage?.scrollLeft ?? 0,
+        scrollTop: stage?.scrollTop ?? 0,
+        sel,
+        multi: [...multi],
+        view,
+        focusMode,
+        railOpen,
+        ui,
+        curSel,
+      },
+    };
+    setLibOpen(false);
+    setDisplayOpen(false);
+    setMoreOpen(false);
+    setHelpOpen(false);
+    setGuideOpen(false);
+    setPaletteOpen(false);
+    setIconPopSel(null);
+    setTbMenuSel(null);
+    setRailOverride(false);
+    presentationRef.current = sess;
+    setPresentation(sess);
+    setPresentIndex(0);
+    setPresentNotesOn(false);
+    setPresentChromeVisible(true);
+    setView("map");
+    try {
+      const pending = stage?.requestFullscreen?.() as Promise<void> | undefined;
+      pending?.catch(() => undefined);
+    } catch {
+      // No fullscreen here: the in-app stage below is the silent fallback.
+    }
+  };
+
+  useEffect(() => {
+    if (presentation) framePresentationStep(presentIndex);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presentation, presentIndex]);
+
+  useEffect(() => {
+    if (!presentation) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- show the bar immediately on entry, then the 3s timer owns it
+    pokePresentChrome();
+    const poke = () => pokePresentChrome();
+    window.addEventListener("pointermove", poke);
+    window.addEventListener("pointerdown", poke);
+    return () => {
+      window.removeEventListener("pointermove", poke);
+      window.removeEventListener("pointerdown", poke);
+      if (presentChromeTimerRef.current !== null) window.clearTimeout(presentChromeTimerRef.current);
+    };
+  }, [presentation]);
+
+  useEffect(() => {
+    const onFs = () => {
+      if (!presentationRef.current) return;
+      if (!document.fullscreenElement) exitPresentation();
+      else framePresentationStep(presentIndex);
+    };
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presentation, presentIndex]);
+
+  useEffect(() => {
+    if (presentation) return;
+    const pend = presentRestoreScrollRef.current;
+    const stage = stageRef.current;
+    if (!pend || !stage) return;
+    stage.scrollLeft = pend.left;
+    stage.scrollTop = pend.top;
+    presentRestoreScrollRef.current = null;
+  }, [presentation, zoomLevel, view]);
 
   const fitDoneRef = useRef(false);
   // PO-MB3: a narrow first load of a large tree opens in the outline; the
@@ -1319,6 +1611,7 @@ export function MindmapStudio() {
   };
 
   const onNodePointerDown = (e: React.PointerEvent<HTMLDivElement>, node: Topic) => {
+    if (presentation) return;
     if (stagePointersRef.current.size >= 1 && !stagePointersRef.current.has(e.pointerId)) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if ((e.target as HTMLElement).closest("input, textarea, button")) return;
@@ -1443,6 +1736,10 @@ export function MindmapStudio() {
     const stage = stageRef.current;
     if (!stage) return;
     const onWheel = (e: WheelEvent) => {
+      if (presentation) {
+        e.preventDefault();
+        return;
+      }
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       if (editing !== null || anyPopoverOpen) return;
@@ -1470,10 +1767,22 @@ export function MindmapStudio() {
       stage.removeEventListener("wheel", onWheel);
       stage.removeEventListener("gesturestart", onGesture as EventListener);
     };
-  }, [editing, anyPopoverOpen]);
+  }, [editing, anyPopoverOpen, presentation]);
 
   const clampZoom = (z: number) => Math.max(0.3, Math.min(2, z));
   const onStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (presentation) {
+      pokePresentChrome();
+      if (e.pointerType !== "mouse") {
+        presentTouchRef.current = {
+          x: e.clientX,
+          y: e.clientY,
+          id: e.pointerId,
+          onNode: Boolean((e.target as HTMLElement).closest(".km-node")),
+        };
+      }
+      return;
+    }
     stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (stagePointersRef.current.size === 2 && !pinchRef.current) {
       if (editing === null && !anyPopoverOpen) {
@@ -1516,6 +1825,18 @@ export function MindmapStudio() {
     }
   };
   const onStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (presentation) {
+      const touch = presentTouchRef.current;
+      if (touch && touch.id === e.pointerId) {
+        const dx = e.clientX - touch.x;
+        const dy = e.clientY - touch.y;
+        if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+          presentTouchRef.current = null;
+          goPresentStep(presentIndex + (dx < 0 ? 1 : -1));
+        }
+      }
+      return;
+    }
     if (locked && lockDownRef.current && Math.hypot(e.clientX - lockDownRef.current.x, e.clientY - lockDownRef.current.y) > 6) {
       noteLockAttempt();
       lockDownRef.current = null;
@@ -1554,6 +1875,18 @@ export function MindmapStudio() {
     }
   };
   const onStagePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (presentation) {
+      const touch = presentTouchRef.current;
+      if (touch && touch.id === e.pointerId) {
+        presentTouchRef.current = null;
+        const dx = e.clientX - touch.x;
+        const dy = e.clientY - touch.y;
+        if (!touch.onNode && Math.abs(dx) < 40 && Math.abs(dy) < 40) {
+          goPresentStep(presentIndex + (e.clientX < window.innerWidth / 2 ? -1 : 1));
+        }
+      }
+      return;
+    }
     stagePointersRef.current.delete(e.pointerId);
     const pinch = pinchRef.current;
     if (pinch && pinch.ids.includes(e.pointerId)) {
@@ -1584,6 +1917,7 @@ export function MindmapStudio() {
   };
 
   const onStageDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (presentation) return;
     if (performance.now() < suppressUntilRef.current) return;
     if (locked) {
       noteLockAttempt();
@@ -2362,7 +2696,7 @@ export function MindmapStudio() {
   const selTopic = selected;
   const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
   const showFloatbar =
-    view === "map" && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id);
+    view === "map" && !presentation && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id);
   const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : narrow480 ? 2 : selChildren.length > 0 ? 5 : 4;
   const fbEstW = floatCount * 44 + Math.max(0, floatCount - 1) * 4 + 16;
   const fbEstH = 48;
@@ -2570,6 +2904,7 @@ export function MindmapStudio() {
         cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length),
         cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length),
         cmd("exitFocus", V.exitFocus, E.exitFocus, () => setFocusMode(false)),
+        cmd("present", V.present, E.present, enterPresentation),
       ];
     }
     const out: PaletteCommand[] = [];
@@ -2626,6 +2961,7 @@ export function MindmapStudio() {
       cmd("png", V.exportPng, E.exportPng, () => void exportPng()),
       cmd("filemap", V.fileMap, E.fileMap, () => setIoOpen((v) => !v)),
       cmd("guide", V.guideAssistant, E.guideAssistant, () => setGuideOpen(true)),
+      cmd("present", V.present, E.present, enterPresentation),
     );
     for (const fc of commandsForEnabledFeatures(enabledFeatures, loadedFeatures)) {
       out.push(
@@ -2708,7 +3044,7 @@ export function MindmapStudio() {
 
   return (
     <main
-      className={`km-main${focusMode ? " focus-mode" : ""}`}
+      className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}`}
       style={{
         background:
           stageStyle === "mono" ? "var(--surface)" : STAGE_EXPORT_PALETTES[stageStyle].bg,
@@ -2929,6 +3265,15 @@ export function MindmapStudio() {
                     {`${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
                   </button>
                   {featureLoadError ? <div className="km-lb">{t.pomodoroLoadError}</div> : null}
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      enterPresentation();
+                    }}
+                  >
+                    {t.present}
+                  </button>
                 </div>
               </div>
             </>
@@ -3112,9 +3457,11 @@ export function MindmapStudio() {
             {view === "map" ? (
               <div
                 ref={stageCallbackRef}
-                className="km-stage"
+                className={`km-stage${presentation && !presentChromeShown ? " km-stage-present-hidecursor" : ""}`}
                 data-s={stageStyle}
                 data-km-stage=""
+                data-present={presentation ? "on" : undefined}
+                data-present-anim-duration={presentation ? presentAnimMs : undefined}
                 onDoubleClick={onStageDoubleClick}
                 onPointerDown={onStagePointerDown}
                 onPointerMove={onStagePointerMove}
@@ -3172,7 +3519,8 @@ export function MindmapStudio() {
                             "km-node",
                             mode === "auto" ? "auto" : "",
                             n.id === 1 ? "root" : "",
-                            multi.includes(n.id) ? "sel" : "",
+                            !presentation && multi.includes(n.id) ? "sel" : "",
+                            presentation && n.id === presentTopicId ? "present-target" : "",
                             linkFrom !== null && n.id !== linkFrom ? "tg" : "",
                           ]
                             .filter(Boolean)
@@ -3180,6 +3528,7 @@ export function MindmapStudio() {
                           style={{ left: p.x, top: p.y, width: sz.width, minHeight: sz.height }}
                           onPointerDown={(e) => onNodePointerDown(e, n)}
                           onDoubleClick={(e) => {
+                            if (presentation) return;
                             if (locked) {
                               noteLockAttempt();
                               return;
@@ -3188,6 +3537,7 @@ export function MindmapStudio() {
                             setSession((s) => beginEditSession(s, n.id, curLang));
                           }}
                           onKeyDown={(e) => {
+                            if (presentation) return;
                             if (e.key === "Enter" && editing === null) {
                               e.preventDefault();
                               pick(n.id);
@@ -3204,6 +3554,7 @@ export function MindmapStudio() {
                               type="checkbox"
                               aria-label={textOf(n)}
                               checked={n.done}
+                              disabled={!!presentation}
                               onClick={(e) => e.stopPropagation()}
                               onChange={(e) => commit(setDone(map, n.id, e.target.checked))}
                               onPointerDown={(e) => e.stopPropagation()}
@@ -3305,8 +3656,10 @@ export function MindmapStudio() {
                               type="button"
                               className="cb"
                               aria-label={t.collapse}
+                              disabled={!!presentation}
                               onClick={(e) => {
                                 e.stopPropagation();
+                                if (presentation) return;
                                 pick(n.id);
                                 commit(setCollapsed(map, n.id, !n.collapsed));
                               }}
@@ -3514,6 +3867,97 @@ export function MindmapStudio() {
                   ) : null}
                 </div>
                 </div>
+                {presentation && presentNotesOn && !presentAtEnd && presentNotesText ? (
+                  <div className="km-present-notes" role="note">
+                    {presentNotesText}
+                  </div>
+                ) : null}
+                {presentation && !presentAtEnd ? (
+                  <div className={`km-present-bar${presentChromeShown ? "" : " km-presenting-hidden-bar"}`}>
+                    <div className="km-present-meta">
+                      <span className="km-mapname">{active.name}</span>
+                      <span>
+                        {t.presentStepOf
+                          .replace("{n}", String(Math.min(presentIndex + 1, presentation.steps.length)))
+                          .replace("{total}", String(presentation.steps.length))}
+                      </span>
+                    </div>
+                    <div
+                      className="km-present-progress"
+                      role="progressbar"
+                      aria-valuemin={0}
+                      aria-valuemax={presentation.steps.length}
+                      aria-valuenow={Math.min(presentIndex + 1, presentation.steps.length)}
+                      aria-label={t.present}
+                    >
+                      <span style={{ width: `${Math.round((Math.min(presentIndex + 1, presentation.steps.length) / presentation.steps.length) * 100)}%` }} />
+                    </div>
+                    <div className="km-present-controls">
+                      <button
+                        type="button"
+                        aria-label={t.presentPrev}
+                        title={t.presentPrev}
+                        disabled={presentIndex === 0}
+                        onClick={() => goPresentStep(presentIndex - 1)}
+                      >
+                        <span aria-hidden="true">{"‹"}</span>
+                        <span className="km-easy-label">{t.presentPrev}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t.presentNotes}
+                        title={t.presentNotes}
+                        aria-pressed={presentNotesOn}
+                        disabled={!presentNotesText}
+                        onClick={() => setPresentNotesOn((v) => !v)}
+                      >
+                        <span aria-hidden="true">{"☰"}</span>
+                        <span className="km-easy-label">{t.presentNotes}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t.presentNext}
+                        title={t.presentNext}
+                        onClick={() => goPresentStep(presentIndex + 1)}
+                      >
+                        <span aria-hidden="true">{"›"}</span>
+                        <span className="km-easy-label">{t.presentNext}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t.presentExit}
+                        title={t.presentExit}
+                        data-km-present-exit="true"
+                        onClick={() => exitPresentation()}
+                      >
+                        <span aria-hidden="true">{"×"}</span>
+                        <span className="km-easy-label">{t.presentExit}</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+                {presentation && presentAtEnd ? (
+                  <div className="km-present-end" role="dialog" aria-label={active.name}>
+                    <b>{active.name}</b>
+                    <span>{t.presentFinished}</span>
+                    <div className="km-present-controls">
+                      <button
+                        type="button"
+                        data-km-present-again="true"
+                        onClick={() => goPresentStep(0)}
+                      >
+                        {t.presentAgain}
+                      </button>
+                      <button
+                        type="button"
+                        data-km-present-exit="true"
+                        onClick={() => exitPresentation()}
+                      >
+                        {t.presentExit}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ) : (
               <OutlineView
@@ -3796,9 +4240,14 @@ export function MindmapStudio() {
       ) : null}
 
       {focusMode ? (
-        <button className="km-exfocus" onClick={() => setFocusMode(false)}>
-          {t.exitFocus}
-        </button>
+        <span className="km-exfocusrow">
+          <button className="km-exfocus" onClick={() => setFocusMode(false)}>
+            {t.exitFocus}
+          </button>
+          <button className="km-exfocus" data-km-present-enter onClick={() => enterPresentation()}>
+            {t.present}
+          </button>
+        </span>
       ) : null}
       <Dock
         t={t}

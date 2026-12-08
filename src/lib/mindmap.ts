@@ -321,6 +321,60 @@ export function flattenOutline(
   return walk(root);
 }
 
+export type PresentationStep = { kind: "overview" } | { kind: "topic"; topicId: number };
+
+/**
+ * Presentation steps (PO-SL2, ADR 0028): an overview pseudo-step followed
+ * by every topic at or below the entry detail level in preorder, exactly
+ * like `flattenOutline` order but including descendants of collapsed
+ * branches. `collapsedAtEntry` is part of the frozen entry snapshot; the
+ * step list itself never skips collapsed topics.
+ */
+export function buildPresentationSteps(
+  state: MapState,
+  maxLevel: number,
+  collapsedAtEntry: ReadonlySet<number> | readonly number[] = [],
+): PresentationStep[] {
+  void collapsedAtEntry;
+  const root = getTopic(state, 1);
+  if (!root || root.level > maxLevel) return [{ kind: "overview" }];
+  const walk = (n: Topic): number[] => [
+    n.id,
+    ...childrenOf(state, n.id)
+      .filter((c) => c.level <= maxLevel)
+      .flatMap(walk),
+  ];
+  return [{ kind: "overview" }, ...walk(root).map((topicId): PresentationStep => ({ kind: "topic", topicId }))];
+}
+
+/**
+ * The visible state at a presentation step, computed from the entry
+ * snapshot: ancestors of every topic step up to `index` are virtually
+ * expanded on a clone, so going backwards re-collapses later branches by
+ * prefix. The snapshot itself is never mutated.
+ */
+export function presentationVirtualState(
+  state: MapState,
+  steps: PresentationStep[],
+  index: number,
+): MapState {
+  const expanded = new Set<number>();
+  const last = Math.max(0, Math.min(index, steps.length - 1));
+  for (let i = 1; i <= last; i += 1) {
+    const step = steps[i];
+    if (step.kind !== "topic") continue;
+    let parentId = getTopic(state, step.topicId)?.parent ?? 0;
+    while (parentId !== 0) {
+      expanded.add(parentId);
+      parentId = getTopic(state, parentId)?.parent ?? 0;
+    }
+  }
+  if (expanded.size === 0) return cloneState(state);
+  const clone = cloneState(state);
+  clone.nodes = clone.nodes.map((n) => (expanded.has(n.id) ? { ...n, collapsed: false } : n));
+  return clone;
+}
+
 /** Fold a string for outline search: đ→d, strip accents (NFD), lowercase. */
 export function foldForSearch(value: string): string {
   return foldWithMap(value).folded;
