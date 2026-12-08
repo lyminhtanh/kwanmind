@@ -1,0 +1,160 @@
+/* Kwanmind design tokens (PO-DT, ADR 0016): primitives → semantic → component.
+   Semantic values are the exact colors audited in UX-1; canvas palettes are
+   the exact stage values mirrored by STAGE_EXPORT_PALETTES in export-image.ts
+   (guarded by tokens-parity.test.mjs). */
+
+:root {
+  --c-mint-600: #1c9c85;
+  --c-mint-accent-dark: #6ee7cf;
+  --c-mint-200: #8fe3cf;
+  --c-mint-contrast: #5af0d0;
+  --c-ink-on-mint: #083a31;
+  --c-black: #000;
+  --c-white: #fff;
+}
+
+:root {
+  --bg: var(--c-white);
+  --surface: #f6f6f5;
+  --ink: #0b0b0b;
+  --muted: #4f504b;
+  --line: #e6e6e3;
+  --accent: var(--c-mint-600);
+  --on-accent: var(--bg);
+  --accent-soft: var(--c-mint-200);
+  --on-accent-soft: var(--c-ink-on-mint);
+  --chip: #efefed;
+  --danger: #9c1a10;
+  --success: #12592c;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 30px rgba(0, 0, 0, 0.1);
+  --scrim: rgba(0, 0, 0, 0.35);
+  --scrim-strong: rgba(0, 0, 0, 0.45);
+  --focus: var(--c-mint-600);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0a0a0a;
+    --surface: #141414;
+    --ink: #f5f5f4;
+    --muted: #b5b5af;
+    --line: #2a2a28;
+    --accent: var(--c-mint-accent-dark);
+    --on-accent: var(--bg);
+    --accent-soft: var(--c-mint-200);
+    --on-accent-soft: var(--c-ink-on-mint);
+    --chip: #1f1f1d;
+    --danger: #ff7a6e;
+    --success: #3dd68c;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 34px rgba(0, 0, 0, 0.6);
+    --scrim: rgba(0, 0, 0, 0.35);
+    --scrim-strong: rgba(0, 0, 0, 0.45);
+    --focus: var(--c-mint-accent-dark);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0a0a0a;
+  --surface: #141414;
+  --ink: #f5f5f4;
+  --muted: #b5b5af;
+  --line: #2a2a28;
+  --accent: var(--c-mint-accent-dark);
+  --on-accent: var(--bg);
+  --accent-soft: var(--c-mint-200);
+  --on-accent-soft: var(--c-ink-on-mint);
+  --chip: #1f1f1d;
+  --danger: #ff7a6e;
+  --success: #3dd68c;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 34px rgba(0, 0, 0, 0.6);
+  --scrim: rgba(0, 0, 0, 0.35);
+  --scrim-strong: rgba(0, 0, 0, 0.45);
+  --focus: var(--c-mint-accent-dark);
+  color-scheme: dark;
+}
+:root[data-theme="contrast"] {
+  --bg: var(--c-black);
+  --surface: var(--c-black);
+  --ink: var(--c-white);
+  --muted: #ececec;
+  --line: var(--c-white);
+  --accent: var(--c-mint-contrast);
+  --on-accent: var(--bg);
+  --accent-soft: var(--c-mint-200);
+  --on-accent-soft: var(--c-ink-on-mint);
+  --chip: #1a1a1a;
+  --danger: #ff7a6e;
+  --success: #3dd68c;
+  --shadow: none;
+  --scrim: rgba(0, 0, 0, 0.35);
+  --scrim-strong: rgba(0, 0, 0, 0.45);
+  --focus: var(--c-mint-contrast);
+  color-scheme: dark;
+}
+
+:root {
+  --shadow-node: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --radius-control: 12px;
+  --radius-node: 14px;
+  --radius-pop: 18px;
+  --radius-panel: 20px;
+  --radius-sheet: 24px;
+  --radius-pill: 999px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --text-caption: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-control: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-node-sub: 0.6875rem;
+  --text-lg: 1.25rem;
+  --text-easy: 17px;
+  --leading-tight: 1.15;
+  --leading-node: 1.25;
+  --leading-normal: 1.55;
+  --tracking-brand: -0.02em;
+  --tracking-title: -0.01em;
+  --tracking-wide: 0.06em;
+  --control-min: 40px;
+  --icon-stroke: 1.8;
+  --z-dock: 20;
+  --z-pop: 30;
+  --z-sheet: 40;
+  --z-help: 50;
+}
+
+.km-stage {
+  --stage-bg: var(--surface);
+  --node-bg: var(--bg);
+  --node-text: var(--ink);
+  --edge: var(--muted);
+  --root: var(--accent);
+  --progress: var(--accent);
+}
+.km-stage[data-s="sky"] {
+  --stage-bg: #f3f8fd;
+  --node-bg: #ffffff;
+  --node-text: #17324d;
+  --edge: #4a90d9;
+  --root: #2f6fb5;
+  --progress: #4a90d9;
+}
+.km-stage[data-s="warm"] {
+  --stage-bg: #fff6e8;
+  --node-bg: #fffdf8;
+  --node-text: #4a2f12;
+  --edge: #d98a3a;
+  --root: #c9701c;
+  --progress: #d98a3a;
+}
+.km-stage[data-s="night"] {
+  --stage-bg: #10151c;
+  --node-bg: #1b2430;
+  --node-text: #e3edf5;
+  --edge: #58c4a2;
+  --root: #2c8f77;
+  --progress: #58c4a2;
+}

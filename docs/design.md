@@ -23,16 +23,20 @@ and ADR 0004/0005 rather than as an in-app tab.
 
 | Token | Value | Use |
 |---|---|---|
-| Mint | `#8FE3CF` | Mascot, selected outline row |
-| Deep mint | `#1C9C85` | Accent on light |
-| Accent on dark | `#6EE7CF` | Accent on dark themes |
-| Ink | `#0B0B0B` | Text on light |
-| Paper | `#F6F6F5` | Surface on light |
+| `--accent-soft` (primitive `--c-mint-200`) | `#8FE3CF` | Mascot, selected outline row, search mark |
+| `--accent` (primitive `--c-mint-600`) | `#1C9C85` | Accent on light |
+| `--accent` on dark (primitive `--c-mint-accent-dark`) | `#6EE7CF` | Accent on dark themes |
+| `--ink` | `#0B0B0B` | Text on light |
+| `--surface` | `#F6F6F5` | Surface on light |
 | Blush | `#FFB3C7` | Mascot only |
 | Lavender | `#C4B5FD` | Mascot only |
 | Horn | `#FFD98A` | Mascot only |
 
-Type: Inter 400/500/600. Canvas styles Mono (default), Sky, Warm, Night
+All component colors consume the semantic tokens in `src/app/tokens.css`
+(primitives → semantic → component); raw hex lives only there, in
+`export-image.ts` palettes (parity-tested), and in the mascot.
+
+Type: system stack (`system-ui, "Segoe UI", Roboto, "Be Vietnam Pro", sans-serif`), weights 400/600. Canvas styles Mono (default), Sky, Warm, Night
 are CSS-variable sets on the stage; UI themes are `auto` (follows the OS),
 `light`, `dark` and `contrast`.
 
