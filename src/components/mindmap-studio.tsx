@@ -58,6 +58,7 @@ import {
   undoSession,
   type SessionState,
 } from "@/lib/studio";
+import { basePathUrl } from "@/lib/base-path";
 import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
 import {
   STAGE_EXPORT_PALETTES,
@@ -653,7 +654,7 @@ export function MindmapStudio() {
   // Offline shell, production builds only (dev keeps HMR uncached).
   useEffect(() => {
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+      navigator.serviceWorker.register(basePathUrl("/sw.js")).catch(() => undefined);
     }
   }, []);
 

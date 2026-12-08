@@ -15,6 +15,7 @@ import {
 } from "./mindmap.ts";
 import { truncateLabel, type ExportOptions } from "./export-image.ts";
 import { TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
+import { basePathUrl } from "./base-path.ts";
 
 export interface PdfBounds {
   W: number;
@@ -141,7 +142,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
   const fontkit = fontkitMod.default;
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  const fontBytes = await (await fetch("/fonts/BeVietnamPro-Regular.ttf")).arrayBuffer();
+  const fontBytes = await (await fetch(basePathUrl("/fonts/BeVietnamPro-Regular.ttf"))).arrayBuffer();
   const font = await doc.embedFont(fontBytes, { subset: true });
   doc.setTitle(opts.title);
 

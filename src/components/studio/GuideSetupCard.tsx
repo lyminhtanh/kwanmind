@@ -15,6 +15,7 @@ import {
   removeGuideAiConfig,
 } from "@/lib/guide/setup-services";
 import type { StudioStrings } from "./strings";
+import { basePathUrl } from "@/lib/base-path";
 
 interface Props {
   t: StudioStrings;
@@ -83,7 +84,7 @@ export function GuideSetupCard({ t, onCloseSetup, onConfiguredChange }: Props) {
 
   const copyWorkerCode = async () => {
     try {
-      const code = await (await fetch("/setup/cloud-guide-worker.js")).text();
+      const code = await (await fetch(basePathUrl("/setup/cloud-guide-worker.js"))).text();
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
       const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
       if (hash !== checksums.worker) {
