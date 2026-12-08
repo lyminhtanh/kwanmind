@@ -48,12 +48,17 @@ import {
   applyDrop,
   applyPointerSelect,
   beginDefinitionEdit,
+  beginEditSession,
   clearLinkFrom,
+  commitAndAddChildSession,
+  commitAndAddSiblingSession,
   commitMap,
   createSession,
   deleteSelectedSession,
   endDefinitionEdit,
   finishEditSession,
+  isImeComposing,
+  normalizeEditDraft,
   pickTopic,
   redoSession,
   setDefinitionDraft,
@@ -317,7 +322,7 @@ export function MindmapStudio() {
     setSessionEntryId(active.id);
     setSession(createSession(active.state));
   }
-  const { map, sel, multi, editing, editDraft: editText, linkFrom } = session;
+  const { map, sel, multi, editing, editDraft: editText, editSelectAll, linkFrom } = session;
   const storedUi = useSyncExternalStore(subscribeStored, readStoredUiLang, getViSnapshot);
   const [uiOverride, setUiOverride] = useState<UiLang | null>(null);
   const ui = uiOverride ?? storedUi;
@@ -387,6 +392,8 @@ export function MindmapStudio() {
   const [outlineQuery, setOutlineQuery] = useState("");
   const [committedQuery, setCommittedQuery] = useState("");
   const composingRef = useRef(false);
+  const editComposingRef = useRef(false);
+  const editRef = useRef<HTMLTextAreaElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const moreBtnRef = useRef<HTMLButtonElement | null>(null);
   const tbBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -784,14 +791,64 @@ export function MindmapStudio() {
     });
   };
 
-  const finishEdit = () => {
-    if (editing === null || finishingRef.current) return;
+  const guardFinishing = () => {
     finishingRef.current = true;
     window.setTimeout(() => {
       finishingRef.current = false;
     }, 0);
+  };
+
+  const finishEdit = () => {
+    if (editing === null || finishingRef.current) return;
+    guardFinishing();
     setSession((s) => finishEditSession(s, curLang));
   };
+
+  const resizeEdit = (el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.style.height = "auto";
+    const max = Number.parseFloat(getComputedStyle(el).maxHeight);
+    const target = Number.isFinite(max) && max > 0 ? Math.min(el.scrollHeight, max) : el.scrollHeight;
+    el.style.height = `${target}px`;
+  };
+
+  useEffect(() => {
+    resizeEdit(editRef.current);
+  }, [editText, editing]);
+
+  useEffect(() => {
+    if (editing === null) return;
+    const el = editRef.current;
+    if (!el) return;
+    if (document.activeElement !== el) el.focus({ preventScroll: true });
+    if (editSelectAll) {
+      el.select();
+    } else {
+      const end = el.value.length;
+      try {
+        el.setSelectionRange(end, end);
+      } catch {
+        // Selection is a nicety when the field is not focusable.
+      }
+    }
+    resizeEdit(el);
+  }, [editing, editSelectAll]);
+
+  useEffect(() => {
+    if (editing === null) return;
+    const stage = stageRef.current;
+    const nodeEl = document.querySelector(`[data-node-id="${editing}"]`) as HTMLElement | null;
+    if (!stage || !nodeEl) return;
+    const rect = nodeEl.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const visibleBottom = kbInset > 0 ? vvHeight : stageRect.bottom;
+    const bottomLimit = Math.min(stageRect.bottom, visibleBottom) - 12;
+    if (rect.bottom > bottomLimit) {
+      stage.scrollTop += rect.bottom - bottomLimit;
+    } else if (rect.top < stageRect.top + 8) {
+      stage.scrollTop -= stageRect.top + 8 - rect.top;
+    }
+  }, [editing, kbInset, vvHeight]);
 
   const openPalette = () => {
     if (editing !== null) finishEdit();
@@ -888,7 +945,22 @@ export function MindmapStudio() {
         return;
       }
       if (!inStage && view !== "map") return;
-      if (e.key === "Tab") {
+      if (
+        e.key === "F2" &&
+        view === "map" &&
+        !paletteOpen &&
+        !helpOpen &&
+        !libOpen &&
+        !displayOpen &&
+        !moreOpen &&
+        !tbMenuOpen &&
+        !iconPopOpen &&
+        !guideOpen &&
+        !cloudConfirm
+      ) {
+        e.preventDefault();
+        setSession((s) => beginEditSession(s, s.sel, curLang));
+      } else if (e.key === "Tab") {
         e.preventDefault();
         addChildAndEdit(sel);
       } else if (e.key === "Enter" && sel !== 1) {
@@ -960,7 +1032,7 @@ export function MindmapStudio() {
   const onNodePointerDown = (e: React.PointerEvent<HTMLDivElement>, node: Topic) => {
     if (stagePointersRef.current.size >= 1 && !stagePointersRef.current.has(e.pointerId)) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    if ((e.target as HTMLElement).closest("input, button")) return;
+    if ((e.target as HTMLElement).closest("input, textarea, button")) return;
     if (editing === node.id) return;
 
     if (linkFrom !== null) {
@@ -1143,6 +1215,7 @@ export function MindmapStudio() {
     if (stagePointersRef.current.has(e.pointerId)) {
       stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
+    if (editing !== null) pinchRef.current = null;
     const pinch = pinchRef.current;
     const stage = stageRef.current;
     if (pinch && stage) {
@@ -2320,16 +2393,17 @@ export function MindmapStudio() {
                           style={{ left: p.x, top: p.y }}
                           onPointerDown={(e) => onNodePointerDown(e, n)}
                           onDoubleClick={(e) => {
-                            if ((e.target as HTMLElement).closest("input, button")) return;
-                            setSession((s) => {
-                              const p = pickTopic(s, n.id);
-                              return { ...p, editing: n.id, editDraft: textOf(n) };
-                            });
+                            if ((e.target as HTMLElement).closest("input, textarea, button")) return;
+                            setSession((s) => beginEditSession(s, n.id, curLang));
                           }}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" && editing === null) {
                               e.preventDefault();
                               pick(n.id);
+                            } else if (e.key === "F2" && editing === null) {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setSession((s) => beginEditSession(s, n.id, curLang));
                             }
                           }}
                         >
@@ -2351,29 +2425,60 @@ export function MindmapStudio() {
                           ) : null}
                           <div className="tx">
                             {editing === n.id ? (
-                              <input
+                              <textarea
+                                ref={(el) => {
+                                  editRef.current = el;
+                                  if (el) resizeEdit(el);
+                                }}
                                 className="edit"
+                                rows={1}
                                 autoFocus
                                 value={editText}
                                 aria-label={t.editHint}
-                                onChange={(e) => setSession((s) => setEditDraft(s, e.target.value))}
+                                onChange={(e) => {
+                                  setSession((s) => setEditDraft(s, e.target.value));
+                                  resizeEdit(e.currentTarget);
+                                }}
                                 onBlur={finishEdit}
                                 onClick={(e) => e.stopPropagation()}
                                 onPointerDown={(e) => e.stopPropagation()}
+                                onCompositionStart={() => {
+                                  editComposingRef.current = true;
+                                }}
+                                onCompositionEnd={() => {
+                                  editComposingRef.current = false;
+                                }}
                                 onKeyDown={(e) => {
                                   e.stopPropagation();
+                                  if (isImeComposing(e.nativeEvent) || editComposingRef.current) {
+                                    if (e.key === "Tab") e.preventDefault();
+                                    return;
+                                  }
+                                  if (e.key === "F2") {
+                                    return;
+                                  }
                                   if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) {
                                     e.preventDefault();
                                     learnHint("edit");
                                     finishEdit();
-                                  } else if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) {
+                                  } else if (e.key === "Tab" && e.shiftKey) {
                                     e.preventDefault();
-                                  } else if (e.key === "Tab" && e.shiftKey && n.id !== 1) {
+                                    if (n.id !== 1) {
+                                      const pos = e.currentTarget.selectionStart ?? normalizeEditDraft(editText).length;
+                                      learnHint("edit");
+                                      guardFinishing();
+                                      setSession((s) => splitTopicSession(s, curLang, pos));
+                                    }
+                                  } else if (e.key === "Enter") {
                                     e.preventDefault();
-                                    const input = e.currentTarget;
-                                    const pos = input.selectionStart ?? editText.length;
                                     learnHint("edit");
-                                    setSession((s) => splitTopicSession(s, curLang, pos));
+                                    guardFinishing();
+                                    setSession((s) => commitAndAddSiblingSession(s, curLang));
+                                  } else if (e.key === "Tab") {
+                                    e.preventDefault();
+                                    learnHint("edit");
+                                    guardFinishing();
+                                    setSession((s) => commitAndAddChildSession(s, curLang));
                                   }
                                 }}
                               />

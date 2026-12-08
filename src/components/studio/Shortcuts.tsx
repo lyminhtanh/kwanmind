@@ -5,9 +5,9 @@ const ROWS: {
   keys: [string, string];
   touch: [string, string];
 }[] = [
-  { op: ["Thêm Chủ đề con", "Add a child topic"], keys: ["Tab", "Tab"], touch: ["Chạm đúp vùng trống", "Double-tap empty space"] },
-  { op: ["Thêm cùng cấp", "Add a sibling"], keys: ["Enter", "Enter"], touch: ["Nút ＋ Cùng cấp", "＋ Sibling button"] },
-  { op: ["Sửa chữ", "Edit text"], keys: ["Nhấp đúp", "Double-click"], touch: ["Chạm đúp", "Double-tap"] },
+  { op: ["Thêm Chủ đề con", "Add a child topic"], keys: ["Tab, kể cả khi đang sửa", "Tab, including while editing"], touch: ["Chạm đúp vùng trống", "Double-tap empty space"] },
+  { op: ["Thêm cùng cấp", "Add a sibling"], keys: ["Enter, kể cả khi đang sửa", "Enter, including while editing"], touch: ["Nút ＋ Cùng cấp", "＋ Sibling button"] },
+  { op: ["Sửa chữ", "Edit text"], keys: ["Nhấp đúp hoặc F2 khi không sửa", "Double-click or F2 when not editing"], touch: ["Chạm đúp", "Double-tap"] },
   { op: ["Thoát sửa", "Finish editing"], keys: ["Esc, ⌘/Ctrl+Enter", "Esc, ⌘/Ctrl+Enter"], touch: ["Chạm ra ngoài", "Tap outside"] },
   { op: ["Tách Chủ đề tại con trỏ", "Split topic at cursor"], keys: ["Shift+Tab khi đang sửa", "Shift+Tab while editing"], touch: ["–", "–"] },
   { op: ["Cross-link", "Cross-link"], keys: ["Ctrl/⌘+L hoặc nút ↔", "Ctrl/⌘+L or the ↔ button"], touch: ["Nút ↔", "↔ button"] },

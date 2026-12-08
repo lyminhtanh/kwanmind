@@ -165,6 +165,210 @@ test("? types into the editor while editing instead of opening help", async ({ p
   await expect(page.getByRole("dialog", { name: "Trợ giúp" })).toHaveCount(0);
 });
 
+test("typing: IME composing Enter/Esc/Tab neither exit nor create topics; compositionend only clears the flag", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  expect(await editor.evaluate((el) => (el as HTMLElement).tagName)).toBe("TEXTAREA");
+  await editor.fill("Token đang gõ");
+  const nodeCount = await page.locator(".km-node").count();
+  await editor.evaluate((el) => {
+    el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true }));
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true }));
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", isComposing: true, bubbles: true, cancelable: true }));
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, isComposing: true, bubbles: true, cancelable: true }));
+  });
+  await expect(editor).toBeVisible();
+  expect(await page.locator(".km-node").count()).toBe(nodeCount);
+  await editor.evaluate((el) => {
+    el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+  });
+  await expect(editor).toBeVisible();
+  await editor.press("Escape");
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Token đang gõ");
+});
+
+test("typing: Enter while editing adds a sibling and Tab adds a child, each opening with the sample selected", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Token đã sửa");
+  await editor.press("Enter");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("Ý mới");
+  const siblingSel = await editor.evaluate((el) => {
+    const t = el as HTMLTextAreaElement;
+    return { start: t.selectionStart, end: t.selectionEnd, len: t.value.length, node: t.closest("[data-node-id]")?.getAttribute("data-node-id") };
+  });
+  expect(siblingSel.node).not.toBe("2");
+  expect(siblingSel.start).toBe(0);
+  expect(siblingSel.end).toBe(siblingSel.len);
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Token đã sửa");
+  await editor.pressSequentially("Anh em");
+  await expect(editor).toHaveValue("Anh em");
+  const beforeTab = await page.locator(".km-node").count();
+  await editor.press("Tab");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("Ý mới");
+  expect(await page.locator(".km-node").count()).toBe(beforeTab + 1);
+  const childSel = await editor.evaluate((el) => {
+    const t = el as HTMLTextAreaElement;
+    return { start: t.selectionStart, end: t.selectionEnd, len: t.value.length };
+  });
+  expect(childSel.start).toBe(0);
+  expect(childSel.end).toBe(childSel.len);
+  await editor.press("Escape");
+  await expect(page.locator(".km-node").filter({ hasText: "Anh em" })).toBeVisible();
+});
+
+test("typing: caret keys move inside the editor; Shift+Tab splits at the caret as one undo step", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Token phần hai");
+  await editor.evaluate((el) => {
+    (el as HTMLTextAreaElement).setSelectionRange(5, 5);
+  });
+  await editor.press("Home");
+  expect(await editor.evaluate((el) => (el as HTMLTextAreaElement).selectionStart)).toBe(0);
+  await editor.press("ArrowRight");
+  expect(await editor.evaluate((el) => (el as HTMLTextAreaElement).selectionStart)).toBe(1);
+  await editor.press("End");
+  expect(await editor.evaluate((el) => (el as HTMLTextAreaElement).selectionStart)).toBe("Token phần hai".length);
+  await editor.evaluate((el) => {
+    (el as HTMLTextAreaElement).setSelectionRange(5, 5);
+  });
+  const before = await page.locator(".km-node").count();
+  await editor.press("Shift+Tab");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("phần hai");
+  expect(await page.locator(".km-node").count()).toBe(before + 1);
+  await editor.press("Escape");
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  expect(await page.locator(".km-node").count()).toBe(before);
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Token");
+});
+
+test("typing: a long unspaced word stays in the 200px node, grows to the cap, then scrolls inside", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  const longWord = "x".repeat(160);
+  await editor.fill(longWord);
+  const dims = await editor.evaluate((el) => {
+    const t = el as HTMLTextAreaElement;
+    const node = t.closest("[data-node-id]") as HTMLElement;
+    return {
+      clientH: t.clientHeight,
+      scrollH: t.scrollHeight,
+      clientW: t.clientWidth,
+      scrollW: t.scrollWidth,
+      nodeW: node.clientWidth,
+    };
+  });
+  expect(dims.scrollW).toBeLessThanOrEqual(dims.clientW + 1);
+  expect(dims.clientW).toBeLessThanOrEqual(dims.nodeW);
+  expect(dims.clientH).toBeGreaterThan(40);
+  expect(dims.clientH).toBeLessThanOrEqual(140);
+  expect(dims.scrollH).toBeGreaterThan(dims.clientH);
+  await editor.press("Escape");
+  await expect(page.locator('[data-node-id="2"]')).toHaveAttribute("title", longWord);
+});
+
+test("typing: pasted line breaks fold to a space; unchanged exit makes no undo entry and Esc commits exactly one", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.press("Escape");
+  await expect(page.getByRole("button", { name: "Hoàn tác" })).toBeDisabled();
+  await page.locator('[data-node-id="2"]').dblclick();
+  await expect(editor).toBeVisible();
+  await editor.fill("dòng một\ndòng hai");
+  await expect(editor).toHaveValue("dòng một dòng hai");
+  await editor.press("Escape");
+  await expect(page.locator('[data-node-id="2"]')).toContainText("dòng một dòng hai");
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Token");
+});
+
+test("typing: blur commits once and one undo reverts it", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Token blur");
+  await editor.evaluate((el) => {
+    el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  });
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Token blur");
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Token");
+});
+
+test("typing: wheel zoom is ignored while editing and leaves text and caret intact", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Token giữ nguyên");
+  await editor.evaluate((el) => {
+    (el as HTMLTextAreaElement).setSelectionRange(5, 5);
+  });
+  const widthBefore = await page.locator(".km-canvas").evaluate((el) => (el as HTMLElement).style.width);
+  const stage = await page.locator(".km-stage").boundingBox();
+  if (!stage) throw new Error("stage missing");
+  await page.evaluate((a) => {
+    document.querySelector(".km-stage")?.dispatchEvent(
+      new WheelEvent("wheel", { deltaY: -240, ctrlKey: true, clientX: a.x, clientY: a.y, bubbles: true, cancelable: true }),
+    );
+  }, { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 });
+  await page.waitForTimeout(200);
+  expect(await page.locator(".km-canvas").evaluate((el) => (el as HTMLElement).style.width)).toBe(widthBefore);
+  await expect(editor).toHaveValue("Token giữ nguyên");
+  expect(await editor.evaluate((el) => (el as HTMLTextAreaElement).selectionStart)).toBe(5);
+});
+
+test("typing: F2 and double-click open an existing topic with the caret at the end; Enter/Tab outside editing keep the old meaning", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').click();
+  await page.keyboard.press("F2");
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  const caretAtEnd = await editor.evaluate((el) => {
+    const t = el as HTMLTextAreaElement;
+    return { start: t.selectionStart, end: t.selectionEnd, len: t.value.length };
+  });
+  expect(caretAtEnd.start).toBe(caretAtEnd.len);
+  expect(caretAtEnd.end).toBe(caretAtEnd.len);
+  await editor.press("Escape");
+  await page.locator('[data-node-id="2"]').dblclick();
+  await expect(editor).toBeVisible();
+  const dblCaret = await editor.evaluate((el) => {
+    const t = el as HTMLTextAreaElement;
+    return { start: t.selectionStart, len: t.value.length };
+  });
+  expect(dblCaret.start).toBe(dblCaret.len);
+  await editor.press("Escape");
+  await page.locator('[data-node-id="2"]').click();
+  await page.keyboard.press("Tab");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("Ý mới");
+  await editor.press("Escape");
+  await page.locator('[data-node-id="2"]').click();
+  await page.keyboard.press("Enter");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("Ý mới");
+  await editor.press("Escape");
+});
+
 test("floating toolbar: root has only the child action; regular topic has no dead buttons", async ({ page }) => {
   await page.goto("/");
   const bar = page.locator(".km-floatbar");
