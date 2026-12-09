@@ -68,3 +68,11 @@ test("mono stage maps to the semantic theme tokens", () => {
   assert.equal(varOf(mono, "--hull-line"), "var(--accent)");
   assert.equal(varOf(mono, "--hull-fill"), "var(--chip)");
 });
+
+test("topic colour tokens (ADR 0041): 5 colours x every theme, fg/bg contrast >= 4.5:1, no hex in File enums", () => {
+  const all = [...css.matchAll(/--topic-(\w+)-bg:\s*(#[0-9a-f]+);\s*--topic-\1-fg:\s*(#[0-9a-f]+);\s*--topic-\1-border:/gi)].map((m)=>[m[1],m[2],m[3]]);
+  assert.ok(all.length >= 15, `expected >=15 token pairs, got ${all.length}`);
+  const lum = (h)=>{ h=h.toLowerCase().replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/,"#$1$1$2$2$3$3"); const v=[1,3,5].map((i)=>parseInt(h.slice(i,i+2),16)/255).map((c)=>c<=0.03928?c/12.92:((c+0.055)/1.055)**2.4); return 0.2126*v[0]+0.7152*v[1]+0.0722*v[2]; };
+  for (const [name,bg,fg] of all) { const x=lum(bg),y=lum(fg); const cr=(Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); assert.ok(cr>=4.5, `${name} ${bg}/${fg} = ${cr.toFixed(2)}`); }
+  assert.deepEqual(new Set(all.map((a)=>a[0])), new Set(["mint","blush","lavender","horn","neutral"]));
+});

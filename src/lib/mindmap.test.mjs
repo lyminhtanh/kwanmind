@@ -13,6 +13,7 @@ import {
   RADIAL_RING_GAP,
   normalizeLayoutMode,
   setLibraryEntryLayout,
+  setTopicColor, normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS,
   blankState,
   boundsOfSized,
   buildPresentationSteps,
@@ -1140,4 +1141,37 @@ test("branchFocusRoles (PO-BF): descendants in, ancestors lighter, rest out; nul
   assert.equal(branchFocusRoles(s, null).size, 0);
   assert.equal(branchFocusRoles(s, 99999).size, 0);
   for (const r of branchFocusRoles(s, 1).values()) assert.equal(r, "in");
+});
+
+test("topic colour (ADR 0041): file col token round-trips, unknown -> neutral+skipped, absent omitted", () => {
+  const file = { langs: ["en"], title: { en: "T" }, root: { t: { en: "R" }, d: { en: "r" }, l: 1, col: "blush", c: [
+    { t: { en: "A" }, d: { en: "a" }, l: 1, col: "mint" },
+    { t: { en: "B" }, d: { en: "b" }, l: 1, col: "neon-unknown" },
+    { t: { en: "C" }, d: { en: "c" }, l: 1 },
+  ] } };
+  const { state, skippedTopicColors } = parseMindmapDetailed(file);
+  assert.equal(getTopic(state,1).color, "blush");
+  assert.equal(normalizeTopicColor(getTopic(state,2).color), "mint");
+  assert.equal(normalizeTopicColor(getTopic(state,3).color), "neutral");
+  assert.equal(normalizeTopicColor(getTopic(state,4).color), "neutral");
+  assert.equal(skippedTopicColors.length, 1); assert.equal(skippedTopicColors[0].id, "neon-unknown");
+  const out = serializeMindmap(state, "en").file;
+  assert.equal(out.root.col, "blush"); assert.equal(out.root.c[0].col, "mint");
+  assert.equal(out.root.c[1].col, undefined); assert.equal(out.root.c[2].col, undefined);
+  // hex in file never accepted as colour
+  assert.equal(normalizeTopicColor("#ff0000"), "neutral");
+  assert.deepEqual([...TOPIC_COLOR_IDS], ["mint","blush","lavender","horn","neutral"]);
+});
+test("topic colour soft filter + counts (ADR 0041 #6/#7)", () => {
+  let s = blankState("en"); const a = addTopic(s,1,"en","A"); s=a.state; const b=addTopic(s,1,"en","B"); s=b.state;
+  const a1 = addTopic(s,a.id,"en","A1"); s=a1.state;
+  s = setTopicColor(s, a.id, "mint"); s = setTopicColor(s, b.id, "blush");
+  assert.equal(stateHasTopicColor(s,"mint"), true); assert.equal(stateHasTopicColor(s,"horn"), false);
+  assert.deepEqual(topicColorsInState(s).colors, ["mint","blush","neutral"]);
+  const dim = topicColorDimmedIds(s, "mint");
+  assert.equal(dim.has(1), false);
+  assert.equal(dim.has(a.id), false); assert.equal(dim.has(a1.id), true); // non-matching descendant dims (soft filter) assert.equal(dim.has(b.id), true);
+  assert.equal(topicColorDimmedIds(s,null).size, 0);
+  assert.equal(setTopicColor(s,a.id,"bogus"), s);
+  assert.equal(getTopic(setTopicColor(s,a.id,null),a.id).color, null);
 });
