@@ -54,3 +54,19 @@ test("rail groups: existing decoration is summarised in the header without auto-
     expect(text).toMatch(/Biểu tượng|Hình dạng|Nhãn màu|Ảnh trong node|File đính kèm|Liên kết ngoài/);
   }
 });
+
+// ADR 0045 amend (PO phương án A): a plain topic shows one explanatory due note
+// with a make-task action instead of hiding the due group entirely.
+test("due note: plain topic explains hạn + make-task reveals the due group", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  const rail = page.locator(".km-rail");
+  await expect(rail).toBeVisible();
+  await expect(page.getByTestId("due-note-non-task")).toBeHidden(); // root: no note
+  await rail.locator(".km-outline-item").nth(1).click();
+  await expect(page.getByTestId("due-note-non-task")).toBeVisible();
+  await expect(page.getByTestId("due-note-non-task")).toContainText("Chủ đề này chưa phải Việc");
+  await page.getByRole("button", { name: "Đánh dấu là Việc", exact: true }).click();
+  await expect(page.getByTestId("due-note-non-task")).toBeHidden();
+  await expect(rail.locator("#km-due")).toBeVisible();
+});

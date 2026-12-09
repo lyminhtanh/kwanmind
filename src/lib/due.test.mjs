@@ -25,6 +25,14 @@ test("setDue validates, serialize only for Việc", () => {
   s = setDue(s,id,null); assert.equal(serializeMindmap(s,"vi").file.root.c[0].due, undefined);
 });
 
+test("ADR0045 amend: due on plain topic parse-kept in memory, serialize-dropped until made a Việc (PO phương án A)", () => {
+  const ok = parseMindmapDetailed(file("2026-12-10")); const n = ok.state.nodes.find(x=>x.text.vi==="Việc A");
+  assert.equal(n.done, null); assert.equal(n.due, "2026-12-10");
+  assert.equal(serializeMindmap(ok.state, "vi").file.root.c[0].due, undefined);
+  const asTask = setDone(ok.state, n.id, false);
+  assert.equal(serializeMindmap(asTask, "vi").file.root.c[0].due, "2026-12-10");
+});
+
 test("ADR0052 quick picks: month/year edges, Saturday rule", () => {
   assert.equal(addDueDays("2026-12-31",7),"2027-01-07");
   assert.equal(addDueDays("2026-12-31",1),"2027-01-01");

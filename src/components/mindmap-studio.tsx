@@ -5346,6 +5346,7 @@ export function MindmapStudio() {
             iconValue={selected?.icon ?? null}
             dueValue={selected?.due ?? null}
             onDueChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setDue(map, selected.id, v)); } : undefined}
+            onMakeTask={selected && selected.done === null && selected.id !== 1 ? () => { if (!locked) commit(setDone(map, selected.id, false)); } : undefined}
             externalUrl={selected?.url ?? null}
             onExternalUrlChange={(value) => {
               if (!selected) return;
