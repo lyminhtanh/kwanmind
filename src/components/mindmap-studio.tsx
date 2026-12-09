@@ -760,9 +760,14 @@ export function MindmapStudio() {
     setIoMsg(t.shareSaved);
   };
   const [libOpen, setLibOpen] = useState(false);
-  const [displayOpen, setDisplayOpen] = useState(false);
+  const [morePage, setMorePage] = useState<"more" | "display" | null>(null);
+  const displayOpen = morePage === "display";
+  const moreOpen = morePage !== null;
+  const displayRowRef = useRef<HTMLButtonElement | null>(null);
+  const backBtnRef = useRef<HTMLButtonElement | null>(null);
+  const closeMore = () => setMorePage(null);
+  const backToMore = () => { setMorePage("more"); requestAnimationFrame(() => displayRowRef.current?.focus()); };
   const [focusMode, setFocusMode] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [frOpen, setFrOpen] = useState(false);
   const frReturnRef = useRef<HTMLElement | null>(null);
@@ -1708,8 +1713,7 @@ export function MindmapStudio() {
     }
     setHelpOpen(false);
     setLibOpen(false);
-    setDisplayOpen(false);
-    setMoreOpen(false);
+    closeMore();
     setIconPopSel(null);
     setTbMenuSel(null);
     setFrOpen(false);
@@ -1899,11 +1903,12 @@ export function MindmapStudio() {
         return;
       }
       if (e.key === "Escape" && displayOpen) {
-        setDisplayOpen(false);
+        setMorePage("more");
+        requestAnimationFrame(() => displayRowRef.current?.focus());
         return;
       }
       if (e.key === "Escape" && moreOpen) {
-        setMoreOpen(false);
+        setMorePage(null);
         moreBtnRef.current?.focus();
         return;
       }
@@ -2172,8 +2177,7 @@ export function MindmapStudio() {
       },
     };
     setLibOpen(false);
-    setDisplayOpen(false);
-    setMoreOpen(false);
+    closeMore();
     setHelpOpen(false);
     setGuideOpen(false);
     setPaletteOpen(false);
@@ -3924,9 +3928,9 @@ export function MindmapStudio() {
 
   const enterFocus = () => {
     setLibOpen(false);
-    setDisplayOpen(false);
+    closeMore();
     setIoOpen(false);
-    setMoreOpen(false);
+    closeMore();
     setHelpOpen(false);
     setGuideOpen(false);
     setFrOpen(false);
@@ -3999,8 +4003,7 @@ export function MindmapStudio() {
       cmd("library", V.library, E.library, () => {
         libOpenerRef.current = narrow480 ? "more" : "burger";
         setLibOpen((v) => !v);
-        setDisplayOpen(false);
-        setMoreOpen(false);
+        closeMore();
       }),
       cmd("level1", `${V.detailLevel} — ${V.short}`, `${E.detailLevel} — ${E.short}`, () => trackLevelChange(1)),
       cmd("level2", `${V.detailLevel} — ${V.details}`, `${E.detailLevel} — ${E.details}`, () => trackLevelChange(2)),
@@ -4129,7 +4132,7 @@ export function MindmapStudio() {
       {focusMode ? null : (
       <header className="km-top">
         <span className="km-popwrap km-libwrap">
-          <button ref={burgerBtnRef} className={libOpen ? "on" : ""} aria-label={libOpen ? t.closeLibrary : t.openLibrary} title={libOpen ? t.closeLibrary : t.openLibrary} aria-expanded={libOpen} onClick={() => { libOpenerRef.current = "burger"; setLibOpen((v) => !v); setDisplayOpen(false); setMoreOpen(false); }}>
+          <button ref={burgerBtnRef} className={libOpen ? "on" : ""} aria-label={libOpen ? t.closeLibrary : t.openLibrary} title={libOpen ? t.closeLibrary : t.openLibrary} aria-expanded={libOpen} onClick={() => { libOpenerRef.current = "burger"; setLibOpen((v) => !v); closeMore(); }}>
             <HeaderIcon id="burger" />
             <span className="km-easy-label">{libOpen ? t.closeLibrary : t.openLibrary}</span>
           </button>
@@ -4228,162 +4231,24 @@ export function MindmapStudio() {
           <span className="km-easy-label">{t.focusShort}</span>
         </button>
         <span className="km-popwrap">
-          <button ref={moreBtnRef} className="km-iconbtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { setMoreOpen((v) => !v); setLibOpen(false); setDisplayOpen(false); }}>
+          <button ref={moreBtnRef} className="km-iconbtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { const open = morePage === null; setMorePage(open ? "more" : null); setLibOpen(false); if (open) requestAnimationFrame(() => displayRowRef.current?.focus()); }}>
             <HeaderIcon id="more" />
             <span className="km-easy-label">{t.moreActions}</span>
           </button>
-          {moreOpen ? (
+          {morePage ? (
             <>
               <button
                 className="km-popscrim"
                 aria-label={t.moreActions}
-                onClick={() => setMoreOpen(false)}
+                onClick={morePage === "display" ? backToMore : closeMore}
               />
-              <div className="km-pop km-displaypop">
-                <div className="km-menucol" role="menu">
-                  <button role="menuitem" onClick={() => { setMoreOpen(false); void exportPng(); }}>
-                    {t.exportPng}
-                  </button>
-                  <button role="menuitem" onClick={() => { setMoreOpen(false); void exportPdf(); }}>
-                    {t.exportPdf}
-                  </button>
-                  <button
-                    role="menuitem"
-                    className="km-menuitemrow"
-                    onClick={() => {
-                      setMoreOpen(false);
-                      openPalette();
-                    }}
-                  >
-                    <span>{t.findCommand}</span>
-                    <span className="km-palettekey">{"⌘K"}</span>
-                  </button>
-                  {narrow480 ? (
-                    <button
-                      role="menuitem"
-                      onClick={() => {
-                        setMoreOpen(false);
-                        libOpenerRef.current = "more";
-                        setLibOpen(true);
-                        setDisplayOpen(false);
-                      }}
-                    >
-                      {t.library}
+              <div className="km-pop km-displaypop" {...(morePage === "display" ? { role: "dialog" as const, "aria-label": t.display } : {})}>
+                {morePage === "display" ? (
+                  <>
+                    <button ref={backBtnRef} className="km-backbtn" onClick={backToMore}>
+                      {"← "}{t.backBtn}{" — "}{t.moreActions}
                     </button>
-                  ) : null}
-                  {narrow480 ? (
-                    <button
-                      role="menuitem"
-                      data-cloud-status={activeCloudStatus}
-                      onClick={() => {
-                        setMoreOpen(false);
-                        onCloudPress();
-                      }}
-                    >
-                      {activeCloudStatus === "dirty" ? `${t.notSavedToCloud} — ${t.saveToCloud}` : cloudStatusLabel}
-                    </button>
-                  ) : null}
-                  <button
-                    role="menuitem"
-                    disabled={expandAllDisabled}
-                    onClick={() => {
-                      setMoreOpen(false);
-                      expandAll();
-                    }}
-                  >
-                    {t.expandAll}
-                  </button>
-                  <button
-                    role="menuitem"
-                    disabled={collapseAllDisabled}
-                    onClick={() => {
-                      setMoreOpen(false);
-                      collapseAll();
-                    }}
-                  >
-                    {t.collapseAll}
-                  </button>
-                  {narrow480 ? (
-                    <button
-                      role="menuitem"
-                      onClick={() => {
-                        setMoreOpen(false);
-                        enterFocus();
-                      }}
-                    >
-                      {t.focusMode}
-                    </button>
-                  ) : null}
-                  <button role="menuitem" onClick={() => { setIoOpen((v) => !v); setMoreOpen(false); }}>
-                    {t.fileMap}
-                  </button>
-                  <button role="menuitem" onClick={() => { setDisplayOpen(true); setMoreOpen(false); }}>
-                    {t.display}
-                  </button>
-                  <button role="menuitem" onClick={() => { setHelpOpen(true); setMoreOpen(false); }}>
-                    {t.help}
-                  </button>
-                  <button role="menuitem" onClick={() => { setMoreOpen(false); setGuideOpen(true); }}>
-                    {t.guideAssistant}
-                  </button>
-                  <button
-                    role="menuitem"
-                    onClick={() => {
-                      setMoreOpen(false);
-                      toggleLock();
-                    }}
-                  >
-                    {locked ? t.unlockEditing : t.lockEditing}
-                  </button>
-                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-PM toggle state */}
-                  <button
-                    role="menuitem"
-                    aria-pressed={enabledFeatures.has(POMODORO_MANIFEST.id)}
-                    onClick={() => {
-                      setMoreOpen(false);
-                      void toggleFeature(POMODORO_MANIFEST);
-                    }}
-                  >
-                    {`${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
-                  </button>
-                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- ADR 0047 toggle state */}
-                  <button
-                    role="menuitem"
-                    aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)}
-                    onClick={() => {
-                      setMoreOpen(false);
-                      void toggleFeature(TTS_MANIFEST);
-                    }}
-                  >
-                    {`${t.ttsTitle}: ${enabledFeatures.has(TTS_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
-                  </button>
-                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO due toggle state */}
-                  <button role="menuitem" aria-pressed={enabledFeatures.has(DUE_MANIFEST.id)}
-                    onClick={() => { setMoreOpen(false); const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); }}>
-                    {`${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}                  </button>
-                  {featureLoadError ? <div className="km-lb">{t.pomodoroLoadError}</div> : null}
-                  <button
-                    role="menuitem"
-                    onClick={() => {
-                      setMoreOpen(false);
-                      enterPresentation();
-                    }}
-                  >
-                    {t.present}
-                  </button>
-                </div>
-              </div>
-            </>
-          ) : null}
-          {displayOpen ? (
-            <>
-              <button
-                className="km-popscrim"
-                aria-label={t.display}
-                onClick={() => setDisplayOpen(false)}
-              />
-              <div className="km-pop km-displaypop">
-                <div className="km-lb">{t.themeGroup}</div>
+<div className="km-lb">{t.themeGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.themeGroup}>
                   {(
                     [
@@ -4520,6 +4385,78 @@ export function MindmapStudio() {
                     {"A+"}
                   </button>
                 </div>
+                  </>
+                ) : (
+                <div className="km-menucol" role="menu">
+                  <div className="km-moregroup">{t.moreGroupView}</div>
+                  <button ref={displayRowRef} role="menuitem" aria-haspopup="menu" onClick={() => { setMorePage("display"); requestAnimationFrame(() => backBtnRef.current?.focus()); }}>
+                    <span>{t.display}</span> <span aria-hidden="true">{"›"}</span>
+                  </button>
+                  <button role="menuitem" className="km-menuitemrow" onClick={() => { closeMore(); openPalette(); }}>
+                    <span>{t.findCommand}</span>
+                    <span className="km-palettekey">{"⌘K"}</span>
+                  </button>
+                  {narrow480 ? (
+                    <button role="menuitem" onClick={() => { closeMore(); libOpenerRef.current = "more"; setLibOpen(true); }}>
+                      {t.library}
+                    </button>
+                  ) : null}
+                  {narrow480 ? (
+                    <button role="menuitem" onClick={() => { closeMore(); enterFocus(); }}>
+                      {t.focusMode}
+                    </button>
+                  ) : null}
+                  <div className="km-moregroup">{t.moreGroupMap}</div>
+                  <button role="menuitem" disabled={expandAllDisabled} onClick={() => { closeMore(); expandAll(); }}>
+                    {t.expandAll}
+                  </button>
+                  <button role="menuitem" disabled={collapseAllDisabled} onClick={() => { closeMore(); collapseAll(); }}>
+                    {t.collapseAll}
+                  </button>
+                  <button role="menuitem" onClick={() => { closeMore(); enterPresentation(); }}>
+                    {t.present}
+                  </button>
+                  <button role="menuitem" onClick={() => { closeMore(); toggleLock(); }}>
+                    {locked ? t.unlockEditing : t.lockEditing}
+                  </button>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-PM toggle state */}
+                  <button role="menuitem" aria-pressed={enabledFeatures.has(POMODORO_MANIFEST.id)} onClick={() => { closeMore(); void toggleFeature(POMODORO_MANIFEST); }}>
+                    {`${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
+                  </button>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- ADR 0047 toggle state */}
+                  <button role="menuitem" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void toggleFeature(TTS_MANIFEST); }}>
+                    {`${t.ttsTitle}: ${enabledFeatures.has(TTS_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
+                  </button>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO due toggle state */}
+                  <button role="menuitem" aria-pressed={enabledFeatures.has(DUE_MANIFEST.id)}
+                    onClick={() => { closeMore(); const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); }}>
+                    {`${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
+                  </button>
+                  {featureLoadError ? <div className="km-lb">{t.pomodoroLoadError}</div> : null}
+                  <button role="menuitem" onClick={() => { setHelpOpen(true); closeMore(); }}>
+                    {t.help}
+                  </button>
+                  <button role="menuitem" onClick={() => { closeMore(); setGuideOpen(true); }}>
+                    {t.guideAssistant}
+                  </button>
+                  <span className="km-sep km-seph" aria-hidden="true" />
+                  <div className="km-moregroup">{t.moreGroupFile}</div>
+                  <button role="menuitem" onClick={() => { closeMore(); void exportPng(); }}>
+                    {t.exportPng}
+                  </button>
+                  <button role="menuitem" onClick={() => { closeMore(); void exportPdf(); }}>
+                    {t.exportPdf}
+                  </button>
+                  <button role="menuitem" onClick={() => { setIoOpen((v) => !v); closeMore(); }}>
+                    {t.fileMap}
+                  </button>
+                  {narrow480 ? (
+                    <button role="menuitem" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
+                      {activeCloudStatus === "dirty" ? `${t.notSavedToCloud} — ${t.saveToCloud}` : cloudStatusLabel}
+                    </button>
+                  ) : null}
+                </div>
+                )}
               </div>
             </>
           ) : null}
