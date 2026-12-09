@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"; import { test } from "node:test";
-import { parseMindmapDetailed, serializeMindmap, setDue, setDone, dueStatus, isValidDueDate } from "./mindmap.ts";
+import { parseMindmapDetailed, serializeMindmap, setDue, setDone, dueStatus, isValidDueDate, addDueDays, nextSaturdayISO, dueQuickPicks } from "./mindmap.ts";
 const file = (due) => ({ langs:["vi"], root:{ t:{vi:"Gốc"}, d:{vi:"đ"}, c:[{t:{vi:"Việc A"}, d:{vi:"đ"}, due}] } });
 test("due valid calendar only", () => {
   assert.equal(isValidDueDate("2026-02-29"), false); assert.equal(isValidDueDate("2024-02-29"), true);
@@ -23,4 +23,13 @@ test("setDue validates, serialize only for Việc", () => {
   assert.equal(setDue(s,id,"junk").nodes.find(x=>x.id===id).due,"2026-12-11");
   const out = serializeMindmap(s,"vi").file; assert.equal(out.root.c[0].due,"2026-12-11");
   s = setDue(s,id,null); assert.equal(serializeMindmap(s,"vi").file.root.c[0].due, undefined);
+});
+
+test("ADR0052 quick picks: month/year edges, Saturday rule", () => {
+  assert.equal(addDueDays("2026-12-31",7),"2027-01-07");
+  assert.equal(addDueDays("2026-12-31",1),"2027-01-01");
+  assert.equal(nextSaturdayISO("2026-12-12"),"2026-12-12"); // Sat
+  assert.equal(nextSaturdayISO("2026-12-13"),"2026-12-19"); // Sun -> +6
+  assert.equal(nextSaturdayISO("2026-12-09"),"2026-12-12"); // Wed
+  assert.deepEqual(dueQuickPicks("2026-12-31").map(x=>x.value),["2026-12-31","2027-01-01","2027-01-07","2027-01-02"]);
 });
