@@ -30,6 +30,7 @@ interface Props {
   onExportOpml?: () => void;
   onImportOpmlFile?: (file: File) => void;
   onShareLink?: () => void;
+  onSharePage?: () => void;
 }
 
 export function JsonPanel({
@@ -51,6 +52,7 @@ export function JsonPanel({
   onExportOpml,
   onImportOpmlFile,
   onShareLink,
+  onSharePage,
 }: Props) {
   const opmlFileRef = useRef<HTMLInputElement | null>(null);
   return (
@@ -119,6 +121,7 @@ export function JsonPanel({
         <>
           <div className="km-cloudrow">
             <button onClick={onShareLink}>{t.shareLink}</button>
+            {onSharePage ? <button onClick={onSharePage}>{t.sharePage}</button> : null}
           </div>
           <p className="km-hint">{t.sharePrivacy}</p>
         </>
