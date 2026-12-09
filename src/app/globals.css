@@ -180,8 +180,8 @@ textarea, select, input[type="text"] { font: inherit; font-size: var(--text-cont
 .km-help { position: relative; background: var(--bg); color: var(--ink); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: calc(var(--space-xs) * 3.5) calc(var(--space-xs) * 5) calc(var(--space-xs) * 5); width: min(720px, 92vw); max-height: 88dvh; overflow: auto; }
 .km-helphead { display: flex; align-items: center; justify-content: space-between; }
 .km-help .km-keys { margin-top: var(--space-xs); }
-.km-smartchip { position: fixed; left: 50%; transform: translateX(-50%); bottom: 86px; z-index: var(--z-pop); display: flex; gap: var(--space-sm); align-items: center; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-sm) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow); max-width: min(92vw, 560px); font-size: var(--text-sm); }
-.km-smartchip button { min-width: var(--control-min); min-height: var(--control-min); padding: 2px calc(var(--space-xs) * 2.5); flex: none; }
+.km-smartchip { position: fixed; left: 50%; transform: translateX(-50%); bottom: 86px; z-index: var(--z-pop); display: flex; gap: var(--space-sm); align-items: center; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-sm) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow); max-width: min(92vw, 560px); font-size: var(--text-sm); pointer-events: none; }
+.km-smartchip button { pointer-events: auto; min-width: var(--control-min); min-height: var(--control-min); padding: 2px calc(var(--space-xs) * 2.5); flex: none; }
 .km-welcome { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--space-lg) * 3); z-index: var(--z-pop); display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; justify-content: center; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-sm) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow); max-width: min(94vw, 820px); font-size: var(--text-easy); }
 .km-welcome button { min-width: var(--control-min); min-height: var(--control-min); padding: 2px calc(var(--space-xs) * 2.5); flex: none; font-size: var(--text-easy); }
 .km-welcome-btn { border-radius: var(--radius-pill); }
@@ -371,6 +371,10 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 
 .km-ol .km-ol-grip { cursor: grab; touch-action: none; padding: 0 var(--space-xs); color: var(--ink-soft); }
 .km-ol .km-ol-btn { min-width: 40px; min-height: 40px; margin-left: var(--space-xs); }
+.km-ol-blocked { opacity: 0.45; }
+.km-ol-blockednote, .km-menu-blockednote { color: var(--ink-soft); font-size: var(--text-sm); margin-left: var(--space-xs); }
+@keyframes km-lp-pending { from { box-shadow: 0 0 0 0 transparent; } to { box-shadow: 0 0 0 2px var(--ink-soft); } }
+.km-lp-pending { animation: km-lp-pending 500ms linear forwards; }
 .km-ol .km-ol-editwrap { display: inline-flex; flex-direction: column; }
 .km-ol .km-ol-edit { min-height: 40px; min-width: 12rem; }
 .km-ol .km-ol-hint { font-size: var(--text-sm); color: var(--ink-soft); }
