@@ -141,6 +141,36 @@ test("help opens from the ⋯ menu and from the ? key", async ({ page }) => {
   await expect(dialog).toBeHidden();
 });
 
+test("first-open welcome line shows once, suppresses smart hints, dismiss persists", async ({ page }) => {
+  await page.goto("/");
+  const welcome = page.locator(".km-welcome");
+  await expect(welcome).toBeVisible();
+  await expect(welcome).toContainText("Bản mẫu");
+  await expect(welcome).toContainText("Hoàn tác");
+  await expect(page.getByRole("button", { name: "Vẽ bản đồ đầu tiên" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bắt đầu từ mẫu" })).toBeVisible();
+  const btnBox = await page.getByRole("button", { name: "Đã hiểu" }).boundingBox();
+  expect(btnBox?.height).toBeGreaterThanOrEqual(48);
+  await expect(page.locator(".km-smartchip")).toHaveCount(0);
+  await page.getByRole("button", { name: "Đã hiểu" }).click();
+  await expect(welcome).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".km-welcome")).toHaveCount(0);
+});
+
+test("editing a topic marks the welcome acted and it stays gone", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".km-welcome")).toBeVisible();
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Chủ đề đã sửa");
+  await editor.press("Escape");
+  await expect(page.locator(".km-welcome")).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".km-welcome")).toHaveCount(0);
+});
+
 test("smart hint shows at most one and is remembered after dismiss", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Thư viện" }).click();
@@ -1933,6 +1963,8 @@ test("library drawer at 390px closes after picking a map", async ({ page }) => {
 });
 
 test("lock mode blocks every edit path but keeps reading open; unlocking restores edits with one undo step", async ({ page }) => {
+  // Welcome line suppresses smart hints until resolved (ADR 0049); seed it seen so the lock hint can show.
+  await page.addInitScript(() => localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" })));
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
   const lockBtn = page.locator("header .km-lockbtn");

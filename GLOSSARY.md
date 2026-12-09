@@ -205,6 +205,9 @@ _Avoid_: Zen mode (in Vietnamese UI text)
 An explanation of a Chủ đề, written per language. A Chủ đề may have none.
 _Avoid_: Mô tả
 
+**Dòng chào lần đầu (first-open welcome line)**:
+The one persistent line attached to the canvas on the very first open on a device (ADR 0049): it says the open Bản đồ is the Bản mẫu they may freely edit and Hoàn tác, how to start editing/adding, and carries the word buttons "Vẽ bản đồ đầu tiên" (opens the Trợ lý first-map flow) and — only when templates are really in the build — "Bắt đầu từ mẫu"; it never auto-hides, suppresses smart hints while visible, and is remembered only on the device (`kwanmind.welcome.v1`). _Avoid_: modal chào mừng, tour hướng dẫn, banner quảng cáo
+
 **Dàn ý**:
 A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them. Since ADR 0048 it is also editable inline: tap/click selects (syncing the canvas selection), double-click/F2/second tap edits, Enter adds a sibling row, Tab/Shift+Tab indent/outdent, and the ⋮⋮ grip reorders. In search or only-unfinished mode it is jump-only (banner says to turn the filter off to edit). _Avoid_: Outline (in Vietnamese UI text)
 
