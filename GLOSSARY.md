@@ -66,6 +66,13 @@ tương đối kèm hash + kích thước (field `im`, ADR 0038). Không bao gi�
 URL ngoài hay base64. OPML chỉ mang `imageRef` tuỳ chọn, không kèm file.
 _Avoid_: ảnh đính kèm bằng link, base64 trong JSON
 
+**Nhãn màu**:
+A user-chosen classification colour on a Chủ đề in a Bản đồ (mint / blush /
+lavender / horn / neutral), stored in the File bản đồ as the optional field
+`col` — a semantic token, never hex — and rendered through the brand tokens
+in `tokens.css` (ADR 0041). Distinct from Nhãn (`tags`) on a Bài.
+_Avoid_: Nhãn (alone, for this concept), color tag, hex color
+
 **Hình dạng**:
 The outline of a Chủ đề on the Bản đồ — Bo góc (default), Chữ nhật or
 Viên nang — at most one per Chủ đề, stored as the optional field `s` in
@@ -87,6 +94,10 @@ heart, people) attached to a Chủ đề — at most one per Chủ đề, never 
 Chủ đề gốc. Stored as an optional field in the File bản đồ; an unknown id
 is dropped and reported on import.
 _Avoid_: Icon (in Vietnamese UI text)
+
+**Nhãn màu**:
+Một màu phân loại người dùng tự gắn cho một Chủ đề trong Bản đồ, lưu trong File dưới dạng mã màu ngữ nghĩa (`col`) và hiển thị qua token thương hiệu. Khác Nhãn của Bài.
+_Avoid_: Nhãn (không kèm "màu" cho khái niệm này)
 
 **Hình dạng**:
 Hình bao ngoài một Chủ đề trên Bản đồ — Bo góc (mặc định), Chữ nhật hoặc Viên nang — tối đa một, lưu tuỳ chọn trong File bản đồ; giá trị lạ bị bỏ và báo khi nhập.
