@@ -118,6 +118,7 @@ import {
 import { Dock } from "./studio/Dock";
 import { HeaderIcon } from "./studio/HeaderIcon";
 import { NodeActionsMenu } from "./studio/NodeActionsMenu";
+import { EmptyCanvasMenu } from "./studio/EmptyCanvasMenu";
 import {
   loadFirstMap,
   saveFirstMap,
@@ -752,6 +753,14 @@ export function MindmapStudio() {
   const [ctxMenu, setCtxMenu] = useState<{ id: number; x: number; y: number; autoFocus: boolean } | null>(null);
   const ctxMenuOpen = ctxMenu !== null;
   const closeCtxMenu = () => setCtxMenu(null);
+  const [emptyCtxMenu, setEmptyCtxMenu] = useState<{ x: number; y: number; cx: number; cy: number } | null>(null);
+  const emptyCtxOpen = emptyCtxMenu !== null;
+  const closeEmptyCtxMenu = () => setEmptyCtxMenu(null);
+  const emptyLongPressRef = useRef<{ id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const cancelEmptyLongPress = () => {
+    if (emptyLongPressRef.current) clearTimeout(emptyLongPressRef.current.timer);
+    emptyLongPressRef.current = null;
+  };
   const nodeLongPressRef = useRef<{ id: number; nodeId: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
   const ctxRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -761,6 +770,20 @@ export function MindmapStudio() {
     const nx = Math.max(8, Math.min(ctxMenu.x, window.innerWidth - r.width - 8));
     if (ny !== ctxMenu.y || nx !== ctxMenu.x) setCtxMenu({ ...ctxMenu, x: nx, y: ny });
   }, [ctxMenu]);
+  useEffect(() => {
+    if (!emptyCtxMenu || !ctxRef.current) return;
+    const r = ctxRef.current.getBoundingClientRect();
+    const ny = Math.max(8, Math.min(emptyCtxMenu.y, window.innerHeight - r.height - 8));
+    const nx = Math.max(8, Math.min(emptyCtxMenu.x, window.innerWidth - r.width - 8));
+    if (ny !== emptyCtxMenu.y || nx !== emptyCtxMenu.x) setEmptyCtxMenu({ ...emptyCtxMenu, x: nx, y: ny });
+  }, [emptyCtxMenu]);
+  useEffect(() => {
+    if (!emptyCtxOpen) return;
+    const close = () => setEmptyCtxMenu(null);
+    window.addEventListener("resize", close);
+    window.addEventListener("blur", close);
+    return () => { window.removeEventListener("resize", close); window.removeEventListener("blur", close); };
+  }, [emptyCtxOpen]);
   useEffect(() => {
     if (!ctxMenuOpen) return;
     const close = () => setCtxMenu(null);
@@ -1421,6 +1444,20 @@ export function MindmapStudio() {
     setCtxMenu({ id, x, y, autoFocus });
   };
 
+  // Empty-canvas context menu (ADR 0050): same semantics as double-click on
+  // empty canvas (child of the selected topic, at the touch point in free mode).
+  const openEmptyCtxMenu = (clientX: number, clientY: number) => {
+    if (presentation || editing !== null) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    cancelEmptyLongPress();
+    panRef.current = null;
+    setCtxMenu(null);
+    setTbMenuSel(null);
+    setEmptyCtxMenu({ x: clientX, y: clientY, cx: (clientX - rect.left) / zoomRef.current, cy: (clientY - rect.top) / zoomRef.current });
+  };
+
   const addChildAndEdit = (parentId: number, at?: { x: number; y: number }) => {
     setSession((s) => addChildSession(s, parentId, curLang, at));
   };
@@ -1773,6 +1810,11 @@ export function MindmapStudio() {
         document.querySelector<HTMLElement>(`[data-node-id="${id}"]`)?.focus();
         return;
       }
+      if (e.key === "Escape" && emptyCtxMenu) {
+        setEmptyCtxMenu(null);
+        stageRef.current?.focus();
+        return;
+      }
       if (e.key === "Escape" && tbMenuOpen) {
         setTbMenuSel(null);
         tbBtnRef.current?.focus();
@@ -1866,7 +1908,7 @@ export function MindmapStudio() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -2296,12 +2338,13 @@ export function MindmapStudio() {
     window.addEventListener("pointerup", onUp);
   };
 
-  const anyPopoverOpen = libOpen || displayOpen || moreOpen || tbMenuOpen || ctxMenuOpen || iconPopOpen || dockZoomOpen;
+  const anyPopoverOpen = libOpen || displayOpen || moreOpen || tbMenuOpen || ctxMenuOpen || emptyCtxOpen || iconPopOpen || dockZoomOpen;
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
     const onWheel = (e: WheelEvent) => {
       if (ctxMenuOpen) setCtxMenu(null);
+      if (emptyCtxOpen) setEmptyCtxMenu(null);
       if (presentation) {
         e.preventDefault();
         return;
@@ -2333,7 +2376,7 @@ export function MindmapStudio() {
       stage.removeEventListener("wheel", onWheel);
       stage.removeEventListener("gesturestart", onGesture as EventListener);
     };
-  }, [editing, anyPopoverOpen, ctxMenuOpen, presentation]);
+  }, [editing, anyPopoverOpen, ctxMenuOpen, emptyCtxOpen, presentation]);
 
   const clampZoom = (z: number) => Math.max(0.3, Math.min(2, z));
   const onStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -2355,6 +2398,7 @@ export function MindmapStudio() {
         lassoRef.current = null;
         setLassoRect(null);
         dragAbortRef.current?.();
+        cancelEmptyLongPress();
         panRef.current = null;
         const pts = [...stagePointersRef.current.entries()];
         const [a, b] = pts;
@@ -2409,6 +2453,12 @@ export function MindmapStudio() {
         startScrollTop: stageRef.current.scrollTop,
         moved: false,
       };
+      if (editing === null) {
+        cancelEmptyLongPress();
+        const lp = { id: e.pointerId, x: e.clientX, y: e.clientY, timer: undefined as unknown as ReturnType<typeof setTimeout> };
+        lp.timer = setTimeout(() => { emptyLongPressRef.current = null; openEmptyCtxMenu(lp.x, lp.y); }, 500);
+        emptyLongPressRef.current = lp;
+      }
     }
   };
   const onStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -2424,6 +2474,7 @@ export function MindmapStudio() {
       }
       return;
     }
+    if (emptyLongPressRef.current && Math.hypot(e.clientX - emptyLongPressRef.current.x, e.clientY - emptyLongPressRef.current.y) > 10) cancelEmptyLongPress();
     if (nodeLongPressRef.current && Math.hypot(e.clientX - nodeLongPressRef.current.x, e.clientY - nodeLongPressRef.current.y) > 10) {
       clearTimeout(nodeLongPressRef.current.timer);
       nodeLongPressRef.current = null;
@@ -2434,6 +2485,7 @@ export function MindmapStudio() {
     }
     if (stagePointersRef.current.has(e.pointerId)) {
     if (ctxMenuOpen && !(e.target as HTMLElement).closest("[data-ctxmenu]")) setCtxMenu(null);
+    if (emptyCtxOpen && !(e.target as HTMLElement).closest("[data-emptyctxmenu]")) setEmptyCtxMenu(null);
     stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
     if (editing !== null) pinchRef.current = null;
@@ -2491,6 +2543,7 @@ export function MindmapStudio() {
       }
       return;
     }
+    if (emptyLongPressRef.current?.id === e.pointerId) cancelEmptyLongPress();
     if (nodeLongPressRef.current?.id === e.pointerId) {
       clearTimeout(nodeLongPressRef.current.timer);
       nodeLongPressRef.current = null;
@@ -4469,9 +4522,18 @@ export function MindmapStudio() {
                 className={`km-stage${presentation && !presentChromeShown ? " km-stage-present-hidecursor" : ""}`}
                 data-s={activeRuntime ? stageStyle.split(":")[0] : stageStyle}
                 data-km-stage=""
+                tabIndex={-1}
                 data-present={presentation ? "on" : undefined}
                 data-present-anim-duration={presentation ? presentAnimMs : undefined}
                 onDoubleClick={onStageDoubleClick}
+                onContextMenu={(e) => {
+                  if (presentation) return;
+                  if ((e.target as HTMLElement).closest(".km-node")) return;
+                  if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable='true'], button")) return;
+                  if (editing !== null) return;
+                  e.preventDefault();
+                  openEmptyCtxMenu(e.clientX, e.clientY);
+                }}
                 onPointerDown={onStagePointerDown}
                 onPointerMove={onStagePointerMove}
                 onPointerUp={onStagePointerEnd}
@@ -4945,6 +5007,33 @@ export function MindmapStudio() {
                           branchFocused={focusedBranchId === ctxMenu.id}
                           crosslinkActive={linkFrom !== null}
                           autoFocus={ctxMenu.autoFocus}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+                  {emptyCtxMenu && view === "map" && !presentation ? (
+                    <div
+                      ref={ctxRef}
+                      data-emptyctxmenu=""
+                      style={{
+                        position: "fixed",
+                        left: Math.max(8, Math.min(emptyCtxMenu.x, vw - 248)),
+                        top: Math.max(8, Math.min(emptyCtxMenu.y, Math.max(8, window.innerHeight - 500))),
+                        zIndex: 80,
+                      }}
+                    >
+                      <button className="km-popscrim" aria-label={t.moreActions} onClick={closeEmptyCtxMenu} />
+                      <div className="km-pop km-tbpop" style={{ position: "relative" }}>
+                        <EmptyCanvasMenu
+                          childLabel={t.child}
+                          fitLabel={t.fit}
+                          locked={locked}
+                          onAddChild={() => {
+                            addChildAndEdit(sel, mode === "free" ? { x: emptyCtxMenu.cx, y: emptyCtxMenu.cy } : undefined);
+                            learnHint("child");
+                          }}
+                          onFit={fitZoom}
+                          onClose={closeEmptyCtxMenu}
                         />
                       </div>
                     </div>
