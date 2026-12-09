@@ -90,6 +90,10 @@ import {
   splitTopicSession,
   toggleLinkFrom,
   undoSession,
+  jumpToSession,
+  serializeHistory,
+  applyStoredHistory,
+  type StoredHistory,
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
@@ -447,8 +451,26 @@ export function MindmapStudio() {
   const [sessionEntryId, setSessionEntryId] = useState(active.id);
   if (sessionEntryId !== active.id) {
     setSessionEntryId(active.id);
-    setSession(createSession(active.state, active.locked === true));
+    let fresh = createSession(active.state, active.locked === true);
+    try {
+      const raw = window.localStorage.getItem(`kwanmind.history.v1:${active.id}`);
+      if (raw) fresh = applyStoredHistory(fresh, JSON.parse(raw) as StoredHistory);
+    } catch { /* corrupt/quota: start RAM-only */ }
+    setSession(fresh);
   }
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [HistoryPanelComp, setHistoryPanelComp] = useState<React.ComponentType<{ t: StudioStrings; session: SessionState; onJump: (i:number)=>void; onClear: ()=>void; onClose: ()=>void }> | null>(null);
+  useEffect(() => {
+    if (!historyOpen || HistoryPanelComp) return;
+    let alive = true;
+    void import("./studio/HistoryPanel").then((m) => { if (alive) setHistoryPanelComp(() => m.default); });
+    return () => { alive = false; };
+  }, [historyOpen, HistoryPanelComp]);
+  // Device-local history persistence (ADR 0041): silent RAM-only fallback on quota.
+  useEffect(() => {
+    if (!session.undoStack.length && !session.redoStack.length) return;
+    try { window.localStorage.setItem(`kwanmind.history.v1:${active.id}`, JSON.stringify(serializeHistory(session))); } catch { /* quota */ }
+  }, [session.undoStack, session.redoStack, session.currentAt, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const { map, sel, multi, editing, editDraft: editText, editSelectAll, linkFrom } = session;
   const storedUi = useSyncExternalStore(subscribeStored, readStoredUiLang, getViSnapshot);
   const [uiOverride, setUiOverride] = useState<UiLang | null>(null);
@@ -3630,6 +3652,7 @@ export function MindmapStudio() {
       cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length),
       cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length),
       cmd("focus", V.focusMode, E.focusMode, enterFocus),
+      cmd("history", V.historyTitle, E.historyTitle, () => setHistoryOpen(true)),
       cmd("png", V.exportPng, E.exportPng, () => void exportPng()),
       cmd("filemap", V.fileMap, E.fileMap, () => setIoOpen((v) => !v)),
       cmd("guide", V.guideAssistant, E.guideAssistant, () => setGuideOpen(true)),
@@ -5346,6 +5369,11 @@ export function MindmapStudio() {
         onFit={fitZoom}
         onRoot={centreRoot}
       />
+      {historyOpen && HistoryPanelComp ? (
+        <HistoryPanelComp t={t} session={session} onJump={(i) => { setSession((s) => jumpToSession(s, i)); setHistoryOpen(false); }}
+          onClear={() => { try { window.localStorage.removeItem(`kwanmind.history.v1:${active.id}`); } catch {} setSession((s) => ({ ...s, undoStack: [], redoStack: [], stepAt: [], redoAt: [], currentAt: undefined })); setHistoryOpen(false); }}
+          onClose={() => setHistoryOpen(false)} />
+      ) : null}
     </main>
   );
 }

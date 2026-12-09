@@ -465,3 +465,5 @@ import OPML để node không ảnh. PNG/PDF nhúng ảnh đã resize thành str
 tương đối thuần, hash sai định dạng, >2 MB, >1600px, mime lạ) thì bỏ ảnh,
 báo trong `skippedImages`, Bản đồ vẫn tải. Thiếu blob trên thiết bị đang
 mở thì node hiện không thumbnail, không fetch mạng.
+
+PO-HIST — Bảng lịch sử thay đổi (ADR 0041): cột dọc mới nhất trước, mỗi Bước thay đổi có giờ + nhãn suy từ diff (Thêm/Sửa chữ/Xóa/Chuyển/Thay đổi + tên Chủ đề), bước Hiện tại đánh dấu, phần tương lai (redo) mờ/tách riêng. Bấm bước = `jumpToSession` qua undo/redo, không hỏi xác nhận; đang khóa chỉ xem. Lưu localStorage `kwanmind.history.v1:<mapId>` tối đa 60 bước/~5 MB FIFO, hết quota hạ im lặng chỉ-RAM; tuyệt đối không vào File bản đồ/Drive. Có nút Xóa lịch sử. Panel UI lõi tải lười dynamic import lần đầu mở, không qua ADR 0027. Hàm thuần trong `src/lib/studio.ts`: `diffHistoryLabel`, `historyTimeline`, `jumpToSession`, `serializeHistory`/`applyStoredHistory` + test trong `studio.test.mjs`.
