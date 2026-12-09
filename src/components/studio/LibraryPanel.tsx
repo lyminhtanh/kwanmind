@@ -12,6 +12,7 @@ import {
   type LibraryState,
 } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
+import { useLongPress } from "./useLongPress";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 
 const ROOT_KEY = "__root";
@@ -78,6 +79,32 @@ export function LibraryPanel({
   const searchComposingRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [focusKey, setFocusKey] = useState<string>(`entry:${lib.activeId}`);
+  const pendingMenuKeyRef = useRef<string | null>(null);
+  const longFiredAtRef = useRef(-1e9);
+  const justLongPressed = () =>
+    // eslint-disable-next-line react-hooks/purity -- event timestamp, not render
+    performance.now() - longFiredAtRef.current < 900;
+  const openRowMenu = (key: string) => {
+    setFocusKey(key);
+    setMoveForEntry(null);
+    setOpenMenuKey((cur) => (cur === key ? null : key));
+  };
+  const libLongPress = useLongPress(() => {
+    const key = pendingMenuKeyRef.current;
+    if (!key) return;
+    // eslint-disable-next-line react-hooks/purity -- event timestamp, not render
+    longFiredAtRef.current = performance.now();
+    openRowMenu(key);
+  });
+  const longPressHandlers = (key: string) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      pendingMenuKeyRef.current = key;
+      libLongPress.onPointerDown(e);
+    },
+    onPointerMove: libLongPress.onPointerMove,
+    onPointerUp: libLongPress.onPointerUp,
+    onPointerCancel: libLongPress.onPointerCancel,
+  });
   const rowRefs = useRef<Record<string, HTMLElement | null>>({});
   const editInputRef = useRef<HTMLInputElement | null>(null);
   const mountedRef = useRef(false);
@@ -160,6 +187,37 @@ export function LibraryPanel({
   const onTreeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("input, textarea, select")) return;
     const idx = visibleRows.findIndex((r) => r.key === focusKey);
+    const targetMenu = (e.target as HTMLElement).closest("[data-library-menu]");
+    if (targetMenu && openMenuKey) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpenMenuKey(null);
+        setMoveForEntry(null);
+        focusRow(openMenuKey);
+        return;
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const items = [...targetMenu.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)')];
+        if (items.length) {
+          e.preventDefault();
+          const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+          items[(idx + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+        }
+        return;
+      }
+    }
+    if ((e.shiftKey && e.key === "F10") || e.key === "ContextMenu") {
+      const row = visibleRows.find((r) => r.key === focusKey);
+      if (!row || row.kind === "root") return;
+      e.preventDefault();
+      openRowMenu(row.key);
+      window.setTimeout(() => {
+        document
+          .querySelector<HTMLButtonElement>(`[data-library-menu="${row.key}"] button[role="menuitem"]:not(:disabled)`)
+          ?.focus();
+      }, 0);
+      return;
+    }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const next = e.key === "ArrowDown" ? Math.min(idx + 1, visibleRows.length - 1) : Math.max(idx - 1, 0);
@@ -238,7 +296,16 @@ export function LibraryPanel({
           e.dataTransfer.effectAllowed = "move";
         }}
         onFocus={() => setFocusKey(key)}
+        {...longPressHandlers(key)}
+        onContextMenu={(e) => {
+          if (editingEntryId === entry.id) return;
+          if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable='true'], button")) return;
+          e.preventDefault();
+          e.stopPropagation();
+          openRowMenu(key);
+        }}
         onClick={(e) => {
+          if (justLongPressed()) return;
           if (editingEntryId === entry.id) return;
           if ((e.target as HTMLElement).closest("button, input")) return;
           openEntry(entry.id);
@@ -316,7 +383,7 @@ export function LibraryPanel({
                       setMoveForEntry(null);
                     }}
                   />
-                  <div className="km-pop km-libpop">
+                    <div className="km-pop km-libpop" data-library-menu={key}>
                     <div className="km-menucol" role="menu">
                       <button
                         role="menuitem"
@@ -405,7 +472,16 @@ export function LibraryPanel({
         className={`km-outline-item km-libfolder${dragOverKey === rowKey ? " km-drop" : ""}`}
         style={{ cursor: "pointer" }}
         onFocus={() => setFocusKey(rowKey)}
+        {...(folder ? longPressHandlers(rowKey) : {})}
+        onContextMenu={(e) => {
+          if (!folder || editing) return;
+          if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable='true'], button")) return;
+          e.preventDefault();
+          e.stopPropagation();
+          openRowMenu(rowKey);
+        }}
         onClick={(e) => {
+          if (justLongPressed()) return;
           if (editing) return;
           if ((e.target as HTMLElement).closest("button, input")) return;
           if (!editing) toggleExpand(key);
@@ -477,7 +553,7 @@ export function LibraryPanel({
                       aria-label={t.moreActions}
                       onClick={() => setOpenMenuKey(null)}
                     />
-                    <div className="km-pop km-libpop">
+                  <div className="km-pop km-libpop" data-library-menu={rowKey}>
                       <div className="km-menucol" role="menu">
                         <button
                           role="menuitem"
