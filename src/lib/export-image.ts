@@ -36,7 +36,7 @@ export interface ExportPalette {
 /** Fixed stage palettes from globals.css (Mono comes from CSS variables). */
 export const STAGE_EXPORT_PALETTES: Record<"sky" | "warm" | "night", ExportPalette> = {
   sky: { bg: "#f3f8fd", nodeBg: "#ffffff", nodeText: "#17324d", line: "#4a90d9", root: "#2f6fb5", progress: "#4a90d9", hullLine: "#4a90d9", hullFill: "#dceafa" },
-  warm: { bg: "#fff6e8", nodeBg: "#fffdf8", nodeText: "#4a2f12", line: "#d98a3a", root: "#c9701c", progress: "#d98a3a", hullLine: "#d98a3a", hullFill: "#fbeed3" },
+  warm: { bg: "#fff6e8", nodeBg: "#fffdf8", nodeText: "#4a2f12", line: "#c97622", root: "#c9701c", progress: "#c97622", hullLine: "#c97622", hullFill: "#fbeed3" },
   night: { bg: "#10151c", nodeBg: "#1b2430", nodeText: "#e3edf5", line: "#58c4a2", root: "#2c8f77", progress: "#58c4a2", hullLine: "#58c4a2", hullFill: "#16302a" },
 };
 

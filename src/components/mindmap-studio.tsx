@@ -579,8 +579,8 @@ export function MindmapStudio() {
       nodeBg: pick("--bg", "#ffffff"),
       nodeText: pick("--ink", "#17324d"),
       line: pick("--muted", "#4a90d9"),
-      root: pick("--accent", "#1c9c85"),
-      progress: pick("--accent", "#1c9c85"),
+      root: pick("--accent", "#07594a"),
+      progress: pick("--accent", "#07594a"),
     };
   };
   const openStyleEditorCreate = () => {
@@ -4214,7 +4214,7 @@ export function MindmapStudio() {
             <div style={{ overflow: "auto", position: "relative", height: 360, marginTop: 10 }}>
               <svg style={{ position: "absolute", inset: 0 }} width={Math.max(...sharedMap.nodes.map((n) => n.x + 220), 640)} height={Math.max(...sharedMap.nodes.map((n) => n.y + 60), 360)} aria-hidden="true">
                 {sharedMap.nodes.filter((n) => n.parent !== 0).map((n) => { const p = sharedMap.nodes.find((x) => x.id === n.parent); return p ? <line key={`e${n.id}`} x1={p.x + 200} y1={p.y + 19} x2={n.x} y2={n.y + 19} stroke="var(--muted, #888)" /> : null; })}
-                {sharedMap.links.map((l, i) => { const a = sharedMap.nodes.find((x) => x.id === l.from); const b = sharedMap.nodes.find((x) => x.id === l.to); return a && b ? <line key={`l${i}`} x1={a.x + 200} y1={a.y + 19} x2={b.x} y2={b.y + 19} stroke="var(--accent, #1c9c85)" strokeDasharray="5 4" /> : null; })}
+                {sharedMap.links.map((l, i) => { const a = sharedMap.nodes.find((x) => x.id === l.from); const b = sharedMap.nodes.find((x) => x.id === l.to); return a && b ? <line key={`l${i}`} x1={a.x + 200} y1={a.y + 19} x2={b.x} y2={b.y + 19} stroke="var(--accent, #07594a)" strokeDasharray="5 4" /> : null; })}
               </svg>
               {sharedMap.nodes.map((n) => (
                 <div key={n.id} style={{ position: "absolute", left: n.x, top: n.y, width: 200, minHeight: 38, boxSizing: "border-box", padding: "8px 10px", border: "1px solid var(--line, #ccc)", borderRadius: 8, background: "var(--bg, #fff)", color: "var(--ink, inherit)", overflowWrap: "anywhere" }}>
@@ -5127,9 +5127,9 @@ export function MindmapStudio() {
                 <div
                   className="km-lb"
                   role="alert"
-                  style={{ marginTop: 8, color: worst < 4.5 ? "var(--danger)" : undefined }}
+                  style={{ marginTop: 8, color: "var(--danger)" }}
                 >
-                  {(worst < 4.5 ? t.canvasContrastBlock : t.canvasContrastWarn).replace(
+                  {t.canvasContrastBlock.replace(
                     "{ratio}",
                     worst.toFixed(1),
                   )}
@@ -5147,7 +5147,7 @@ export function MindmapStudio() {
                     const normalized = normalizeCanvasColors(styleEditor.colors);
                     if (!normalized) return true;
                     const ratios = paletteContrast(normalized);
-                    return Math.min(ratios.nodeOnNode, ratios.nodeOnStage) < 4.5;
+                    return Math.min(ratios.nodeOnNode, ratios.nodeOnStage) < 7;
                   })()
                 }
                 onClick={() => saveStyleEditor()}

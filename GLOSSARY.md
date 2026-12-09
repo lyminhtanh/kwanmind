@@ -92,7 +92,8 @@ _Avoid_: Shape (in Vietnamese UI text), node shape
 Display popover like the built-in stage styles. Selection is device-local
 (`gallery:<id>` in `kwanmind.canvasStyles.v1`): never in the File bản đồ,
 never one of the 20 custom-style slots; editing a gallery palette creates a
-custom style. Every gallery palette passes contrast ≥ 4.5:1.
+custom style. Gate (ADR 0042): readable text ≥ 7:1, meaningful non-text ≥ 3:1;
+custom styles below 7:1 cannot be saved and stored ones are dropped on load.
 _Avoid_: Theme (in Vietnamese UI text), gói phong cách (it is data, not a
 lazy package — ADR 0027)
 
