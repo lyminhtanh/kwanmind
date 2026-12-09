@@ -5,6 +5,8 @@ import { ShapePicker } from "./ShapePicker";
 import type { TopicColor, TopicShape } from "@/lib/mindmap";
 const TopicColorPicker = lazy(() => import("./TopicColorPicker"));
 import type { TopicIconId } from "@/lib/topic-icon-paths";
+
+const MORE_KEY = "kwanmind.railMore";
 import { normalizeExternalUrl, type AttachmentRef } from "@/lib/mindmap";
 
 export interface AsideRow {
@@ -115,6 +117,30 @@ export function NotePanel({
   readAloud = null,
 }: Props) {
   const [urlError, setUrlError] = useState(false);
+  const [moreOpen, setMoreOpen] = useState<boolean>(() => {
+    try { return window.localStorage.getItem(MORE_KEY) === "open"; } catch { return false; }
+  });
+  const toggleMore = () => {
+    setMoreOpen((prev) => {
+      const next = !prev;
+      try { window.localStorage.setItem(MORE_KEY, next ? "open" : "closed"); } catch { /* device-local only */ }
+      return next;
+    });
+  };
+  const moreHasParts: string[] = [
+    ...(iconValue ? [t.mark] : []),
+    ...(shapeValue ? [t.shape] : []),
+    ...(colorValue ? [t.topicColor] : []),
+    ...(imageUrl ? [t.nodeImage] : []),
+    ...(attachments.length ? [t.topicAttachments] : []),
+    ...(externalUrl ? [t.externalLink] : []),
+  ];
+  const showMoreGroup = Boolean(
+    (iconLabels && onPickIcon && onRemoveIcon && !selectedIsRoot) ||
+    (shapeLabels && onPickShape && onRemoveShape) ||
+    (colorLabels && onPickColor && onRemoveColor) ||
+    onAttachImage || onAttachFile || onExternalUrlChange,
+  );
   const commitUrl = (raw: string) => {
     const v = raw.trim();
     if (!v) {
@@ -163,6 +189,32 @@ export function NotePanel({
         </button>
       </div>
       <div className="km-note">
+        <label className="km-lb" style={{ display: "block", marginTop: 8 }}>
+          {t.definition} ({curLang.toUpperCase()})
+        </label>
+        <textarea
+          readOnly={locked}
+          rows={2}
+          value={definition}
+          placeholder={`${t.definition} (${curLang})`}
+          onFocus={onDefinitionFocus}
+          onBlur={onDefinitionBlur}
+          onChange={(e) => onDefinitionChange(e.target.value)}
+          onKeyDown={onDefinitionKeyDown}
+        />
+        {langs.length > 1 ? (
+          <div className="km-seg" role="group" aria-label={t.languageGroup} style={{ marginTop: 10 }}>
+            {langs.map((lang) => (
+              <button
+                key={lang}
+                className={curLang === lang ? "on" : ""}
+                onClick={() => onLangChange(lang)}
+              >
+                {lang.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <label className="km-lb">
           {t.level}{" "}
           <select
@@ -179,6 +231,25 @@ export function NotePanel({
             ))}
           </select>
         </label>
+        <div className="km-lb" style={{ marginTop: 4 }}>{t.hintLevel}</div>
+        {onDueChange ? (
+          <div style={{ marginTop: 10 }}>
+            <label className="km-lb" htmlFor="km-due">{t.dueLabel}</label>
+            <div style={{ display: "flex", gap: 6, marginTop: 4, alignItems: "center" }}>
+              <input id="km-due" key={dueValue ?? ""} type="date" defaultValue={dueValue ?? ""} aria-label={t.dueLabel} disabled={locked}
+                onBlur={(e) => { const v = e.currentTarget.value || null; if (v !== (dueValue ?? null)) onDueChange(v); }} style={{ flex: 1, minWidth: 0 }} />
+              {dueValue ? (<button type="button" onClick={() => onDueChange(null)} disabled={locked}>{t.dueClear}</button>) : null}
+            </div>
+          </div>
+        ) : null}
+        {showMoreGroup ? (
+          <div style={{ marginTop: 10 }}>
+            <button type="button" data-testid="rail-more-toggle" aria-expanded={moreOpen} aria-controls="km-rail-more" onClick={toggleMore} style={{ minHeight: 48, width: "100%", textAlign: "left" }}>
+              {t.moreLabel}{moreHasParts.length ? ` · ${t.moreHas.replace("{parts}", moreHasParts.join(", "))}` : ""}
+            </button>
+            <div className="km-lb" style={{ marginTop: 4 }}>{t.moreHint}</div>
+            {moreOpen ? (
+              <div id="km-rail-more">
         {iconLabels && onPickIcon && onRemoveIcon && !selectedIsRoot ? (
           <div style={{ marginTop: 10 }}>
             <IconPicker
@@ -209,14 +280,53 @@ export function NotePanel({
             <Suspense fallback={null}><TopicColorPicker labels={colorLabels} value={colorValue} noneLabel={t.topicColorDefault} locked={locked} onPick={onPickColor} onRemove={onRemoveColor} /></Suspense>
           </div>
         ) : null}
-        {onDueChange ? (
+        {onAttachImage ? (
           <div style={{ marginTop: 10 }}>
-            <label className="km-lb" htmlFor="km-due">{t.dueLabel}</label>
-            <div style={{ display: "flex", gap: 6, marginTop: 4, alignItems: "center" }}>
-              <input id="km-due" key={dueValue ?? ""} type="date" defaultValue={dueValue ?? ""} aria-label={t.dueLabel} disabled={locked}
-                onBlur={(e) => { const v = e.currentTarget.value || null; if (v !== (dueValue ?? null)) onDueChange(v); }} style={{ flex: 1, minWidth: 0 }} />
-              {dueValue ? (<button type="button" onClick={() => onDueChange(null)} disabled={locked}>{t.dueClear}</button>) : null}
-            </div>
+            <span className="km-lb">{t.nodeImage}</span>
+            {imageUrl ? (
+              <div>
+                <img src={imageUrl} alt="" style={{ display: "block", width: "100%", maxHeight: 160, objectFit: "cover", borderRadius: 8, marginTop: 4 }} />
+                {onRemoveImage ? (
+                  <button type="button" style={{ marginTop: 4 }} onClick={onRemoveImage} disabled={locked}>
+                    {t.removeImage}
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              <input
+                type="file"
+                accept="image/*"
+                aria-label={t.attachImage}
+                disabled={locked}
+                style={{ display: "block", marginTop: 4 }}
+                onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onAttachImage(f); e.currentTarget.value = ""; }}
+              />
+            )}
+            {imageOverBudget ? (
+              <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{t.imageBudgetWarn}</div>
+            ) : null}
+          </div>
+        ) : null}
+        {onAttachFile ? (
+          <div style={{ marginTop: 10 }}>
+            <span className="km-lb">{t.topicAttachments}</span>
+            {attachments.map((a) => (
+              <div key={a.id} style={{ marginTop: 4, display: "flex", gap: 6, alignItems: "center" }}>
+                {a.kind === "image" && attachmentUrls[a.ref] ? (
+                  <img src={attachmentUrls[a.ref]} alt="" style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 6 }} />
+                ) : null}
+                {attachmentUrls[a.ref] ? (
+                  <a href={attachmentUrls[a.ref]} target="_blank" rel="noopener noreferrer" download={a.name} aria-label={`${t.openAttachment}: ${a.name}`}>{a.name}</a>
+                ) : (
+                  <span>{a.name} ({t.attachmentMissing})</span>
+                )}
+                {onRemoveAttachment ? (
+                  <button type="button" onClick={() => onRemoveAttachment(a.id)} disabled={locked} aria-label={`${t.removeAttachment}: ${a.name}`}>{t.removeAttachment}</button>
+                ) : null}
+              </div>
+            ))}
+            <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" aria-label={t.attachFile} disabled={locked} style={{ display: "block", marginTop: 4 }}
+              onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onAttachFile(f); e.currentTarget.value = ""; }} />
           </div>
         ) : null}
         {onExternalUrlChange ? (
@@ -270,79 +380,8 @@ export function NotePanel({
             ) : null}
           </div>
         ) : null}
-        {onAttachImage ? (
-          <div style={{ marginTop: 10 }}>
-            <span className="km-lb">{t.nodeImage}</span>
-            {imageUrl ? (
-              <div>
-                <img src={imageUrl} alt="" style={{ display: "block", width: "100%", maxHeight: 160, objectFit: "cover", borderRadius: 8, marginTop: 4 }} />
-                {onRemoveImage ? (
-                  <button type="button" style={{ marginTop: 4 }} onClick={onRemoveImage} disabled={locked}>
-                    {t.removeImage}
-                  </button>
-                ) : null}
               </div>
-            ) : (
-              <input
-                type="file"
-                accept="image/*"
-                aria-label={t.attachImage}
-                disabled={locked}
-                style={{ display: "block", marginTop: 4 }}
-                onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onAttachImage(f); e.currentTarget.value = ""; }}
-              />
-            )}
-            {imageOverBudget ? (
-              <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{t.imageBudgetWarn}</div>
             ) : null}
-          </div>
-        ) : null}
-        {onAttachFile ? (
-          <div style={{ marginTop: 10 }}>
-            <span className="km-lb">{t.topicAttachments}</span>
-            {attachments.map((a) => (
-              <div key={a.id} style={{ marginTop: 4, display: "flex", gap: 6, alignItems: "center" }}>
-                {a.kind === "image" && attachmentUrls[a.ref] ? (
-                  <img src={attachmentUrls[a.ref]} alt="" style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 6 }} />
-                ) : null}
-                {attachmentUrls[a.ref] ? (
-                  <a href={attachmentUrls[a.ref]} target="_blank" rel="noopener noreferrer" download={a.name} aria-label={`${t.openAttachment}: ${a.name}`}>{a.name}</a>
-                ) : (
-                  <span>{a.name} ({t.attachmentMissing})</span>
-                )}
-                {onRemoveAttachment ? (
-                  <button type="button" onClick={() => onRemoveAttachment(a.id)} disabled={locked} aria-label={`${t.removeAttachment}: ${a.name}`}>{t.removeAttachment}</button>
-                ) : null}
-              </div>
-            ))}
-            <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" aria-label={t.attachFile} disabled={locked} style={{ display: "block", marginTop: 4 }}
-              onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onAttachFile(f); e.currentTarget.value = ""; }} />
-          </div>
-        ) : null}
-        <label className="km-lb" style={{ display: "block", marginTop: 8 }}>
-          {t.definition} ({curLang.toUpperCase()})
-        </label>
-        <textarea
-          readOnly={locked}
-          rows={2}
-          value={definition}
-          placeholder={`${t.definition} (${curLang})`}
-          onFocus={onDefinitionFocus}
-          onBlur={onDefinitionBlur}
-          onChange={(e) => onDefinitionChange(e.target.value)}
-          onKeyDown={onDefinitionKeyDown}
-        />
-        {langs.length > 1 ? (
-          <div className="km-seg" role="group" aria-label={t.languageGroup} style={{ marginTop: 10 }}>
-            {langs.map((lang) => (
-              <button
-                key={lang}
-                className={curLang === lang ? "on" : ""}
-                onClick={() => onLangChange(lang)}
-              >
-                {lang.toUpperCase()}
-              </button>
-            ))}
           </div>
         ) : null}
       </div>
