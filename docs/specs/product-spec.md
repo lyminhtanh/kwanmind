@@ -322,6 +322,20 @@ mode tự động không ghi tọa độ. PNG/PDF parity: cùng `nodeSizeFor`, c
 từ cạnh gần con hơn, bounds xuất = bounds hiển thị (test parity). Tỏa tròn
 (radial) hoãn sang đợt sau theo ADR 0034.
 
+PO-RADIAL — Bố cục tỏa tròn (hoàn thành, ADR 0035): thêm `"radial"` vào
+`LayoutMode`, lưu per-Bản-đồ trên máy (Library entry) giống Balanced, không
+vào File bản đồ/undo/fallback `"auto"`. Hàm thuần `radialLayout` dùng
+sizing/visibility của Bố cục tự động (nhánh thu gọn = 1 lá, topic ẩn giữ tọa
+độ đã lưu); cung mỗi Nhánh tỉ lệ số lá nhìn thấy, bắt đầu −90° (đỉnh) quét
+theo chiều kim đồng hồ, node tại góc giữa cung, chữ nằm ngang không xoay;
+bán kính vòng dồn theo đường kính vòng (max width/height của `nodeSizeFor`)
+cộng khe 18px; chuẩn hoá góc min (24,24). Đổi sang tỏa tròn thì fit một lần
+bằng `fitView` hiện có; luật ≤480px giữ nguyên. Kéo-thả giữ `applyDrop`:
+thả lên Chủ đề khác = re-parent; thả trống ở mode tự động không ghi tọa độ
+(ở tỏa tròn là thao tác cấu trúc, không reorder theo x/y). PNG/PDF parity:
+cùng `radialLayout`+`nodeSizeFor`, bounds xuất = bounds hiển thị, connector
+tâm-tâm. Giới hạn v1 đã biết: không xử va chạm xuyên cung.
+
 PO-CS: khung app `.km-main` bỏ `max-width:1120px` và padding cũ về 0 cộng
 safe-area (trên/trái/phải), cao 100dvh dạng flex cột; stage lấp phần còn lại
 của viewport sau Header in-flow (Header giữ padding riêng 16px desktop /

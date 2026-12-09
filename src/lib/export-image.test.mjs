@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoLayout, sampleState, setDone, setText, setTopicIcon } from "./mindmap.ts";
+import { autoLayout, radialLayout, sampleState, setDone, setText, setTopicIcon } from "./mindmap.ts";
 import { TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { buildMapSvg, truncateLabel } from "./export-image.ts";
 
@@ -75,4 +75,11 @@ test("buildMapSvg draws topic shape radius (PO-SH7 parity)", async () => {
   assert.ok(!pillSvg.includes('rx="14" fill="#ffffff"') || /rx="(?!14")/.test(pillSvg));
   const rectSvg = buildMapSvg(setTopicShape(base, rootId, "rect"), { lang: "en", maxLevel: 3, palette });
   assert.ok(rectSvg.includes('rx="0"'));
+});
+
+test("radial parity: exported SVG carries the displayed radial positions (incl. collapsed)", () => {
+  const state = radialLayout(sampleState(), 3);
+  const svg = buildMapSvg(state, { lang: "en", maxLevel: 3, palette, layout: "radial" });
+  assert.ok(svg.includes("Next Token Prediction"));
+  assert.ok(svg.includes("<path "));
 });

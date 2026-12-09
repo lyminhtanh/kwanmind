@@ -174,6 +174,10 @@ _Avoid_: Free-form (in Vietnamese prose; the control keeps the English label)
 Bố cục tự động dạng chuyển vị: Chủ đề gốc ở trên cùng, mỗi cấp là một hàng bên dưới, các Nhánh xếp trái sang phải.
 _Avoid_: Top-down (in Vietnamese prose; the control keeps the English label)
 
+**Bố cục tỏa tròn**:
+Bố cục tự động dạng tỏa tròn: Chủ đề gốc ở tâm, mỗi Nhánh chiếm một cung tỉ lệ theo số lá nhìn thấy, bắt đầu từ đỉnh quét theo chiều kim đồng hồ; chữ luôn nằm ngang. Va chạm xuyên cung ở vòng sâu là giới hạn đã biết của v1 (ADR 0035).
+_Avoid_: Radial (in Vietnamese prose; the control keeps the English label)
+
 **Bố cục cân bằng trái-phải**:
 Bố cục tự động dạng cân bằng: Chủ đề gốc ở giữa, các Nhánh con của Chủ đề gốc chia thành một tiền tố liên tục đi sang trái và phần còn lại sang phải sao cho chênh chiều cao hai bên là nhỏ nhất (đo bằng chiều cao cây con), giữ nguyên thứ tự đọc.
 _Avoid_: Balanced, cân bằng hai phía (in Vietnamese prose; the control keeps the English label)
