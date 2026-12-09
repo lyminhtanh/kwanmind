@@ -41,6 +41,12 @@ import {
   topicShapeInset,
   progressOf,
   removeLibraryEntry,
+  trashLibraryEntry,
+  restoreLibraryEntry,
+  purgeExpiredTrash,
+  liveEntries,
+  trashedEntries,
+  TRASH_RETENTION_MS,
   removeTopics,
   renameLibraryEntry,
   reorderTopic,
@@ -1201,4 +1207,37 @@ test("ADR0048 outline drop: same parent reorders, other parent moves+reorders, r
     assert.equal(getTopic(moved, sub.id).parent, 1);
     assert.equal(childrenOf(moved, 1)[0].id, sub.id === kids[1].id ? kids[1].id : childrenOf(moved,1)[0].id);
   }
+});
+
+test("trash keeps entry hidden, restore undoes, purge and expiry remove (ADR 0053)", () => {
+  let lib = libraryFromMap("a", 100, blankState("vi"));
+  lib = addLibraryEntry(lib, { id: "b", name: "Hai", updatedAt: 200, state: blankState("vi"), folderId: null });
+  // active is b; trash b -> a becomes active, b hidden from live list
+  lib = trashLibraryEntry(lib, "b", 1000);
+  assert.equal(trashedEntries(lib).length, 1);
+  assert.equal(liveEntries(lib).length, 1);
+  assert.equal(lib.activeId, "a");
+  assert.equal(setActiveLibraryEntry(lib, "b"), lib);
+  // restore: back live, same id, active unchanged (no auto-open)
+  lib = restoreLibraryEntry(lib, "b");
+  assert.equal(liveEntries(lib).length, 2);
+  assert.equal(lib.activeId, "a");
+  assert.equal(lib.entries.find((e) => e.id === "b").trashedAt, undefined);
+  // trash again, purge forever removes it
+  lib = trashLibraryEntry(lib, "b", 1000);
+  lib = removeLibraryEntry(lib, "b");
+  assert.equal(lib.entries.some((e) => e.id === "b"), false);
+  // floor: last live map cannot be hard-purged
+  assert.equal(removeLibraryEntry(lib, "a"), lib);
+  // expiry at exactly retention boundary
+  let lib2 = trashLibraryEntry(lib, "a", 0);
+  const { lib: lib3, purgedIds } = purgeExpiredTrash(lib2, TRASH_RETENTION_MS);
+  assert.deepEqual(purgedIds, ["a"]);
+  assert.equal(lib3.entries.length, 0);
+  // not yet expired stays
+  assert.deepEqual(purgeExpiredTrash(lib2, TRASH_RETENTION_MS - 1).purgedIds, []);
+  // restore to a deleted folder goes to root
+  let lib4 = libraryFromMap("x", 1, blankState("vi"));
+  lib4 = { ...lib4, entries: [{ ...lib4.entries[0], trashedAt: 5, folderId: "gone" }] };
+  assert.equal(restoreLibraryEntry(lib4, "x").entries[0].folderId, null);
 });
