@@ -31,6 +31,11 @@ export interface TopicInput {
   u?: string;
   s?: string;
   im?: TopicInputImage;
+  at?: TopicInputAttachment[];
+}
+
+export interface TopicInputAttachment {
+  i: string; r: string; k: string; n: string; m: string; b: number; h: string; c?: string;
 }
 
 export interface MindmapFile {
@@ -77,6 +82,46 @@ export interface NodeImageRef {
   mime: "image/jpeg" | "image/webp";
 }
 
+export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const ATTACHMENTS_MAX_PER_TOPIC = 10;
+export const ATTACHMENT_MIMES = ["image/png", "image/jpeg", "image/webp", "application/pdf"] as const;
+export type AttachmentMime = (typeof ATTACHMENT_MIMES)[number];
+export type AttachmentKind = "image" | "pdf";
+export interface AttachmentRef {
+  id: string; ref: string; kind: AttachmentKind; name: string; mime: AttachmentMime;
+  bytes: number; hash: string; createdAt?: string;
+}
+export function sanitizeAttachment(raw: unknown): AttachmentRef | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const id = o.i ?? o.id, ref = o.r ?? o.ref, hash = o.h ?? o.hash, bytes = o.b ?? o.bytes;
+  const name = o.n ?? o.name, mime = o.m ?? o.mime, kindRaw = o.k ?? o.kind, createdAt = o.c ?? o.createdAt;
+  if (typeof id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(id)) return null;
+  if (typeof ref !== "string" || !/^att-[A-Za-z0-9][A-Za-z0-9._-]{0,123}$/.test(ref)) return null;
+  if (typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)) return null;
+  if (typeof bytes !== "number" || !(bytes > 0) || bytes > ATTACHMENT_MAX_BYTES) return null;
+  if (typeof name !== "string") return null;
+  const cleanName = name.trim().replace(/[\\/]+/g, "-").slice(0, 200);
+  if (!cleanName) return null;
+  if (!(ATTACHMENT_MIMES as readonly string[]).includes(String(mime))) return null;
+  const kind: AttachmentKind = mime === "application/pdf" ? "pdf" : "image";
+  if (kindRaw !== undefined && kindRaw !== kind) return null;
+  if (createdAt !== undefined && (typeof createdAt !== "string" || createdAt.length > 40)) return null;
+  return { id, ref, kind, name: cleanName, mime: mime as AttachmentMime, bytes, hash, ...(typeof createdAt === "string" ? { createdAt } : {}) };
+}
+export function sanitizeAttachments(raw: unknown): { ok: AttachmentRef[]; skipped: string[] } {
+  if (raw === null || raw === undefined) return { ok: [], skipped: [] };
+  if (!Array.isArray(raw)) return { ok: [], skipped: [""] };
+  const ok: AttachmentRef[] = []; const skipped: string[] = []; const ids = new Set<string>();
+  for (const item of raw) {
+    const a = sanitizeAttachment(item);
+    const label = String(((item as { r?: unknown })?.r) ?? ((item as { ref?: unknown })?.ref) ?? "");
+    if (!a || ids.has(a.id) || ok.length >= ATTACHMENTS_MAX_PER_TOPIC) { skipped.push(label); continue; }
+    ids.add(a.id); ok.push(a);
+  }
+  return { ok, skipped };
+}
+
 export interface Topic {
   id: number;
   text: LangMap;
@@ -93,6 +138,8 @@ export interface Topic {
   /** Ảnh đính kèm (ADR 0038): ref tương đối vào media store của thiết bị,
    *  không bao giờ URL ngoài hay base64. null/absent = không ảnh. */
   image?: NodeImageRef | null;
+  /** File đính kèm (ADR 0041): metadata only; blob in device media store. */
+  attachments?: AttachmentRef[] | null;
   /** Hình dạng (ADR 0034): null/absent = rounded default. Root may carry one. */
   shape?: TopicShape | null;
   x: number;
@@ -860,7 +907,8 @@ export function isCollapsedOnlyChange(a: MapState, b: MapState): boolean {
       x.y !== y.y ||
       x.icon !== y.icon ||
       (x.url ?? null) !== (y.url ?? null) ||
-      (x.shape ?? null) !== (y.shape ?? null)
+      (x.shape ?? null) !== (y.shape ?? null) ||
+      JSON.stringify(x.attachments ?? []) !== JSON.stringify(y.attachments ?? [])
     ) {
       return false;
     }
@@ -882,7 +930,20 @@ export function setTopicImage(state: MapState, id: number, image: NodeImageRef |
 }
 
 export function mediaBytesOf(state: MapState): number {
-  return state.nodes.reduce((sum, n) => sum + (n.image?.bytes ?? 0), 0);
+  return state.nodes.reduce((sum, n) => sum + (n.image?.bytes ?? 0) + (n.attachments ?? []).reduce((a, x) => a + x.bytes, 0), 0);
+}
+export function addAttachment(state: MapState, id: number, raw: unknown): MapState {
+  const topic = getTopic(state, id); if (!topic) return state;
+  const clean = sanitizeAttachment(raw); if (!clean) return state;
+  const cur = topic.attachments ?? [];
+  if (cur.length >= ATTACHMENTS_MAX_PER_TOPIC || cur.some((a) => a.id === clean.id)) return state;
+  return patch(state, id, { attachments: [...cur, clean] });
+}
+export function removeAttachment(state: MapState, id: number, attachmentId: string): MapState {
+  const topic = getTopic(state, id); if (!topic?.attachments?.length) return state;
+  const next = topic.attachments.filter((a) => a.id !== attachmentId);
+  if (next.length === topic.attachments.length) return state;
+  return patch(state, id, { attachments: next.length ? next : null });
 }
 
 /** Set (or clear) a topic's Hình dạng. Unknown shapes are a no-op; root allowed. */
@@ -1482,6 +1543,7 @@ export function parseMindmapDetailed(input: unknown): {
   skippedExternalLinks: SkippedExternalLink[];
   skippedShapes: SkippedShape[];
   skippedImages: SkippedImage[];
+  skippedAttachments: { path: string; ref: string }[];
 } {
   const errors: string[] = [];
   const file = (input ?? {}) as Partial<MindmapFile>;
@@ -1525,6 +1587,7 @@ export function parseMindmapDetailed(input: unknown): {
   const skippedExternalLinks: SkippedExternalLink[] = [];
   const skippedShapes: SkippedShape[] = [];
   const skippedImages: SkippedImage[] = [];
+  const skippedAttachments: { path: string; ref: string }[] = [];
   let nextId = 1;
   const build = (n: TopicInput, parent: number, parentLevel: number, path: string) => {
     const level = Math.max(n.l ?? 1, parentLevel);
@@ -1559,6 +1622,12 @@ export function parseMindmapDetailed(input: unknown): {
       image = sanitizeNodeImage((n as TopicInput).im);
       if (!image) skippedImages.push({ path, ref: String(((n as TopicInput).im as { r?: unknown })?.r ?? "") });
     }
+    let attachments: AttachmentRef[] | null = null;
+    if ((n as TopicInput).at !== null && (n as TopicInput).at !== undefined) {
+      const r = sanitizeAttachments((n as TopicInput).at);
+      attachments = r.ok.length ? r.ok : null;
+      for (const ref of r.skipped) skippedAttachments.push({ path, ref });
+    }
     nodes.push({
       id,
       text: { ...n.t },
@@ -1573,6 +1642,7 @@ export function parseMindmapDetailed(input: unknown): {
       url,
       shape,
       image,
+      attachments,
     });
     (n.c ?? []).forEach((c) =>
       build(c, id, level, `${path}/${c.t?.[checkedLangs[0]]?.slice(0, 24) ?? "?"}`),
@@ -1587,7 +1657,7 @@ export function parseMindmapDetailed(input: unknown): {
     source: file.source ?? "",
     nextId,
   };
-  return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks, skippedShapes, skippedImages };
+  return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks, skippedShapes, skippedImages, skippedAttachments };
 }
 
 /** Write a state back to the file format, filling gaps with the primary lang. */
@@ -1616,6 +1686,7 @@ export function serializeMindmap(
     if (n.url) out.u = n.url;
     if (n.shape && n.shape !== "rounded") out.s = n.shape;
     if (n.image) out.im = { r: n.image.ref, h: n.image.hash, b: n.image.bytes, w: n.image.w, ht: n.image.h, m: n.image.mime };
+    if (n.attachments?.length) out.at = n.attachments.map((a) => ({ i: a.id, r: a.ref, k: a.kind, n: a.name, m: a.mime, b: a.bytes, h: a.hash, ...(a.createdAt ? { c: a.createdAt } : {}) }));
     const kids = childrenOf(state, n.id);
     if (kids.length) out.c = kids.map((c) => build(c, level));
     return out;

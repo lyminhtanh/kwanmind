@@ -45,6 +45,8 @@ import {
   setText,
   setTopicIcon,
   setTopicImage,
+  addAttachment,
+  removeAttachment,
   setTopicShape,
   setTopicUrl,
   topicSize,
@@ -158,7 +160,7 @@ import type { FeatureChip, FeatureHandle, FeaturePorts } from "@/lib/features/po
 import { CommandPalette, type PaletteCommand } from "./studio/CommandPalette";
 import { FindReplacePanel } from "./studio/FindReplacePanel";
 import { IconPicker } from "./studio/IconPicker";
-import { resizeAndStoreImage, loadImageUrls, loadImageDataUrls, loadImageBytes, deleteMedia, mediaOverBudget } from "@/lib/node-image";
+import { resizeAndStoreImage, loadImageUrls, loadImageDataUrls, loadImageBytes, deleteMedia, mediaOverBudget, storeAttachment, loadAttachmentUrls } from "@/lib/node-image";
 import { ShapePicker } from "./studio/ShapePicker";
 import { LinkIcon, TopicIcon } from "./studio/TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
@@ -2459,6 +2461,10 @@ export function MindmapStudio() {
     name.replace(/[^\p{L}\p{N}+-]+/gu, "-").replace(/^-+|-+$/g, "") || "kwanmind-map";
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
+  const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({});
+  const attachmentRefsKey = map.nodes.flatMap((n) => (n.attachments ?? []).map((a) => a.ref)).join(",");
+  useEffect(() => { let alive = true; void loadAttachmentUrls(map).then((u) => { if (alive) setAttachmentUrls(u); }); return () => { alive = false; }; // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attachmentRefsKey]);
   const imageRefsKey = map.nodes.map((n) => n.image?.ref ?? "").join(",");
   useEffect(() => {
     let alive = true;
@@ -2472,6 +2478,17 @@ export function MindmapStudio() {
       const { image } = await resizeAndStoreImage(file);
       commit(setTopicImage(map, selected.id, image));
     } catch { setPdfError(t.imageBudgetWarn); window.setTimeout(() => setPdfError(null), 6000); }
+  };
+  const attachFile = async (file: File) => {
+    if (!selected) return;
+    try { const att = await storeAttachment(file); commit(addAttachment(map, selected.id, att)); }
+    catch { setPdfError(t.imageBudgetWarn); window.setTimeout(() => setPdfError(null), 6000); }
+  };
+  const removeAttachmentById = (attachmentId: string) => {
+    if (!selected) return;
+    const att = (selected.attachments ?? []).find((a) => a.id === attachmentId);
+    commit(removeAttachment(map, selected.id, attachmentId));
+    if (att && !map.nodes.some((n) => (n.attachments ?? []).some((a) => a.ref === att.ref && a.id !== attachmentId))) void deleteMedia(att.ref).catch(() => {});
   };
   const removeImage = () => {
     if (!selected?.image) return;
@@ -4952,6 +4969,10 @@ export function MindmapStudio() {
             imageOverBudget={mediaOverBudget(map)}
             onAttachImage={attachImage}
             onRemoveImage={removeImage}
+            attachments={selected?.attachments ?? []}
+            attachmentUrls={attachmentUrls}
+            onAttachFile={attachFile}
+            onRemoveAttachment={removeAttachmentById}
             shapeValue={selected?.shape ?? null}
             shapeLabels={shapeLabels}
             onPickShape={(id) => {

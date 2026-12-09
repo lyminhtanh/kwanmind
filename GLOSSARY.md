@@ -66,6 +66,14 @@ tương đối kèm hash + kích thước (field `im`, ADR 0038). Không bao gi�
 URL ngoài hay base64. OPML chỉ mang `imageRef` tuỳ chọn, không kèm file.
 _Avoid_: ảnh đính kèm bằng link, base64 trong JSON
 
+**File đính kèm**:
+Tối đa 10 file (ảnh PNG/JPEG/WebP + PDF) trên một Chủ đề, tải từ máy, copy
+nguyên bản vào media store của thiết bị và tham chiếu trong File bản đồ
+bằng field tuỳ chọn `at` = {i,r,k,n,m,b,h,c?} (ADR 0041). Không bao giờ là
+URL ngoài hay base64; blob không sync mây. OPML chỉ mang `attachmentRefs`
+tuỳ chọn, không kèm file.
+_Avoid_: tệp đính kèm bằng link, đính kèm base64
+
 **Hình dạng**:
 The outline of a Chủ đề on the Bản đồ — Bo góc (default), Chữ nhật or
 Viên nang — at most one per Chủ đề, stored as the optional field `s` in

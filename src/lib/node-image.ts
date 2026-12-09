@@ -3,12 +3,12 @@
 // bytes live here, keyed by ref. Pure validation lives in mindmap.ts so it
 // stays node-testable; everything below needs a browser.
 
-import { sanitizeNodeImage, NODE_IMAGE_MAX_EDGE, NODE_IMAGE_MAX_BYTES, type NodeImageRef, type MapState } from "./mindmap.ts";
+import { sanitizeNodeImage, sanitizeAttachment, ATTACHMENT_MAX_BYTES, NODE_IMAGE_MAX_EDGE, NODE_IMAGE_MAX_BYTES, type AttachmentRef, type NodeImageRef, type MapState } from "./mindmap.ts";
 
 export const MEDIA_BUDGET_BYTES = 50 * 1024 * 1024;
 
 export function mediaOverBudget(state: MapState): boolean {
-  return state.nodes.reduce((s, n) => s + (n.image?.bytes ?? 0), 0) > MEDIA_BUDGET_BYTES;
+  return state.nodes.reduce((s, n) => s + (n.image?.bytes ?? 0) + (n.attachments ?? []).reduce((a, x) => a + x.bytes, 0), 0) > MEDIA_BUDGET_BYTES;
 }
 
 const DB = "kwanmind-media", STORE = "images";
@@ -112,6 +112,31 @@ export async function loadImageBytes(state: MapState): Promise<Record<number, Ar
       const blob = await getMedia(n.image.ref);
       if (blob) out[n.id] = await blob.arrayBuffer();
     } catch { /* skip missing */ }
+  }
+  return out;
+}
+
+const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "application/pdf": "pdf" };
+/** Copy an original picked file (image/PDF, ADR 0041) into the same device
+ *  media store under an att- ref; no resize/re-encode (PDF cannot be). */
+export async function storeAttachment(file: File): Promise<AttachmentRef> {
+  const mime = (["image/png", "image/jpeg", "image/webp", "application/pdf"] as const).find((m) => m === file.type);
+  if (!mime) throw new Error("unsupported-type");
+  if (file.size > ATTACHMENT_MAX_BYTES) throw new Error("attachment-too-large");
+  const buf = await file.arrayBuffer();
+  const hash = await sha256Hex(buf);
+  const id = `a-${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+  const att = sanitizeAttachment({ i: id, r: `att-${hash.slice(0, 16)}.${EXT[mime]}`, k: mime === "application/pdf" ? "pdf" : "image", n: file.name, m: mime, b: file.size, h: hash, c: new Date().toISOString() });
+  if (!att) throw new Error("invalid-attachment");
+  await putMedia(att.ref, file);
+  return att;
+}
+export async function loadAttachmentUrls(state: MapState): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  if (typeof indexedDB === "undefined") return out;
+  for (const n of state.nodes) for (const a of n.attachments ?? []) {
+    if (out[a.ref]) continue;
+    try { const blob = await getMedia(a.ref); if (blob) out[a.ref] = URL.createObjectURL(blob); } catch { /* missing blob: name still shows */ }
   }
   return out;
 }

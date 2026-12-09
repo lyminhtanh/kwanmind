@@ -465,3 +465,25 @@ import OPML để node không ảnh. PNG/PDF nhúng ảnh đã resize thành str
 tương đối thuần, hash sai định dạng, >2 MB, >1600px, mime lạ) thì bỏ ảnh,
 báo trong `skippedImages`, Bản đồ vẫn tải. Thiếu blob trên thiết bị đang
 mở thì node hiện không thumbnail, không fetch mạng.
+
+## File đính kèm vào Chủ đề (PO-ATT, ADR 0041)
+
+**PO-ATT1**: Mỗi Chủ đề tối đa 10 file: ảnh PNG/JPEG/WebP + PDF, từ file
+picker của thiết bị. Liên kết ngoài (`u`, ADR 0032) vẫn là loại URL riêng.
+**PO-ATT2**: Trần 10 MB/file; metadata lưu tuỳ chọn trong File bản đồ ở
+field `at` = {i,r,k,n,m,b,h,c?} (id, ref tương đối `att-…`, kind, tên,
+mime, bytes, SHA-256, createdAt) — không bao giờ base64 trong JSON.
+**PO-ATT3**: Blob copy nguyên bản vào media store của thiết bị
+(IndexedDB `kwanmind-media`, `storeAttachment` trong
+`src/lib/node-image.ts`) như Ảnh trong node (ADR 0038); không resize,
+không re-encode, không claim bóc EXIF. Blob không sync mây: máy thiếu
+blob hiện tên file + "chưa có trên máy này", không fetch mạng.
+**PO-ATT4**: Ngân sách chung ảnh + file đính kèm của một Bản đồ là
+50 MB, vượt ngưỡng cảnh báo không chặn cứng (`mediaOverBudget`).
+**PO-ATT5**: File JSON xuất chỉ metadata; OPML xuất chỉ attribute
+`attachmentRefs` (tên ref tương đối), nhập OPML để Chủ đề không file
+đính kèm. Riêng tư mặc định: không vào link chia sẻ chỉ-đọc (ADR 0037).
+**PO-ATT6**: Nhập File có `at` không hợp lệ (ref/hash sai, >10 MB,
+mime/kind lạ, id trùng, vượt 10 file/Chủ đề) thì bỏ mục đó, báo trong
+`skippedAttachments`, Bản đồ vẫn tải. Ảnh hiện thumbnail trong Ngăn
+chi tiết; PDF mở bằng viewer hệ thống qua object URL.
