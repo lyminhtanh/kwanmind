@@ -100,20 +100,20 @@ export function Dock({
         {mini || easy ? (
           <div className="km-seg" role="group" aria-label={t.zoomGroup}>
             <button aria-label={t.zoomOut} onClick={onZoomOut}>
-              <span aria-hidden="true">{"−"}</span>
+              <span aria-hidden="true">{"−"}</span><span className="km-docklab">{t.zoomOut}</span>
             </button>
             <button aria-label={t.fit} title={t.fit} onClick={onFit}>
               <FitIcon />
               <span className="km-docklab">{t.fit}</span>
             </button>
             <button aria-label={t.zoomIn} onClick={onZoomIn}>
-              <span aria-hidden="true">{"＋"}</span>
+              <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.zoomIn}</span>
             </button>
           </div>
         ) : (
           <>
             <button aria-label={t.fit} title={t.fit} onClick={onFit}>
-              <FitIcon />
+              <FitIcon /><span className="km-docklab">{t.fit}</span>
             </button>
             <span className="km-popwrap">
               <button
@@ -123,7 +123,7 @@ export function Dock({
                 aria-expanded={zoomOpen}
                 onClick={() => setZoomOpen((v) => !v)}
               >
-                {"⋯"}
+                {"⋯"}<span className="km-docklab">{bottomMore ? t.zoomRedo : t.zoomGroup}</span>
               </button>
               {zoomOpen ? (
                 <>

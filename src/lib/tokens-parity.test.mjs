@@ -76,3 +76,11 @@ test("topic colour tokens (ADR 0041): 5 colours x every theme, fg/bg contrast >=
   for (const [name,bg,fg] of all) { const x=lum(bg),y=lum(fg); const cr=(Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); assert.ok(cr>=4.5, `${name} ${bg}/${fg} = ${cr.toFixed(2)}`); }
   assert.deepEqual(new Set(all.map((a)=>a[0])), new Set(["mint","blush","lavender","horn","neutral"]));
 });
+
+test("CTA labels visible by default + 48px control token (ADR 0044)", () => {
+  assert.match(css, /--control-min:\s*48px;/);
+  const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.doesNotMatch(globals, /\.km-easy-label\s*\{[^}]*display:\s*none/);
+  assert.doesNotMatch(globals, /\.km-docklab\s*\{[^}]*display:\s*none/);
+  assert.match(globals, /\.km-node \.cb::after/);
+});
