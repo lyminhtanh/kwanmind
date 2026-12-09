@@ -66,11 +66,19 @@ tương đối kèm hash + kích thước (field `im`, ADR 0038). Không bao gi�
 URL ngoài hay base64. OPML chỉ mang `imageRef` tuỳ chọn, không kèm file.
 _Avoid_: ảnh đính kèm bằng link, base64 trong JSON
 
+**File đính kèm**:
+Tối đa 10 file (ảnh PNG/JPEG/WebP + PDF) trên một Chủ đề, tải từ máy, copy
+nguyên bản vào media store của thiết bị và tham chiếu trong File bản đồ
+bằng field tuỳ chọn `at` = {i,r,k,n,m,b,h,c?} (ADR 0042). Không bao giờ là
+URL ngoài hay base64; blob không sync mây. OPML chỉ mang `attachmentRefs`
+tuỳ chọn, không kèm file.
+_Avoid_: tệp đính kèm bằng link, đính kèm base64
+
 **Nhãn màu**:
 A user-chosen classification colour on a Chủ đề in a Bản đồ (mint / blush /
 lavender / horn / neutral), stored in the File bản đồ as the optional field
 `col` — a semantic token, never hex — and rendered through the brand tokens
-in `tokens.css` (ADR 0041). Distinct from Nhãn (`tags`) on a Bài.
+in `tokens.css` (ADR 0042). Distinct from Nhãn (`tags`) on a Bài.
 _Avoid_: Nhãn (alone, for this concept), color tag, hex color
 
 **Hình dạng**:
