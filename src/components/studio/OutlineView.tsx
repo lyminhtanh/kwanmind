@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+"use client";
+import { useRef, useState, type ReactNode } from "react";
 import { LinkIcon, TopicIcon } from "./TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
+import { isImeComposing } from "@/lib/studio";
 import {
   childrenOf,
   flattenOutline,
@@ -39,131 +41,193 @@ interface Props {
   colorLabels?: Record<TopicColor, string>;
   allColorLabel?: string;
   dueLabels?: { today: string; overdue1: string; overdue: string; in1: string; inDays: string; done: string };
+  // ADR 0048 inline editing (host wires these through commit()).
+  selectedId?: number;
+  locked?: boolean;
+  onSelect?: (id: number) => void;
+  onRename?: (id: number, value: string) => void;
+  onAddSibling?: (id: number, value: string) => number;
+  onAddChild?: (id: number, value: string) => number;
+  onIndent?: (id: number, value: string) => boolean;
+  onOutdent?: (id: number, value: string) => boolean;
+  onMove?: (id: number, targetId: number) => void;
+  filteredHint?: string;
+  editHint?: string;
+  jumpLabel?: string;
+  addChildLabel?: string;
+  addSiblingLabel?: string;
+  indentLabel?: string;
+  outdentLabel?: string;
+  dragLabel?: string;
 }
 
-// Composite rendering: each topic row renders its children with the same
-// component shape, recursively forming the nested list. With a non-empty
-// search query the outline switches to a flat preorder result list instead.
-export function OutlineView({
-  displayMap,
-  root,
-  maxLevel,
-  onlyUnfinished,
-  emptyText,
-  query,
-  noResultsText,
-  textOf,
-  onToggleDone,
-  onJump,
-  onResultJump,
-  iconLabels,
-  externalLinkLabel,
-  colorFilter = null,
-  onColorFilter,
-  colorLabels,
-  allColorLabel,
-  dueLabels,
-}: Props) {
+export function OutlineView(p: Props) {
+  const { displayMap, root, maxLevel, onlyUnfinished, emptyText, query, noResultsText, textOf, onToggleDone, onJump, onResultJump, colorFilter = null, onColorFilter } = p;
+  const [editing, setEditing] = useState<number | null>(null);
+  const [draft, setDraft] = useState("");
+  const composingRef = useRef(false);
+  const finishingRef = useRef(false);
+  const lastTapRef = useRef<{ id: number; t: number }>({ id: -1, t: 0 });
+  const filtered = !!foldForSearch(query.trim()) || onlyUnfinished;
+  const canEdit = !!p.onRename && !p.locked && !filtered;
+
   const dimmed = topicColorDimmedIds(displayMap, colorFilter);
   const present = topicColorsInState(displayMap).colors.filter((c) => c !== "neutral");
-  const colorChip = (n: Topic) => { const c = normalizeTopicColor(n.color); return c !== "neutral" && colorLabels ? (<span><span aria-hidden="true" className="km-topiccolor-dot" data-topic-color={c} /> {colorLabels[c]}</span>) : null; };
-  const filterBar = onColorFilter && present.length ? (<div role="group" aria-label={allColorLabel}><button type="button" aria-pressed={colorFilter === null} onClick={() => onColorFilter(null)}>{allColorLabel}</button>{present.map((c) => (<button key={c} type="button" aria-pressed={colorFilter === c} onClick={() => onColorFilter(colorFilter === c ? null : c)}><span aria-hidden="true" className="km-topiccolor-dot" data-topic-color={c} /> {colorLabels?.[c] ?? c}</button>))}</div>) : null;
-  const icon = (n: Topic) =>
-    n.icon ? (
-      <span className="km-nodeicon" title={iconLabels?.[n.icon]}>
-        <TopicIcon id={n.icon} size={14} />
-      </span>
-    ) : null;
-  const linkIcon = (n: Topic) =>
-    n.url ? (
-      <a
-        className="km-nodeicon"
-        href={n.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={externalLinkLabel}
-        title={externalLinkLabel}
-        onClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-      >
-        <LinkIcon size={14} />
-      </a>
-    ) : null;
-  const unfinishedIds = new Set(
-    flattenOutline(displayMap, maxLevel, onlyUnfinished).map((n) => n.id),
-  );
-
+  const colorChip = (n: Topic) => { const c = normalizeTopicColor(n.color); return c !== "neutral" && p.colorLabels ? (<span><span aria-hidden="true" className="km-topiccolor-dot" data-topic-color={c} /> {p.colorLabels[c]}</span>) : null; };
+  const filterBar = onColorFilter && present.length ? (<div role="group" aria-label={p.allColorLabel}><button type="button" aria-pressed={colorFilter === null} onClick={() => onColorFilter(null)}>{p.allColorLabel}</button>{present.map((c) => (<button key={c} type="button" aria-pressed={colorFilter === c} onClick={() => onColorFilter(colorFilter === c ? null : c)}><span aria-hidden="true" className="km-topiccolor-dot" data-topic-color={c} /> {p.colorLabels?.[c] ?? c}</button>))}</div>) : null;
+  const icon = (n: Topic) => n.icon ? (<span className="km-nodeicon" title={p.iconLabels?.[n.icon]}><TopicIcon id={n.icon} size={14} /></span>) : null;
+  const linkIcon = (n: Topic) => n.url ? (
+    <a className="km-nodeicon" href={n.url} target="_blank" rel="noopener noreferrer" aria-label={p.externalLinkLabel} title={p.externalLinkLabel} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}><LinkIcon size={14} /></a>) : null;
+  const unfinishedIds = new Set(flattenOutline(displayMap, maxLevel, onlyUnfinished).map((n) => n.id));
   const today = localTodayISO();
   const dueBadge = (n: Topic) => {
-    if (!dueLabels || n.done === null || !n.due) return null;
+    if (!p.dueLabels || n.done === null || !n.due) return null;
     const st = dueStatus(n, today); const diff = dueDayDiff(n.due, today);
-    const text = st === "overdue" ? (diff === -1 ? dueLabels.overdue1 : dueLabels.overdue.replace("{n}", String(-diff)))
-      : st === "today" ? dueLabels.today
-      : st === "upcoming" ? (diff === 1 ? dueLabels.in1 : dueLabels.inDays.replace("{n}", String(diff)))
-      : st === "done" ? dueLabels.done : null;
+    const text = st === "overdue" ? (diff === -1 ? p.dueLabels.overdue1 : p.dueLabels.overdue.replace("{n}", String(-diff))) : st === "today" ? p.dueLabels.today : st === "upcoming" ? (diff === 1 ? p.dueLabels.in1 : p.dueLabels.inDays.replace("{n}", String(diff))) : st === "done" ? p.dueLabels.done : null;
     if (!text) return null;
     return (<span className="km-duebadge" data-due-status={st} aria-label={`${n.due}: ${text}`}>{st === "overdue" ? "⚠ " : ""}{n.due} · {text}</span>);
   };
-  const checkbox = (n: Topic) =>
-    n.done !== null ? (
-      <input
-        type="checkbox"
-        aria-label={textOf(n)}
-        checked={n.done}
-        onChange={(e) => onToggleDone(n.id, e.target.checked)}
-      />
-    ) : null;
+  const checkbox = (n: Topic) => n.done !== null ? (<input type="checkbox" aria-label={textOf(n)} checked={n.done} onChange={(e) => onToggleDone(n.id, e.target.checked)} />) : null;
+
+  const startEdit = (n: Topic, initial?: string) => {
+    if (!canEdit) return;
+    p.onSelect?.(n.id);
+    setDraft(initial ?? textOf(n));
+    setEditing(n.id);
+  };
+  const commitDraft = (id: number, value: string) => { const v = value.trim(); if (v) p.onRename?.(id, v); };
+  const finish = () => { if (editing === null || finishingRef.current) return; finishingRef.current = true; commitDraft(editing, draft); setEditing(null); window.setTimeout(() => { finishingRef.current = false; }, 0); };
+
+  const onRowClick = (n: Topic, now: number) => {
+    p.onSelect?.(n.id);
+    if (canEdit) {
+      if (lastTapRef.current.id === n.id && now - lastTapRef.current.t < 400) { lastTapRef.current = { id: -1, t: 0 }; startEdit(n); return; }
+      lastTapRef.current = { id: n.id, t: now };
+    }
+  };
+
+  const doDrop = (dragId: number, targetId: number) => { if (canEdit && dragId !== targetId) p.onMove?.(dragId, targetId); };
+
+  const grip = (n: Topic) => {
+    if (!canEdit || n.id === 1) return null;
+    return (
+      <span
+        className="km-ol-grip" role="button" tabIndex={-1} aria-label={p.dragLabel ?? "⋮⋮"} title={p.dragLabel ?? "⋮⋮"}
+        draggable
+        onDragStart={(e) => { e.dataTransfer.setData("text/plain", String(n.id)); e.dataTransfer.effectAllowed = "move"; }}
+        onPointerDown={(e) => {
+          if (e.pointerType === "mouse") return; // HTML5 DnD covers mouse.
+          const startId = n.id; const el = e.currentTarget as HTMLElement;
+          const up = (ev: PointerEvent) => {
+            window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+            const els = document.elementsFromPoint(ev.clientX, ev.clientY) as HTMLElement[];
+            const li = els.find((x) => x.dataset && x.dataset.outlineId);
+            if (li) doDrop(startId, Number(li.dataset.outlineId));
+          };
+          window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+          el.setPointerCapture?.(e.pointerId);
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >⋮⋮</span>
+    );
+  };
+
+  const rowButtons = (n: Topic) => {
+    const active = editing === n.id || (editing === null && p.selectedId === n.id);
+    if (!active) return null;
+    const val = editing === n.id ? draft : textOf(n);
+    const btn = (label: string, title: string | undefined, fn: () => void, disabled = false) => (
+      <button key={label} type="button" className="km-ol-btn" aria-label={title ?? label} title={title ?? label} disabled={disabled} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); fn(); }}>{label}</button>
+    );
+    return (
+      <span className="km-ol-actions">
+        {btn("⤢", p.jumpLabel, () => onJump(n.id))}
+        {canEdit ? btn("＋", p.addChildLabel, () => { const id = p.onAddChild?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }) : null}
+        {canEdit && n.id !== 1 ? btn("⊕", p.addSiblingLabel, () => { const id = p.onAddSibling?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }) : null}
+        {canEdit && n.id !== 1 ? btn("▶", p.indentLabel, () => { p.onIndent?.(n.id, val); }) : null}
+        {canEdit && n.id !== 1 ? btn("◀", p.outdentLabel, () => { p.onOutdent?.(n.id, val); }) : null}
+      </span>
+    );
+  };
+
+  const topicSpan = (n: Topic, extra?: ReactNode, onActivate?: () => void) => {
+    if (editing === n.id && canEdit) {
+      return (
+        <span className="km-ol-editwrap">
+          <input
+            className="ot km-ol-edit" autoFocus value={draft} aria-label={p.editHint ?? textOf(n)}
+            onChange={(e) => setDraft(e.target.value)}
+            onFocus={(e) => e.target.select()}
+            onBlur={finish}
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onCompositionStart={() => { composingRef.current = true; }}
+            onCompositionEnd={() => { composingRef.current = false; }}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (isImeComposing(e.nativeEvent) || composingRef.current) { if (e.key === "Tab") e.preventDefault(); return; }
+              if (e.key === "Escape") { e.preventDefault(); finishingRef.current = true; setEditing(null); window.setTimeout(() => { finishingRef.current = false; }, 0); }
+              else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finish(); }
+              else if (e.key === "Enter") {
+                e.preventDefault(); finishingRef.current = true;
+                const newId = p.onAddSibling?.(n.id, draft.trim() || textOf(n));
+                if (newId && newId > 0) { setDraft(""); setEditing(newId); } else setEditing(null);
+                window.setTimeout(() => { finishingRef.current = false; }, 0);
+              } else if (e.key === "Tab" && e.shiftKey) {
+                e.preventDefault(); const ok = p.onOutdent?.(n.id, draft); if (ok) { /* stay editing same id */ }
+              } else if (e.key === "Tab") {
+                e.preventDefault(); p.onIndent?.(n.id, draft);
+              }
+            }}
+          />
+          {p.editHint ? <span className="km-ol-hint">{p.editHint}</span> : null}
+        </span>
+      );
+    }
+    return (
+      <span className="ot" tabIndex={0} role="button" aria-label={textOf(n)}
+        onClick={(e) => { e.stopPropagation(); (onActivate ?? (() => onRowClick(n, e.timeStamp)))(); }}
+        onDoubleClick={(e) => { e.stopPropagation(); startEdit(n); }}
+        onKeyDown={(e) => {
+          if (e.key === "F2" || e.key === "Enter") { e.preventDefault(); p.onSelect?.(n.id); startEdit(n); }
+        }}
+      >{extra ?? textOf(n)}</span>
+    );
+  };
+
+  const dropHandlers = {
+    onDragOver: (e: React.DragEvent) => { if (canEdit) e.preventDefault(); },
+    onDrop: (e: React.DragEvent, targetId: number) => {
+      if (!canEdit) return;
+      e.preventDefault(); e.stopPropagation();
+      const dragId = Number(e.dataTransfer.getData("text/plain"));
+      if (dragId) doDrop(dragId, targetId);
+    },
+  };
 
   const foldedQuery = foldForSearch(query.trim());
   if (foldedQuery) {
     const results = searchOutline(displayMap, maxLevel, foldedQuery, onlyUnfinished, textOf);
-    const pathOf = (n: Topic): string[] => {
-      const parts: string[] = [];
-      for (let cur = getTopic(displayMap, n.parent); cur; cur = getTopic(displayMap, cur.parent)) {
-        parts.unshift(textOf(cur));
-      }
-      return parts;
-    };
+    const pathOf = (n: Topic): string[] => { const parts: string[] = []; for (let cur = getTopic(displayMap, n.parent); cur; cur = getTopic(displayMap, cur.parent)) parts.unshift(textOf(cur)); return parts; };
     const highlighted = (n: Topic): ReactNode => {
-      const text = textOf(n);
-      const intervals = highlightIntervals(text, foldedQuery);
+      const text = textOf(n); const intervals = highlightIntervals(text, foldedQuery);
       if (!intervals.length) return text;
-      const out: ReactNode[] = [];
-      let pos = 0;
-      intervals.forEach(([a, b], i) => {
-        if (a > pos) out.push(text.slice(pos, a));
-        out.push(<mark key={i}>{text.slice(a, b)}</mark>);
-        pos = b;
-      });
+      const out: ReactNode[] = []; let pos = 0;
+      intervals.forEach(([a, b], i) => { if (a > pos) out.push(text.slice(pos, a)); out.push(<mark key={i}>{text.slice(a, b)}</mark>); pos = b; });
       if (pos < text.length) out.push(text.slice(pos));
       return out;
     };
     return (
       <div className="km-ol">{filterBar}
+        {p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
         {results.length ? (
-          <ul className="km-search">
-            {results.map((n) => {
-              const path = pathOf(n);
-              return (
-                <li key={n.id} className={dimmed.has(n.id) ? "color-dim" : undefined}>
-                  {checkbox(n)}
-                  {colorChip(n)}
-                  {icon(n)}
-                  {linkIcon(n)}
-                  <span className="ot" onClick={() => onResultJump(n.id)}>{highlighted(n)}</span>
-                  {dueBadge(n)}
-                  {path.length ? (
-                    <div className="km-path" onClick={() => onResultJump(n.id)}>
-                      {path.join(" › ")}
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="km-lb">{noResultsText}</p>
-        )}
+          <ul className="km-search">{results.map((n) => { const path = pathOf(n); return (
+            <li key={n.id} data-outline-id={n.id} className={dimmed.has(n.id) ? "color-dim" : undefined}>
+              {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}
+              <span className="ot" onClick={() => onResultJump(n.id)}>{highlighted(n)}</span>{dueBadge(n)}
+              {path.length ? <div className="km-path" onClick={() => onResultJump(n.id)}>{path.join(" › ")}</div> : null}
+            </li>); })}
+          </ul>) : (<p className="km-lb">{noResultsText}</p>)}
       </div>
     );
   }
@@ -171,40 +235,28 @@ export function OutlineView({
   const renderNode = (n: Topic): ReactNode => {
     const kids = childrenOf(displayMap, n.id).filter((c) => c.level <= maxLevel);
     return (
-      <li key={n.id} className={dimmed.has(n.id) ? "color-dim" : undefined}>
-        {checkbox(n)}
-        {colorChip(n)}
-        {icon(n)}
-        {linkIcon(n)}
-        <span className="ot" onClick={() => onJump(n.id)}>{textOf(n)}</span>
-        {dueBadge(n)}
+      <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={dimmed.has(n.id) ? "color-dim" : undefined}
+        onDragOver={(e) => dropHandlers.onDragOver(e)} onDrop={(e) => dropHandlers.onDrop(e, n.id)}>
+        {grip(n)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{dueBadge(n)}{rowButtons(n)}
         {kids.length ? <ul>{kids.map(renderNode)}</ul> : null}
       </li>
     );
   };
-
   const renderFiltered = (n: Topic): ReactNode => {
-    const kids = childrenOf(displayMap, n.id).filter((c) => c.level <= maxLevel).sort((a,b)=>compareDue(a,b,today));
+    const kids = childrenOf(displayMap, n.id).filter((c) => c.level <= maxLevel).sort((a, b) => compareDue(a, b, today));
     const kidNodes = kids.map(renderFiltered).filter(Boolean);
     if (n.id !== 1 && !unfinishedIds.has(n.id)) return null;
     return (
-      <li key={n.id} className={dimmed.has(n.id) ? "color-dim" : undefined}>
-        {checkbox(n)}
-        {colorChip(n)}
-        {icon(n)}
-        {linkIcon(n)}
-        <span className="ot" onClick={() => onJump(n.id)}>{textOf(n)}</span>
-        {dueBadge(n)}
+      <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={dimmed.has(n.id) ? "color-dim" : undefined}>
+        {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{dueBadge(n)}{rowButtons(n)}
         {kidNodes.length ? <ul>{kidNodes}</ul> : null}
       </li>
     );
   };
-
   return (
     <div className="km-ol">{filterBar}
-      <ul>
-        {onlyUnfinished ? renderFiltered(root) : (renderNode(root) ?? <li>{emptyText}</li>)}
-      </ul>
+      {onlyUnfinished && p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
+      <ul>{onlyUnfinished ? renderFiltered(root) : (renderNode(root) ?? <li>{emptyText}</li>)}</ul>
     </div>
   );
 }

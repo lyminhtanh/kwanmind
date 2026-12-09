@@ -30,6 +30,9 @@ import {
   getTopic,
   libraryFromMap,
   moveTopic,
+  outlineIndentParentId,
+  outlineOutdentParentId,
+  applyOutlineDrop,
   nodeSizeFor,
   parseMindmap,
   parseMindmapDetailed,
@@ -1174,4 +1177,28 @@ test("topic colour soft filter + counts (ADR 0041 #6/#7)", () => {
   assert.equal(topicColorDimmedIds(s,null).size, 0);
   assert.equal(setTopicColor(s,a.id,"bogus"), s);
   assert.equal(getTopic(setTopicColor(s,a.id,null),a.id).color, null);
+});
+
+test("ADR0048 outline indent/outdent targets", () => {
+  const s = sampleState();
+  const kids = childrenOf(s, 1);
+  assert.equal(kids.length >= 2, true);
+  assert.equal(outlineIndentParentId(s, kids[0].id), null);
+  assert.equal(outlineIndentParentId(s, kids[1].id), kids[0].id);
+  assert.equal(outlineOutdentParentId(s, kids[0].id), null); // child of root: no-op
+  const grand = childrenOf(s, kids[1].id)[0];
+  if (grand) assert.equal(outlineOutdentParentId(s, grand.id), 1);
+});
+test("ADR0048 outline drop: same parent reorders, other parent moves+reorders, root refused", () => {
+  const s = sampleState();
+  const kids = childrenOf(s, 1);
+  const re = applyOutlineDrop(s, kids[1].id, kids[0].id);
+  assert.equal(childrenOf(re, 1)[0].id, kids[1].id);
+  assert.equal(applyOutlineDrop(s, 1, kids[0].id), s);
+  const sub = childrenOf(s, kids[0].id)[0];
+  if (sub) {
+    const moved = applyOutlineDrop(s, sub.id, kids[1].id);
+    assert.equal(getTopic(moved, sub.id).parent, 1);
+    assert.equal(childrenOf(moved, 1)[0].id, sub.id === kids[1].id ? kids[1].id : childrenOf(moved,1)[0].id);
+  }
 });

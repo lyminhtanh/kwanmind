@@ -125,6 +125,8 @@ Canvas-first hierarchy; behavior and labels otherwise frozen.
   below 900px (preference remembered).
 - Bottom dock stays floating and centered, compact at narrow widths.
 
+Outline inline editing (ADR 0048, core — not an ADR 0027 lazy package): the Dàn ý edits in place through the same `commit()` path as the canvas (`setText`/`addSibling`/`addTopic`/`moveTopic`/`reorderTopic`, Lock gate at `commit()`). Single click/tap selects and syncs the canvas selection without leaving the panel; double-click, second tap (<400ms), or F2/Enter on the selected row opens the inline editor (⤢ jumps to the Map). While editing: Enter commits and adds a sibling row and edits it, Tab indents under the previous sibling, Shift+Tab outdents (no-op for root's children — deliberately unlike canvas Shift+Tab split; `Shortcuts.tsx` documents both surfaces), Esc cancels, Ctrl/⌘+Enter commits and exits, blur commits. IME composing (`isImeComposing` or composition session) never triggers Enter/Tab actions. The ⋮⋮ grip drags to reorder/re-parent (HTML5 on desktop, pointer events on touch; root never drags); row buttons ＋/⊕/▶/◀/⤢ cover touch and non-keyboard use (editor and buttons ≥40px). Search-flat and only-unfinished modes are jump-only with a "Đang lọc" banner; colour-filter dimming stays editable. No Delete in outline this round. All edits go through `commit()`, so undo/redo and history behave exactly as on canvas.
+
 ## Layout v3 (grill 2026-12-07, đợt 1)
 
 One-row Top Bar + Hiển thị popover + Chế độ tập trung; labels and shortcuts

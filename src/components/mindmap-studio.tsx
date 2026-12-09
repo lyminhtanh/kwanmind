@@ -5,6 +5,11 @@ import dynamic from "next/dynamic";
 import {
   activeEntry,
   addTopic,
+  addSibling,
+  moveTopic,
+  outlineIndentParentId,
+  outlineOutdentParentId,
+  applyOutlineDrop,
   buildPresentationSteps,
   cloneState,
   presentationVirtualState,
@@ -4990,6 +4995,23 @@ export function MindmapStudio() {
                 onToggleDone={(id, done) => commit(setDone(map, id, done))}
                 onJump={goToTopic}
                 onResultJump={goToSearchResult}
+                selectedId={sel}
+                locked={locked}
+                onSelect={pick}
+                onRename={(id, value) => { const v = value.trim(); const cur = getTopic(map, id); if (cur && v && v !== textOf(cur)) commit(setText(map, id, curLang, v)); }}
+                onAddSibling={(id, value) => { if (locked || id === 1) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addSibling(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
+                onAddChild={(id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
+                onIndent={(id, value) => { if (locked) return false; const par = outlineIndentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
+                onOutdent={(id, value) => { if (locked) return false; const par = outlineOutdentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
+                onMove={(id, targetId) => { if (!locked) commit(applyOutlineDrop(map, id, targetId)); }}
+                filteredHint={t.outlineFilteredHint}
+                editHint={t.outlineEditHint}
+                jumpLabel={t.outlineJump}
+                addChildLabel={t.outlineAddChild}
+                addSiblingLabel={t.outlineAddSibling}
+                indentLabel={t.outlineIndent}
+                outdentLabel={t.outlineOutdent}
+                dragLabel={t.outlineDrag}
                 iconLabels={iconLabels}
                 externalLinkLabel={t.openExternalLink}
                 colorFilter={topicColorFilter}

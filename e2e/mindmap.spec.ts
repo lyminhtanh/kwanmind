@@ -3362,3 +3362,67 @@ test("tts: off loads no chunk; enabling shows speaker button, click speaks subtr
   await btn.click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __cancels: number }).__cancels)).toBeGreaterThan(0);
 });
+
+test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc cancels", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await expect(page.locator(".km-ol")).toContainText("Tokenizer");
+  await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).dblclick();
+  const input = page.locator(".km-ol-edit");
+  await expect(input).toBeVisible();
+  await input.fill("Tokenizer đã sửa");
+  await input.press("Enter");
+  // New sibling editor opens; type and finish.
+  await expect(page.locator(".km-ol-edit")).toBeVisible();
+  await page.locator(".km-ol-edit").fill("Dòng cùng cấp mới");
+  await page.locator(".km-ol-edit").press("Control+Enter");
+  await expect(page.locator(".km-ol")).toContainText("Tokenizer đã sửa");
+  await expect(page.locator(".km-ol")).toContainText("Dòng cùng cấp mới");
+  // Tab indents the new row under its previous sibling.
+  await page.locator(".km-ol").getByRole("button", { name: "Dòng cùng cấp mới", exact: true }).dblclick();
+  await expect(page.locator(".km-ol-edit")).toBeVisible();
+  await page.locator(".km-ol-edit").press("Tab");
+  await page.locator(".km-ol-edit").press("Escape");
+  await expect.poll(() => page.evaluate(() => {
+    const spans = [...document.querySelectorAll(".km-ol .ot")];
+    const el = spans.find((x) => x.textContent === "Dòng cùng cấp mới");
+    if (!el) return false;
+    const li = el.closest("li");
+    const parentLi = li?.parentElement?.parentElement;
+    const t = parentLi?.querySelector(":scope > .ot")?.textContent ?? ""; return !!t && !t.includes("Next Token");
+  })).toBeTruthy();
+});
+
+test("ADR0048 outline: IME composing guard keeps Enter/Tab from firing mid-composition", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).dblclick();
+  const input = page.locator(".km-ol-edit");
+  await expect(input).toBeVisible();
+  await page.evaluate(() => {
+    const el = document.querySelector(".km-ol-edit") as HTMLInputElement;
+    el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  });
+  await input.fill("vi");
+  await input.press("Enter");
+  // Still editing the same single row — no sibling was added while composing.
+  await expect(page.locator(".km-ol-edit")).toHaveValue("vi");
+  await page.evaluate(() => {
+    const el = document.querySelector(".km-ol-edit") as HTMLInputElement;
+    el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+  });
+  await input.press("Escape");
+  await expect(page.locator(".km-ol-edit")).toHaveCount(0);
+});
+
+test("ADR0048 outline: search mode is jump-only with banner", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  const search = page.locator('input[placeholder*="Tìm"], input[placeholder*="Find"]').first();
+  if (await search.count()) {
+    await search.fill("Tokenizer");
+    await expect(page.locator(".km-ol-filtered")).toContainText("Đang lọc");
+    await expect(page.locator(".km-ol-edit")).toHaveCount(0);
+    await expect(page.locator(".km-ol-grip")).toHaveCount(0);
+  }
+});

@@ -921,6 +921,33 @@ export function reorderTopic(
   return { ...state, nodes };
 }
 
+/** ADR 0048 outline Tab: previous sibling to become the new parent, or null. */
+export function outlineIndentParentId(state: MapState, id: number): number | null {
+  const topic = getTopic(state, id);
+  if (!topic || topic.parent === 0) return null;
+  const siblings = childrenOf(state, topic.parent);
+  const at = siblings.findIndex((s) => s.id === id);
+  return at > 0 ? siblings[at - 1].id : null;
+}
+
+/** ADR 0048 outline Shift+Tab: grandparent id, or null for root's children. */
+export function outlineOutdentParentId(state: MapState, id: number): number | null {
+  const topic = getTopic(state, id);
+  if (!topic || topic.parent === 0 || topic.parent === 1) return null;
+  return getTopic(state, topic.parent)?.parent ?? null;
+}
+
+/** ADR 0048 outline drop: same parent reorders; other parent moves then reorders before target. */
+export function applyOutlineDrop(state: MapState, id: number, targetId: number): MapState {
+  const topic = getTopic(state, id);
+  const target = getTopic(state, targetId);
+  if (!topic || !target || id === 1 || id === targetId) return state;
+  if (topic.parent === target.parent) return reorderTopic(state, id, targetId);
+  const moved = moveTopic(state, id, target.parent);
+  if (moved === state) return state;
+  return reorderTopic(moved, id, targetId);
+}
+
 export function setPosition(state: MapState, id: number, x: number, y: number): MapState {
   if (!getTopic(state, id)) return state;
   return patch(state, id, { x: Math.max(0, x), y: Math.max(0, y) });
