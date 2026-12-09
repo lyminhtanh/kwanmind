@@ -135,6 +135,14 @@ export function NotePanel({
     ...(attachments.length ? [t.topicAttachments] : []),
     ...(externalUrl ? [t.externalLink] : []),
   ];
+  const moreInsideParts: string[] = [
+    ...(iconLabels && onPickIcon && onRemoveIcon && !selectedIsRoot ? [t.mark] : []),
+    ...(shapeLabels && onPickShape && onRemoveShape ? [t.shape] : []),
+    ...(colorLabels && onPickColor && onRemoveColor ? [t.topicColor] : []),
+    ...(onAttachImage ? [t.nodeImage] : []),
+    ...(onAttachFile ? [t.topicAttachments] : []),
+    ...(onExternalUrlChange ? [t.externalLink] : []),
+  ];
   const showMoreGroup = Boolean(
     (iconLabels && onPickIcon && onRemoveIcon && !selectedIsRoot) ||
     (shapeLabels && onPickShape && onRemoveShape) ||
@@ -244,8 +252,8 @@ export function NotePanel({
         ) : null}
         {showMoreGroup ? (
           <div style={{ marginTop: 10 }}>
-            <button type="button" data-testid="rail-more-toggle" aria-expanded={moreOpen} aria-controls="km-rail-more" onClick={toggleMore} style={{ minHeight: 48, width: "100%", textAlign: "left" }}>
-              {t.moreLabel}{moreHasParts.length ? ` · ${t.moreHas.replace("{parts}", moreHasParts.join(", "))}` : ""}
+            <button type="button" data-testid="rail-more-toggle" aria-expanded={moreOpen} aria-controls="km-rail-more" onClick={toggleMore} style={{ minHeight: 48, width: "100%", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
+              {moreOpen ? t.moreLabel : t.moreInside.replace("{parts}", moreInsideParts.join(", "))}{moreHasParts.length ? ` · ${t.moreHas.replace("{parts}", moreHasParts.join(", "))}` : ""}
             </button>
             <div className="km-lb" style={{ marginTop: 4 }}>{t.moreHint}</div>
             {moreOpen ? (
