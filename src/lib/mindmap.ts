@@ -67,6 +67,8 @@ export interface TopicInput {
   im?: TopicInputImage;
   at?: TopicInputAttachment[];
   col?: string;
+  /** Hạn của Việc (ADR 0045): ngày local YYYY-MM-DD, vắng = không hạn. */
+  due?: string;
 }
 
 export interface TopicInputAttachment {
@@ -179,6 +181,8 @@ export interface Topic {
   shape?: TopicShape | null;
   /** Nhãn màu (ADR 0042): null/absent = neutral. Root may carry one. */
   color?: TopicColor | null;
+  /** Hạn (ADR 0045): local YYYY-MM-DD or null/absent = no due date. Only meaningful on a Việc (done!==null). */
+  due?: string | null;
   x: number;
   y: number;
   collapsed: boolean;
@@ -920,6 +924,42 @@ export function setDone(state: MapState, id: number, done: boolean | null): MapS
   return patch(state, id, { done });
 }
 
+/** Hạn validity (ADR 0045): YYYY-MM-DD and a real calendar day. */
+export function isValidDueDate(v: unknown): v is string {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const [y,m,d] = v.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m-1, d));
+  return dt.getUTCFullYear()===y && dt.getUTCMonth()===m-1 && dt.getUTCDate()===d;
+}
+export function sanitizeDueDate(v: unknown): string | null { return isValidDueDate(v) ? v : null; }
+export function localTodayISO(now: Date = new Date()): string {
+  const pad=(n:number)=>String(n).padStart(2,"0");
+  return `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+}
+export function dueDayDiff(due: string, today: string): number {
+  const p=(x:string)=>{const [y,m,d]=x.split("-").map(Number); return Date.UTC(y,m-1,d);};
+  return Math.round((p(due)-p(today))/86400000);
+}
+export type DueStatus = "none" | "done" | "overdue" | "today" | "upcoming";
+export function dueStatus(topic: Pick<Topic,"done"|"due">, today: string = localTodayISO()): DueStatus {
+  const due = sanitizeDueDate(topic.due); if (!due) return "none";
+  if (topic.done === true) return "done";
+  if (topic.done !== false) return "none"; // hạn chỉ gắn với Việc (checkbox)
+  const diff = dueDayDiff(due, today);
+  return diff < 0 ? "overdue" : diff === 0 ? "today" : "upcoming";
+}
+export function setDue(state: MapState, id: number, due: string | null): MapState {
+  const t = getTopic(state, id); if (!t) return state;
+  const clean = due === null || due === "" ? null : sanitizeDueDate(due);
+  if (due && !clean) return state;
+  return patch(state, id, { due: clean });
+}
+export function compareDue(a: Topic, b: Topic, today: string = localTodayISO()): number {
+  const rank=(t:Topic)=>{const s=dueStatus(t,today); return s==="overdue"?0:s==="today"?1:s==="upcoming"?2:3;};
+  const r=rank(a)-rank(b); if(r) return r;
+  return (sanitizeDueDate(a.due) ?? "9999-12-31").localeCompare(sanitizeDueDate(b.due) ?? "9999-12-31");
+}
+
 /**
  * True when two maps differ only in collapsed flags (a view operation).
  * The editing lock (studio session gate) allows only these changes.
@@ -944,6 +984,7 @@ export function isCollapsedOnlyChange(a: MapState, b: MapState): boolean {
       x.y !== y.y ||
       x.icon !== y.icon ||
       (x.url ?? null) !== (y.url ?? null) ||
+      (x.due ?? null) !== (y.due ?? null) ||
       (x.shape ?? null) !== (y.shape ?? null) ||
       JSON.stringify(x.attachments ?? []) !== JSON.stringify(y.attachments ?? []) ||
       normalizeTopicColor(x.color) !== normalizeTopicColor(y.color)
@@ -1590,6 +1631,7 @@ export function parseMindmapDetailed(input: unknown): {
   skippedTopicColors: SkippedTopicColor[];
   skippedImages: SkippedImage[];
   skippedAttachments: { path: string; ref: string }[];
+  skippedDueDates: { path: string; value: string }[];
 } {
   const errors: string[] = [];
   const file = (input ?? {}) as Partial<MindmapFile>;
@@ -1635,6 +1677,7 @@ export function parseMindmapDetailed(input: unknown): {
   const skippedTopicColors: SkippedTopicColor[] = [];
   const skippedImages: SkippedImage[] = [];
   const skippedAttachments: { path: string; ref: string }[] = [];
+  const skippedDueDates: { path: string; value: string }[] = [];
   let nextId = 1;
   const build = (n: TopicInput, parent: number, parentLevel: number, path: string) => {
     const level = Math.max(n.l ?? 1, parentLevel);
@@ -1662,6 +1705,12 @@ export function parseMindmapDetailed(input: unknown): {
     if (rawColor !== null && rawColor !== undefined) {
       if (typeof rawColor === "string" && (TOPIC_COLOR_IDS as readonly string[]).includes(rawColor)) color = rawColor === "neutral" ? null : (rawColor as TopicColor);
       else skippedTopicColors.push({ path, id: String(rawColor) });
+    }
+    let due: string | null = null;
+    const rawDue: unknown = (n as TopicInput).due;
+    if (rawDue !== null && rawDue !== undefined) {
+      due = sanitizeDueDate(rawDue);
+      if (!due) skippedDueDates.push({ path, value: String(rawDue) });
     }
     let url: string | null = null;
     const rawUrl: unknown = (n as TopicInput).u;
@@ -1693,6 +1742,7 @@ export function parseMindmapDetailed(input: unknown): {
       collapsed: false,
       icon,
       url,
+      due,
       shape,
       color,
       image,
@@ -1711,7 +1761,7 @@ export function parseMindmapDetailed(input: unknown): {
     source: file.source ?? "",
     nextId,
   };
-  return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks, skippedShapes, skippedTopicColors, skippedImages, skippedAttachments };
+  return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks, skippedShapes, skippedTopicColors, skippedImages, skippedAttachments, skippedDueDates };
 }
 
 /** Write a state back to the file format, filling gaps with the primary lang. */
@@ -1738,6 +1788,7 @@ export function serializeMindmap(
     if (Object.keys(def).length) out.d = def;
     if (n.id !== 1 && n.icon) out.i = n.icon;
     if (n.url) out.u = n.url;
+    const cleanDue = sanitizeDueDate(n.due); if (cleanDue && n.done !== null) out.due = cleanDue;
     if (n.shape && n.shape !== "rounded") out.s = n.shape;
     if (n.color && n.color !== "neutral") out.col = n.color;
     if (n.image) out.im = { r: n.image.ref, h: n.image.hash, b: n.image.bytes, w: n.image.w, ht: n.image.h, m: n.image.mime };

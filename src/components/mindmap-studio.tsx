@@ -40,6 +40,7 @@ import {
   setActiveLibraryEntry,
   setCollapsed,
   setDone,
+  setDue,
   shouldOpenOutlineFirst,
   setLevel,
   setText,
@@ -201,6 +202,7 @@ type StyleEditorDraft = {
 
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
+const DUE_MANIFEST = getFeatureManifest("due-reminders") as FeatureManifest;
 
 interface PresentationSession {
   snapshotState: MapState;
@@ -3020,6 +3022,7 @@ export function MindmapStudio() {
         pomodoroCommitRef.current(setDone(current, topicId, done));
         return { ok: true };
       },
+      tasks: () => pomodoroMapRef.current.nodes.filter((n) => n.done !== null).map((n) => ({ id: n.id, due: n.due ?? null, done: n.done })),
     },
     clock: {
       now: () => Date.now(),
@@ -3073,6 +3076,7 @@ export function MindmapStudio() {
     },
   });
   const loadFeature = async (manifest: FeatureManifest): Promise<boolean> => {
+    if (manifest.enabledWhen && !manifest.enabledWhen()) return false;
     if (featureHandlesRef.current.has(manifest.id)) return true;
     try {
       const mod = await manifest.loader();
@@ -3120,7 +3124,7 @@ export function MindmapStudio() {
     featureAutoLoadRef.current = true;
     if (enabledFeatures.size === 0) return;
     persistEnabledFeatures(enabledFeatures);
-    for (const manifest of [POMODORO_MANIFEST]) {
+    for (const manifest of [POMODORO_MANIFEST, DUE_MANIFEST]) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time lazy load of a previously enabled package
       if (enabledFeatures.has(manifest.id)) void loadFeature(manifest);
     }
@@ -4018,6 +4022,11 @@ export function MindmapStudio() {
                     }}
                   >
                     {`${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
+                  </button>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO due toggle state */}
+                  <button role="menuitem" aria-pressed={enabledFeatures.has(DUE_MANIFEST.id)}
+                    onClick={() => { setMoreOpen(false); const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); }}>
+                    {`${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
                   </button>
                   {featureLoadError ? <div className="km-lb">{t.pomodoroLoadError}</div> : null}
                   <button
@@ -4940,6 +4949,7 @@ export function MindmapStudio() {
                 onColorFilter={setTopicColorFilter}
                 colorLabels={topicColorLabels}
                 allColorLabel={t.topicColorAll}
+                dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone }}
               />
             )}
 
@@ -5027,6 +5037,8 @@ export function MindmapStudio() {
             onLangChange={setCurLang}
             onJump={goToTopic}
             iconValue={selected?.icon ?? null}
+            dueValue={selected?.due ?? null}
+            onDueChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setDue(map, selected.id, v)); } : undefined}
             externalUrl={selected?.url ?? null}
             onExternalUrlChange={(value) => {
               if (!selected) return;
@@ -5283,7 +5295,7 @@ export function MindmapStudio() {
           onDriveEvent={(event) => void runDriveEvent(event)}
         />
       ) : null}
-      {pomodoroPanelOpen && !focusMode && pomodoroPanelComponent && enabledFeatures.has(POMODORO_MANIFEST.id)
+      {pomodoroPanelOpen && !focusMode && pomodoroPanelComponent && (enabledFeatures.has(POMODORO_MANIFEST.id) || enabledFeatures.has(DUE_MANIFEST.id))
         ? (() => {
             const PomodoroPanelComponent = pomodoroPanelComponent;
             return <PomodoroPanelComponent t={t} onClose={() => setPomodoroPanelOpen(false)} />;
