@@ -25,6 +25,8 @@
   --on-accent-soft: var(--c-ink-on-mint);
   --chip: #efefed;
   --danger: #9c1a10;
+  --branch-dim: 0.25;
+  --branch-dim-ancestor: 0.55;
   --success: #12592c;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 30px rgba(0, 0, 0, 0.1);
   --scrim: rgba(0, 0, 0, 0.35);

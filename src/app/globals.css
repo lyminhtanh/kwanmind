@@ -69,7 +69,10 @@ textarea, select, input[type="text"] { font: inherit; font-size: var(--text-cont
 .km-line.x { stroke-dasharray: 5 4; stroke: var(--root); opacity: 1; }
 .km-hull { fill: var(--hull-fill); stroke: var(--hull-line); stroke-width: 1.5; stroke-dasharray: 6 4; pointer-events: none; }
 
-.km-node { position: absolute; width: 200px; min-height: 38px; display: flex; align-items: center; gap: calc(var(--space-xs) * 1.5); padding: calc(var(--space-xs) * 1.5) var(--space-md); background: var(--node-bg); color: var(--node-text); border: 1.5px solid var(--edge); border-radius: var(--radius-node); cursor: pointer; user-select: none; touch-action: none; font-size: var(--text-control); box-shadow: var(--shadow-node); }
+.km-node { position: absolute; width: 200px; min-height: 38px; display: flex; align-items: center; gap: calc(var(--space-xs) * 1.5); padding: calc(var(--space-xs) * 1.5) var(--space-md); background: var(--node-bg); color: var(--node-text); border: 1.5px solid var(--edge); border-radius: var(--radius-node); cursor: pointer; user-select: none; touch-action: none; font-size: var(--text-control); box-shadow: var(--shadow-node); transition: opacity 150ms ease; }
+.km-node.branch-out { opacity: var(--branch-dim); }
+.km-node.branch-ancestor { opacity: var(--branch-dim-ancestor); }
+@media (prefers-reduced-motion: reduce) { .km-node { transition: none; } }
 .km-node.root { border-width: 2px; border-color: var(--root); font-weight: 600; gap: var(--space-sm); }
 .km-node--rect { border-radius: 0; }
 .km-node--pill { border-radius: 999px; padding-left: calc(var(--space-md) + 14px); padding-right: calc(var(--space-md) + 14px); }

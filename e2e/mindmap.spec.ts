@@ -377,7 +377,7 @@ test("floating toolbar: root has only the child action; regular topic has no dea
   await expect(bar.getByRole("button")).toHaveCount(1);
   await expect(bar.getByRole("button", { name: "＋ Chủ đề con" })).toBeVisible();
   await page.locator('[data-node-id="2"]').click();
-  await expect(bar.getByRole("button")).toHaveCount(5);
+  await expect(bar.getByRole("button")).toHaveCount(6);
   await expect(bar.locator("button:disabled")).toHaveCount(0);
   await bar.getByRole("button", { name: "Thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "▣ Chọn nhiều" })).toBeVisible();
@@ -1324,7 +1324,7 @@ test("desktop keeps library, redo and full floatbar visible at 1440px", async ({
   await expect(page.getByRole("button", { name: "Thư viện" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Làm lại" })).toBeVisible();
   await page.locator('[data-node-id="3"]').click();
-  await expect(page.locator(".km-floatbar > button, .km-floatbar .km-popwrap > button")).toHaveCount(4);
+  await expect(page.locator(".km-floatbar > button, .km-floatbar .km-popwrap > button")).toHaveCount(5);
   await page.locator(".km-floatbar").getByRole("button", { name: "＋ Chủ đề con" }).click();
   await expect(page.locator(".km-node .edit")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -3313,4 +3313,21 @@ test("custom canvas style: create previews live, saves and persists, low contras
   ).toBeDisabled();
   await page.getByRole("dialog", { name: "Sửa phong cách canvas" }).getByRole("button", { name: "Hủy" }).click();
   await expect(page.getByRole("dialog", { name: "Sửa phong cách canvas" })).toHaveCount(0);
+});
+
+test("branch focus (PO-BF): F dims other branches, click moves focus, Esc exits", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').click();
+  await page.keyboard.press("f");
+  await expect(page.locator('[data-node-id="2"]')).toHaveAttribute("data-branch-role", "in");
+  await expect(page.locator('[data-node-id="1"]')).toHaveAttribute("data-branch-role", "ancestor");
+  const out = page.locator('[data-branch-role="out"]').first();
+  await expect(out).toBeVisible();
+  await expect(out).toHaveAttribute("tabindex", "-1");
+  // Clicking a dimmed node moves branch focus to that branch.
+  const outId = await out.getAttribute("data-node-id");
+  await out.click({ force: true });
+  await expect(page.locator(`[data-node-id="${outId}"]`)).toHaveAttribute("data-branch-role", "in");
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-node-id="2"]')).not.toHaveClass(/branch-out/);
 });

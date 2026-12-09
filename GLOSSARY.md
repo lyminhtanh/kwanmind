@@ -94,6 +94,10 @@ _Avoid_: Shape (in Vietnamese UI text), node
 
 ## Reading a map
 
+**Nhánh tập trung**:
+The branch kept clear by branch focus (PO-BF, ADR 0040): one branch root plus all its descendants, while every other branch dims (ancestors on the path dim one step less). A session-only view state, never saved into the File bản đồ. Distinct from **chọn** (selection — one topic chosen to edit) and from **Chế độ tập trung** (focus mode — hiding the chrome); branch focus xem một nhánh, selection sửa một Chủ đề, focus mode ẩn khung giao diện.
+_Avoid_: Zen mode, branch lock
+
 **Mức**:
 A topic's depth in a lesson: 1, 2 or 3. A topic is never below its parent's Mức.
 _Avoid_: Cấp độ (use for Mức chi tiết only when speaking of the view)
