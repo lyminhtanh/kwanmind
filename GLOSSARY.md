@@ -92,7 +92,8 @@ _Avoid_: Shape (in Vietnamese UI text), node shape
 Display popover like the built-in stage styles. Selection is device-local
 (`gallery:<id>` in `kwanmind.canvasStyles.v1`): never in the File bản đồ,
 never one of the 20 custom-style slots; editing a gallery palette creates a
-custom style. Every gallery palette passes contrast ≥ 4.5:1.
+custom style. Gate (ADR 0042): readable text ≥ 7:1, meaningful non-text ≥ 3:1;
+custom styles below 7:1 cannot be saved and stored ones are dropped on load.
 _Avoid_: Theme (in Vietnamese UI text), gói phong cách (it is data, not a
 lazy package — ADR 0027)
 
@@ -250,6 +251,9 @@ _Avoid_: Thư mục đồng bộ (it is not a sync folder; saving stays manual)
 
 **Liên kết chỉ-đọc**:
 A Bản đồ shared as `#map=` + base64url(deflate(JSON)) in the URL fragment (ADR 0037): text, positions and Liên kết chéo only — never Tiến độ or voice. Anyone with the link can read it; it has no expiry and cannot be revoked. Opening it is view-only; only "Lưu bản vào Thư viện" creates a copy.
+
+**Trang chia sẻ chỉ-đọc (self-contained share page)**
+Một file `.html` tự chứa xuất từ Bản đồ (ADR 0043, gói lazy `share-view`): chỉ chữ, định nghĩa, cây Chủ đề và Liên kết chéo trong một trang tĩnh không script, mở được không cần Kwanmind. Người nhận chỉ xem, không sửa; dùng khi liên kết `#map=` quá dài. Không nhầm với cùng xem trực tiếp (live collaboration) — phần đó chờ Worker của người dùng, chưa có.
 _Avoid_: Link chia sẻ công khai (implies a server holds it), link hết hạn (no expiry exists)
 
 **Lịch sử thay đổi**:

@@ -19,11 +19,11 @@ test("gallery ships 12 styles with unique ids and VI/EN names", () => {
   assert.equal(galleryStyleById("nope"), null);
 });
 
-test("every gallery palette passes the 4.5:1 contrast gate (ADR 0033/0039)", () => {
+test("every gallery palette passes the 7:1 contrast gate (ADR 0042)", () => {
   for (const s of STYLE_GALLERY) {
     const c = paletteContrast(s.colors);
-    assert.ok(c.nodeOnNode >= 4.5, `${s.id} nodeOnNode ${c.nodeOnNode}`);
-    assert.ok(c.nodeOnStage >= 4.5, `${s.id} nodeOnStage ${c.nodeOnStage}`);
+    assert.ok(c.nodeOnNode >= 7, `${s.id} nodeOnNode ${c.nodeOnNode}`);
+    assert.ok(c.nodeOnStage >= 7, `${s.id} nodeOnStage ${c.nodeOnStage}`);
   }
 });
 
