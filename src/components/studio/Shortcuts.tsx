@@ -10,7 +10,7 @@ const ROWS: {
   { op: ["Sửa chữ", "Edit text"], keys: ["Nhấp đúp hoặc F2 khi không sửa", "Double-click or F2 when not editing"], touch: ["Chạm đúp", "Double-tap"] },
   { op: ["Thoát sửa", "Finish editing"], keys: ["Esc, ⌘/Ctrl+Enter", "Esc, ⌘/Ctrl+Enter"], touch: ["Chạm ra ngoài", "Tap outside"] },
   { op: ["Tách Chủ đề tại con trỏ", "Split topic at cursor"], keys: ["Shift+Tab khi đang sửa", "Shift+Tab while editing"], touch: ["–", "–"] },
-  { op: ["Sao chép / Dán Chủ đề", "Copy / paste topic"], keys: ["Ctrl/⌘+C, Ctrl/⌘+V dán làm con, Ctrl/⌘+Shift+V dán cùng cấp (khi không sửa chữ)", "Ctrl/⌘+C, Ctrl/⌘+V paste as child, Ctrl/⌘+Shift+V paste as sibling (when not editing text)"], touch: ["Menu Chủ đề → Sao chép Chủ đề; menu vùng trống → Dán Chủ đề", "Topic menu → Copy topic; empty-canvas menu → Paste topic"] },
+  { op: ["Sao chép / Dán Chủ đề", "Copy / paste topic"], keys: ["Ctrl/⌘+C, Ctrl/⌘+V dán cùng cấp, Ctrl/⌘+Shift+V dán làm con (ở gốc hai phím như nhau; khi không sửa chữ)", "Ctrl/⌘+C, Ctrl/⌘+V paste as sibling, Ctrl/⌘+Shift+V paste as child (same at the root; when not editing text)"], touch: ["Menu Chủ đề → Sao chép Chủ đề; menu vùng trống → Dán Chủ đề", "Topic menu → Copy topic; empty-canvas menu → Paste topic"] },
   { op: ["Cross-link", "Cross-link"], keys: ["Ctrl/⌘+L hoặc nút ↔", "Ctrl/⌘+L or the ↔ button"], touch: ["Nút ↔", "↔ button"] },
   { op: ["Hoàn tác, làm lại", "Undo, redo"], keys: ["Ctrl/⌘+Z, thêm Shift để làm lại", "Ctrl/⌘+Z, add Shift to redo"], touch: ["Nút ↶ ↷", "↶ ↷ buttons"] },
   { op: ["Xóa", "Delete"], keys: ["Del", "Del"], touch: ["Nút Xóa", "Delete button"] },

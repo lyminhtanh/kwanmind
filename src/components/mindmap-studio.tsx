@@ -1860,7 +1860,7 @@ export function MindmapStudio() {
       }
       // Topic copy/paste (ADR 0052): editing/input guard above already returned, so text copy wins there.
       if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === "c" || e.key.toLowerCase() === "v") && view === "map" && !presentation) {
-        const pasteAsSiblingKey = e.key.toLowerCase() === "v" && e.shiftKey;
+        const pasteAsSiblingKey = e.key.toLowerCase() === "v" && !e.shiftKey; // ADR 0052 amended: plain V pastes as sibling, Shift+V as child
         e.preventDefault();
         const cur = clipRef.current;
         if (e.key.toLowerCase() === "c") {

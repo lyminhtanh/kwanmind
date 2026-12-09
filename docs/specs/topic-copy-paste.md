@@ -15,7 +15,7 @@ Spec cho tính năng Sao chép/Dán Chủ đề (PO vòng 6, ưu tiên 2). Quy�
 | 7 | Dán | Menu node → con của node bấm, hoặc cùng cấp (con của cha, chèn ngay sau node bấm; ẩn với gốc); menu vùng trống/phím → con của Chủ đề đang chọn (gốc nếu không, nhãn "vào gốc"); free-mode neo điểm bấm |
 | 8 | Sau dán | Chọn gốc vừa dán, không sửa chữ; dán lặp được |
 | 9 | `level` | Tính lại theo cha mới, trần 3 |
-| 10 | Phím | Ctrl/⌘+C copy, Ctrl/⌘+V dán làm con, Ctrl/⌘+Shift+V dán cùng cấp (gốc: như V), chỉ khi không đang gõ chữ; không có Ctrl+X ở v1 |
+| 10 | Phím | Ctrl/⌘+C copy, Ctrl/⌘+V dán cùng cấp, Ctrl/⌘+Shift+V dán làm con (ở gốc hai phím trùng kết quả: vào gốc), chỉ khi không đang gõ chữ; không có Ctrl+X ở v1 |
 | 11 | Clipboard | System clipboard JSON thuần đóng dấu `kwanmind` + bộ nhớ trong tab; mục Dán hiện khi (bộ nhớ tab ∪ clipboard hệ thống hợp lệ, dò lúc mở menu/focus; quyền chối ⇒ chỉ bộ nhớ tab, không lỗi) |
 | 12 | Payload | `{app:"kwanmind",kind:"topic-branch",v:1,topics,links}` — TopicInput + done/collapsed/src, sanitize như import |
 | 13 | Hoàn tác | Một lần dán = một bước `commitMap` |
