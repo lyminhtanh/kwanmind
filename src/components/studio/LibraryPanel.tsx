@@ -69,6 +69,15 @@ export function LibraryPanel({
   const trashedAll = lib.entries.filter((e) => !!e.trashedAt);
   const [now] = useState(() => Date.now());
   const [showTrash, setShowTrash] = useState(false);
+  const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null);
+  const keepRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => { if (confirmPurgeId) keepRef.current?.focus(); }, [confirmPurgeId]);
+  useEffect(() => {
+    if (!confirmPurgeId) return;
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); setConfirmPurgeId(null); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [confirmPurgeId]);
   const activeEntry = liveAll.find((e) => e.id === lib.activeId) ?? liveAll[0] ?? lib.entries[0];
   const activeFolderKey = activeEntry?.folderId ?? ROOT_KEY;
   const [expanded, setExpanded] = useState<string[]>(() => initialExpanded ?? [activeFolderKey]);
@@ -724,7 +733,7 @@ export function LibraryPanel({
                       {e.name} — {t.trashRestoreUntil.replace("{date}", fmtDate(e.trashedAt ?? 0)).replace("{expiry}", fmtDate((e.trashedAt ?? 0) + TRASH_RETENTION_MS))} ·{" "}
                       {t.trashDaysLeft.replace("{n}", String(daysLeft))}
                     </span>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}><button type="button" data-trash-restore="true" style={{ minHeight: 48 }} onClick={() => onRestore?.(e.id)}>{t.restoreMap}</button><button type="button" data-trash-purge="true" style={{ minHeight: 48 }} onClick={() => onPurge?.(e.id)}>{t.deleteForever}</button></div>
+                    <div style={{ display: "flex", flexDirection: "column" }}><button type="button" data-trash-restore="true" style={{ minHeight: 48 }} onClick={() => { setConfirmPurgeId(null); onRestore?.(e.id); }}>{t.restoreMap}</button><div style={{ borderTop: "1px solid var(--line)", marginTop: 24, paddingTop: 8 }}>{confirmPurgeId === e.id ? (<div data-trash-purge-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}><p>{t.deleteForeverConfirm.replace("{name}", e.name)}</p><button type="button" ref={keepRef} data-trash-keep="true" style={{ minHeight: 48 }} onClick={() => setConfirmPurgeId(null)}>{t.keepMap}</button><button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => { setConfirmPurgeId(null); onPurge?.(e.id); }}>🗑 {t.deleteForever}</button></div>) : (<button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => setConfirmPurgeId(e.id)}>🗑 {t.deleteForever}</button>)}<p>{t.trashNoRush}</p></div></div>
                   </div>
                 );
               })}

@@ -44,7 +44,8 @@ test("trash: delete hides map, toast Hoàn tác restores it", async ({ page }) =
   await expect(page.locator("[data-trash-section='true']")).toContainText("Qua ngày hết hạn, app xóa hẳn Bản đồ này khi mở app.");
   const restoreBox = await page.locator("[data-trash-restore='true']").first().boundingBox();
   const purgeBox = await page.locator("[data-trash-purge='true']").first().boundingBox();
-  expect(restoreBox && purgeBox && purgeBox.y >= restoreBox.y + restoreBox.height + 16).toBeTruthy();
+  expect(restoreBox && purgeBox && purgeBox.y >= restoreBox.y + restoreBox.height + 24).toBeTruthy();
+  await expect(page.locator("[data-trashed-entry]")).toContainText("Không cần xóa ngay — qua ngày hết hạn, app tự xóa.");
   // Toast Hoàn tác (still visible behind drawer? use trash Khôi phục instead if toast gone)
   await page.locator("[data-trashed-entry]").getByRole("button", { name: "Khôi phục" }).click();
   await expect(page.locator("[data-trashed-entry]")).toHaveCount(0);
@@ -67,6 +68,16 @@ test("trash: Xóa hẳn removes entry and its history key", async ({ page }) => 
   if (!(await page.locator(".km-libdrawer").isVisible().catch(() => false))) await page.getByRole("button", { name: "Thư viện" }).click();
   await page.locator("[data-trash-section='true'] > button").click();
   await page.locator("[data-trashed-entry]").getByRole("button", { name: "Xóa hẳn" }).click();
+  // Step 1 only opens the inline confirm; entry still there, focus on Giữ lại, Esc cancels.
+  await expect(page.locator("[data-trash-purge-confirm='true']")).toContainText("Bản đồ mới");
+  await expect(page.locator("[data-trash-purge-confirm='true']")).toContainText("lịch sử sửa");
+  await expect(page.locator("[data-trash-keep='true']")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-trash-purge-confirm='true']")).toHaveCount(0);
+  await expect(page.locator("[data-trashed-entry]")).toHaveCount(1);
+  // Step 2 at the bottom of the confirm block deletes for real.
+  await page.locator("[data-trashed-entry]").getByRole("button", { name: "Xóa hẳn" }).click();
+  await page.locator("[data-trash-purge-confirm='true']").getByRole("button", { name: "Xóa hẳn" }).click();
   await expect(page.locator("[data-trashed-entry]")).toHaveCount(0);
   const gone = await page.evaluate((id) => {
     const lib = JSON.parse(localStorage.getItem("kwanmind.maps.v2") ?? "{}");
