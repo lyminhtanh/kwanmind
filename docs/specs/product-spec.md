@@ -466,4 +466,31 @@ tương đối thuần, hash sai định dạng, >2 MB, >1600px, mime lạ) thì
 báo trong `skippedImages`, Bản đồ vẫn tải. Thiếu blob trên thiết bị đang
 mở thì node hiện không thumbnail, không fetch mạng.
 
+## File đính kèm vào Chủ đề (PO-ATT, ADR 0042)
+
+**PO-ATT1**: Mỗi Chủ đề tối đa 10 file: ảnh PNG/JPEG/WebP + PDF, từ file
+picker của thiết bị. Liên kết ngoài (`u`, ADR 0032) vẫn là loại URL riêng.
+**PO-ATT2**: Trần 10 MB/file; metadata lưu tuỳ chọn trong File bản đồ ở
+field `at` = {i,r,k,n,m,b,h,c?} (id, ref tương đối `att-…`, kind, tên,
+mime, bytes, SHA-256, createdAt) — không bao giờ base64 trong JSON.
+**PO-ATT3**: Blob copy nguyên bản vào media store của thiết bị
+(IndexedDB `kwanmind-media`, `storeAttachment` trong
+`src/lib/node-image.ts`) như Ảnh trong node (ADR 0038); không resize,
+không re-encode, không claim bóc EXIF. Blob không sync mây: máy thiếu
+blob hiện tên file + "chưa có trên máy này", không fetch mạng.
+**PO-ATT4**: Ngân sách chung ảnh + file đính kèm của một Bản đồ là
+50 MB, vượt ngưỡng cảnh báo không chặn cứng (`mediaOverBudget`).
+**PO-ATT5**: File JSON xuất chỉ metadata; OPML xuất chỉ attribute
+`attachmentRefs` (tên ref tương đối), nhập OPML để Chủ đề không file
+đính kèm. Riêng tư mặc định: không vào link chia sẻ chỉ-đọc (ADR 0037).
+**PO-ATT6**: Nhập File có `at` không hợp lệ (ref/hash sai, >10 MB,
+mime/kind lạ, id trùng, vượt 10 file/Chủ đề) thì bỏ mục đó, báo trong
+`skippedAttachments`, Bản đồ vẫn tải. Ảnh hiện thumbnail trong Ngăn
+chi tiết; PDF mở bằng viewer hệ thống qua object URL.
+
 PO-HIST — Bảng lịch sử thay đổi (ADR 0041): cột dọc mới nhất trước, mỗi Bước thay đổi có giờ + nhãn suy từ diff (Thêm/Sửa chữ/Xóa/Chuyển/Thay đổi + tên Chủ đề), bước Hiện tại đánh dấu, phần tương lai (redo) mờ/tách riêng. Bấm bước = `jumpToSession` qua undo/redo, không hỏi xác nhận; đang khóa chỉ xem. Lưu localStorage `kwanmind.history.v1:<mapId>` tối đa 60 bước/~5 MB FIFO, hết quota hạ im lặng chỉ-RAM; tuyệt đối không vào File bản đồ/Drive. Có nút Xóa lịch sử. Panel UI lõi tải lười dynamic import lần đầu mở, không qua ADR 0027. Hàm thuần trong `src/lib/studio.ts`: `diffHistoryLabel`, `historyTimeline`, `jumpToSession`, `serializeHistory`/`applyStoredHistory` + test trong `studio.test.mjs`.
+
+CTA labels (ADR 0044): header/dock/floatbar icon buttons carry short visible text by default (not gated on Easy Read), `--control-min` is 48px, the node collapse ring keeps 16px visuals with a 48px hit area, the multi badge is `×n`, and “File bản đồ” is named “Nhập/Xuất file bản đồ” (Import/export map file).
+- **Cùng xem Bản đồ (ADR 0043):** xuất trang chỉ-đọc `.html` tự chứa (gói lazy `share-view`, tải khi bấm xuất) cho người nhận xem không cần app — đường thay thế khi liên kết `#map=` vượt giới hạn. Cùng xem không đồng bộ qua folder Drive/Dropbox/iCloud của chính người dùng (ADR 0006/0026, last-save-wins) đã có sẵn và không được gọi là live. Presence/con trỏ live, đồng sửa đồng thời, phân quyền phía server, bình luận realtime: PARK chờ Worker tự triển khai của người dùng (ADR 0017), không giả lập phía Pages tĩnh.
+
+PO-PUB — Xuất bản trang web tĩnh (ADR 0044): gói lazy `feature-publish-web` (manifest `publish-web`, cổng `enabledWhen`, dynamic import khi mở Publish; core bundle không đổi, rollback = pin gated false). `buildPublishedHtml` trong `src/lib/publish-web.ts`: 1 Bản đồ = 1 file `.html` tự chứa — CSS/JS inline từ brand tokens, Định nghĩa sau reveal `<details>`, ô kiểm tra chỉ trong phiên (không localStorage app state), `speechSynthesis` trình duyệt (không cloud voice/key), ảnh nhúng `data:image/…` đã validate, audio chỉ khi bật tuỳ chọn (mặc định TẮT, cảnh báo >10 MB/trang); chữ người dùng escape toàn bộ, không Tiến độ/sync/key. Batch: `buildPublishBatch` + `buildZip` (STORE, CRC32) gồm `index.html` + mỗi Bản đồ một file `{slug}-{id8}.html` + `manifest.json` (`PUBLISH_FORMAT_VERSION=1`). Phân biệt với ADR 0043 `share-view`: snapshot tối giản không script để xem thay liên kết. V1 chỉ tải xuống; người dùng tự đưa lên GitHub Pages/host tĩnh.

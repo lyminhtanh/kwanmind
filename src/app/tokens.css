@@ -4,7 +4,7 @@
    (guarded by tokens-parity.test.mjs). */
 
 :root {
-  --c-mint-600: #1c9c85;
+  --c-mint-600: #07594a; /* ADR 0042: darkened from #1c9c85 (3.42:1) so accent-as-text and white on-accent both reach >=7:1 on light bg/surface/chip */
   --c-mint-accent-dark: #6ee7cf;
   --c-mint-200: #8fe3cf;
   --c-mint-contrast: #5af0d0;
@@ -32,7 +32,7 @@
   --scrim: rgba(0, 0, 0, 0.35);
   --scrim-strong: rgba(0, 0, 0, 0.45);
   --focus: var(--c-mint-600);
-  --topic-mint-bg: #d9f2e7; --topic-mint-fg: #083a31; --topic-mint-border: #1c9c85;
+  --topic-mint-bg: #d9f2e7; --topic-mint-fg: #083a31; --topic-mint-border: #07594a;
   --topic-blush-bg: #fbe3e8; --topic-blush-fg: #5c1220; --topic-blush-border: #b23a55;
   --topic-lavender-bg: #e7e4fb; --topic-lavender-fg: #33205e; --topic-lavender-border: #6b5ca5;
   --topic-horn-bg: #f7e8c9; --topic-horn-fg: #5a3a05; --topic-horn-border: #9a6b14;
@@ -51,7 +51,7 @@
     --accent-soft: var(--c-mint-200);
     --on-accent-soft: var(--c-ink-on-mint);
     --chip: #1f1f1d;
-    --danger: #ff7a6e;
+    --danger: #ff8a7d; /* ADR 0042: lightened from #ff7a6e (6.49:1 on dark chip) to >=7:1 */
     --success: #3dd68c;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 34px rgba(0, 0, 0, 0.6);
     --scrim: rgba(0, 0, 0, 0.35);
@@ -76,7 +76,7 @@
   --accent-soft: var(--c-mint-200);
   --on-accent-soft: var(--c-ink-on-mint);
   --chip: #1f1f1d;
-  --danger: #ff7a6e;
+  --danger: #ff8a7d; /* ADR 0042: lightened from #ff7a6e (6.49:1 on dark chip) to >=7:1 */
   --success: #3dd68c;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 34px rgba(0, 0, 0, 0.6);
   --scrim: rgba(0, 0, 0, 0.35);
@@ -95,7 +95,7 @@
   --accent-soft: var(--c-mint-200);
   --on-accent-soft: var(--c-ink-on-mint);
   --chip: #1a1a1a;
-  --danger: #ff7a6e;
+  --danger: #ff8a7d; /* ADR 0042: lightened from #ff7a6e (6.49:1 on dark chip) to >=7:1 */
   --success: #3dd68c;
   --shadow: none;
   --scrim: rgba(0, 0, 0, 0.35);
@@ -136,7 +136,7 @@
   --tracking-brand: -0.02em;
   --tracking-title: -0.01em;
   --tracking-wide: 0.06em;
-  --control-min: 40px;
+  --control-min: 48px;
   --icon-stroke: 1.8;
   --z-dock: 20;
   --z-floatbar: 25;
@@ -169,10 +169,10 @@
   --stage-bg: #fff6e8;
   --node-bg: #fffdf8;
   --node-text: #4a2f12;
-  --edge: #d98a3a;
+  --edge: #c97622;
   --root: #c9701c;
-  --progress: #d98a3a;
-  --hull-line: #d98a3a;
+  --progress: #c97622;
+  --hull-line: #c97622;
   --hull-fill: #fbeed3;
 }
 .km-stage[data-s="night"] {

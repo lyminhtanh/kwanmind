@@ -88,6 +88,15 @@ function isBuiltinSelected(selected: unknown): selected is BuiltinStageStyle {
   );
 }
 
+/** Minimum WCAG contrast for readable node text (ADR 0042, raised from 4.5). */
+export const MIN_TEXT_CONTRAST = 7;
+
+/** True when both guarded text pairs (nodeText on nodeBg/bg) reach the gate. */
+export function palettePassesContrast(colors: CanvasStyleColors): boolean {
+  const r = paletteContrast(colors);
+  return Math.min(r.nodeOnNode, r.nodeOnStage) >= MIN_TEXT_CONTRAST;
+}
+
 export function parseCanvasStyles(raw: string | null): CanvasStylesState {
   const fallback = defaultCanvasStylesState();
   if (!raw) return fallback;
@@ -107,6 +116,8 @@ export function parseCanvasStyles(raw: string | null): CanvasStylesState {
     if (typeof e.id !== "string" || !e.id) continue;
     const colors = normalizeCanvasColors(e.colors);
     if (!colors) continue;
+    // ADR 0042: stored styles below the 7:1 gate are dropped, never applied.
+    if (!palettePassesContrast(colors)) continue;
     const name =
       typeof e.name === "string" && e.name.trim() ? e.name.trim() : "Phong cách mới";
     styles.push({ id: e.id, name, colors });
@@ -194,6 +205,7 @@ export function createCustomStyle(
   if (state.styles.length >= MAX_CUSTOM_STYLES) return null;
   const normalized = normalizeCanvasColors(colors);
   if (!normalized) return null;
+  if (!palettePassesContrast(normalized)) return null;
   const style: CustomCanvasStyle = {
     id,
     name: uniqueStyleName(state, name),
@@ -215,6 +227,7 @@ export function updateCustomStyle(
 ): CanvasStylesState | null {
   const normalized = normalizeCanvasColors(colors);
   if (!normalized) return null;
+  if (!palettePassesContrast(normalized)) return null;
   if (!customStyleById(state, id)) return null;
   return {
     ...state,

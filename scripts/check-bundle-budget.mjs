@@ -1,4 +1,4 @@
-// Bundle budget gate (ADR 0042, PO perf audit): gzip size of the JS the
+// Bundle budget gate (ADR 0045, PO perf audit): gzip size of the JS the
 // entry page loads up front must stay <= INITIAL_BUDGET_KB. Lazy chunks
 // (dynamic import) are listed but not counted. No dependencies.
 import { readFileSync, existsSync } from "node:fs";
@@ -28,7 +28,7 @@ for (const f of js) {
 const kb = total / 1024;
 console.log(`bundle:check: initial JS gzip = ${kb.toFixed(1)} KB (budget ${BUDGET_KB} KB, ${js.length} files)`);
 if (kb > BUDGET_KB) {
-  console.error(`bundle:check: FAIL — initial JS ${kb.toFixed(1)} KB exceeds ${BUDGET_KB} KB budget. Lazy-load via dynamic import() (ADR 0027/0042).`);
+  console.error(`bundle:check: FAIL — initial JS ${kb.toFixed(1)} KB exceeds ${BUDGET_KB} KB budget. Lazy-load via dynamic import() (ADR 0027/0045).`);
   process.exit(1);
 }
 console.log("bundle:check: PASS");

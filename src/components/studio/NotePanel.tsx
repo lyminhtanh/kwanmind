@@ -5,7 +5,7 @@ import { ShapePicker } from "./ShapePicker";
 import type { TopicColor, TopicShape } from "@/lib/mindmap";
 const TopicColorPicker = lazy(() => import("./TopicColorPicker"));
 import type { TopicIconId } from "@/lib/topic-icon-paths";
-import { normalizeExternalUrl } from "@/lib/mindmap";
+import { normalizeExternalUrl, type AttachmentRef } from "@/lib/mindmap";
 
 export interface AsideRow {
   id: number;
@@ -54,6 +54,10 @@ interface Props {
   imageOverBudget?: boolean;
   onAttachImage?: (file: File) => void;
   onRemoveImage?: () => void;
+  attachments?: AttachmentRef[];
+  attachmentUrls?: Record<string, string>;
+  onAttachFile?: (file: File) => void;
+  onRemoveAttachment?: (id: string) => void;
   resizeHandle?: ReactNode;
   sheetHandle?: ReactNode;
 }
@@ -97,6 +101,10 @@ export function NotePanel({
   imageOverBudget = false,
   onAttachImage,
   onRemoveImage,
+  attachments = [],
+  attachmentUrls = {},
+  onAttachFile,
+  onRemoveAttachment,
   resizeHandle,
   sheetHandle,
 }: Props) {
@@ -255,6 +263,28 @@ export function NotePanel({
             {imageOverBudget ? (
               <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{t.imageBudgetWarn}</div>
             ) : null}
+          </div>
+        ) : null}
+        {onAttachFile ? (
+          <div style={{ marginTop: 10 }}>
+            <span className="km-lb">{t.topicAttachments}</span>
+            {attachments.map((a) => (
+              <div key={a.id} style={{ marginTop: 4, display: "flex", gap: 6, alignItems: "center" }}>
+                {a.kind === "image" && attachmentUrls[a.ref] ? (
+                  <img src={attachmentUrls[a.ref]} alt="" style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 6 }} />
+                ) : null}
+                {attachmentUrls[a.ref] ? (
+                  <a href={attachmentUrls[a.ref]} target="_blank" rel="noopener noreferrer" download={a.name} aria-label={`${t.openAttachment}: ${a.name}`}>{a.name}</a>
+                ) : (
+                  <span>{a.name} ({t.attachmentMissing})</span>
+                )}
+                {onRemoveAttachment ? (
+                  <button type="button" onClick={() => onRemoveAttachment(a.id)} disabled={locked} aria-label={`${t.removeAttachment}: ${a.name}`}>{t.removeAttachment}</button>
+                ) : null}
+              </div>
+            ))}
+            <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" aria-label={t.attachFile} disabled={locked} style={{ display: "block", marginTop: 4 }}
+              onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onAttachFile(f); e.currentTarget.value = ""; }} />
           </div>
         ) : null}
         <label className="km-lb" style={{ display: "block", marginTop: 8 }}>

@@ -45,6 +45,8 @@ import {
   setText,
   setTopicIcon,
   setTopicImage,
+  addAttachment,
+  removeAttachment,
   setTopicShape,
   setTopicColor,
   normalizeTopicColor,
@@ -575,8 +577,8 @@ export function MindmapStudio() {
       nodeBg: pick("--bg", "#ffffff"),
       nodeText: pick("--ink", "#17324d"),
       line: pick("--muted", "#4a90d9"),
-      root: pick("--accent", "#1c9c85"),
-      progress: pick("--accent", "#1c9c85"),
+      root: pick("--accent", "#07594a"),
+      progress: pick("--accent", "#07594a"),
     };
   };
   const openStyleEditorCreate = () => {
@@ -701,7 +703,7 @@ export function MindmapStudio() {
   const [sharedMap, setSharedMap] = useState<MapState | null>(null);
   const [sharedError, setSharedError] = useState(false);
   useEffect(() => {
-    // Lazy (ADR 0042): share-link chunk loads only when a #map= link is opened.
+    // Lazy (ADR 0045): share-link chunk loads only when a #map= link is opened.
     if (!window.location.hash.startsWith("#map=")) return;
     let cancelled = false;
     void (async () => {
@@ -2489,11 +2491,15 @@ export function MindmapStudio() {
     name.replace(/[^\p{L}\p{N}+-]+/gu, "-").replace(/^-+|-+$/g, "") || "kwanmind-map";
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
+  const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({});
+  const attachmentRefsKey = map.nodes.flatMap((n) => (n.attachments ?? []).map((a) => a.ref)).join(",");
+  useEffect(() => { let alive = true; if (!map.nodes.some((n) => n.attachments?.length)) return; void import("@/lib/node-image").then(({ loadAttachmentUrls }) => loadAttachmentUrls(map)).then((u) => { if (alive) setAttachmentUrls(u); }).catch(() => {}); return () => { alive = false; }; // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attachmentRefsKey]);
   const imageRefsKey = map.nodes.map((n) => n.image?.ref ?? "").join(",");
   useEffect(() => {
     let alive = true;
     if (!imageRefsKey.split(",").some(Boolean)) return;
-    // Lazy (ADR 0042): media-store chunk loads only for maps that carry images.
+    // Lazy (ADR 0045): media-store chunk loads only for maps that carry images.
     void import("@/lib/node-image").then(({ loadImageUrls }) => loadImageUrls(map)).then((urls) => { if (alive) setImageUrls(urls); }).catch(() => {});
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2505,6 +2511,17 @@ export function MindmapStudio() {
       const { image } = await resizeAndStoreImage(file);
       commit(setTopicImage(map, selected.id, image));
     } catch { setPdfError(t.imageBudgetWarn); window.setTimeout(() => setPdfError(null), 6000); }
+  };
+  const attachFile = async (file: File) => {
+    if (!selected) return;
+    try { const { storeAttachment } = await import("@/lib/node-image"); const att = await storeAttachment(file); commit(addAttachment(map, selected.id, att)); }
+    catch { setPdfError(t.imageBudgetWarn); window.setTimeout(() => setPdfError(null), 6000); }
+  };
+  const removeAttachmentById = (attachmentId: string) => {
+    if (!selected) return;
+    const att = (selected.attachments ?? []).find((a) => a.id === attachmentId);
+    commit(removeAttachment(map, selected.id, attachmentId));
+    if (att && !map.nodes.some((n) => (n.attachments ?? []).some((a) => a.ref === att.ref && a.id !== attachmentId))) void import("@/lib/node-image").then(({ deleteMedia }) => deleteMedia(att.ref)).catch(() => {});
   };
   const removeImage = () => {
     if (!selected?.image) return;
@@ -2741,6 +2758,43 @@ export function MindmapStudio() {
     } catch (e) {
       if (e instanceof ShareLinkError && e.code === "too-large") ioFeedback(t.shareTooLarge.replace("{max}", String(SHARE_MAX_CHARS)), true);
       else ioFeedback(e instanceof Error ? e.message : String(e), true);
+    }
+  };
+  const exportSharePage = async () => {
+    try {
+      const { buildStandaloneShareHtml } = await import("@/lib/share-view");
+      const html = buildStandaloneShareHtml(map, { title: mapTitle(map) });
+      const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${slugMapName(active.name)}-xem.html`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      ioFeedback(t.sharePageDone, false);
+    } catch (e) {
+      ioFeedback(e instanceof Error ? e.message : String(e), true);
+    }
+  };
+  const exportPublishPage = async () => {
+    // Lazy package feature-publish-web (ADR 0044): gated by the manifest's
+    // enabledWhen, then loaded only now that the user opened Publish.
+    const manifest = getFeatureManifest("publish-web");
+    if (manifest?.enabledWhen && !manifest.enabledWhen()) return;
+    try {
+      const { buildPublishedHtml } = await import(
+        /* webpackChunkName: "feature-publish-web" */
+        "@/features/publish-web"
+      );
+      const page = buildPublishedHtml(map, { title: mapTitle(map) });
+      const url = URL.createObjectURL(new Blob([page.html], { type: "text/html;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = page.fileName;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      ioFeedback(t.publishPageDone, false);
+    } catch (e) {
+      ioFeedback(e instanceof Error ? e.message : String(e), true);
     }
   };
   const exportOpml = () => {
@@ -3338,13 +3392,13 @@ export function MindmapStudio() {
   const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : narrow480 ? 2 : selChildren.length > 0 ? 6 : 5;
   // The floatbar is a child of .km-canvas but OUTSIDE the scale(zoomLevel)
   // world div, so its left/top are outer-canvas pixels (world coords times
-  // zoom), while the buttons keep their screen size (40px, 48px Easy) at
+  // zoom), while the buttons keep their screen size (48px, ADR 0044) at
   // every zoom. PR #48 dropped the zoom factor assuming the bar sat inside
   // the scaled world; it does not, so the bar drifted off the selected
   // topic as soon as zoom differed from 1.
-  const fbButton = easyRead ? 48 : 40;
-  const fbEstW = floatCount * fbButton + Math.max(0, floatCount - 1) * 4 + 8;
-  const fbEstH = fbButton + 8;
+  const fbButton = 48; // --control-min (ADR 0044); label row adds ~26px height / wider buttons
+  const fbEstW = floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
+  const fbEstH = fbButton + 26;
   const selPos = selTopic ? posOf(selTopic) : null;
   let fbLeft = 0;
   let fbTop = 0;
@@ -4066,6 +4120,7 @@ export function MindmapStudio() {
                 >
                   {t.canvasNew}
                 </button>
+                <span className="km-sep km-seph" aria-hidden="true" />
                 <div className="km-lb">{t.layoutGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.layoutGroup}>
                   <button className={mode === "auto" ? "on" : ""} onClick={() => chooseMode("auto")}>
@@ -4093,6 +4148,7 @@ export function MindmapStudio() {
                     EN
                   </button>
                 </div>
+                <span className="km-sep km-seph" aria-hidden="true" />
                 <div className="km-lb">{t.easyRead}</div>
                 <button
                   className={easyRead ? "on" : ""}
@@ -4203,7 +4259,7 @@ export function MindmapStudio() {
             <div style={{ overflow: "auto", position: "relative", height: 360, marginTop: 10 }}>
               <svg style={{ position: "absolute", inset: 0 }} width={Math.max(...sharedMap.nodes.map((n) => n.x + 220), 640)} height={Math.max(...sharedMap.nodes.map((n) => n.y + 60), 360)} aria-hidden="true">
                 {sharedMap.nodes.filter((n) => n.parent !== 0).map((n) => { const p = sharedMap.nodes.find((x) => x.id === n.parent); return p ? <line key={`e${n.id}`} x1={p.x + 200} y1={p.y + 19} x2={n.x} y2={n.y + 19} stroke="var(--muted, #888)" /> : null; })}
-                {sharedMap.links.map((l, i) => { const a = sharedMap.nodes.find((x) => x.id === l.from); const b = sharedMap.nodes.find((x) => x.id === l.to); return a && b ? <line key={`l${i}`} x1={a.x + 200} y1={a.y + 19} x2={b.x} y2={b.y + 19} stroke="var(--accent, #1c9c85)" strokeDasharray="5 4" /> : null; })}
+                {sharedMap.links.map((l, i) => { const a = sharedMap.nodes.find((x) => x.id === l.from); const b = sharedMap.nodes.find((x) => x.id === l.to); return a && b ? <line key={`l${i}`} x1={a.x + 200} y1={a.y + 19} x2={b.x} y2={b.y + 19} stroke="var(--accent, #07594a)" strokeDasharray="5 4" /> : null; })}
               </svg>
               {sharedMap.nodes.map((n) => (
                 <div key={n.id} style={{ position: "absolute", left: n.x, top: n.y, width: 200, minHeight: 38, boxSizing: "border-box", padding: "8px 10px", border: "1px solid var(--line, #ccc)", borderRadius: 8, background: "var(--bg, #fff)", color: "var(--ink, inherit)", overflowWrap: "anywhere" }}>
@@ -4237,6 +4293,8 @@ export function MindmapStudio() {
             onExportOpml={exportOpml}
             onImportOpmlFile={(file) => void importOpmlFile(file)}
             onShareLink={() => void createShareLink()}
+            onSharePage={() => void exportSharePage()}
+            onPublishPage={() => void exportPublishPage()}
           />
         ) : null}
         </>)}
@@ -4536,7 +4594,7 @@ export function MindmapStudio() {
                       onDoubleClick={(e) => e.stopPropagation()}
                     >
                       <button aria-label={t.child} title={t.child} disabled={locked} onClick={() => addChildAndEdit(sel)}>
-                        <span aria-hidden="true">{"＋"}</span>
+                        <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.floatChild}</span>
                       </button>
                       {selTopic.id !== 1 ? (
                         <>
@@ -4549,10 +4607,10 @@ export function MindmapStudio() {
                             title={`${t.branchFocus} (F)`}
                             onClick={() => toggleBranchFocus(sel)}
                           >
-                            <span aria-hidden="true">{"◎"}</span>
+                            <span aria-hidden="true">{"◎"}</span><span className="km-docklab">{t.floatBranch}</span>
                           </button>
                           <button aria-label={t.sibling} title={t.sibling} disabled={locked} onClick={() => addSiblingAndEdit(sel)}>
-                            <span aria-hidden="true">{"⊕"}</span>
+                            <span aria-hidden="true">{"⊕"}</span><span className="km-docklab">{t.floatSibling}</span>
                           </button>
                           <button
                             className={selTopic.done !== null ? "on" : ""}
@@ -4563,7 +4621,7 @@ export function MindmapStudio() {
                               commit(setDone(map, sel, selTopic.done === null ? false : null))
                             }
                           >
-                            <span aria-hidden="true">{"☑"}</span>
+                            <span aria-hidden="true">{"☑"}</span><span className="km-docklab">{t.floatDone}</span>
                           </button>
                           {selChildren.length > 0 ? (
                             <button
@@ -4571,7 +4629,7 @@ export function MindmapStudio() {
                               title={t.collapse}
                               onClick={() => commit(setCollapsed(map, sel, !selTopic.collapsed))}
                             >
-                              <span aria-hidden="true">{selTopic.collapsed ? "+" : "−"}</span>
+                              <span aria-hidden="true">{selTopic.collapsed ? "+" : "−"}</span><span className="km-docklab">{t.floatToggle}</span>
                             </button>
                           ) : null}
                           </>
@@ -4587,7 +4645,7 @@ export function MindmapStudio() {
                               <span aria-hidden="true">{"⋯"}</span>
                               {multi.length > 1 ? (
                                 <span className="km-badge" aria-hidden="true">
-                                  {"●"}
+                                  {`×${multi.length}`}
                                 </span>
                               ) : null}
                             </button>
@@ -4994,6 +5052,10 @@ export function MindmapStudio() {
             imageOverBudget={map.nodes.reduce((sum, n) => sum + (n.image?.bytes ?? 0), 0) > 50 * 1024 * 1024}
             onAttachImage={attachImage}
             onRemoveImage={removeImage}
+            attachments={selected?.attachments ?? []}
+            attachmentUrls={attachmentUrls}
+            onAttachFile={attachFile}
+            onRemoveAttachment={removeAttachmentById}
             shapeValue={selected?.shape ?? null}
             shapeLabels={shapeLabels}
             onPickShape={(id) => {
@@ -5112,9 +5174,9 @@ export function MindmapStudio() {
                 <div
                   className="km-lb"
                   role="alert"
-                  style={{ marginTop: 8, color: worst < 4.5 ? "var(--danger)" : undefined }}
+                  style={{ marginTop: 8, color: "var(--danger)" }}
                 >
-                  {(worst < 4.5 ? t.canvasContrastBlock : t.canvasContrastWarn).replace(
+                  {t.canvasContrastBlock.replace(
                     "{ratio}",
                     worst.toFixed(1),
                   )}
@@ -5132,7 +5194,7 @@ export function MindmapStudio() {
                     const normalized = normalizeCanvasColors(styleEditor.colors);
                     if (!normalized) return true;
                     const ratios = paletteContrast(normalized);
-                    return Math.min(ratios.nodeOnNode, ratios.nodeOnStage) < 4.5;
+                    return Math.min(ratios.nodeOnNode, ratios.nodeOnStage) < 7;
                   })()
                 }
                 onClick={() => saveStyleEditor()}

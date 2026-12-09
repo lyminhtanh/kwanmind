@@ -66,11 +66,19 @@ tương đối kèm hash + kích thước (field `im`, ADR 0038). Không bao gi�
 URL ngoài hay base64. OPML chỉ mang `imageRef` tuỳ chọn, không kèm file.
 _Avoid_: ảnh đính kèm bằng link, base64 trong JSON
 
+**File đính kèm**:
+Tối đa 10 file (ảnh PNG/JPEG/WebP + PDF) trên một Chủ đề, tải từ máy, copy
+nguyên bản vào media store của thiết bị và tham chiếu trong File bản đồ
+bằng field tuỳ chọn `at` = {i,r,k,n,m,b,h,c?} (ADR 0042). Không bao giờ là
+URL ngoài hay base64; blob không sync mây. OPML chỉ mang `attachmentRefs`
+tuỳ chọn, không kèm file.
+_Avoid_: tệp đính kèm bằng link, đính kèm base64
+
 **Nhãn màu**:
 A user-chosen classification colour on a Chủ đề in a Bản đồ (mint / blush /
 lavender / horn / neutral), stored in the File bản đồ as the optional field
 `col` — a semantic token, never hex — and rendered through the brand tokens
-in `tokens.css` (ADR 0041). Distinct from Nhãn (`tags`) on a Bài.
+in `tokens.css` (ADR 0042). Distinct from Nhãn (`tags`) on a Bài.
 _Avoid_: Nhãn (alone, for this concept), color tag, hex color
 
 **Hình dạng**:
@@ -84,7 +92,8 @@ _Avoid_: Shape (in Vietnamese UI text), node shape
 Display popover like the built-in stage styles. Selection is device-local
 (`gallery:<id>` in `kwanmind.canvasStyles.v1`): never in the File bản đồ,
 never one of the 20 custom-style slots; editing a gallery palette creates a
-custom style. Every gallery palette passes contrast ≥ 4.5:1.
+custom style. Gate (ADR 0042): readable text ≥ 7:1, meaningful non-text ≥ 3:1;
+custom styles below 7:1 cannot be saved and stored ones are dropped on load.
 _Avoid_: Theme (in Vietnamese UI text), gói phong cách (it is data, not a
 lazy package — ADR 0027)
 
@@ -242,7 +251,14 @@ _Avoid_: Thư mục đồng bộ (it is not a sync folder; saving stays manual)
 
 **Liên kết chỉ-đọc**:
 A Bản đồ shared as `#map=` + base64url(deflate(JSON)) in the URL fragment (ADR 0037): text, positions and Liên kết chéo only — never Tiến độ or voice. Anyone with the link can read it; it has no expiry and cannot be revoked. Opening it is view-only; only "Lưu bản vào Thư viện" creates a copy.
+
+**Trang chia sẻ chỉ-đọc (self-contained share page)**
+Một file `.html` tự chứa xuất từ Bản đồ (ADR 0043, gói lazy `share-view`): chỉ chữ, định nghĩa, cây Chủ đề và Liên kết chéo trong một trang tĩnh không script, mở được không cần Kwanmind. Người nhận chỉ xem, không sửa; dùng khi liên kết `#map=` quá dài. Không nhầm với cùng xem trực tiếp (live collaboration) — phần đó chờ Worker của người dùng, chưa có.
 _Avoid_: Link chia sẻ công khai (implies a server holds it), link hết hạn (no expiry exists)
+
+**Trang xuất bản tĩnh (published page)**
+Một file `.html` tự chứa xuất từ một Bản đồ (ADR 0044, gói lazy `feature-publish-web`, tải khi mở Publish): trang đầy đủ tương tác — hiện Định nghĩa, ô kiểm tra chỉ trong phiên, nghe phát âm bằng `speechSynthesis` của trình duyệt, ảnh nhúng base64 khi có — mở offline và đăng lên host tĩnh bất kỳ. Khác **Trang chia sẻ chỉ-đọc** (ADR 0043): bản tối giản không script, chỉ để xem/xem thay cho liên kết quá dài. Không gồm Tiến độ, khoá, cấu hình mây; không tự đẩy lên repo nào.
+_Avoid_: Trang web của ứng dụng (published page là file đứng riêng, không phải route), link công khai (no server holds it)
 
 **Lịch sử thay đổi**:
 Các Bước thay đổi của một Bản đồ trên máy này, xem và khôi phục được; không nằm trong File bản đồ (ADR 0041).
@@ -251,3 +267,11 @@ _Avoid_: History, log
 **Bước thay đổi**:
 Một mốc Bản đồ hoàn chỉnh sau một lần sửa, đúng bằng một bước Hoàn tác.
 _Avoid_: snapshot (trong UI tiếng Việt)
+
+**Nhãn nút (CTA label)**:
+Chữ ngắn hiển thị mặc định dưới/kề icon của nút header, dock và floatbar — thấy được ngay trên cảm ứng, không phải bật Chế độ dễ đọc (Easy Read) mới thấy (ADR 0044).
+_Avoid_: tooltip/hover mới hiện, nhãn dễ đọc-only
+
+**CTA label**:
+The short visible text under/beside an icon button in the header, dock or floatbar, shown by default (ADR 0044); Easy Read only magnifies, it does not gate the label.
+_Avoid_: hover-only title as the label
