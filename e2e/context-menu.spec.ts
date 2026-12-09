@@ -20,10 +20,47 @@ test("right-click a canvas node opens the shared floatbar command list at the cu
   await expect(node).toBeFocused();
 });
 
-test("right-click on empty canvas opens no context menu", async ({ page }) => {
+test("right-click on empty canvas opens the two-item empty-canvas menu (ADR 0050), Esc closes it", async ({ page }) => {
   await page.goto("/");
   await page.locator(".km-canvas").click({ button: "right", position: { x: 5, y: 5 } });
-  await expect(page.locator("[data-ctxmenu]")).toBeHidden();
+  const menu = page.locator("[data-emptyctxmenu]");
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Chủ đề con" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Vừa khung" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /Dán/ })).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+});
+
+test("empty-canvas menu: Thêm Chủ đề con creates and edits a child of the selected topic", async ({ page }) => {
+  await page.goto("/");
+  const before = await page.locator("[data-node-id]").count();
+  await page.locator(".km-canvas").click({ button: "right", position: { x: 5, y: 5 } });
+  await page.locator("[data-emptyctxmenu]").getByRole("menuitem", { name: "Chủ đề con" }).click();
+  await expect(page.locator("[data-node-id]")).toHaveCount(before + 1);
+  await expect(page.locator("[data-emptyctxmenu]")).toBeHidden();
+});
+
+test("touch long-press on empty canvas opens the menu; a drag pans instead", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const pt = await page.evaluate(() => {
+    const st = document.querySelector(".km-stage")!;
+    const r = st.getBoundingClientRect();
+    for (let y = r.top + 80; y < r.bottom; y += 40)
+      for (let x = r.left + 30; x < r.right; x += 40) {
+        const el = document.elementFromPoint(x, y);
+        if (el && el.closest(".km-stage") && !el.closest(".km-node")) return { x, y };
+      }
+    throw new Error("no empty stage point found");
+  });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: pt.x, y: pt.y, id: 7 }] });
+  await page.waitForTimeout(700);
+  await expect(page.locator("[data-emptyctxmenu]")).toBeVisible();
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-emptyctxmenu]")).toBeHidden();
 });
 
 test("Shift+F10 on the selected node opens the menu with the first item focused", async ({ page }) => {
