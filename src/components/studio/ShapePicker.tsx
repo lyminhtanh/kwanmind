@@ -1,0 +1,37 @@
+import { TOPIC_SHAPE_IDS, type TopicShape } from "@/lib/mindmap";
+
+interface Props {
+  labels: Record<TopicShape, string>;
+  value: TopicShape | null;
+  noneLabel: string;
+  locked?: boolean;
+  onPick: (id: TopicShape) => void;
+  onRemove: () => void;
+}
+
+export function ShapePicker({ labels, value, noneLabel, locked = false, onPick, onRemove }: Props) {
+  return (
+    <div className="km-iconpicker">
+      <div className="km-iconrow" role="radiogroup">
+        {TOPIC_SHAPE_IDS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={value === id}
+            className={value === id ? "on" : ""}
+            aria-label={labels[id]}
+            title={labels[id]}
+            disabled={locked}
+            onClick={() => onPick(id)}
+          >
+            <span aria-hidden="true" className={`km-shapesample km-shapesample--${id}`} />
+          </button>
+        ))}
+      </div>
+      <button type="button" className="km-iconnone" disabled={locked || value === null} onClick={onRemove}>
+        {noneLabel}
+      </button>
+    </div>
+  );
+}

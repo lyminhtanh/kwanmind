@@ -7,6 +7,20 @@ import { TOPIC_ICON_IDS, type TopicIconId } from "./topic-icon-paths.ts";
 export type LangMap = Record<string, string>;
 export type { TopicIconId };
 
+export const TOPIC_SHAPE_IDS = ["rounded", "rect", "pill"] as const;
+export type TopicShape = (typeof TOPIC_SHAPE_IDS)[number];
+export const NODE_RADIUS = 14;
+/** Pure outline radius for (w,h,shape): rounded=token, rect=0, pill=min/2. */
+export function topicShapeRadius(width: number, height: number, shape: TopicShape | null | undefined): number {
+  if (shape === "rect") return 0;
+  if (shape === "pill") return Math.min(width, height) / 2;
+  return Math.min(NODE_RADIUS, width / 2, height / 2);
+}
+/** Extra horizontal inset for pill so text clears the curved ends. */
+export function topicShapeInset(shape: TopicShape | null | undefined): number {
+  return shape === "pill" ? 14 : 0;
+}
+
 /** One topic as stored in an imported/exported mind-map file. */
 export interface TopicInput {
   t: LangMap;
@@ -15,6 +29,7 @@ export interface TopicInput {
   c?: TopicInput[];
   i?: string;
   u?: string;
+  s?: string;
 }
 
 export interface MindmapFile {
@@ -37,6 +52,8 @@ export interface Topic {
   icon: TopicIconId | null;
   /** Liên kết ngoài URL (http/https only), or null. Root may carry one. */
   url?: string | null;
+  /** Hình dạng (ADR 0034): null/absent = rounded default. Root may carry one. */
+  shape?: TopicShape | null;
   x: number;
   y: number;
   collapsed: boolean;
@@ -619,6 +636,7 @@ export function addTopic(
     collapsed: false,
     icon: null,
     url: null,
+    shape: null,
   };
   const withParent = patch(state, parentId, { collapsed: false });
   return {
@@ -726,7 +744,8 @@ export function isCollapsedOnlyChange(a: MapState, b: MapState): boolean {
       x.x !== y.x ||
       x.y !== y.y ||
       x.icon !== y.icon ||
-      (x.url ?? null) !== (y.url ?? null)
+      (x.url ?? null) !== (y.url ?? null) ||
+      (x.shape ?? null) !== (y.shape ?? null)
     ) {
       return false;
     }
@@ -737,6 +756,13 @@ export function isCollapsedOnlyChange(a: MapState, b: MapState): boolean {
 export function setCollapsed(state: MapState, id: number, collapsed: boolean): MapState {
   if (!getTopic(state, id)) return state;
   return patch(state, id, { collapsed });
+}
+
+/** Set (or clear) a topic's Hình dạng. Unknown shapes are a no-op; root allowed. */
+export function setTopicShape(state: MapState, id: number, shape: TopicShape | null): MapState {
+  if (!getTopic(state, id)) return state;
+  if (shape !== null && !(TOPIC_SHAPE_IDS as readonly string[]).includes(shape)) return state;
+  return patch(state, id, { shape });
 }
 
 /** Set (or clear) a topic's Biểu tượng. Root and unknown ids are a no-op. */
@@ -1024,6 +1050,11 @@ export interface SkippedIcon {
   root: boolean;
 }
 
+export interface SkippedShape {
+  path: string;
+  id: string;
+}
+
 export interface SkippedExternalLink {
   path: string;
   url: string;
@@ -1037,6 +1068,7 @@ export function parseMindmapDetailed(input: unknown): {
   state: MapState;
   skippedIcons: SkippedIcon[];
   skippedExternalLinks: SkippedExternalLink[];
+  skippedShapes: SkippedShape[];
 } {
   const errors: string[] = [];
   const file = (input ?? {}) as Partial<MindmapFile>;
@@ -1078,6 +1110,7 @@ export function parseMindmapDetailed(input: unknown): {
   const nodes: Topic[] = [];
   const skippedIcons: SkippedIcon[] = [];
   const skippedExternalLinks: SkippedExternalLink[] = [];
+  const skippedShapes: SkippedShape[] = [];
   let nextId = 1;
   const build = (n: TopicInput, parent: number, parentLevel: number, path: string) => {
     const level = Math.max(n.l ?? 1, parentLevel);
@@ -1093,6 +1126,12 @@ export function parseMindmapDetailed(input: unknown): {
       } else {
         skippedIcons.push({ path, id: iconId, root: false });
       }
+    }
+    let shape: TopicShape | null = null;
+    const rawShape: unknown = (n as TopicInput).s;
+    if (rawShape !== null && rawShape !== undefined) {
+      if (typeof rawShape === "string" && (TOPIC_SHAPE_IDS as readonly string[]).includes(rawShape)) shape = rawShape as TopicShape;
+      else skippedShapes.push({ path, id: String(rawShape) });
     }
     let url: string | null = null;
     const rawUrl: unknown = (n as TopicInput).u;
@@ -1113,6 +1152,7 @@ export function parseMindmapDetailed(input: unknown): {
       collapsed: false,
       icon,
       url,
+      shape,
     });
     (n.c ?? []).forEach((c) =>
       build(c, id, level, `${path}/${c.t?.[checkedLangs[0]]?.slice(0, 24) ?? "?"}`),
@@ -1127,7 +1167,7 @@ export function parseMindmapDetailed(input: unknown): {
     source: file.source ?? "",
     nextId,
   };
-  return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks };
+  return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks, skippedShapes };
 }
 
 /** Write a state back to the file format, filling gaps with the primary lang. */
@@ -1154,6 +1194,7 @@ export function serializeMindmap(
     if (Object.keys(def).length) out.d = def;
     if (n.id !== 1 && n.icon) out.i = n.icon;
     if (n.url) out.u = n.url;
+    if (n.shape && n.shape !== "rounded") out.s = n.shape;
     const kids = childrenOf(state, n.id);
     if (kids.length) out.c = kids.map((c) => build(c, level));
     return out;
@@ -1225,6 +1266,7 @@ export function blankState(lang: string): MapState {
         y: 24,
         collapsed: false,
         icon: null,
+        shape: null,
       },
     ],
     links: [],

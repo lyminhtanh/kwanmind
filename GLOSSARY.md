@@ -55,12 +55,22 @@ import.
 _Avoid_: Liên kết chéo (the internal dashed link), hyperlink (in
 Vietnamese UI text)
 
+**Hình dạng**:
+The outline of a Chủ đề on the Bản đồ — Bo góc (default), Chữ nhật or
+Viên nang — at most one per Chủ đề, stored as the optional field `s` in
+the File bản đồ; an unknown value is dropped and reported on import.
+_Avoid_: Shape (in Vietnamese UI text), node shape
+
 **Biểu tượng**:
 One of eight preset marks (star, flag, lightbulb, question, book, target,
 heart, people) attached to a Chủ đề — at most one per Chủ đề, never on the
 Chủ đề gốc. Stored as an optional field in the File bản đồ; an unknown id
 is dropped and reported on import.
 _Avoid_: Icon (in Vietnamese UI text)
+
+**Hình dạng**:
+Hình bao ngoài một Chủ đề trên Bản đồ — Bo góc (mặc định), Chữ nhật hoặc Viên nang — tối đa một, lưu tuỳ chọn trong File bản đồ; giá trị lạ bị bỏ và báo khi nhập.
+_Avoid_: Shape (in Vietnamese UI text), node
 
 ## Reading a map
 

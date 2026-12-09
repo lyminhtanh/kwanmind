@@ -70,6 +70,11 @@ textarea, select, input[type="text"] { font: inherit; font-size: var(--text-cont
 
 .km-node { position: absolute; width: 200px; min-height: 38px; display: flex; align-items: center; gap: calc(var(--space-xs) * 1.5); padding: calc(var(--space-xs) * 1.5) var(--space-md); background: var(--node-bg); color: var(--node-text); border: 1.5px solid var(--edge); border-radius: var(--radius-node); cursor: pointer; user-select: none; touch-action: none; font-size: var(--text-control); box-shadow: var(--shadow-node); }
 .km-node.root { border-width: 2px; border-color: var(--root); font-weight: 600; gap: var(--space-sm); }
+.km-node--rect { border-radius: 0; }
+.km-node--pill { border-radius: 999px; padding-left: calc(var(--space-md) + 14px); padding-right: calc(var(--space-md) + 14px); }
+.km-shapesample { display: block; width: 26px; height: 18px; border: 1.5px solid currentColor; border-radius: var(--radius-node); }
+.km-shapesample--rect { border-radius: 0; }
+.km-shapesample--pill { border-radius: 999px; }
 .km-node.sel { box-shadow: 0 0 0 3px var(--root); }
 .km-node.tg { animation: km-pulse 1s infinite alternate; }
 .km-node.dt { outline: 3px dashed var(--root); outline-offset: 3px; }
