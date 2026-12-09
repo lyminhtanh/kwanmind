@@ -40,6 +40,10 @@ export interface SessionState {
   linkFrom: number | null;
   undoStack: MapState[];
   redoStack: MapState[];
+  /** History timeline (ADR 0041): stepAt[i] is when undoStack[i]'s successor became current. */
+  stepAt?: number[];
+  redoAt?: number[];
+  currentAt?: number;
   /** True between focusing the definition box and blurring it. */
   defSnapDone: boolean;
   /** Editing lock gate (PO-LK): content changes are refused while true. */
@@ -62,19 +66,22 @@ export function createSession(map: MapState, locked = false): SessionState {
   };
 }
 
-function pushUndo(s: SessionState, base: MapState): SessionState {
+function pushUndo(s: SessionState, base: MapState, now = Date.now()): SessionState {
   return {
     ...s,
     undoStack: [...s.undoStack.slice(-59), cloneState(base)],
+    stepAt: [...(s.stepAt ?? []).slice(-59), now],
     redoStack: [],
+    redoAt: [],
+    currentAt: now,
   };
 }
 
 /** Apply a new map as one undoable step. */
-export function commitMap(s: SessionState, next: MapState): SessionState {
+export function commitMap(s: SessionState, next: MapState, now?: number): SessionState {
   if (next === s.map) return s;
   if (s.locked && !isCollapsedOnlyChange(s.map, next)) return s;
-  return { ...pushUndo(s, s.map), map: next };
+  return { ...pushUndo(s, s.map, now), map: next };
 }
 
 /** Topics a find-and-replace must leave alone: the one being edited. */
@@ -120,11 +127,15 @@ export function replaceAllSession(
 export function undoSession(s: SessionState): SessionState {
   const prev = s.undoStack[s.undoStack.length - 1];
   if (!prev) return s;
+  const at = s.stepAt?.[s.stepAt.length - 1];
   return {
     ...s,
     map: prev,
     undoStack: s.undoStack.slice(0, -1),
+    stepAt: (s.stepAt ?? []).slice(0, -1),
     redoStack: [...s.redoStack, cloneState(s.map)],
+    redoAt: [...(s.redoAt ?? []), s.currentAt ?? at ?? 0],
+    currentAt: at,
     editing: null,
     editSelectAll: false,
   };
@@ -133,14 +144,104 @@ export function undoSession(s: SessionState): SessionState {
 export function redoSession(s: SessionState): SessionState {
   const next = s.redoStack[s.redoStack.length - 1];
   if (!next) return s;
+  const at = s.redoAt?.[s.redoAt.length - 1];
   return {
     ...s,
     map: next,
     undoStack: [...s.undoStack, cloneState(s.map)],
+    stepAt: [...(s.stepAt ?? []), s.currentAt ?? at ?? 0],
     redoStack: s.redoStack.slice(0, -1),
+    redoAt: (s.redoAt ?? []).slice(0, -1),
+    currentAt: at,
     editing: null,
     editSelectAll: false,
   };
+}
+
+export type HistoryKind = "added" | "removed" | "text" | "moved" | "changed" | "initial";
+export interface HistoryEntry { index: number; at: number | undefined; kind: HistoryKind; topicText?: string; isCurrent: boolean; isFuture: boolean; }
+
+function topicTextOf(m: MapState, id: number): string {
+  const t = getTopic(m, id);
+  if (!t) return "";
+  return t.text.vi ?? t.text[m.langs[0] ?? ""] ?? Object.values(t.text)[0] ?? "";
+}
+
+/** Label a step from the diff between consecutive snapshots (ADR 0041). */
+export function diffHistoryLabel(prev: MapState, next: MapState): { kind: HistoryKind; topicText?: string } {
+  const pm = new Map(prev.nodes.map((n) => [n.id, n]));
+  const nm = new Map(next.nodes.map((n) => [n.id, n]));
+  for (const n of next.nodes) if (!pm.has(n.id)) return { kind: "added", topicText: topicTextOf(next, n.id) };
+  for (const n of prev.nodes) if (!nm.has(n.id)) return { kind: "removed", topicText: topicTextOf(prev, n.id) };
+  for (const n of next.nodes) {
+    const o = pm.get(n.id)!;
+    const ot = o.text.vi ?? Object.values(o.text)[0] ?? "";
+    const nt = n.text.vi ?? Object.values(n.text)[0] ?? "";
+    if (ot !== nt) return { kind: "text", topicText: nt };
+  }
+  for (const n of next.nodes) if (pm.get(n.id)!.parent !== n.parent) return { kind: "moved", topicText: topicTextOf(next, n.id) };
+  if (prev.nodes.length !== next.nodes.length) return { kind: "changed" };
+  return { kind: "changed" };
+}
+
+/** Chronological timeline: undoStack oldest→current→redo (next first). Index = jump target. */
+export function historyTimeline(s: SessionState): HistoryEntry[] {
+  const states = [...s.undoStack, s.map, ...[...s.redoStack].reverse()];
+  const ats: (number | undefined)[] = [...(s.stepAt ?? []), s.currentAt, ...[...(s.redoAt ?? [])].reverse()];
+  const cur = s.undoStack.length;
+  return states.map((st, i) => {
+    if (i === 0) return { index: i, at: ats[i], kind: "initial" as const, topicText: topicTextOf(st, 1) || undefined, isCurrent: i === cur, isFuture: i > cur };
+    const d = diffHistoryLabel(states[i - 1], st);
+    return { index: i, at: ats[i], kind: d.kind, topicText: d.topicText, isCurrent: i === cur, isFuture: i > cur };
+  });
+}
+
+/** Jump to any timeline index via undo/redo only (ADR 0041); locked sessions refuse. */
+export function jumpToSession(s: SessionState, index: number): SessionState {
+  if (s.locked || !Number.isInteger(index)) return s;
+  const cur = s.undoStack.length;
+  const total = s.undoStack.length + 1 + s.redoStack.length;
+  if (index < 0 || index >= total || index === cur) return s;
+  let out = s;
+  if (index < cur) for (let i = 0; i < cur - index; i++) out = undoSession(out);
+  else for (let i = 0; i < index - cur; i++) out = redoSession(out);
+  return out;
+}
+
+export const HISTORY_MAX_STEPS = 60;
+export const HISTORY_MAX_BYTES = 5_000_000;
+export interface StoredHistory { undo: { at: number; map: MapState }[]; redo: { at: number; map: MapState }[]; currentAt: number }
+
+/** Serialize device-local history, evicting oldest whole steps past 60 / ~5MB (FIFO). */
+export function serializeHistory(s: SessionState): StoredHistory {
+  const data: StoredHistory = {
+    undo: s.undoStack.map((m, i) => ({ at: (s.stepAt ?? [])[i] ?? 0, map: m })),
+    redo: s.redoStack.map((m, i) => ({ at: (s.redoAt ?? [])[i] ?? 0, map: m })),
+    currentAt: s.currentAt ?? 0,
+  };
+  const total = () => data.undo.length + data.redo.length;
+  while (total() > HISTORY_MAX_STEPS && (data.redo.length ? data.redo.shift() : data.undo.shift())) { /* FIFO */ }
+  while (total() > 1 && JSON.stringify(data).length > HISTORY_MAX_BYTES) {
+    if (!data.redo.shift() && !data.undo.shift()) break;
+  }
+  return data;
+}
+
+export function applyStoredHistory(s: SessionState, data: StoredHistory): SessionState {
+  if (!data || !Array.isArray(data.undo) || !Array.isArray(data.redo)) return s;
+  const valid = (e: { map?: unknown }) => validHistoryMap(e?.map);
+  return {
+    ...s, editing: null, editSelectAll: false,
+    undoStack: data.undo.filter(valid).slice(-HISTORY_MAX_STEPS).map((e) => cloneState(e.map as MapState)),
+    stepAt: data.undo.filter(valid).slice(-HISTORY_MAX_STEPS).map((e) => e.at ?? 0),
+    redoStack: data.redo.filter(valid).slice(0, HISTORY_MAX_STEPS).map((e) => cloneState(e.map as MapState)),
+    redoAt: data.redo.filter(valid).slice(0, HISTORY_MAX_STEPS).map((e) => e.at ?? 0),
+    currentAt: data.currentAt ?? undefined,
+  };
+}
+function validHistoryMap(v: unknown): v is MapState {
+  const m = v as MapState;
+  return !!m && Array.isArray(m.nodes) && m.nodes.length > 0 && Array.isArray(m.langs);
 }
 
 export function pickTopic(s: SessionState, id: number): SessionState {

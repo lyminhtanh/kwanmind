@@ -487,3 +487,6 @@ blob hiện tên file + "chưa có trên máy này", không fetch mạng.
 mime/kind lạ, id trùng, vượt 10 file/Chủ đề) thì bỏ mục đó, báo trong
 `skippedAttachments`, Bản đồ vẫn tải. Ảnh hiện thumbnail trong Ngăn
 chi tiết; PDF mở bằng viewer hệ thống qua object URL.
+
+PO-HIST — Bảng lịch sử thay đổi (ADR 0041): cột dọc mới nhất trước, mỗi Bước thay đổi có giờ + nhãn suy từ diff (Thêm/Sửa chữ/Xóa/Chuyển/Thay đổi + tên Chủ đề), bước Hiện tại đánh dấu, phần tương lai (redo) mờ/tách riêng. Bấm bước = `jumpToSession` qua undo/redo, không hỏi xác nhận; đang khóa chỉ xem. Lưu localStorage `kwanmind.history.v1:<mapId>` tối đa 60 bước/~5 MB FIFO, hết quota hạ im lặng chỉ-RAM; tuyệt đối không vào File bản đồ/Drive. Có nút Xóa lịch sử. Panel UI lõi tải lười dynamic import lần đầu mở, không qua ADR 0027. Hàm thuần trong `src/lib/studio.ts`: `diffHistoryLabel`, `historyTimeline`, `jumpToSession`, `serializeHistory`/`applyStoredHistory` + test trong `studio.test.mjs`.
+
