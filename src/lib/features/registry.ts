@@ -45,6 +45,22 @@ export const FEATURES: FeatureManifest[] = [
     storageNamespace: "kwanmind.pomodoro.v1",
   },
   {
+    id: "tts",
+    version: "1.0.0",
+    apiVersion: "1",
+    name: { vi: "Giọng đọc Chủ đề", en: "Topic read-aloud" },
+    loader: () =>
+      import(
+        /* webpackChunkName: "feature-tts" */
+        "../../features/tts"
+      ).then((m) => m.default),
+    paletteCommands: [
+      { id: "tts.read", label: { vi: "Đọc Chủ đề", en: "Read topic aloud" } },
+    ],
+    ports: ["map.selection", "map.topicText", "storage", "notify", "ui.palette"],
+    storageNamespace: "kwanmind.tts.v1",
+  },
+  {
     id: "publish-web",
     version: "1.0.0",
     apiVersion: "1",

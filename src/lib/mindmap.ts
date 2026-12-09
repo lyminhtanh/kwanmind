@@ -433,6 +433,25 @@ export function descendantsOf(state: MapState, id: number): number[] {
   return childrenOf(state, id).flatMap((c) => [c.id, ...descendantsOf(state, c.id)]);
 }
 
+/** Subtree text in preorder for read-aloud (ADR 0045): primary lang by
+ * default, empty topics skipped. */
+export function topicSubtreeText(
+  state: MapState,
+  rootId: number,
+  lang: string = state.langs[0] ?? "",
+): { id: number; lang: string; text: string }[] {
+  const out: { id: number; lang: string; text: string }[] = [];
+  const walk = (id: number) => {
+    const node = getTopic(state, id);
+    if (!node) return;
+    const text = (node.text[lang] ?? "").trim();
+    if (text) out.push({ id: node.id, lang, text });
+    for (const c of childrenOf(state, id)) walk(c.id);
+  };
+  walk(rootId);
+  return out;
+}
+
 function patch(state: MapState, id: number, changes: Partial<Topic>): MapState {
   return {
     ...state,

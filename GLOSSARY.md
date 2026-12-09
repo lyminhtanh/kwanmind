@@ -165,6 +165,10 @@ One completed work stretch of the Hẹn giờ tập trung, counted per Chủ đ�
 on this device only. It is never written into the File bản đồ.
 _Avoid_: Pomodoro (in Vietnamese UI text)
 
+**Giọng đọc Chủ đề**:
+The optional read-aloud package (ADR 0045): the browser's system voice reads the selected Chủ đề's subtree in preorder from its Ngăn chi tiết speaker button. Lazy chunk, off by default; no voice picker, no stored audio.
+_Avoid_: TTS trả phí, giọng đọc đám mây (in Vietnamese UI text)
+
 **Chế độ trình bày**:
 A read-only walk over a frozen snapshot of the Bản đồ, one Bước trình bày
 at a time; it never edits the Bản đồ and restores the exact view on exit.
