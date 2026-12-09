@@ -8,9 +8,9 @@ import {
   type LibraryFolder,
   stateHasTopicColor,
   TOPIC_COLOR_IDS,
-  TRASH_RETENTION_MS,
   type TopicColor,
   type LibraryState,
+  TRASH_RETENTION_MS,
 } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
 import { useLongPress } from "./useLongPress";
@@ -712,6 +712,7 @@ export function LibraryPanel({
           trashedAll.length ? (
             <>
               <p>{t.trashHint}</p>
+              <p>{t.trashExpiryNote}</p>
               {trashedAll.map((e) => {
                 const daysLeft = Math.max(
                   0,
@@ -720,11 +721,10 @@ export function LibraryPanel({
                 return (
                   <div key={e.id} data-trashed-entry={e.id}>
                     <span>
-                      {e.name} — {t.trashedAtLabel.replace("{date}", fmtDate(e.trashedAt ?? 0))} ·{" "}
+                      {e.name} — {t.trashRestoreUntil.replace("{date}", fmtDate(e.trashedAt ?? 0)).replace("{expiry}", fmtDate((e.trashedAt ?? 0) + TRASH_RETENTION_MS))} ·{" "}
                       {t.trashDaysLeft.replace("{n}", String(daysLeft))}
                     </span>
-                    <button type="button" style={{ minHeight: 48 }} onClick={() => onRestore?.(e.id)}>{t.restoreMap}</button>
-                    <button type="button" style={{ minHeight: 48 }} onClick={() => onPurge?.(e.id)}>{t.deleteForever}</button>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}><button type="button" data-trash-restore="true" style={{ minHeight: 48 }} onClick={() => onRestore?.(e.id)}>{t.restoreMap}</button><button type="button" data-trash-purge="true" style={{ minHeight: 48 }} onClick={() => onPurge?.(e.id)}>{t.deleteForever}</button></div>
                   </div>
                 );
               })}
