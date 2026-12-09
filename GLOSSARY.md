@@ -20,6 +20,14 @@ _Avoid_: Sơ đồ (for the whole thing), file
 Danh sách lệnh của một Chủ đề (canvas) hoặc một hàng Thư viện, mở bằng chuột phải / long-press / Shift+F10 tại đúng đối tượng đó. Trên canvas nó là cùng danh sách với floatbar ⋯ (ADR 0049); ở Thư viện nó là menu ⋯ sẵn có của hàng.
 _Avoid_: Menu chuột phải (when the trigger is long-press or keyboard)
 
+**Trang con trong ⋯**:
+Hiển thị là trang thứ hai trong cùng một popover ⋯ (ADR 0055), không phải popover riêng mở-chồng-lên. Mở ⋯ là trang danh sách; chạm “Hiển thị” chuyển trang trong cùng popover, nút ⋯ giữ trạng thái đang chọn; đầu trang Hiển thị có nút “← Quay lại — Xem thêm” (≥48px). Esc hoặc bấm scrim ở trang Hiển thị lùi về trang ⋯ (focus về hàng Hiển thị) thay vì đóng thẳng ra canvas; Esc/scrim ở trang ⋯ mới đóng hẳn.
+_Avoid_: Popover Hiển thị riêng, mở trong mở
+
+**Xem màn hình** / **Làm với Bản đồ này** / **Lưu và xuất file**:
+Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem và cài đặt trong app (mở/thu gọn, Trình bày, Khóa sửa, 3 toggle tính năng, Trợ giúp, Trợ lý vẽ bản đồ). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
+_Avoid_: Thao tác khác (tên cũ), nhóm Xuất file ở đầu menu
+
 **Gợi ý tại chỗ** (smart hint):
 Một gợi ý ngắn hiện đúng lúc bên đối tượng cần, tự ẩn sau 6 giây, tối đa một gợi ý tại một thời điểm (ADR 0008, mở rộng ADR 0053 cho giữ lâu, chạm hai lần và tay kéo `⋮⋮`). Làm đúng hành động được gợi ý hoặc bấm `×` thì tắt vĩnh viễn trên máy; Trợ giúp có mục “Hiện lại gợi ý”.
 _Avoid_: Hướng dẫn thường trực, tooltip quảng cáo

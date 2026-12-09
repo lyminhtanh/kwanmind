@@ -113,6 +113,7 @@ test("display popover groups theme, canvas style, layout and language", async ({
   await expect(page.getByRole("button", { name: "Free-form" })).toHaveClass(/on/);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("group", { name: "Phong cách canvas" })).toBeHidden();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
   await expect(page.locator("#km-io textarea")).toBeVisible();
@@ -664,8 +665,43 @@ test("glyph buttons carry UI-language aria-labels in VI and EN", async ({ page }
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.getByRole("toolbar", { name: "Mind map controls" })).toBeVisible();
   await expect(page.getByRole("group", { name: "Detail level" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "More options" })).toBeVisible();
+  await expect(page.locator('button.km-iconbtn[aria-label="More options"]')).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("more menu groups commands, Display is a sub-page with back step (ADR 0055)", async ({ page }) => {
+  await page.goto("/");
+  const moreBtn = page.locator('button.km-iconbtn[aria-label="Xem thêm"]');
+  await moreBtn.click();
+  const menu = page.locator(".km-menucol");
+  await expect(menu.getByText("Xem màn hình")).toBeVisible();
+  await expect(menu.getByText("Làm với Bản đồ này")).toBeVisible();
+  await expect(menu.getByText("Lưu và xuất file")).toBeVisible();
+  // Export commands sit below the file-group heading, after the view commands (DOM order).
+  const menuText = await menu.innerText();
+  expect(menuText.indexOf("Xuất PDF")).toBeGreaterThan(menuText.indexOf("Lưu và xuất file"));
+  expect(menuText.indexOf("Xuất PDF")).toBeGreaterThan(menuText.indexOf("Hiển thị"));
+  // Display opens as a sub-page in the same popover: ⋯ stays expanded, back button first.
+  await menu.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await expect(moreBtn).toHaveAttribute("aria-expanded", "true");
+  const back = page.getByRole("button", { name: /Quay lại/ });
+  await expect(back).toBeVisible();
+  await expect(back).toBeFocused();
+  const backBox = await back.boundingBox();
+  expect(backBox?.height ?? 0).toBeGreaterThanOrEqual(48);
+  // Esc steps back to the ⋯ list (focus on the Display row), popover still open.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitem", { name: "Hiển thị" })).toBeFocused();
+  await expect(moreBtn).toHaveAttribute("aria-expanded", "true");
+  // Re-enter, then scrim click also steps back instead of closing outright.
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await expect(back).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(page.getByRole("menuitem", { name: "Hiển thị" })).toBeVisible();
+  // Esc on the list page closes and returns focus to ⋯.
+  await page.keyboard.press("Escape");
+  await expect(moreBtn).toHaveAttribute("aria-expanded", "false");
+  await expect(moreBtn).toBeFocused();
 });
 
 test("note panel jump rows hide the L chip but keep Mức in aria-label", async ({ page }) => {
@@ -1622,6 +1658,7 @@ test("map guide assistant respects Easy targets and closes when entering focus m
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   const entry = page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" });
   const ebox = await entry.boundingBox();
@@ -2701,11 +2738,12 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
   expect(nextBox.height).toBeGreaterThanOrEqual(40);
   expect(nextBox.width).toBeGreaterThanOrEqual(40);
   await page.keyboard.press("Escape");
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.locator('button.km-iconbtn[aria-label="Xem thêm"]').click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
   await page.keyboard.press("Escape");
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.keyboard.press("Escape");
+  await page.locator('button.km-iconbtn[aria-label="Xem thêm"]').click();
   await page.getByRole("menuitem", { name: "Trình bày" }).click();
   await expect(bar).toBeVisible();
   const easyBox = await nextBtn.boundingBox();
@@ -3002,6 +3040,7 @@ test("layout: Horizontal → Top-down → Free-form restores stored positions; c
   expect(await posOf(2)).toEqual(autoPos);
   // Locked maps still allow switching layout (a view operation).
   await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
   await page.locator(".km-lockbtn").click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await page.getByRole("button", { name: "Thêm" }).click();
@@ -3016,6 +3055,7 @@ test("layout: 390px Top-down after Fit shows root above children without cut nod
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Top-down" }).click();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Vừa khung" }).first().click();
   await page.waitForTimeout(400);
@@ -3145,6 +3185,7 @@ test("burger in easy mode shows its dynamic label at at least 48px and hides wit
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   const burger = page.getByRole("button", { name: "Mở Thư viện" });
   await expect(burger).toBeVisible();
