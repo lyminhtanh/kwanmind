@@ -3427,10 +3427,12 @@ test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc 
   const input = page.locator(".km-ol-edit");
   await expect(input).toBeVisible();
   await input.fill("Tokenizer đã sửa");
+  await expect(input).toHaveValue("Tokenizer đã sửa");
   await input.press("Enter");
   // New sibling editor opens; type and finish.
   await expect(page.locator(".km-ol-edit")).toBeVisible();
   await page.locator(".km-ol-edit").fill("Dòng cùng cấp mới");
+  await expect(page.locator(".km-ol-edit")).toHaveValue("Dòng cùng cấp mới");
   await page.locator(".km-ol-edit").press("Control+Enter");
   await expect(page.locator(".km-ol")).toContainText("Tokenizer đã sửa");
   await expect(page.locator(".km-ol")).toContainText("Dòng cùng cấp mới");
