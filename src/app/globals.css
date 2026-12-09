@@ -368,6 +368,10 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 
 .km-ol .km-ol-grip { cursor: grab; touch-action: none; padding: 0 var(--space-xs); color: var(--ink-soft); }
 .km-ol .km-ol-btn { min-width: 40px; min-height: 40px; margin-left: var(--space-xs); }
+.km-ol-blocked { opacity: 0.45; }
+.km-ol-blockednote, .km-menu-blockednote { color: var(--ink-soft); font-size: var(--text-sm); margin-left: var(--space-xs); }
+@keyframes km-lp-pending { from { box-shadow: 0 0 0 0 transparent; } to { box-shadow: 0 0 0 2px var(--ink-soft); } }
+.km-lp-pending { animation: km-lp-pending 500ms linear forwards; }
 .km-ol .km-ol-editwrap { display: inline-flex; flex-direction: column; }
 .km-ol .km-ol-edit { min-height: 40px; min-width: 12rem; }
 .km-ol .km-ol-hint { font-size: var(--text-sm); color: var(--ink-soft); }

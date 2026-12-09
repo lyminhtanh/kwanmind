@@ -20,6 +20,14 @@ _Avoid_: Sơ đồ (for the whole thing), file
 Danh sách lệnh của một Chủ đề (canvas) hoặc một hàng Thư viện, mở bằng chuột phải / long-press / Shift+F10 tại đúng đối tượng đó. Trên canvas nó là cùng danh sách với floatbar ⋯ (ADR 0049); ở Thư viện nó là menu ⋯ sẵn có của hàng.
 _Avoid_: Menu chuột phải (when the trigger is long-press or keyboard)
 
+**Gợi ý tại chỗ** (smart hint):
+Một gợi ý ngắn hiện đúng lúc bên đối tượng cần, tự ẩn sau 6 giây, tối đa một gợi ý tại một thời điểm (ADR 0008, mở rộng ADR 0051 cho giữ lâu, chạm hai lần và tay kéo `⋮⋮`). Làm đúng hành động được gợi ý hoặc bấm `×` thì tắt vĩnh viễn trên máy; Trợ giúp có mục “Hiện lại gợi ý”.
+_Avoid_: Hướng dẫn thường trực, tooltip quảng cáo
+
+**Nút bị chặn**:
+Lệnh tạm không dùng được vì đang khóa hoặc đang lọc, vẫn hiện mờ và bấm được để đọc lý do ngay tại nút (“<lệnh> — đang khóa, mở khóa để dùng” / “<lệnh> — tắt lọc để thêm/thụt Chủ đề”, ADR 0051).
+_Avoid_: Nút xám chết, ẩn nút khi bị chặn
+
 **Thư viện**:
 Every Bản đồ the person has made, listed in one place to reopen, rename or delete. The Bản mẫu lives there as an ordinary Bản đồ.
 _Avoid_: Danh sách bản đồ (when the place itself is meant)

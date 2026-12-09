@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface NodeMenuLabels {
   child: string;
@@ -46,6 +46,9 @@ interface Props {
   branchFocused: boolean;
   crosslinkActive: boolean;
   autoFocus?: boolean;
+  /** ADR 0051: reason template with {label} for locked (blocked) items. */
+  blockedReason?: (label: string) => string;
+  lockedNote?: string;
 }
 
 /** The one per-node command list (ADR 0049): floatbar ⋯ and the canvas context menu render the same items. */
@@ -62,7 +65,10 @@ export function NodeActionsMenu({
   branchFocused,
   crosslinkActive,
   autoFocus = false,
+  blockedReason,
+  lockedNote,
 }: Props) {
+  const [note, setNote] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -74,6 +80,13 @@ export function NodeActionsMenu({
     fn();
     onClose();
   };
+  const lockedItem = (label: string, fn: () => void) => ({
+    "aria-disabled": locked || undefined,
+    title: locked ? (blockedReason?.(label) ?? label) : undefined,
+    onClick: locked
+      ? () => setNote(lockedNote ?? blockedReason?.(label) ?? label)
+      : run(fn),
+  });
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
@@ -93,7 +106,7 @@ export function NodeActionsMenu({
   return (
     <div ref={rootRef} className="km-menucol" role="menu" onKeyDown={onKeyDown}>
       {full ? (
-        <button role="menuitem" disabled={locked} onClick={run(actions.addChild)}>
+        <button role="menuitem" {...lockedItem(t.child, actions.addChild)}>
           {t.child}
         </button>
       ) : null}
@@ -101,16 +114,15 @@ export function NodeActionsMenu({
         <>
           {full ? (
             <>
-              <button role="menuitem" disabled={locked} onClick={run(actions.addSibling)}>
+              <button role="menuitem" {...lockedItem(t.sibling, actions.addSibling)}>
                 {t.sibling}
               </button>
               {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
               <button
                 role="menuitem"
-                disabled={locked}
+                {...lockedItem(t.checkbox, actions.toggleDone)}
                 aria-pressed={done !== null}
                 className={done !== null ? "on" : ""}
-                onClick={run(actions.toggleDone)}
               >
                 {t.checkbox}
               </button>
@@ -139,19 +151,18 @@ export function NodeActionsMenu({
           >
             {branchFocused ? t.exitBranchFocus : t.branchFocus}
           </button>
-          <button role="menuitem" disabled={locked} onClick={run(actions.openIcon)}>
+          <button role="menuitem" {...lockedItem(t.mark, actions.openIcon)}>
             {t.mark}
           </button>
-          <button role="menuitem" disabled={locked} onClick={run(actions.openShape)}>
+          <button role="menuitem" {...lockedItem(t.shape, actions.openShape)}>
             {t.shape}…
           </button>
           {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
           <button
             role="menuitem"
-            disabled={locked}
+            {...lockedItem(t.crosslink, actions.toggleCrosslink)}
             aria-pressed={crosslinkActive}
             className={crosslinkActive ? "on" : ""}
-            onClick={run(actions.toggleCrosslink)}
           >
             {t.crosslink}
           </button>
@@ -159,9 +170,10 @@ export function NodeActionsMenu({
             {t.openRail}
           </button>
           <span className="km-sep km-seph" aria-hidden="true" />
-          <button role="menuitem" disabled={locked} className="km-danger" onClick={run(actions.delete)}>
+          <button role="menuitem" {...lockedItem(t.del, actions.delete)} className="km-danger">
             {t.del}
           </button>
+          {note ? <p className="km-menu-blockednote" role="status">{note}</p> : null}
         </>
       ) : null}
     </div>
