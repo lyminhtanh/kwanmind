@@ -4077,6 +4077,7 @@ export function MindmapStudio() {
                 >
                   {t.canvasNew}
                 </button>
+                <span className="km-sep km-seph" aria-hidden="true" />
                 <div className="km-lb">{t.layoutGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.layoutGroup}>
                   <button className={mode === "auto" ? "on" : ""} onClick={() => chooseMode("auto")}>
@@ -4104,6 +4105,7 @@ export function MindmapStudio() {
                     EN
                   </button>
                 </div>
+                <span className="km-sep km-seph" aria-hidden="true" />
                 <div className="km-lb">{t.easyRead}</div>
                 <button
                   className={easyRead ? "on" : ""}
@@ -4547,7 +4549,7 @@ export function MindmapStudio() {
                       onDoubleClick={(e) => e.stopPropagation()}
                     >
                       <button aria-label={t.child} title={t.child} disabled={locked} onClick={() => addChildAndEdit(sel)}>
-                        <span aria-hidden="true">{"＋"}</span>
+                        <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.floatChild}</span>
                       </button>
                       {selTopic.id !== 1 ? (
                         <>
@@ -4560,10 +4562,10 @@ export function MindmapStudio() {
                             title={`${t.branchFocus} (F)`}
                             onClick={() => toggleBranchFocus(sel)}
                           >
-                            <span aria-hidden="true">{"◎"}</span>
+                            <span aria-hidden="true">{"◎"}</span><span className="km-docklab">{t.floatBranch}</span>
                           </button>
                           <button aria-label={t.sibling} title={t.sibling} disabled={locked} onClick={() => addSiblingAndEdit(sel)}>
-                            <span aria-hidden="true">{"⊕"}</span>
+                            <span aria-hidden="true">{"⊕"}</span><span className="km-docklab">{t.floatSibling}</span>
                           </button>
                           <button
                             className={selTopic.done !== null ? "on" : ""}
@@ -4574,7 +4576,7 @@ export function MindmapStudio() {
                               commit(setDone(map, sel, selTopic.done === null ? false : null))
                             }
                           >
-                            <span aria-hidden="true">{"☑"}</span>
+                            <span aria-hidden="true">{"☑"}</span><span className="km-docklab">{t.floatDone}</span>
                           </button>
                           {selChildren.length > 0 ? (
                             <button
@@ -4582,7 +4584,7 @@ export function MindmapStudio() {
                               title={t.collapse}
                               onClick={() => commit(setCollapsed(map, sel, !selTopic.collapsed))}
                             >
-                              <span aria-hidden="true">{selTopic.collapsed ? "+" : "−"}</span>
+                              <span aria-hidden="true">{selTopic.collapsed ? "+" : "−"}</span><span className="km-docklab">{t.floatToggle}</span>
                             </button>
                           ) : null}
                           </>
@@ -4598,7 +4600,7 @@ export function MindmapStudio() {
                               <span aria-hidden="true">{"⋯"}</span>
                               {multi.length > 1 ? (
                                 <span className="km-badge" aria-hidden="true">
-                                  {"●"}
+                                  {`×${multi.length}`}
                                 </span>
                               ) : null}
                             </button>

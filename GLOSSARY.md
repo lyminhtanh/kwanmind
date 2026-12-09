@@ -259,3 +259,11 @@ _Avoid_: History, log
 **Bước thay đổi**:
 Một mốc Bản đồ hoàn chỉnh sau một lần sửa, đúng bằng một bước Hoàn tác.
 _Avoid_: snapshot (trong UI tiếng Việt)
+
+**Nhãn nút (CTA label)**:
+Chữ ngắn hiển thị mặc định dưới/kề icon của nút header, dock và floatbar — thấy được ngay trên cảm ứng, không phải bật Chế độ dễ đọc (Easy Read) mới thấy (ADR 0043).
+_Avoid_: tooltip/hover mới hiện, nhãn dễ đọc-only
+
+**CTA label**:
+The short visible text under/beside an icon button in the header, dock or floatbar, shown by default (ADR 0043); Easy Read only magnifies, it does not gate the label.
+_Avoid_: hover-only title as the label

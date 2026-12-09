@@ -201,12 +201,13 @@ html.easy-read button { min-width: 48px; min-height: 48px; }
 html.easy-read .km-node { font-size: calc(18px * var(--text-scale, 1)); }
 html.easy-read .km-node .tx small { font-size: calc(13px * var(--text-scale, 1)); }
 html.easy-read .km-node .cb { min-width: 48px; min-height: 48px; }
-.km-easy-label { display: none; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); }
-html.easy-read .km-easy-label { display: block; }
-html.easy-read .km-top button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
-.km-docklab { display: none; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); }
-html.easy-read .km-docklab { display: block; }
-html.easy-read .km-dock button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+/* ADR 0043: text labels visible by default (not gated on Easy Read); Easy Read only enlarges targets/text. */
+.km-easy-label { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
+.km-topright > button, .km-top .km-libwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
+.km-dock > button, .km-dock .km-seg button, .km-floatbar > button, .km-floatbar .km-popwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.km-node .cb { min-width: 16px; min-height: 16px; position: relative; }
+.km-node .cb::after { content: ""; position: absolute; inset: calc((16px - var(--control-min)) / 2); }
 html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-scaleval { display: flex; align-items: center; padding: calc(var(--space-xs) * 1.5) var(--space-sm); font-size: var(--text-sm); }
 .km-savedchip { position: fixed; left: 14px; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 2.5) var(--space-lg); box-shadow: var(--shadow); font-size: var(--text-sm); }
