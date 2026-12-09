@@ -68,5 +68,7 @@ test("due note: plain topic explains hạn + make-task reveals the due group", a
   await expect(page.getByTestId("due-note-non-task")).toContainText("Chủ đề này chưa phải Việc");
   await page.getByRole("button", { name: "Đánh dấu là Việc", exact: true }).click();
   await expect(page.getByTestId("due-note-non-task")).toBeHidden();
+  // ADR 0052 amend (#99): the date input folds behind "Chọn ngày khác…".
+  await rail.getByRole("button", { name: /Chọn ngày khác/ }).click();
   await expect(rail.locator("#km-due")).toBeVisible();
 });

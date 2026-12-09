@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { StudioStrings } from "./strings";
 import { IconPicker } from "./IconPicker";
 import { ShapePicker } from "./ShapePicker";
@@ -122,6 +122,15 @@ export function NotePanel({
   const [urlError, setUrlError] = useState(false);
   const [dueError, setDueError] = useState(false);
   const [dueReset, setDueReset] = useState(0);
+  const [dueFoldOpen, setDueFoldOpen] = useState<boolean | null>(null);
+  const dueInputRef = useRef<HTMLInputElement | null>(null);
+  const dueFocusPending = useRef(false);
+  const duePicks = onDueChange ? dueQuickPicks(localTodayISO()) : [];
+  const dueIsCustom = Boolean(dueValue) && !duePicks.some((p) => p.value === dueValue);
+  const dueOpen = dueFoldOpen ?? dueIsCustom;
+  useEffect(() => {
+    if (dueOpen && dueFocusPending.current) { dueFocusPending.current = false; dueInputRef.current?.focus(); }
+  }, [dueOpen]);
   const [moreOpen, setMoreOpen] = useState<boolean>(() => {
     try { return window.localStorage.getItem(MORE_KEY) === "open"; } catch { return false; }
   });
@@ -249,23 +258,28 @@ export function NotePanel({
           <div style={{ marginTop: 10 }}>
             <span className="km-lb" id="km-due-label">{t.dueLabel}</span><div className="km-lb" style={{ marginTop: 4 }}>{t.dueExplainer}</div>
             <div role="group" aria-labelledby="km-due-label" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
-              {dueQuickPicks(localTodayISO()).map((pick) => {
+              {duePicks.map((pick) => {
                 const pressed = dueValue === pick.value;
                 const label = pick.key === "today" ? t.dueToday : pick.key === "tomorrow" ? t.dueTomorrow : pick.key === "plus7" ? t.duePlus7 : t.dueWeekend;
                 const [, mm, dd] = pick.value.split("-");
                 const dayLabel = curLang === "en" ? `${mm}/${dd}` : `${dd}/${mm}`;
                 return (
                   <button key={pick.key} type="button" aria-pressed={pressed} disabled={locked}
-                    onClick={() => { setDueError(false); onDueChange(pick.value); }}
+                    onClick={() => { setDueError(false); setDueFoldOpen(false); onDueChange(pick.value); }}
                     style={{ minHeight: "var(--control-min)", whiteSpace: "normal", overflowWrap: "break-word" }}>
                     {label} ({dayLabel}){pressed ? ` ${t.dueSelected}` : ""}
                   </button>
                 );
               })}
             </div>
-            <label className="km-lb" htmlFor="km-due" style={{ display: "block", marginTop: 8 }}>{t.dueLabel}</label>
-            <div style={{ display: "flex", gap: 8, marginTop: 4, alignItems: "center" }}>
-              <input id="km-due" key={`${dueValue ?? ""}:${dueReset}`} type="date" defaultValue={dueValue ?? ""} aria-label={t.dueLabel} disabled={locked}
+            <button type="button" aria-expanded={dueOpen} aria-controls="km-due" disabled={locked}
+              onClick={() => { if (!dueOpen) dueFocusPending.current = true; setDueFoldOpen(!dueOpen); }}
+              style={{ minHeight: 48, width: "100%", marginTop: 8, whiteSpace: "normal", overflowWrap: "break-word" }}>
+              {dueOpen ? t.dueHideDate : dueIsCustom && dueValue ? t.dueOtherChosen.replace("{date}", curLang === "en" ? `${dueValue.slice(5,7)}/${dueValue.slice(8,10)}` : `${dueValue.slice(8,10)}/${dueValue.slice(5,7)}`) : t.dueOther}
+            </button>
+            {dueOpen ? (<>
+            <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center" }}>
+              <input ref={dueInputRef} id="km-due" key={`${dueValue ?? ""}:${dueReset}`} type="date" defaultValue={dueValue ?? ""} aria-label={t.dueLabel} disabled={locked}
                 onBlur={(e) => {
                   const v = e.currentTarget.value;
                   if (!v || v === (dueValue ?? "")) { if (!v) setDueReset((n) => n + 1); return; }
@@ -273,9 +287,10 @@ export function NotePanel({
                   setDueError(false); onDueChange(v);
                 }}
                 style={{ flex: 1, minWidth: 0, minHeight: "var(--control-min)" }} />
-              {dueValue ? (<button type="button" onClick={() => { setDueError(false); onDueChange(null); }} disabled={locked} style={{ minHeight: "var(--control-min)" }}>{t.dueClear}</button>) : null}
+              {dueValue ? (<button type="button" onClick={() => { setDueError(false); setDueFoldOpen(false); onDueChange(null); }} disabled={locked} style={{ minHeight: "var(--control-min)" }}>{t.dueClear}</button>) : null}
             </div>
             {dueError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{t.dueInvalid}</div> : null}
+            </>) : null}
           </div>
         ) : onMakeTask && !selectedIsRoot ? (
           <div style={{ marginTop: 10 }} data-testid="due-note-non-task">
