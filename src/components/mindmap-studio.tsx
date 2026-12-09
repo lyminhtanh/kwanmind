@@ -76,6 +76,7 @@ import {
   type LibraryState,
   type MapState,
   type Topic,
+  TRASH_RETENTION_MS,
 } from "@/lib/mindmap";
 import {
   addChildSession,
@@ -1623,7 +1624,7 @@ export function MindmapStudio() {
   const deleteMap = (id: string) => {
     const entry = lib.entries.find((e) => e.id === id);
     if (!entry || entry.trashedAt) return;
-    if (!window.confirm(t.deleteMapConfirm.replace("{name}", entry.name))) return;
+    if (!window.confirm(t.deleteMapConfirm.replace("{name}", entry.name).replace("{expiry}", new Date(Date.now() + TRASH_RETENTION_MS).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US")))) return;
     // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const now = Date.now();
     const flushed = id === lib.activeId ? withActiveState(lib, map, now) : withActiveState(lib, map, active.updatedAt);

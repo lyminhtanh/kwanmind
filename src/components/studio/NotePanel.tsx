@@ -244,7 +244,7 @@ export function NotePanel({
         <div className="km-lb" style={{ marginTop: 4 }}>{t.hintLevel}</div>
         {onDueChange ? (
           <div style={{ marginTop: 10 }}>
-            <span className="km-lb" id="km-due-label">{t.dueLabel}</span>
+            <span className="km-lb" id="km-due-label">{t.dueLabel}</span><div className="km-lb" style={{ marginTop: 4 }}>{t.dueExplainer}</div>
             <div role="group" aria-labelledby="km-due-label" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
               {dueQuickPicks(localTodayISO()).map((pick) => {
                 const pressed = dueValue === pick.value;

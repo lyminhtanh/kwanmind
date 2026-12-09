@@ -38,6 +38,11 @@ test("trash: delete hides map, toast Hoàn tác restores it", async ({ page }) =
   // Trash section lists it with date + actions.
   await page.locator("[data-trash-section='true'] > button").click();
   await expect(page.locator("[data-trashed-entry]")).toContainText("Bản đồ mới");
+  await expect(page.locator("[data-trashed-entry]")).toContainText("Khôi phục được đến ngày");
+  await expect(page.locator("[data-trash-section='true']")).toContainText("Qua ngày hết hạn, app xóa hẳn Bản đồ này khi mở app.");
+  const restoreBox = await page.locator("[data-trash-restore='true']").first().boundingBox();
+  const purgeBox = await page.locator("[data-trash-purge='true']").first().boundingBox();
+  expect(restoreBox && purgeBox && purgeBox.y >= restoreBox.y + restoreBox.height + 16).toBeTruthy();
   // Toast Hoàn tác (still visible behind drawer? use trash Khôi phục instead if toast gone)
   await page.locator("[data-trashed-entry]").getByRole("button", { name: "Khôi phục" }).click();
   await expect(page.locator("[data-trashed-entry]")).toHaveCount(0);
