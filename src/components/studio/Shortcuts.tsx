@@ -26,10 +26,10 @@ const ROWS: {
 
 const OUTLINE_ROWS: typeof ROWS = [
   { op: ["Dàn ý: sửa chữ", "Outline: edit text"], keys: ["Chạm đúp / chạm lần 2, hoặc F2/Enter khi hàng chọn", "Double-click / second tap, or F2/Enter on the selected row"], touch: ["Chạm đúp vào chữ", "Double-tap the text"] },
-  { op: ["Dàn ý: dòng mới cùng cấp", "Outline: new sibling row"], keys: ["Enter khi đang sửa", "Enter while editing"], touch: ["Nút ⊕", "⊕ button"] },
-  { op: ["Dàn ý: thụt / lùi cấp", "Outline: indent / outdent"], keys: ["Tab / Shift+Tab khi đang sửa (khác canvas: Shift+Tab ở canvas tách chủ đề)", "Tab / Shift+Tab while editing (canvas Shift+Tab splits the topic)"], touch: ["Nút ▶ / ◀, ＋ thêm con", "▶ / ◀ buttons, ＋ adds child"] },
+  { op: ["Dàn ý: dòng mới cùng cấp", "Outline: new sibling row"], keys: ["Enter khi đang sửa", "Enter while editing"], touch: ["Nút ＋ Cùng cấp", "＋ Sibling button"] },
+  { op: ["Dàn ý: thụt / lùi cấp", "Outline: indent / outdent"], keys: ["Tab / Shift+Tab khi đang sửa (khác canvas: Shift+Tab ở canvas tách chủ đề)", "Tab / Shift+Tab while editing (canvas Shift+Tab splits the topic)"], touch: ["Nút ↪ Thụt / ↩ Lùi, ＋ Con", "↪ Indent / ↩ Outdent buttons, ＋ Child"] },
   { op: ["Dàn ý: sắp xếp", "Outline: reorder"], keys: ["Kéo tay cầm ⋮⋮ thả lên hàng khác", "Drag the ⋮⋮ grip onto another row"], touch: ["Kéo tay cầm ⋮⋮ (chạm)", "Drag the ⋮⋮ grip (touch)"] },
-  { op: ["Dàn ý: tới Bản đồ", "Outline: jump to Map"], keys: ["Nút ⤢ trên hàng", "⤢ button on the row"], touch: ["Nút ⤢", "⤢ button"] },
+  { op: ["Dàn ý: tới Bản đồ", "Outline: jump to Map"], keys: ["Nút ⤢ Bản đồ trên hàng", "⤢ Map button on the row"], touch: ["Nút ⤢ Bản đồ", "⤢ Map button"] },
 ];
 
 const CAPTION: Record<UiLang, [string, string, string]> = {
