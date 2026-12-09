@@ -34,3 +34,12 @@ Out of scope: trash for topics inside an open map (60-step undo covers it), fold
 ## Amendment — PO, feedback người dùng cuối ảo lần 12: chống bấm nhầm Xóa hẳn
 
 ADR 0054 đã tách Xóa hẳn xuống hàng riêng cách ≥16px, nhưng phiên lần 12 vẫn ghi “nằm ngay dưới Khôi phục, bấm nhầm vẫn sợ”. Nay chốt: (1) Xóa hẳn đặt cuối hàng Thùng rác, sau đường kẻ, cách ≥24px, nút chữ màu `var(--danger)` ≥48px kèm biểu tượng thùng rác, không đổ nền (contrast chữ trên nền thật đã đo ≥7:1 ở light/dark/contrast — ADR 0042); (2) bỏ `window.confirm` cho Xóa hẳn, thay bằng xác nhận hai bước trong hàng với focus mặc định vào nút “Giữ lại” và nút Xóa hẳn lần hai ở vị trí thấp nhất khối — không gõ tên, không ấn giữ; phím Esc hủy; (3) thêm dòng “Không cần xóa ngay — qua ngày hết hạn, app tự xóa.” dưới nút; (4) mobile xếp dọc toàn bộ, nút nguy hiểm cuối chuỗi thao tác. Hàm ý dev: state mở xác nhận theo từng entry trong `LibraryPanel`, thêm chuỗi VI/EN, cập nhật e2e `map-trash.spec.ts` (bấm hai lần mới xóa, Esc hủy). Các điều 1–9 còn lại giữ nguyên.
+
+## Amendment — trash visibility (PO round 10)
+
+Decision 3 only said "a 'Thùng rác' section in Thư viện"; placement and badge/hint were unspecified. Amendments:
+
+- **(a)** Thùng rác is its own full-width row (≥48px, same position on mobile) immediately below the `Bản đồ mới` / `Từ mẫu` create row and above the map list — always visible even when empty; the count badge pill shows only when n>0 and counts all trashed entries unfiltered by search/colour filter. The old button at the bottom of the panel is removed; no icon-only entry point.
+- **(b)** The expanded section always carries the 30-day hint (empty state explains the 30-day self-deletion in one line); each trashed row shows days remaining ("còn X ngày") next to its deletion date.
+
+Core decisions above (same-key soft-delete, 30 days, toast Hoàn tác as second path, two danger levels) are unchanged.

@@ -67,6 +67,7 @@ export function LibraryPanel({
 }: Props) {
   const liveAll = lib.entries.filter((e) => !e.trashedAt);
   const trashedAll = lib.entries.filter((e) => !!e.trashedAt);
+  const [now] = useState(() => Date.now());
   const [showTrash, setShowTrash] = useState(false);
   const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null);
   const keepRef = useRef<HTMLButtonElement | null>(null);
@@ -704,6 +705,44 @@ export function LibraryPanel({
           </button>
         ) : null}
       </div>
+      <div data-trash-section="true">
+        <button
+          type="button"
+          aria-expanded={showTrash}
+          style={{ minHeight: 48, width: "100%", opacity: trashedAll.length ? undefined : 0.65 }}
+          onClick={() => setShowTrash((v) => !v)}
+        >
+          🗑 {t.trash}
+          {trashedAll.length ? (
+            <span data-trash-badge="true" style={{ marginLeft: 8 }}>({trashedAll.length})</span>
+          ) : null}
+        </button>
+        {showTrash ? (
+          trashedAll.length ? (
+            <>
+              <p>{t.trashHint}</p>
+              <p>{t.trashExpiryNote}</p>
+              {trashedAll.map((e) => {
+                const daysLeft = Math.max(
+                  0,
+                  Math.min(30, Math.ceil(((e.trashedAt ?? 0) + TRASH_RETENTION_MS - now) / 86400000)),
+                );
+                return (
+                  <div key={e.id} data-trashed-entry={e.id}>
+                    <span>
+                      {e.name} — {t.trashRestoreUntil.replace("{date}", fmtDate(e.trashedAt ?? 0)).replace("{expiry}", fmtDate((e.trashedAt ?? 0) + TRASH_RETENTION_MS))} ·{" "}
+                      {t.trashDaysLeft.replace("{n}", String(daysLeft))}
+                    </span>
+                    <div style={{ display: "flex", flexDirection: "column" }}><button type="button" data-trash-restore="true" style={{ minHeight: 48 }} onClick={() => { setConfirmPurgeId(null); onRestore?.(e.id); }}>{t.restoreMap}</button><div style={{ borderTop: "1px solid var(--line)", marginTop: 24, paddingTop: 8 }}>{confirmPurgeId === e.id ? (<div data-trash-purge-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}><p>{t.deleteForeverConfirm.replace("{name}", e.name)}</p><button type="button" ref={keepRef} data-trash-keep="true" style={{ minHeight: 48 }} onClick={() => setConfirmPurgeId(null)}>{t.keepMap}</button><button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => { setConfirmPurgeId(null); onPurge?.(e.id); }}>🗑 {t.deleteForever}</button></div>) : (<button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => setConfirmPurgeId(e.id)}>🗑 {t.deleteForever}</button>)}<p>{t.trashNoRush}</p></div></div>
+                  </div>
+                );
+              })}
+            </>
+          ) : (
+            <p>{t.trashEmpty}</p>
+          )
+        ) : null}
+      </div>
       {showTemplates && onCreateFromTemplate ? (
         <div role="group" aria-label={t.starterMaps}>
           <span className="km-lb">{t.starterMaps}</span>
@@ -746,40 +785,6 @@ export function LibraryPanel({
           ) : null}
         </div>
       )}
-      <div data-trash-section="true">
-        <button type="button" aria-expanded={showTrash} style={{ minHeight: 48 }} onClick={() => setShowTrash((v) => !v)}>
-          {t.trash} ({trashedAll.length})
-        </button>
-        {showTrash ? (
-          trashedAll.length ? (
-            <>
-              <p>{t.trashExpiryNote}</p>
-              {trashedAll.map((e) => (
-                <div key={e.id} data-trashed-entry={e.id}>
-                  <span>{e.name} — {t.trashRestoreUntil.replace("{date}", fmtDate(e.trashedAt ?? 0)).replace("{expiry}", fmtDate((e.trashedAt ?? 0) + TRASH_RETENTION_MS))}</span>
-                  <div style={{ display: "flex", flexDirection: "column" }}>
-                    <button type="button" data-trash-restore="true" style={{ minHeight: 48 }} onClick={() => { setConfirmPurgeId(null); onRestore?.(e.id); }}>{t.restoreMap}</button>
-                    <div style={{ borderTop: "1px solid var(--line)", marginTop: 24, paddingTop: 8 }} onKeyDown={(ev) => { if (ev.key === "Escape") { ev.stopPropagation(); setConfirmPurgeId(null); } }}>
-                      {confirmPurgeId === e.id ? (
-                        <div data-trash-purge-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                          <p>{t.deleteForeverConfirm.replace("{name}", e.name)}</p>
-                          <button type="button" ref={keepRef} data-trash-keep="true" style={{ minHeight: 48 }} onClick={() => setConfirmPurgeId(null)}>{t.keepMap}</button>
-                          <button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => { setConfirmPurgeId(null); onPurge?.(e.id); }}>🗑 {t.deleteForever}</button>
-                        </div>
-                      ) : (
-                        <button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => setConfirmPurgeId(e.id)}>🗑 {t.deleteForever}</button>
-                      )}
-                      <p>{t.trashNoRush}</p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </>
-          ) : (
-            <p>{t.trashEmpty}</p>
-          )
-        ) : null}
-      </div>
     </aside>
   );
 }
