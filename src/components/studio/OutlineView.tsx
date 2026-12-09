@@ -12,6 +12,10 @@ import {
   topicColorDimmedIds,
   topicColorsInState,
   normalizeTopicColor,
+  localTodayISO,
+  dueStatus,
+  dueDayDiff,
+  compareDue,
   type TopicColor,
   type Topic,
 } from "@/lib/mindmap";
@@ -34,6 +38,7 @@ interface Props {
   onColorFilter?: (c: TopicColor | null) => void;
   colorLabels?: Record<TopicColor, string>;
   allColorLabel?: string;
+  dueLabels?: { today: string; overdue1: string; overdue: string; in1: string; inDays: string; done: string };
 }
 
 // Composite rendering: each topic row renders its children with the same
@@ -57,6 +62,7 @@ export function OutlineView({
   onColorFilter,
   colorLabels,
   allColorLabel,
+  dueLabels,
 }: Props) {
   const dimmed = topicColorDimmedIds(displayMap, colorFilter);
   const present = topicColorsInState(displayMap).colors.filter((c) => c !== "neutral");
@@ -87,6 +93,17 @@ export function OutlineView({
     flattenOutline(displayMap, maxLevel, onlyUnfinished).map((n) => n.id),
   );
 
+  const today = localTodayISO();
+  const dueBadge = (n: Topic) => {
+    if (!dueLabels || n.done === null || !n.due) return null;
+    const st = dueStatus(n, today); const diff = dueDayDiff(n.due, today);
+    const text = st === "overdue" ? (diff === -1 ? dueLabels.overdue1 : dueLabels.overdue.replace("{n}", String(-diff)))
+      : st === "today" ? dueLabels.today
+      : st === "upcoming" ? (diff === 1 ? dueLabels.in1 : dueLabels.inDays.replace("{n}", String(diff)))
+      : st === "done" ? dueLabels.done : null;
+    if (!text) return null;
+    return (<span className="km-duebadge" data-due-status={st} aria-label={`${n.due}: ${text}`}>{st === "overdue" ? "⚠ " : ""}{n.due} · {text}</span>);
+  };
   const checkbox = (n: Topic) =>
     n.done !== null ? (
       <input
@@ -133,9 +150,8 @@ export function OutlineView({
                   {colorChip(n)}
                   {icon(n)}
                   {linkIcon(n)}
-                  <span className="ot" onClick={() => onResultJump(n.id)}>
-                    {highlighted(n)}
-                  </span>
+                  <span className="ot" onClick={() => onResultJump(n.id)}>{highlighted(n)}</span>
+                  {dueBadge(n)}
                   {path.length ? (
                     <div className="km-path" onClick={() => onResultJump(n.id)}>
                       {path.join(" › ")}
@@ -160,16 +176,15 @@ export function OutlineView({
         {colorChip(n)}
         {icon(n)}
         {linkIcon(n)}
-        <span className="ot" onClick={() => onJump(n.id)}>
-          {textOf(n)}
-        </span>
+        <span className="ot" onClick={() => onJump(n.id)}>{textOf(n)}</span>
+        {dueBadge(n)}
         {kids.length ? <ul>{kids.map(renderNode)}</ul> : null}
       </li>
     );
   };
 
   const renderFiltered = (n: Topic): ReactNode => {
-    const kids = childrenOf(displayMap, n.id).filter((c) => c.level <= maxLevel);
+    const kids = childrenOf(displayMap, n.id).filter((c) => c.level <= maxLevel).sort((a,b)=>compareDue(a,b,today));
     const kidNodes = kids.map(renderFiltered).filter(Boolean);
     if (n.id !== 1 && !unfinishedIds.has(n.id)) return null;
     return (
@@ -178,9 +193,8 @@ export function OutlineView({
         {colorChip(n)}
         {icon(n)}
         {linkIcon(n)}
-        <span className="ot" onClick={() => onJump(n.id)}>
-          {textOf(n)}
-        </span>
+        <span className="ot" onClick={() => onJump(n.id)}>{textOf(n)}</span>
+        {dueBadge(n)}
         {kidNodes.length ? <ul>{kidNodes}</ul> : null}
       </li>
     );
