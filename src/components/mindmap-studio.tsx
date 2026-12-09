@@ -108,6 +108,8 @@ import {
 import { branchFocusRoles } from "@/lib/branch-focus";
 import { basePathUrl } from "@/lib/base-path";
 import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
+import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
+import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import {
   STAGE_EXPORT_PALETTES,
   buildMapSvg,
@@ -116,6 +118,7 @@ import {
 import { Dock } from "./studio/Dock";
 import { HeaderIcon } from "./studio/HeaderIcon";
 import { NodeActionsMenu } from "./studio/NodeActionsMenu";
+import { EmptyCanvasMenu } from "./studio/EmptyCanvasMenu";
 import {
   loadFirstMap,
   saveFirstMap,
@@ -750,6 +753,14 @@ export function MindmapStudio() {
   const [ctxMenu, setCtxMenu] = useState<{ id: number; x: number; y: number; autoFocus: boolean } | null>(null);
   const ctxMenuOpen = ctxMenu !== null;
   const closeCtxMenu = () => setCtxMenu(null);
+  const [emptyCtxMenu, setEmptyCtxMenu] = useState<{ x: number; y: number; cx: number; cy: number } | null>(null);
+  const emptyCtxOpen = emptyCtxMenu !== null;
+  const closeEmptyCtxMenu = () => setEmptyCtxMenu(null);
+  const emptyLongPressRef = useRef<{ id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const cancelEmptyLongPress = () => {
+    if (emptyLongPressRef.current) clearTimeout(emptyLongPressRef.current.timer);
+    emptyLongPressRef.current = null;
+  };
   const nodeLongPressRef = useRef<{ id: number; nodeId: number; x: number; y: number; el: HTMLElement; timer: ReturnType<typeof setTimeout> } | null>(null);
   const ctxRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -759,6 +770,20 @@ export function MindmapStudio() {
     const nx = Math.max(8, Math.min(ctxMenu.x, window.innerWidth - r.width - 8));
     if (ny !== ctxMenu.y || nx !== ctxMenu.x) setCtxMenu({ ...ctxMenu, x: nx, y: ny });
   }, [ctxMenu]);
+  useEffect(() => {
+    if (!emptyCtxMenu || !ctxRef.current) return;
+    const r = ctxRef.current.getBoundingClientRect();
+    const ny = Math.max(8, Math.min(emptyCtxMenu.y, window.innerHeight - r.height - 8));
+    const nx = Math.max(8, Math.min(emptyCtxMenu.x, window.innerWidth - r.width - 8));
+    if (ny !== emptyCtxMenu.y || nx !== emptyCtxMenu.x) setEmptyCtxMenu({ ...emptyCtxMenu, x: nx, y: ny });
+  }, [emptyCtxMenu]);
+  useEffect(() => {
+    if (!emptyCtxOpen) return;
+    const close = () => setEmptyCtxMenu(null);
+    window.addEventListener("resize", close);
+    window.addEventListener("blur", close);
+    return () => { window.removeEventListener("resize", close); window.removeEventListener("blur", close); };
+  }, [emptyCtxOpen]);
   useEffect(() => {
     if (!ctxMenuOpen) return;
     const close = () => setCtxMenu(null);
@@ -776,6 +801,10 @@ export function MindmapStudio() {
   const tbMenuOpen = tbMenuSel !== null && tbMenuSel === sel;
   const [helpOpen, setHelpOpen] = useState(false);
   const [hintStore, setHintStore] = useState<HintStore>(readHintStore);
+  // First-open welcome line (ADR 0049): device-local seen state, separate from hint counts.
+  const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => {
+    try { return welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY)); } catch { return false; }
+  });
   const [activeHint, setActiveHint] = useState<{ id: HintId; sig: string } | null>(null);
   const [suppressedSigs, setSuppressedSigs] = useState<string[]>([]);
   const [modeHintPending, setModeHintPending] = useState<{ mode: LayoutMode; seq: number } | null>(null);
@@ -1139,7 +1168,13 @@ export function MindmapStudio() {
     if (r.off) return false;
     return id === "crosslink" ? r.n < 2 : r.n < 3;
   };
+  const markWelcome = (kind: WelcomeSeen) => {
+    setWelcomeSeen(true);
+    try { window.localStorage.setItem(WELCOME_KEY, serializeWelcomeState(kind, new Date().toISOString())); } catch { /* device preference only */ }
+  };
   const learnHint = (id: HintId) => {
+    // Doing a hinted action (edit a Chủ đề, add a child) also resolves the welcome (ADR 0049).
+    if (id === "edit" || id === "child") markWelcome("acted");
     setActiveHint(null);
     setHintStore((st) => (st[id].off ? st : { ...st, [id]: { n: st[id].n, off: true } }));
   };
@@ -1211,6 +1246,9 @@ export function MindmapStudio() {
     setSuppressedSigs([]);
     setActiveHint(null);
     handledSigRef.current = null;
+    // "Show hints again" also brings back the first-open welcome line (ADR 0049).
+    try { window.localStorage.removeItem(WELCOME_KEY); } catch { /* preference only */ }
+    setWelcomeSeen(false);
   };
   useEffect(() => {
     try {
@@ -1416,6 +1454,20 @@ export function MindmapStudio() {
     setCtxMenu({ id, x, y, autoFocus });
   };
 
+  // Empty-canvas context menu (ADR 0050): same semantics as double-click on
+  // empty canvas (child of the selected topic, at the touch point in free mode).
+  const openEmptyCtxMenu = (clientX: number, clientY: number) => {
+    if (presentation || editing !== null) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    cancelEmptyLongPress();
+    panRef.current = null;
+    setCtxMenu(null);
+    setTbMenuSel(null);
+    setEmptyCtxMenu({ x: clientX, y: clientY, cx: (clientX - rect.left) / zoomRef.current, cy: (clientY - rect.top) / zoomRef.current });
+  };
+
   const addChildAndEdit = (parentId: number, at?: { x: number; y: number }) => {
     setSession((s) => addChildSession(s, parentId, curLang, at));
   };
@@ -1435,6 +1487,7 @@ export function MindmapStudio() {
 
   const switchToMap = (id: string) => {
     if (id === lib.activeId) return;
+    markWelcome("acted");
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(setActiveLibraryEntry(flushed, id));
   };
@@ -1458,6 +1511,7 @@ export function MindmapStudio() {
   };
 
   const createMap = () => {
+    markWelcome("acted");
     const flushed = withActiveState(lib, map, Date.now());
     const entry = {
       id: newMapId(),
@@ -1484,6 +1538,7 @@ export function MindmapStudio() {
       folderId: null,
     };
     setLibEdited(addLibraryEntry(flushed, entry));
+    markWelcome("acted");
   };
 
   const renameMap = (id: string, name: string) => {
@@ -1765,6 +1820,11 @@ export function MindmapStudio() {
         document.querySelector<HTMLElement>(`[data-node-id="${id}"]`)?.focus();
         return;
       }
+      if (e.key === "Escape" && emptyCtxMenu) {
+        setEmptyCtxMenu(null);
+        stageRef.current?.focus();
+        return;
+      }
       if (e.key === "Escape" && tbMenuOpen) {
         setTbMenuSel(null);
         tbBtnRef.current?.focus();
@@ -1858,7 +1918,7 @@ export function MindmapStudio() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -2290,12 +2350,13 @@ export function MindmapStudio() {
     window.addEventListener("pointerup", onUp);
   };
 
-  const anyPopoverOpen = libOpen || displayOpen || moreOpen || tbMenuOpen || ctxMenuOpen || iconPopOpen || dockZoomOpen;
+  const anyPopoverOpen = libOpen || displayOpen || moreOpen || tbMenuOpen || ctxMenuOpen || emptyCtxOpen || iconPopOpen || dockZoomOpen;
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
     const onWheel = (e: WheelEvent) => {
       if (ctxMenuOpen) setCtxMenu(null);
+      if (emptyCtxOpen) setEmptyCtxMenu(null);
       if (presentation) {
         e.preventDefault();
         return;
@@ -2327,7 +2388,7 @@ export function MindmapStudio() {
       stage.removeEventListener("wheel", onWheel);
       stage.removeEventListener("gesturestart", onGesture as EventListener);
     };
-  }, [editing, anyPopoverOpen, ctxMenuOpen, presentation]);
+  }, [editing, anyPopoverOpen, ctxMenuOpen, emptyCtxOpen, presentation]);
 
   const clampZoom = (z: number) => Math.max(0.3, Math.min(2, z));
   const onStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -2349,6 +2410,7 @@ export function MindmapStudio() {
         lassoRef.current = null;
         setLassoRect(null);
         dragAbortRef.current?.();
+        cancelEmptyLongPress();
         panRef.current = null;
         const pts = [...stagePointersRef.current.entries()];
         const [a, b] = pts;
@@ -2403,6 +2465,12 @@ export function MindmapStudio() {
         startScrollTop: stageRef.current.scrollTop,
         moved: false,
       };
+      if (editing === null) {
+        cancelEmptyLongPress();
+        const lp = { id: e.pointerId, x: e.clientX, y: e.clientY, timer: undefined as unknown as ReturnType<typeof setTimeout> };
+        lp.timer = setTimeout(() => { emptyLongPressRef.current = null; openEmptyCtxMenu(lp.x, lp.y); }, 500);
+        emptyLongPressRef.current = lp;
+      }
     }
   };
   const onStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -2418,6 +2486,7 @@ export function MindmapStudio() {
       }
       return;
     }
+    if (emptyLongPressRef.current && Math.hypot(e.clientX - emptyLongPressRef.current.x, e.clientY - emptyLongPressRef.current.y) > 10) cancelEmptyLongPress();
     if (nodeLongPressRef.current && Math.hypot(e.clientX - nodeLongPressRef.current.x, e.clientY - nodeLongPressRef.current.y) > 10) {
       clearTimeout(nodeLongPressRef.current.timer);
       nodeLongPressRef.current.el.classList.remove("km-lp-pending");
@@ -2429,6 +2498,7 @@ export function MindmapStudio() {
     }
     if (stagePointersRef.current.has(e.pointerId)) {
     if (ctxMenuOpen && !(e.target as HTMLElement).closest("[data-ctxmenu]")) setCtxMenu(null);
+    if (emptyCtxOpen && !(e.target as HTMLElement).closest("[data-emptyctxmenu]")) setEmptyCtxMenu(null);
     stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
     if (editing !== null) pinchRef.current = null;
@@ -2486,6 +2556,7 @@ export function MindmapStudio() {
       }
       return;
     }
+    if (emptyLongPressRef.current?.id === e.pointerId) cancelEmptyLongPress();
     if (nodeLongPressRef.current?.id === e.pointerId) {
       clearTimeout(nodeLongPressRef.current.timer);
       nodeLongPressRef.current.el.classList.remove("km-lp-pending");
@@ -3470,10 +3541,12 @@ export function MindmapStudio() {
     );
   }
 
+  // Welcome line is the single active hint while visible (ADR 0049): smart hints stay suppressed.
+  const showWelcome = !welcomeSeen && view === "map" && !focusMode && !presentation;
   const hintAvail = (id: HintId, sig: string) =>
     !suppressedSigs.includes(sig) && (canShowHint(id) || activeHint?.sig === sig);
   let candidate: { id: HintId; sig: string; text: string } | null = null;
-  if (!focusMode && !helpOpen) {
+  if (!focusMode && !helpOpen && !showWelcome) {
     if (editing !== null && hintAvail("edit", `edit:${editSeq}`)) {
       candidate = { id: "edit", sig: `edit:${editSeq}`, text: t.hintEdit };
     } else if (linkFrom !== null && hintAvail("crosslink", `link:${armSeq}`)) {
@@ -4469,9 +4542,18 @@ export function MindmapStudio() {
                 className={`km-stage${presentation && !presentChromeShown ? " km-stage-present-hidecursor" : ""}`}
                 data-s={activeRuntime ? stageStyle.split(":")[0] : stageStyle}
                 data-km-stage=""
+                tabIndex={-1}
                 data-present={presentation ? "on" : undefined}
                 data-present-anim-duration={presentation ? presentAnimMs : undefined}
                 onDoubleClick={onStageDoubleClick}
+                onContextMenu={(e) => {
+                  if (presentation) return;
+                  if ((e.target as HTMLElement).closest(".km-node")) return;
+                  if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable='true'], button")) return;
+                  if (editing !== null) return;
+                  e.preventDefault();
+                  openEmptyCtxMenu(e.clientX, e.clientY);
+                }}
                 onPointerDown={onStagePointerDown}
                 onPointerMove={onStagePointerMove}
                 onPointerUp={onStagePointerEnd}
@@ -4947,6 +5029,33 @@ export function MindmapStudio() {
                           crosslinkActive={linkFrom !== null}
  blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label)} lockedNote={t.blockedLockedNote}
                           autoFocus={ctxMenu.autoFocus}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+                  {emptyCtxMenu && view === "map" && !presentation ? (
+                    <div
+                      ref={ctxRef}
+                      data-emptyctxmenu=""
+                      style={{
+                        position: "fixed",
+                        left: Math.max(8, Math.min(emptyCtxMenu.x, vw - 248)),
+                        top: Math.max(8, Math.min(emptyCtxMenu.y, Math.max(8, window.innerHeight - 500))),
+                        zIndex: 80,
+                      }}
+                    >
+                      <button className="km-popscrim" aria-label={t.moreActions} onClick={closeEmptyCtxMenu} />
+                      <div className="km-pop km-tbpop" style={{ position: "relative" }}>
+                        <EmptyCanvasMenu
+                          childLabel={t.child}
+                          fitLabel={t.fit}
+                          locked={locked}
+                          onAddChild={() => {
+                            addChildAndEdit(sel, mode === "free" ? { x: emptyCtxMenu.cx, y: emptyCtxMenu.cy } : undefined);
+                            learnHint("child");
+                          }}
+                          onFit={fitZoom}
+                          onClose={closeEmptyCtxMenu}
                         />
                       </div>
                     </div>
@@ -5432,7 +5541,7 @@ export function MindmapStudio() {
           reviewLines={guideReviewLines}
           currentRootName={getTopic(map, 1)?.text[curLang] ?? ""}
           onClose={() => setGuideOpen(false)}
-          onStart={() => runFlow({ type: "START" })}
+          onStart={() => { markWelcome("acted"); runFlow({ type: "START" }); }}
           onPickGoal={(goal: GoalId) => runFlow({ type: "PICK_GOAL", goal })}
           onNextCenter={(name) => runFlow({ type: "NEXT", name })}
           onNextBranches={(branches) => runFlow({ type: "NEXT", branches })}
@@ -5534,6 +5643,25 @@ export function MindmapStudio() {
       {pdfError && !focusMode ? (
         <div className="km-smartchip" role="status">
           <span>{pdfError}</span>
+        </div>
+      ) : null}
+      {showWelcome ? (
+        <div className="km-welcome" role="status">
+          <span className="km-welcome-text">{t.welcomeLine}</span>
+          <button type="button" className="km-welcome-btn" onClick={() => { markWelcome("acted"); setGuideOpen(true); }}>
+            {t.welcomeFirstMap}
+          </button>
+          {TEMPLATE_INDEX.length > 0 ? (
+            <button type="button" className="km-welcome-btn" onClick={() => setLibOpen(true)}>
+              {t.welcomeFromTemplate}
+            </button>
+          ) : null}
+          <button type="button" className="km-welcome-btn" onClick={() => markWelcome("dismissed")}>
+            {t.welcomeGotIt}
+          </button>
+          <button type="button" aria-label={t.dismissHint} onClick={() => markWelcome("dismissed")}>
+            {"×"}
+          </button>
         </div>
       ) : null}
       {activeHint && candidate?.sig === activeHint.sig && !focusMode ? (

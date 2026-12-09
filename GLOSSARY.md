@@ -21,12 +21,16 @@ Danh sách lệnh của một Chủ đề (canvas) hoặc một hàng Thư việ
 _Avoid_: Menu chuột phải (when the trigger is long-press or keyboard)
 
 **Gợi ý tại chỗ** (smart hint):
-Một gợi ý ngắn hiện đúng lúc bên đối tượng cần, tự ẩn sau 6 giây, tối đa một gợi ý tại một thời điểm (ADR 0008, mở rộng ADR 0051 cho giữ lâu, chạm hai lần và tay kéo `⋮⋮`). Làm đúng hành động được gợi ý hoặc bấm `×` thì tắt vĩnh viễn trên máy; Trợ giúp có mục “Hiện lại gợi ý”.
+Một gợi ý ngắn hiện đúng lúc bên đối tượng cần, tự ẩn sau 6 giây, tối đa một gợi ý tại một thời điểm (ADR 0008, mở rộng ADR 0053 cho giữ lâu, chạm hai lần và tay kéo `⋮⋮`). Làm đúng hành động được gợi ý hoặc bấm `×` thì tắt vĩnh viễn trên máy; Trợ giúp có mục “Hiện lại gợi ý”.
 _Avoid_: Hướng dẫn thường trực, tooltip quảng cáo
 
 **Nút bị chặn**:
-Lệnh tạm không dùng được vì đang khóa hoặc đang lọc, vẫn hiện mờ và bấm được để đọc lý do ngay tại nút (“<lệnh> — đang khóa, mở khóa để dùng” / “<lệnh> — tắt lọc để thêm/thụt Chủ đề”, ADR 0051).
+Lệnh tạm không dùng được vì đang khóa hoặc đang lọc, vẫn hiện mờ và bấm được để đọc lý do ngay tại nút (“<lệnh> — đang khóa, mở khóa để dùng” / “<lệnh> — tắt lọc để thêm/thụt Chủ đề”, ADR 0053).
 _Avoid_: Nút xám chết, ẩn nút khi bị chặn
+
+**Menu vùng trống canvas**:
+Menu hai mục (Thêm Chủ đề con, Vừa khung) mở bằng chuột phải / long-press trên nền trống của canvas (ADR 0050). Thêm Chủ đề con đúng ngữ nghĩa bấm đúp nền trống: con của Chủ đề đang chọn (gốc nếu chưa chọn), tại điểm chạm ở chế độ tự do.
+_Avoid_: Menu nền (dễ lẫn với menu đổi nền canvas)
 
 **Thư viện**:
 Every Bản đồ the person has made, listed in one place to reopen, rename or delete. The Bản mẫu lives there as an ordinary Bản đồ.
@@ -40,7 +44,7 @@ it returns its Bản đồ to the root and never deletes a Bản đồ.
 The root group of Bản đồ that are in no Thư mục.
 
 **Ngăn chi tiết**:
-The side panel holding the selected topic's Định nghĩa first, then Mức and Hạn, with the Dàn ý jump list below. Display-only decoration (Biểu tượng, Hình dạng, Nhãn màu, Ảnh trong node, File đính kèm, Liên kết ngoài) sits behind the **Mở rộng thêm** disclosure (ADR 0050), collapsed by default but remembered per device; the header summarises decoration already set without auto-expanding. On wide screens it docks beside the canvas, resizable by its edge, and can collapse; under 900px it becomes a two-stop bottom sheet, and the group expands inline inside the sheet.
+The side panel holding the selected topic's Định nghĩa first, then Mức and Hạn, with the Dàn ý jump list below. Display-only decoration (Biểu tượng, Hình dạng, Nhãn màu, Ảnh trong node, File đính kèm, Liên kết ngoài) sits behind the **Mở rộng thêm** disclosure (ADR 0050), collapsed by default but remembered per device; when collapsed its label lists the items available inside (e.g. `Mở rộng thêm: Biểu tượng, Hình dạng, …`) and when expanded shrinks to `Mở rộng thêm`; the header separately summarises decoration already set (`Đã có: …`) without auto-expanding, and the hint says the open/closed state is remembered on this device (ADR 0051 amending ADR 0050). On wide screens it docks beside the canvas, resizable by its edge, and can collapse; under 900px it becomes a two-stop bottom sheet, and the group expands inline inside the sheet.
 _Avoid_: Cột phải, thanh bên
 
 **Chủ đề gốc**:
@@ -217,6 +221,9 @@ _Avoid_: Zen mode (in Vietnamese UI text)
 An explanation of a Chủ đề, written per language. A Chủ đề may have none.
 _Avoid_: Mô tả
 
+**Dòng chào lần đầu (first-open welcome line)**:
+The one persistent line attached to the canvas on the very first open on a device (ADR 0049): it says the open Bản đồ is the Bản mẫu they may freely edit and Hoàn tác, how to start editing/adding, and carries the word buttons "Vẽ bản đồ đầu tiên" (opens the Trợ lý first-map flow) and — only when templates are really in the build — "Bắt đầu từ mẫu"; it never auto-hides, suppresses smart hints while visible, and is remembered only on the device (`kwanmind.welcome.v1`). _Avoid_: modal chào mừng, tour hướng dẫn, banner quảng cáo
+
 **Dàn ý**:
 A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them. Since ADR 0048 it is also editable inline: tap/click selects (syncing the canvas selection), double-click/F2/second tap edits, Enter adds a sibling row, Tab/Shift+Tab indent/outdent, and the ⋮⋮ grip reorders. Since ADR 0049 the selected/editing row shows short visible action labels (`⤢ Bản đồ`, `＋ Con`, `＋ Cùng cấp`, `↪ Thụt`, `↩ Lùi`; full `title`/`aria-label` kept), and in search or only-unfinished mode rename is allowed but structural ops (add/indent/drag) stay off with a banner saying so. _Avoid_: Outline (in Vietnamese UI text)
 
@@ -227,7 +234,7 @@ A Chủ đề whose checkbox exists — the thing the person ticks when done. Un
 A Chủ đề whose checkbox exists and is unticked. The Dàn ý can show only these, with the path to them; with a Hạn it sorts overdue first, then Hôm nay, then upcoming.
 
 **Hạn**:
-The local calendar day (`YYYY-MM-DD`, File field `due`, ADR 0045) the person sets for a Việc in the Ngăn chi tiết. Absent = no due date. _Avoid_: Deadline (implies an absolute moment), ngày hết hạn
+The local calendar day (`YYYY-MM-DD`, File field `due`, ADR 0045) the person sets for a Việc in the Ngăn chi tiết — by one-tap quick pick (Hôm nay / Ngày mai / +7 ngày / Cuối tuần, ADR 0052) or the native date input below it. Absent = no due date. _Avoid_: Deadline (implies an absolute moment), ngày hết hạn
 
 **Quá hạn**:
 A Việc unticked whose Hạn is before local today, shown with icon+text (never colour alone, with the day count). Due today is the separate state "Hôm nay", not yet overdue. _Avoid_: Overdue standing alone without the day count

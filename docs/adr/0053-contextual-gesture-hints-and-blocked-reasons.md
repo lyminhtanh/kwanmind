@@ -1,4 +1,4 @@
-# ADR 0051 — Smart hints cho cử chỉ khám phá và lý do tại nút bị chặn
+# ADR 0053 — Smart hints cho cử chỉ khám phá và lý do tại nút bị chặn
 
 Status: Accepted (PO feedback vòng 5). Extends ADR 0008.
 

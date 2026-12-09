@@ -1,6 +1,17 @@
 import { expect, test } from "@playwright/test";
 
-// ADR 0051: blocked buttons stay visible, focusable, and carry their reason.
+// Returning user: the first-open welcome line (ADR 0049) suppresses smart
+// hints until resolved (same seed as mindmap.spec.ts).
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded-welcome-seen")) {
+      localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      sessionStorage.setItem("seeded-welcome-seen", "1");
+    }
+  });
+});
+
+// ADR 0053: blocked buttons stay visible, focusable, and carry their reason.
 test("outline structural buttons stay visible and dimmed with a reason while filtering", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý" }).click();

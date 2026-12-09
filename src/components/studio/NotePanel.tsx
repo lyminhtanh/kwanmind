@@ -7,7 +7,7 @@ const TopicColorPicker = lazy(() => import("./TopicColorPicker"));
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 
 const MORE_KEY = "kwanmind.railMore";
-import { normalizeExternalUrl, type AttachmentRef } from "@/lib/mindmap";
+import { normalizeExternalUrl, type AttachmentRef, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/mindmap";
 
 export interface AsideRow {
   id: number;
@@ -117,6 +117,8 @@ export function NotePanel({
   readAloud = null,
 }: Props) {
   const [urlError, setUrlError] = useState(false);
+  const [dueError, setDueError] = useState(false);
+  const [dueReset, setDueReset] = useState(0);
   const [moreOpen, setMoreOpen] = useState<boolean>(() => {
     try { return window.localStorage.getItem(MORE_KEY) === "open"; } catch { return false; }
   });
@@ -134,6 +136,14 @@ export function NotePanel({
     ...(imageUrl ? [t.nodeImage] : []),
     ...(attachments.length ? [t.topicAttachments] : []),
     ...(externalUrl ? [t.externalLink] : []),
+  ];
+  const moreInsideParts: string[] = [
+    ...(iconLabels && onPickIcon && onRemoveIcon && !selectedIsRoot ? [t.mark] : []),
+    ...(shapeLabels && onPickShape && onRemoveShape ? [t.shape] : []),
+    ...(colorLabels && onPickColor && onRemoveColor ? [t.topicColor] : []),
+    ...(onAttachImage ? [t.nodeImage] : []),
+    ...(onAttachFile ? [t.topicAttachments] : []),
+    ...(onExternalUrlChange ? [t.externalLink] : []),
   ];
   const showMoreGroup = Boolean(
     (iconLabels && onPickIcon && onRemoveIcon && !selectedIsRoot) ||
@@ -234,18 +244,41 @@ export function NotePanel({
         <div className="km-lb" style={{ marginTop: 4 }}>{t.hintLevel}</div>
         {onDueChange ? (
           <div style={{ marginTop: 10 }}>
-            <label className="km-lb" htmlFor="km-due">{t.dueLabel}</label>
-            <div style={{ display: "flex", gap: 6, marginTop: 4, alignItems: "center" }}>
-              <input id="km-due" key={dueValue ?? ""} type="date" defaultValue={dueValue ?? ""} aria-label={t.dueLabel} disabled={locked}
-                onBlur={(e) => { const v = e.currentTarget.value || null; if (v !== (dueValue ?? null)) onDueChange(v); }} style={{ flex: 1, minWidth: 0 }} />
-              {dueValue ? (<button type="button" onClick={() => onDueChange(null)} disabled={locked}>{t.dueClear}</button>) : null}
+            <span className="km-lb" id="km-due-label">{t.dueLabel}</span>
+            <div role="group" aria-labelledby="km-due-label" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
+              {dueQuickPicks(localTodayISO()).map((pick) => {
+                const pressed = dueValue === pick.value;
+                const label = pick.key === "today" ? t.dueToday : pick.key === "tomorrow" ? t.dueTomorrow : pick.key === "plus7" ? t.duePlus7 : t.dueWeekend;
+                const [, mm, dd] = pick.value.split("-");
+                const dayLabel = curLang === "en" ? `${mm}/${dd}` : `${dd}/${mm}`;
+                return (
+                  <button key={pick.key} type="button" aria-pressed={pressed} disabled={locked}
+                    onClick={() => { setDueError(false); onDueChange(pick.value); }}
+                    style={{ minHeight: "var(--control-min)", whiteSpace: "normal", overflowWrap: "break-word" }}>
+                    {label} ({dayLabel}){pressed ? ` ${t.dueSelected}` : ""}
+                  </button>
+                );
+              })}
             </div>
+            <label className="km-lb" htmlFor="km-due" style={{ display: "block", marginTop: 8 }}>{t.dueLabel}</label>
+            <div style={{ display: "flex", gap: 8, marginTop: 4, alignItems: "center" }}>
+              <input id="km-due" key={`${dueValue ?? ""}:${dueReset}`} type="date" defaultValue={dueValue ?? ""} aria-label={t.dueLabel} disabled={locked}
+                onBlur={(e) => {
+                  const v = e.currentTarget.value;
+                  if (!v || v === (dueValue ?? "")) { if (!v) setDueReset((n) => n + 1); return; }
+                  if (!isValidDueDate(v)) { setDueError(true); setDueReset((n) => n + 1); return; }
+                  setDueError(false); onDueChange(v);
+                }}
+                style={{ flex: 1, minWidth: 0, minHeight: "var(--control-min)" }} />
+              {dueValue ? (<button type="button" onClick={() => { setDueError(false); onDueChange(null); }} disabled={locked} style={{ minHeight: "var(--control-min)" }}>{t.dueClear}</button>) : null}
+            </div>
+            {dueError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{t.dueInvalid}</div> : null}
           </div>
         ) : null}
         {showMoreGroup ? (
           <div style={{ marginTop: 10 }}>
-            <button type="button" data-testid="rail-more-toggle" aria-expanded={moreOpen} aria-controls="km-rail-more" onClick={toggleMore} style={{ minHeight: 48, width: "100%", textAlign: "left" }}>
-              {t.moreLabel}{moreHasParts.length ? ` · ${t.moreHas.replace("{parts}", moreHasParts.join(", "))}` : ""}
+            <button type="button" data-testid="rail-more-toggle" aria-expanded={moreOpen} aria-controls="km-rail-more" onClick={toggleMore} style={{ minHeight: 48, width: "100%", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
+              {moreOpen ? t.moreLabel : t.moreInside.replace("{parts}", moreInsideParts.join(", "))}{moreHasParts.length ? ` · ${t.moreHas.replace("{parts}", moreHasParts.join(", "))}` : ""}
             </button>
             <div className="km-lb" style={{ marginTop: 4 }}>{t.moreHint}</div>
             {moreOpen ? (

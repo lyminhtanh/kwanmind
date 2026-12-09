@@ -1,4 +1,4 @@
-# Spec — Gợi ý tại chỗ cho cử chỉ & trạng thái ẩn (ADR 0051)
+# Spec — Gợi ý tại chỗ cho cử chỉ & trạng thái ẩn (ADR 0053)
 
 Nguồn: PO vòng 5 (`result.txt` của phiên PO), ADR 0008, ADR 0049, ADR 0048.
 

@@ -46,7 +46,7 @@ interface Props {
   branchFocused: boolean;
   crosslinkActive: boolean;
   autoFocus?: boolean;
-  /** ADR 0051: reason template with {label} for locked (blocked) items. */
+  /** ADR 0053: reason template with {label} for locked (blocked) items. */
   blockedReason?: (label: string) => string;
   lockedNote?: string;
 }
