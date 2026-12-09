@@ -12,6 +12,7 @@ import {
   type LibraryState,
 } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
+import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 
 const ROOT_KEY = "__root";
 
@@ -20,6 +21,7 @@ interface Props {
   ui: UiLang;
   lib: LibraryState;
   onCreate: () => void;
+  onCreateFromTemplate?: (templateId: string) => void;
   onSwitch: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
@@ -41,6 +43,7 @@ export function LibraryPanel({
   ui,
   lib,
   onCreate,
+  onCreateFromTemplate,
   onSwitch,
   onRename,
   onDelete,
@@ -66,6 +69,7 @@ export function LibraryPanel({
   const [moveForEntry, setMoveForEntry] = useState<string | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [searchText, setSearchText] = useState("");
+  const [showTemplates, setShowTemplates] = useState(false);
   const [colorFilter, setColorFilter] = useState<TopicColor | null>(null);
   const colorLabelsLib: Record<TopicColor, string> = { mint: t.topicColorMint, blush: t.topicColorBlush, lavender: t.topicColorLavender, horn: t.topicColorHorn, neutral: t.topicColorNeutral };
   const presentColors = TOPIC_COLOR_IDS.filter((c) => c !== "neutral" && lib.entries.some((e) => stateHasTopicColor(e.state, c)));
@@ -581,6 +585,11 @@ export function LibraryPanel({
         >
           {t.newMap}
         </button>
+        {onCreateFromTemplate ? (
+          <button type="button" aria-expanded={showTemplates} onClick={() => setShowTemplates(!showTemplates)}>
+            {t.fromTemplate}
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={atFolderCap}
@@ -603,6 +612,23 @@ export function LibraryPanel({
           </button>
         ) : null}
       </div>
+      {showTemplates && onCreateFromTemplate ? (
+        <div role="group" aria-label={t.starterMaps}>
+          <span className="km-lb">{t.starterMaps}</span>
+          {TEMPLATE_INDEX.map((tmpl) => (
+            <button
+              key={tmpl.id}
+              type="button"
+              onClick={() => {
+                onCreateFromTemplate(tmpl.id);
+                if (closeOnSelect) onClose();
+              }}
+            >
+              {tmpl.name[ui]} ({t.templateNodes.replace("{n}", String(tmpl.nodeCount))})
+            </button>
+          ))}
+        </div>
+      ) : null}
       {filtering && !visibleRows.some((r) => r.kind === "entry") ? (
         <p className="km-libempty">{t.noMapsFound}</p>
       ) : (

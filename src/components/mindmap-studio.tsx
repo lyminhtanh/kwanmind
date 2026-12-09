@@ -1314,7 +1314,7 @@ export function MindmapStudio() {
     presentationRef.current = presentation;
   });
 
-  // Read-aloud (ADR 0046): stop speech when the selected topic changes,
+  // Read-aloud (ADR 0047): stop speech when the selected topic changes,
   // the map locks, or presentation starts.
   const ttsStopKeyRef = useRef("");
   useEffect(() => {
@@ -1406,6 +1406,23 @@ export function MindmapStudio() {
       name: ui === "vi" ? "Bản đồ mới" : "New map",
       updatedAt: Date.now(),
       state: blankState(curLang),
+      folderId: null,
+    };
+    setLibEdited(addLibraryEntry(flushed, entry));
+  };
+
+  const createMapFromTemplate = async (templateId: string) => {
+    const { loadTemplateBody, templateIndexEntry } = await import("@/lib/templates/templates");
+    const entry_meta = templateIndexEntry(templateId);
+    if (!entry_meta) return;
+    const body = await loadTemplateBody(templateId);
+    const { buildMapStateFromTemplate } = await import("@/lib/templates/build");
+    const flushed = withActiveState(lib, map, Date.now());
+    const entry = {
+      id: newMapId(),
+      name: entry_meta.name[ui],
+      updatedAt: Date.now(),
+      state: buildMapStateFromTemplate(body, ui),
       folderId: null,
     };
     setLibEdited(addLibraryEntry(flushed, entry));
@@ -3844,6 +3861,7 @@ export function MindmapStudio() {
                 ui={ui}
                 lib={lib}
                 onCreate={createMap}
+                onCreateFromTemplate={(id) => { void createMapFromTemplate(id); }}
                 onSwitch={switchToMap}
                 onRename={renameMap}
                 onDelete={deleteMap}
@@ -4042,7 +4060,7 @@ export function MindmapStudio() {
                   >
                     {`${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
                   </button>
-                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- ADR 0046 toggle state */}
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- ADR 0047 toggle state */}
                   <button
                     role="menuitem"
                     aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)}

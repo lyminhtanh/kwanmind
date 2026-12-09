@@ -437,7 +437,7 @@ export function descendantsOf(state: MapState, id: number): number[] {
   return childrenOf(state, id).flatMap((c) => [c.id, ...descendantsOf(state, c.id)]);
 }
 
-/** Subtree text in preorder for read-aloud (ADR 0046): primary lang by
+/** Subtree text in preorder for read-aloud (ADR 0047): primary lang by
  * default, empty topics skipped. */
 export function topicSubtreeText(
   state: MapState,

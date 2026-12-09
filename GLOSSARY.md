@@ -4,6 +4,14 @@ This context describes mind maps that people draw and read in the app.
 
 ## Maps and topics
 
+**Bản đồ khởi đầu**:
+A starter mind map the learner picks from the gallery instead of beginning on a blank canvas. Applying one mints a fresh, ordinary Bản đồ; the mẫu itself is never edited in place.
+_Avoid_: File mẫu tải về, template file
+
+**Mẫu bản đồ**:
+One bundled starter-map definition (a versioned node tree) in the gallery catalogue (ADR 0046). The index loads with the app; the body loads only when the learner picks it.
+_Avoid_: Mẫu sẵn tải về
+
 **Bản đồ**:
 One mind map: a single Chủ đề gốc with every topic under it. A Bản đồ is an ordinary saved thing, like the Bản mẫu.
 _Avoid_: Sơ đồ (for the whole thing), file
@@ -166,7 +174,7 @@ on this device only. It is never written into the File bản đồ.
 _Avoid_: Pomodoro (in Vietnamese UI text)
 
 **Giọng đọc Chủ đề**:
-The optional read-aloud package (ADR 0046): the browser's system voice reads the selected Chủ đề's subtree in preorder from its Ngăn chi tiết speaker button. Lazy chunk, off by default; no voice picker, no stored audio.
+The optional read-aloud package (ADR 0047): the browser's system voice reads the selected Chủ đề's subtree in preorder from its Ngăn chi tiết speaker button. Lazy chunk, off by default; no voice picker, no stored audio.
 _Avoid_: TTS trả phí, giọng đọc đám mây (in Vietnamese UI text)
 
 **Chế độ trình bày**:
