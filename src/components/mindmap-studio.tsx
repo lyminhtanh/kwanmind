@@ -12,6 +12,7 @@ import {
   addCrossLink,
   addLibraryEntry,
   autoLayout,
+  branchHulls,
   topDownLayout,
   balancedLayout,
   radialLayout,
@@ -165,7 +166,7 @@ import { Sprout } from "./studio/Sprout";
 
 type StageStyle = "mono" | "sky" | "warm" | "night";
 
-const CANVAS_VARS: [string, keyof CanvasStyleColors][] = [
+const CANVAS_VARS: [string, Exclude<keyof CanvasStyleColors, "hullLine" | "hullFill">][] = [
   ["--stage-bg", "bg"],
   ["--node-bg", "nodeBg"],
   ["--node-text", "nodeText"],
@@ -178,7 +179,7 @@ type StyleEditorDraft = {
   mode: "create" | "edit";
   id?: string;
   name: string;
-  colors: Record<keyof CanvasStyleColors, string>;
+  colors: Record<keyof Omit<CanvasStyleColors, "hullLine" | "hullFill">, string>;
   seed: CanvasStyleColors;
 };
 
@@ -206,6 +207,25 @@ interface PresentationSession {
   };
 }
 const FEATURES_ENABLED_KEY = "kwanmind.features.v1";
+/** Per-Bản-đồ branch-hull toggle on this device only (ADR 0036): mapId → on.
+ *  Absent = on (default). Never in the File bản đồ, undo, or cloud. */
+const HULL_KEY = "kwanmind.hull.v1";
+function readHullPrefs(): Record<string, boolean> {
+  try {
+    const raw = window.localStorage.getItem(HULL_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+    if (parsed && typeof parsed === "object") {
+      const out: Record<string, boolean> = {};
+      for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+        if (v === false) out[k] = false;
+      }
+      return out;
+    }
+  } catch {
+    // Preference only.
+  }
+  return {};
+}
 
 const STORAGE_KEY_V1 = "kwanmind.map.v1";
 const STORAGE_KEY = "kwanmind.maps.v2";
@@ -479,6 +499,19 @@ export function MindmapStudio() {
   const curLang = curSel && map.langs.includes(curSel) ? curSel : map.langs[0];
   const setCurLang = (lang: string) => setCurSel(lang);
   const mode: LayoutMode = normalizeLayoutMode(active.layout);
+  const [hullPrefs, setHullPrefs] = useState<Record<string, boolean>>(() => readHullPrefs());
+  const hullOn = hullPrefs[active.id] !== false;
+  const setHullOn = (on: boolean) => {
+    setHullPrefs((prev) => {
+      const next = { ...prev, [active.id]: on };
+      try {
+        window.localStorage.setItem(HULL_KEY, JSON.stringify(next));
+      } catch {
+        // Preference only.
+      }
+      return next;
+    });
+  };
   const [canvasStylesState, setCanvasStylesState] = useState<CanvasStylesState>(() =>
     loadCanvasStyles(),
   );
@@ -578,6 +611,8 @@ export function MindmapStudio() {
     if (!el) return;
     const apply = (colors: CanvasStyleColors) => {
       for (const [varName, key] of CANVAS_VARS) el.style.setProperty(varName, colors[key]);
+      el.style.setProperty("--hull-line", colors.hullLine ?? colors.line);
+      el.style.setProperty("--hull-fill", colors.hullFill ?? colors.line);
     };
     if (styleEditor) {
       const merged = { ...styleEditor.seed };
@@ -2340,6 +2375,8 @@ export function MindmapStudio() {
           line: cssVar("--muted", ""),
           root: cssVar("--accent", ""),
           progress: cssVar("--accent", ""),
+          hullLine: cssVar("--hull-line", ""),
+          hullFill: cssVar("--hull-fill", ""),
         }
       : STAGE_EXPORT_PALETTES[stageStyle as Exclude<StageStyle, "mono">];
   };
@@ -2356,6 +2393,7 @@ export function MindmapStudio() {
         palette: getExportPalette(),
         title: base,
         layout: mode,
+        showHulls: hullOn,
         showSecond: !easyRead && maxLevel > 1,
       });
       const url = URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" }));
@@ -2902,6 +2940,7 @@ export function MindmapStudio() {
       maxLevel,
       palette,
       layout: mode,
+      showHulls: hullOn,
       showSecond: !easyRead && maxLevel > 1,
     });
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
@@ -3898,6 +3937,15 @@ export function MindmapStudio() {
                 >
                   {t.easyRead}
                 </button>
+                <div className="km-lb">{t.branchHull}</div>
+                <button
+                  className={hullOn ? "on" : ""}
+                  aria-pressed={hullOn}
+                  data-testid="hull-toggle"
+                  onClick={() => setHullOn(!hullOn)}
+                >
+                  {t.branchHull}
+                </button>
                 <div className="km-lb">{t.textSize}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.textSize}>
                   <button
@@ -4052,6 +4100,26 @@ export function MindmapStudio() {
                     }}
                   >
                     <svg className="km-lines" width={canvasW} height={canvasH} aria-hidden="true">
+                      {hullOn
+                        ? branchHulls(displayMap, presentation ? presentation.maxLevel : maxLevel, effectiveMode, (n) =>
+                            topicSize(getTopic(displayMap, n.id) ?? n, effectiveMode, {
+                              primaryLang: curLang,
+                              secondLang: secondLangCode,
+                              showSecond: showSecondLine(n),
+                            }),
+                          ).map((h) => (
+                            <rect
+                              key={`hull-${h.branchId}`}
+                              className="km-hull"
+                              data-branch-id={h.branchId}
+                              x={h.x}
+                              y={h.y}
+                              width={h.width}
+                              height={h.height}
+                              rx={18}
+                            />
+                          ))
+                        : null}
                       {lines.map((d, i) => (
                         <path key={`l${i}`} className="km-line" d={d} />
                       ))}
@@ -4750,7 +4818,7 @@ export function MindmapStudio() {
                 ["line", t.colorEdge],
                 ["root", t.colorRoot],
                 ["progress", t.colorProgress],
-              ] as [keyof CanvasStyleColors, string][]
+              ] as [Exclude<keyof CanvasStyleColors, "hullLine" | "hullFill">, string][]
             ).map(([key, label]) => {
               const raw = styleEditor.colors[key];
               const invalid = normalizeHexColor(raw) === null;

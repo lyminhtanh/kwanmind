@@ -326,6 +326,75 @@ export function visibleTopics(state: MapState, maxLevel: number): Topic[] {
   return state.nodes.filter((n) => !hidden(n));
 }
 
+/** Padding (world px) around a branch hull (ADR 0036): inside the
+ *  stage/export padding, so hulls never clip. */
+export const HULL_PADDING = 12;
+
+export interface BranchHull {
+  /** Id of the level-1 branch topic (direct child of the root). */
+  branchId: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Derived branch hulls (PO-HULL, ADR 0036): for each level-1 Nhánh
+ *  (direct child of Chủ đề gốc id 1) with ≥2 currently visible nodes
+ *  (branch + visible descendants only), the padded bounds of its
+ *  visible topics. Pure function of state + maxLevel + mode + sizes;
+ *  only "auto"/"topdown" — never "free"/"balanced"/"radial" (ADR 0036
+ *  scope; balanced/radial share `visibleTopics` but get no hull by
+ *  default and need their own decision). Collapsed/leaf branches and
+ *  branches hidden by detail level get none; no nested hulls below
+ *  level 1. Never stored in the File bản đồ. */
+export function branchHulls(
+  state: MapState,
+  maxLevel: number,
+  mode: LayoutMode,
+  sizeOf: (n: Topic) => NodeSize,
+): BranchHull[] {
+  if (mode !== "auto" && mode !== "topdown") return [];
+  const root = getTopic(state, 1);
+  if (!root) return [];
+  const visible = visibleTopics(state, maxLevel);
+  const visibleIds = new Set(visible.map((n) => n.id));
+  const branchOf = (n: Topic): Topic | null => {
+    let cur: Topic | undefined = n;
+    while (cur && cur.level > 1) cur = getTopic(state, cur.parent);
+    return cur && cur.parent === root.id && cur.level === 1 ? cur : null;
+  };
+  const groups = new Map<number, Topic[]>();
+  for (const n of visible) {
+    if (n.id === root.id) continue;
+    const b = branchOf(n);
+    if (!b || !visibleIds.has(b.id)) continue;
+    const arr = groups.get(b.id) ?? [];
+    arr.push(n);
+    groups.set(b.id, arr);
+  }
+  const hulls: BranchHull[] = [];
+  for (const [branchId, nodes] of groups) {
+    if (nodes.length < 2) continue;
+    const b = boundsOfSized(
+      nodes.map((n) => {
+        const s = sizeOf(n);
+        return { x: n.x, y: n.y, width: s.width, height: s.height };
+      }),
+    );
+    if (!b) continue;
+    hulls.push({
+      branchId,
+      x: b.x - HULL_PADDING,
+      y: b.y - HULL_PADDING,
+      width: b.width + HULL_PADDING * 2,
+      height: b.height + HULL_PADDING * 2,
+    });
+  }
+  hulls.sort((a, b2) => a.branchId - b2.branchId);
+  return hulls;
+}
+
 /** Done share of a topic's visible checkbox children; null when fewer than two. */
 export function progressOf(state: MapState, id: number, maxLevel: number): number | null {
   const kids = childrenOf(state, id).filter((c) => c.done !== null && c.level <= maxLevel);

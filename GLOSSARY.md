@@ -43,6 +43,10 @@ _Avoid_: Node con
 **Nhánh**:
 A Chủ đề together with every Chủ đề con below it, at any depth.
 
+**Đường biên nhánh**:
+Đường bao suy từ bounds hiển thị của một Nhánh cấp 1 và các Chủ đề con đang hiển thị của nó, chỉ ở Bố cục tự động và Bố cục từ trên xuống khi bật; không lưu trong File bản đồ.
+_Avoid_: Hull, vùng bao (trong văn xuôi tiếng Việt)
+
 **Liên kết chéo**:
 A dashed link between two topics that are not parent and child. A pair of topics may have many.
 _Avoid_: Cross-link (in Vietnamese UI text; the button keeps the English word)
