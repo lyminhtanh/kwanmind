@@ -8,3 +8,9 @@ PO decision (hạn Việc, extends ADR 0027 lazy packages; supersedes nothing): 
 
 Rejected: datetime/ms-epoch hạn; browser push at v1; all-core reminders; colour-only overdue.
 Status: accepted (PO decision, implemented with this ADR).
+
+**Amendment (PO phương án A — keep `due` task-only, fix the UI blind spot).** `due` remains meaningful only on a Việc (`done !== null`): serialize writes it only then, `dueStatus` of a plain Chủ đề stays `"none"`, and the badge / only-unfinished filter / `map.tasks` reminder port are unchanged. Extending overdue to every Chủ đề was rejected: a plain topic has no checkbox to tick, so "overdue" could never clear except by deleting the date, and the reminder banner would count topics as "việc". A neutral milestone date on plain topics (option C in the PO decision) is deferred, not built.
+
+Instead the Ngăn chi tiết no longer hides the due group silently: for a non-root plain Chủ đề it shows one explanatory line — "Chủ đề này chưa phải Việc — đánh dấu Việc (checkbox) để gắn Hạn." — plus a "Đánh dấu là Việc" button performing the existing tick-checkbox action. If the in-memory node already carries a `due` (e.g. imported from another app, where parse keeps it but serialize drops it on plain topics — behaviour locked by a unit test, unchanged here), the line warns that the date is only saved once the topic is a Việc, so making it a task preserves it. Việc → Chủ đề while a due exists keeps the same silent-drop-on-save behaviour; the warning line is the visible signal.
+
+Reopen condition: a later PO round still flags "plain topic has no due date" above the mild-surprise level after this note ships, or a real parent-topic milestone need appears — then reconsider option C in a new ADR, not by editing this one in place. ADR 0052 (quick picks) is untouched; it inherits this scope.

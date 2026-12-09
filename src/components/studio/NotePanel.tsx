@@ -54,6 +54,8 @@ interface Props {
   onExternalUrlChange?: (value: string) => void;
   dueValue?: string | null;
   onDueChange?: (value: string | null) => void;
+  /** ADR 0045 amend: non-task (non-root) topics get an explanatory due note + make-task action instead of a hidden due group. */
+  onMakeTask?: () => void;
   imageUrl?: string | null;
   imageOverBudget?: boolean;
   onAttachImage?: (file: File) => void;
@@ -104,6 +106,7 @@ export function NotePanel({
   onExternalUrlChange,
   dueValue = null,
   onDueChange,
+  onMakeTask,
   imageUrl = null,
   imageOverBudget = false,
   onAttachImage,
@@ -288,6 +291,15 @@ export function NotePanel({
             </div>
             {dueError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{t.dueInvalid}</div> : null}
             </>) : null}
+          </div>
+        ) : onMakeTask && !selectedIsRoot ? (
+          <div style={{ marginTop: 10 }} data-testid="due-note-non-task">
+            <div className="km-lb">
+              {dueValue ? t.dueNonTaskHasDue.replace("{due}", dueValue) : t.dueNonTaskNote}
+            </div>
+            <button type="button" onClick={onMakeTask} disabled={locked} style={{ marginTop: 4, minHeight: "var(--control-min)", whiteSpace: "normal", overflowWrap: "break-word" }}>
+              {t.dueMakeTask}
+            </button>
           </div>
         ) : null}
         {showMoreGroup ? (
