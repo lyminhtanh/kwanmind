@@ -134,6 +134,7 @@ import {
   type CanvasStylesState,
 } from "@/lib/canvas-styles";
 import { buildOpml, parseOpml, OpmlError, OPML_MAX_BYTES } from "@/lib/opml";
+import { decodeShareFragment, encodeShareFragment, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, shareFragmentFromHash, ShareLinkError } from "@/lib/share-link";
 import {
   DriveReloginError,
   disconnectGoogle,
@@ -662,6 +663,32 @@ export function MindmapStudio() {
   };
   const tbBtnRef = useRef<HTMLButtonElement | null>(null);
   const [ioOpen, setIoOpen] = useState(false);
+  // ADR 0037: shared-map read-only view decoded from `#map=`; never touches the library until explicit save.
+  const [sharedMap, setSharedMap] = useState<MapState | null>(null);
+  const [sharedError, setSharedError] = useState(false);
+  useEffect(() => {
+    const frag = shareFragmentFromHash(window.location.hash);
+    if (!frag) return;
+    let cancelled = false;
+    decodeShareFragment(frag)
+      .then((s) => { if (!cancelled) setSharedMap(s); })
+      .catch(() => { if (!cancelled) setSharedError(true); });
+    return () => { cancelled = true; };
+  }, []);
+  const saveSharedCopy = () => {
+    if (!sharedMap) return;
+    // eslint-disable-next-line react-hooks/purity -- event-handler id/timestamp, not render
+    const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp, not render
+    setLibEdited(addLibraryEntry(flushed, { id: entryId, name: mapTitle(sharedMap), updatedAt: Date.now(), state: sharedMap, folderId: null }));
+    setSharedMap(null);
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    setIoOpen(true);
+    setIoText("");
+    setIoErr(false);
+    setIoMsg(t.shareSaved);
+  };
   const [libOpen, setLibOpen] = useState(false);
   const [displayOpen, setDisplayOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
@@ -2601,6 +2628,21 @@ export function MindmapStudio() {
     setCloudLastErrorKind(null);
     setLibOpen(false);
   };
+  const createShareLink = async () => {
+    if (!window.confirm(t.sharePrivacy)) return;
+    try {
+      const frag = await encodeShareFragment(map);
+      const url = `${window.location.pathname}${window.location.search}${SHARE_HASH_PREFIX}${frag}`;
+      const full = new URL(url, window.location.href).href;
+      let copied = false;
+      try { await navigator.clipboard.writeText(full); copied = true; } catch { /* show in panel text */ }
+      setIoText(full);
+      ioFeedback(copied ? t.shareCopied : full, false);
+    } catch (e) {
+      if (e instanceof ShareLinkError && e.code === "too-large") ioFeedback(t.shareTooLarge.replace("{max}", String(SHARE_MAX_CHARS)), true);
+      else ioFeedback(e instanceof Error ? e.message : String(e), true);
+    }
+  };
   const exportOpml = () => {
     const title = map.title[ui] || map.title[map.langs[0]] || active.name;
     let result: ReturnType<typeof buildOpml>;
@@ -4035,6 +4077,28 @@ export function MindmapStudio() {
           </div>
         ) : null}
 
+        {sharedMap ? (
+          <div role="region" aria-label={t.shareReadonlyTitle} style={{ marginBottom: 12, border: "1px solid var(--line, #ccc)", borderRadius: 10, padding: 12, background: "var(--surface, #fff)" }}>
+            <strong>{t.shareReadonlyTitle}: {mapTitle(sharedMap)}</strong>
+            <p className="km-hint">{t.shareReadonlyNote}</p>
+            <button onClick={saveSharedCopy}>{t.saveCopyToLibrary}</button>
+            <div style={{ overflow: "auto", position: "relative", height: 360, marginTop: 10 }}>
+              <svg style={{ position: "absolute", inset: 0 }} width={Math.max(...sharedMap.nodes.map((n) => n.x + 220), 640)} height={Math.max(...sharedMap.nodes.map((n) => n.y + 60), 360)} aria-hidden="true">
+                {sharedMap.nodes.filter((n) => n.parent !== 0).map((n) => { const p = sharedMap.nodes.find((x) => x.id === n.parent); return p ? <line key={`e${n.id}`} x1={p.x + 200} y1={p.y + 19} x2={n.x} y2={n.y + 19} stroke="var(--muted, #888)" /> : null; })}
+                {sharedMap.links.map((l, i) => { const a = sharedMap.nodes.find((x) => x.id === l.from); const b = sharedMap.nodes.find((x) => x.id === l.to); return a && b ? <line key={`l${i}`} x1={a.x + 200} y1={a.y + 19} x2={b.x} y2={b.y + 19} stroke="var(--accent, #1c9c85)" strokeDasharray="5 4" /> : null; })}
+              </svg>
+              {sharedMap.nodes.map((n) => (
+                <div key={n.id} style={{ position: "absolute", left: n.x, top: n.y, width: 200, minHeight: 38, boxSizing: "border-box", padding: "8px 10px", border: "1px solid var(--line, #ccc)", borderRadius: 8, background: "var(--bg, #fff)", color: "var(--ink, inherit)", overflowWrap: "anywhere" }}>
+                  <div>{Object.values(n.text).filter(Boolean)[0] ?? ""}</div>
+                  {Object.values(n.text).filter(Boolean).slice(1).map((v, i) => <div key={i} style={{ opacity: 0.7, fontSize: "0.85em" }}>{v}</div>)}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : sharedError ? (
+          <p className="km-hint err" role="alert">{t.shareInvalid}</p>
+        ) : null}
+
         {ioOpen ? (
           <JsonPanel
             t={t}
@@ -4054,6 +4118,7 @@ export function MindmapStudio() {
             onUnlinkCloud={unlinkCloud}
             onExportOpml={exportOpml}
             onImportOpmlFile={(file) => void importOpmlFile(file)}
+            onShareLink={() => void createShareLink()}
           />
         ) : null}
         </>)}

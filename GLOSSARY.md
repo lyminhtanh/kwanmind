@@ -208,3 +208,7 @@ _Avoid_: Tài khoản Gmail (in app prose)
 The visible `Kwanmind/` folder this app creates in the person's own Google
 Drive; each linked Bản đồ keeps one file there, named once at link time.
 _Avoid_: Thư mục đồng bộ (it is not a sync folder; saving stays manual)
+
+**Liên kết chỉ-đọc**:
+A Bản đồ shared as `#map=` + base64url(deflate(JSON)) in the URL fragment (ADR 0037): text, positions and Liên kết chéo only — never Tiến độ or voice. Anyone with the link can read it; it has no expiry and cannot be revoked. Opening it is view-only; only "Lưu bản vào Thư viện" creates a copy.
+_Avoid_: Link chia sẻ công khai (implies a server holds it), link hết hạn (no expiry exists)
