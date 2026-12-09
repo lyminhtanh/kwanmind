@@ -3331,3 +3331,34 @@ test("branch focus (PO-BF): F dims other branches, click moves focus, Esc exits"
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-node-id="2"]')).not.toHaveClass(/branch-out/);
 });
+
+test("tts: off loads no chunk; enabling shows speaker button, click speaks subtree, click again cancels", async ({ page }) => {
+  const chunks: string[] = [];
+  page.on("response", (res) => { if (res.url().includes("feature-tts")) chunks.push(res.url()); });
+  await page.addInitScript(() => {
+    const w = window as unknown as { __spoken: string[]; __cancels: number };
+    w.__spoken = []; w.__cancels = 0;
+    Object.defineProperty(window, "speechSynthesis", { value: {
+      speak: (u: { text: string }) => { w.__spoken.push(u.text); },
+      cancel: () => { w.__cancels += 1; },
+      getVoices: () => [{ lang: "en-US", default: true }, { lang: "vi-VN" }],
+    }, configurable: true });
+    (window as unknown as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = class { constructor(public text: string) {} lang = ""; voice: unknown; onend: (() => void) | null = null; onerror: (() => void) | null = null; };
+  });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  expect(chunks).toHaveLength(0);
+  await page.locator('[data-node-id="1"]').click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Giọng đọc Chủ đề: Tắt" }).click();
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await expect(page.locator(".km-rail")).toBeVisible();
+  const btn = page.getByTestId("tts-read");
+  await expect(btn).toBeVisible();
+  await btn.click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.length)).toBeGreaterThan(0);
+  const first = await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken[0]);
+  expect(first).toContain("Next Token Prediction");
+  await btn.click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __cancels: number }).__cancels)).toBeGreaterThan(0);
+});

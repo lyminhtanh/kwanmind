@@ -27,6 +27,7 @@ import {
   flattenOutline,
   foldForSearch,
   getTopic,
+  topicSubtreeText,
   isCollapsedOnlyChange,
   libraryFromMap,
   mapTitle,
@@ -200,8 +201,8 @@ type StyleEditorDraft = {
 
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
+const TTS_MANIFEST = getFeatureManifest("tts") as FeatureManifest;
 const DUE_MANIFEST = getFeatureManifest("due-reminders") as FeatureManifest;
-
 interface PresentationSession {
   snapshotState: MapState;
   maxLevel: number;
@@ -1312,6 +1313,17 @@ export function MindmapStudio() {
     pomodoroCommitRef.current = commit;
     presentationRef.current = presentation;
   });
+
+  // Read-aloud (ADR 0047): stop speech when the selected topic changes,
+  // the map locks, or presentation starts.
+  const ttsStopKeyRef = useRef("");
+  useEffect(() => {
+    const key = `${sel}|${locked ? 1 : 0}|${presentation ? 1 : 0}`;
+    if (ttsStopKeyRef.current && ttsStopKeyRef.current !== key) {
+      featureHandlesRef.current.get("tts")?.runCommand("tts.stop");
+    }
+    ttsStopKeyRef.current = key;
+  }, [sel, locked, presentation]);
 
   const undo = () => {
     if (locked) {
@@ -3032,6 +3044,7 @@ export function MindmapStudio() {
         const lang = pomodoroLangRef.current;
         return { id: topic.id, text: topic.text[lang] ?? Object.values(topic.text)[0] ?? "" };
       },
+      topicText: (topicId, lang) => topicSubtreeText(pomodoroMapRef.current, topicId, lang ?? pomodoroLangRef.current),
       writeDone: (topicId, done) => {
         if (pomodoroLockedRef.current) {
           if (!lockAttemptedRef.current) {
@@ -4047,11 +4060,21 @@ export function MindmapStudio() {
                   >
                     {`${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
                   </button>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- ADR 0047 toggle state */}
+                  <button
+                    role="menuitem"
+                    aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)}
+                    onClick={() => {
+                      setMoreOpen(false);
+                      void toggleFeature(TTS_MANIFEST);
+                    }}
+                  >
+                    {`${t.ttsTitle}: ${enabledFeatures.has(TTS_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
+                  </button>
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO due toggle state */}
                   <button role="menuitem" aria-pressed={enabledFeatures.has(DUE_MANIFEST.id)}
                     onClick={() => { setMoreOpen(false); const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); }}>
-                    {`${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
-                  </button>
+                    {`${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}                  </button>
                   {featureLoadError ? <div className="km-lb">{t.pomodoroLoadError}</div> : null}
                   <button
                     role="menuitem"
@@ -4999,6 +5022,14 @@ export function MindmapStudio() {
             }
             onClose={closeRail}
             locked={locked}
+            readAloud={
+              loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
+                ? {
+                    label: curLang === "en" ? "Read topic aloud" : "Đọc Chủ đề",
+                    onToggle: () => featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"),
+                  }
+                : null
+            }
             resizeHandle={
               <div
                 className="km-railresize"
