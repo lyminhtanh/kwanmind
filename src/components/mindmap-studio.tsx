@@ -1399,6 +1399,23 @@ export function MindmapStudio() {
     setLibEdited(addLibraryEntry(flushed, entry));
   };
 
+  const createMapFromTemplate = async (templateId: string) => {
+    const { loadTemplateBody, templateIndexEntry } = await import("@/lib/templates/templates");
+    const entry_meta = templateIndexEntry(templateId);
+    if (!entry_meta) return;
+    const body = await loadTemplateBody(templateId);
+    const { buildMapStateFromTemplate } = await import("@/lib/templates/build");
+    const flushed = withActiveState(lib, map, Date.now());
+    const entry = {
+      id: newMapId(),
+      name: entry_meta.name[ui],
+      updatedAt: Date.now(),
+      state: buildMapStateFromTemplate(body, ui),
+      folderId: null,
+    };
+    setLibEdited(addLibraryEntry(flushed, entry));
+  };
+
   const renameMap = (id: string, name: string) => {
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(renameLibraryEntry(flushed, id, name));
@@ -3831,6 +3848,7 @@ export function MindmapStudio() {
                 ui={ui}
                 lib={lib}
                 onCreate={createMap}
+                onCreateFromTemplate={(id) => { void createMapFromTemplate(id); }}
                 onSwitch={switchToMap}
                 onRename={renameMap}
                 onDelete={deleteMap}
