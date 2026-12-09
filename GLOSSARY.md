@@ -206,8 +206,7 @@ An explanation of a Chủ đề, written per language. A Chủ đề may have no
 _Avoid_: Mô tả
 
 **Dàn ý**:
-A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them.
-_Avoid_: Outline (in Vietnamese UI text)
+A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them. Since ADR 0048 it is also editable inline: tap/click selects (syncing the canvas selection), double-click/F2/second tap edits, Enter adds a sibling row, Tab/Shift+Tab indent/outdent, and the ⋮⋮ grip reorders. In search or only-unfinished mode it is jump-only (banner says to turn the filter off to edit). _Avoid_: Outline (in Vietnamese UI text)
 
 **Việc**:
 A Chủ đề whose checkbox exists — the thing the person ticks when done. Unfinished = unticked. _Avoid_: Task/Todo item (confuses Việc with Bài)

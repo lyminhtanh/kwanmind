@@ -24,6 +24,14 @@ const ROWS: {
   { op: ["Mở Trợ giúp", "Open Help"], keys: ["?", "?"], touch: ["⋯ → Trợ giúp", "⋯ → Help"] },
 ];
 
+const OUTLINE_ROWS: typeof ROWS = [
+  { op: ["Dàn ý: sửa chữ", "Outline: edit text"], keys: ["Chạm đúp / chạm lần 2, hoặc F2/Enter khi hàng chọn", "Double-click / second tap, or F2/Enter on the selected row"], touch: ["Chạm đúp vào chữ", "Double-tap the text"] },
+  { op: ["Dàn ý: dòng mới cùng cấp", "Outline: new sibling row"], keys: ["Enter khi đang sửa", "Enter while editing"], touch: ["Nút ⊕", "⊕ button"] },
+  { op: ["Dàn ý: thụt / lùi cấp", "Outline: indent / outdent"], keys: ["Tab / Shift+Tab khi đang sửa (khác canvas: Shift+Tab ở canvas tách chủ đề)", "Tab / Shift+Tab while editing (canvas Shift+Tab splits the topic)"], touch: ["Nút ▶ / ◀, ＋ thêm con", "▶ / ◀ buttons, ＋ adds child"] },
+  { op: ["Dàn ý: sắp xếp", "Outline: reorder"], keys: ["Kéo tay cầm ⋮⋮ thả lên hàng khác", "Drag the ⋮⋮ grip onto another row"], touch: ["Kéo tay cầm ⋮⋮ (chạm)", "Drag the ⋮⋮ grip (touch)"] },
+  { op: ["Dàn ý: tới Bản đồ", "Outline: jump to Map"], keys: ["Nút ⤢ trên hàng", "⤢ button on the row"], touch: ["Nút ⤢", "⤢ button"] },
+];
+
 const CAPTION: Record<UiLang, [string, string, string]> = {
   vi: ["Phím tắt và cử chỉ", "Thao tác", "Bàn phím / chuột"],
   en: ["Shortcuts and gestures", "Action", "Keyboard / mouse"],
@@ -33,6 +41,7 @@ export function Shortcuts({ ui }: { ui: UiLang }) {
   const i = ui === "en" ? 1 : 0;
   const [title, opHead, keysHead] = CAPTION[ui];
   return (
+    <>
     <section className="km-keys" aria-label={title}>
       <h2>{title}</h2>
       <div style={{ overflowX: "auto" }}>
@@ -56,5 +65,15 @@ export function Shortcuts({ ui }: { ui: UiLang }) {
         </table>
       </div>
     </section>
+    <section className="km-keys" aria-label={ui === "en" ? "Outline shortcuts" : "Phím tắt Dàn ý"}>
+      <h2>{ui === "en" ? "Outline (Dàn ý)" : "Dàn ý"}</h2>
+      <div style={{ overflowX: "auto" }}>
+        <table>
+          <thead><tr><th>{opHead}</th><th>{keysHead}</th><th>{ui === "en" ? "Touch" : "Cảm ứng"}</th></tr></thead>
+          <tbody>{OUTLINE_ROWS.map((r) => (<tr key={r.op[0]}><td>{r.op[i]}</td><td>{r.keys[i]}</td><td>{r.touch[i]}</td></tr>))}</tbody>
+        </table>
+      </div>
+    </section>
+    </>
   );
 }
