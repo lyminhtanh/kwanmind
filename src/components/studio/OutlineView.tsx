@@ -9,6 +9,10 @@ import {
   highlightIntervals,
   searchOutline,
   type MapState,
+  topicColorDimmedIds,
+  topicColorsInState,
+  normalizeTopicColor,
+  type TopicColor,
   type Topic,
 } from "@/lib/mindmap";
 
@@ -26,6 +30,10 @@ interface Props {
   onResultJump: (id: number) => void;
   iconLabels?: Record<TopicIconId, string>;
   externalLinkLabel?: string;
+  colorFilter?: TopicColor | null;
+  onColorFilter?: (c: TopicColor | null) => void;
+  colorLabels?: Record<TopicColor, string>;
+  allColorLabel?: string;
 }
 
 // Composite rendering: each topic row renders its children with the same
@@ -45,7 +53,15 @@ export function OutlineView({
   onResultJump,
   iconLabels,
   externalLinkLabel,
+  colorFilter = null,
+  onColorFilter,
+  colorLabels,
+  allColorLabel,
 }: Props) {
+  const dimmed = topicColorDimmedIds(displayMap, colorFilter);
+  const present = topicColorsInState(displayMap).colors.filter((c) => c !== "neutral");
+  const colorChip = (n: Topic) => { const c = normalizeTopicColor(n.color); return c !== "neutral" && colorLabels ? (<span><span aria-hidden="true" className="km-topiccolor-dot" data-topic-color={c} /> {colorLabels[c]}</span>) : null; };
+  const filterBar = onColorFilter && present.length ? (<div role="group" aria-label={allColorLabel}><button type="button" aria-pressed={colorFilter === null} onClick={() => onColorFilter(null)}>{allColorLabel}</button>{present.map((c) => (<button key={c} type="button" aria-pressed={colorFilter === c} onClick={() => onColorFilter(colorFilter === c ? null : c)}><span aria-hidden="true" className="km-topiccolor-dot" data-topic-color={c} /> {colorLabels?.[c] ?? c}</button>))}</div>) : null;
   const icon = (n: Topic) =>
     n.icon ? (
       <span className="km-nodeicon" title={iconLabels?.[n.icon]}>
@@ -106,14 +122,15 @@ export function OutlineView({
       return out;
     };
     return (
-      <div className="km-ol">
+      <div className="km-ol">{filterBar}
         {results.length ? (
           <ul className="km-search">
             {results.map((n) => {
               const path = pathOf(n);
               return (
-                <li key={n.id}>
+                <li key={n.id} className={dimmed.has(n.id) ? "color-dim" : undefined}>
                   {checkbox(n)}
+                  {colorChip(n)}
                   {icon(n)}
                   {linkIcon(n)}
                   <span className="ot" onClick={() => onResultJump(n.id)}>
@@ -138,8 +155,9 @@ export function OutlineView({
   const renderNode = (n: Topic): ReactNode => {
     const kids = childrenOf(displayMap, n.id).filter((c) => c.level <= maxLevel);
     return (
-      <li key={n.id}>
+      <li key={n.id} className={dimmed.has(n.id) ? "color-dim" : undefined}>
         {checkbox(n)}
+        {colorChip(n)}
         {icon(n)}
         {linkIcon(n)}
         <span className="ot" onClick={() => onJump(n.id)}>
@@ -155,8 +173,9 @@ export function OutlineView({
     const kidNodes = kids.map(renderFiltered).filter(Boolean);
     if (n.id !== 1 && !unfinishedIds.has(n.id)) return null;
     return (
-      <li key={n.id}>
+      <li key={n.id} className={dimmed.has(n.id) ? "color-dim" : undefined}>
         {checkbox(n)}
+        {colorChip(n)}
         {icon(n)}
         {linkIcon(n)}
         <span className="ot" onClick={() => onJump(n.id)}>
@@ -168,7 +187,7 @@ export function OutlineView({
   };
 
   return (
-    <div className="km-ol">
+    <div className="km-ol">{filterBar}
       <ul>
         {onlyUnfinished ? renderFiltered(root) : (renderNode(root) ?? <li>{emptyText}</li>)}
       </ul>

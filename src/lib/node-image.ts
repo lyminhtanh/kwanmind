@@ -117,7 +117,7 @@ export async function loadImageBytes(state: MapState): Promise<Record<number, Ar
 }
 
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "application/pdf": "pdf" };
-/** Copy an original picked file (image/PDF, ADR 0041) into the same device
+/** Copy an original picked file (image/PDF, ADR 0042) into the same device
  *  media store under an att- ref; no resize/re-encode (PDF cannot be). */
 export async function storeAttachment(file: File): Promise<AttachmentRef> {
   const mime = (["image/png", "image/jpeg", "image/webp", "application/pdf"] as const).find((m) => m === file.type);

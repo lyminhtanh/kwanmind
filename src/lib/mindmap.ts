@@ -9,6 +9,40 @@ export type { TopicIconId };
 
 export const TOPIC_SHAPE_IDS = ["rounded", "rect", "pill"] as const;
 export type TopicShape = (typeof TOPIC_SHAPE_IDS)[number];
+
+/** Nhãn màu Chủ đề (ADR 0042): semantic token in the File ("col"), never hex. */
+export const TOPIC_COLOR_IDS = ["mint", "blush", "lavender", "horn", "neutral"] as const;
+export type TopicColor = (typeof TOPIC_COLOR_IDS)[number];
+export const DEFAULT_TOPIC_COLOR: TopicColor = "neutral";
+export function normalizeTopicColor(value: unknown): TopicColor {
+  return typeof value === "string" && (TOPIC_COLOR_IDS as readonly string[]).includes(value)
+    ? (value as TopicColor)
+    : DEFAULT_TOPIC_COLOR;
+}
+export interface TopicColorCounts { colors: TopicColor[]; counts: Partial<Record<TopicColor, number>> }
+export function topicColorsInState(state: MapState): TopicColorCounts {
+  const counts: Partial<Record<TopicColor, number>> = {};
+  for (const n of state.nodes) { const c = normalizeTopicColor(n.color); counts[c] = (counts[c] ?? 0) + 1; }
+  return { colors: TOPIC_COLOR_IDS.filter((c) => counts[c]), counts };
+}
+/** Soft filter (ADR 0041 #6): ids dimmed for a colour filter — a topic is
+ *  kept when it or any descendant matches; others (and their subtrees) dim. */
+export function topicColorDimmedIds(state: MapState, filter: TopicColor | null): Set<number> {
+  const dimmed = new Set<number>();
+  if (!filter) return dimmed;
+  const matchesSubtree = (n: Topic): boolean =>
+    normalizeTopicColor(n.color) === filter || childrenOf(state, n.id).some(matchesSubtree);
+  const walk = (n: Topic, ancestorDimmed: boolean) => {
+    const dim = ancestorDimmed || !matchesSubtree(n);
+    if (dim) dimmed.add(n.id);
+    for (const c of childrenOf(state, n.id)) walk(c, dim);
+  };
+  for (const n of state.nodes.filter((x) => x.parent === 0)) walk(n, false);
+  return dimmed;
+}
+export function stateHasTopicColor(state: MapState, color: TopicColor): boolean {
+  return state.nodes.some((n) => normalizeTopicColor(n.color) === color);
+}
 export const NODE_RADIUS = 14;
 /** Pure outline radius for (w,h,shape): rounded=token, rect=0, pill=min/2. */
 export function topicShapeRadius(width: number, height: number, shape: TopicShape | null | undefined): number {
@@ -32,6 +66,7 @@ export interface TopicInput {
   s?: string;
   im?: TopicInputImage;
   at?: TopicInputAttachment[];
+  col?: string;
 }
 
 export interface TopicInputAttachment {
@@ -138,10 +173,12 @@ export interface Topic {
   /** Ảnh đính kèm (ADR 0038): ref tương đối vào media store của thiết bị,
    *  không bao giờ URL ngoài hay base64. null/absent = không ảnh. */
   image?: NodeImageRef | null;
-  /** File đính kèm (ADR 0041): metadata only; blob in device media store. */
+  /** File đính kèm (ADR 0042): metadata only; blob in device media store. */
   attachments?: AttachmentRef[] | null;
   /** Hình dạng (ADR 0034): null/absent = rounded default. Root may carry one. */
   shape?: TopicShape | null;
+  /** Nhãn màu (ADR 0042): null/absent = neutral. Root may carry one. */
+  color?: TopicColor | null;
   x: number;
   y: number;
   collapsed: boolean;
@@ -908,7 +945,8 @@ export function isCollapsedOnlyChange(a: MapState, b: MapState): boolean {
       x.icon !== y.icon ||
       (x.url ?? null) !== (y.url ?? null) ||
       (x.shape ?? null) !== (y.shape ?? null) ||
-      JSON.stringify(x.attachments ?? []) !== JSON.stringify(y.attachments ?? [])
+      JSON.stringify(x.attachments ?? []) !== JSON.stringify(y.attachments ?? []) ||
+      normalizeTopicColor(x.color) !== normalizeTopicColor(y.color)
     ) {
       return false;
     }
@@ -947,6 +985,12 @@ export function removeAttachment(state: MapState, id: number, attachmentId: stri
 }
 
 /** Set (or clear) a topic's Hình dạng. Unknown shapes are a no-op; root allowed. */
+export function setTopicColor(state: MapState, id: number, color: TopicColor | null): MapState {
+  if (!getTopic(state, id)) return state;
+  if (color !== null && !(TOPIC_COLOR_IDS as readonly string[]).includes(color)) return state;
+  return patch(state, id, { color: color === "neutral" ? null : color });
+}
+
 export function setTopicShape(state: MapState, id: number, shape: TopicShape | null): MapState {
   if (!getTopic(state, id)) return state;
   if (shape !== null && !(TOPIC_SHAPE_IDS as readonly string[]).includes(shape)) return state;
@@ -1525,6 +1569,7 @@ export interface SkippedShape {
   path: string;
   id: string;
 }
+export type SkippedTopicColor = SkippedShape;
 
 export interface SkippedExternalLink {
   path: string;
@@ -1542,6 +1587,7 @@ export function parseMindmapDetailed(input: unknown): {
   skippedIcons: SkippedIcon[];
   skippedExternalLinks: SkippedExternalLink[];
   skippedShapes: SkippedShape[];
+  skippedTopicColors: SkippedTopicColor[];
   skippedImages: SkippedImage[];
   skippedAttachments: { path: string; ref: string }[];
 } {
@@ -1586,6 +1632,7 @@ export function parseMindmapDetailed(input: unknown): {
   const skippedIcons: SkippedIcon[] = [];
   const skippedExternalLinks: SkippedExternalLink[] = [];
   const skippedShapes: SkippedShape[] = [];
+  const skippedTopicColors: SkippedTopicColor[] = [];
   const skippedImages: SkippedImage[] = [];
   const skippedAttachments: { path: string; ref: string }[] = [];
   let nextId = 1;
@@ -1609,6 +1656,12 @@ export function parseMindmapDetailed(input: unknown): {
     if (rawShape !== null && rawShape !== undefined) {
       if (typeof rawShape === "string" && (TOPIC_SHAPE_IDS as readonly string[]).includes(rawShape)) shape = rawShape as TopicShape;
       else skippedShapes.push({ path, id: String(rawShape) });
+    }
+    let color: TopicColor | null = null;
+    const rawColor: unknown = (n as TopicInput).col;
+    if (rawColor !== null && rawColor !== undefined) {
+      if (typeof rawColor === "string" && (TOPIC_COLOR_IDS as readonly string[]).includes(rawColor)) color = rawColor === "neutral" ? null : (rawColor as TopicColor);
+      else skippedTopicColors.push({ path, id: String(rawColor) });
     }
     let url: string | null = null;
     const rawUrl: unknown = (n as TopicInput).u;
@@ -1641,6 +1694,7 @@ export function parseMindmapDetailed(input: unknown): {
       icon,
       url,
       shape,
+      color,
       image,
       attachments,
     });
@@ -1657,7 +1711,7 @@ export function parseMindmapDetailed(input: unknown): {
     source: file.source ?? "",
     nextId,
   };
-  return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks, skippedShapes, skippedImages, skippedAttachments };
+  return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks, skippedShapes, skippedTopicColors, skippedImages, skippedAttachments };
 }
 
 /** Write a state back to the file format, filling gaps with the primary lang. */
@@ -1685,6 +1739,7 @@ export function serializeMindmap(
     if (n.id !== 1 && n.icon) out.i = n.icon;
     if (n.url) out.u = n.url;
     if (n.shape && n.shape !== "rounded") out.s = n.shape;
+    if (n.color && n.color !== "neutral") out.col = n.color;
     if (n.image) out.im = { r: n.image.ref, h: n.image.hash, b: n.image.bytes, w: n.image.w, ht: n.image.h, m: n.image.mime };
     if (n.attachments?.length) out.at = n.attachments.map((a) => ({ i: a.id, r: a.ref, k: a.kind, n: a.name, m: a.mime, b: a.bytes, h: a.hash, ...(a.createdAt ? { c: a.createdAt } : {}) }));
     const kids = childrenOf(state, n.id);

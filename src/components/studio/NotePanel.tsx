@@ -1,8 +1,9 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useState, type CSSProperties, type ReactNode } from "react";
 import type { StudioStrings } from "./strings";
 import { IconPicker } from "./IconPicker";
 import { ShapePicker } from "./ShapePicker";
-import type { TopicShape } from "@/lib/mindmap";
+import type { TopicColor, TopicShape } from "@/lib/mindmap";
+const TopicColorPicker = lazy(() => import("./TopicColorPicker"));
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 import { normalizeExternalUrl, type AttachmentRef } from "@/lib/mindmap";
 
@@ -43,6 +44,10 @@ interface Props {
   shapeLabels?: Record<TopicShape, string>;
   onPickShape?: (id: TopicShape) => void;
   onRemoveShape?: () => void;
+  colorValue?: TopicColor | null;
+  colorLabels?: Record<TopicColor, string>;
+  onPickColor?: (id: TopicColor) => void;
+  onRemoveColor?: () => void;
   externalUrl?: string | null;
   onExternalUrlChange?: (value: string) => void;
   imageUrl?: string | null;
@@ -86,6 +91,10 @@ export function NotePanel({
   shapeLabels,
   onPickShape,
   onRemoveShape,
+  colorValue = null,
+  colorLabels,
+  onPickColor,
+  onRemoveColor,
   externalUrl = null,
   onExternalUrlChange,
   imageUrl = null,
@@ -170,6 +179,12 @@ export function NotePanel({
               onPick={onPickShape}
               onRemove={onRemoveShape}
             />
+          </div>
+        ) : null}
+        {colorLabels && onPickColor && onRemoveColor ? (
+          <div style={{ marginTop: 10 }}>
+            <span className="km-lb">{t.topicColor}</span>
+            <Suspense fallback={null}><TopicColorPicker labels={colorLabels} value={colorValue} noneLabel={t.topicColorDefault} locked={locked} onPick={onPickColor} onRemove={onRemoveColor} /></Suspense>
           </div>
         ) : null}
         {onExternalUrlChange ? (

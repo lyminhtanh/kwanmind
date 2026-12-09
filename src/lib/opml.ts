@@ -5,7 +5,7 @@
 // survive — checkboxes, progress, icons, cross-links and levels do not. Node
 // images (ADR 0038): only the optional imageRef attribute is written;
 // the file itself never travels in OPML and import leaves images empty.
-// Attachments (ADR 0041): only attachmentRefs (relative names) likewise;
+// Attachments (ADR 0042): only attachmentRefs (relative names) likewise;
 // import leaves attachments empty, bytes never travel in OPML.
 
 import { autoLayout, childrenOf, cloneState, getTopic, mapTitle, MAX_LEVEL, type MapState, type Topic } from "./mindmap.ts";

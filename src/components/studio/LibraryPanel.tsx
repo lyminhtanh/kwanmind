@@ -6,6 +6,9 @@ import {
   foldForSearch,
   highlightIntervals,
   type LibraryFolder,
+  stateHasTopicColor,
+  TOPIC_COLOR_IDS,
+  type TopicColor,
   type LibraryState,
 } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
@@ -63,6 +66,10 @@ export function LibraryPanel({
   const [moveForEntry, setMoveForEntry] = useState<string | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [searchText, setSearchText] = useState("");
+  const [colorFilter, setColorFilter] = useState<TopicColor | null>(null);
+  const colorLabelsLib: Record<TopicColor, string> = { mint: t.topicColorMint, blush: t.topicColorBlush, lavender: t.topicColorLavender, horn: t.topicColorHorn, neutral: t.topicColorNeutral };
+  const presentColors = TOPIC_COLOR_IDS.filter((c) => c !== "neutral" && lib.entries.some((e) => stateHasTopicColor(e.state, c)));
+  const colorCount = (c: TopicColor) => lib.entries.filter((e) => stateHasTopicColor(e.state, c)).length;
   const [searchQuery, setSearchQuery] = useState("");
   const searchComposingRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -85,9 +92,9 @@ export function LibraryPanel({
   const rootEntries = entriesOf(null);
 
   const foldedQuery = foldForSearch(searchQuery.trim());
-  const filtering = foldedQuery.length > 0;
+  const filtering = foldedQuery.length > 0 || colorFilter !== null;
   const matchesQuery = (name: string) => !filtering || foldForSearch(name).includes(foldedQuery);
-  const filteredEntriesOf = (folderId: string | null) => entriesOf(folderId).filter((e) => matchesQuery(e.name));
+  const filteredEntriesOf = (folderId: string | null) => entriesOf(folderId).filter((e) => matchesQuery(e.name) && (!colorFilter || stateHasTopicColor(e.state, colorFilter)));
   const folderHasMatch = (folderId: string | null) => filteredEntriesOf(folderId).length > 0;
   const displayOpen = (key: string) => filtering || expanded.includes(key);
   const clearSearch = (focusInput = true) => {
@@ -199,6 +206,7 @@ export function LibraryPanel({
     const dateText = fmtDate(entry.updatedAt);
     const aria = [
       entry.name,
+      presentColors.filter((c) => stateHasTopicColor(entry.state, c)).map((c) => `${t.topicColor}: ${colorLabelsLib[c]}`).join(", ") || null,
       isActive ? t.activeMap : null,
       cloud ? `${cloud.fileName}, ${cloud.dirty ? t.notSavedToCloud : t.savedToCloud}` : null,
       dateText || null,
@@ -561,6 +569,7 @@ export function LibraryPanel({
           </button>
         ) : null}
       </div>
+      {presentColors.length ? (<div role="group" aria-label={t.colorFilter}><button type="button" aria-pressed={colorFilter === null} onClick={() => setColorFilter(null)}>{t.topicColorAll}</button>{presentColors.map((c) => (<button key={c} type="button" aria-pressed={colorFilter === c} onClick={() => setColorFilter(colorFilter === c ? null : c)}><span aria-hidden="true" className="km-topiccolor-dot" data-topic-color={c} /> {colorLabelsLib[c]} ({colorCount(c)})</button>))}</div>) : null}
       <div className="km-libdrawerbtns">
         <button
           type="button"

@@ -466,7 +466,7 @@ tương đối thuần, hash sai định dạng, >2 MB, >1600px, mime lạ) thì
 báo trong `skippedImages`, Bản đồ vẫn tải. Thiếu blob trên thiết bị đang
 mở thì node hiện không thumbnail, không fetch mạng.
 
-## File đính kèm vào Chủ đề (PO-ATT, ADR 0041)
+## File đính kèm vào Chủ đề (PO-ATT, ADR 0042)
 
 **PO-ATT1**: Mỗi Chủ đề tối đa 10 file: ảnh PNG/JPEG/WebP + PDF, từ file
 picker của thiết bị. Liên kết ngoài (`u`, ADR 0032) vẫn là loại URL riêng.

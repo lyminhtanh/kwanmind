@@ -48,6 +48,10 @@ import {
   addAttachment,
   removeAttachment,
   setTopicShape,
+  setTopicColor,
+  normalizeTopicColor,
+  topicColorDimmedIds,
+  type TopicColor,
   setTopicUrl,
   topicSize,
   MAX_LIBRARY_FOLDERS,
@@ -652,6 +656,7 @@ export function MindmapStudio() {
   // scroll/resize so the floatbar can flip/clamp against what is visible.
   const [stageView, setStageView] = useState({ x: 0, y: 0, w: 0, h: 0 });
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
+  const [topicColorFilter, setTopicColorFilter] = useState<TopicColor | null>(null);
   const [outlineQuery, setOutlineQuery] = useState("");
   const [committedQuery, setCommittedQuery] = useState("");
   const composingRef = useRef(false);
@@ -1059,6 +1064,7 @@ export function MindmapStudio() {
     heart: t.iconHeart,
     people: t.iconPeople,
   };
+  const topicColorLabels: Record<TopicColor, string> = { mint: t.topicColorMint, blush: t.topicColorBlush, lavender: t.topicColorLavender, horn: t.topicColorHorn, neutral: t.topicColorNeutral };
   const shapeLabels: Record<"rounded" | "rect" | "pill", string> = {
     rounded: t.shapeRounded,
     rect: t.shapeRect,
@@ -4314,11 +4320,12 @@ export function MindmapStudio() {
                           key={n.id}
                           data-node-id={n.id}
                           data-branch-role={branchRoles.get(n.id) ?? "in"}
+                          data-topic-color={normalizeTopicColor(n.color)}
                           tabIndex={branchRoles.get(n.id) === "out" ? -1 : 0}
                           aria-hidden={branchRoles.get(n.id) === "out" || undefined}
                           role="button"
                           title={textOf(n)}
-                          aria-label={textOf(n)}
+                          aria-label={n.color && n.color !== "neutral" ? `${textOf(n)} (${t.topicColor}: ${topicColorLabels[n.color]})` : textOf(n)}
                           className={[
                             "km-node",
                             mode !== "free" ? "auto" : "",
@@ -4327,6 +4334,7 @@ export function MindmapStudio() {
                             n.image ? "km-node--with-image" : "",
                             branchRoles.get(n.id) === "out" ? "branch-out" : branchRoles.get(n.id) === "ancestor" ? "branch-ancestor" : "",
                             !presentation && multi.includes(n.id) ? "sel" : "",
+                            topicColorFilter && topicColorDimmedIds(map, topicColorFilter).has(n.id) ? "color-dim" : "",
                             presentation && n.id === presentTopicId ? "present-target" : "",
                             linkFrom !== null && n.id !== linkFrom ? "tg" : "",
                           ]
@@ -4378,6 +4386,7 @@ export function MindmapStudio() {
                               onPointerDown={(e) => e.stopPropagation()}
                             />
                           ) : null}
+                          {n.color && n.color !== "neutral" ? (<span className="km-topiccolor-dot" data-topic-color={n.color} title={`${t.topicColor}: ${topicColorLabels[n.color]}`} aria-label={`${t.topicColor}: ${topicColorLabels[n.color]}`} />) : null}
                           {n.icon ? (
                             <span className="km-nodeicon" title={iconLabels[n.icon]}>
                               <TopicIcon id={n.icon} size={16} />
@@ -4863,6 +4872,10 @@ export function MindmapStudio() {
                 onResultJump={goToSearchResult}
                 iconLabels={iconLabels}
                 externalLinkLabel={t.openExternalLink}
+                colorFilter={topicColorFilter}
+                onColorFilter={setTopicColorFilter}
+                colorLabels={topicColorLabels}
+                allColorLabel={t.topicColorAll}
               />
             )}
 
@@ -4981,6 +4994,10 @@ export function MindmapStudio() {
             onRemoveShape={() => {
               if (selected && !locked) commit(setTopicShape(map, selected.id, null));
             }}
+            colorValue={selected?.color ?? null}
+            colorLabels={topicColorLabels}
+            onPickColor={(id) => { if (selected && !locked) commit(setTopicColor(map, selected.id, id)); }}
+            onRemoveColor={() => { if (selected && !locked) commit(setTopicColor(map, selected.id, null)); }}
           />
         </div>
       </section>
