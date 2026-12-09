@@ -256,8 +256,9 @@ select. Turning Easy off restores ADR 0008 chrome exactly.
 ## PO-M — Narrow portrait consolidation (done, ADR 0013)
 
 At ≤480px (normal mode): Thư viện and Chế độ tập trung move from the Top Bar
-into the header ⋯ menu (word items), redo and zoom steps move into the dock
-⋯ (Bottom More: Phóng to, Thu nhỏ, Làm lại; aria "Thu phóng và Làm lại"), and
+into the header ⋯ menu (word items), and zoom steps move into the dock
+⋯ (Bottom More: Phóng to, Thu nhỏ; aria "Thu phóng") while Hoàn tác/Làm lại
+stay always visible in row 1 of the two-row narrow dock (ADR 0055), and
 the floating toolbar collapses to "+ Chủ đề con" + its ⋯ (Cùng cấp/Checkbox/
 Thu gọn-Mở join that menu). Above 480px, in Chế độ dễ đọc, and in Chế độ tập
 trung (mini-dock) the ADR 0008/0011 layout is unchanged; the Easy ≤480 dock

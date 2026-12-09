@@ -22,8 +22,41 @@ test("dock, detail note and header status labels are visible by default", async 
   await expect(page.locator(".km-lockbtn .km-easy-label")).toBeVisible();
 });
 
-test("narrow viewport: ⋯ label announces Zoom and Redo", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("narrow viewport: two-row dock, Redo visible, no horizontal scroll, ≥48px targets (ADR 0055)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  await expect(page.locator(".km-dock button", { hasText: "Thu phóng và Làm lại" }).first()).toBeVisible();
+  const dock = page.locator(".km-dock-narrow");
+  await expect(dock).toBeVisible();
+  // Row 1 always visible without scrolling the dock.
+  for (const name of ["Hoàn tác", "Làm lại", "Vừa khung", "Về Chủ đề gốc"]) {
+    await expect(page.getByRole("button", { name, exact: true }).first()).toBeVisible();
+  }
+  await expect(page.locator(".km-dock button", { hasText: "Thu phóng" }).first()).toBeVisible();
+  await expect(page.locator(".km-dock button", { hasText: "Thu phóng và Làm lại" })).toHaveCount(0);
+  // No horizontal overflow/scroll on the dock.
+  const overflow = await dock.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, overflowX: getComputedStyle(el).overflowX }));
+  expect(overflow.overflowX).not.toBe("auto");
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
+  // Row order: undo/redo/fit/root above detail level and ⋯.
+  const tops: Record<string, number> = {};
+  for (const sel of [".km-dock-undo", ".km-dock-redo", ".km-dock-fit", ".km-dock-root", ".km-detailcol", ".km-dock-more"]) {
+    const box = await page.locator(sel).boundingBox();
+    if (!box) throw new Error(`${sel} missing`);
+    tops[sel] = box.y;
+    expect(Math.max(box.width, box.height)).toBeGreaterThanOrEqual(48);
+  }
+  expect(tops[".km-dock-root"]).toBeLessThan(tops[".km-detailcol"]);
+  expect(tops[".km-dock-more"]).toBeGreaterThanOrEqual(tops[".km-detailcol"] - 1);
+  // Every dock button / segmented cell is a ≥48px tap target; popover items too.
+  const sizes = await page.locator(".km-dock-narrow button").evaluateAll((els) =>
+    els.map((el) => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height }; }),
+  );
+  for (const s of sizes) { expect(s.w).toBeGreaterThanOrEqual(48); expect(s.h).toBeGreaterThanOrEqual(48); }
+  await page.locator(".km-dock-more > button").click();
+  await expect(page.locator(".km-zoompop")).toBeVisible();
+  const popSizes = await page.locator(".km-zoompop button").evaluateAll((els) =>
+    els.map((el) => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height }; }),
+  );
+  expect(popSizes.length).toBeGreaterThan(0);
+  for (const s of popSizes) { expect(s.h).toBeGreaterThanOrEqual(48); }
 });

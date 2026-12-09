@@ -2041,8 +2041,12 @@ export function MindmapStudio() {
   // While editing, the canvas grows by the keyboard inset (PO-MB4): the
   // fixed 80px bottom padding alone cannot scroll a bottom-edge node fully
   // above a tall virtual keyboard, so the extra room is scrollable space.
+  // ADR 0055: the two-row narrow dock (~120px + wrapper padding) overlays the
+  // stage bottom, so narrow canvases need extra bottom scroll room or the
+  // lowest nodes can never be scrolled clear of the dock.
+  const canvasBottomPad = narrow480 ? 190 : 80;
   const canvasH =
-    Math.max(320, ...sizedVisible.map((n) => n.y + n.height + 80)) +
+    Math.max(320, ...sizedVisible.map((n) => n.y + n.height + canvasBottomPad)) +
     (editing !== null ? kbInset : 0);
 
   // PO-CV1: fit frames the whole visible tree on both axes inside the
