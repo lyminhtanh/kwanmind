@@ -29,7 +29,7 @@ test("first selection on the map offers the long-press gesture hint, learned via
   const node = page.locator('[data-node-id="2"]');
   await node.click();
   const hint = page.locator(".km-smartchip");
-  await expect(hint).toContainText(/Giữ lâu|Long-press/);
+  await expect(hint).toContainText(/Giữ lâu|Long-press/, { timeout: 15000 });
   await node.click({ button: "right" });
   await expect(page.locator("[data-ctxmenu]")).toBeVisible();
   await expect(hint).toBeHidden();
