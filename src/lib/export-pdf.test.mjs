@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildMapSvg, STAGE_EXPORT_PALETTES } from "./export-image.ts";
 import { pdfPageBounds } from "./export-pdf.ts";
-import { autoLayout, blankState, nodeSizeFor, sampleState, topDownLayout, visibleTopics } from "./mindmap.ts";
+import { autoLayout, blankState, nodeSizeFor, sampleState, topDownLayout, balancedLayout, visibleTopics } from "./mindmap.ts";
 
 test("pdfPageBounds matches the SVG size for the same visible map", () => {
   const state = sampleState();
@@ -102,4 +102,26 @@ test("pdfPageBounds handles a root-only map", () => {
   const b = pdfPageBounds(blankState("en"), 3);
   assert.equal(b.W, 320);
   assert.ok(b.H >= 240);
+});
+
+test("balanced export bounds match PNG/PDF/displayed bounds (ADR 0034 parity)", () => {
+  const state = balancedLayout(sampleState(), 3);
+  const opts = { lang: "en", maxLevel: 3, palette: STAGE_EXPORT_PALETTES.sky, layout: "balanced", showSecond: true };
+  const svg = buildMapSvg(state, opts);
+  const m = svg.match(/width="([\d.]+)" height="([\d.]+)"/);
+  assert.ok(m);
+  const b = pdfPageBounds(state, 3, { layout: "balanced", lang: "en", showSecond: true });
+  assert.equal(b.W, Number(m[1]));
+  assert.equal(b.H, Number(m[2]));
+  const shown = visibleTopics(state, 3).map((n) => {
+    const s = nodeSizeFor(n, { primaryLang: "en", secondLang: "vi", showSecond: true });
+    return { x: n.x, y: n.y, width: s.width, height: s.height };
+  });
+  const minX = Math.min(0, ...shown.map((s) => s.x));
+  const minY = Math.min(0, ...shown.map((s) => s.y));
+  const maxX = Math.max(0, ...shown.map((s) => s.x + s.width));
+  const maxY = Math.max(0, ...shown.map((s) => s.y + s.height));
+  assert.equal(b.W, Math.max(320, maxX - minX + 48));
+  assert.equal(b.H, Math.max(240, maxY - minY + 48));
+  assert.ok(svg.includes('<path d="M'));
 });

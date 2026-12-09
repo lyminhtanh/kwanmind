@@ -307,6 +307,18 @@ editor ăn theo bề rộng node của chế độ hiện tại. Xuất PNG/PDF 
 kích thước thuần theo chế độ đang xem, bounds xuất khớp bounds hiển thị
 cùng state (parity test).
 
+PO-LAY4 — Bố cục cân bằng trái-phải (hoàn thành, ADR 0034): thêm `"balanced"`
+vào `LayoutMode`, lưu theo từng Bản đồ trên máy này (Library entry), không
+vào File bản đồ, không undo. Hàm thuần `balancedLayout` dùng sizing/visibility
+của Bố cục tự động; con của Chủ đề gốc cắt tại tiền tố liên tục k sao cho
+|chiều cao trái − phải| (đo theo pass dọc autoLayout, gồm khe 18px) nhỏ nhất;
+trái mọc ngược sang trái, phải sang phải, cha giữa con đầu/cuối, chuẩn hoá
+góc.min (24,24), topic ẩn giữ tọa độ. Chuyển sang Balanced thì fit một lần
+bằng `fitView` hiện có. Kéo-thả giữ luật `applyDrop` hiện có; thả trống ở
+mode tự động không ghi tọa độ. PNG/PDF parity: cùng `nodeSizeFor`, connector
+từ cạnh gần con hơn, bounds xuất = bounds hiển thị (test parity). Tỏa tròn
+(radial) hoãn sang đợt sau theo ADR 0034.
+
 PO-CS: khung app `.km-main` bỏ `max-width:1120px` và padding cũ về 0 cộng
 safe-area (trên/trái/phải), cao 100dvh dạng flex cột; stage lấp phần còn lại
 của viewport sau Header in-flow (Header giữ padding riêng 16px desktop /

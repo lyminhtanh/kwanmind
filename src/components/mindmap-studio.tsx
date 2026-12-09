@@ -13,6 +13,7 @@ import {
   addLibraryEntry,
   autoLayout,
   topDownLayout,
+  balancedLayout,
   normalizeLayoutMode,
   setLibraryEntryLayout,
   type LayoutMode,
@@ -379,13 +380,13 @@ interface DragState {
   moved: boolean;
 }
 
-type HintId = "child" | "auto" | "topdown" | "free" | "edit" | "crosslink" | "outline" | "level" | "lock";
+type HintId = "child" | "auto" | "topdown" | "balanced" | "free" | "edit" | "crosslink" | "outline" | "level" | "lock";
 interface HintRec { n: number; off: boolean }
 type HintStore = Record<HintId, HintRec>;
 const HINT_KEY = "kwanmind.hints.v1";
 const emptyHintRec = (): HintRec => ({ n: 0, off: false });
 function freshHintStore(): HintStore {
-  return { child: emptyHintRec(), auto: emptyHintRec(), topdown: emptyHintRec(), free: emptyHintRec(), edit: emptyHintRec(), crosslink: emptyHintRec(), outline: emptyHintRec(), level: emptyHintRec(), lock: emptyHintRec() };
+  return { child: emptyHintRec(), auto: emptyHintRec(), topdown: emptyHintRec(), balanced: emptyHintRec(), free: emptyHintRec(), edit: emptyHintRec(), crosslink: emptyHintRec(), outline: emptyHintRec(), level: emptyHintRec(), lock: emptyHintRec() };
 }
 function readHintStore(): HintStore {
   try {
@@ -1092,12 +1093,14 @@ export function MindmapStudio() {
           ? autoLayout(virtual, presentation.maxLevel, layoutOpts)
           : presentation.mode === "topdown"
             ? topDownLayout(virtual, presentation.maxLevel, layoutOpts)
-            : virtual;
+            : presentation.mode === "balanced"
+              ? balancedLayout(virtual, presentation.maxLevel, layoutOpts)
+              : virtual;
       })()
     : null;
   const displayMap = presentLayoutMap
-    ?? (mode === "auto" || mode === "topdown"
-      ? (mode === "auto" ? autoLayout : topDownLayout)(map, maxLevel, {
+    ?? (mode === "auto" || mode === "topdown" || mode === "balanced"
+      ? (mode === "auto" ? autoLayout : mode === "topdown" ? topDownLayout : balancedLayout)(map, maxLevel, {
           primaryLang: curLang,
           secondLang: secondLangCode,
           showSecondFor: showSecondLine,
@@ -1605,7 +1608,6 @@ export function MindmapStudio() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
@@ -1658,6 +1660,20 @@ export function MindmapStudio() {
       }
     });
   };
+
+  // Switching to Balanced frames the tree once (ADR 0034): the new
+  // arrangement has never been seen, so fit it like a first load.
+  const balancedFitSeqRef = useRef(0);
+  useEffect(() => {
+    if (mode !== "balanced" || !modeHintPending || modeHintPending.mode !== "balanced") return;
+    if (balancedFitSeqRef.current === modeHintPending.seq) return;
+    balancedFitSeqRef.current = modeHintPending.seq;
+    const stage = stageRef.current;
+    if (stage) applyFitToStage(stage);
+    // applyFitToStage reads the current render's treeBounds; modeHintPending
+    // only changes via chooseMode, which flips mode in the same commit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, modeHintPending]);
 
   const animatePresentationTo = (targetZoom: number, targetX: number, targetY: number) => {
     const stage = stageRef.current;
@@ -3026,11 +3042,13 @@ export function MindmapStudio() {
       lines.push(`M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${c.y}`);
       continue;
     }
-    const x1 = p.x + pSize.width;
+    const onLeft = effectiveMode === "balanced" && c.x < p.x;
+    const x1 = onLeft ? p.x : p.x + pSize.width;
+    const x2 = onLeft ? c.x + cSize.width : c.x;
     const y1 = p.y + pSize.height / 2;
-    const mx = (x1 + c.x) / 2;
+    const mx = (x1 + x2) / 2;
     lines.push(
-      `M${x1} ${y1}C${mx} ${y1} ${mx} ${c.y + cSize.height / 2} ${c.x} ${c.y + cSize.height / 2}`,
+      `M${x1} ${y1}C${mx} ${y1} ${mx} ${c.y + cSize.height / 2} ${x2} ${c.y + cSize.height / 2}`,
     );
   }
   const crossPaths: string[] = [];
@@ -3068,7 +3086,7 @@ export function MindmapStudio() {
       candidate = {
         id: mode,
         sig: `mode:${modeHintPending.seq}`,
-        text: mode === "auto" ? t.hintAutoMode : mode === "topdown" ? t.hintTopdownMode : t.hintFreeMode,
+        text: mode === "auto" ? t.hintAutoMode : mode === "topdown" ? t.hintTopdownMode : mode === "balanced" ? t.hintBalancedMode : t.hintFreeMode,
       };
     } else if (view === "outline" && hintAvail("outline", `outline:${outlineSeq}`)) {
       candidate = { id: "outline", sig: `outline:${outlineSeq}`, text: t.hintOutline };
@@ -3414,6 +3432,7 @@ export function MindmapStudio() {
         cmd("root", V.rootTip, E.rootTip, centreRoot),
         cmd("layoutAuto", V.layoutAuto, E.layoutAuto, () => chooseMode("auto")),
         cmd("layoutTopdown", V.layoutTopdown, E.layoutTopdown, () => chooseMode("topdown")),
+        cmd("layoutBalanced", V.layoutBalanced, E.layoutBalanced, () => chooseMode("balanced")),
         cmd("layoutFree", V.layoutFree, E.layoutFree, () => chooseMode("free")),
       );
     }
@@ -3821,6 +3840,9 @@ export function MindmapStudio() {
                   </button>
                   <button className={mode === "topdown" ? "on" : ""} onClick={() => chooseMode("topdown")}>
                     Top-down
+                  </button>
+                  <button className={mode === "balanced" ? "on" : ""} onClick={() => chooseMode("balanced")}>
+                    Balanced
                   </button>
                   <button className={mode === "free" ? "on" : ""} onClick={() => chooseMode("free")}>
                     Free-form
@@ -4925,6 +4947,8 @@ export function MindmapStudio() {
                     ? t.hintAutoMode
                     : activeHint.id === "topdown"
                       ? t.hintTopdownMode
+                      : activeHint.id === "balanced"
+                        ? t.hintBalancedMode
                       : activeHint.id === "free"
                       ? t.hintFreeMode
                       : activeHint.id === "level"
