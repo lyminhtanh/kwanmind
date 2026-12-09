@@ -166,7 +166,7 @@ on this device only. It is never written into the File bản đồ.
 _Avoid_: Pomodoro (in Vietnamese UI text)
 
 **Giọng đọc Chủ đề**:
-The optional read-aloud package (ADR 0045): the browser's system voice reads the selected Chủ đề's subtree in preorder from its Ngăn chi tiết speaker button. Lazy chunk, off by default; no voice picker, no stored audio.
+The optional read-aloud package (ADR 0046): the browser's system voice reads the selected Chủ đề's subtree in preorder from its Ngăn chi tiết speaker button. Lazy chunk, off by default; no voice picker, no stored audio.
 _Avoid_: TTS trả phí, giọng đọc đám mây (in Vietnamese UI text)
 
 **Chế độ trình bày**:
@@ -201,8 +201,17 @@ _Avoid_: Mô tả
 A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them.
 _Avoid_: Outline (in Vietnamese UI text)
 
+**Việc**:
+A Chủ đề whose checkbox exists — the thing the person ticks when done. Unfinished = unticked. _Avoid_: Task/Todo item (confuses Việc with Bài)
+
 **Việc chưa xong**:
-A Chủ đề whose checkbox exists and is unticked. The Dàn ý can show only these, with the path to them.
+A Chủ đề whose checkbox exists and is unticked. The Dàn ý can show only these, with the path to them; with a Hạn it sorts overdue first, then Hôm nay, then upcoming.
+
+**Hạn**:
+The local calendar day (`YYYY-MM-DD`, File field `due`, ADR 0045) the person sets for a Việc in the Ngăn chi tiết. Absent = no due date. _Avoid_: Deadline (implies an absolute moment), ngày hết hạn
+
+**Quá hạn**:
+A Việc unticked whose Hạn is before local today, shown with icon+text (never colour alone, with the day count). Due today is the separate state "Hôm nay", not yet overdue. _Avoid_: Overdue standing alone without the day count
 
 **Tiến độ**:
 The share of done checkbox children under a Chủ đề. It appears only when at least two children have checkboxes.

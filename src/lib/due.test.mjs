@@ -1,0 +1,26 @@
+import assert from "node:assert/strict"; import { test } from "node:test";
+import { parseMindmapDetailed, serializeMindmap, setDue, setDone, dueStatus, isValidDueDate } from "./mindmap.ts";
+const file = (due) => ({ langs:["vi"], root:{ t:{vi:"Gốc"}, d:{vi:"đ"}, c:[{t:{vi:"Việc A"}, d:{vi:"đ"}, due}] } });
+test("due valid calendar only", () => {
+  assert.equal(isValidDueDate("2026-02-29"), false); assert.equal(isValidDueDate("2024-02-29"), true);
+  assert.equal(isValidDueDate("09/12/2026"), false);
+});
+test("parse keeps valid due, drops invalid reported; roundtrip via serialize", () => {
+  const ok = parseMindmapDetailed(file("2026-12-10")); const n = ok.state.nodes.find(x=>x.text.vi==="Việc A");
+  assert.equal(n.due,"2026-12-10"); assert.deepEqual(ok.skippedDueDates,[]);
+  const bad = parseMindmapDetailed(file("2026-13-40")); assert.equal(bad.state.nodes.find(x=>x.text.vi==="Việc A").due,null);
+  assert.equal(bad.skippedDueDates.length,1);
+});
+test("status: done clears overdue, today distinct, null checkbox never overdue", () => {
+  const st=(done,due)=>dueStatus({done,due},"2026-12-09");
+  assert.equal(st(false,"2026-12-08"),"overdue"); assert.equal(st(true,"2026-12-08"),"done");
+  assert.equal(st(false,"2026-12-09"),"today"); assert.equal(st(false,"2026-12-10"),"upcoming");
+  assert.equal(st(null,"2026-12-01"),"none"); assert.equal(st(false,null),"none");
+});
+test("setDue validates, serialize only for Việc", () => {
+  let s = parseMindmapDetailed(file(undefined)).state; const id = s.nodes.find(x=>x.text.vi==="Việc A").id;
+  s = setDone(s,id,false); s = setDue(s,id,"2026-12-11"); assert.equal(s.nodes.find(x=>x.id===id).due,"2026-12-11");
+  assert.equal(setDue(s,id,"junk").nodes.find(x=>x.id===id).due,"2026-12-11");
+  const out = serializeMindmap(s,"vi").file; assert.equal(out.root.c[0].due,"2026-12-11");
+  s = setDue(s,id,null); assert.equal(serializeMindmap(s,"vi").file.root.c[0].due, undefined);
+});

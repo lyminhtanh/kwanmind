@@ -50,6 +50,8 @@ interface Props {
   onRemoveColor?: () => void;
   externalUrl?: string | null;
   onExternalUrlChange?: (value: string) => void;
+  dueValue?: string | null;
+  onDueChange?: (value: string | null) => void;
   imageUrl?: string | null;
   imageOverBudget?: boolean;
   onAttachImage?: (file: File) => void;
@@ -98,6 +100,8 @@ export function NotePanel({
   onRemoveColor,
   externalUrl = null,
   onExternalUrlChange,
+  dueValue = null,
+  onDueChange,
   imageUrl = null,
   imageOverBudget = false,
   onAttachImage,
@@ -203,6 +207,16 @@ export function NotePanel({
           <div style={{ marginTop: 10 }}>
             <span className="km-lb">{t.topicColor}</span>
             <Suspense fallback={null}><TopicColorPicker labels={colorLabels} value={colorValue} noneLabel={t.topicColorDefault} locked={locked} onPick={onPickColor} onRemove={onRemoveColor} /></Suspense>
+          </div>
+        ) : null}
+        {onDueChange ? (
+          <div style={{ marginTop: 10 }}>
+            <label className="km-lb" htmlFor="km-due">{t.dueLabel}</label>
+            <div style={{ display: "flex", gap: 6, marginTop: 4, alignItems: "center" }}>
+              <input id="km-due" key={dueValue ?? ""} type="date" defaultValue={dueValue ?? ""} aria-label={t.dueLabel} disabled={locked}
+                onBlur={(e) => { const v = e.currentTarget.value || null; if (v !== (dueValue ?? null)) onDueChange(v); }} style={{ flex: 1, minWidth: 0 }} />
+              {dueValue ? (<button type="button" onClick={() => onDueChange(null)} disabled={locked}>{t.dueClear}</button>) : null}
+            </div>
           </div>
         ) : null}
         {onExternalUrlChange ? (

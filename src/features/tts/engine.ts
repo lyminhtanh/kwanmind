@@ -1,4 +1,4 @@
-// Pure read-aloud queue logic (ADR 0045). The synth is injected so unit
+// Pure read-aloud queue logic (ADR 0046). The synth is injected so unit
 // tests drive a fake; the browser adapter lives in controller.ts.
 
 export interface SpeechVoiceLike { lang: string; default?: boolean; name?: string }

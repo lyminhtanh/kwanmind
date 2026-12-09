@@ -1,4 +1,4 @@
-# Spec — Giọng đọc Chủ đề (Topic read-aloud, ADR 0045)
+# Spec — Giọng đọc Chủ đề (Topic read-aloud, ADR 0046)
 
 ## Behaviour
 - Lazy `tts` package (registry, chunk `feature-tts`), off by default; chunk SEL/Giọng only downloads on enable.

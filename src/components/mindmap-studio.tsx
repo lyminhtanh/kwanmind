@@ -41,6 +41,7 @@ import {
   setActiveLibraryEntry,
   setCollapsed,
   setDone,
+  setDue,
   shouldOpenOutlineFirst,
   setLevel,
   setText,
@@ -149,7 +150,6 @@ import {
 } from "@/lib/canvas-styles";
 import { buildOpml, parseOpml, OpmlError, OPML_MAX_BYTES } from "@/lib/opml";
 import { STYLE_GALLERY, galleryStyleById } from "@/lib/style-gallery";
-import { decodeShareFragment, encodeShareFragment, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, shareFragmentFromHash, ShareLinkError } from "@/lib/share-link";
 import {
   DriveReloginError,
   disconnectGoogle,
@@ -169,7 +169,6 @@ import type { FeatureChip, FeatureHandle, FeaturePorts } from "@/lib/features/po
 import { CommandPalette, type PaletteCommand } from "./studio/CommandPalette";
 import { FindReplacePanel } from "./studio/FindReplacePanel";
 import { IconPicker } from "./studio/IconPicker";
-import { resizeAndStoreImage, loadImageUrls, loadImageDataUrls, loadImageBytes, deleteMedia, mediaOverBudget, storeAttachment, loadAttachmentUrls } from "@/lib/node-image";
 import { ShapePicker } from "./studio/ShapePicker";
 import { LinkIcon, TopicIcon } from "./studio/TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
@@ -203,7 +202,7 @@ type StyleEditorDraft = {
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
 const TTS_MANIFEST = getFeatureManifest("tts") as FeatureManifest;
-
+const DUE_MANIFEST = getFeatureManifest("due-reminders") as FeatureManifest;
 interface PresentationSession {
   snapshotState: MapState;
   maxLevel: number;
@@ -707,12 +706,16 @@ export function MindmapStudio() {
   const [sharedMap, setSharedMap] = useState<MapState | null>(null);
   const [sharedError, setSharedError] = useState(false);
   useEffect(() => {
-    const frag = shareFragmentFromHash(window.location.hash);
-    if (!frag) return;
+    // Lazy (ADR 0045): share-link chunk loads only when a #map= link is opened.
+    if (!window.location.hash.startsWith("#map=")) return;
     let cancelled = false;
-    decodeShareFragment(frag)
-      .then((s) => { if (!cancelled) setSharedMap(s); })
-      .catch(() => { if (!cancelled) setSharedError(true); });
+    void (async () => {
+      const { shareFragmentFromHash, decodeShareFragment } = await import("@/lib/share-link");
+      const frag = shareFragmentFromHash(window.location.hash);
+      if (!frag) return;
+      try { const s = await decodeShareFragment(frag); if (!cancelled) setSharedMap(s); }
+      catch { if (!cancelled) setSharedError(true); }
+    })();
     return () => { cancelled = true; };
   }, []);
   const saveSharedCopy = () => {
@@ -1311,7 +1314,7 @@ export function MindmapStudio() {
     presentationRef.current = presentation;
   });
 
-  // Read-aloud (ADR 0045): stop speech when the selected topic changes,
+  // Read-aloud (ADR 0046): stop speech when the selected topic changes,
   // the map locks, or presentation starts.
   const ttsStopKeyRef = useRef("");
   useEffect(() => {
@@ -2504,38 +2507,41 @@ export function MindmapStudio() {
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
   const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({});
   const attachmentRefsKey = map.nodes.flatMap((n) => (n.attachments ?? []).map((a) => a.ref)).join(",");
-  useEffect(() => { let alive = true; void loadAttachmentUrls(map).then((u) => { if (alive) setAttachmentUrls(u); }); return () => { alive = false; }; // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { let alive = true; if (!map.nodes.some((n) => n.attachments?.length)) return; void import("@/lib/node-image").then(({ loadAttachmentUrls }) => loadAttachmentUrls(map)).then((u) => { if (alive) setAttachmentUrls(u); }).catch(() => {}); return () => { alive = false; }; // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attachmentRefsKey]);
   const imageRefsKey = map.nodes.map((n) => n.image?.ref ?? "").join(",");
   useEffect(() => {
     let alive = true;
-    void loadImageUrls(map).then((urls) => { if (alive) setImageUrls(urls); });
+    if (!imageRefsKey.split(",").some(Boolean)) return;
+    // Lazy (ADR 0045): media-store chunk loads only for maps that carry images.
+    void import("@/lib/node-image").then(({ loadImageUrls }) => loadImageUrls(map)).then((urls) => { if (alive) setImageUrls(urls); }).catch(() => {});
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imageRefsKey]);
   const attachImage = async (file: File) => {
     if (!selected) return;
     try {
+      const { resizeAndStoreImage } = await import("@/lib/node-image");
       const { image } = await resizeAndStoreImage(file);
       commit(setTopicImage(map, selected.id, image));
     } catch { setPdfError(t.imageBudgetWarn); window.setTimeout(() => setPdfError(null), 6000); }
   };
   const attachFile = async (file: File) => {
     if (!selected) return;
-    try { const att = await storeAttachment(file); commit(addAttachment(map, selected.id, att)); }
+    try { const { storeAttachment } = await import("@/lib/node-image"); const att = await storeAttachment(file); commit(addAttachment(map, selected.id, att)); }
     catch { setPdfError(t.imageBudgetWarn); window.setTimeout(() => setPdfError(null), 6000); }
   };
   const removeAttachmentById = (attachmentId: string) => {
     if (!selected) return;
     const att = (selected.attachments ?? []).find((a) => a.id === attachmentId);
     commit(removeAttachment(map, selected.id, attachmentId));
-    if (att && !map.nodes.some((n) => (n.attachments ?? []).some((a) => a.ref === att.ref && a.id !== attachmentId))) void deleteMedia(att.ref).catch(() => {});
+    if (att && !map.nodes.some((n) => (n.attachments ?? []).some((a) => a.ref === att.ref && a.id !== attachmentId))) void import("@/lib/node-image").then(({ deleteMedia }) => deleteMedia(att.ref)).catch(() => {});
   };
   const removeImage = () => {
     if (!selected?.image) return;
     const ref = selected.image.ref;
     commit(setTopicImage(map, selected.id, null));
-    if (!map.nodes.some((n) => n.id !== selected.id && n.image?.ref === ref)) void deleteMedia(ref).catch(() => {});
+    if (!map.nodes.some((n) => n.id !== selected.id && n.image?.ref === ref)) void import("@/lib/node-image").then(({ deleteMedia }) => deleteMedia(ref)).catch(() => {});
   };
   const exportPdf = async () => {
     try {
@@ -2549,7 +2555,7 @@ export function MindmapStudio() {
         layout: mode,
         showHulls: hullOn,
         showSecond: !easyRead && maxLevel > 1,
-        nodeImageBytes: await loadImageBytes(displayMap),
+        nodeImageBytes: await (await import("@/lib/node-image")).loadImageBytes(displayMap),
       });
       const url = URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" }));
       const a = document.createElement("a");
@@ -2754,6 +2760,7 @@ export function MindmapStudio() {
   };
   const createShareLink = async () => {
     if (!window.confirm(t.sharePrivacy)) return;
+    const { encodeShareFragment, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, ShareLinkError } = await import("@/lib/share-link");
     try {
       const frag = await encodeShareFragment(map);
       const url = `${window.location.pathname}${window.location.search}${SHARE_HASH_PREFIX}${frag}`;
@@ -3034,6 +3041,7 @@ export function MindmapStudio() {
         pomodoroCommitRef.current(setDone(current, topicId, done));
         return { ok: true };
       },
+      tasks: () => pomodoroMapRef.current.nodes.filter((n) => n.done !== null).map((n) => ({ id: n.id, due: n.due ?? null, done: n.done })),
     },
     clock: {
       now: () => Date.now(),
@@ -3087,6 +3095,7 @@ export function MindmapStudio() {
     },
   });
   const loadFeature = async (manifest: FeatureManifest): Promise<boolean> => {
+    if (manifest.enabledWhen && !manifest.enabledWhen()) return false;
     if (featureHandlesRef.current.has(manifest.id)) return true;
     try {
       const mod = await manifest.loader();
@@ -3134,7 +3143,7 @@ export function MindmapStudio() {
     featureAutoLoadRef.current = true;
     if (enabledFeatures.size === 0) return;
     persistEnabledFeatures(enabledFeatures);
-    for (const manifest of [POMODORO_MANIFEST]) {
+    for (const manifest of [POMODORO_MANIFEST, DUE_MANIFEST]) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time lazy load of a previously enabled package
       if (enabledFeatures.has(manifest.id)) void loadFeature(manifest);
     }
@@ -3150,7 +3159,7 @@ export function MindmapStudio() {
       layout: mode,
       showHulls: hullOn,
       showSecond: !easyRead && maxLevel > 1,
-      nodeImages: await loadImageDataUrls(displayMap),
+      nodeImages: await (await import("@/lib/node-image")).loadImageDataUrls(displayMap),
     });
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
     try {
@@ -4033,7 +4042,7 @@ export function MindmapStudio() {
                   >
                     {`${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
                   </button>
-                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- ADR 0045 toggle state */}
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- ADR 0046 toggle state */}
                   <button
                     role="menuitem"
                     aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)}
@@ -4044,6 +4053,10 @@ export function MindmapStudio() {
                   >
                     {`${t.ttsTitle}: ${enabledFeatures.has(TTS_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
                   </button>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO due toggle state */}
+                  <button role="menuitem" aria-pressed={enabledFeatures.has(DUE_MANIFEST.id)}
+                    onClick={() => { setMoreOpen(false); const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); }}>
+                    {`${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}                  </button>
                   {featureLoadError ? <div className="km-lb">{t.pomodoroLoadError}</div> : null}
                   <button
                     role="menuitem"
@@ -4965,6 +4978,7 @@ export function MindmapStudio() {
                 onColorFilter={setTopicColorFilter}
                 colorLabels={topicColorLabels}
                 allColorLabel={t.topicColorAll}
+                dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone }}
               />
             )}
 
@@ -5060,6 +5074,8 @@ export function MindmapStudio() {
             onLangChange={setCurLang}
             onJump={goToTopic}
             iconValue={selected?.icon ?? null}
+            dueValue={selected?.due ?? null}
+            onDueChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setDue(map, selected.id, v)); } : undefined}
             externalUrl={selected?.url ?? null}
             onExternalUrlChange={(value) => {
               if (!selected) return;
@@ -5076,7 +5092,7 @@ export function MindmapStudio() {
               if (selected) commit(setTopicIcon(map, selected.id, null));
             }}
             imageUrl={selected?.image ? imageUrls[selected.image.ref] ?? null : null}
-            imageOverBudget={mediaOverBudget(map)}
+            imageOverBudget={map.nodes.reduce((sum, n) => sum + (n.image?.bytes ?? 0), 0) > 50 * 1024 * 1024}
             onAttachImage={attachImage}
             onRemoveImage={removeImage}
             attachments={selected?.attachments ?? []}
@@ -5316,7 +5332,7 @@ export function MindmapStudio() {
           onDriveEvent={(event) => void runDriveEvent(event)}
         />
       ) : null}
-      {pomodoroPanelOpen && !focusMode && pomodoroPanelComponent && enabledFeatures.has(POMODORO_MANIFEST.id)
+      {pomodoroPanelOpen && !focusMode && pomodoroPanelComponent && (enabledFeatures.has(POMODORO_MANIFEST.id) || enabledFeatures.has(DUE_MANIFEST.id))
         ? (() => {
             const PomodoroPanelComponent = pomodoroPanelComponent;
             return <PomodoroPanelComponent t={t} onClose={() => setPomodoroPanelOpen(false)} />;

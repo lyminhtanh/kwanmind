@@ -26,11 +26,13 @@ export interface FeaturePorts {
   map: {
     /** Read the currently selected topic at call time (no live tracking). */
     selection(): FeatureSelection | null;
-    /** Subtree text in preorder for read-aloud (ADR 0045); lang defaults to primary. */
+    /** Subtree text in preorder for read-aloud (ADR 0046); lang defaults to primary. */
     topicText(topicId: number, lang?: string): { id: number; lang: string; text: string }[];
     /** Set one topic's done flag through the host commit path (undoable,
      * refused while the editing lock is on, no-op when the topic is gone). */
     writeDone(topicId: number, done: boolean): WriteDoneResult;
+    /** Read-only Việc list for due reminders (ADR 0045); [] when host lacks it. */
+    tasks?: () => { id: number; due: string | null; done: boolean | null }[];
   };
   clock: {
     now(): number;
