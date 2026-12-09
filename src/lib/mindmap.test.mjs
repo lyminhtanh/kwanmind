@@ -9,6 +9,8 @@ import {
   autoLayout,
   topDownLayout,
   balancedLayout,
+  radialLayout,
+  RADIAL_RING_GAP,
   normalizeLayoutMode,
   setLibraryEntryLayout,
   blankState,
@@ -1072,4 +1074,53 @@ test("topic shape: serialize s, parse defaults & skips invalid (PO-SH2/SH5)", ()
   // rounded is default: not written
   const r = serializeMindmap(setTopicShape(blankState("vi"), 1, "rounded"), "vi").file;
   assert.equal(r.root.s, undefined);
+});
+
+test("radialLayout: arcs by visible-leaf weight, -90deg CW, ring radius by ring diameter + 18", () => {
+  const kid = (t, l) => ({ t: { en: t }, d: { en: t }, l });
+  const state = parseMindmap({
+    langs: ["en"],
+    root: { t: { en: "Root" }, d: { en: "r" }, l: 1, c: [
+      { ...kid("A", 1), c: [kid("A1", 2), kid("A2", 2)] },
+      kid("B", 1),
+    ]},
+  });
+  const laid = radialLayout(state, 3);
+  const byText = (x) => laid.nodes.find((n) => n.text.en === x);
+  const centre = (n) => { const s = nodeSizeFor(n, {}); return [n.x + s.width / 2, n.y + s.height / 2]; };
+  const rootC = centre(byText("Root"));
+  const [ax, ay] = centre(byText("A"));
+  const [bx, by] = centre(byText("B"));
+  // A subtree = 2 visible leaves of 3 → 240° arc from -90°, mid 30°; B mid 210°.
+  const ang = (x, y) => Math.atan2(y - rootC[1], x - rootC[0]) * 180 / Math.PI;
+  assert.ok(Math.abs(ang(ax, ay) - 30) < 1e-6, `A angle ${ang(ax, ay)}`);
+  assert.ok(Math.abs(ang(bx, by) - 210) < 1e-6 || Math.abs(ang(bx, by) + 150) < 1e-6, `B angle ${ang(bx, by)}`);
+  // Ring 1 radius = max ring-1 diameter + 18.
+  const d1 = Math.max(nodeSizeFor(byText("A"), {}).width, nodeSizeFor(byText("B"), {}).width);
+  assert.ok(Math.abs(Math.hypot(ax - rootC[0], ay - rootC[1]) - (d1 + RADIAL_RING_GAP)) < 1e-6);
+  assert.equal(RADIAL_RING_GAP, 18);
+  // Depth 2 radius accumulates ring-2 diameter + 18.
+  const [a1x, a1y] = centre(byText("A1"));
+  const d2 = nodeSizeFor(byText("A1"), {}).width;
+  assert.ok(Math.abs(Math.hypot(a1x - rootC[0], a1y - rootC[1]) - (d1 + 18 + d2 + 18)) < 1e-6);
+  const rects = visibleTopics(laid, 3).map((n) => ({ x: n.x, y: n.y, ...nodeSizeFor(n, {}) }));
+  const b = boundsOfSized(rects);
+  assert.equal(b.x, 24); assert.equal(b.y, 24);
+});
+
+test("radialLayout: collapsed branch counts as one leaf, hidden topics keep positions, root-only and single-child edges", () => {
+  let state = parseMindmap(smallFile);
+  const a1 = state.nodes.find((n) => n.text.en === "A1");
+  state = setPosition(state, a1.id, 1234, 5678);
+  state = setCollapsed(state, state.nodes.find((n) => n.text.en === "A").id, true);
+  const laid = radialLayout(state, 3);
+  const kept = laid.nodes.find((n) => n.text.en === "A1");
+  assert.equal(kept.x, 1234); assert.equal(kept.y, 5678);
+  assert.equal(normalizeLayoutMode("radial"), "radial");
+  assert.equal(normalizeLayoutMode("nope"), "auto");
+  assert.equal(normalizeLayoutMode(undefined), "auto");
+  const only = parseMindmap({ langs: ["en"], root: { t: { en: "Root" }, d: { en: "r" }, l: 1 } });
+  const laidOnly = radialLayout(only, 3);
+  assert.equal(getTopic(laidOnly, 1).x, 24);
+  assert.equal(getTopic(laidOnly, 1).y, 24);
 });

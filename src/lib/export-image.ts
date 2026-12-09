@@ -132,6 +132,18 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
       );
       continue;
     }
+    if (opts.layout === "radial") {
+      const x1 = X(parent.x + ps.width / 2);
+      const y1 = Y(parent.y + ps.height / 2);
+      const x2 = X(n.x + ns.width / 2);
+      const y2 = Y(n.y + ns.height / 2);
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      parts.push(
+        `<path d="M${fmt(x1)} ${fmt(y1)}C${fmt(mx)} ${fmt(my)} ${fmt(mx)} ${fmt(my)} ${fmt(x2)} ${fmt(y2)}" fill="none" stroke="${palette.line}" stroke-width="2" opacity="0.7"/>`,
+      );
+      continue;
+    }
     const leftSide = opts.layout === "balanced" && n.x < parent.x;
     const x1 = X(leftSide ? parent.x : parent.x + ps.width);
     const y1 = Y(parent.y + ps.height / 2);
@@ -181,7 +193,7 @@ function nodeSvg(
   const root = n.id === 1;
   const primary = n.text[lang] ?? Object.values(n.text)[0] ?? "";
   const otherLang = state.langs.find((c) => c !== lang && n.text[c]);
-  const autoLike = opts.layout === "auto" || opts.layout === "topdown" || opts.layout === "balanced";
+  const autoLike = opts.layout === "auto" || opts.layout === "topdown" || opts.layout === "balanced" || opts.layout === "radial";
   const showSub = !!otherLang && (autoLike ? size.subLines > 0 : true);
   const hasCheckbox = n.done !== null;
   const textX = x + 12 + topicShapeInset(n.shape) + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);
