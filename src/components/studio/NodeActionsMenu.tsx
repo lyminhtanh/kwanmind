@@ -1,0 +1,169 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+export interface NodeMenuLabels {
+  child: string;
+  sibling: string;
+  checkbox: string;
+  collapse: string;
+  multi: string;
+  branchFocus: string;
+  exitBranchFocus: string;
+  mark: string;
+  shape: string;
+  crosslink: string;
+  openRail: string;
+  del: string;
+}
+
+export interface NodeMenuActions {
+  addChild: () => void;
+  addSibling: () => void;
+  toggleDone: () => void;
+  toggleCollapse: () => void;
+  toggleMulti: () => void;
+  toggleBranchFocus: () => void;
+  openIcon: () => void;
+  openShape: () => void;
+  toggleCrosslink: () => void;
+  openRail: () => void;
+  delete: () => void;
+}
+
+interface Props {
+  labels: NodeMenuLabels;
+  actions: NodeMenuActions;
+  onClose: () => void;
+  locked: boolean;
+  isRoot: boolean;
+  /** Always list child/sibling/checkbox/collapse (context menu); the floatbar ⋯ only folds them in on narrow screens. */
+  full: boolean;
+  done: boolean | null;
+  collapsed: boolean;
+  hasChildren: boolean;
+  multiActive: boolean;
+  branchFocused: boolean;
+  crosslinkActive: boolean;
+  autoFocus?: boolean;
+}
+
+/** The one per-node command list (ADR 0048): floatbar ⋯ and the canvas context menu render the same items. */
+export function NodeActionsMenu({
+  labels: t,
+  actions,
+  onClose,
+  locked,
+  isRoot,
+  full,
+  done,
+  hasChildren,
+  multiActive,
+  branchFocused,
+  crosslinkActive,
+  autoFocus = false,
+}: Props) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    rootRef.current?.querySelector<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)')?.focus();
+  }, [autoFocus]);
+
+  const run = (fn: () => void) => () => {
+    fn();
+    onClose();
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
+    const items = [...rootRef.current!.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)')];
+    if (!items.length) return;
+    e.preventDefault();
+    const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next =
+      e.key === "Home"
+        ? items[0]
+        : e.key === "End"
+          ? items[items.length - 1]
+          : items[(idx + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length];
+    next?.focus();
+  };
+
+  return (
+    <div ref={rootRef} className="km-menucol" role="menu" onKeyDown={onKeyDown}>
+      {full ? (
+        <button role="menuitem" disabled={locked} onClick={run(actions.addChild)}>
+          {t.child}
+        </button>
+      ) : null}
+      {!isRoot ? (
+        <>
+          {full ? (
+            <>
+              <button role="menuitem" disabled={locked} onClick={run(actions.addSibling)}>
+                {t.sibling}
+              </button>
+              {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
+              <button
+                role="menuitem"
+                disabled={locked}
+                aria-pressed={done !== null}
+                className={done !== null ? "on" : ""}
+                onClick={run(actions.toggleDone)}
+              >
+                {t.checkbox}
+              </button>
+              {hasChildren ? (
+                <button role="menuitem" onClick={run(actions.toggleCollapse)}>
+                  {t.collapse}
+                </button>
+              ) : null}
+            </>
+          ) : null}
+          {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
+          <button
+            role="menuitem"
+            aria-pressed={multiActive}
+            className={multiActive ? "on" : ""}
+            onClick={run(actions.toggleMulti)}
+          >
+            {t.multi}
+          </button>
+          {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-BF toggle state */}
+          <button
+            role="menuitem"
+            aria-pressed={branchFocused}
+            className={branchFocused ? "on" : ""}
+            onClick={run(actions.toggleBranchFocus)}
+          >
+            {branchFocused ? t.exitBranchFocus : t.branchFocus}
+          </button>
+          <button role="menuitem" disabled={locked} onClick={run(actions.openIcon)}>
+            {t.mark}
+          </button>
+          <button role="menuitem" disabled={locked} onClick={run(actions.openShape)}>
+            {t.shape}…
+          </button>
+          {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
+          <button
+            role="menuitem"
+            disabled={locked}
+            aria-pressed={crosslinkActive}
+            className={crosslinkActive ? "on" : ""}
+            onClick={run(actions.toggleCrosslink)}
+          >
+            {t.crosslink}
+          </button>
+          <button role="menuitem" onClick={run(actions.openRail)}>
+            {t.openRail}
+          </button>
+          <span className="km-sep km-seph" aria-hidden="true" />
+          <button role="menuitem" disabled={locked} className="km-danger" onClick={run(actions.delete)}>
+            {t.del}
+          </button>
+        </>
+      ) : null}
+    </div>
+  );
+}

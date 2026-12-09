@@ -110,6 +110,7 @@ import {
 } from "@/lib/export-image";
 import { Dock } from "./studio/Dock";
 import { HeaderIcon } from "./studio/HeaderIcon";
+import { NodeActionsMenu } from "./studio/NodeActionsMenu";
 import {
   loadFirstMap,
   saveFirstMap,
@@ -741,6 +742,28 @@ export function MindmapStudio() {
   const frReturnRef = useRef<HTMLElement | null>(null);
   const [defFocused, setDefFocused] = useState(false);
   const [tbMenuSel, setTbMenuSel] = useState<number | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<{ id: number; x: number; y: number; autoFocus: boolean } | null>(null);
+  const ctxMenuOpen = ctxMenu !== null;
+  const closeCtxMenu = () => setCtxMenu(null);
+  const nodeLongPressRef = useRef<{ id: number; nodeId: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const ctxRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!ctxMenu || !ctxRef.current) return;
+    const r = ctxRef.current.getBoundingClientRect();
+    const ny = Math.max(8, Math.min(ctxMenu.y, window.innerHeight - r.height - 8));
+    const nx = Math.max(8, Math.min(ctxMenu.x, window.innerWidth - r.width - 8));
+    if (ny !== ctxMenu.y || nx !== ctxMenu.x) setCtxMenu({ ...ctxMenu, x: nx, y: ny });
+  }, [ctxMenu]);
+  useEffect(() => {
+    if (!ctxMenuOpen) return;
+    const close = () => setCtxMenu(null);
+    window.addEventListener("resize", close);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("resize", close);
+      window.removeEventListener("blur", close);
+    };
+  }, [ctxMenuOpen]);
   const [iconPopSel, setIconPopSel] = useState<number | null>(null);
   const [shapePopSel, setShapePopSel] = useState<number | null>(null);
   const iconPopOpen = iconPopSel !== null && iconPopSel === sel;
@@ -1358,6 +1381,26 @@ export function MindmapStudio() {
     setSession((s) => pickTopic(s, id));
   };
 
+  // Right-click / long-press / Shift+F10 context menu (ADR 0048): select the
+  // node first (keeping an existing multi-selection it belongs to), then open
+  // the shared floatbar ⋯ command list anchored at the cursor.
+  const openCtxMenu = (id: number, x: number, y: number, autoFocus = false) => {
+    if (presentation || editing === id) return;
+    if (ctxMenu && ctxMenu.id === id) {
+      closeCtxMenu();
+      return;
+    }
+    if (multi.includes(id) && multi.length > 1) {
+      setSession((s) => (s.multi.includes(id) ? { ...s, sel: id } : s));
+    } else if (sel !== id) {
+      pick(id);
+    }
+    setTbMenuSel(null);
+    setIconPopSel(null);
+    setShapePopSel(null);
+    setCtxMenu({ id, x, y, autoFocus });
+  };
+
   const addChildAndEdit = (parentId: number, at?: { x: number; y: number }) => {
     setSession((s) => addChildSession(s, parentId, curLang, at));
   };
@@ -1701,6 +1744,12 @@ export function MindmapStudio() {
         focusCloudBtn();
         return;
       }
+      if (e.key === "Escape" && ctxMenu) {
+        const id = ctxMenu.id;
+        setCtxMenu(null);
+        document.querySelector<HTMLElement>(`[data-node-id="${id}"]`)?.focus();
+        return;
+      }
       if (e.key === "Escape" && tbMenuOpen) {
         setTbMenuSel(null);
         tbBtnRef.current?.focus();
@@ -1748,6 +1797,18 @@ export function MindmapStudio() {
         setFocusedBranchId((cur) => (cur === sel ? null : sel));
         return;
       }
+      if (
+        ((e.shiftKey && e.key === "F10") || e.key === "ContextMenu") &&
+        view === "map" &&
+        inStage &&
+        !ctxMenu
+      ) {
+        e.preventDefault();
+        const el = document.querySelector<HTMLElement>(`[data-node-id="${sel}"]`);
+        const r = el?.getBoundingClientRect();
+        openCtxMenu(sel, r ? r.right : 16, r ? r.top : 16, true);
+        return;
+      }
       if (!inStage && view !== "map") return;
       if (
         e.key === "F2" &&
@@ -1782,7 +1843,7 @@ export function MindmapStudio() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -2077,6 +2138,18 @@ export function MindmapStudio() {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if ((e.target as HTMLElement).closest("input, textarea, button")) return;
     if (editing === node.id) return;
+    if (e.pointerType !== "mouse" && focusedBranchId === null) {
+      if (nodeLongPressRef.current) clearTimeout(nodeLongPressRef.current.timer);
+      const lp = { id: e.pointerId, nodeId: node.id, x: e.clientX, y: e.clientY, timer: undefined as unknown as ReturnType<typeof setTimeout> };
+      lp.timer = setTimeout(() => {
+        nodeLongPressRef.current = null;
+        dragAbortRef.current?.();
+        // eslint-disable-next-line react-hooks/purity -- event timestamp, not render
+        suppressUntilRef.current = performance.now() + 600;
+        openCtxMenu(node.id, lp.x, lp.y);
+      }, 500);
+      nodeLongPressRef.current = lp;
+    }
     if (locked) {
       if (e.ctrlKey || e.metaKey) {
         const r = applyPointerSelect(session, node.id, "toggle");
@@ -2200,11 +2273,12 @@ export function MindmapStudio() {
     window.addEventListener("pointerup", onUp);
   };
 
-  const anyPopoverOpen = libOpen || displayOpen || moreOpen || tbMenuOpen || iconPopOpen || dockZoomOpen;
+  const anyPopoverOpen = libOpen || displayOpen || moreOpen || tbMenuOpen || ctxMenuOpen || iconPopOpen || dockZoomOpen;
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
     const onWheel = (e: WheelEvent) => {
+      if (ctxMenuOpen) setCtxMenu(null);
       if (presentation) {
         e.preventDefault();
         return;
@@ -2236,7 +2310,7 @@ export function MindmapStudio() {
       stage.removeEventListener("wheel", onWheel);
       stage.removeEventListener("gesturestart", onGesture as EventListener);
     };
-  }, [editing, anyPopoverOpen, presentation]);
+  }, [editing, anyPopoverOpen, ctxMenuOpen, presentation]);
 
   const clampZoom = (z: number) => Math.max(0.3, Math.min(2, z));
   const onStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -2327,12 +2401,17 @@ export function MindmapStudio() {
       }
       return;
     }
+    if (nodeLongPressRef.current && Math.hypot(e.clientX - nodeLongPressRef.current.x, e.clientY - nodeLongPressRef.current.y) > 10) {
+      clearTimeout(nodeLongPressRef.current.timer);
+      nodeLongPressRef.current = null;
+    }
     if (locked && lockDownRef.current && Math.hypot(e.clientX - lockDownRef.current.x, e.clientY - lockDownRef.current.y) > 6) {
       noteLockAttempt();
       lockDownRef.current = null;
     }
     if (stagePointersRef.current.has(e.pointerId)) {
-      stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ctxMenuOpen && !(e.target as HTMLElement).closest("[data-ctxmenu]")) setCtxMenu(null);
+    stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
     if (editing !== null) pinchRef.current = null;
     const pinch = pinchRef.current;
@@ -2388,6 +2467,10 @@ export function MindmapStudio() {
         }
       }
       return;
+    }
+    if (nodeLongPressRef.current?.id === e.pointerId) {
+      clearTimeout(nodeLongPressRef.current.timer);
+      nodeLongPressRef.current = null;
     }
     stagePointersRef.current.delete(e.pointerId);
     const pinch = pinchRef.current;
@@ -3420,6 +3503,7 @@ export function MindmapStudio() {
   }, [candidateSig]);
 
   const selTopic = selected;
+  const ctxTopic = ctxMenu ? getTopic(map, ctxMenu.id) : undefined;
   const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
   const showFloatbar =
     view === "map" && !presentation && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id);
@@ -4462,6 +4546,14 @@ export function MindmapStudio() {
                             .join(" ")}
                           style={{ left: p.x, top: p.y, width: sz.width, minHeight: sz.height }}
                           onPointerDown={(e) => onNodePointerDown(e, n)}
+                          onContextMenu={(e) => {
+                            if (presentation) return;
+                            if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable='true']")) return;
+                            if (editing === n.id) return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            openCtxMenu(n.id, e.clientX, e.clientY);
+                          }}
                           onDoubleClick={(e) => {
                             if (presentation) return;
                             // Alt+double-click toggles branch focus (PO-BF);
@@ -4707,126 +4799,32 @@ export function MindmapStudio() {
                                   onClick={() => setTbMenuSel(null)}
                                 />
                                 <div className="km-pop km-tbpop">
-                                  <div className="km-menucol" role="menu">
-                                    {narrow480 ? (
-                                      <>
-                                        <button
-                                          role="menuitem"
-                                          disabled={locked}
-                                          onClick={() => {
-                                            addSiblingAndEdit(sel);
-                                            setTbMenuSel(null);
-                                          }}
-                                        >
-                                          {t.sibling}
-                                        </button>
-                                        {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
-                                        <button
-                                          role="menuitem"
-                                          disabled={locked}
-                                          aria-pressed={selTopic.done !== null}
-                                          className={selTopic.done !== null ? "on" : ""}
-                                          onClick={() => {
-                                            commit(setDone(map, sel, selTopic.done === null ? false : null));
-                                            setTbMenuSel(null);
-                                          }}
-                                        >
-                                          {t.checkbox}
-                                        </button>
-                                        {selChildren.length > 0 ? (
-                                          <button
-                                            role="menuitem"
-                                            onClick={() => {
-                                              commit(setCollapsed(map, sel, !selTopic.collapsed));
-                                              setTbMenuSel(null);
-                                            }}
-                                          >
-                                            {t.collapse}
-                                          </button>
-                                        ) : null}
-                                        <span className="km-sep km-seph" aria-hidden="true" />
-                                      </>
-                                    ) : null}
-                                    {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
-                                    <button
-                                      role="menuitem"
-                                      aria-pressed={multi.length > 1}
-                                      className={multi.length > 1 ? "on" : ""}
-                                      onClick={() => {
-                                        pick(sel);
-                                        setTbMenuSel(null);
-                                      }}
-                                    >
-                                      {t.multi}
-                                    </button>
-                                    {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-BF toggle state */}
-                                    <button
-                                      role="menuitem"
-                                      aria-pressed={focusedBranchId === sel}
-                                      className={focusedBranchId === sel ? "on" : ""}
-                                      onClick={() => {
-                                        toggleBranchFocus(sel);
-                                        setTbMenuSel(null);
-                                      }}
-                                    >
-                                      {focusedBranchId === sel ? t.exitBranchFocus : t.branchFocus}
-                                    </button>
-                                    <button
-                                      role="menuitem"
-                                      disabled={locked}
-                                      onClick={() => {
-                                        setIconPopSel(sel);
-                                        setTbMenuSel(null);
-                                      }}
-                                    >
-                                      {t.mark}
-                                    </button>
-                                    <button
-                                      role="menuitem"
-                                      disabled={locked}
-                                      onClick={() => {
-                                        setShapePopSel(sel);
-                                        setTbMenuSel(null);
-                                      }}
-                                    >
-                                      {t.shape}…
-                                    </button>
-                                    {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
-                                    <button
-                                      role="menuitem"
-                                      disabled={locked}
-                                      aria-pressed={linkFrom !== null}
-                                      className={linkFrom !== null ? "on" : ""}
-                                      onClick={() => {
-                                        toggleCrosslink();
-                                        setTbMenuSel(null);
-                                      }}
-                                    >
-                                      {t.crosslink}
-                                    </button>
-                                    <button
-                                      role="menuitem"
-                                      onClick={() => {
-                                        openRail();
-                                        setTbMenuSel(null);
-                                      }}
-                                    >
-                                      {t.openRail}
-                                    </button>
-                                    <span className="km-sep km-seph" aria-hidden="true" />
-                                    <button
-                                      role="menuitem"
-                                      disabled={locked}
-                                      className="km-danger"
-                                      onClick={() => {
-                                        deleteSelected();
-                                        setTbMenuSel(null);
-                                      }}
-                                    >
-                                      {t.del}
-                                    </button>
-                                  </div>
-                                </div>
+                                  <NodeActionsMenu
+                                  labels={t}
+                                  actions={{
+                                    addChild: () => addChildAndEdit(sel),
+                                    addSibling: () => addSiblingAndEdit(sel),
+                                    toggleDone: () => commit(setDone(map, sel, selTopic.done === null ? false : null)),
+                                    toggleCollapse: () => commit(setCollapsed(map, sel, !selTopic.collapsed)),
+                                    toggleMulti: () => pick(sel),
+                                    toggleBranchFocus: () => toggleBranchFocus(sel),
+                                    openIcon: () => setIconPopSel(sel),
+                                    openShape: () => setShapePopSel(sel),
+                                    toggleCrosslink: () => toggleCrosslink(),
+                                    openRail: () => openRail(),
+                                    delete: () => deleteSelected(),
+                                  }}
+                                  onClose={() => setTbMenuSel(null)}
+                                  locked={locked}
+                                  isRoot={selTopic.id === 1}
+                                  full={narrow480}
+                                  done={selTopic.done}
+                                  collapsed={selTopic.collapsed}
+                                  hasChildren={selChildren.length > 0}
+                                  multiActive={multi.length > 1}
+                                  branchFocused={focusedBranchId === sel}
+                                  crosslinkActive={linkFrom !== null}
+                                /></div>
                               </>
                             ) : null}
                             {iconPopOpen ? (
@@ -4881,6 +4879,49 @@ export function MindmapStudio() {
                           </span>
                         </>
                       ) : null}
+                    </div>
+                  ) : null}
+                  {ctxMenu && ctxTopic && view === "map" && !presentation ? (
+                    <div
+                      ref={ctxRef}
+                      data-ctxmenu=""
+                      style={{
+                        position: "fixed",
+                        left: Math.max(8, Math.min(ctxMenu.x, vw - 248)),
+                        top: Math.max(8, Math.min(ctxMenu.y, Math.max(8, window.innerHeight - 500))),
+                        zIndex: 80,
+                      }}
+                    >
+                      <button className="km-popscrim" aria-label={t.moreActions} onClick={closeCtxMenu} />
+                      <div className="km-pop km-tbpop" style={{ position: "relative" }}>
+                        <NodeActionsMenu
+                          labels={t}
+                          actions={{
+                            addChild: () => addChildAndEdit(ctxMenu.id),
+                            addSibling: () => addSiblingAndEdit(ctxMenu.id),
+                            toggleDone: () => commit(setDone(map, ctxMenu.id, ctxTopic.done === null ? false : null)),
+                            toggleCollapse: () => commit(setCollapsed(map, ctxMenu.id, !ctxTopic.collapsed)),
+                            toggleMulti: () => pick(ctxMenu.id),
+                            toggleBranchFocus: () => toggleBranchFocus(ctxMenu.id),
+                            openIcon: () => setIconPopSel(ctxMenu.id),
+                            openShape: () => setShapePopSel(ctxMenu.id),
+                            toggleCrosslink: () => toggleCrosslink(),
+                            openRail: () => openRail(),
+                            delete: () => deleteSelected(),
+                          }}
+                          onClose={closeCtxMenu}
+                          locked={locked}
+                          isRoot={ctxTopic.id === 1}
+                          full
+                          done={ctxTopic.done}
+                          collapsed={ctxTopic.collapsed}
+                          hasChildren={childrenOf(map, ctxTopic.id).length > 0}
+                          multiActive={multi.length > 1}
+                          branchFocused={focusedBranchId === ctxMenu.id}
+                          crosslinkActive={linkFrom !== null}
+                          autoFocus={ctxMenu.autoFocus}
+                        />
+                      </div>
                     </div>
                   ) : null}
                 </div>

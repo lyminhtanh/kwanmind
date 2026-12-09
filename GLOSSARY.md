@@ -16,6 +16,10 @@ _Avoid_: Mẫu sẵn tải về
 One mind map: a single Chủ đề gốc with every topic under it. A Bản đồ is an ordinary saved thing, like the Bản mẫu.
 _Avoid_: Sơ đồ (for the whole thing), file
 
+**Menu ngữ cảnh**:
+Danh sách lệnh của một Chủ đề (canvas) hoặc một hàng Thư viện, mở bằng chuột phải / long-press / Shift+F10 tại đúng đối tượng đó. Trên canvas nó là cùng danh sách với floatbar ⋯ (ADR 0048); ở Thư viện nó là menu ⋯ sẵn có của hàng.
+_Avoid_: Menu chuột phải (when the trigger is long-press or keyboard)
+
 **Thư viện**:
 Every Bản đồ the person has made, listed in one place to reopen, rename or delete. The Bản mẫu lives there as an ordinary Bản đồ.
 _Avoid_: Danh sách bản đồ (when the place itself is meant)
