@@ -978,6 +978,20 @@ export function isValidDueDate(v: unknown): v is string {
   return dt.getUTCFullYear()===y && dt.getUTCMonth()===m-1 && dt.getUTCDate()===d;
 }
 export function sanitizeDueDate(v: unknown): string | null { return isValidDueDate(v) ? v : null; }
+/** ADR 0052 quick-pick arithmetic on local YYYY-MM-DD days (UTC noon-free math). */
+export function addDueDays(iso: string, days: number): string {
+  const [y,m,d]=iso.split("-").map(Number); const dt=new Date(Date.UTC(y,m-1,d+days));
+  const pad=(n:number)=>String(n).padStart(2,"0");
+  return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth()+1)}-${pad(dt.getUTCDate())}`;
+}
+/** Nearest Saturday from today inclusive; Sunday -> next Saturday (+6). */
+export function nextSaturdayISO(iso: string): string {
+  const [y,m,d]=iso.split("-").map(Number); const dow=new Date(Date.UTC(y,m-1,d)).getUTCDay();
+  return addDueDays(iso, dow===0 ? 6 : 6-dow);
+}
+export function dueQuickPicks(todayISO: string): {key:"today"|"tomorrow"|"plus7"|"weekend"; value:string}[] {
+  return [{key:"today",value:todayISO},{key:"tomorrow",value:addDueDays(todayISO,1)},{key:"plus7",value:addDueDays(todayISO,7)},{key:"weekend",value:nextSaturdayISO(todayISO)}];
+}
 export function localTodayISO(now: Date = new Date()): string {
   const pad=(n:number)=>String(n).padStart(2,"0");
   return `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
