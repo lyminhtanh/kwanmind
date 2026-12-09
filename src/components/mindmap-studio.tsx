@@ -108,6 +108,8 @@ import {
 import { branchFocusRoles } from "@/lib/branch-focus";
 import { basePathUrl } from "@/lib/base-path";
 import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
+import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
+import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import {
   STAGE_EXPORT_PALETTES,
   buildMapSvg,
@@ -776,6 +778,10 @@ export function MindmapStudio() {
   const tbMenuOpen = tbMenuSel !== null && tbMenuSel === sel;
   const [helpOpen, setHelpOpen] = useState(false);
   const [hintStore, setHintStore] = useState<HintStore>(readHintStore);
+  // First-open welcome line (ADR 0049): device-local seen state, separate from hint counts.
+  const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => {
+    try { return welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY)); } catch { return false; }
+  });
   const [activeHint, setActiveHint] = useState<{ id: HintId; sig: string } | null>(null);
   const [suppressedSigs, setSuppressedSigs] = useState<string[]>([]);
   const [modeHintPending, setModeHintPending] = useState<{ mode: LayoutMode; seq: number } | null>(null);
@@ -1130,7 +1136,13 @@ export function MindmapStudio() {
     if (r.off) return false;
     return id === "crosslink" ? r.n < 2 : r.n < 3;
   };
+  const markWelcome = (kind: WelcomeSeen) => {
+    setWelcomeSeen(true);
+    try { window.localStorage.setItem(WELCOME_KEY, serializeWelcomeState(kind, new Date().toISOString())); } catch { /* device preference only */ }
+  };
   const learnHint = (id: HintId) => {
+    // Doing a hinted action (edit a Chủ đề, add a child) also resolves the welcome (ADR 0049).
+    if (id === "edit" || id === "child") markWelcome("acted");
     setActiveHint(null);
     setHintStore((st) => (st[id].off ? st : { ...st, [id]: { n: st[id].n, off: true } }));
   };
@@ -1202,6 +1214,9 @@ export function MindmapStudio() {
     setSuppressedSigs([]);
     setActiveHint(null);
     handledSigRef.current = null;
+    // "Show hints again" also brings back the first-open welcome line (ADR 0049).
+    try { window.localStorage.removeItem(WELCOME_KEY); } catch { /* preference only */ }
+    setWelcomeSeen(false);
   };
   useEffect(() => {
     try {
@@ -1425,6 +1440,7 @@ export function MindmapStudio() {
 
   const switchToMap = (id: string) => {
     if (id === lib.activeId) return;
+    markWelcome("acted");
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(setActiveLibraryEntry(flushed, id));
   };
@@ -1448,6 +1464,7 @@ export function MindmapStudio() {
   };
 
   const createMap = () => {
+    markWelcome("acted");
     const flushed = withActiveState(lib, map, Date.now());
     const entry = {
       id: newMapId(),
@@ -1474,6 +1491,7 @@ export function MindmapStudio() {
       folderId: null,
     };
     setLibEdited(addLibraryEntry(flushed, entry));
+    markWelcome("acted");
   };
 
   const renameMap = (id: string, name: string) => {
@@ -3456,10 +3474,12 @@ export function MindmapStudio() {
     );
   }
 
+  // Welcome line is the single active hint while visible (ADR 0049): smart hints stay suppressed.
+  const showWelcome = !welcomeSeen && view === "map" && !focusMode && !presentation;
   const hintAvail = (id: HintId, sig: string) =>
     !suppressedSigs.includes(sig) && (canShowHint(id) || activeHint?.sig === sig);
   let candidate: { id: HintId; sig: string; text: string } | null = null;
-  if (!focusMode && !helpOpen) {
+  if (!focusMode && !helpOpen && !showWelcome) {
     if (editing !== null && hintAvail("edit", `edit:${editSeq}`)) {
       candidate = { id: "edit", sig: `edit:${editSeq}`, text: t.hintEdit };
     } else if (linkFrom !== null && hintAvail("crosslink", `link:${armSeq}`)) {
@@ -5405,7 +5425,7 @@ export function MindmapStudio() {
           reviewLines={guideReviewLines}
           currentRootName={getTopic(map, 1)?.text[curLang] ?? ""}
           onClose={() => setGuideOpen(false)}
-          onStart={() => runFlow({ type: "START" })}
+          onStart={() => { markWelcome("acted"); runFlow({ type: "START" }); }}
           onPickGoal={(goal: GoalId) => runFlow({ type: "PICK_GOAL", goal })}
           onNextCenter={(name) => runFlow({ type: "NEXT", name })}
           onNextBranches={(branches) => runFlow({ type: "NEXT", branches })}
@@ -5507,6 +5527,25 @@ export function MindmapStudio() {
       {pdfError && !focusMode ? (
         <div className="km-smartchip" role="status">
           <span>{pdfError}</span>
+        </div>
+      ) : null}
+      {showWelcome ? (
+        <div className="km-welcome" role="status">
+          <span className="km-welcome-text">{t.welcomeLine}</span>
+          <button type="button" className="km-welcome-btn" onClick={() => { markWelcome("acted"); setGuideOpen(true); }}>
+            {t.welcomeFirstMap}
+          </button>
+          {TEMPLATE_INDEX.length > 0 ? (
+            <button type="button" className="km-welcome-btn" onClick={() => setLibOpen(true)}>
+              {t.welcomeFromTemplate}
+            </button>
+          ) : null}
+          <button type="button" className="km-welcome-btn" onClick={() => markWelcome("dismissed")}>
+            {t.welcomeGotIt}
+          </button>
+          <button type="button" aria-label={t.dismissHint} onClick={() => markWelcome("dismissed")}>
+            {"×"}
+          </button>
         </div>
       ) : null}
       {activeHint && candidate?.sig === activeHint.sig && !focusMode ? (
