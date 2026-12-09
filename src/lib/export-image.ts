@@ -8,6 +8,8 @@ import {
   getTopic,
   progressOf,
   topicSize,
+  topicShapeInset,
+  topicShapeRadius,
   visibleTopics,
   wrapLines,
   type LayoutMode,
@@ -182,18 +184,18 @@ function nodeSvg(
   const autoLike = opts.layout === "auto" || opts.layout === "topdown" || opts.layout === "balanced";
   const showSub = !!otherLang && (autoLike ? size.subLines > 0 : true);
   const hasCheckbox = n.done !== null;
-  const textX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);
+  const textX = x + 12 + topicShapeInset(n.shape) + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);
   const progress = progressOf(state, n.id, maxLevel);
   const hasKids = childrenOf(state, n.id).length > 0;
   const availChars = Math.max(
     8,
-    Math.floor((size.width - (textX - x) - 12 - (hasKids ? 18 : 0)) / 7),
+    Math.floor((size.width - (textX - x) - 12 - topicShapeInset(n.shape) - (hasKids ? 18 : 0)) / 7),
   );
   const primaryLines = wrapLines(primary, availChars, autoLike ? 3 : 1);
   const blockH = primaryLines.length * 18 + (showSub ? 14 : 0);
   const blockTop = y + Math.max(4, (size.height - blockH) / 2);
 
-  let svg = `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="14" fill="${palette.nodeBg}" stroke="${root ? palette.root : palette.line}" stroke-width="${root ? 2.5 : 1.5}"/>`;
+  let svg = `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, n.shape))}" fill="${palette.nodeBg}" stroke="${root ? palette.root : palette.line}" stroke-width="${root ? 2.5 : 1.5}"/>`;
 
   if (hasCheckbox) {
     svg += `<rect x="${fmt(x + 10)}" y="${fmt(y + 12)}" width="14" height="14" rx="3" fill="none" stroke="${palette.line}" stroke-width="1.5"/>`;

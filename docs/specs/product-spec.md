@@ -58,8 +58,11 @@ the one-time price is decided in a separate session after sync has run.) Editing
    user palettes (six hex colors, device-local only, never in the File bản
    đồ) created from the Display popover with live preview and a contrast
    guard (save blocked below 4.5:1), applied as inline canvas variables and
-   reused by PNG/PDF export.
-6. **Pinch zoom** (done, PO-C1..C7): two-finger touch pinch (Pointer Events)
+   PNG/PDF export. **Hình dạng** (done, PO-SH, ADR 0034) — one outline per
+   Chủ đề (Bo góc default / Chữ nhật / Viên nang, field `s`, root included),
+   picked in the Ngăn chi tiết or the floating toolbar ⋯, drawn identically
+   in PNG/PDF via one pure radius function; OPML and Dàn ý do not carry it;
+   unknown values are dropped and reported on import.6. **Pinch zoom** (done, PO-C1..C7): two-finger touch pinch (Pointer Events)
    and Chrome/Edge trackpad pinch (Ctrl/Cmd + wheel) on the canvas, anchored
    at the pinch centre / cursor within the existing 0.3–2.0 clamp; stage
    `touch-action: none` with one-finger empty-canvas pan by scrolling the

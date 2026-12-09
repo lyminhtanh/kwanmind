@@ -1,6 +1,8 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type { StudioStrings } from "./strings";
 import { IconPicker } from "./IconPicker";
+import { ShapePicker } from "./ShapePicker";
+import type { TopicShape } from "@/lib/mindmap";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 import { normalizeExternalUrl } from "@/lib/mindmap";
 
@@ -37,6 +39,10 @@ interface Props {
   iconLabels?: Record<TopicIconId, string>;
   onPickIcon?: (id: TopicIconId) => void;
   onRemoveIcon?: () => void;
+  shapeValue?: TopicShape | null;
+  shapeLabels?: Record<TopicShape, string>;
+  onPickShape?: (id: TopicShape) => void;
+  onRemoveShape?: () => void;
   externalUrl?: string | null;
   onExternalUrlChange?: (value: string) => void;
   resizeHandle?: ReactNode;
@@ -68,6 +74,10 @@ export function NotePanel({
   iconLabels,
   onPickIcon,
   onRemoveIcon,
+  shapeValue = null,
+  shapeLabels,
+  onPickShape,
+  onRemoveShape,
   externalUrl = null,
   onExternalUrlChange,
   resizeHandle,
@@ -130,6 +140,19 @@ export function NotePanel({
               noneLabel={t.clearIcon}
               onPick={onPickIcon}
               onRemove={onRemoveIcon}
+            />
+          </div>
+        ) : null}
+        {shapeLabels && onPickShape && onRemoveShape ? (
+          <div style={{ marginTop: 10 }}>
+            <span className="km-lb">{t.shape}</span>
+            <ShapePicker
+              labels={shapeLabels}
+              value={shapeValue}
+              noneLabel={t.shapeDefault}
+              locked={locked}
+              onPick={onPickShape}
+              onRemove={onRemoveShape}
             />
           </div>
         ) : null}

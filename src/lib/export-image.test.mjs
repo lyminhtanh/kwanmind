@@ -65,3 +65,14 @@ test("a topic icon draws its paths, shifts text right 22px and truncates 3 chars
   assert.ok(tokensPlain && tokensIcon);
   assert.equal(Number(tokensIcon) - Number(tokensPlain), 22);
 });
+
+test("buildMapSvg draws topic shape radius (PO-SH7 parity)", async () => {
+  const { setTopicShape } = await import("./mindmap.ts");
+  const base = autoLayout(sampleState(), 3);
+  const rootId = base.nodes[0].id;
+  const pillSvg = buildMapSvg(setTopicShape(base, rootId, "pill"), { lang: "en", maxLevel: 3, palette });
+  // pill radius = min(w,h)/2, not the rounded 14
+  assert.ok(!pillSvg.includes('rx="14" fill="#ffffff"') || /rx="(?!14")/.test(pillSvg));
+  const rectSvg = buildMapSvg(setTopicShape(base, rootId, "rect"), { lang: "en", maxLevel: 3, palette });
+  assert.ok(rectSvg.includes('rx="0"'));
+});

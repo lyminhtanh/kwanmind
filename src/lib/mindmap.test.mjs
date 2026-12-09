@@ -30,6 +30,9 @@ import {
   nodeSizeFor,
   parseMindmap,
   parseMindmapDetailed,
+  setTopicShape,
+  topicShapeRadius,
+  topicShapeInset,
   progressOf,
   removeLibraryEntry,
   removeTopics,
@@ -505,6 +508,35 @@ test("setTopicIcon sets, changes, clears; root and unknown are no-ops; cleared i
   assert.equal(state.nodes[1].icon, null);
   const cleared = serializeMindmap(state, "vi").file;
   assert.equal("i" in cleared.root.c[0], false);
+});
+
+test("topic shape: set/clear incl. root, unknown no-op, serialize s, radius parity", () => {
+  let state = parseMindmap(iconFile(undefined, undefined));
+  const child = state.nodes[1];
+  assert.equal(child.shape ?? null, null);
+  state = setTopicShape(state, child.id, "pill");
+  assert.equal(state.nodes[1].shape, "pill");
+  state = setTopicShape(state, 1, "rect");
+  assert.equal(state.nodes[0].shape, "rect");
+  const before = state;
+  state = setTopicShape(state, 9999, "pill");
+  assert.equal(state, before);
+  const { file } = serializeMindmap(state, "vi");
+  assert.equal(file.root.s, "rect");
+  assert.equal(file.root.c[0].s, "pill");
+  state = setTopicShape(state, child.id, null);
+  assert.equal("s" in serializeMindmap(state, "vi").file.root.c[0], false);
+  state = setTopicShape(state, child.id, "rounded");
+  assert.equal("s" in serializeMindmap(state, "vi").file.root.c[0], false);
+  // import: invalid/non-string dropped + reported, never substituted
+  const bad = parseMindmapDetailed({ ...iconFile(undefined, undefined), root: { ...iconFile(undefined, undefined).root, s: "diamond", c: [{ t: { vi: "Con", en: "Child" }, d: { vi: "đn", en: "rd" }, l: 1, s: 42 }] } });
+  assert.equal(bad.state.nodes[0].shape ?? null, null);
+  assert.equal(bad.state.nodes[1].shape ?? null, null);
+  assert.equal(bad.skippedShapes.length, 2);
+  assert.equal(topicShapeRadius(200, 38, null), 14);
+  assert.equal(topicShapeRadius(200, 38, "rounded"), 14);
+  assert.equal(topicShapeRadius(200, 38, "rect"), 0);
+  assert.equal(topicShapeRadius(200, 38, "pill"), 19);
 });
 
 const linkFile = (rootUrl, childUrl) => ({
@@ -1006,4 +1038,38 @@ test("serializeMindmap never writes folder metadata", () => {
   lib = moveLibraryEntry(lib, "s", "f1");
   const { file } = serializeMindmap(lib.entries[0].state, "en");
   assert.ok(!JSON.stringify(file).includes("folder"));
+});
+
+test("topic shape: radius/inset pure (PO-SH1/SH7)", () => {
+  assert.equal(topicShapeRadius(200, 40, "rounded"), 14);
+  assert.equal(topicShapeRadius(200, 40, null), 14);
+  assert.equal(topicShapeRadius(200, 40, "rect"), 0);
+  assert.equal(topicShapeRadius(200, 40, "pill"), 20);
+  assert.equal(topicShapeInset("pill"), 14);
+  assert.equal(topicShapeInset("rect"), 0);
+});
+test("topic shape: setTopicShape, root allowed, unknown no-op (PO-SH3/SH4)", () => {
+  const s = blankState("vi");
+  const root = s.nodes[0];
+  assert.equal(getTopic(setTopicShape(s, root.id, "pill"), root.id).shape, "pill");
+  assert.equal(getTopic(setTopicShape(s, root.id, "hexagon"), root.id).shape ?? null, null);
+  assert.equal(getTopic(setTopicShape(setTopicShape(s, root.id, "pill"), root.id, null), root.id).shape, null);
+});
+test("topic shape: serialize s, parse defaults & skips invalid (PO-SH2/SH5)", () => {
+  const s = setTopicShape(blankState("vi"), 1, "rect");
+  const { file } = serializeMindmap(s, "vi");
+  assert.equal(file.root.s, "rect");
+  file.root.d = { vi: "đn" };
+  const ok = parseMindmapDetailed(file);
+  assert.equal(getTopic(ok.state, 1).shape, "rect");
+  assert.equal(ok.skippedShapes.length, 0);
+  const bad = JSON.parse(JSON.stringify(file)); bad.root.s = "diamond";
+  const dropped = parseMindmapDetailed(bad);
+  assert.equal(getTopic(dropped.state, 1).shape, null);
+  assert.equal(dropped.skippedShapes.length, 1);
+  const missing = JSON.parse(JSON.stringify(file)); delete missing.root.s;
+  assert.equal(getTopic(parseMindmapDetailed(missing).state, 1).shape, null);
+  // rounded is default: not written
+  const r = serializeMindmap(setTopicShape(blankState("vi"), 1, "rounded"), "vi").file;
+  assert.equal(r.root.s, undefined);
 });

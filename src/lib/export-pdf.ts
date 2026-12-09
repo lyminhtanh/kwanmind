@@ -7,6 +7,8 @@ import {
   childrenOf,
   getTopic,
   progressOf,
+  topicShapeInset,
+  topicShapeRadius,
   visibleTopics,
   wrapLines,
   type LayoutMode,
@@ -273,18 +275,18 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const autoLike = opts.layout === "auto" || opts.layout === "topdown" || opts.layout === "balanced";
     const showSub = !!otherLang && (autoLike ? size.subLines > 0 : true);
     const hasCheckbox = n.done !== null;
-    const textX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);
+    const textX = x + 12 + topicShapeInset(n.shape) + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);
     const progress = progressOf(state, n.id, maxLevel);
     const hasKids = childrenOf(state, n.id).length > 0;
     const availChars = Math.max(
       8,
-      Math.floor((size.width - (textX - x) - 12 - (hasKids ? 18 : 0)) / 7),
+      Math.floor((size.width - (textX - x) - 12 - topicShapeInset(n.shape) - (hasKids ? 18 : 0)) / 7),
     );
     const primaryLines = wrapLines(primary, availChars, autoLike ? 3 : 1);
     const blockH = primaryLines.length * 18 + (showSub ? 14 : 0);
     const blockTop = yTop + Math.max(4, (size.height - blockH) / 2);
 
-    page.drawSvgPath(roundedRectPath(x, yBot, size.width, size.height, 14), {
+    page.drawSvgPath(roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, n.shape)), {
       color: nodeBgC,
       borderColor: root ? rootC : line,
       borderWidth: root ? 2.5 : 1.5,

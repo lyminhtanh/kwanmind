@@ -42,6 +42,7 @@ import {
   setLevel,
   setText,
   setTopicIcon,
+  setTopicShape,
   setTopicUrl,
   topicSize,
   MAX_LIBRARY_FOLDERS,
@@ -150,6 +151,7 @@ import type { FeatureChip, FeatureHandle, FeaturePorts } from "@/lib/features/po
 import { CommandPalette, type PaletteCommand } from "./studio/CommandPalette";
 import { FindReplacePanel } from "./studio/FindReplacePanel";
 import { IconPicker } from "./studio/IconPicker";
+import { ShapePicker } from "./studio/ShapePicker";
 import { LinkIcon, TopicIcon } from "./studio/TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 import { JsonPanel } from "./studio/JsonPanel";
@@ -634,7 +636,9 @@ export function MindmapStudio() {
   const [defFocused, setDefFocused] = useState(false);
   const [tbMenuSel, setTbMenuSel] = useState<number | null>(null);
   const [iconPopSel, setIconPopSel] = useState<number | null>(null);
+  const [shapePopSel, setShapePopSel] = useState<number | null>(null);
   const iconPopOpen = iconPopSel !== null && iconPopSel === sel;
+  const shapePopOpen = shapePopSel !== null && shapePopSel === sel;
   const tbMenuOpen = tbMenuSel !== null && tbMenuSel === sel;
   const [helpOpen, setHelpOpen] = useState(false);
   const [hintStore, setHintStore] = useState<HintStore>(readHintStore);
@@ -976,6 +980,11 @@ export function MindmapStudio() {
     target: t.iconTarget,
     heart: t.iconHeart,
     people: t.iconPeople,
+  };
+  const shapeLabels: Record<"rounded" | "rect" | "pill", string> = {
+    rounded: t.shapeRounded,
+    rect: t.shapeRect,
+    pill: t.shapePill,
   };
   const canShowHint = (id: HintId) => {
     const r = hintStore[id];
@@ -2945,7 +2954,7 @@ export function MindmapStudio() {
 
   const doImport = (raw: string) => {
     try {
-      const { state: next, skippedIcons, skippedExternalLinks } = parseMindmapDetailed(
+      const { state: next, skippedIcons, skippedExternalLinks, skippedShapes } = parseMindmapDetailed(
         JSON.parse(raw) as unknown,
       );
       commit(next);
@@ -2965,6 +2974,13 @@ export function MindmapStudio() {
           ui === "vi"
             ? ` Đã bỏ ${skippedIcons.length} Biểu tượng: ${parts.join(", ")}.`
             : ` Skipped ${skippedIcons.length} marks: ${parts.join(", ")}.`;
+      }
+      if (skippedShapes.length) {
+        const parts = skippedShapes.map((w) => `${w.path} (“${w.id}”)`);
+        msg +=
+          ui === "vi"
+            ? ` Đã bỏ ${skippedShapes.length} Hình dạng: ${parts.join(", ")}.`
+            : ` Skipped ${skippedShapes.length} shapes: ${parts.join(", ")}.`;
       }
       if (skippedExternalLinks.length) {
         const parts = skippedExternalLinks.map((w) => `${w.path} (“${w.url}”)`);
@@ -4051,6 +4067,7 @@ export function MindmapStudio() {
                             "km-node",
                             mode !== "free" ? "auto" : "",
                             n.id === 1 ? "root" : "",
+                            n.shape === "rect" ? "km-node--rect" : n.shape === "pill" ? "km-node--pill" : "",
                             !presentation && multi.includes(n.id) ? "sel" : "",
                             presentation && n.id === presentTopicId ? "present-target" : "",
                             linkFrom !== null && n.id !== linkFrom ? "tg" : "",
@@ -4345,6 +4362,16 @@ export function MindmapStudio() {
                                     >
                                       {t.mark}
                                     </button>
+                                    <button
+                                      role="menuitem"
+                                      disabled={locked}
+                                      onClick={() => {
+                                        setShapePopSel(sel);
+                                        setTbMenuSel(null);
+                                      }}
+                                    >
+                                      {t.shape}…
+                                    </button>
                                     {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
                                     <button
                                       role="menuitem"
@@ -4402,6 +4429,31 @@ export function MindmapStudio() {
                                     onRemove={() => {
                                       commit(setTopicIcon(map, sel, null));
                                       setIconPopSel(null);
+                                    }}
+                                  />
+                                </div>
+                              </>
+                            ) : null}
+                            {shapePopOpen && !locked ? (
+                              <>
+                                <button
+                                  className="km-popscrim"
+                                  aria-label={t.shape}
+                                  onClick={() => setShapePopSel(null)}
+                                />
+                                <div className="km-pop km-tbpop km-iconpop">
+                                  <ShapePicker
+                                    labels={shapeLabels}
+                                    value={selTopic.shape ?? null}
+                                    noneLabel={t.shapeDefault}
+                                    locked={locked}
+                                    onPick={(id) => {
+                                      commit(setTopicShape(map, sel, id));
+                                      setShapePopSel(null);
+                                    }}
+                                    onRemove={() => {
+                                      commit(setTopicShape(map, sel, null));
+                                      setShapePopSel(null);
                                     }}
                                   />
                                 </div>
@@ -4622,6 +4674,14 @@ export function MindmapStudio() {
             }}
             onRemoveIcon={() => {
               if (selected) commit(setTopicIcon(map, selected.id, null));
+            }}
+            shapeValue={selected?.shape ?? null}
+            shapeLabels={shapeLabels}
+            onPickShape={(id) => {
+              if (selected && !locked) commit(setTopicShape(map, selected.id, id));
+            }}
+            onRemoveShape={() => {
+              if (selected && !locked) commit(setTopicShape(map, selected.id, null));
             }}
           />
         </div>
