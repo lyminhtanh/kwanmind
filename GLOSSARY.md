@@ -72,6 +72,15 @@ Viên nang — at most one per Chủ đề, stored as the optional field `s` in
 the File bản đồ; an unknown value is dropped and reported on import.
 _Avoid_: Shape (in Vietnamese UI text), node shape
 
+**Bộ sưu tập phong cách**:
+12 shipped palette presets (six hex colors each, ADR 0039) picked from the
+Display popover like the built-in stage styles. Selection is device-local
+(`gallery:<id>` in `kwanmind.canvasStyles.v1`): never in the File bản đồ,
+never one of the 20 custom-style slots; editing a gallery palette creates a
+custom style. Every gallery palette passes contrast ≥ 4.5:1.
+_Avoid_: Theme (in Vietnamese UI text), gói phong cách (it is data, not a
+lazy package — ADR 0027)
+
 **Biểu tượng**:
 One of eight preset marks (star, flag, lightbulb, question, book, target,
 heart, people) attached to a Chủ đề — at most one per Chủ đề, never on the

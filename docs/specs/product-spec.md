@@ -58,7 +58,13 @@ the one-time price is decided in a separate session after sync has run.) Editing
    user palettes (six hex colors, device-local only, never in the File bản
    đồ) created from the Display popover with live preview and a contrast
    guard (save blocked below 4.5:1), applied as inline canvas variables and
-   PNG/PDF export. **Hình dạng** (done, PO-SH, ADR 0034) — one outline per
+   PNG/PDF export. **Bộ sưu tập phong cách** (done, PO gallery, ADR 0039) —
+   12 shipped palette presets (six hex each, VI/EN names) in the Display
+   popover as a swatch grid, selected as `gallery:<id>` in the same
+   device-local state: never in the File bản đồ, never a custom slot,
+   shipped as build data in core (not an ADR 0027 lazy package), preview and
+   PNG/PDF export through ADR 0033's shared mapping, every palette gated at
+   contrast ≥ 4.5:1 by test; editing one creates a custom style. **Hình dạng** (done, PO-SH, ADR 0034) — one outline per
    Chủ đề (Bo góc default / Chữ nhật / Viên nang, field `s`, root included),
    picked in the Ngăn chi tiết or the floating toolbar ⋯, drawn identically
    in PNG/PDF via one pure radius function; OPML and Dàn ý do not carry it;

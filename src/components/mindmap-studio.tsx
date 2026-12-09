@@ -129,12 +129,14 @@ import {
   paletteContrast,
   saveCanvasStyles,
   selectCanvasStyle,
+  selectedGalleryStyle,
   uniqueStyleName,
   updateCustomStyle,
   type CanvasStyleColors,
   type CanvasStylesState,
 } from "@/lib/canvas-styles";
 import { buildOpml, parseOpml, OpmlError, OPML_MAX_BYTES } from "@/lib/opml";
+import { STYLE_GALLERY, galleryStyleById } from "@/lib/style-gallery";
 import { decodeShareFragment, encodeShareFragment, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, shareFragmentFromHash, ShareLinkError } from "@/lib/share-link";
 import {
   DriveReloginError,
@@ -523,6 +525,10 @@ export function MindmapStudio() {
   const activeCustom = stageStyle.startsWith("custom:")
     ? customStyleById(canvasStylesState, stageStyle.slice("custom:".length))
     : null;
+  const activeGallery = stageStyle.startsWith("gallery:")
+    ? galleryStyleById(stageStyle.slice("gallery:".length))
+    : selectedGalleryStyle(canvasStylesState);
+  const activeRuntime = activeCustom ?? activeGallery;
   const chooseStageStyle = (selected: string) => {
     setStageStyle(selected);
     setCanvasStylesState((prev) => {
@@ -532,7 +538,7 @@ export function MindmapStudio() {
     });
   };
   const currentPaletteColors = (): CanvasStyleColors => {
-    if (activeCustom) return { ...activeCustom.colors };
+    if (activeRuntime) return { ...activeRuntime.colors };
     if (stageStyle !== "mono") {
       return { ...STAGE_EXPORT_PALETTES[stageStyle as Exclude<StageStyle, "mono">] };
     }
@@ -629,12 +635,12 @@ export function MindmapStudio() {
       }
       if (any) apply(merged);
       else for (const [varName] of CANVAS_VARS) el.style.removeProperty(varName);
-    } else if (activeCustom) {
-      apply(activeCustom.colors);
+    } else if (activeRuntime) {
+      apply(activeRuntime.colors);
     } else {
       for (const [varName] of CANVAS_VARS) el.style.removeProperty(varName);
     }
-  }, [styleEditor, activeCustom, view]);
+  }, [styleEditor, activeRuntime, view]);
   const [maxLevel, setMaxLevel] = useState(() =>
     typeof window !== "undefined" && window.matchMedia("(max-width: 480px)").matches ? 2 : 3,
   );
@@ -2392,7 +2398,7 @@ export function MindmapStudio() {
   };
 
   const getExportPalette = (): ExportPalette => {
-    if (activeCustom) return { ...activeCustom.colors };
+    if (activeRuntime) return { ...activeRuntime.colors };
     const rootStyle = getComputedStyle(document.documentElement);
     const cssVar = (name: string, fallback: string) =>
       rootStyle.getPropertyValue(name).trim() || fallback;
@@ -2400,7 +2406,7 @@ export function MindmapStudio() {
     const stageEl = document.querySelector("[data-km-stage]");
     const stageVar = (name: string) =>
       stageEl ? getComputedStyle(stageEl).getPropertyValue(name).trim() : "";
-    return stageStyle === "mono" || stageStyle.startsWith("custom:")
+    return stageStyle === "mono" || stageStyle.startsWith("custom:") || stageStyle.startsWith("gallery:")
       ? {
           bg: cssVar("--surface", ""),
           nodeBg: cssVar("--bg", ""),
@@ -3670,9 +3676,9 @@ export function MindmapStudio() {
     <main
       className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}`}
       style={{
-        background: activeCustom
-          ? activeCustom.colors.bg
-          : stageStyle === "mono" || stageStyle.startsWith("custom:")
+        background: activeRuntime
+          ? activeRuntime.colors.bg
+          : stageStyle === "mono" || stageStyle.startsWith("custom:") || stageStyle.startsWith("gallery:")
             ? "var(--surface)"
             : STAGE_EXPORT_PALETTES[stageStyle as Exclude<StageStyle, "mono">].bg,
       }}
@@ -3950,6 +3956,22 @@ export function MindmapStudio() {
                     </button>
                   ))}
                 </div>
+                <div className="km-lb">{t.canvasGallery}</div>
+                <div className="km-gallery" role="group" aria-label={t.canvasGallery}>
+                  {STYLE_GALLERY.map((g) => (
+                    <button
+                      key={g.id}
+                      className={stageStyle === `gallery:${g.id}` ? "on" : ""}
+                      aria-pressed={stageStyle === `gallery:${g.id}`}
+                      title={ui === "vi" ? g.nameVi : g.nameEn}
+                      onClick={() => chooseStageStyle(`gallery:${g.id}`)}
+                    >
+                      <span className="km-gal-sw" style={{ background: g.colors.bg, borderColor: g.colors.line }}>
+                        <span className="km-gal-node" style={{ background: g.colors.nodeBg, color: g.colors.nodeText, borderColor: g.colors.root }}>{ui === "vi" ? g.nameVi : g.nameEn}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
                 <div className="km-lb">{t.canvasMine}</div>
                 {canvasStylesState.styles.map((s) => (
                   <div key={s.id} className="km-seg km-popseg" role="group" aria-label={s.name}>
@@ -4157,7 +4179,7 @@ export function MindmapStudio() {
               <div
                 ref={stageCallbackRef}
                 className={`km-stage${presentation && !presentChromeShown ? " km-stage-present-hidecursor" : ""}`}
-                data-s={activeCustom ? "custom" : stageStyle}
+                data-s={activeRuntime ? stageStyle.split(":")[0] : stageStyle}
                 data-km-stage=""
                 data-present={presentation ? "on" : undefined}
                 data-present-anim-duration={presentation ? presentAnimMs : undefined}
