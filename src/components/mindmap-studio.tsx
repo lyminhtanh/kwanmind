@@ -1612,7 +1612,7 @@ export function MindmapStudio() {
 
   const purgeMapForever = (id: string) => {
     const entry = lib.entries.find((e) => e.id === id);
-    if (!entry || !window.confirm(t.deleteForeverConfirm.replace("{name}", entry.name))) return;
+    if (!entry) return;
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(removeLibraryEntry(flushed, id));
     void deleteCloudLink(id);

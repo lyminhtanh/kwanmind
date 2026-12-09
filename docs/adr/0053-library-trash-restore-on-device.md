@@ -30,3 +30,7 @@ Out of scope: trash for topics inside an open map (60-step undo covers it), fold
 
 - Pure helpers in `src/lib/mindmap.ts` next to `removeLibraryEntry`: `trashLibraryEntry`, `restoreLibraryEntry`, `purgeExpiredTrash`, `liveEntries`, `trashedEntries`; `activeEntry`/`setActiveLibraryEntry` skip trashed entries. Unit tests in `mindmap.test.mjs`; e2e in `e2e/map-trash.spec.ts`.
 - New VI/EN strings (`trash`, `restoreMap`, `deleteForever`, confirms, toasts). No File bản đồ format change (ADR 0003 untouched).
+
+## Amendment — PO, feedback người dùng cuối ảo lần 12: chống bấm nhầm Xóa hẳn
+
+ADR 0054 đã tách Xóa hẳn xuống hàng riêng cách ≥16px, nhưng phiên lần 12 vẫn ghi “nằm ngay dưới Khôi phục, bấm nhầm vẫn sợ”. Nay chốt: (1) Xóa hẳn đặt cuối hàng Thùng rác, sau đường kẻ, cách ≥24px, nút chữ màu `var(--danger)` ≥48px kèm biểu tượng thùng rác, không đổ nền (contrast chữ trên nền thật đã đo ≥7:1 ở light/dark/contrast — ADR 0042); (2) bỏ `window.confirm` cho Xóa hẳn, thay bằng xác nhận hai bước trong hàng với focus mặc định vào nút “Giữ lại” và nút Xóa hẳn lần hai ở vị trí thấp nhất khối — không gõ tên, không ấn giữ; phím Esc hủy; (3) thêm dòng “Không cần xóa ngay — qua ngày hết hạn, app tự xóa.” dưới nút; (4) mobile xếp dọc toàn bộ, nút nguy hiểm cuối chuỗi thao tác. Hàm ý dev: state mở xác nhận theo từng entry trong `LibraryPanel`, thêm chuỗi VI/EN, cập nhật e2e `map-trash.spec.ts` (bấm hai lần mới xóa, Esc hủy). Các điều 1–9 còn lại giữ nguyên.
