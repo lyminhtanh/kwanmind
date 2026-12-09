@@ -21,8 +21,12 @@ Danh sách lệnh của một Chủ đề (canvas) hoặc một hàng Thư việ
 _Avoid_: Menu chuột phải (when the trigger is long-press or keyboard)
 
 **Menu vùng trống canvas**:
-Menu hai mục (Thêm Chủ đề con, Vừa khung) mở bằng chuột phải / long-press trên nền trống của canvas (ADR 0050). Thêm Chủ đề con đúng ngữ nghĩa bấm đúp nền trống: con của Chủ đề đang chọn (gốc nếu chưa chọn), tại điểm chạm ở chế độ tự do.
+Menu tối đa ba mục (Thêm Chủ đề con, Dán Chủ đề khi clipboard có Chủ đề hợp lệ, Vừa khung) mở bằng chuột phải / long-press trên nền trống của canvas (ADR 0050, paste theo ADR 0052). Thêm Chủ đề con và Dán Chủ đề đều đúng ngữ nghĩa: con của Chủ đề đang chọn (gốc nếu chưa chọn), tại điểm chạm ở chế độ tự do.
 _Avoid_: Menu nền (dễ lẫn với menu đổi nền canvas)
+
+**Sao chép / Dán Chủ đề**:
+Copy takes a whole Nhánh (Chủ đề + descendants, all fields except id/parent/position) to the system clipboard as stamped plain JSON `{app:"kwanmind",kind:"topic-branch",v:1}` (ADR 0052), with an in-tab memory fallback. Paste mints fresh ids, recomputes Mức from the new parent, remaps internal Liên kết chéo, and renews attachment ids; Ảnh trong node / File đính kèm travel as refs only (ADR 0038) — on another device the blob is simply absent (notice shown, never an error). One paste = one Hoàn tác step. Ctrl/⌘+C/V only when not typing.
+_Avoid_: Cut (no Ctrl+X in v1), clipboard node id reuse
 
 **Thư viện**:
 Every Bản đồ the person has made, listed in one place to reopen, rename or delete. The Bản mẫu lives there as an ordinary Bản đồ.
