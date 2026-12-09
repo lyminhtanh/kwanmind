@@ -2943,6 +2943,10 @@ export function MindmapStudio() {
     if (!handle) return;
     for (const rec of Object.values(cloudRecords)) {
       if (rec.backend !== "fsa") continue;
+      // ADR 0053 #7: a trashed entry keeps its cloud link, but re-opening the
+      // same cloud file creates an independent new entry instead of switching
+      // to the trashed one.
+      if (lib.entries.find((e) => e.id === rec.entryId)?.trashedAt != null) continue;
       let same = false;
       try {
         same = rec.handle.isSameEntry ? await rec.handle.isSameEntry(handle) : false;
