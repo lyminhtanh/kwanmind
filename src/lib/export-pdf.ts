@@ -291,14 +291,14 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     dashPolyline(pts, hexRgb(palette.root), 2);
   }
 
-  for (const n of visible) {
-    drawNode(n);
-  }
-
   const embeddedImages = new Map<number, Awaited<ReturnType<typeof doc.embedJpg>>>();
   for (const n of visible) {
     const bytes = opts.nodeImageBytes?.[n.id];
     if (bytes) { try { embeddedImages.set(n.id, await doc.embedJpg(bytes)); } catch { /* skip corrupt */ } }
+  }
+
+  for (const n of visible) {
+    drawNode(n);
   }
 
   function drawNode(n: Topic) {
