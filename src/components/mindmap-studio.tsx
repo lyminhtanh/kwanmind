@@ -4008,7 +4008,7 @@ export function MindmapStudio() {
           onClick={toggleLock}
         >
           <HeaderIcon id={locked ? "lock" : "unlock"} />
-          <span className="km-easy-label">{locked ? t.unlockEditing : t.lockEditing}</span>
+          <span className="km-easy-label">{locked ? t.locked : t.lockEditing}</span>
         </button>
         <button
           ref={guideBtnRef}
