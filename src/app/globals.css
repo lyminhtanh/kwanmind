@@ -207,6 +207,9 @@ html.easy-read .km-node .cb { min-width: 48px; min-height: 48px; }
 .km-topright > button, .km-top .km-libwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
 .km-dock > button, .km-dock .km-seg button, .km-floatbar > button, .km-floatbar .km-popwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.km-detailcol { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.km-detailnote { display: block; max-width: 260px; text-align: center; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: var(--ink); }
+@media (max-width: 640px) { .km-detailnote { display: none; } }
 .km-node .cb { min-width: 16px; min-height: 16px; position: relative; }
 .km-node .cb::after { content: ""; position: absolute; inset: calc((16px - var(--control-min)) / 2); }
 html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
