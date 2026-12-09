@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { buildSharePayload, decodeShareFragment, encodeShareFragment, payloadToState, SHARE_MAX_CHARS, ShareLinkError } from "./share-link.ts";
+
+const node = (id, parent, level, text, extra = {}) => ({ id, parent, level, text, def: {}, done: true, icon: null, url: null, shape: null, x: id * 10, y: id * 5, collapsed: true, ...extra });
+const state = {
+  langs: ["vi", "en"], title: { vi: "Lộ trình" }, source: "secret-source", nextId: 4,
+  nodes: [
+    node(1, 0, 1, { vi: "Gốc", en: "Root" }),
+    node(2, 1, 2, { vi: "Ong", en: "Bee" }, { def: { vi: "định nghĩa" } }),
+    node(3, 1, 2, { vi: "Ba", en: "Cee" }),
+  ],
+  links: [{ from: 2, to: 3 }, { from: 2, to: 99 }],
+};
+
+test("payload carries text/def/parent/pos/edges but never progress or source", () => {
+  const p = buildSharePayload(state);
+  assert.equal(p.v, 1);
+  assert.equal(p.nodes[1].parent, 1);
+  assert.equal(p.nodes[1].x, 20);
+  assert.deepEqual(p.nodes[1].d, { vi: "định nghĩa" });
+  const text = JSON.stringify(p);
+  assert.ok(!text.includes("done"));
+  assert.ok(!text.includes("secret-source"));
+  assert.ok(!text.includes('"collapsed"'));
+});
+
+test("round-trip preserves nodes/edges/title and resets done/collapsed", async () => {
+  const frag = await encodeShareFragment(state);
+  assert.ok(frag.length <= SHARE_MAX_CHARS);
+  assert.match(frag, /^[A-Za-z0-9_-]+$/);
+  const back = await decodeShareFragment(`#map=${frag}`);
+  assert.equal(back.nodes.length, 3);
+  assert.equal(back.nodes[1].text.en, "Bee");
+  assert.equal(back.nodes[1].done, null);
+  assert.equal(back.nodes[1].collapsed, false);
+  assert.equal(back.title.vi, "Lộ trình");
+  assert.deepEqual(back.links, [{ from: 2, to: 3 }]);
+  assert.equal(back.nextId, 4);
+});
+
+test("oversized map throws too-large", async () => {
+  const bigText = Array.from({ length: 4000 }, (_, i) => `chủ-đề-${i}-${Math.sin(i * 12.9898) * 43758.5453 % 1}`).join(" ");
+  const big = { ...state, nodes: [state.nodes[0], node(2, 1, 2, { vi: bigText })], links: [] };
+  await assert.rejects(encodeShareFragment(big), (e) => e instanceof ShareLinkError && e.code === "too-large");
+});
+
+test("garbage and wrong version are rejected", async () => {
+  await assert.rejects(decodeShareFragment("#map=not!!base64"), (e) => e instanceof ShareLinkError && e.code === "invalid");
+  assert.throws(() => payloadToState({ v: 99, langs: ["vi"], nodes: [{ id: 1, t: { vi: "x" }, parent: 0 }] }), (e) => e.code === "unsupported");
+  assert.throws(() => payloadToState({ v: 1, langs: ["vi"], nodes: [{ id: 1, t: { vi: "x" }, parent: 0 }, { id: 1, t: { vi: "y" }, parent: 1 }] }), (e) => e.code === "invalid");
+});

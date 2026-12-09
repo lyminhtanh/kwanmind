@@ -422,3 +422,21 @@ Thông báo `aria-live` đúng mẫu VI/EN: đã thay / không khớp / bỏ qua
 mode lệnh bị disable hẳn — không mở panel, không xem trước, không đường dẫn tới
 commit (gate ở cả panel, `replaceAllSession` và `commitMap`). Không cần ADR mới
 (PO-FR12): tiền lệ PO-E8, phép thuần trên model đã có undo một bước.
+
+## Chia sẻ Bản đồ chỉ-đọc bằng liên kết (PO-SH, ADR 0037)
+
+**PO-SH1**: Tạo liên kết từ panel File: xác nhận cảnh báo riêng tư trước
+("Bất kỳ ai nhận liên kết này đều xem được toàn bộ chữ… không có hạn dùng
+và không thu hồi được"), rồi mã hoá `base64url(deflate(JSON))` bằng
+`CompressionStream` có sẵn — payload `formatVersion: 1` chỉ gồm tiêu đề,
+ngôn ngữ, Chủ đề (chữ, Định nghĩa, cha, Mức, vị trí, Biểu tượng, Liên kết
+ngoài, Hình dạng) và Liên kết chéo; tuyệt đối không Tiến độ, voice, khoá app.
+**PO-SH2**: Trần 8.000 ký tự ở fragment đã mã hoá (`SHARE_MAX_CHARS`); vượt
+trần báo lỗi và gợi ý xuất File bản đồ/OPML thay vì tạo link bị cắt.
+**PO-SH3**: Mở `#map=` giải mã phía client, xem thuần chỉ-đọc (không sửa,
+không tự ghi Thư viện); link sai/hỏng báo lỗi và Bản đồ hiện tại nguyên vẹn.
+**PO-SH4**: Nút "Lưu bản vào Thư viện" mới tạo Bản đồ độc lập trong Thư viện
+của origin đang mở.
+**PO-SH5**: Không hết hạn, không thu hồi — UI tuyên bố rõ ở cả lúc tạo và
+lúc xem; hết hạn/thu hồi thật, link ngắn, đếm lượt xem là phase sau cần
+backend, quyết định riêng.
