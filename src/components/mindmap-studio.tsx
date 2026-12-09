@@ -1381,7 +1381,7 @@ export function MindmapStudio() {
     setSession((s) => pickTopic(s, id));
   };
 
-  // Right-click / long-press / Shift+F10 context menu (ADR 0048): select the
+  // Right-click / long-press / Shift+F10 context menu (ADR 0049): select the
   // node first (keeping an existing multi-selection it belongs to), then open
   // the shared floatbar ⋯ command list anchored at the cursor.
   const openCtxMenu = (id: number, x: number, y: number, autoFocus = false) => {

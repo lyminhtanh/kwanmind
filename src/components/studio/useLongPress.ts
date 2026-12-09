@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 
-/** Touch/pen long-press: fires after `delay` ms while the pointer stays within `slop` px. Mouse and form controls are left alone (the native text menu in inputs always wins, ADR 0048). */
+/** Touch/pen long-press: fires after `delay` ms while the pointer stays within `slop` px. Mouse and form controls are left alone (the native text menu in inputs always wins, ADR 0049). */
 export function useLongPress(onLong: (x: number, y: number) => void, delay = 500, slop = 10) {
   const stateRef = useRef<{ id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
 

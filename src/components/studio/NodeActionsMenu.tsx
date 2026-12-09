@@ -48,7 +48,7 @@ interface Props {
   autoFocus?: boolean;
 }
 
-/** The one per-node command list (ADR 0048): floatbar ⋯ and the canvas context menu render the same items. */
+/** The one per-node command list (ADR 0049): floatbar ⋯ and the canvas context menu render the same items. */
 export function NodeActionsMenu({
   labels: t,
   actions,

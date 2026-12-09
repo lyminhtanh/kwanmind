@@ -1,4 +1,4 @@
-# Spec — Menu ngữ cảnh (Context menu, ADR 0048)
+# Spec — Menu ngữ cảnh (Context menu, ADR 0049)
 
 ## Hành vi / Behaviour
 - Chuột phải, long-press cảm ứng ≥500ms (di chuyển ≤10px), Shift+F10 hoặc phím Menu mở cùng một danh sách lệnh: trên canvas là floatbar ⋯ (component dùng chung `NodeActionsMenu`, neo con trỏ + kẹp viewport); ở Thư viện là menu ⋯ sẵn có của đúng hàng đó (`openMenuKey`).
