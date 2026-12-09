@@ -59,6 +59,13 @@ import.
 _Avoid_: Liên kết chéo (the internal dashed link), hyperlink (in
 Vietnamese UI text)
 
+**Ảnh trong node**:
+Một ảnh minh họa duy nhất đính kèm một Chủ đề, tải từ máy/camera, được copy
+vào media store của thiết bị và tham chiếu trong File bản đồ bằng tên file
+tương đối kèm hash + kích thước (field `im`, ADR 0038). Không bao giờ là
+URL ngoài hay base64. OPML chỉ mang `imageRef` tuỳ chọn, không kèm file.
+_Avoid_: ảnh đính kèm bằng link, base64 trong JSON
+
 **Hình dạng**:
 The outline of a Chủ đề on the Bản đồ — Bo góc (default), Chữ nhật or
 Viên nang — at most one per Chủ đề, stored as the optional field `s` in

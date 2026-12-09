@@ -440,3 +440,22 @@ của origin đang mở.
 **PO-SH5**: Không hết hạn, không thu hồi — UI tuyên bố rõ ở cả lúc tạo và
 lúc xem; hết hạn/thu hồi thật, link ngắn, đếm lượt xem là phase sau cần
 backend, quyết định riêng.
+
+## Ảnh trong node (PO-IMG, ADR 0038)
+
+**PO-IMG1**: Mỗi Chủ đề tối đa 1 ảnh ở v1, chỉ từ file picker/camera của
+thiết bị — không nhận URL ngoài ở bất kỳ ô nhập nào.
+**PO-IMG2**: Ảnh được resize cạnh dài ≤1600px, re-encode JPEG (bỏ EXIF/GPS
+theo cấu trúc canvas), trần 2 MB/file sau resize; app copy file vào media
+store của thiết bị (IndexedDB `kwanmind-media`, adapter trong
+`src/lib/node-image.ts`), node chỉ giữ `im` = {r,h,b,w,ht,m} — không bao giờ
+base64 trong File JSON.
+**PO-IMG3**: Ngân sách tổng ảnh của một Bản đồ là 50 MB; vượt ngưỡng hiện
+cảnh báo trong Ngăn chi tiết, không chặn cứng.
+**PO-IMG4**: OPML xuất chỉ attribute `imageRef` tuỳ chọn, không kèm file;
+import OPML để node không ảnh. PNG/PDF nhúng ảnh đã resize thành strip
+64px trên đầu node — kênh chia sẻ ảnh duy nhất.
+**PO-IMG5**: Import File có `im` không hợp lệ (ref không phải tên file
+tương đối thuần, hash sai định dạng, >2 MB, >1600px, mime lạ) thì bỏ ảnh,
+báo trong `skippedImages`, Bản đồ vẫn tải. Thiếu blob trên thiết bị đang
+mở thì node hiện không thumbnail, không fetch mạng.

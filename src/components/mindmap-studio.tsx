@@ -44,6 +44,7 @@ import {
   setLevel,
   setText,
   setTopicIcon,
+  setTopicImage,
   setTopicShape,
   setTopicUrl,
   topicSize,
@@ -154,6 +155,7 @@ import type { FeatureChip, FeatureHandle, FeaturePorts } from "@/lib/features/po
 import { CommandPalette, type PaletteCommand } from "./studio/CommandPalette";
 import { FindReplacePanel } from "./studio/FindReplacePanel";
 import { IconPicker } from "./studio/IconPicker";
+import { resizeAndStoreImage, loadImageUrls, loadImageDataUrls, loadImageBytes, deleteMedia, mediaOverBudget } from "@/lib/node-image";
 import { ShapePicker } from "./studio/ShapePicker";
 import { LinkIcon, TopicIcon } from "./studio/TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
@@ -2414,6 +2416,27 @@ export function MindmapStudio() {
   const slugMapName = (name: string) =>
     name.replace(/[^\p{L}\p{N}+-]+/gu, "-").replace(/^-+|-+$/g, "") || "kwanmind-map";
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
+  const imageRefsKey = map.nodes.map((n) => n.image?.ref ?? "").join(",");
+  useEffect(() => {
+    let alive = true;
+    void loadImageUrls(map).then((urls) => { if (alive) setImageUrls(urls); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imageRefsKey]);
+  const attachImage = async (file: File) => {
+    if (!selected) return;
+    try {
+      const { image } = await resizeAndStoreImage(file);
+      commit(setTopicImage(map, selected.id, image));
+    } catch { setPdfError(t.imageBudgetWarn); window.setTimeout(() => setPdfError(null), 6000); }
+  };
+  const removeImage = () => {
+    if (!selected?.image) return;
+    const ref = selected.image.ref;
+    commit(setTopicImage(map, selected.id, null));
+    if (!map.nodes.some((n) => n.id !== selected.id && n.image?.ref === ref)) void deleteMedia(ref).catch(() => {});
+  };
   const exportPdf = async () => {
     try {
       const { buildMapPdf } = await import("@/lib/export-pdf");
@@ -2426,6 +2449,7 @@ export function MindmapStudio() {
         layout: mode,
         showHulls: hullOn,
         showSecond: !easyRead && maxLevel > 1,
+        nodeImageBytes: await loadImageBytes(displayMap),
       });
       const url = URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" }));
       const a = document.createElement("a");
@@ -2988,6 +3012,7 @@ export function MindmapStudio() {
       layout: mode,
       showHulls: hullOn,
       showSecond: !easyRead && maxLevel > 1,
+      nodeImages: await loadImageDataUrls(displayMap),
     });
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
     try {
@@ -4222,6 +4247,7 @@ export function MindmapStudio() {
                             mode !== "free" ? "auto" : "",
                             n.id === 1 ? "root" : "",
                             n.shape === "rect" ? "km-node--rect" : n.shape === "pill" ? "km-node--pill" : "",
+                            n.image ? "km-node--with-image" : "",
                             !presentation && multi.includes(n.id) ? "sel" : "",
                             presentation && n.id === presentTopicId ? "present-target" : "",
                             linkFrom !== null && n.id !== linkFrom ? "tg" : "",
@@ -4251,6 +4277,9 @@ export function MindmapStudio() {
                             }
                           }}
                         >
+                          {n.image && imageUrls[n.image.ref] ? (
+                            <img className="km-nodeimg" src={imageUrls[n.image.ref]} alt="" draggable={false} />
+                          ) : null}
                           {n.id === 1 ? <Sprout /> : null}
                           {n.done !== null ? (
                             <input
@@ -4829,6 +4858,10 @@ export function MindmapStudio() {
             onRemoveIcon={() => {
               if (selected) commit(setTopicIcon(map, selected.id, null));
             }}
+            imageUrl={selected?.image ? imageUrls[selected.image.ref] ?? null : null}
+            imageOverBudget={mediaOverBudget(map)}
+            onAttachImage={attachImage}
+            onRemoveImage={removeImage}
             shapeValue={selected?.shape ?? null}
             shapeLabels={shapeLabels}
             onPickShape={(id) => {

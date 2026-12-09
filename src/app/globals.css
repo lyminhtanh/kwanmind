@@ -82,6 +82,8 @@ textarea, select, input[type="text"] { font: inherit; font-size: var(--text-cont
 @keyframes km-pulse { to { box-shadow: 0 0 0 3px var(--edge); } }
 @media (prefers-reduced-motion: reduce) { .km-node.tg { animation: none; box-shadow: 0 0 0 3px var(--edge); } }
 .km-node input[type="checkbox"] { margin: 0; accent-color: var(--root); flex: none; }
+.km-node--with-image { flex-wrap: wrap; }
+.km-nodeimg { flex: 0 0 100%; width: 100%; height: 64px; object-fit: cover; border-radius: calc(var(--radius-node) - 2px); }
 .km-node .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: var(--leading-node); }
 .km-node .tx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .km-node .tx small { font-size: var(--text-node-sub); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -52,6 +52,8 @@ export interface ExportOptions {
   /** Draw derived branch hulls (ADR 0036); only auto/topdown honour it.
    *  The caller passes the on-screen toggle state at export time. */
   showHulls?: boolean;
+  /** topicId -> data URL of the resized node image (ADR 0038). */
+  nodeImages?: Record<number, string>;
 }
 
 /** Pure per-node sizes for an export, identical to the on-screen sizes
@@ -227,10 +229,15 @@ function nodeSvg(
   );
   const primaryLines = wrapLines(primary, availChars, autoLike ? 3 : 1);
   const blockH = primaryLines.length * 18 + (showSub ? 14 : 0);
-  const blockTop = y + Math.max(4, (size.height - blockH) / 2);
+  const imgH = size.imageHeight ?? 0;
+  const blockTop = y + imgH + Math.max(4, (size.height - imgH - blockH) / 2);
 
   let svg = `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, n.shape))}" fill="${palette.nodeBg}" stroke="${root ? palette.root : palette.line}" stroke-width="${root ? 2.5 : 1.5}"/>`;
 
+  const imgUrl = opts.nodeImages?.[n.id];
+  if (imgUrl && imgH > 0) {
+    svg += `<image href="${imgUrl}" x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(imgH)}" preserveAspectRatio="xMidYMid slice"/>`;
+  }
   if (hasCheckbox) {
     svg += `<rect x="${fmt(x + 10)}" y="${fmt(y + 12)}" width="14" height="14" rx="3" fill="none" stroke="${palette.line}" stroke-width="1.5"/>`;
     if (n.done) {
