@@ -30,6 +30,7 @@ export interface TopicInput {
   i?: string;
   u?: string;
   s?: string;
+  im?: TopicInputImage;
 }
 
 export interface MindmapFile {
@@ -37,6 +38,43 @@ export interface MindmapFile {
   source?: string;
   langs: string[];
   root: TopicInput;
+}
+
+export interface TopicInputImage {
+  r: string; h: string; b: number; w: number; ht: number; m: string;
+}
+
+export const NODE_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+export const NODE_IMAGE_MAX_EDGE = 1600;
+export const NODE_IMAGE_H = 64;
+/** ref must be a bare relative file name: no path separators, no URL. */
+export const NODE_IMAGE_REF_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
+export function sanitizeNodeImage(raw: unknown): NodeImageRef | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const ref = o.r ?? o.ref, hash = o.h ?? o.hash, bytes = o.b ?? o.bytes;
+  const w = o.w, h = o.ht ?? o.h2 ?? o.height;
+  const mime = o.m ?? o.mime;
+  if (typeof ref !== "string" || !NODE_IMAGE_REF_RE.test(ref)) return null;
+  if (typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)) return null;
+  if (typeof bytes !== "number" || !(bytes > 0) || bytes > NODE_IMAGE_MAX_BYTES) return null;
+  if (typeof w !== "number" || typeof h !== "number" || !(w > 0) || !(h > 0)) return null;
+  if (Math.max(w, h) > NODE_IMAGE_MAX_EDGE) return null;
+  if (mime !== "image/jpeg" && mime !== "image/webp") return null;
+  return { ref, hash, bytes, w: Math.round(w), h: Math.round(h), mime };
+}
+
+export interface NodeImageRef {
+  /** Tên file tương đối trong media store (không path, không URL). */
+  ref: string;
+  /** SHA-256 hex của blob đã resize. */
+  hash: string;
+  /** Kích thước blob sau resize (bytes), ≤ 2 MB. */
+  bytes: number;
+  w: number;
+  h: number;
+  mime: "image/jpeg" | "image/webp";
 }
 
 export interface Topic {
@@ -52,6 +90,9 @@ export interface Topic {
   icon: TopicIconId | null;
   /** Liên kết ngoài URL (http/https only), or null. Root may carry one. */
   url?: string | null;
+  /** Ảnh đính kèm (ADR 0038): ref tương đối vào media store của thiết bị,
+   *  không bao giờ URL ngoài hay base64. null/absent = không ảnh. */
+  image?: NodeImageRef | null;
   /** Hình dạng (ADR 0034): null/absent = rounded default. Root may carry one. */
   shape?: TopicShape | null;
   x: number;
@@ -101,6 +142,8 @@ export interface NodeSizeOptions {
 export interface NodeSize {
   width: number;
   height: number;
+  /** Strip height reserved for a node image (ADR 0038); 0/absent = none. */
+  imageHeight?: number;
   lines: number;
   subLines: number;
 }
@@ -173,11 +216,12 @@ export function nodeSizeFor(topic: Topic, opts: NodeSizeOptions = {}): NodeSize 
   const lines = wrapLines(primary, charsPerLine, AUTO_NODE_MAX_LINES).length;
   const subLines =
     opts.showSecond && opts.secondLang && topic.text[opts.secondLang] ? 1 : 0;
+  const imageHeight = topic.image ? NODE_IMAGE_H : 0;
   const height = Math.max(
     NODE_H,
     15 + lines * AUTO_NODE_LINE_H + subLines * AUTO_NODE_SUB_H,
-  );
-  return { width, height, lines, subLines };
+  ) + imageHeight;
+  return imageHeight ? { width, height, lines, subLines, imageHeight } : { width, height, lines, subLines };
 }
 
 /** Per-Bản-đồ arrangement (PO-LAY, ADR 0030): "auto" is the existing
@@ -200,7 +244,7 @@ export function topicSize(
   mode: LayoutMode,
   opts: NodeSizeOptions = {},
 ): NodeSize {
-  if (mode === "free") return { width: NODE_W, height: NODE_H, lines: 1, subLines: 0 };
+  if (mode === "free") { const ih = topic.image ? NODE_IMAGE_H : 0; return ih ? { width: NODE_W, height: NODE_H + ih, lines: 1, subLines: 0, imageHeight: ih } : { width: NODE_W, height: NODE_H, lines: 1, subLines: 0 }; }
   return nodeSizeFor(topic, opts);
 }
 
@@ -830,6 +874,18 @@ export function setCollapsed(state: MapState, id: number, collapsed: boolean): M
 }
 
 /** Set (or clear) a topic's Hình dạng. Unknown shapes are a no-op; root allowed. */
+export function setTopicImage(state: MapState, id: number, image: NodeImageRef | null): MapState {
+  if (!getTopic(state, id)) return state;
+  const clean = image ? sanitizeNodeImage({ r: image.ref, h: image.hash, b: image.bytes, w: image.w, ht: image.h, m: image.mime }) : null;
+  if (image && !clean) return state;
+  return patch(state, id, { image: clean });
+}
+
+export function mediaBytesOf(state: MapState): number {
+  return state.nodes.reduce((sum, n) => sum + (n.image?.bytes ?? 0), 0);
+}
+
+/** Set (or clear) a topic's Hình dạng. Unknown shapes are a no-op; root allowed. */
 export function setTopicShape(state: MapState, id: number, shape: TopicShape | null): MapState {
   if (!getTopic(state, id)) return state;
   if (shape !== null && !(TOPIC_SHAPE_IDS as readonly string[]).includes(shape)) return state;
@@ -1414,6 +1470,8 @@ export interface SkippedExternalLink {
   url: string;
 }
 
+export interface SkippedImage { path: string; ref: string }
+
 export function parseMindmap(input: unknown): MapState {
   return parseMindmapDetailed(input).state;
 }
@@ -1423,6 +1481,7 @@ export function parseMindmapDetailed(input: unknown): {
   skippedIcons: SkippedIcon[];
   skippedExternalLinks: SkippedExternalLink[];
   skippedShapes: SkippedShape[];
+  skippedImages: SkippedImage[];
 } {
   const errors: string[] = [];
   const file = (input ?? {}) as Partial<MindmapFile>;
@@ -1465,6 +1524,7 @@ export function parseMindmapDetailed(input: unknown): {
   const skippedIcons: SkippedIcon[] = [];
   const skippedExternalLinks: SkippedExternalLink[] = [];
   const skippedShapes: SkippedShape[] = [];
+  const skippedImages: SkippedImage[] = [];
   let nextId = 1;
   const build = (n: TopicInput, parent: number, parentLevel: number, path: string) => {
     const level = Math.max(n.l ?? 1, parentLevel);
@@ -1494,6 +1554,11 @@ export function parseMindmapDetailed(input: unknown): {
       if (normalized) url = normalized;
       else skippedExternalLinks.push({ path, url: String(rawUrl) });
     }
+    let image: NodeImageRef | null = null;
+    if ((n as TopicInput).im !== null && (n as TopicInput).im !== undefined) {
+      image = sanitizeNodeImage((n as TopicInput).im);
+      if (!image) skippedImages.push({ path, ref: String(((n as TopicInput).im as { r?: unknown })?.r ?? "") });
+    }
     nodes.push({
       id,
       text: { ...n.t },
@@ -1507,6 +1572,7 @@ export function parseMindmapDetailed(input: unknown): {
       icon,
       url,
       shape,
+      image,
     });
     (n.c ?? []).forEach((c) =>
       build(c, id, level, `${path}/${c.t?.[checkedLangs[0]]?.slice(0, 24) ?? "?"}`),
@@ -1521,7 +1587,7 @@ export function parseMindmapDetailed(input: unknown): {
     source: file.source ?? "",
     nextId,
   };
-  return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks, skippedShapes };
+  return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks, skippedShapes, skippedImages };
 }
 
 /** Write a state back to the file format, filling gaps with the primary lang. */
@@ -1549,6 +1615,7 @@ export function serializeMindmap(
     if (n.id !== 1 && n.icon) out.i = n.icon;
     if (n.url) out.u = n.url;
     if (n.shape && n.shape !== "rounded") out.s = n.shape;
+    if (n.image) out.im = { r: n.image.ref, h: n.image.hash, b: n.image.bytes, w: n.image.w, ht: n.image.h, m: n.image.mime };
     const kids = childrenOf(state, n.id);
     if (kids.length) out.c = kids.map((c) => build(c, level));
     return out;

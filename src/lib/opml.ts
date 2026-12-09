@@ -2,7 +2,9 @@
 // format (ADR 0003 does not change). Export walks the tree depth-first into
 // nested <outline> elements; import reads other apps' outlines back into a
 // new single-language Bản đồ. Only hierarchy, text and Definition (_note)
-// survive — checkboxes, progress, icons, cross-links and levels do not.
+// survive — checkboxes, progress, icons, cross-links and levels do not. Node
+// images (ADR 0038): only the optional imageRef attribute is written;
+// the file itself never travels in OPML and import leaves images empty.
 
 import { autoLayout, childrenOf, cloneState, getTopic, mapTitle, MAX_LEVEL, type MapState, type Topic } from "./mindmap.ts";
 
@@ -64,12 +66,13 @@ export function buildOpml(state: MapState, opts: { uiLang: string; title: string
     const text = pick(topic.text);
     const def = pickDef(topic.def);
     const note = def ? ` _note="${escapeXmlAttr(def)}"` : "";
+    const img = topic.image ? ` imageRef="${escapeXmlAttr(topic.image.ref)}"` : "";
     const kids = childrenOf(state, topic.id);
     if (!kids.length) {
-      lines.push(`${indent}<outline text="${escapeXmlAttr(text)}"${note}/>`);
+      lines.push(`${indent}<outline text="${escapeXmlAttr(text)}"${note}${img}/>`);
       return;
     }
-    lines.push(`${indent}<outline text="${escapeXmlAttr(text)}"${note}>`);
+    lines.push(`${indent}<outline text="${escapeXmlAttr(text)}"${note}${img}>`);
     for (const kid of kids) walk(kid, depth + 1);
     lines.push(`${indent}</outline>`);
   };
@@ -155,6 +158,7 @@ export function parseOpml(
       parent: parentId,
       level: levelForDepth(stateDepth),
       icon: null,
+      image: null,
       x: 0,
       y: 0,
       collapsed: false,
@@ -180,6 +184,7 @@ export function parseOpml(
       parent: 0,
       level: 1,
       icon: null,
+      image: null,
       x: 0,
       y: 0,
       collapsed: false,

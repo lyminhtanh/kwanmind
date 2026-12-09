@@ -164,6 +164,8 @@ function roundedRectPath(x: number, yBottom: number, w: number, h: number, r: nu
 
 export interface BuildPdfOptions extends ExportOptions {
   title: string;
+  /** topicId -> resized JPEG bytes (ADR 0038); embedded after the node bg. */
+  nodeImageBytes?: Record<number, ArrayBuffer>;
 }
 
 export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promise<Uint8Array> {
@@ -293,6 +295,12 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     drawNode(n);
   }
 
+  const embeddedImages = new Map<number, Awaited<ReturnType<typeof doc.embedJpg>>>();
+  for (const n of visible) {
+    const bytes = opts.nodeImageBytes?.[n.id];
+    if (bytes) { try { embeddedImages.set(n.id, await doc.embedJpg(bytes)); } catch { /* skip corrupt */ } }
+  }
+
   function drawNode(n: Topic) {
     const size = sizeOf(n);
     const x = X(n.x);
@@ -313,7 +321,8 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     );
     const primaryLines = wrapLines(primary, availChars, autoLike ? 3 : 1);
     const blockH = primaryLines.length * 18 + (showSub ? 14 : 0);
-    const blockTop = yTop + Math.max(4, (size.height - blockH) / 2);
+    const imgH = size.imageHeight ?? 0;
+    const blockTop = yTop + imgH + Math.max(4, (size.height - imgH - blockH) / 2);
 
     page.drawSvgPath(roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, n.shape)), {
       color: nodeBgC,
@@ -321,6 +330,10 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       borderWidth: root ? 2.5 : 1.5,
     });
 
+    const embedded = embeddedImages.get(n.id);
+    if (embedded && imgH > 0) {
+      page.drawImage(embedded, { x, y: H - (yTop + imgH), width: size.width, height: imgH });
+    }
     if (hasCheckbox) {
       page.drawSvgPath(roundedRectPath(x + 10, H - (yTop + 12 + 14), 14, 14, 3), {
         color: nodeBgC,

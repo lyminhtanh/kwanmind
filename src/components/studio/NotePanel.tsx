@@ -45,6 +45,10 @@ interface Props {
   onRemoveShape?: () => void;
   externalUrl?: string | null;
   onExternalUrlChange?: (value: string) => void;
+  imageUrl?: string | null;
+  imageOverBudget?: boolean;
+  onAttachImage?: (file: File) => void;
+  onRemoveImage?: () => void;
   resizeHandle?: ReactNode;
   sheetHandle?: ReactNode;
 }
@@ -80,6 +84,10 @@ export function NotePanel({
   onRemoveShape,
   externalUrl = null,
   onExternalUrlChange,
+  imageUrl = null,
+  imageOverBudget = false,
+  onAttachImage,
+  onRemoveImage,
   resizeHandle,
   sheetHandle,
 }: Props) {
@@ -204,6 +212,33 @@ export function NotePanel({
               <div className="km-lb" role="alert" style={{ color: "var(--danger)", marginTop: 4 }}>
                 {t.invalidExternalLink}
               </div>
+            ) : null}
+          </div>
+        ) : null}
+        {onAttachImage ? (
+          <div style={{ marginTop: 10 }}>
+            <span className="km-lb">{t.nodeImage}</span>
+            {imageUrl ? (
+              <div>
+                <img src={imageUrl} alt="" style={{ display: "block", width: "100%", maxHeight: 160, objectFit: "cover", borderRadius: 8, marginTop: 4 }} />
+                {onRemoveImage ? (
+                  <button type="button" style={{ marginTop: 4 }} onClick={onRemoveImage} disabled={locked}>
+                    {t.removeImage}
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              <input
+                type="file"
+                accept="image/*"
+                aria-label={t.attachImage}
+                disabled={locked}
+                style={{ display: "block", marginTop: 4 }}
+                onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onAttachImage(f); e.currentTarget.value = ""; }}
+              />
+            )}
+            {imageOverBudget ? (
+              <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{t.imageBudgetWarn}</div>
             ) : null}
           </div>
         ) : null}
