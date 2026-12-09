@@ -17,6 +17,7 @@ export interface NodeMenuLabels {
   del: string;
   copyTopic?: string;
   pasteTopic?: string;
+  pasteTopicSibling?: string;
   pasteChildTopic?: string;
 }
 
@@ -34,6 +35,7 @@ export interface NodeMenuActions {
   delete: () => void;
   copyTopic?: () => void;
   pasteAsChild?: () => void;
+  pasteAsSibling?: () => void;
 }
 
 interface Props {
@@ -112,6 +114,11 @@ export function NodeActionsMenu({
       {canPaste && !locked && t.pasteTopic && actions.pasteAsChild ? (
         <button role="menuitem" onClick={run(actions.pasteAsChild)}>
           {t.pasteTopic}
+        </button>
+      ) : null}
+      {canPaste && !locked && !isRoot && t.pasteTopicSibling && actions.pasteAsSibling ? (
+        <button role="menuitem" onClick={run(actions.pasteAsSibling)}>
+          {t.pasteTopicSibling}
         </button>
       ) : null}
       {!isRoot ? (
