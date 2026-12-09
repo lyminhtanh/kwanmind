@@ -7,6 +7,9 @@ import {
   normalizeCanvasColors,
   normalizeHexColor,
   paletteContrast,
+  palettePassesContrast,
+  MIN_TEXT_CONTRAST,
+  updateCustomStyle,
   parseCanvasStyles,
   selectCanvasStyle,
   uniqueStyleName,
@@ -14,8 +17,8 @@ import {
 
 const good = {
   bg: "#ffffff",
-  nodeBg: "#112233",
-  nodeText: "#ffffff",
+  nodeBg: "#ffffff",
+  nodeText: "#000000",
   line: "#445566",
   root: "#778899",
   progress: "#aabbcc",
@@ -107,4 +110,24 @@ test("contrastRatio and paletteContrast match known values", () => {
     progress: "#000000",
   });
   assert.ok(washed.nodeOnNode < 4.5);
+});
+
+test("ADR 0042 gate: create/update/parse refuse or drop palettes below 7:1", () => {
+  assert.equal(MIN_TEXT_CONTRAST, 7);
+  const washedOut = { ...good, nodeText: "#dddddd" }; // ~1.4:1
+  assert.equal(palettePassesContrast(washedOut), false);
+  assert.equal(createCustomStyle(parseCanvasStyles(null), "X", washedOut, "x1"), null);
+  const created = createCustomStyle(parseCanvasStyles(null), "ok", good, "ok1");
+  assert.ok(created);
+  assert.equal(updateCustomStyle(created, "ok1", "ok", washedOut), null);
+  const legacy = JSON.stringify({
+    v: 1, selected: "custom:old",
+    styles: [
+      { id: "old", name: "Old low", colors: washedOut },
+      { id: "keep", name: "Keep", colors: good },
+    ],
+  });
+  const parsed = parseCanvasStyles(legacy);
+  assert.deepEqual(parsed.styles.map((s) => s.id), ["keep"]);
+  assert.equal(parsed.selected, "mono");
 });
