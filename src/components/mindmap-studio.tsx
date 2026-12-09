@@ -2367,6 +2367,10 @@ export function MindmapStudio() {
     const rootStyle = getComputedStyle(document.documentElement);
     const cssVar = (name: string, fallback: string) =>
       rootStyle.getPropertyValue(name).trim() || fallback;
+    // Stage-scoped tokens (mono --hull-*) live on .km-stage, not :root.
+    const stageEl = document.querySelector("[data-km-stage]");
+    const stageVar = (name: string) =>
+      stageEl ? getComputedStyle(stageEl).getPropertyValue(name).trim() : "";
     return stageStyle === "mono" || stageStyle.startsWith("custom:")
       ? {
           bg: cssVar("--surface", ""),
@@ -2375,8 +2379,8 @@ export function MindmapStudio() {
           line: cssVar("--muted", ""),
           root: cssVar("--accent", ""),
           progress: cssVar("--accent", ""),
-          hullLine: cssVar("--hull-line", ""),
-          hullFill: cssVar("--hull-fill", ""),
+          hullLine: stageVar("--hull-line") || cssVar("--accent", ""),
+          hullFill: stageVar("--hull-fill") || cssVar("--chip", ""),
         }
       : STAGE_EXPORT_PALETTES[stageStyle as Exclude<StageStyle, "mono">];
   };
