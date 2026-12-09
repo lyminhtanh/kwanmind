@@ -3349,13 +3349,13 @@ export function MindmapStudio() {
   const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : narrow480 ? 2 : selChildren.length > 0 ? 6 : 5;
   // The floatbar is a child of .km-canvas but OUTSIDE the scale(zoomLevel)
   // world div, so its left/top are outer-canvas pixels (world coords times
-  // zoom), while the buttons keep their screen size (40px, 48px Easy) at
+  // zoom), while the buttons keep their screen size (48px, ADR 0043) at
   // every zoom. PR #48 dropped the zoom factor assuming the bar sat inside
   // the scaled world; it does not, so the bar drifted off the selected
   // topic as soon as zoom differed from 1.
-  const fbButton = easyRead ? 48 : 40;
-  const fbEstW = floatCount * fbButton + Math.max(0, floatCount - 1) * 4 + 8;
-  const fbEstH = fbButton + 8;
+  const fbButton = 48; // --control-min (ADR 0043); label row adds ~26px height / wider buttons
+  const fbEstW = floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
+  const fbEstH = fbButton + 26;
   const selPos = selTopic ? posOf(selTopic) : null;
   let fbLeft = 0;
   let fbTop = 0;

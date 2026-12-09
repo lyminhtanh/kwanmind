@@ -116,7 +116,7 @@ textarea, select, input[type="text"] { font: inherit; font-size: var(--text-cont
 .km-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--space-xs) * 3.5); align-items: stretch; flex: 1; min-height: 0; margin-top: calc(var(--space-xs) * 2.5); }
 .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr) var(--rail-w, 300px); }
 .km-rail { display: none; position: relative; height: 100%; max-height: none; overflow: auto; border-radius: var(--radius-sheet); padding: var(--space-lg); background: var(--surface); }
-.km-railhead { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: var(--space-sm); background: var(--surface); padding: 2px 0 var(--space-sm); }
+.km-railhead { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: var(--space-sm); background: var(--surface); padding: 2px 0 calc(var(--space-xs) * 0.5); }
 .km-railcrumbs { flex: 1; min-width: 0; }
 .km-gripwrap { display: none; flex: 1; justify-content: center; }
 .km-railclose { min-width: var(--control-min); min-height: var(--control-min); padding: calc(var(--space-xs) * 1.5) var(--space-md); flex: none; }
@@ -130,7 +130,7 @@ textarea, select, input[type="text"] { font: inherit; font-size: var(--text-cont
 .km-scrim { display: none; }
 @media (max-width: 899px) {
   .km-wrap, .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr); }
-  .km-rail { display: block; position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 85dvh; width: auto; max-height: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: var(--space-xs) var(--space-lg) var(--space-lg); z-index: var(--z-sheet); transform: translateY(105%); transition: transform 0.2s ease; box-shadow: var(--shadow); }
+  .km-rail { display: block; position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 85dvh; width: auto; max-height: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 0 var(--space-lg) var(--space-lg); z-index: var(--z-sheet); transform: translateY(105%); transition: transform 0.2s ease; box-shadow: var(--shadow); }
   .km-wrap.rail-open .km-rail { transform: translateY(0); }
   .km-gripwrap { display: flex; }
   .km-railresize { display: none; }
