@@ -38,6 +38,8 @@ test("trash: delete hides map, toast Hoàn tác restores it", async ({ page }) =
   // Trash section lists it with date + actions.
   await page.locator("[data-trash-section='true'] > button").click();
   await expect(page.locator("[data-trashed-entry]")).toContainText("Bản đồ mới");
+  await expect(page.locator("[data-trash-section='true']")).toContainText("tự xóa hẳn sau 30 ngày");
+  await expect(page.locator("[data-trashed-entry]")).toContainText(/còn \d+ ngày/);
   await expect(page.locator("[data-trashed-entry]")).toContainText("Khôi phục được đến ngày");
   await expect(page.locator("[data-trash-section='true']")).toContainText("Qua ngày hết hạn, app xóa hẳn Bản đồ này khi mở app.");
   const restoreBox = await page.locator("[data-trash-restore='true']").first().boundingBox();
@@ -74,6 +76,28 @@ test("trash: Xóa hẳn removes entry and its history key", async ({ page }) => 
     };
   }, trashedId);
   expect(gone).toEqual({ entryGone: true, historyGone: true });
+});
+
+test("trash: row sits above the map list, visible when empty, badge only when n>0", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  const trashBtn = page.locator("[data-trash-section='true'] > button");
+  await expect(trashBtn).toBeVisible();
+  await expect(page.locator("[data-trash-badge='true']")).toHaveCount(0);
+  await expect(trashBtn).not.toContainText("(0)");
+  const box = await trashBtn.boundingBox();
+  const listBox = await page.locator(".km-libtree").boundingBox();
+  const createBox = await page.getByRole("button", { name: "＋ Bản đồ mới" }).boundingBox();
+  expect(box).toBeTruthy();
+  expect(listBox).toBeTruthy();
+  expect(createBox).toBeTruthy();
+  expect(box!.y).toBeGreaterThan(createBox!.y + createBox!.height - 1);
+  if (listBox) expect(box!.y).toBeLessThan(listBox.y);
+  expect(box!.height).toBeGreaterThanOrEqual(48);
+  // Empty expand explains the 30-day retention.
+  await trashBtn.click();
+  await expect(page.locator("[data-trash-section='true']")).toContainText("Chưa có Bản đồ nào trong Thùng rác");
+  await expect(page.locator("[data-trash-section='true']")).toContainText("30 ngày rồi tự xóa hẳn");
 });
 
 test("trash: folder delete does not touch trashed maps", async ({ page }) => {
