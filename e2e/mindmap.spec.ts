@@ -2,6 +2,18 @@ import { readFileSync, statSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 
+// Unrelated tests run as a returning user: the first-open welcome line (ADR 0049)
+// sits on the canvas until resolved and would intercept their first clicks.
+// The welcome tests below remove this key and reload to see the line.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded-welcome-seen")) {
+      localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      sessionStorage.setItem("seeded-welcome-seen", "1");
+    }
+  });
+});
+
 test("loads the sample map and adds a child topic", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".km-mapname")).toContainText("Next Token Prediction");
@@ -143,6 +155,8 @@ test("help opens from the ⋯ menu and from the ? key", async ({ page }) => {
 
 test("first-open welcome line shows once, suppresses smart hints, dismiss persists", async ({ page }) => {
   await page.goto("/");
+  await page.evaluate(() => localStorage.removeItem("kwanmind.welcome.v1"));
+  await page.reload();
   const welcome = page.locator(".km-welcome");
   await expect(welcome).toBeVisible();
   await expect(welcome).toContainText("Bản mẫu");
@@ -160,6 +174,8 @@ test("first-open welcome line shows once, suppresses smart hints, dismiss persis
 
 test("editing a topic marks the welcome acted and it stays gone", async ({ page }) => {
   await page.goto("/");
+  await page.evaluate(() => localStorage.removeItem("kwanmind.welcome.v1"));
+  await page.reload();
   await expect(page.locator(".km-welcome")).toBeVisible();
   await page.locator('[data-node-id="2"]').dblclick();
   const editor = page.locator(".km-node .edit");
