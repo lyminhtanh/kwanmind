@@ -2769,6 +2769,28 @@ export function MindmapStudio() {
       ioFeedback(e instanceof Error ? e.message : String(e), true);
     }
   };
+  const exportPublishPage = async () => {
+    // Lazy package feature-publish-web (ADR 0044): gated by the manifest's
+    // enabledWhen, then loaded only now that the user opened Publish.
+    const manifest = getFeatureManifest("publish-web");
+    if (manifest?.enabledWhen && !manifest.enabledWhen()) return;
+    try {
+      const { buildPublishedHtml } = await import(
+        /* webpackChunkName: "feature-publish-web" */
+        "@/features/publish-web"
+      );
+      const page = buildPublishedHtml(map, { title: mapTitle(map) });
+      const url = URL.createObjectURL(new Blob([page.html], { type: "text/html;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = page.fileName;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      ioFeedback(t.publishPageDone, false);
+    } catch (e) {
+      ioFeedback(e instanceof Error ? e.message : String(e), true);
+    }
+  };
   const exportOpml = () => {
     const title = map.title[ui] || map.title[map.langs[0]] || active.name;
     let result: ReturnType<typeof buildOpml>;
@@ -4264,6 +4286,7 @@ export function MindmapStudio() {
             onImportOpmlFile={(file) => void importOpmlFile(file)}
             onShareLink={() => void createShareLink()}
             onSharePage={() => void exportSharePage()}
+            onPublishPage={() => void exportPublishPage()}
           />
         ) : null}
         </>)}

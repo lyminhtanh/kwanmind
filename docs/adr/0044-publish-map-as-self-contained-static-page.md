@@ -1,0 +1,9 @@
+# Publishing a Bản đồ ships as a full self-contained static page from the lazy `publish-web` package; the minimal read-only snapshot stays with `share-view`
+
+PO decision ("Xuất bản thành trang web tĩnh", extends ADR 0043, supersedes nothing): two static forms now exist on purpose. `share-view` (ADR 0043) is the minimal snapshot — text only, no script, fallback when a `#map=` link is too long. `publish-web` is the *published page*: one Bản đồ per self-contained `.html` file (batch: ZIP of `index.html` + one file per Bản đồ + `manifest.json`, format version 1), so a lesson file can be emailed, moved, or hosted on GitHub Pages (ADR 0030) and still work alone.
+
+The published page carries the app's interactions inline instead of the app itself: Định nghĩa behind `<details>` reveal, session-only in-page checks (no `localStorage` app state, never saved back — PO #2/#11), and browser `speechSynthesis` for listening (no cloud voice, no Worker URL/key ever embedded). CSS is inlined and brand tokens render to CSS variables at export time (no hardcoded hex in the template). Images embed as base64 `data:` URIs supplied through the builder port (validated `data:image/…`; callers downscale before embedding, PO #3); audio embeds only behind an explicit opt-in, default off, with a >10 MB/lesson warning (PO #6). Output never contains progress, sync/cloud state, keys, or raw unescaped user markup.
+
+The publisher is a lazy feature package (ADR 0027/0040/0041 shape): manifest id `publish-web`, chunk `feature-publish-web`, loaded by dynamic `import()` only when the user opens Publish, and gated by `enabledWhen` (always true in-app — publishing needs no network; pinning it false is the rollback switch, and the core bundle is unchanged). V1 is download-only: the user uploads to their own static host; the app never auto-pushes with browser-held credentials (PO #10).
+
+Status: accepted (PO decision, implemented with this ADR).

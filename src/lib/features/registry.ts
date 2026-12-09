@@ -16,6 +16,10 @@ export interface FeatureManifest {
   apiVersion: string;
   name: { vi: string; en: string };
   loader: () => Promise<FeatureModule>;
+  /** Gate evaluated before the loader runs (ADR 0044): absent = always on.
+   * Publishing needs no network/credentials → `() => true`; pinning it false
+   * is the rollback switch for the publish-web package. */
+  enabledWhen?: () => boolean;
   paletteCommands: FeatureManifestCommand[];
   ports: string[];
   storageNamespace: string;
@@ -39,6 +43,23 @@ export const FEATURES: FeatureManifest[] = [
     ],
     ports: ["map.selection", "map.writeDone", "clock", "storage", "notify", "ui.palette", "ui.chip", "ui.openPanel"],
     storageNamespace: "kwanmind.pomodoro.v1",
+  },
+  {
+    id: "publish-web",
+    version: "1.0.0",
+    apiVersion: "1",
+    name: { vi: "Xuất bản trang web tĩnh", en: "Publish static web page" },
+    loader: () =>
+      import(
+        /* webpackChunkName: "feature-publish-web" */
+        "../../features/publish-web"
+      ).then((m) => m.default),
+    enabledWhen: () => true,
+    paletteCommands: [
+      { id: "publish.open", label: { vi: "Xuất bản trang web tĩnh", en: "Publish static web page" } },
+    ],
+    ports: ["ui.palette", "ui.openPanel"],
+    storageNamespace: "kwanmind.publish-web.v1",
   },
 ];
 
