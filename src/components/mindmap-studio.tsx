@@ -85,6 +85,7 @@ import {
   commitAndAddChildSession,
   commitAndAddSiblingSession,
   commitMap,
+  pasteTopicSession,
   createSession,
   deleteSelectedSession,
   endDefinitionEdit,
@@ -106,6 +107,7 @@ import {
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
+import { hasMediaRefs, parseTopicClipboard, serializeTopicBranch } from "@/lib/topic-clipboard";
 import { basePathUrl } from "@/lib/base-path";
 import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
 import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
@@ -1472,6 +1474,27 @@ export function MindmapStudio() {
     setSession((s) => addChildSession(s, parentId, curLang, at));
   };
 
+  // Topic clipboard (ADR 0052): system clipboard plain JSON + in-tab memory fallback.
+  const [topicClipText, setTopicClipText] = useState<string | null>(null);
+  const topicClip = topicClipText ? parseTopicClipboard(topicClipText) : null;
+  const [clipNotice, setClipNotice] = useState<string | null>(null);
+  useEffect(() => { if (!clipNotice) return; const id = setTimeout(() => setClipNotice(null), 4000); return () => clearTimeout(id); }, [clipNotice]);
+  const copyTopics = (ids: number[]) => {
+    const text = serializeTopicBranch(map, ids.length ? ids : multi);
+    if (!text) return;
+    setTopicClipText(text);
+    try { void navigator.clipboard?.writeText(text).catch(() => {}); } catch { /* in-tab copy still works */ }
+  };
+  const pasteTopicsTo = async (parentId: number, at?: { x: number; y: number }) => {
+    let payload = topicClip;
+    try { const sys = await navigator.clipboard?.readText(); const p = sys ? parseTopicClipboard(sys) : null; if (p) payload = p; } catch { /* use memory */ }
+    if (!payload) return;
+    if (hasMediaRefs(payload)) setClipNotice(t.mediaNotCopied);
+    setSession((sess) => pasteTopicSession(sess, payload!, parentId, at));
+  };
+  const clipRef = useRef({ map, multi, sel, locked });
+  useEffect(() => { clipRef.current = { map, multi, sel, locked }; }, [map, multi, sel, locked]);
+
   const addSiblingAndEdit = (id: number) => {
     setSession((s) => addSiblingSession(s, id, curLang));
   };
@@ -1776,6 +1799,22 @@ export function MindmapStudio() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
         e.preventDefault();
         redo();
+        return;
+      }
+      // Topic copy/paste (ADR 0052): editing/input guard above already returned, so text copy wins there.
+      if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === "c" || e.key.toLowerCase() === "v") && view === "map" && !presentation) {
+        e.preventDefault();
+        const cur = clipRef.current;
+        if (e.key.toLowerCase() === "c") {
+          const text = serializeTopicBranch(cur.map, cur.multi.length ? cur.multi : [cur.sel]);
+          if (text) { setTopicClipText(text); try { void navigator.clipboard?.writeText(text).catch(() => {}); } catch { /* memory fallback */ } }
+        } else if (!cur.locked) {
+          void (async () => {
+            let payload = topicClip;
+            try { const sys = await navigator.clipboard?.readText(); const pp = sys ? parseTopicClipboard(sys) : null; if (pp) payload = pp; } catch { /* memory */ }
+            if (payload) { if (hasMediaRefs(payload)) setClipNotice(t.mediaNotCopied); setSession((sess) => pasteTopicSession(sess, payload!, cur.sel)); }
+          })();
+        }
         return;
       }
       if (e.key === "Escape" && lassoRef.current?.active) {
@@ -4910,6 +4949,8 @@ export function MindmapStudio() {
                                   labels={t}
                                   actions={{
                                     addChild: () => addChildAndEdit(sel),
+                                    copyTopic: () => copyTopics(multi.length ? multi : [sel]),
+                                    pasteAsChild: () => void pasteTopicsTo(sel),
                                     addSibling: () => addSiblingAndEdit(sel),
                                     toggleDone: () => commit(setDone(map, sel, selTopic.done === null ? false : null)),
                                     toggleCollapse: () => commit(setCollapsed(map, sel, !selTopic.collapsed)),
@@ -4932,6 +4973,7 @@ export function MindmapStudio() {
                                   branchFocused={focusedBranchId === sel}
                                   crosslinkActive={linkFrom !== null}
  blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label)} lockedNote={t.blockedLockedNote}
+                                  canPaste={!!topicClip}
                                 /></div>
                               </>
                             ) : null}
@@ -5006,6 +5048,8 @@ export function MindmapStudio() {
                           labels={t}
                           actions={{
                             addChild: () => addChildAndEdit(ctxMenu.id),
+                            copyTopic: () => copyTopics(multi.includes(ctxMenu.id) ? multi : [ctxMenu.id]),
+                            pasteAsChild: () => void pasteTopicsTo(ctxMenu.id),
                             addSibling: () => addSiblingAndEdit(ctxMenu.id),
                             toggleDone: () => commit(setDone(map, ctxMenu.id, ctxTopic.done === null ? false : null)),
                             toggleCollapse: () => commit(setCollapsed(map, ctxMenu.id, !ctxTopic.collapsed)),
@@ -5028,6 +5072,7 @@ export function MindmapStudio() {
                           branchFocused={focusedBranchId === ctxMenu.id}
                           crosslinkActive={linkFrom !== null}
  blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label)} lockedNote={t.blockedLockedNote}
+                          canPaste={!!topicClip}
                           autoFocus={ctxMenu.autoFocus}
                         />
                       </div>
@@ -5048,6 +5093,8 @@ export function MindmapStudio() {
                       <div className="km-pop km-tbpop" style={{ position: "relative" }}>
                         <EmptyCanvasMenu
                           childLabel={t.child}
+                          pasteLabel={topicClip ? t.pasteTopicChild : undefined}
+                          onPaste={() => void pasteTopicsTo(sel, mode === "free" ? { x: emptyCtxMenu.cx, y: emptyCtxMenu.cy } : undefined)}
                           fitLabel={t.fit}
                           locked={locked}
                           onAddChild={() => {
@@ -5629,6 +5676,7 @@ export function MindmapStudio() {
           </div>
         </div>
       ) : null}
+      {clipNotice ? <div className="km-lockchip" role="status"><span>{clipNotice}</span></div> : null}
       {locked && !focusMode ? (
         <div className="km-lockchip" aria-hidden="true">
           <HeaderIcon id="lock" size={14} />

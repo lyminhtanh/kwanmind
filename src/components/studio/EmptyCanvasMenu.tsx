@@ -4,15 +4,17 @@ import { useEffect, useRef } from "react";
 
 interface Props {
   childLabel: string;
+  pasteLabel?: string;
   fitLabel: string;
   locked: boolean;
   onAddChild: () => void;
+  onPaste?: () => void;
   onFit: () => void;
   onClose: () => void;
 }
 
-/** Two-item empty-canvas context menu (ADR 0050). Locked maps hide the add item entirely. */
-export function EmptyCanvasMenu({ childLabel, fitLabel, locked, onAddChild, onFit, onClose }: Props) {
+/** Empty-canvas context menu (ADR 0050; paste added ADR 0052). Locked maps hide add/paste entirely. */
+export function EmptyCanvasMenu({ childLabel, pasteLabel, fitLabel, locked, onAddChild, onPaste, onFit, onClose }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -44,6 +46,11 @@ export function EmptyCanvasMenu({ childLabel, fitLabel, locked, onAddChild, onFi
       {!locked ? (
         <button role="menuitem" onClick={run(onAddChild)}>
           {childLabel}
+        </button>
+      ) : null}
+      {!locked && pasteLabel && onPaste ? (
+        <button role="menuitem" onClick={run(onPaste)}>
+          {pasteLabel}
         </button>
       ) : null}
       <button role="menuitem" onClick={run(onFit)}>

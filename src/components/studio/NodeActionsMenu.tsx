@@ -15,6 +15,9 @@ export interface NodeMenuLabels {
   crosslink: string;
   openRail: string;
   del: string;
+  copyTopic?: string;
+  pasteTopic?: string;
+  pasteChildTopic?: string;
 }
 
 export interface NodeMenuActions {
@@ -29,6 +32,8 @@ export interface NodeMenuActions {
   toggleCrosslink: () => void;
   openRail: () => void;
   delete: () => void;
+  copyTopic?: () => void;
+  pasteAsChild?: () => void;
 }
 
 interface Props {
@@ -49,6 +54,7 @@ interface Props {
   /** ADR 0053: reason template with {label} for locked (blocked) items. */
   blockedReason?: (label: string) => string;
   lockedNote?: string;
+  canPaste?: boolean;
 }
 
 /** The one per-node command list (ADR 0049): floatbar ⋯ and the canvas context menu render the same items. */
@@ -67,6 +73,7 @@ export function NodeActionsMenu({
   autoFocus = false,
   blockedReason,
   lockedNote,
+  canPaste = false,
 }: Props) {
   const [note, setNote] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -108,6 +115,16 @@ export function NodeActionsMenu({
       {full ? (
         <button role="menuitem" {...lockedItem(t.child, actions.addChild)}>
           {t.child}
+        </button>
+      ) : null}
+      {t.copyTopic && actions.copyTopic ? (
+        <button role="menuitem" onClick={run(actions.copyTopic)}>
+          {t.copyTopic}
+        </button>
+      ) : null}
+      {canPaste && !locked && t.pasteTopic && actions.pasteAsChild ? (
+        <button role="menuitem" onClick={run(actions.pasteAsChild)}>
+          {t.pasteTopic}
         </button>
       ) : null}
       {!isRoot ? (
