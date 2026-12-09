@@ -2,6 +2,8 @@
 // device only, never in the File bản đồ. Pure helpers + localStorage adapter
 // so the same rules run in unit tests without a browser.
 
+import { galleryStyleById, isGalleryStyleId } from "./style-gallery.ts";
+
 export interface CanvasStyleColors {
   bg: string;
   nodeBg: string;
@@ -114,6 +116,12 @@ export function parseCanvasStyles(raw: string | null): CanvasStylesState {
   if (isBuiltinSelected(obj.selected)) selected = obj.selected;
   else if (
     typeof obj.selected === "string" &&
+    obj.selected.startsWith("gallery:") &&
+    isGalleryStyleId(obj.selected.slice("gallery:".length))
+  ) {
+    selected = obj.selected;
+  } else if (
+    typeof obj.selected === "string" &&
     obj.selected.startsWith("custom:") &&
     styles.some((s) => `custom:${s.id}` === obj.selected)
   ) {
@@ -152,6 +160,12 @@ export function selectedCustomStyle(
 ): CustomCanvasStyle | null {
   if (!state.selected.startsWith("custom:")) return null;
   return customStyleById(state, state.selected.slice("custom:".length));
+}
+
+/** Shipped gallery style selected on this device (ADR 0039), if any. */
+export function selectedGalleryStyle(state: CanvasStylesState) {
+  if (!state.selected.startsWith("gallery:")) return null;
+  return galleryStyleById(state.selected.slice("gallery:".length));
 }
 
 export function uniqueStyleName(
@@ -230,6 +244,12 @@ export function selectCanvasStyle(
   selected: string,
 ): CanvasStylesState {
   if (isBuiltinSelected(selected)) return { ...state, selected };
+  if (
+    selected.startsWith("gallery:") &&
+    isGalleryStyleId(selected.slice("gallery:".length))
+  ) {
+    return { ...state, selected };
+  }
   if (
     selected.startsWith("custom:") &&
     customStyleById(state, selected.slice("custom:".length))
