@@ -5,6 +5,7 @@ import {
   addChildSession,
   addSiblingSession,
   applyDrop,
+  applyLassoSelect,
   applyPointerSelect,
   beginDefinitionEdit,
   beginEditSession,
@@ -373,4 +374,42 @@ test("locked session has no find-and-replace path: no preview, no commit", () =>
   const { session: next, stats } = replaceAllSession(s, "vi", "duong", "đoạn", false);
   assert.equal(next, s);
   assert.deepEqual(stats, { occurrences: 0, topics: 0, skipped: 0 });
+});
+
+test("applyLassoSelect picks boxes touching the rect, in preorder; sel is first hit", () => {
+  const s = session();
+  const boxes = [
+    { id: 1, x: 0, y: 0, w: 100, h: 40 },
+    { id: 2, x: 200, y: 0, w: 100, h: 40 },
+    { id: 3, x: 200, y: 100, w: 100, h: 40 },
+    { id: 4, x: 500, y: 500, w: 100, h: 40 },
+  ];
+  const next = applyLassoSelect(s, { x: 180, y: -10, w: 200, h: 130 }, boxes, false);
+  assert.deepEqual(next.multi, [2, 3]);
+  assert.equal(next.sel, 2);
+  assert.equal(next.undoStack.length, s.undoStack.length);
+});
+
+test("applyLassoSelect normalizes a reversed rect and counts partial overlap", () => {
+  const boxes = [{ id: 2, x: 200, y: 0, w: 100, h: 40 }];
+  const next = applyLassoSelect(session(), { x: 290, y: 35, w: -100, h: -20 }, boxes, false);
+  assert.deepEqual(next.multi, [2]);
+});
+
+test("applyLassoSelect on an empty frame keeps the current selection", () => {
+  const s = pickTopic(session(), 4);
+  const next = applyLassoSelect(s, { x: 900, y: 900, w: 50, h: 50 }, [{ id: 2, x: 0, y: 0, w: 10, h: 10 }], false);
+  assert.equal(next, s);
+});
+
+test("applyLassoSelect additive unions with multi, preorder and deduped", () => {
+  const s = pickTopic(session(), 4);
+  const boxes = [
+    { id: 2, x: 0, y: 0, w: 100, h: 40 },
+    { id: 3, x: 0, y: 100, w: 100, h: 40 },
+    { id: 4, x: 0, y: 200, w: 100, h: 40 },
+  ];
+  const next = applyLassoSelect(s, { x: -5, y: -5, w: 120, h: 130 }, boxes, true);
+  assert.deepEqual(next.multi, [2, 3, 4]);
+  assert.equal(next.sel, 2);
 });

@@ -176,6 +176,52 @@ export function applyPointerSelect(
   return { session: pickTopic(s, id), ids: [id] };
 }
 
+export interface LassoBox {
+  id: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface LassoRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Selection for a lasso drag over empty canvas (ADR 0034). `boxes` are the
+ * currently visible topics in preorder with their canvas-space boxes; any
+ * box touching the normalized rect is selected (partial overlap counts).
+ * Additive unions with the current `multi` (preorder, deduped); an empty
+ * frame leaves the session untouched. `sel` becomes the first hit in
+ * preorder. Selection only — never a commitMap/undo step.
+ */
+export function applyLassoSelect(
+  s: SessionState,
+  rect: LassoRect,
+  boxes: LassoBox[],
+  additive: boolean,
+): SessionState {
+  const x1 = Math.min(rect.x, rect.x + rect.w);
+  const x2 = Math.max(rect.x, rect.x + rect.w);
+  const y1 = Math.min(rect.y, rect.y + rect.h);
+  const y2 = Math.max(rect.y, rect.y + rect.h);
+  const hits = boxes
+    .filter((b) => b.x < x2 && b.x + b.w > x1 && b.y < y2 && b.y + b.h > y1)
+    .map((b) => b.id);
+  if (!hits.length) return s;
+  if (!additive) return { ...s, sel: hits[0], multi: hits };
+  const hitSet = new Set(hits);
+  const oldSet = new Set(s.multi);
+  const inBoxes = new Set(boxes.map((b) => b.id));
+  const merged = boxes.map((b) => b.id).filter((id) => hitSet.has(id) || oldSet.has(id));
+  for (const id of s.multi) if (!inBoxes.has(id) && !merged.includes(id)) merged.push(id);
+  return { ...s, sel: hits[0], multi: merged };
+}
+
 /** Toggle cross-link mode: armed from the selection, or cleared. */
 export function toggleLinkFrom(s: SessionState): SessionState {
   return { ...s, linkFrom: s.linkFrom === null ? s.sel : null };

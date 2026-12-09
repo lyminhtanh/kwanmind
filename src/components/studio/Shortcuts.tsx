@@ -14,6 +14,7 @@ const ROWS: {
   { op: ["Hoàn tác, làm lại", "Undo, redo"], keys: ["Ctrl/⌘+Z, thêm Shift để làm lại", "Ctrl/⌘+Z, add Shift to redo"], touch: ["Nút ↶ ↷", "↶ ↷ buttons"] },
   { op: ["Xóa", "Delete"], keys: ["Del", "Del"], touch: ["Nút Xóa", "Delete button"] },
   { op: ["Chọn cả Nhánh", "Select whole branch"], keys: ["Shift+nhấp", "Shift+click"], touch: ["–", "–"] },
+  { op: ["Quét chọn nhiều Chủ đề", "Lasso-select topics"], keys: ["Chuột: kéo trên vùng trống (giữ Shift hoặc Ctrl/⌘ để cộng chọn, Esc hủy)", "Mouse: drag over empty space (hold Shift or Ctrl/⌘ to add, Esc cancels)"], touch: ["Vuốt vùng trống là pan — chọn nhiều bằng nút ⋯ “Chọn nhiều”", "Swipe empty space pans — select several via ⋯ “Select several”"] },
   { op: ["Chọn nhiều", "Select several"], keys: ["Ctrl/⌘+nhấp", "Ctrl/⌘+click"], touch: ["–", "–"] },
   { op: ["Đổi cha", "Change parent"], keys: ["Kéo Chủ đề thả lên Chủ đề cha mới", "Drag a topic onto its new parent"], touch: ["Kéo Chủ đề thả lên Chủ đề cha mới", "Drag a topic onto its new parent"] },
   { op: ["Đổi bố cục", "Change layout"], keys: ["Popover Hiển thị → Bố cục", "Display popover → Layout"], touch: ["⋯/Hiển thị → Bố cục", "⋯/Display → Layout"] },

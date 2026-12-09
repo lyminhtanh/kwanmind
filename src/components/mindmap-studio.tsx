@@ -59,6 +59,7 @@ import {
   addChildSession,
   addSiblingSession,
   applyDrop,
+  applyLassoSelect,
   applyPointerSelect,
   beginDefinitionEdit,
   beginEditSession,
@@ -857,6 +858,21 @@ export function MindmapStudio() {
     moved: boolean;
   } | null>(null);
   const suppressUntilRef = useRef(0);
+  const lassoRef = useRef<{
+    id: number;
+    startX: number;
+    startY: number;
+    cw: number;
+    ch: number;
+    additive: boolean;
+    active: boolean;
+  } | null>(null);
+  const [lassoRect, setLassoRectState] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const lassoRectRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
+  const setLassoRect = (r: { x: number; y: number; w: number; h: number } | null) => {
+    lassoRectRef.current = r;
+    setLassoRectState(r);
+  };
   const [dockZoomOpen, setDockZoomOpen] = useState(false);
   // The flex-centred canvas (.km-center) sits behind an auto margin when
   // the scaled canvas is smaller than the stage; every world<->screen
@@ -1488,6 +1504,11 @@ export function MindmapStudio() {
         redo();
         return;
       }
+      if (e.key === "Escape" && lassoRef.current?.active) {
+        lassoRef.current = null;
+        setLassoRect(null);
+        return;
+      }
       if (e.key === "Escape" && paletteOpen) {
         setPaletteOpen(false);
         return;
@@ -2037,6 +2058,8 @@ export function MindmapStudio() {
     stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (stagePointersRef.current.size === 2 && !pinchRef.current) {
       if (editing === null && !anyPopoverOpen) {
+        lassoRef.current = null;
+        setLassoRect(null);
         dragAbortRef.current?.();
         panRef.current = null;
         const pts = [...stagePointersRef.current.entries()];
@@ -2058,6 +2081,25 @@ export function MindmapStudio() {
         }
       }
       return;
+    }
+    if (
+      stagePointersRef.current.size === 1 &&
+      e.pointerType === "mouse" &&
+      e.button === 0 &&
+      editing === null &&
+      !(e.target as HTMLElement).closest(".km-node") &&
+      canvasRef.current
+    ) {
+      const cr = canvasRef.current.getBoundingClientRect();
+      lassoRef.current = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        cw: (e.clientX - cr.left) / zoomLevel,
+        ch: (e.clientY - cr.top) / zoomLevel,
+        additive: e.shiftKey || e.ctrlKey || e.metaKey,
+        active: false,
+      };
     }
     if (
       stagePointersRef.current.size === 1 &&
@@ -2118,6 +2160,18 @@ export function MindmapStudio() {
       }
       return;
     }
+    const lasso = lassoRef.current;
+    if (lasso && lasso.id === e.pointerId && canvasRef.current) {
+      if (!lasso.active && Math.hypot(e.clientX - lasso.startX, e.clientY - lasso.startY) > 6) {
+        lasso.active = true;
+      }
+      if (lasso.active) {
+        const cr = canvasRef.current.getBoundingClientRect();
+        const cx = (e.clientX - cr.left) / zoomLevel;
+        const cy = (e.clientY - cr.top) / zoomLevel;
+        setLassoRect({ x: Math.min(lasso.cw, cx), y: Math.min(lasso.ch, cy), w: Math.abs(cx - lasso.cw), h: Math.abs(cy - lasso.ch) });
+      }
+    }
     const pan = panRef.current;
     if (pan && pan.id === e.pointerId && stage) {
       if (Math.hypot(e.clientX - pan.startX, e.clientY - pan.startY) > 6) pan.moved = true;
@@ -2156,6 +2210,26 @@ export function MindmapStudio() {
           startScrollTop: stage.scrollTop,
           moved: true,
         };
+      }
+      return;
+    }
+    const lasso = lassoRef.current;
+    if (lasso && lasso.id === e.pointerId) {
+      lassoRef.current = null;
+      const rect = lassoRectRef.current;
+      setLassoRect(null);
+      lassoRectRef.current = null;
+      if (lasso.active && rect) {
+        const boxes = visible.map((n) => {
+          const el = canvasRef.current?.querySelector<HTMLElement>(`[data-node-id="${n.id}"]`);
+          if (el) return { id: n.id, x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
+          const pp = posOf(n);
+          const sz = sizeOf(n);
+          return { id: n.id, x: pp.x, y: pp.y, w: sz.width, h: sz.height };
+        });
+        setSession((s) => applyLassoSelect(s, rect, boxes, lasso.additive));
+        // eslint-disable-next-line react-hooks/purity
+        suppressUntilRef.current = performance.now() + 600;
       }
       return;
     }
@@ -3930,6 +4004,14 @@ export function MindmapStudio() {
                         <path key={`x${i}`} className="km-line x" d={d} />
                       ))}
                     </svg>
+                    {lassoRect ? (
+                      <div
+                        className="km-lasso"
+                        role="status"
+                        aria-label={t.lassoSelect}
+                        style={{ left: lassoRect.x, top: lassoRect.y, width: lassoRect.w, height: lassoRect.h }}
+                      />
+                    ) : null}
                     {visible.map((n) => {
                       const p = posOf(n);
                       const sz = sizeOf(n);
