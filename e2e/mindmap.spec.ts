@@ -1292,13 +1292,12 @@ test("narrow 390px consolidates header, dock and floatbar into the ⋯ menus", a
   await expect(page.getByRole("menuitem", { name: "Chế độ tập trung" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("header").getByRole("button", { name: "Xem thêm" })).toBeFocused();
-  await expect(page.getByRole("button", { name: "Làm lại", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Thu phóng và Làm lại" }).click();
+  await expect(page.getByRole("button", { name: "Làm lại", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Thu phóng", exact: true }).click();
   await expect(page.getByRole("button", { name: /Phóng to/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Thu nhỏ/ })).toBeVisible();
-  await expect(page.locator(".km-zoompop").getByRole("button", { name: /Làm lại/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Thu phóng và Làm lại" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Thu phóng", exact: true })).toBeFocused();
   await page.locator('[data-node-id="3"]').click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
@@ -2240,6 +2239,11 @@ test("PO-MB4 editor on the bottom node scrolls fully above a shrunken visualView
   // Bottom-most child pinned to the stage's bottom edge, then edited.
   await page.evaluate(() => {
     document.querySelector('[data-node-id="13"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // ADR 0055: the two-row narrow dock is taller — lift the node clear of it
+    // so the double-click lands on the node, as it did above the one-row dock.
+    const stage = document.querySelector(".km-stage") as HTMLElement | null;
+    const dock = document.querySelector(".km-dock") as HTMLElement | null;
+    if (stage && dock) stage.scrollTop += dock.getBoundingClientRect().height;
   });
   await page.waitForTimeout(250);
   await page.locator('[data-node-id="13"]').dblclick();

@@ -73,17 +73,15 @@ export function Dock({
   }, [zoomOpen]);
   return (
     <div className="km-dockw">
-      <div className="km-dock" role="toolbar" aria-label={t.dockControls}>
-        <button aria-label={t.undone} title={`${t.undone} (Ctrl/⌘+Z)`} disabled={undoDisabled} onClick={onUndo}>
+      <div className={bottomMore ? "km-dock km-dock-narrow" : "km-dock"} role="toolbar" aria-label={t.dockControls}>
+        <button className="km-dock-undo" aria-label={t.undone} title={`${t.undone} (Ctrl/⌘+Z)`} disabled={undoDisabled} onClick={onUndo}>
           <span aria-hidden="true">{"↶"}</span>
           <span className="km-docklab">{t.undone}</span>
         </button>
-        {bottomMore ? null : (
-        <button aria-label={t.redone} title={`${t.redone} (Ctrl/⌘+Shift+Z)`} disabled={redoDisabled} onClick={onRedo}>
+        <button className="km-dock-redo" aria-label={t.redone} title={`${t.redone} (Ctrl/⌘+Shift+Z)`} disabled={redoDisabled} onClick={onRedo}>
           <span aria-hidden="true">{"↷"}</span>
           <span className="km-docklab">{t.redone}</span>
         </button>
-        )}
         {mini ? null : (
         <div className="km-detailcol">
         <div className="km-seg" role="group" aria-label={t.detailLevel}>
@@ -115,18 +113,18 @@ export function Dock({
           </div>
         ) : (
           <>
-            <button aria-label={t.fit} title={t.fit} onClick={onFit}>
+            <button className="km-dock-fit" aria-label={t.fit} title={t.fit} onClick={onFit}>
               <FitIcon /><span className="km-docklab">{t.fit}</span>
             </button>
-            <span className="km-popwrap">
+            <span className="km-popwrap km-dock-more">
               <button
                 ref={zoomBtnRef}
-                aria-label={bottomMore ? t.zoomRedo : t.zoomGroup}
-                title={bottomMore ? t.zoomRedo : t.zoomGroup}
+                aria-label={t.zoomGroup}
+                title={t.zoomGroup}
                 aria-expanded={zoomOpen}
                 onClick={() => setZoomOpen((v) => !v)}
               >
-                {"⋯"}<span className="km-docklab">{bottomMore ? t.zoomRedo : t.zoomGroup}</span>
+                {"⋯"}<span className="km-docklab">{t.zoomGroup}</span>
               </button>
               {zoomOpen ? (
                 <>
@@ -136,35 +134,10 @@ export function Dock({
                     onClick={() => setZoomOpen(false)}
                   />
                   <div className="km-pop km-zoompop">
-                    <div className="km-lb">{bottomMore ? t.zoomRedo : t.zoomGroup}</div>
+                    <div className="km-lb">{t.zoomGroup}</div>
                     <div className="km-menucol">
-                      {bottomMore ? (
-                        <>
-                          <button onClick={() => { onZoomIn(); setZoomOpen(false); }}>{"＋ "}{t.zoomIn}</button>
-                          <button onClick={() => { onZoomOut(); setZoomOpen(false); }}>{"− "}{t.zoomOutNarrow}</button>
-                          <span className="km-sep km-seph" aria-hidden="true" />
-                          <button disabled={redoDisabled} onClick={() => { onRedo(); setZoomOpen(false); }}>{"↷ "}{t.redone}</button>
-                        </>
-                      ) : (
-                        <>
-                      <button
-                        onClick={() => {
-                          onZoomOut();
-                          setZoomOpen(false);
-                        }}
-                      >
-                        {"− "}{t.zoomOut}
-                      </button>
-                      <button
-                        onClick={() => {
-                          onZoomIn();
-                          setZoomOpen(false);
-                        }}
-                      >
-                        {"＋ "}{t.zoomIn}
-                      </button>
-                        </>
-                      )}
+                      <button onClick={() => { onZoomIn(); setZoomOpen(false); }}>{"＋ "}{t.zoomIn}</button>
+                      <button onClick={() => { onZoomOut(); setZoomOpen(false); }}>{"− "}{bottomMore ? t.zoomOutNarrow : t.zoomOut}</button>
                     </div>
                   </div>
                 </>
@@ -172,7 +145,7 @@ export function Dock({
             </span>
           </>
         )}
-        <button aria-label={t.rootTip} title={t.rootTip} onClick={onRoot}>
+        <button className="km-dock-root" aria-label={t.rootTip} title={t.rootTip} onClick={onRoot}>
           <RootIcon />
           <span className="km-docklab">{t.rootShort}</span>
         </button>
