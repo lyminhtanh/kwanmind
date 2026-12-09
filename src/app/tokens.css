@@ -135,6 +135,8 @@
   --edge: var(--muted);
   --root: var(--accent);
   --progress: var(--accent);
+  --hull-line: var(--accent);
+  --hull-fill: var(--chip);
 }
 .km-stage[data-s="sky"] {
   --stage-bg: #f3f8fd;
@@ -143,6 +145,8 @@
   --edge: #4a90d9;
   --root: #2f6fb5;
   --progress: #4a90d9;
+  --hull-line: #4a90d9;
+  --hull-fill: #dceafa;
 }
 .km-stage[data-s="warm"] {
   --stage-bg: #fff6e8;
@@ -151,6 +155,8 @@
   --edge: #d98a3a;
   --root: #c9701c;
   --progress: #d98a3a;
+  --hull-line: #d98a3a;
+  --hull-fill: #fbeed3;
 }
 .km-stage[data-s="night"] {
   --stage-bg: #10151c;
@@ -159,4 +165,6 @@
   --edge: #58c4a2;
   --root: #2c8f77;
   --progress: #58c4a2;
+  --hull-line: #58c4a2;
+  --hull-fill: #16302a;
 }

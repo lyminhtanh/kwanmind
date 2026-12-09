@@ -336,6 +336,21 @@ thả lên Chủ đề khác = re-parent; thả trống ở mode tự động kh
 cùng `radialLayout`+`nodeSizeFor`, bounds xuất = bounds hiển thị, connector
 tâm-tâm. Giới hạn v1 đã biết: không xử va chạm xuyên cung.
 
+PO-HULL — Đường biên nhánh (hoàn thành, ADR 0036): hàm thuần `branchHulls`
+suy đường bao (padding 12px) cho mỗi Nhánh cấp 1 có ≥2 node đang hiển thị
+(`visibleTopics` theo mức chi tiết + thu gọn); Nhánh thu gọn/lá và cấp ≥2
+không có đường biên lồng. Chỉ vẽ ở Bố cục tự động + Bố cục từ trên xuống —
+**không** ở Bố cục tự do/Balanced/Tỏa tròn (balanced/radial nay đã có nhưng
+ngoài phạm vi mặc định, cần quyết định riêng; ADR 0036 ghi rõ). Toggle
+"Đường biên nhánh" trong menu Hiển thị, mặc định **bật**, nhớ per-Bản-đồ
+per-device (`kwanmind.hull.v1`), không vào File bản đồ/undo/cloud. Token
+`--hull-line`/`--hull-fill` single-source trong `tokens.css` +
+`STAGE_EXPORT_PALETTES` (parity test), custom canvas style có field xuất
+tương ứng (thiếu → fallback `--edge`/`line`, style cũ không bị loại). PNG/PDF
+vẽ hull đúng trạng thái toggle lúc xuất, padding hull nằm trong bounds xuất.
+Hull không phải đối tượng: `pointer-events: none`, click xuyên chọn node bên
+dưới, lasso chỉ tính node; khóa sửa (ADR 0025) hull vẫn hiển thị.
+
 PO-CS: khung app `.km-main` bỏ `max-width:1120px` và padding cũ về 0 cộng
 safe-area (trên/trái/phải), cao 100dvh dạng flex cột; stage lấp phần còn lại
 của viewport sau Header in-flow (Header giữ padding riêng 16px desktop /

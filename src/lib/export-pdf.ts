@@ -4,6 +4,7 @@
 // load lazily on first export. Pure bounds helpers are unit-testable.
 
 import {
+  branchHulls,
   childrenOf,
   getTopic,
   progressOf,
@@ -33,6 +34,7 @@ export interface PdfBoundsOptions {
   layout?: LayoutMode;
   lang?: string;
   showSecond?: boolean;
+  showHulls?: boolean;
 }
 
 /** Page size/offsets identical to buildMapSvg (same padding, minimums and
@@ -59,6 +61,16 @@ export function pdfPageBounds(
     minY = Math.min(minY, n.y);
     maxX = Math.max(maxX, n.x + s.width);
     maxY = Math.max(maxY, n.y + s.height);
+  }
+  if (opts.showHulls) {
+    const sizeOf = (n: Topic): NodeSize =>
+      sizes.get(n.id) ?? { width: 200, height: 38, lines: 1, subLines: 0 };
+    for (const h of branchHulls(state, maxLevel, opts.layout ?? "free", sizeOf)) {
+      minX = Math.min(minX, h.x);
+      minY = Math.min(minY, h.y);
+      maxX = Math.max(maxX, h.x + h.width);
+      maxY = Math.max(maxY, h.y + h.height);
+    }
   }
   return {
     W: Math.max(320, maxX - minX + PAD * 2),
@@ -176,6 +188,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     layout: opts.layout,
     lang: opts.lang,
     showSecond: opts.showSecond,
+    showHulls: opts.showHulls,
   });
   const X = (x: number) => x - minX + PAD;
   const Y = (y: number) => y - minY + PAD;
@@ -187,6 +200,17 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
   const progC = rgb(...Object.values(hexRgb(palette.progress)) as [number, number, number]);
 
   page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: rgb(...Object.values(hexRgb(palette.bg)) as [number, number, number]) });
+
+  if (opts.showHulls) {
+    const hullLineC = rgb(...Object.values(hexRgb(palette.hullLine ?? palette.line)) as [number, number, number]);
+    const hullFillC = rgb(...Object.values(hexRgb(palette.hullFill ?? palette.line)) as [number, number, number]);
+    for (const h of branchHulls(state, maxLevel, opts.layout ?? "free", sizeOf)) {
+      page.drawSvgPath(
+        roundedRectPath(X(h.x), H - (Y(h.y) + h.height), h.width, h.height, 18),
+        { color: hullFillC, borderColor: hullLineC, borderWidth: 1.5, opacity: palette.hullFill ? 1 : 0.12 },
+      );
+    }
+  }
 
   const strokePolyline = (pts: Pt[], color: Rgb, width: number, opacity: number) => {
     const c = rgb(color.r, color.g, color.b);

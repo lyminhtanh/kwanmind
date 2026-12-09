@@ -40,6 +40,12 @@ test("canvas palettes in tokens.css match STAGE_EXPORT_PALETTES in export-image.
     ["night", "night", "--edge", "line"],
     ["night", "night", "--root", "root"],
     ["night", "night", "--progress", "progress"],
+    ["sky", "sky", "--hull-line", "hullLine"],
+    ["sky", "sky", "--hull-fill", "hullFill"],
+    ["warm", "warm", "--hull-line", "hullLine"],
+    ["warm", "warm", "--hull-fill", "hullFill"],
+    ["night", "night", "--hull-line", "hullLine"],
+    ["night", "night", "--hull-fill", "hullFill"],
   ];
   for (const [pal, , cssVar, tsKey] of map) {
     assert.equal(norm(varOf(paletteBlock(pal), cssVar)), norm(STAGE_EXPORT_PALETTES[pal][tsKey]), `${pal} ${cssVar}`);
@@ -59,4 +65,6 @@ test("mono stage maps to the semantic theme tokens", () => {
   assert.equal(varOf(mono, "--edge"), "var(--muted)");
   assert.equal(varOf(mono, "--root"), "var(--accent)");
   assert.equal(varOf(mono, "--progress"), "var(--accent)");
+  assert.equal(varOf(mono, "--hull-line"), "var(--accent)");
+  assert.equal(varOf(mono, "--hull-fill"), "var(--chip)");
 });

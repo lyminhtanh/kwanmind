@@ -9,6 +9,10 @@ export interface CanvasStyleColors {
   line: string;
   root: string;
   progress: string;
+  /** Branch-hull pair (ADR 0036). Optional for styles saved before
+   *  hulls existed: absent → exports fall back to `line`. */
+  hullLine?: string;
+  hullFill?: string;
 }
 
 export interface CustomCanvasStyle {
@@ -63,6 +67,14 @@ export function normalizeCanvasColors(
     const hex = normalizeHexColor(raw[key]);
     if (!hex) return null;
     out[key] = hex;
+  }
+  // Hull pair is optional (pre-ADR-0036 styles): keep it only when both
+  // fields are present and valid, never drop the whole style over it.
+  const hullLine = normalizeHexColor(raw.hullLine);
+  const hullFill = normalizeHexColor(raw.hullFill);
+  if (hullLine && hullFill) {
+    out.hullLine = hullLine;
+    out.hullFill = hullFill;
   }
   return out;
 }

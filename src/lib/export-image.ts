@@ -4,6 +4,7 @@
 // and unit-testable without a browser.
 
 import {
+  branchHulls,
   childrenOf,
   getTopic,
   progressOf,
@@ -26,13 +27,17 @@ export interface ExportPalette {
   line: string;
   root: string;
   progress: string;
+  /** Branch-hull pair (ADR 0036); optional so older/custom palettes
+   *  fall back to `line` (fill drawn at low opacity). */
+  hullLine?: string;
+  hullFill?: string;
 }
 
 /** Fixed stage palettes from globals.css (Mono comes from CSS variables). */
 export const STAGE_EXPORT_PALETTES: Record<"sky" | "warm" | "night", ExportPalette> = {
-  sky: { bg: "#f3f8fd", nodeBg: "#ffffff", nodeText: "#17324d", line: "#4a90d9", root: "#2f6fb5", progress: "#4a90d9" },
-  warm: { bg: "#fff6e8", nodeBg: "#fffdf8", nodeText: "#4a2f12", line: "#d98a3a", root: "#c9701c", progress: "#d98a3a" },
-  night: { bg: "#10151c", nodeBg: "#1b2430", nodeText: "#e3edf5", line: "#58c4a2", root: "#2c8f77", progress: "#58c4a2" },
+  sky: { bg: "#f3f8fd", nodeBg: "#ffffff", nodeText: "#17324d", line: "#4a90d9", root: "#2f6fb5", progress: "#4a90d9", hullLine: "#4a90d9", hullFill: "#dceafa" },
+  warm: { bg: "#fff6e8", nodeBg: "#fffdf8", nodeText: "#4a2f12", line: "#d98a3a", root: "#c9701c", progress: "#d98a3a", hullLine: "#d98a3a", hullFill: "#fbeed3" },
+  night: { bg: "#10151c", nodeBg: "#1b2430", nodeText: "#e3edf5", line: "#58c4a2", root: "#2c8f77", progress: "#58c4a2", hullLine: "#58c4a2", hullFill: "#16302a" },
 };
 
 export interface ExportOptions {
@@ -44,6 +49,9 @@ export interface ExportOptions {
   layout?: LayoutMode;
   /** Whether the second-language line is shown; defaults to maxLevel > 1. */
   showSecond?: boolean;
+  /** Draw derived branch hulls (ADR 0036); only auto/topdown honour it.
+   *  The caller passes the on-screen toggle state at export time. */
+  showHulls?: boolean;
 }
 
 /** Pure per-node sizes for an export, identical to the on-screen sizes
@@ -95,6 +103,8 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
   const sizeOf = (n: Topic): NodeSize =>
     sizes.get(n.id) ?? { width: 200, height: 38, lines: 1, subLines: 0 };
 
+  const hulls = opts.showHulls ? branchHulls(state, maxLevel, opts.layout ?? "free", sizeOf) : [];
+  // Hull padding sits inside the exported bounds (ADR 0036).
   let minX = 0;
   let minY = 0;
   let maxX = 0;
@@ -106,6 +116,12 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
     maxX = Math.max(maxX, n.x + s.width);
     maxY = Math.max(maxY, n.y + s.height);
   }
+  for (const h of hulls) {
+    minX = Math.min(minX, h.x);
+    minY = Math.min(minY, h.y);
+    maxX = Math.max(maxX, h.x + h.width);
+    maxY = Math.max(maxY, h.y + h.height);
+  }
   const W = Math.max(320, maxX - minX + PAD * 2);
   const H = Math.max(240, maxY - minY + PAD * 2);
   const X = (x: number) => x - minX + PAD;
@@ -115,6 +131,12 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(W)}" height="${fmt(H)}" viewBox="0 0 ${fmt(W)} ${fmt(H)}" font-family="Inter, system-ui, sans-serif">`,
     `<rect width="100%" height="100%" fill="${palette.bg}"/>`,
   ];
+
+  for (const h of hulls) {
+    parts.push(
+      `<rect class="km-hull" data-branch-id="${h.branchId}" x="${fmt(X(h.x))}" y="${fmt(Y(h.y))}" width="${fmt(h.width)}" height="${fmt(h.height)}" rx="18" fill="${palette.hullFill ?? palette.line}" fill-opacity="${palette.hullFill ? 1 : 0.12}" stroke="${palette.hullLine ?? palette.line}" stroke-width="1.5" stroke-dasharray="6 4"/>`,
+    );
+  }
 
   for (const n of visible) {
     const parent = getTopic(state, n.parent);
