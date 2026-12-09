@@ -431,13 +431,13 @@ interface DragState {
   moved: boolean;
 }
 
-type HintId = "child" | "auto" | "topdown" | "balanced" | "radial" | "free" | "edit" | "crosslink" | "outline" | "level" | "lock";
+type HintId = "child" | "auto" | "topdown" | "balanced" | "radial" | "free" | "edit" | "crosslink" | "outline" | "level" | "lock" | "longpress" | "doubletap" | "grip";
 interface HintRec { n: number; off: boolean }
 type HintStore = Record<HintId, HintRec>;
 const HINT_KEY = "kwanmind.hints.v1";
 const emptyHintRec = (): HintRec => ({ n: 0, off: false });
 function freshHintStore(): HintStore {
-  return { child: emptyHintRec(), auto: emptyHintRec(), topdown: emptyHintRec(), balanced: emptyHintRec(), radial: emptyHintRec(), free: emptyHintRec(), edit: emptyHintRec(), crosslink: emptyHintRec(), outline: emptyHintRec(), level: emptyHintRec(), lock: emptyHintRec() };
+  return { child: emptyHintRec(), auto: emptyHintRec(), topdown: emptyHintRec(), balanced: emptyHintRec(), radial: emptyHintRec(), free: emptyHintRec(), edit: emptyHintRec(), crosslink: emptyHintRec(), outline: emptyHintRec(), level: emptyHintRec(), lock: emptyHintRec(), longpress: emptyHintRec(), doubletap: emptyHintRec(), grip: emptyHintRec() };
 }
 function readHintStore(): HintStore {
   try {
@@ -763,7 +763,7 @@ export function MindmapStudio() {
     if (emptyLongPressRef.current) clearTimeout(emptyLongPressRef.current.timer);
     emptyLongPressRef.current = null;
   };
-  const nodeLongPressRef = useRef<{ id: number; nodeId: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const nodeLongPressRef = useRef<{ id: number; nodeId: number; x: number; y: number; el: HTMLElement; timer: ReturnType<typeof setTimeout> } | null>(null);
   const ctxRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!ctxMenu || !ctxRef.current) return;
@@ -814,6 +814,15 @@ export function MindmapStudio() {
   const [editSeq, setEditSeq] = useState(0);
   const [armSeq, setArmSeq] = useState(0);
   const [outlineSeq, setOutlineSeq] = useState(0);
+  const [isTouchCoarse, setIsTouchCoarse] = useState(false);
+  const [gripSeq, setGripSeq] = useState(0);
+  useEffect(() => {
+    const mq = window.matchMedia("(pointer: coarse)");
+    const sync = () => setIsTouchCoarse(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
   const levelSeqRef = useRef(0);
   const [levelHintPending, setLevelHintPending] = useState<number | null>(null);
   const [lockHintPending, setLockHintPending] = useState(false);
@@ -1429,7 +1438,8 @@ export function MindmapStudio() {
   // Right-click / long-press / Shift+F10 context menu (ADR 0049): select the
   // node first (keeping an existing multi-selection it belongs to), then open
   // the shared floatbar ⋯ command list anchored at the cursor.
-  const openCtxMenu = (id: number, x: number, y: number, autoFocus = false) => {
+  const openCtxMenu = (id: number, x: number, y: number, autoFocus = false, viaGesture = false) => {
+    if (viaGesture) learnHint("longpress");
     if (presentation || editing === id) return;
     void probeSystemClip();
     if (ctxMenu && ctxMenu.id === id) {
@@ -1919,7 +1929,7 @@ export function MindmapStudio() {
         e.preventDefault();
         const el = document.querySelector<HTMLElement>(`[data-node-id="${sel}"]`);
         const r = el?.getBoundingClientRect();
-        openCtxMenu(sel, r ? r.right : 16, r ? r.top : 16, true);
+        openCtxMenu(sel, r ? r.right : 16, r ? r.top : 16, true, true);
         return;
       }
       if (!inStage && view !== "map") return;
@@ -2253,13 +2263,15 @@ export function MindmapStudio() {
     if (editing === node.id) return;
     if (e.pointerType !== "mouse" && focusedBranchId === null) {
       if (nodeLongPressRef.current) clearTimeout(nodeLongPressRef.current.timer);
-      const lp = { id: e.pointerId, nodeId: node.id, x: e.clientX, y: e.clientY, timer: undefined as unknown as ReturnType<typeof setTimeout> };
+      const lp = { id: e.pointerId, nodeId: node.id, x: e.clientX, y: e.clientY, el: e.currentTarget as HTMLElement, timer: undefined as unknown as ReturnType<typeof setTimeout> };
+      lp.el.classList.add("km-lp-pending");
       lp.timer = setTimeout(() => {
         nodeLongPressRef.current = null;
+        lp.el.classList.remove("km-lp-pending");
         dragAbortRef.current?.();
         // eslint-disable-next-line react-hooks/purity -- event timestamp, not render
         suppressUntilRef.current = performance.now() + 600;
-        openCtxMenu(node.id, lp.x, lp.y);
+        openCtxMenu(node.id, lp.x, lp.y, false, true);
       }, 500);
       nodeLongPressRef.current = lp;
     }
@@ -2525,6 +2537,7 @@ export function MindmapStudio() {
     if (emptyLongPressRef.current && Math.hypot(e.clientX - emptyLongPressRef.current.x, e.clientY - emptyLongPressRef.current.y) > 10) cancelEmptyLongPress();
     if (nodeLongPressRef.current && Math.hypot(e.clientX - nodeLongPressRef.current.x, e.clientY - nodeLongPressRef.current.y) > 10) {
       clearTimeout(nodeLongPressRef.current.timer);
+      nodeLongPressRef.current.el.classList.remove("km-lp-pending");
       nodeLongPressRef.current = null;
     }
     if (locked && lockDownRef.current && Math.hypot(e.clientX - lockDownRef.current.x, e.clientY - lockDownRef.current.y) > 6) {
@@ -2594,6 +2607,7 @@ export function MindmapStudio() {
     if (emptyLongPressRef.current?.id === e.pointerId) cancelEmptyLongPress();
     if (nodeLongPressRef.current?.id === e.pointerId) {
       clearTimeout(nodeLongPressRef.current.timer);
+      nodeLongPressRef.current.el.classList.remove("km-lp-pending");
       nodeLongPressRef.current = null;
     }
     stagePointersRef.current.delete(e.pointerId);
@@ -3600,10 +3614,16 @@ export function MindmapStudio() {
         sig: `mode:${modeHintPending.seq}`,
         text: mode === "auto" ? t.hintAutoMode : mode === "topdown" ? t.hintTopdownMode : mode === "balanced" ? t.hintBalancedMode : mode === "radial" ? t.hintRadialMode : t.hintFreeMode,
       };
-    } else if (view === "outline" && hintAvail("outline", `outline:${outlineSeq}`)) {
+    } else if (view === "outline" && !isTouchCoarse && hintAvail("outline", `outline:${outlineSeq}`)) {
       candidate = { id: "outline", sig: `outline:${outlineSeq}`, text: t.hintOutline };
     } else if (levelHintPending !== null && hintAvail("level", `level:${levelHintPending}`)) {
       candidate = { id: "level", sig: `level:${levelHintPending}`, text: t.hintLevel };
+    } else if (view === "map" && sel !== 1 && hintAvail("longpress", `longpress:${active.id}`)) {
+      candidate = { id: "longpress", sig: `longpress:${active.id}`, text: t.hintLongPress };
+    } else if (view === "outline" && isTouchCoarse && sel !== 1 && hintAvail("doubletap", `doubletap:${outlineSeq}:${active.id}`)) {
+      candidate = { id: "doubletap", sig: `doubletap:${outlineSeq}:${active.id}`, text: t.hintDoubleTap };
+    } else if (view === "outline" && gripSeq > 0 && hintAvail("grip", `grip:${gripSeq}`)) {
+      candidate = { id: "grip", sig: `grip:${gripSeq}`, text: t.hintGrip };
     }
   }
   const candidateSig = candidate ? `${candidate.id}:${candidate.sig}` : null;
@@ -4687,7 +4707,7 @@ export function MindmapStudio() {
                             if (editing === n.id) return;
                             e.preventDefault();
                             e.stopPropagation();
-                            openCtxMenu(n.id, e.clientX, e.clientY);
+                            openCtxMenu(n.id, e.clientX, e.clientY, false, true);
                           }}
                           onDoubleClick={(e) => {
                             if (presentation) return;
@@ -4962,6 +4982,7 @@ export function MindmapStudio() {
                                   multiActive={multi.length > 1}
                                   branchFocused={focusedBranchId === sel}
                                   crosslinkActive={linkFrom !== null}
+blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label)} lockedNote={t.blockedLockedNote}
                                   canPaste={canPasteAny}
                                 /></div>
                               </>
@@ -5061,6 +5082,7 @@ export function MindmapStudio() {
                           multiActive={multi.length > 1}
                           branchFocused={focusedBranchId === ctxMenu.id}
                           crosslinkActive={linkFrom !== null}
+blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label)} lockedNote={t.blockedLockedNote}
                           canPaste={canPasteAny}
                           autoFocus={ctxMenu.autoFocus}
                         />
@@ -5211,7 +5233,12 @@ export function MindmapStudio() {
                 onAddChild={(id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
                 onIndent={(id, value) => { if (locked) return false; const par = outlineIndentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
                 onOutdent={(id, value) => { if (locked) return false; const par = outlineOutdentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
-                onMove={(id, targetId) => { if (!locked) commit(applyOutlineDrop(map, id, targetId)); }}
+                onMove={(id, targetId) => { if (!locked) { commit(applyOutlineDrop(map, id, targetId)); learnHint("grip"); } }}
+                onEditStart={() => learnHint("doubletap")}
+                onGripEngage={() => setGripSeq((n) => n + 1)}
+                lockedNote={t.blockedLockedNote}
+                blockedLockedReason={t.blockedLockedReason}
+                blockedFilteredReason={t.blockedFilteredReason}
                 filteredHint={t.outlineFilteredHint}
                 editHint={t.outlineEditHint}
                 jumpLabel={t.outlineJump}
@@ -5719,7 +5746,13 @@ export function MindmapStudio() {
                         ? t.hintLevel
                         : activeHint.id === "lock"
                           ? t.lockHint
-                          : t.hintOutline}
+                          : activeHint.id === "longpress"
+                            ? t.hintLongPress
+                            : activeHint.id === "doubletap"
+                              ? t.hintDoubleTap
+                              : activeHint.id === "grip"
+                                ? t.hintGrip
+                                : t.hintOutline}
           </span>
           <button aria-label={t.dismissHint} onClick={() => dismissHint(activeHint.id)}>
             {"×"}

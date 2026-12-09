@@ -20,6 +20,14 @@ _Avoid_: Sơ đồ (for the whole thing), file
 Danh sách lệnh của một Chủ đề (canvas) hoặc một hàng Thư viện, mở bằng chuột phải / long-press / Shift+F10 tại đúng đối tượng đó. Trên canvas nó là cùng danh sách với floatbar ⋯ (ADR 0049); ở Thư viện nó là menu ⋯ sẵn có của hàng.
 _Avoid_: Menu chuột phải (when the trigger is long-press or keyboard)
 
+**Gợi ý tại chỗ** (smart hint):
+Một gợi ý ngắn hiện đúng lúc bên đối tượng cần, tự ẩn sau 6 giây, tối đa một gợi ý tại một thời điểm (ADR 0008, mở rộng ADR 0053 cho giữ lâu, chạm hai lần và tay kéo `⋮⋮`). Làm đúng hành động được gợi ý hoặc bấm `×` thì tắt vĩnh viễn trên máy; Trợ giúp có mục “Hiện lại gợi ý”.
+_Avoid_: Hướng dẫn thường trực, tooltip quảng cáo
+
+**Nút bị chặn**:
+Lệnh tạm không dùng được vì đang khóa hoặc đang lọc, vẫn hiện mờ và bấm được để đọc lý do ngay tại nút (“<lệnh> — đang khóa, mở khóa để dùng” / “<lệnh> — tắt lọc để thêm/thụt Chủ đề”, ADR 0053).
+_Avoid_: Nút xám chết, ẩn nút khi bị chặn
+
 **Menu vùng trống canvas**:
 Menu tối đa ba mục (Thêm Chủ đề con, Dán Chủ đề khi clipboard có Chủ đề hợp lệ, Vừa khung) mở bằng chuột phải / long-press trên nền trống của canvas (ADR 0050, paste theo ADR 0052). Thêm Chủ đề con và Dán Chủ đề đều đúng ngữ nghĩa: con của Chủ đề đang chọn (gốc nếu chưa chọn), tại điểm chạm ở chế độ tự do.
 _Avoid_: Menu nền (dễ lẫn với menu đổi nền canvas)

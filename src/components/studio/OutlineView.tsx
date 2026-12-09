@@ -52,6 +52,11 @@ interface Props {
   onOutdent?: (id: number, value: string) => boolean;
   onMove?: (id: number, targetId: number) => void;
   filteredHint?: string;
+  onEditStart?: () => void;
+  onGripEngage?: () => void;
+  lockedNote?: string;
+  blockedLockedReason?: string;
+  blockedFilteredReason?: string;
   editHint?: string;
   jumpLabel?: string;
   addChildLabel?: string;
@@ -69,6 +74,7 @@ export function OutlineView(p: Props) {
   const composingRef = useRef(false);
   const finishingRef = useRef(false);
   const lastTapRef = useRef<{ id: number; t: number }>({ id: -1, t: 0 });
+  const [blockedNote, setBlockedNote] = useState<{ id: number; text: string } | null>(null);
   const filtered = !!foldForSearch(query.trim()) || onlyUnfinished;
   const canEdit = !!p.onRename && !p.locked && !filtered; // structural ops
   const canRename = !!p.onRename && !p.locked; // ADR 0049: rename allowed while filtered
@@ -96,6 +102,7 @@ export function OutlineView(p: Props) {
     p.onSelect?.(n.id);
     setDraft(initial ?? textOf(n));
     setEditing(n.id);
+    p.onEditStart?.();
   };
   const commitDraft = (id: number, value: string) => { const v = value.trim(); if (v) p.onRename?.(id, v); };
   const finish = (value?: string) => { if (editing === null || finishingRef.current) return; finishingRef.current = true; commitDraft(editing, value ?? draft); setEditing(null); window.setTimeout(() => { finishingRef.current = false; }, 0); };
@@ -110,13 +117,31 @@ export function OutlineView(p: Props) {
 
   const doDrop = (dragId: number, targetId: number) => { if (canEdit && dragId !== targetId) p.onMove?.(dragId, targetId); };
 
+  const blockedReasonFor = (label: string) =>
+    p.locked ? (p.blockedLockedReason ?? "{label}").replace("{label}", label)
+    : filtered ? (p.blockedFilteredReason ?? "{label}").replace("{label}", label)
+    : null;
+  const blockedClick = (n: Topic, label: string) => {
+    const r = blockedReasonFor(label);
+    if (r) setBlockedNote({ id: n.id, text: p.locked ? (p.lockedNote ?? r) : r });
+    return r;
+  };
   const grip = (n: Topic) => {
-    if (!canEdit || n.id === 1) return null;
+    if (n.id === 1) return null;
+    if (!canEdit) {
+      const label = p.dragLabel ?? "⋮⋮";
+      return (
+        <span className="km-ol-grip km-ol-blocked" role="button" tabIndex={-1} aria-disabled="true" aria-label={blockedReasonFor(label) ?? label} title={blockedReasonFor(label) ?? label}
+          onClick={(e) => { e.stopPropagation(); blockedClick(n, label); }}>⋮⋮</span>
+      );
+    }
     const active = editing === n.id || (editing === null && p.selectedId === n.id);
     return (
       <span
         className="km-ol-grip" role="button" tabIndex={-1} aria-label={p.dragLabel ?? "⋮⋮"} title={p.dragLabel ?? "⋮⋮"}
         draggable
+        onMouseEnter={() => p.onGripEngage?.()}
+        onFocus={() => p.onGripEngage?.()}
         onDragStart={(e) => { e.dataTransfer.setData("text/plain", String(n.id)); e.dataTransfer.effectAllowed = "move"; }}
         onPointerDown={(e) => {
           if (e.pointerType === "mouse") return; // HTML5 DnD covers mouse.
@@ -139,16 +164,21 @@ export function OutlineView(p: Props) {
     const active = editing === n.id || (editing === null && p.selectedId === n.id);
     if (!active) return null;
     const val = editing === n.id ? draft : textOf(n);
-    const btn = (visible: string, title: string | undefined, fn: () => void, disabled = false) => (
-      <button key={visible} type="button" className="km-ol-btn" aria-label={title ?? visible} title={title ?? visible} disabled={disabled} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); fn(); }}>{visible}</button>
-    );
+    const btn = (visible: string, title: string | undefined, fn: () => void, blocked = false) => {
+      const reason = blocked ? blockedReasonFor(title ?? visible) : null;
+      return (
+        <button key={visible} type="button" className={blocked ? "km-ol-btn km-ol-blocked" : "km-ol-btn"} aria-disabled={blocked || undefined} aria-label={reason ?? title ?? visible} title={reason ?? title ?? visible} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); if (blocked) blockedClick(n, title ?? visible); else fn(); }}>{visible}</button>
+      );
+    };
+    const blocked = !canEdit;
     return (
       <span className="km-ol-actions">
         {btn(`⤢ ${p.jumpShort ?? "Bản đồ"}`, p.jumpLabel, () => onJump(n.id))}
-        {canEdit ? btn(`＋ ${p.addChildShort ?? "Con"}`, p.addChildLabel, () => { const id = p.onAddChild?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }) : null}
-        {canEdit && n.id !== 1 ? btn(`＋ ${p.addSiblingShort ?? "Cùng cấp"}`, p.addSiblingLabel, () => { const id = p.onAddSibling?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }) : null}
-        {canEdit && n.id !== 1 ? btn(`↪ ${p.indentShort ?? "Thụt"}`, p.indentLabel, () => { p.onIndent?.(n.id, val); }) : null}
-        {canEdit && n.id !== 1 ? btn(`↩ ${p.outdentShort ?? "Lùi"}`, p.outdentLabel, () => { p.onOutdent?.(n.id, val); }) : null}
+        {btn(`＋ ${p.addChildShort ?? "Con"}`, p.addChildLabel, () => { const id = p.onAddChild?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }, blocked)}
+        {n.id !== 1 ? btn(`＋ ${p.addSiblingShort ?? "Cùng cấp"}`, p.addSiblingLabel, () => { const id = p.onAddSibling?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }, blocked) : null}
+        {n.id !== 1 ? btn(`↪ ${p.indentShort ?? "Thụt"}`, p.indentLabel, () => { p.onIndent?.(n.id, val); }, blocked) : null}
+        {n.id !== 1 ? btn(`↩ ${p.outdentShort ?? "Lùi"}`, p.outdentLabel, () => { p.onOutdent?.(n.id, val); }, blocked) : null}
+        {blockedNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{blockedNote.text}</span> : null}
       </span>
     );
   };
