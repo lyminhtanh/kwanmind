@@ -8,6 +8,7 @@ import {
   type LibraryFolder,
   stateHasTopicColor,
   TOPIC_COLOR_IDS,
+  TRASH_RETENTION_MS,
   type TopicColor,
   type LibraryState,
 } from "@/lib/mindmap";
@@ -66,6 +67,7 @@ export function LibraryPanel({
 }: Props) {
   const liveAll = lib.entries.filter((e) => !e.trashedAt);
   const trashedAll = lib.entries.filter((e) => !!e.trashedAt);
+  const [now] = useState(() => Date.now());
   const [showTrash, setShowTrash] = useState(false);
   const activeEntry = liveAll.find((e) => e.id === lib.activeId) ?? liveAll[0] ?? lib.entries[0];
   const activeFolderKey = activeEntry?.folderId ?? ROOT_KEY;
@@ -694,6 +696,44 @@ export function LibraryPanel({
           </button>
         ) : null}
       </div>
+      <div data-trash-section="true">
+        <button
+          type="button"
+          aria-expanded={showTrash}
+          style={{ minHeight: 48, width: "100%", opacity: trashedAll.length ? undefined : 0.65 }}
+          onClick={() => setShowTrash((v) => !v)}
+        >
+          🗑 {t.trash}
+          {trashedAll.length ? (
+            <span data-trash-badge="true" style={{ marginLeft: 8 }}>({trashedAll.length})</span>
+          ) : null}
+        </button>
+        {showTrash ? (
+          trashedAll.length ? (
+            <>
+              <p>{t.trashHint}</p>
+              {trashedAll.map((e) => {
+                const daysLeft = Math.max(
+                  0,
+                  Math.min(30, Math.ceil(((e.trashedAt ?? 0) + TRASH_RETENTION_MS - now) / 86400000)),
+                );
+                return (
+                  <div key={e.id} data-trashed-entry={e.id}>
+                    <span>
+                      {e.name} — {t.trashedAtLabel.replace("{date}", fmtDate(e.trashedAt ?? 0))} ·{" "}
+                      {t.trashDaysLeft.replace("{n}", String(daysLeft))}
+                    </span>
+                    <button type="button" style={{ minHeight: 48 }} onClick={() => onRestore?.(e.id)}>{t.restoreMap}</button>
+                    <button type="button" style={{ minHeight: 48 }} onClick={() => onPurge?.(e.id)}>{t.deleteForever}</button>
+                  </div>
+                );
+              })}
+            </>
+          ) : (
+            <p>{t.trashEmpty}</p>
+          )
+        ) : null}
+      </div>
       {showTemplates && onCreateFromTemplate ? (
         <div role="group" aria-label={t.starterMaps}>
           <span className="km-lb">{t.starterMaps}</span>
@@ -736,24 +776,6 @@ export function LibraryPanel({
           ) : null}
         </div>
       )}
-      <div data-trash-section="true">
-        <button type="button" aria-expanded={showTrash} style={{ minHeight: 48 }} onClick={() => setShowTrash((v) => !v)}>
-          {t.trash} ({trashedAll.length})
-        </button>
-        {showTrash ? (
-          trashedAll.length ? (
-            trashedAll.map((e) => (
-              <div key={e.id} data-trashed-entry={e.id}>
-                <span>{e.name} — {t.trashedAtLabel.replace("{date}", fmtDate(e.trashedAt ?? 0))}</span>
-                <button type="button" style={{ minHeight: 48 }} onClick={() => onRestore?.(e.id)}>{t.restoreMap}</button>
-                <button type="button" style={{ minHeight: 48 }} onClick={() => onPurge?.(e.id)}>{t.deleteForever}</button>
-              </div>
-            ))
-          ) : (
-            <p>{t.trashEmpty}</p>
-          )
-        ) : null}
-      </div>
     </aside>
   );
 }

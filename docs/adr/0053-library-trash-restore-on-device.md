@@ -30,3 +30,12 @@ Out of scope: trash for topics inside an open map (60-step undo covers it), fold
 
 - Pure helpers in `src/lib/mindmap.ts` next to `removeLibraryEntry`: `trashLibraryEntry`, `restoreLibraryEntry`, `purgeExpiredTrash`, `liveEntries`, `trashedEntries`; `activeEntry`/`setActiveLibraryEntry` skip trashed entries. Unit tests in `mindmap.test.mjs`; e2e in `e2e/map-trash.spec.ts`.
 - New VI/EN strings (`trash`, `restoreMap`, `deleteForever`, confirms, toasts). No File bản đồ format change (ADR 0003 untouched).
+
+## Amendment — trash visibility (PO round 10)
+
+Decision 3 only said "a 'Thùng rác' section in Thư viện"; placement and badge/hint were unspecified. Amendments:
+
+- **(a)** Thùng rác is its own full-width row (≥48px, same position on mobile) immediately below the `Bản đồ mới` / `Từ mẫu` create row and above the map list — always visible even when empty; the count badge pill shows only when n>0 and counts all trashed entries unfiltered by search/colour filter. The old button at the bottom of the panel is removed; no icon-only entry point.
+- **(b)** The expanded section always carries the 30-day hint (empty state explains the 30-day self-deletion in one line); each trashed row shows days remaining ("còn X ngày") next to its deletion date.
+
+Core decisions above (same-key soft-delete, 30 days, toast Hoàn tác as second path, two danger levels) are unchanged.
