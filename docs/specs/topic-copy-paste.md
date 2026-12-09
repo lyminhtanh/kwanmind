@@ -12,17 +12,17 @@ Spec cho tính năng Sao chép/Dán Chủ đề (PO vòng 6, ưu tiên 2). Quy�
 | 4 | Ảnh/đính kèm | Giữ ref+hash (ADR 0038), cấp id đính kèm mới; khác máy mất blob → không lỗi, hiện thông báo |
 | 5 | Copy gốc | = copy các con của gốc; dán từng con thành con của đích |
 | 6 | Chọn nhiều | Chỉ gốc của rừng đã chọn, giữ thứ tự |
-| 7 | Dán | Menu node → con của node bấm; menu vùng trống/phím → con của Chủ đề đang chọn (gốc nếu không); free-mode neo điểm bấm |
+| 7 | Dán | Menu node → con của node bấm, hoặc cùng cấp (con của cha, chèn ngay sau node bấm; ẩn với gốc); menu vùng trống/phím → con của Chủ đề đang chọn (gốc nếu không, nhãn "vào gốc"); free-mode neo điểm bấm |
 | 8 | Sau dán | Chọn gốc vừa dán, không sửa chữ; dán lặp được |
 | 9 | `level` | Tính lại theo cha mới, trần 3 |
-| 10 | Phím | Ctrl/⌘+C/V chỉ khi không đang gõ chữ; không có Ctrl+X ở v1 |
-| 11 | Clipboard | System clipboard JSON thuần đóng dấu `kwanmind` + bộ nhớ trong tab dự phòng |
+| 10 | Phím | Ctrl/⌘+C copy, Ctrl/⌘+V dán làm con, Ctrl/⌘+Shift+V dán cùng cấp (gốc: như V), chỉ khi không đang gõ chữ; không có Ctrl+X ở v1 |
+| 11 | Clipboard | System clipboard JSON thuần đóng dấu `kwanmind` + bộ nhớ trong tab; mục Dán hiện khi (bộ nhớ tab ∪ clipboard hệ thống hợp lệ, dò lúc mở menu/focus; quyền chối ⇒ chỉ bộ nhớ tab, không lỗi) |
 | 12 | Payload | `{app:"kwanmind",kind:"topic-branch",v:1,topics,links}` — TopicInput + done/collapsed/src, sanitize như import |
 | 13 | Hoàn tác | Một lần dán = một bước `commitMap` |
 | 14 | Locked/trình bày/sửa chữ | Ẩn hẳn Dán; Copy luôn được |
 
 ## Menu
-- Node menu: thêm "Sao chép Chủ đề" (luôn) và "Dán Chủ đề" (khi clipboard hợp lệ, không khóa).
+- Node menu: thêm "Sao chép Chủ đề" (luôn), "Dán Chủ đề (làm con của Chủ đề này)" và (trừ gốc) "Dán Chủ đề (cùng cấp với Chủ đề này)" khi clipboard hợp lệ, không khóa.
 - Menu vùng trống: tối đa 3 mục — Thêm Chủ đề con · Dán Chủ đề · Vừa khung.
 
 ## Kiểm thử

@@ -151,11 +151,11 @@ export function hasMediaRefs(p: TopicClipboardPayload): boolean {
  */
 export function pasteTopicBranch(
   state: MapState, payload: TopicClipboardPayload, parentId: number,
-  newAttachmentId: () => string,
+  newAttachmentId: () => string, insertAfterId?: number,
 ): { state: MapState; firstId: number | null } {
   const parent = getTopic(state, parentId);
   if (!parent) return { state, firstId: null };
-  const nodes = [...state.nodes];
+  const nodes: Topic[] = [];
   const idMap = new Map<number, number>();
   let nextId = state.nextId;
   let firstId: number | null = null;
@@ -175,11 +175,13 @@ export function pasteTopicBranch(
     for (const c of t.c ?? []) buildAll(c, id, level, rootLevel);
     return id;
   };
-  for (const t of payload.topics) buildAll(t, parentId, parent.level, t.l ?? 1);
+  const baseLevel = insertAfterId !== undefined ? (getTopic(state, insertAfterId)?.level ?? parent.level) : parent.level;
+  for (const t of payload.topics) buildAll(t, parentId, baseLevel, t.l ?? 1);
   const links = [...state.links];
   for (const l of payload.links) {
     const from = idMap.get(l.from), to = idMap.get(l.to);
     if (from !== undefined && to !== undefined && !links.some((x) => x.from === from && x.to === to)) links.push({ from, to });
   }
-  return { state: { ...state, nodes, links, nextId }, firstId };
+  const merged = insertAfterId !== undefined ? (() => { const idx = state.nodes.findIndex((n) => n.id === insertAfterId); if (idx < 0) return [...state.nodes, ...nodes]; return [...state.nodes.slice(0, idx + 1), ...nodes, ...state.nodes.slice(idx + 1)]; })() : [...state.nodes, ...nodes];
+  return { state: { ...state, nodes: merged, links, nextId }, firstId };
 }

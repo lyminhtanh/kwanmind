@@ -394,11 +394,11 @@ export function addChildSession(
 
 /** Paste a copied branch as ONE undo step (ADR 0052); selects the first pasted root, no edit mode. Locked refuses (commitMap). */
 export function pasteTopicSession(
-  s: SessionState, payload: TopicClipboardPayload, parentId: number, at?: { x: number; y: number },
+  s: SessionState, payload: TopicClipboardPayload, parentId: number, at?: { x: number; y: number }, insertAfterId?: number,
 ): SessionState {
   if (s.locked) return s;
   let seq = 0;
-  const { state, firstId } = pasteTopicBranch(s.map, payload, parentId, () => `att-${Date.now().toString(36)}-${seq++}`);
+  const { state, firstId } = pasteTopicBranch(s.map, payload, parentId, () => `att-${Date.now().toString(36)}-${seq++}`, insertAfterId);
   if (firstId === null || state === s.map) return s;
   const next = at ? setPosition(state, firstId, at.x - NODE_W / 2, at.y - NODE_H / 2) : state;
   const committed = commitMap(s, next);
