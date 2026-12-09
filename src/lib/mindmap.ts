@@ -1892,6 +1892,18 @@ export interface LibraryEntry {
   locked?: boolean;
   /** Per-device arrangement choice (PO-LAY); never written into the File bản đồ. */
   layout?: LayoutMode;
+  /** Soft-delete timestamp (ADR 0053): set = in Thùng rác, hidden from normal lists. */
+  trashedAt?: number;
+}
+
+export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function liveEntries(lib: LibraryState): LibraryEntry[] {
+  return lib.entries.filter((e) => e.trashedAt == null);
+}
+
+export function trashedEntries(lib: LibraryState): LibraryEntry[] {
+  return lib.entries.filter((e) => e.trashedAt != null);
 }
 
 /** Set one entry's arrangement choice (view metadata; no map change). */
@@ -1958,7 +1970,8 @@ export function sampleLibrary(id: string, updatedAt: number): LibraryState {
 }
 
 export function activeEntry(lib: LibraryState): LibraryEntry {
-  return lib.entries.find((e) => e.id === lib.activeId) ?? lib.entries[0];
+  const live = liveEntries(lib);
+  return live.find((e) => e.id === lib.activeId) ?? live[0] ?? lib.entries[0];
 }
 
 /** Replace the active entry's saved map (used when persisting edits). */
@@ -1983,10 +1996,50 @@ export function renameLibraryEntry(lib: LibraryState, id: string, name: string):
 }
 
 export function removeLibraryEntry(lib: LibraryState, id: string): LibraryState {
-  if (lib.entries.length <= 1) return lib;
+  // Hard purge (Xóa hẳn, ADR 0053): only for trashed entries, or legacy callers
+  // when a live replacement exists. Floor: at least one live entry must remain
+  // unless the purged entry itself was trashed.
+  const target = lib.entries.find((e) => e.id === id);
+  if (!target) return lib;
+  if (target.trashedAt == null && liveEntries(lib).length <= 1) return lib;
   const entries = lib.entries.filter((e) => e.id !== id);
-  if (entries.length === lib.entries.length) return lib;
-  return { ...lib, entries, activeId: lib.activeId === id ? entries[0].id : lib.activeId };
+  if (!entries.length) return lib;
+  const live = entries.filter((e) => e.trashedAt == null);
+  const activeId = live.some((e) => e.id === lib.activeId) ? lib.activeId : (live[0] ?? entries[0]).id;
+  return { ...lib, entries, activeId };
+}
+
+/** Soft-delete (ADR 0053): move to Thùng rác, keep id/folder/cloud link/history. */
+export function trashLibraryEntry(lib: LibraryState, id: string, now: number): LibraryState {
+  const target = lib.entries.find((e) => e.id === id);
+  if (!target || target.trashedAt != null) return lib;
+  const entries = lib.entries.map((e) => (e.id === id ? { ...e, trashedAt: now } : e));
+  const live = entries.filter((e) => e.trashedAt == null);
+  const activeId = live.some((e) => e.id === lib.activeId) ? lib.activeId : (live[0]?.id ?? lib.activeId);
+  return { ...lib, entries, activeId };
+}
+
+/** Restore from Thùng rác (ADR 0053): same id; folder kept if it still exists. */
+export function restoreLibraryEntry(lib: LibraryState, id: string): LibraryState {
+  const target = lib.entries.find((e) => e.id === id);
+  if (target?.trashedAt == null) return lib;
+  const folderIds = new Set(lib.folders.map((f) => f.id));
+  return {
+    ...lib,
+    entries: lib.entries.map((e) =>
+      e.id === id ? { ...e, trashedAt: undefined, folderId: e.folderId && folderIds.has(e.folderId) ? e.folderId : null } : e,
+    ),
+  };
+}
+
+/** Purge every trashed entry older than the retention window (ADR 0053). */
+export function purgeExpiredTrash(lib: LibraryState, now: number): { lib: LibraryState; purgedIds: string[] } {
+  const purgedIds = lib.entries.filter((e) => e.trashedAt != null && now - e.trashedAt >= TRASH_RETENTION_MS).map((e) => e.id);
+  if (!purgedIds.length) return { lib, purgedIds };
+  const entries = lib.entries.filter((e) => !purgedIds.includes(e.id));
+  const live = entries.filter((e) => e.trashedAt == null);
+  const activeId = live.some((e) => e.id === lib.activeId) ? lib.activeId : (live[0] ?? entries[0])?.id ?? lib.activeId;
+  return { lib: { ...lib, entries, activeId }, purgedIds };
 }
 
 function cleanFolderName(name: string): string {
@@ -2035,7 +2088,8 @@ export function moveLibraryEntry(
 }
 
 export function setActiveLibraryEntry(lib: LibraryState, id: string): LibraryState {
-  if (!lib.entries.some((e) => e.id === id) || lib.activeId === id) return lib;
+  const target = lib.entries.find((e) => e.id === id);
+  if (!target || target.trashedAt != null || lib.activeId === id) return lib;
   return { ...lib, activeId: id };
 }
 

@@ -38,6 +38,10 @@ import {
   mapTitle,
   progressOf,
   removeLibraryEntry,
+  trashLibraryEntry,
+  restoreLibraryEntry,
+  purgeExpiredTrash,
+  liveEntries,
   renameLibraryEntry,
   sampleLibrary,
   sampleState,
@@ -324,6 +328,17 @@ function readStoredLibrary(): LibraryState | null {
     if (!value && rawV1) {
       const parsedMap = JSON.parse(rawV1) as MapState;
       if (validMapState(parsedMap)) value = libraryFromMap("migrated-v1", 0, parsedMap);
+    }
+    if (value) {
+      const { lib: purgedLib, purgedIds } = purgeExpiredTrash(value, Date.now());
+      if (purgedIds.length) {
+        value = purgedLib;
+        for (const pid of purgedIds) {
+          try { window.localStorage.removeItem(`kwanmind.history.v1:${pid}`); } catch { /* ignore */ }
+          void deleteCloudLink(pid);
+        }
+        try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(value)); } catch { /* quota */ }
+      }
     }
     storedLibCache = { key, value };
     return value;
@@ -929,6 +944,8 @@ export function MindmapStudio() {
   const [pomodoroPanelComponent, setPomodoroPanelComponent] = useState<ComponentType<{ t: StudioStrings; onClose?: () => void }> | null>(null);
   const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
   const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
+  const [trashToast, setTrashToast] = useState<{ id: string; name: string } | null>(null);
+  const trashToastTimerRef = useRef<number | null>(null);
   const [featureLoadError, setFeatureLoadError] = useState(false);
   const featureHandlesRef = useRef<Map<string, FeatureHandle>>(new Map());
   const pomodoroToastTimerRef = useRef<number | null>(null);
@@ -1514,6 +1531,7 @@ export function MindmapStudio() {
   // --- Library (Thư viện): switch, create, rename, delete maps ---
 
   const newMapId = () =>
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
 
   const switchToMap = (id: string) => {
@@ -1543,10 +1561,12 @@ export function MindmapStudio() {
 
   const createMap = () => {
     markWelcome("acted");
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const flushed = withActiveState(lib, map, Date.now());
     const entry = {
       id: newMapId(),
       name: ui === "vi" ? "Bản đồ mới" : "New map",
+      // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
       updatedAt: Date.now(),
       state: blankState(curLang),
       folderId: null,
@@ -1560,10 +1580,12 @@ export function MindmapStudio() {
     if (!entry_meta) return;
     const body = await loadTemplateBody(templateId);
     const { buildMapStateFromTemplate } = await import("@/lib/templates/build");
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const flushed = withActiveState(lib, map, Date.now());
     const entry = {
       id: newMapId(),
       name: entry_meta.name[ui],
+      // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
       updatedAt: Date.now(),
       state: buildMapStateFromTemplate(body, ui),
       folderId: null,
@@ -1577,17 +1599,44 @@ export function MindmapStudio() {
     setLibEdited(renameLibraryEntry(flushed, id, name));
   };
 
-  const deleteMap = (id: string) => {
-    if (!window.confirm(t.deleteMapConfirm)) return;
-    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
-    const flushed = id === lib.activeId ? lib : withActiveState(lib, map, Date.now());
+  const restoreMap = (id: string) => {
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    const entry = flushed.entries.find((e) => e.id === id);
+    setLibEdited(restoreLibraryEntry(flushed, id));
+    setTrashToast(null);
+    setPomodoroToast(t.restoredToast.replace("{name}", entry?.name ?? ""));
+    if (pomodoroToastTimerRef.current !== null) window.clearTimeout(pomodoroToastTimerRef.current);
+    pomodoroToastTimerRef.current = window.setTimeout(() => setPomodoroToast(null), 6000);
+  };
+
+  const purgeMapForever = (id: string) => {
+    const entry = lib.entries.find((e) => e.id === id);
+    if (!entry || !window.confirm(t.deleteForeverConfirm.replace("{name}", entry.name))) return;
+    const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(removeLibraryEntry(flushed, id));
     void deleteCloudLink(id);
-    setCloudRecords((prev) => {
-      const next = { ...prev };
-      delete next[id];
-      return next;
-    });
+    try { window.localStorage.removeItem(`kwanmind.history.v1:${id}`); } catch { /* ignore */ }
+    setCloudRecords((prev) => { const next = { ...prev }; delete next[id]; return next; });
+    if (trashToast?.id === id) setTrashToast(null);
+  };
+
+  const deleteMap = (id: string) => {
+    const entry = lib.entries.find((e) => e.id === id);
+    if (!entry || entry.trashedAt) return;
+    if (!window.confirm(t.deleteMapConfirm.replace("{name}", entry.name))) return;
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
+    const now = Date.now();
+    const flushed = id === lib.activeId ? withActiveState(lib, map, now) : withActiveState(lib, map, active.updatedAt);
+    let next = trashLibraryEntry(flushed, id, now);
+    if (liveEntries(next).length === 0) {
+      // Floor (ADR 0053 #9): keep ≥1 live Bản đồ by opening a fresh blank.
+      const blank = { id: newMapId(), name: ui === "vi" ? "Bản đồ mới" : "New map", updatedAt: now, state: blankState(curLang), folderId: null };
+      next = addLibraryEntry(next, blank);
+    }
+    setLibEdited(next);
+    setTrashToast({ id, name: entry.name });
+    if (trashToastTimerRef.current !== null) window.clearTimeout(trashToastTimerRef.current);
+    trashToastTimerRef.current = window.setTimeout(() => setTrashToast(null), 8000);
   };
 
   const guardFinishing = () => {
@@ -2956,6 +3005,10 @@ export function MindmapStudio() {
     if (!handle) return;
     for (const rec of Object.values(cloudRecords)) {
       if (rec.backend !== "fsa") continue;
+      // ADR 0053 #7: a trashed entry keeps its cloud link, but re-opening the
+      // same cloud file creates an independent new entry instead of switching
+      // to the trashed one.
+      if (lib.entries.find((e) => e.id === rec.entryId)?.trashedAt != null) continue;
       let same = false;
       try {
         same = rec.handle.isSameEntry ? await rec.handle.isSameEntry(handle) : false;
@@ -4095,6 +4148,8 @@ export function MindmapStudio() {
                 onSwitch={switchToMap}
                 onRename={renameMap}
                 onDelete={deleteMap}
+                onRestore={restoreMap}
+                onPurge={purgeMapForever}
                 cloudSupported={cloudFileSupport()}
                 cloudStatus={cloudStatus}
                 onOpenFromCloud={() => void openFromCloud()}
@@ -5632,6 +5687,12 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
       {pomodoroToast && !focusMode ? (
         <div className="km-toast" role="status">
           {pomodoroToast}
+        </div>
+      ) : null}
+      {trashToast && !focusMode ? (
+        <div className="km-toast" role="status" data-trash-toast="true">
+          {t.trashedToast.replace("{name}", trashToast.name)}
+          <button type="button" style={{ minHeight: 48 }} onClick={() => restoreMap(trashToast.id)}>{t.undone}</button>
         </div>
       ) : null}
       {frOpen ? (
