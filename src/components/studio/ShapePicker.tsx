@@ -11,7 +11,7 @@ interface Props {
 
 export function ShapePicker({ labels, value, noneLabel, locked = false, onPick, onRemove }: Props) {
   return (
-    <div className="km-iconpicker">
+    <div className="km-shapepicker">
       <div className="km-iconrow" role="radiogroup">
         {TOPIC_SHAPE_IDS.map((id) => (
           <button
