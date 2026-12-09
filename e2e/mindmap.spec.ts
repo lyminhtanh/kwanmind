@@ -802,6 +802,10 @@ test("topic icon picker in the detail panel and floating toolbar sets, changes a
   await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
   await expect(page.locator(".km-iconpicker")).toHaveCount(0);
   await page.locator('[data-node-id="2"]').click();
+  // ADR 0050: decoration sits behind "Mở rộng thêm", collapsed by default.
+  await expect(page.getByTestId("rail-more-toggle")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".km-iconpicker")).toBeHidden();
+  await page.getByTestId("rail-more-toggle").click();
   await expect(page.locator(".km-iconpicker")).toBeVisible();
   await page.getByRole("button", { name: "Quan trọng" }).click();
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toBeVisible();
