@@ -94,6 +94,12 @@ The per-Bản đồ locked state on this device: touch and keys cannot edit the
 Bản đồ while viewing, scrolling, zooming and selecting stay normal.
 _Avoid_: readonly, chế độ chỉ đọc (in Vietnamese UI text)
 
+**Quét chọn**:
+Selecting several Chủ đề at once by dragging a frame over empty canvas
+with the mouse (ADR 0034). Touch keeps its one-finger pan, so on touch a
+person selects several via the ⋯ "Chọn nhiều" path instead.
+_Avoid_: lasso, rubber-band (in Vietnamese UI text)
+
 **Hẹn giờ tập trung**:
 The optional Focus timer package: a work/break countdown attached to the
 Chủ đề selected when a session starts. Off by default until enabled in

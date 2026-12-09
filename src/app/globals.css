@@ -323,3 +323,4 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 .km-keys th { color: var(--muted); font-weight: 500; font-size: var(--text-caption); text-transform: uppercase; letter-spacing: var(--tracking-wide); }
 .km-keys kbd { font-size: var(--text-caption); font-family: ui-monospace, Menlo, monospace; background: var(--chip); border-radius: calc(var(--space-xs) * 1.5); padding: 2px calc(var(--space-xs) * 1.5); }
 .km-keys .src { font-size: var(--text-caption); color: var(--muted); margin-top: calc(var(--space-xs) * 4.5); }
+.km-lasso { position: absolute; border: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); pointer-events: none; z-index: 5; }
