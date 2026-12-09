@@ -2754,6 +2754,21 @@ export function MindmapStudio() {
       else ioFeedback(e instanceof Error ? e.message : String(e), true);
     }
   };
+  const exportSharePage = async () => {
+    try {
+      const { buildStandaloneShareHtml } = await import("@/lib/share-view");
+      const html = buildStandaloneShareHtml(map, { title: mapTitle(map) });
+      const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${slugMapName(active.name)}-xem.html`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      ioFeedback(t.sharePageDone, false);
+    } catch (e) {
+      ioFeedback(e instanceof Error ? e.message : String(e), true);
+    }
+  };
   const exportOpml = () => {
     const title = map.title[ui] || map.title[map.langs[0]] || active.name;
     let result: ReturnType<typeof buildOpml>;
@@ -4248,6 +4263,7 @@ export function MindmapStudio() {
             onExportOpml={exportOpml}
             onImportOpmlFile={(file) => void importOpmlFile(file)}
             onShareLink={() => void createShareLink()}
+            onSharePage={() => void exportSharePage()}
           />
         ) : null}
         </>)}
