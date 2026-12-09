@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// ADR 0050: everyday content first; decoration behind "Mở rộng thêm".
+// ADR 0050/0051: everyday content first; decoration behind "Mở rộng thêm" listing what is inside when collapsed.
 // Fresh device defaults collapsed; toggled state is remembered on this device.
 
 test("rail groups: definition first, decoration collapsed by default, state remembered", async ({ page }) => {
@@ -13,19 +13,22 @@ test("rail groups: definition first, decoration collapsed by default, state reme
 
   const toggle = page.getByTestId("rail-more-toggle");
   await expect(toggle).toBeVisible();
-  await expect(toggle).toContainText("Mở rộng thêm");
+  // Default selection is the root Chủ đề, which has no Biểu tượng (ADR 0051 §1).
+  await expect(toggle).toContainText("Mở rộng thêm: Hình dạng, Nhãn màu, Ảnh trong node, File đính kèm, Liên kết ngoài");
+  await expect(toggle).not.toContainText("Đã có:");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   expect((await toggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
 
   // Collapsed: decoration hidden, reassurance visible, content above the toggle.
   await expect(rail.getByText("Hình dạng", { exact: true })).toBeHidden();
-  await expect(rail).toContainText("Chỉ đổi cách hiện Chủ đề — không xoá Chủ đề");
+  await expect(rail).toContainText("Chỉ đổi cách hiện Chủ đề — không xoá Chủ đề. Trạng thái mở/đóng được nhớ trên máy này.");
   const defBox = await rail.locator("textarea").first().boundingBox();
   const togBox = await toggle.boundingBox();
   expect(defBox && togBox && defBox.y < togBox.y).toBe(true);
 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle).not.toContainText("Mở rộng thêm:");
   await expect(rail.getByText("Hình dạng", { exact: true })).toBeVisible();
   await expect(page.locator("#km-rail-more")).toBeVisible();
 

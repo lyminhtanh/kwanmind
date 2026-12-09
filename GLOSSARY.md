@@ -32,7 +32,7 @@ it returns its Bản đồ to the root and never deletes a Bản đồ.
 The root group of Bản đồ that are in no Thư mục.
 
 **Ngăn chi tiết**:
-The side panel holding the selected topic's Định nghĩa first, then Mức and Hạn, with the Dàn ý jump list below. Display-only decoration (Biểu tượng, Hình dạng, Nhãn màu, Ảnh trong node, File đính kèm, Liên kết ngoài) sits behind the **Mở rộng thêm** disclosure (ADR 0050), collapsed by default but remembered per device; the header summarises decoration already set without auto-expanding. On wide screens it docks beside the canvas, resizable by its edge, and can collapse; under 900px it becomes a two-stop bottom sheet, and the group expands inline inside the sheet.
+The side panel holding the selected topic's Định nghĩa first, then Mức and Hạn, with the Dàn ý jump list below. Display-only decoration (Biểu tượng, Hình dạng, Nhãn màu, Ảnh trong node, File đính kèm, Liên kết ngoài) sits behind the **Mở rộng thêm** disclosure (ADR 0050), collapsed by default but remembered per device; when collapsed its label lists the items available inside (e.g. `Mở rộng thêm: Biểu tượng, Hình dạng, …`) and when expanded shrinks to `Mở rộng thêm`; the header separately summarises decoration already set (`Đã có: …`) without auto-expanding, and the hint says the open/closed state is remembered on this device (ADR 0051 amending ADR 0050). On wide screens it docks beside the canvas, resizable by its edge, and can collapse; under 900px it becomes a two-stop bottom sheet, and the group expands inline inside the sheet.
 _Avoid_: Cột phải, thanh bên
 
 **Chủ đề gốc**:
