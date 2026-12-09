@@ -85,16 +85,19 @@ export function Dock({
         </button>
         )}
         {mini ? null : (
+        <div className="km-detailcol">
         <div className="km-seg" role="group" aria-label={t.detailLevel}>
           <button className={maxLevel === 1 ? "on" : ""} aria-pressed={maxLevel === 1} title={t.levelGonTip} onClick={() => onLevel(1)}>
             {t.short}
           </button>
-          <button className={maxLevel === 2 ? "on" : ""} aria-pressed={maxLevel === 2} onClick={() => onLevel(2)}>
+          <button className={maxLevel === 2 ? "on" : ""} aria-pressed={maxLevel === 2} title={t.levelDetailTip} onClick={() => onLevel(2)}>
             {t.details}
           </button>
           <button className={maxLevel === 3 ? "on" : ""} aria-pressed={maxLevel === 3} title={t.levelFullTip} onClick={() => onLevel(3)}>
             {t.full}
           </button>
+        </div>
+        <span className="km-detailnote">{t.levelDetailNote}</span>
         </div>
         )}
         {mini || easy ? (
