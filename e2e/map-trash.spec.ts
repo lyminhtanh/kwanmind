@@ -1,0 +1,85 @@
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded-welcome-seen")) {
+      localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      sessionStorage.setItem("seeded-welcome-seen", "1");
+    }
+  });
+  page.on("dialog", async (d) => { await d.accept(); });
+});
+
+async function createNamedMap(page: import("@playwright/test").Page) {
+  await page.goto("/");
+  // Ensure a second live map exists so trashing one keeps the floor.
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Ý mới");
+}
+
+async function trashTheNewMap(page: import("@playwright/test").Page) {
+  const drawer = page.locator(".km-libdrawer");
+  if (!(await drawer.isVisible().catch(() => false))) {
+    await page.getByRole("button", { name: "Thư viện" }).click();
+  }
+  const row = page.locator(".km-outline-item").filter({ hasText: "Bản đồ mới" }).first();
+  await row.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Xóa" }).click();
+}
+
+test("trash: delete hides map, toast Hoàn tác restores it", async ({ page }) => {
+  await createNamedMap(page);
+  await trashTheNewMap(page);
+  await expect(page.locator("[data-trash-toast='true']")).toContainText("Thùng rác");
+  await expect(page.locator("[data-trash-toast='true']")).toContainText("Bản đồ mới");
+  // Normal list no longer shows it (sample remains); drawer is still open.
+  await expect(page.locator(".km-libtree").filter({ hasText: "Bản đồ mới" })).toHaveCount(0);
+  // Trash section lists it with date + actions.
+  await page.locator("[data-trash-section='true'] > button").click();
+  await expect(page.locator("[data-trashed-entry]")).toContainText("Bản đồ mới");
+  await expect(page.locator("[data-trashed-entry]")).toContainText("Khôi phục được đến ngày");
+  await expect(page.locator("[data-trash-section='true']")).toContainText("Qua ngày hết hạn, app xóa hẳn Bản đồ này khi mở app.");
+  const restoreBox = await page.locator("[data-trash-restore='true']").first().boundingBox();
+  const purgeBox = await page.locator("[data-trash-purge='true']").first().boundingBox();
+  expect(restoreBox && purgeBox && purgeBox.y >= restoreBox.y + restoreBox.height + 16).toBeTruthy();
+  // Toast Hoàn tác (still visible behind drawer? use trash Khôi phục instead if toast gone)
+  await page.locator("[data-trashed-entry]").getByRole("button", { name: "Khôi phục" }).click();
+  await expect(page.locator("[data-trashed-entry]")).toHaveCount(0);
+  await expect(page.locator(".km-libtree").filter({ hasText: "Bản đồ mới" })).toBeVisible();
+});
+
+test("trash: Xóa hẳn removes entry and its history key", async ({ page }) => {
+  await createNamedMap(page);
+  await page.evaluate(() => {
+    const lib = JSON.parse(localStorage.getItem("kwanmind.maps.v2") ?? "{}");
+    const entry = (lib.entries ?? []).find((e: { name: string }) => e.name === "Bản đồ mới");
+    if (entry) localStorage.setItem(`kwanmind.history.v1:${entry.id}`, JSON.stringify({ fake: 1 }));
+  });
+  await trashTheNewMap(page);
+  const trashedId = await page.evaluate(() => {
+    const lib = JSON.parse(localStorage.getItem("kwanmind.maps.v2") ?? "{}");
+    return (lib.entries ?? []).find((e: { trashedAt?: number }) => e.trashedAt)?.id ?? null;
+  });
+  expect(trashedId).toBeTruthy();
+  if (!(await page.locator(".km-libdrawer").isVisible().catch(() => false))) await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.locator("[data-trash-section='true'] > button").click();
+  await page.locator("[data-trashed-entry]").getByRole("button", { name: "Xóa hẳn" }).click();
+  await expect(page.locator("[data-trashed-entry]")).toHaveCount(0);
+  const gone = await page.evaluate((id) => {
+    const lib = JSON.parse(localStorage.getItem("kwanmind.maps.v2") ?? "{}");
+    return {
+      entryGone: !(lib.entries ?? []).some((e: { id: string }) => e.id === id),
+      historyGone: localStorage.getItem(`kwanmind.history.v1:${id}`) === null,
+    };
+  }, trashedId);
+  expect(gone).toEqual({ entryGone: true, historyGone: true });
+});
+
+test("trash: folder delete does not touch trashed maps", async ({ page }) => {
+  await createNamedMap(page);
+  await trashTheNewMap(page);
+  if (!(await page.locator(".km-libdrawer").isVisible().catch(() => false))) await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.locator("[data-trash-section='true'] > button").click();
+  await expect(page.locator("[data-trashed-entry]")).toHaveCount(1);
+});

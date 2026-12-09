@@ -94,3 +94,19 @@ test("locked paste refused; foreign clipboard ignored", () => {
   assert.equal(parseTopicClipboard("hello"), null);
   assert.equal(parseTopicClipboard(JSON.stringify({ app: "other", kind: "x", v: 1, topics: [] })), null);
 });
+
+test("paste as sibling inserts right after target under its parent, one undo", () => {
+  const st = setup();
+  const payload = parseTopicClipboard(serializeTopicBranch(st, [st.nodes.find((n) => n.text.vi === "A").id]));
+  const aId = st.nodes.find((n) => n.text.vi === "A").id;
+  const bId = st.nodes.find((n) => n.text.vi === "B").id;
+  const s0 = createSession(st);
+  const s1 = pasteTopicSession(s0, payload, getTopic(st, aId).parent, undefined, aId);
+  const sibs = s1.map.nodes.filter((n) => n.parent === 1).map((n) => n.text.vi);
+  assert.deepEqual(sibs, ["A", "A", "B"]);
+  assert.equal(getTopic(s1.map, s1.sel).parent, 1);
+  assert.equal(getTopic(s1.map, s1.sel).level, 2);
+  const undone = undoSession(s1);
+  assert.deepEqual(undone.map.nodes.map((n) => n.text.vi), st.nodes.map((n) => n.text.vi));
+  assert.ok(bId);
+});

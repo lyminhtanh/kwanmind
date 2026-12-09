@@ -10,6 +10,7 @@ import {
   TOPIC_COLOR_IDS,
   type TopicColor,
   type LibraryState,
+  TRASH_RETENTION_MS,
 } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
 import { useLongPress } from "./useLongPress";
@@ -26,6 +27,8 @@ interface Props {
   onSwitch: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
+  onRestore?: (id: string) => void;
+  onPurge?: (id: string) => void;
   cloudSupported?: boolean;
   cloudStatus?: Record<string, { fileName: string; dirty: boolean }>;
   onOpenFromCloud?: () => void;
@@ -48,6 +51,8 @@ export function LibraryPanel({
   onSwitch,
   onRename,
   onDelete,
+  onRestore,
+  onPurge,
   cloudSupported = false,
   cloudStatus,
   onOpenFromCloud,
@@ -60,7 +65,10 @@ export function LibraryPanel({
   onDeleteFolder,
   onMoveEntry,
 }: Props) {
-  const activeEntry = lib.entries.find((e) => e.id === lib.activeId) ?? lib.entries[0];
+  const liveAll = lib.entries.filter((e) => !e.trashedAt);
+  const trashedAll = lib.entries.filter((e) => !!e.trashedAt);
+  const [showTrash, setShowTrash] = useState(false);
+  const activeEntry = liveAll.find((e) => e.id === lib.activeId) ?? liveAll[0] ?? lib.entries[0];
   const activeFolderKey = activeEntry?.folderId ?? ROOT_KEY;
   const [expanded, setExpanded] = useState<string[]>(() => initialExpanded ?? [activeFolderKey]);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
@@ -73,8 +81,8 @@ export function LibraryPanel({
   const [showTemplates, setShowTemplates] = useState(false);
   const [colorFilter, setColorFilter] = useState<TopicColor | null>(null);
   const colorLabelsLib: Record<TopicColor, string> = { mint: t.topicColorMint, blush: t.topicColorBlush, lavender: t.topicColorLavender, horn: t.topicColorHorn, neutral: t.topicColorNeutral };
-  const presentColors = TOPIC_COLOR_IDS.filter((c) => c !== "neutral" && lib.entries.some((e) => stateHasTopicColor(e.state, c)));
-  const colorCount = (c: TopicColor) => lib.entries.filter((e) => stateHasTopicColor(e.state, c)).length;
+  const presentColors = TOPIC_COLOR_IDS.filter((c) => c !== "neutral" && liveAll.some((e) => stateHasTopicColor(e.state, c)));
+  const colorCount = (c: TopicColor) => liveAll.filter((e) => stateHasTopicColor(e.state, c)).length;
   const [searchQuery, setSearchQuery] = useState("");
   const searchComposingRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -119,7 +127,7 @@ export function LibraryPanel({
   });
   const folderIds = new Set(folders.map((f) => f.id));
   const entriesOf = (folderId: string | null) =>
-    lib.entries.filter((e) => (folderId === null ? !e.folderId || !folderIds.has(e.folderId) : e.folderId === folderId));
+    liveAll.filter((e) => (folderId === null ? !e.folderId || !folderIds.has(e.folderId) : e.folderId === folderId));
   const rootEntries = entriesOf(null);
 
   const foldedQuery = foldForSearch(searchQuery.trim());
@@ -431,7 +439,6 @@ export function LibraryPanel({
                       ) : null}
                       <button
                         role="menuitem"
-                        disabled={lib.entries.length <= 1}
                         onClick={() => {
                           setOpenMenuKey(null);
                           onDelete(entry.id);
@@ -570,7 +577,7 @@ export function LibraryPanel({
                           className="km-danger"
                           onClick={() => {
                             setOpenMenuKey(null);
-                            if (window.confirm(t.deleteFolderConfirm)) onDeleteFolder(folder.id);
+                            if (window.confirm(t.deleteFolderConfirm.replace("{n}", String(entriesOf(folder.id).length)))) onDeleteFolder(folder.id);
                           }}
                         >
                           {t.deleteFolder}
@@ -593,7 +600,7 @@ export function LibraryPanel({
     <aside className="km-libdrawer" aria-label={t.library}>
       <div className="km-libdrawerhead">
         <span className="km-lb">
-          {lib.entries.length} {t.library}
+          {liveAll.length} {t.library}
         </span>
         <button
           type="button"
@@ -730,6 +737,29 @@ export function LibraryPanel({
           ) : null}
         </div>
       )}
+      <div data-trash-section="true">
+        <button type="button" aria-expanded={showTrash} style={{ minHeight: 48 }} onClick={() => setShowTrash((v) => !v)}>
+          {t.trash} ({trashedAll.length})
+        </button>
+        {showTrash ? (
+          trashedAll.length ? (
+            <>
+              <p>{t.trashExpiryNote}</p>
+              {trashedAll.map((e) => (
+                <div key={e.id} data-trashed-entry={e.id}>
+                  <span>{e.name} — {t.trashRestoreUntil.replace("{date}", fmtDate(e.trashedAt ?? 0)).replace("{expiry}", fmtDate((e.trashedAt ?? 0) + TRASH_RETENTION_MS))}</span>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                    <button type="button" data-trash-restore="true" style={{ minHeight: 48 }} onClick={() => onRestore?.(e.id)}>{t.restoreMap}</button>
+                    <button type="button" data-trash-purge="true" style={{ minHeight: 48 }} onClick={() => onPurge?.(e.id)}>{t.deleteForever}</button>
+                  </div>
+                </div>
+              ))}
+            </>
+          ) : (
+            <p>{t.trashEmpty}</p>
+          )
+        ) : null}
+      </div>
     </aside>
   );
 }

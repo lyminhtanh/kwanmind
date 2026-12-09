@@ -318,3 +318,27 @@ _Avoid_: tooltip/hover mới hiện, nhãn dễ đọc-only
 **CTA label**:
 The short visible text under/beside an icon button in the header, dock or floatbar, shown by default (ADR 0044); Easy Read only magnifies, it does not gate the label.
 _Avoid_: hover-only title as the label
+
+**Thùng rác**:
+Chỗ giữ tạm Bản đồ đã Xóa trong Thư viện trên máy này 30 ngày (ADR 0053); còn Khôi phục hoặc Xóa hẳn được. Entry mang `trashedAt` trong cùng `LibraryState`, ẩn khỏi danh sách thường.
+_Avoid_: Xóa hẳn (mức nguy hiểm khác), thùng rác đồng bộ mây
+
+**Khôi phục**:
+Đưa Bản đồ từ Thùng rác về Thư viện, giữ nguyên định danh, thư mục cũ nếu còn, liên kết mây và Lịch sử thay đổi (ADR 0053). Không tự mở Bản đồ.
+_Avoid_: Hoàn tác (chỉ dùng cho toast ngay sau khi Xóa / undo trong phiên)
+
+**Xóa hẳn**:
+Xóa vĩnh viễn Bản đồ đã ở Thùng rác: bỏ entry, xóa Lịch sử thay đổi trên máy và liên kết mây; file trên mây thật không bao giờ bị app xóa (ADR 0012, 0053).
+_Avoid_: Xóa (nay nghĩa là chuyển vào Thùng rác)
+
+**Trash** (EN):
+The on-device holding area for deleted maps for 30 days (ADR 0053), with Restore or Delete forever.
+_Avoid_: Delete (plain Delete now means move to Trash)
+
+**Restore** (EN):
+Bringing a trashed map back to the library with its id, folder and cloud link intact (ADR 0053).
+_Avoid_: Undo (session undo / the toast action name)
+
+**Delete forever** (EN):
+Permanently removing a trashed map: entry, on-device history key and cloud link go; the real cloud file is never deleted by the app (ADR 0012, 0053).
+_Avoid_: Delete (reserved for move-to-Trash)
