@@ -201,7 +201,7 @@ html.easy-read button { min-width: 48px; min-height: 48px; }
 html.easy-read .km-node { font-size: calc(18px * var(--text-scale, 1)); }
 html.easy-read .km-node .tx small { font-size: calc(13px * var(--text-scale, 1)); }
 html.easy-read .km-node .cb { min-width: 48px; min-height: 48px; }
-/* ADR 0043: text labels visible by default (not gated on Easy Read); Easy Read only enlarges targets/text. */
+/* ADR 0044: text labels visible by default (not gated on Easy Read); Easy Read only enlarges targets/text. */
 .km-easy-label { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
 .km-topright > button, .km-top .km-libwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }

@@ -1,4 +1,4 @@
-# 0043 — CTA labels visible by default; 48px control token
+# 0044 — CTA labels visible by default; 48px control token
 
 Status: accepted (PO audit CTA, implemented with this ADR).
 

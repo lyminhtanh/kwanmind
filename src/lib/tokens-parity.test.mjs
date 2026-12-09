@@ -77,7 +77,7 @@ test("topic colour tokens (ADR 0041): 5 colours x every theme, fg/bg contrast >=
   assert.deepEqual(new Set(all.map((a)=>a[0])), new Set(["mint","blush","lavender","horn","neutral"]));
 });
 
-test("CTA labels visible by default + 48px control token (ADR 0043)", () => {
+test("CTA labels visible by default + 48px control token (ADR 0044)", () => {
   assert.match(css, /--control-min:\s*48px;/);
   const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.doesNotMatch(globals, /\.km-easy-label\s*\{[^}]*display:\s*none/);
