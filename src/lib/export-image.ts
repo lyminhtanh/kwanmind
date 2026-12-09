@@ -130,9 +130,10 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
       );
       continue;
     }
-    const x1 = X(parent.x + ps.width);
+    const leftSide = opts.layout === "balanced" && n.x < parent.x;
+    const x1 = X(leftSide ? parent.x : parent.x + ps.width);
     const y1 = Y(parent.y + ps.height / 2);
-    const x2 = X(n.x);
+    const x2 = X(leftSide ? n.x + ns.width : n.x);
     const y2 = Y(n.y + ns.height / 2);
     const mx = (x1 + x2) / 2;
     parts.push(
@@ -178,7 +179,7 @@ function nodeSvg(
   const root = n.id === 1;
   const primary = n.text[lang] ?? Object.values(n.text)[0] ?? "";
   const otherLang = state.langs.find((c) => c !== lang && n.text[c]);
-  const autoLike = opts.layout === "auto" || opts.layout === "topdown";
+  const autoLike = opts.layout === "auto" || opts.layout === "topdown" || opts.layout === "balanced";
   const showSub = !!otherLang && (autoLike ? size.subLines > 0 : true);
   const hasCheckbox = n.done !== null;
   const textX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);

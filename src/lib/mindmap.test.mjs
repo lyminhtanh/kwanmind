@@ -8,6 +8,7 @@ import {
   addTopic,
   autoLayout,
   topDownLayout,
+  balancedLayout,
   normalizeLayoutMode,
   setLibraryEntryLayout,
   blankState,
@@ -856,6 +857,58 @@ test("topDownLayout: collapsed branch is one node and hidden topics keep stored 
   );
 });
 
+
+test("balancedLayout: prefix cut by measured subtree height, left grows left / right grows right, no overlap", () => {
+  const kid = (t) => ({ t: { en: t }, d: { en: t }, l: 2 });
+  const state = parseMindmap({
+    langs: ["en"],
+    root: {
+      t: { en: "Root" }, d: { en: "r" }, l: 1,
+      c: [
+        { t: { en: "A" }, d: { en: "a" }, l: 1, c: [kid("A1"), kid("A2"), kid("A3"), kid("A4")] },
+        { t: { en: "B" }, d: { en: "b" }, l: 1 },
+        { t: { en: "C" }, d: { en: "c" }, l: 1 },
+      ],
+    },
+  });
+  const laid = balancedLayout(state, 3);
+  const root = getTopic(laid, 1);
+  const byText = (t) => laid.nodes.find((n) => n.text.en === t);
+  const [a, b, c, a1] = [byText("A"), byText("B"), byText("C"), byText("A1")];
+  // Tall A subtree forms the left prefix; B and C stay right, in order.
+  assert.ok(a.x + nodeSizeFor(a, {}).width <= root.x, "A left of root");
+  assert.ok(b.x >= root.x + nodeSizeFor(root, {}).width, "B right of root");
+  assert.ok(c.x >= root.x + nodeSizeFor(root, {}).width, "C right of root");
+  assert.ok(c.y > b.y, "right side keeps reading order");
+  assert.ok(a1.x < a.x, "left subtree grows further left");
+  const rects = visibleTopics(laid, 3).map((n) => ({ id: n.id, x: n.x, y: n.y, ...nodeSizeFor(n, {}) }));
+  for (let i = 0; i < rects.length; i++)
+    for (let j = i + 1; j < rects.length; j++) {
+      const r = rects[i], t = rects[j];
+      const overlap = r.x < t.x + t.width && t.x < r.x + r.width && r.y < t.y + t.height && t.y < r.y + r.height;
+      assert.equal(overlap, false, `rects ${r.id} and ${t.id} overlap`);
+    }
+  const bounds = boundsOfSized(rects);
+  assert.equal(bounds.x, 24);
+  assert.equal(bounds.y, 24);
+});
+
+test("balancedLayout: collapsed branch is one node, hidden topics keep stored positions, file unchanged", () => {
+  let state = parseMindmap(smallFile);
+  const a1 = state.nodes.find((n) => n.text.en === "A1");
+  state = setPosition(state, a1.id, 1234, 5678);
+  state = setCollapsed(state, state.nodes.find((n) => n.text.en === "A").id, true);
+  const laid = balancedLayout(state, 3);
+  const kept = laid.nodes.find((n) => n.text.en === "A1");
+  assert.equal(kept.x, 1234);
+  assert.equal(kept.y, 5678);
+  assert.ok(!visibleTopics(laid, 3).some((n) => n.id === a1.id));
+  assert.deepEqual(serializeMindmap(laid, "en").file, serializeMindmap(state, "en").file);
+  // Mode switch never touches stored (free-form) coordinates of hidden topics.
+  const back = autoLayout(laid, 3);
+  assert.deepEqual(back.nodes.filter((n) => n.id === a1.id).map((n) => [n.x, n.y]), [[1234, 5678]]);
+});
+
 test("normalizeLayoutMode: absent or bogus blob values fall back to auto without throwing", () => {
   assert.equal(normalizeLayoutMode(undefined), "auto");
   assert.equal(normalizeLayoutMode(null), "auto");
@@ -864,6 +917,7 @@ test("normalizeLayoutMode: absent or bogus blob values fall back to auto without
   assert.equal(normalizeLayoutMode({}), "auto");
   assert.equal(normalizeLayoutMode("auto"), "auto");
   assert.equal(normalizeLayoutMode("topdown"), "topdown");
+  assert.equal(normalizeLayoutMode("balanced"), "balanced");
   assert.equal(normalizeLayoutMode("free"), "free");
   const lib = libraryFromMap("m1", 0, blankState("en"));
   const bogus = { ...lib, entries: [{ ...lib.entries[0], layout: "bogus" }] };

@@ -235,8 +235,9 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       const my = (p0.y + p3.y) / 2;
       for (let i = 0; i <= 24; i++) pts.push(cubic(p0, { x: p0.x, y: my }, { x: p3.x, y: my }, p3, i / 24));
     } else {
-      const p0 = { x: X(parent.x + ps.width), y: H - Y(parent.y + ps.height / 2) };
-      const p3 = { x: X(n.x), y: H - Y(n.y + ns.height / 2) };
+      const leftSide = opts.layout === "balanced" && n.x < parent.x;
+      const p0 = { x: X(leftSide ? parent.x : parent.x + ps.width), y: H - Y(parent.y + ps.height / 2) };
+      const p3 = { x: X(leftSide ? n.x + ns.width : n.x), y: H - Y(n.y + ns.height / 2) };
       const mx = (p0.x + p3.x) / 2;
       for (let i = 0; i <= 24; i++) pts.push(cubic(p0, { x: mx, y: p0.y }, { x: mx, y: p3.y }, p3, i / 24));
     }
@@ -269,7 +270,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const root = n.id === 1;
     const primary = (n.text[lang] ?? Object.values(n.text)[0] ?? "").normalize("NFC");
     const otherLang = state.langs.find((c) => c !== lang && n.text[c]);
-    const autoLike = opts.layout === "auto" || opts.layout === "topdown";
+    const autoLike = opts.layout === "auto" || opts.layout === "topdown" || opts.layout === "balanced";
     const showSub = !!otherLang && (autoLike ? size.subLines > 0 : true);
     const hasCheckbox = n.done !== null;
     const textX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);
