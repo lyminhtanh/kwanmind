@@ -413,3 +413,21 @@ test("applyLassoSelect additive unions with multi, preorder and deduped", () => 
   assert.deepEqual(next.multi, [2, 3, 4]);
   assert.equal(next.sel, 2);
 });
+
+import { diffHistoryLabel, historyTimeline, jumpToSession, serializeHistory, applyStoredHistory } from "./studio.ts";
+test("ADR0041 timeline labels, jump, locked, serialize roundtrip+cap", () => {
+  let s = session();
+  s = commitMap(s, setText(s.map, 2, "vi", "A đổi"), 1000);
+  assert.equal(historyTimeline(s).length, 2);
+  assert.equal(historyTimeline(s)[1].kind, "text");
+  assert.equal(historyTimeline(s)[1].at, 1000);
+  const back = jumpToSession(s, 0);
+  assert.equal(back.redoStack.length, 1);
+  assert.equal(jumpToSession(back, 1).map.nodes.find(n=>n.id===2).text.vi, "A đổi");
+  const lockedRes = jumpToSession({ ...s, locked: true }, 0);
+  assert.equal(lockedRes.map, s.map);
+  assert.equal(diffHistoryLabel(s.map, s.map).kind, "changed");
+  const restored = applyStoredHistory(session(), serializeHistory(s));
+  assert.equal(restored.undoStack.length, 1);
+  assert.equal(jumpToSession(restored,0).map.nodes.find(n=>n.id===2).text.vi, "A");
+});
