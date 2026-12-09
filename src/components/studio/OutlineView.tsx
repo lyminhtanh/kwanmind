@@ -59,6 +59,7 @@ interface Props {
   indentLabel?: string;
   outdentLabel?: string;
   dragLabel?: string;
+  jumpShort?: string; addChildShort?: string; addSiblingShort?: string; indentShort?: string; outdentShort?: string; dragShort?: string;
 }
 
 export function OutlineView(p: Props) {
@@ -69,7 +70,8 @@ export function OutlineView(p: Props) {
   const finishingRef = useRef(false);
   const lastTapRef = useRef<{ id: number; t: number }>({ id: -1, t: 0 });
   const filtered = !!foldForSearch(query.trim()) || onlyUnfinished;
-  const canEdit = !!p.onRename && !p.locked && !filtered;
+  const canEdit = !!p.onRename && !p.locked && !filtered; // structural ops
+  const canRename = !!p.onRename && !p.locked; // ADR 0049: rename allowed while filtered
 
   const dimmed = topicColorDimmedIds(displayMap, colorFilter);
   const present = topicColorsInState(displayMap).colors.filter((c) => c !== "neutral");
@@ -90,7 +92,7 @@ export function OutlineView(p: Props) {
   const checkbox = (n: Topic) => n.done !== null ? (<input type="checkbox" aria-label={textOf(n)} checked={n.done} onChange={(e) => onToggleDone(n.id, e.target.checked)} />) : null;
 
   const startEdit = (n: Topic, initial?: string) => {
-    if (!canEdit) return;
+    if (!canRename) return;
     p.onSelect?.(n.id);
     setDraft(initial ?? textOf(n));
     setEditing(n.id);
@@ -100,7 +102,7 @@ export function OutlineView(p: Props) {
 
   const onRowClick = (n: Topic, now: number) => {
     p.onSelect?.(n.id);
-    if (canEdit) {
+    if (canRename) {
       if (lastTapRef.current.id === n.id && now - lastTapRef.current.t < 400) { lastTapRef.current = { id: -1, t: 0 }; startEdit(n); return; }
       lastTapRef.current = { id: n.id, t: now };
     }
@@ -110,6 +112,7 @@ export function OutlineView(p: Props) {
 
   const grip = (n: Topic) => {
     if (!canEdit || n.id === 1) return null;
+    const active = editing === n.id || (editing === null && p.selectedId === n.id);
     return (
       <span
         className="km-ol-grip" role="button" tabIndex={-1} aria-label={p.dragLabel ?? "⋮⋮"} title={p.dragLabel ?? "⋮⋮"}
@@ -128,7 +131,7 @@ export function OutlineView(p: Props) {
           el.setPointerCapture?.(e.pointerId);
         }}
         onClick={(e) => e.stopPropagation()}
-      >⋮⋮</span>
+      >⋮⋮{active && p.dragShort ? <> {p.dragShort}</> : null}</span>
     );
   };
 
@@ -136,22 +139,22 @@ export function OutlineView(p: Props) {
     const active = editing === n.id || (editing === null && p.selectedId === n.id);
     if (!active) return null;
     const val = editing === n.id ? draft : textOf(n);
-    const btn = (label: string, title: string | undefined, fn: () => void, disabled = false) => (
-      <button key={label} type="button" className="km-ol-btn" aria-label={title ?? label} title={title ?? label} disabled={disabled} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); fn(); }}>{label}</button>
+    const btn = (visible: string, title: string | undefined, fn: () => void, disabled = false) => (
+      <button key={visible} type="button" className="km-ol-btn" aria-label={title ?? visible} title={title ?? visible} disabled={disabled} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); fn(); }}>{visible}</button>
     );
     return (
       <span className="km-ol-actions">
-        {btn("⤢", p.jumpLabel, () => onJump(n.id))}
-        {canEdit ? btn("＋", p.addChildLabel, () => { const id = p.onAddChild?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }) : null}
-        {canEdit && n.id !== 1 ? btn("⊕", p.addSiblingLabel, () => { const id = p.onAddSibling?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }) : null}
-        {canEdit && n.id !== 1 ? btn("▶", p.indentLabel, () => { p.onIndent?.(n.id, val); }) : null}
-        {canEdit && n.id !== 1 ? btn("◀", p.outdentLabel, () => { p.onOutdent?.(n.id, val); }) : null}
+        {btn(`⤢ ${p.jumpShort ?? "Bản đồ"}`, p.jumpLabel, () => onJump(n.id))}
+        {canEdit ? btn(`＋ ${p.addChildShort ?? "Con"}`, p.addChildLabel, () => { const id = p.onAddChild?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }) : null}
+        {canEdit && n.id !== 1 ? btn(`＋ ${p.addSiblingShort ?? "Cùng cấp"}`, p.addSiblingLabel, () => { const id = p.onAddSibling?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }) : null}
+        {canEdit && n.id !== 1 ? btn(`↪ ${p.indentShort ?? "Thụt"}`, p.indentLabel, () => { p.onIndent?.(n.id, val); }) : null}
+        {canEdit && n.id !== 1 ? btn(`↩ ${p.outdentShort ?? "Lùi"}`, p.outdentLabel, () => { p.onOutdent?.(n.id, val); }) : null}
       </span>
     );
   };
 
   const topicSpan = (n: Topic, extra?: ReactNode, onActivate?: () => void) => {
-    if (editing === n.id && canEdit) {
+    if (editing === n.id && canRename) {
       return (
         <span className="km-ol-editwrap">
           <input
@@ -168,15 +171,16 @@ export function OutlineView(p: Props) {
               if (isImeComposing(e.nativeEvent) || composingRef.current) { if (e.key === "Tab") e.preventDefault(); return; }
               if (e.key === "Escape") { e.preventDefault(); finishingRef.current = true; setEditing(null); window.setTimeout(() => { finishingRef.current = false; }, 0); }
               else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finish(e.currentTarget.value); }
+              else if (e.key === "Enter" && filtered) { e.preventDefault(); finish(e.currentTarget.value); }
               else if (e.key === "Enter") {
                 e.preventDefault(); finishingRef.current = true;
                 const newId = p.onAddSibling?.(n.id, e.currentTarget.value.trim() || textOf(n));
                 if (newId && newId > 0) { setDraft(""); setEditing(newId); } else setEditing(null);
                 window.setTimeout(() => { finishingRef.current = false; }, 0);
               } else if (e.key === "Tab" && e.shiftKey) {
-                e.preventDefault(); const ok = p.onOutdent?.(n.id, e.currentTarget.value); if (ok) { /* stay editing same id */ }
+                e.preventDefault(); if (!filtered) p.onOutdent?.(n.id, e.currentTarget.value);
               } else if (e.key === "Tab") {
-                e.preventDefault(); p.onIndent?.(n.id, e.currentTarget.value);
+                e.preventDefault(); if (!filtered) p.onIndent?.(n.id, e.currentTarget.value);
               }
             }}
           />
@@ -224,7 +228,7 @@ export function OutlineView(p: Props) {
           <ul className="km-search">{results.map((n) => { const path = pathOf(n); return (
             <li key={n.id} data-outline-id={n.id} className={dimmed.has(n.id) ? "color-dim" : undefined}>
               {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}
-              <span className="ot" onClick={() => onResultJump(n.id)}>{highlighted(n)}</span>{dueBadge(n)}
+              {topicSpan(n, highlighted(n), () => onResultJump(n.id))}{dueBadge(n)}{rowButtons(n)}
               {path.length ? <div className="km-path" onClick={() => onResultJump(n.id)}>{path.join(" › ")}</div> : null}
             </li>); })}
           </ul>) : (<p className="km-lb">{noResultsText}</p>)}

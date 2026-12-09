@@ -5053,6 +5053,12 @@ export function MindmapStudio() {
                 indentLabel={t.outlineIndent}
                 outdentLabel={t.outlineOutdent}
                 dragLabel={t.outlineDrag}
+                jumpShort={t.outlineJumpShort}
+                addChildShort={t.outlineAddChildShort}
+                addSiblingShort={t.outlineAddSiblingShort}
+                indentShort={t.outlineIndentShort}
+                outdentShort={t.outlineOutdentShort}
+                dragShort={t.outlineDragShort}
                 iconLabels={iconLabels}
                 externalLinkLabel={t.openExternalLink}
                 colorFilter={topicColorFilter}

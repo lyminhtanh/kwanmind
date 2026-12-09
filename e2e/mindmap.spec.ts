@@ -3415,14 +3415,33 @@ test("ADR0048 outline: IME composing guard keeps Enter/Tab from firing mid-compo
   await expect(page.locator(".km-ol-edit")).toHaveCount(0);
 });
 
-test("ADR0048 outline: search mode is jump-only with banner", async ({ page }) => {
+test("ADR0048/0049 outline: search allows rename, banner says structural ops need filter off", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý" }).click();
   const search = page.locator('input[placeholder*="Tìm"], input[placeholder*="Find"]').first();
   if (await search.count()) {
     await search.fill("Tokenizer");
-    await expect(page.locator(".km-ol-filtered")).toContainText("Đang lọc");
+    await expect(page.locator(".km-ol-filtered")).toContainText("sửa chữ được");
     await expect(page.locator(".km-ol-edit")).toHaveCount(0);
     await expect(page.locator(".km-ol-grip")).toHaveCount(0);
+    await page.locator(".km-search .ot").first().focus();
+    await page.keyboard.press("F2");
+    const input = page.locator(".km-ol-edit");
+    await expect(input).toBeVisible();
+    await input.fill("Tokenizer đổi tên");
+    await input.press("Enter");
+    await expect(page.locator(".km-ol-edit")).toHaveCount(0);
+    await expect(page.locator(".km-search")).toContainText("Tokenizer đổi tên");
   }
+});
+
+test("ADR0049 outline row: visible short labels, full aria kept", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.locator(".km-ol .ot").nth(1).click();
+  const actions = page.locator(".km-ol-actions").first();
+  await expect(actions).toContainText("Bản đồ");
+  await expect(actions).toContainText("Con");
+  await expect(actions.getByRole("button", { name: "Thêm Chủ đề con" })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "Thụt cấp" })).toBeVisible();
 });
