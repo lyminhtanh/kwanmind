@@ -1124,3 +1124,20 @@ test("radialLayout: collapsed branch counts as one leaf, hidden topics keep posi
   assert.equal(getTopic(laidOnly, 1).x, 24);
   assert.equal(getTopic(laidOnly, 1).y, 24);
 });
+
+import { branchFocusRoles } from "./branch-focus.ts";
+
+test("branchFocusRoles (PO-BF): descendants in, ancestors lighter, rest out; null/unknown dims nothing", () => {
+  let s = blankState();
+  const a = addTopic(s, 1, "vi", "A"); s = a.state;
+  const b = addTopic(s, 1, "vi", "B"); s = b.state;
+  const deep = addTopic(s, a.id, "vi", "A1"); s = deep.state;
+  const roles = branchFocusRoles(s, a.id);
+  assert.equal(roles.get(a.id), "in");
+  assert.equal(roles.get(deep.id), "in");
+  assert.equal(roles.get(1), "ancestor");
+  assert.equal(roles.get(b.id), "out");
+  assert.equal(branchFocusRoles(s, null).size, 0);
+  assert.equal(branchFocusRoles(s, 99999).size, 0);
+  for (const r of branchFocusRoles(s, 1).values()) assert.equal(r, "in");
+});

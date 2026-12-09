@@ -88,6 +88,7 @@ import {
   undoSession,
   type SessionState,
 } from "@/lib/studio";
+import { branchFocusRoles } from "@/lib/branch-focus";
 import { basePathUrl } from "@/lib/base-path";
 import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
 import {
@@ -831,6 +832,10 @@ export function MindmapStudio() {
   const pomodoroToastTimerRef = useRef<number | null>(null);
   const featureAutoLoadRef = useRef(false);
   const [presentation, setPresentation] = useState<PresentationSession | null>(null);
+  // Branch focus (PO-BF, ADR 0040): session-only view state, never stored.
+  const [focusedBranchId, setFocusedBranchId] = useState<number | null>(null);
+  const [bfEntryId, setBfEntryId] = useState(active.id);
+  if (bfEntryId !== active.id) { setBfEntryId(active.id); setFocusedBranchId(null); }
   const [presentIndex, setPresentIndex] = useState(0);
   const [presentNotesOn, setPresentNotesOn] = useState(false);
   const [presentChromeVisible, setPresentChromeVisible] = useState(true);
@@ -1197,6 +1202,14 @@ export function MindmapStudio() {
     });
   const visible = visibleTopics(displayMap, presentation ? presentation.maxLevel : maxLevel);
   const visibleIds = new Set(visible.map((n) => n.id));
+  const branchRoles = useMemo(
+    () => (presentation ? new Map<number, "in" | "ancestor" | "out">() : branchFocusRoles(map, focusedBranchId)),
+    [presentation, map, focusedBranchId],
+  );
+  const toggleBranchFocus = (id: number) => {
+    setFocusedBranchId((cur) => (cur === id ? null : id));
+    pick(id);
+  };
   const presentStepObj = presentation ? presentation.steps[Math.min(presentIndex, presentation.steps.length - 1)] : null;
   const presentTopicId = presentStepObj?.kind === "topic" ? presentStepObj.topicId : null;
   const presentAtEnd = !!presentation && presentIndex >= presentation.steps.length;
@@ -1648,12 +1661,28 @@ export function MindmapStudio() {
         setRailOpen(false);
         return;
       }
+      if (e.key === "Escape" && focusedBranchId !== null) {
+        setFocusedBranchId(null);
+        return;
+      }
       if (e.key === "Escape" && focusMode) {
         setFocusMode(false);
         return;
       }
       if (e.key === "?" && !focusMode) {
         setHelpOpen(true);
+        return;
+      }
+      // Branch focus (PO-BF): F toggles on the selection; Cmd/Ctrl+. is the
+      // desktop alias. Plain F only outside edit mode (guarded above).
+      if (
+        ((e.key.toLowerCase() === "f" && !e.metaKey && !e.ctrlKey && !e.altKey) ||
+          (e.key === "." && (e.metaKey || e.ctrlKey))) &&
+        view === "map" && !paletteOpen && !frOpen && !helpOpen && !libOpen && !displayOpen &&
+        !moreOpen && !tbMenuOpen && !iconPopOpen && !guideOpen && !cloudConfirm
+      ) {
+        e.preventDefault();
+        setFocusedBranchId((cur) => (cur === sel ? null : sel));
         return;
       }
       if (!inStage && view !== "map") return;
@@ -1690,7 +1719,7 @@ export function MindmapStudio() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -2010,6 +2039,13 @@ export function MindmapStudio() {
       return;
     }
 
+    // Branch focus (PO-BF): clicking a dimmed outside node moves focus to
+    // that branch instead of selecting/editing it.
+    if (focusedBranchId !== null && branchFocusRoles(map, focusedBranchId).get(node.id) === "out") {
+      setFocusedBranchId(node.id);
+      pick(node.id);
+      return;
+    }
     let dragIds: number[];
     if (e.ctrlKey || e.metaKey) {
       const r = applyPointerSelect(session, node.id, "toggle");
@@ -4260,7 +4296,9 @@ export function MindmapStudio() {
                         <div
                           key={n.id}
                           data-node-id={n.id}
-                          tabIndex={0}
+                          data-branch-role={branchRoles.get(n.id) ?? "in"}
+                          tabIndex={branchRoles.get(n.id) === "out" ? -1 : 0}
+                          aria-hidden={branchRoles.get(n.id) === "out" || undefined}
                           role="button"
                           title={textOf(n)}
                           aria-label={textOf(n)}
@@ -4270,6 +4308,7 @@ export function MindmapStudio() {
                             n.id === 1 ? "root" : "",
                             n.shape === "rect" ? "km-node--rect" : n.shape === "pill" ? "km-node--pill" : "",
                             n.image ? "km-node--with-image" : "",
+                            branchRoles.get(n.id) === "out" ? "branch-out" : branchRoles.get(n.id) === "ancestor" ? "branch-ancestor" : "",
                             !presentation && multi.includes(n.id) ? "sel" : "",
                             presentation && n.id === presentTopicId ? "present-target" : "",
                             linkFrom !== null && n.id !== linkFrom ? "tg" : "",
@@ -4280,6 +4319,14 @@ export function MindmapStudio() {
                           onPointerDown={(e) => onNodePointerDown(e, n)}
                           onDoubleClick={(e) => {
                             if (presentation) return;
+                            // Alt+double-click toggles branch focus (PO-BF);
+                            // plain double-click keeps the edit contract.
+                            if (e.altKey) {
+                              e.preventDefault();
+                              toggleBranchFocus(n.id);
+                              return;
+                            }
+                            if (branchRoles.get(n.id) === "out") return;
                             if (locked) {
                               noteLockAttempt();
                               return;
@@ -4308,7 +4355,7 @@ export function MindmapStudio() {
                               type="checkbox"
                               aria-label={textOf(n)}
                               checked={n.done}
-                              disabled={!!presentation}
+                              disabled={!!presentation || branchRoles.get(n.id) === "out"}
                               onClick={(e) => e.stopPropagation()}
                               onChange={(e) => commit(setDone(map, n.id, e.target.checked))}
                               onPointerDown={(e) => e.stopPropagation()}
@@ -4457,6 +4504,15 @@ export function MindmapStudio() {
                         <>
                           {!narrow480 ? (
                           <>
+                          <button
+                            className={focusedBranchId === sel ? "on" : ""}
+                            aria-pressed={focusedBranchId === sel}
+                            aria-label={t.branchFocus}
+                            title={`${t.branchFocus} (F)`}
+                            onClick={() => toggleBranchFocus(sel)}
+                          >
+                            <span aria-hidden="true">{"◎"}</span>
+                          </button>
                           <button aria-label={t.sibling} title={t.sibling} disabled={locked} onClick={() => addSiblingAndEdit(sel)}>
                             <span aria-hidden="true">{"⊕"}</span>
                           </button>
@@ -4556,6 +4612,18 @@ export function MindmapStudio() {
                                       }}
                                     >
                                       {t.multi}
+                                    </button>
+                                    {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-BF toggle state */}
+                                    <button
+                                      role="menuitem"
+                                      aria-pressed={focusedBranchId === sel}
+                                      className={focusedBranchId === sel ? "on" : ""}
+                                      onClick={() => {
+                                        toggleBranchFocus(sel);
+                                        setTbMenuSel(null);
+                                      }}
+                                    >
+                                      {focusedBranchId === sel ? t.exitBranchFocus : t.branchFocus}
                                     </button>
                                     <button
                                       role="menuitem"

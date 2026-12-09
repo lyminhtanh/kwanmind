@@ -3314,3 +3314,20 @@ test("custom canvas style: create previews live, saves and persists, low contras
   await page.getByRole("dialog", { name: "Sửa phong cách canvas" }).getByRole("button", { name: "Hủy" }).click();
   await expect(page.getByRole("dialog", { name: "Sửa phong cách canvas" })).toHaveCount(0);
 });
+
+test("branch focus (PO-BF): F dims other branches, click moves focus, Esc exits", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').click();
+  await page.keyboard.press("f");
+  await expect(page.locator('[data-node-id="2"]')).toHaveAttribute("data-branch-role", "in");
+  await expect(page.locator('[data-node-id="1"]')).toHaveAttribute("data-branch-role", "ancestor");
+  const out = page.locator('[data-branch-role="out"]').first();
+  await expect(out).toBeVisible();
+  await expect(out).toHaveAttribute("tabindex", "-1");
+  // Clicking a dimmed node moves branch focus to that branch.
+  const outId = await out.getAttribute("data-node-id");
+  await out.click({ force: true });
+  await expect(page.locator(`[data-node-id="${outId}"]`)).toHaveAttribute("data-branch-role", "in");
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-node-id="2"]')).not.toHaveClass(/branch-out/);
+});
