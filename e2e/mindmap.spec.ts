@@ -475,13 +475,13 @@ test("floating toolbar: root has only the child action; regular topic has no dea
 test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập trung nhánh/Ô việc/⋯; Ô việc never completes", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Làm lại", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
   await page.locator('[data-node-id="2"]').click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
   await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(4);
   await expect(bar.getByRole("button", { name: "☑ Checkbox" })).toBeVisible(); // icon-only ≤480px: aria-label carries Ô việc/Checkbox
-  await expect(page.getByRole("button", { name: "Làm lại", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
   const dock = page.locator(".km-dock");
   const scrollW = await dock.evaluate((el) => el.scrollWidth);
   const clientW = await dock.evaluate((el) => el.clientWidth);
@@ -497,7 +497,7 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   // the contextual bar to its root form (Con only), dock unchanged.
   await page.locator('[data-node-id="1"]').click();
   await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Làm lại", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
 });
 
 test("Gọn hides the second-language line except on the selected topic; nodes carry a full-text tooltip", async ({ page }) => {
@@ -1480,7 +1480,7 @@ test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar co
   await expect(page.getByRole("menuitem", { name: "Chế độ tập trung" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("header").getByRole("button", { name: "Xem thêm" })).toBeFocused();
-  await expect(page.getByRole("button", { name: "Làm lại", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
   await page.getByRole("button", { name: "Thu phóng", exact: true }).click();
   await expect(page.getByRole("button", { name: /Phóng to/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Thu nhỏ/ })).toBeVisible();

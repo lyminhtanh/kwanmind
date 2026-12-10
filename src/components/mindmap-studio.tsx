@@ -4355,8 +4355,8 @@ export function MindmapStudio() {
         cmd("zoomIn", V.zoomIn, E.zoomIn, zoomIn),
         cmd("fit", V.fit, E.fit, fitZoom),
         cmd("root", V.rootTip, E.rootTip, centreRoot),
-        cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length),
-        cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length),
+        cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length, !session.undoStack.length ? { vi: V.undoNoneReason, en: E.undoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
+        cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length, !session.redoStack.length ? { vi: V.redoNoneReason, en: E.redoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
         cmd("exitFocus", V.exitFocus, E.exitFocus, () => setFocusMode(false)),
         cmd("present", V.present, E.present, enterPresentation),
       ];
@@ -4419,8 +4419,8 @@ export function MindmapStudio() {
     out.push(
       cmd("expandAll", V.expandAll, E.expandAll, expandAll, undefined, expandAllDisabled, expandAllDisabled ? { vi: V.alreadyExpanded, en: E.alreadyExpanded } : undefined),
       cmd("collapseAll", V.collapseAll, E.collapseAll, collapseAll, undefined, collapseAllDisabled, collapseAllDisabled ? { vi: childrenOf(map, 1).length === 0 ? V.noBranchesYet : V.alreadyCollapsed, en: childrenOf(map, 1).length === 0 ? E.noBranchesYet : E.alreadyCollapsed } : undefined),
-      cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length),
-      cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length),
+      cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length, !session.undoStack.length ? { vi: V.undoNoneReason, en: E.undoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
+      cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length, !session.redoStack.length ? { vi: V.redoNoneReason, en: E.redoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
       cmd("focus", V.focusMode, E.focusMode, enterFocus),
       cmd("history", V.historyTitle, E.historyTitle, () => setHistoryOpen(true)),
       cmd("png", V.exportPng, E.exportPng, () => void exportPng()),

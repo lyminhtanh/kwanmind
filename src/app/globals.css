@@ -185,6 +185,9 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 #km-io textarea { font-size: var(--text-caption); line-height: 1.5; font-family: ui-monospace, Menlo, monospace; }
 
 .km-dockw { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 0 var(--space-md) calc(var(--space-xs) * 3.5 + env(safe-area-inset-bottom, 0px)); pointer-events: none; z-index: var(--z-dock); }
+.km-dockw { flex-wrap: wrap; align-items: flex-end; }
+.km-dock-blocked { pointer-events: auto; flex-basis: 100%; text-align: center; color: var(--ink-soft); font-size: var(--text-sm); margin-bottom: var(--space-xs); }
+.km-dock button[aria-disabled="true"] { opacity: 0.45; }
 .km-dock { pointer-events: auto; display: flex; align-items: center; gap: var(--space-sm); max-width: 100%; overflow-x: auto; padding: var(--space-sm) calc(var(--space-xs) * 2.5); border-radius: var(--radius-pill); background: var(--bg); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
 .km-dock > * { flex: none; }
 .km-dock-collapse,.km-dock-expand{min-width:48px;min-height:48px}
