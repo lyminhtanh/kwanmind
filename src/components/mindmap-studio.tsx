@@ -155,6 +155,7 @@ import {
   type ExportPalette,
 } from "@/lib/export-image";
 import { Dock } from "./studio/Dock";
+import { useViewport } from "./studio/useViewport";
 import { HeaderIcon } from "./studio/HeaderIcon";
 import { NodeActionsMenu } from "./studio/NodeActionsMenu";
 import { EmptyCanvasMenu } from "./studio/EmptyCanvasMenu";
@@ -965,15 +966,7 @@ export function MindmapStudio() {
   const storedRailWidth = useSyncExternalStore(subscribeStored, readStoredRailWidth, getNullSnapshot);
   const [railWidthOverride, setRailWidthOverride] = useState<number | null>(null);
   const railWidth = railWidthOverride ?? storedRailWidth ?? 300;
-  // ADR 0083: start from the server snapshot (1280) and sync on mount/resize,
-  // so the first client render matches SSR instead of branching on window.
-  const [vw, setVw] = useState(1280);
-  useEffect(() => {
-    const onResize = () => setVw(window.innerWidth);
-    onResize();
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
+  const { vw, narrow, narrow480, firstNarrowRef, kbInset, vvHeight, vvBottom } = useViewport();
   const railMax = Math.min(480, Math.floor(vw * 0.45));
   const railMin = Math.min(260, railMax);
   const effRailWidth = Math.max(railMin, Math.min(railMax, railWidth));
@@ -1102,29 +1095,6 @@ export function MindmapStudio() {
       alive = false;
     };
   }, []);
-  // ADR 0083: server-default initial values, synced in effects below.
-  const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 899px)");
-    const onChange = () => setNarrow(mq.matches);
-    onChange();
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  const [narrow480, setNarrow480] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 480px)");
-    const onChange = () => setNarrow480(mq.matches);
-    onChange();
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  // ADR 0083: read the breakpoint straight into the ref (refs render no
-  // HTML, so this cannot mismatch SSR) — the stage callback runs at commit,
-  // before the narrow480 mount sync, and must branch on the real width.
-  const firstNarrowRef = useRef(
-    typeof window !== "undefined" && window.matchMedia("(max-width: 899px)").matches,
-  );
   const [stopState, setStopState] = useState<{ narrow: boolean; stop: "expanded" | "collapsed" }>({
     narrow: false,
     stop: "expanded",
@@ -1132,28 +1102,6 @@ export function MindmapStudio() {
   const sheetStop = stopState.narrow === narrow ? stopState.stop : "expanded";
   const setSheetStop = (stop: "expanded" | "collapsed") => setStopState({ narrow, stop });
   const [dragSheetH, setDragSheetH] = useState<number | null>(null);
-  const [kbInset, setKbInset] = useState(0);
-  const [vvHeight, setVvHeight] = useState(800);
-  const [vvBottom, setVvBottom] = useState(800);
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const onResize = () => {
-      const inset = Math.max(0, window.innerHeight - vv.height);
-      setKbInset(inset);
-      setVvHeight(vv.height);
-      setVvBottom(vv.offsetTop + vv.height);
-      document.documentElement.style.setProperty("--keyboard-inset", `${inset}px`);
-    };
-    onResize();
-    vv.addEventListener("resize", onResize);
-    vv.addEventListener("scroll", onResize);
-    return () => {
-      vv.removeEventListener("resize", onResize);
-      vv.removeEventListener("scroll", onResize);
-      document.documentElement.style.removeProperty("--keyboard-inset");
-    };
-  }, []);
   // Keep the focused field in the bottom sheet above the keyboard: when the
   // keyboard opens/changes, scroll the active element inside the rail into view.
   useEffect(() => {
