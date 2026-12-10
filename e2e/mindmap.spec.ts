@@ -555,7 +555,7 @@ test("outline search respects level cap, collapsed branches, unfinished filter a
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
   await page.locator(".km-floatbar").getByRole("button", { name: "☑ Checkbox" }).click();
-  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn / Mở" }).click();
+  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn Chủ đề", exact: true }).click();
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const box = page.getByRole("textbox", { name: "Tìm trong Dàn ý" });
   await box.fill("tokenizer");
@@ -579,7 +579,7 @@ test("outline search respects level cap, collapsed branches, unfinished filter a
 test("clicking a search result expands ancestors, selects and centres it without a new undo step", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="6"]').click();
-  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn / Mở" }).click();
+  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn Chủ đề", exact: true }).click();
   const canvasWidth = await page.locator(".km-canvas").evaluate((el) => (el as HTMLElement).style.width);
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await page.getByRole("textbox", { name: "Tìm trong Dàn ý" }).fill("logits");
@@ -1490,14 +1490,16 @@ test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar co
   await bar.getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "＋ Thêm dòng ngang hàng" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "☑ Checkbox" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Thu gọn / Mở" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Thu gọn Chủ đề", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Mở rộng Chủ đề", exact: true })).toHaveCount(0);
 });
 
 test("expand all and collapse all are single undo steps; palette redo reapplies", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
-  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn / Mở" }).click();
+  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn Chủ đề", exact: true }).click();
   await expect(page.locator('[data-node-id="2"] .cb')).toHaveText("+");
+  await expect(page.locator(".km-floatbar").getByRole("button", { name: "Mở rộng Chủ đề", exact: true })).toHaveAttribute("aria-expanded", "false");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Mở rộng tất cả" }).click();
   await expect(page.locator('[data-node-id="2"] .cb')).toHaveText("−");
