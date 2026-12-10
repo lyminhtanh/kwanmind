@@ -7,6 +7,7 @@ import {
   branchHulls,
   childrenOf,
   getTopic,
+  nodeRole,
   progressOf,
   topicShapeInset,
   topicShapeRadius,
@@ -306,7 +307,8 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const x = X(n.x);
     const yTop = Y(n.y);
     const yBot = H - (yTop + size.height);
-    const root = n.id === 1;
+    const role = nodeRole(n, state);
+    const root = role === "root";
     const primary = (n.text[lang] ?? Object.values(n.text)[0] ?? "").normalize("NFC");
     const otherLang = state.langs.find((c) => c !== lang && n.text[c]);
     const autoLike = opts.layout === "auto" || opts.layout === "topdown" || opts.layout === "balanced" || opts.layout === "radial";
@@ -374,7 +376,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       page.drawText(line, {
         x: textX,
         y: H - (blockTop + 13 + i * 18),
-        size: n.id === 1 || n.parent === 1 ? 14 : 12, // ADR 0061 leaf parity with SVG/canvas
+        size: role !== "leaf" ? 14 : 12, // ADR 0061/0067 leaf parity with SVG/canvas
         font,
         color: textC,
       });

@@ -2,6 +2,8 @@
 
 A node's role is derived from tree structure, never from its lesson-depth `level` field alone: root is topic `id 1`, branch is a direct child of the root (`parent === 1`), and leaf is every other node (`nodeRole` in `src/lib/mindmap.ts`). Roles are presentation only — they do not change Gọn/Chi tiết/Đầy đủ (`visibleTopics`/`maxLevel`), stored data, or topic colour.
 
+**Amended by ADR 0068**: root is now any topic with `parent === 0` and branch is any direct child of a root, so a multi-root Bản đồ gives every root the root role (width ceiling, fonts, hull parenting) instead of only id 1. The id-1-only derivation above remains exactly correct for one-root maps.
+
 ## Decisions (v1)
 
 - **Branch hulls off by default, toggle kept** (amends ADR 0036): `hullOn` now defaults to off per map on this device; users who enable hulls keep them on screen and in PNG/PDF export exactly as before (`showHulls`). Removing hulls entirely would supersede ADR 0036 and is deferred until real usage shows the toggle is unwanted.

@@ -217,9 +217,20 @@ export const AUTO_NODE_W_MAX = 320;
  *  label is less often truncated; still clamped + ellipsised, never unbounded. */
 export const AUTO_NODE_W_MAX_ROOT = 420;
 export type NodeRole = "root" | "branch" | "leaf";
-/** Role from tree structure, not the lesson-depth `level` field (ADR 0061). */
-export function nodeRole(topic: Topic): NodeRole {
-  if (topic.id === 1) return "root";
+/** Every root topic (ADR 0068): nodes with parent === 0, in array order. */
+export function rootsOf(state: MapState): Topic[] {
+  return state.nodes.filter((n) => n.parent === 0);
+}
+/** Role from tree structure, not the lesson-depth `level` field (ADR 0061,
+ *  amended ADR 0068): root := parent===0 (any root, not only id 1); branch :=
+ *  parent is a root. Without `state` the legacy single-root fallback
+ *  (parent===1) keeps old 1-arg callers correct. */
+export function nodeRole(topic: Topic, state?: MapState): NodeRole {
+  if (topic.parent === 0) return "root";
+  if (state) {
+    const parent = getTopic(state, topic.parent);
+    return parent && parent.parent === 0 ? "branch" : "leaf";
+  }
   return topic.parent === 1 ? "branch" : "leaf";
 }
 /** Leaf primary font in exports ONLY (ADR 0066): screen leaf is 14px via
@@ -238,6 +249,9 @@ export const AUTO_NODE_SUB_H = 14;
 export const AUTO_NODE_MAX_LINES = 3;
 
 export interface NodeSizeOptions {
+  /** True when this topic's parent is a root (ADR 0068 branch sizing for
+   *  secondary-root children); callers with state should pass it. */
+  parentIsRoot?: boolean;
   primaryLang?: string;
   secondLang?: string | null;
   showSecond?: boolean;
@@ -312,10 +326,12 @@ export function nodeSizeFor(topic: Topic, opts: NodeSizeOptions = {}): NodeSize 
     Object.values(topic.text)[0] ??
     "";
   const longest = primary.split("\n").reduce((m, l) => Math.max(m, l.length), 0);
+  const isRootSizing = topic.parent === 0;
+  const isBranchSizing = opts.parentIsRoot ?? topic.parent === 1;
   const charW =
-    topic.id === 1 || topic.parent === 1 ? AUTO_NODE_CHAR_W_BRANCH : AUTO_NODE_CHAR_W;
+    isRootSizing || isBranchSizing ? AUTO_NODE_CHAR_W_BRANCH : AUTO_NODE_CHAR_W;
   const width = Math.min(
-    topic.id === 1 ? AUTO_NODE_W_MAX_ROOT : AUTO_NODE_W_MAX,
+    isRootSizing ? AUTO_NODE_W_MAX_ROOT : AUTO_NODE_W_MAX,
     Math.max(AUTO_NODE_W_MIN, AUTO_NODE_BASE_W + longest * charW),
   );
   const charsPerLine = Math.max(1, Math.floor((width - AUTO_NODE_BASE_W) / charW));
@@ -524,18 +540,18 @@ export function branchHulls(
   sizeOf: (n: Topic) => NodeSize,
 ): BranchHull[] {
   if (mode !== "auto" && mode !== "topdown") return [];
-  const root = getTopic(state, 1);
-  if (!root) return [];
+  if (!rootsOf(state).length) return [];
   const visible = visibleTopics(state, maxLevel);
   const visibleIds = new Set(visible.map((n) => n.id));
   const branchOf = (n: Topic): Topic | null => {
     let cur: Topic | undefined = n;
     while (cur && cur.level > 1) cur = getTopic(state, cur.parent);
-    return cur && cur.parent === root.id && cur.level === 1 ? cur : null;
+    const parent = cur ? getTopic(state, cur.parent) : undefined;
+    return cur && parent && parent.parent === 0 && cur.level === 1 ? cur : null;
   };
   const groups = new Map<number, Topic[]>();
   for (const n of visible) {
-    if (n.id === root.id) continue;
+    if (n.parent === 0) continue;
     const b = branchOf(n);
     if (!b || !visibleIds.has(b.id)) continue;
     const arr = groups.get(b.id) ?? [];
@@ -580,8 +596,6 @@ export function flattenOutline(
   maxLevel: number,
   onlyUnfinished = false,
 ): Topic[] {
-  const root = getTopic(state, 1);
-  if (!root || root.level > maxLevel) return [];
   const walk = (n: Topic): Topic[] => {
     const kids = n.collapsed ? [] : childrenOf(state, n.id).filter((c) => c.level <= maxLevel);
     const below = kids.flatMap(walk);
@@ -589,7 +603,9 @@ export function flattenOutline(
     if (onlyUnfinished && !selfUnfinished && !below.length) return [];
     return [n, ...below];
   };
-  return walk(root);
+  return rootsOf(state)
+    .filter((r) => r.level <= maxLevel)
+    .flatMap(walk);
 }
 
 export type PresentationStep = { kind: "overview" } | { kind: "topic"; topicId: number };
@@ -607,15 +623,16 @@ export function buildPresentationSteps(
   collapsedAtEntry: ReadonlySet<number> | readonly number[] = [],
 ): PresentationStep[] {
   void collapsedAtEntry;
-  const root = getTopic(state, 1);
-  if (!root || root.level > maxLevel) return [{ kind: "overview" }];
   const walk = (n: Topic): number[] => [
     n.id,
     ...childrenOf(state, n.id)
       .filter((c) => c.level <= maxLevel)
       .flatMap(walk),
   ];
-  return [{ kind: "overview" }, ...walk(root).map((topicId): PresentationStep => ({ kind: "topic", topicId }))];
+  const ids = rootsOf(state)
+    .filter((r) => r.level <= maxLevel)
+    .flatMap(walk);
+  return [{ kind: "overview" }, ...ids.map((topicId): PresentationStep => ({ kind: "topic", topicId }))];
 }
 
 /**
@@ -707,8 +724,7 @@ export function searchOutline(
   onlyUnfinished: boolean,
   textOf: (topic: Topic) => string,
 ): Topic[] {
-  const root = getTopic(state, 1);
-  if (!root || root.level > maxLevel || !foldedQuery) return [];
+  if (!rootsOf(state).length || !foldedQuery) return [];
   const walk = (n: Topic): Topic[] => {
     const self =
       foldForSearch(textOf(n)).includes(foldedQuery) &&
@@ -718,7 +734,9 @@ export function searchOutline(
       .flatMap(walk);
     return [...(self ? [n] : []), ...below];
   };
-  return walk(root);
+  return rootsOf(state)
+    .filter((r) => r.level <= maxLevel)
+    .flatMap(walk);
 }
 
 /** Occurrences a find-and-replace would really change, per PO-FR7/FR10. */
@@ -1200,8 +1218,80 @@ export interface AutoLayoutOptions extends NodeSizeOptions {
  * between the centres of its first and last visible children. Only
  * visible topics move — hidden topics keep their stored positions.
  */
-export function autoLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
-  const root = getTopic(state, 1);
+/** Gap between separate root trees in a multi-root layout (ADR 0068). */
+export const ROOT_LAYOUT_GAP = 72;
+
+type LayoutOneFn = (state: MapState, maxLevel: number, opts: AutoLayoutOptions, rootId: number) => MapState;
+
+/** Multi-root stacking (ADR 0068): lay out each root with the single-tree
+ *  algorithm in its own frame, then stack the frames in root order with no
+ *  overlap. Vertical stacking for auto/balanced/radial, horizontal for
+ *  topdown. A single root returns the single-tree result untouched, so
+ *  one-root maps lay out byte-identically to before. */
+function stackRootLayouts(
+  state: MapState,
+  maxLevel: number,
+  opts: AutoLayoutOptions,
+  mode: LayoutMode,
+  one: LayoutOneFn,
+): MapState {
+  const roots = rootsOf(state);
+  if (roots.length === 0) return state;
+  if (roots.length === 1) return one(state, maxLevel, opts, roots[0].id);
+  const horizontal = mode === "topdown";
+  const primaryLang = opts.primaryLang ?? state.langs[0];
+  const secondLang =
+    opts.secondLang === undefined ? (state.langs.find((c) => c !== primaryLang) ?? null) : opts.secondLang;
+  const sizeOf = (n: Topic): NodeSize => {
+    const parent = getTopic(state, n.parent);
+    return nodeSizeFor(n, {
+      primaryLang,
+      secondLang,
+      parentIsRoot: !!parent && parent.parent === 0,
+      showSecond:
+        secondLang !== null &&
+        (opts.showSecondFor ? opts.showSecondFor(n) : (opts.showSecond ?? maxLevel > 1)),
+    });
+  };
+  const positioned = new Map<number, { x: number; y: number }>();
+  let cursor = 24;
+  for (const root of roots) {
+    const laid = one(state, maxLevel, opts, root.id);
+    const ids = [root.id, ...descendantsOf(state, root.id)];
+    let min = Number.POSITIVE_INFINITY;
+    let max = Number.NEGATIVE_INFINITY;
+    for (const id of ids) {
+      const n = getTopic(laid, id);
+      if (!n) continue;
+      const s = sizeOf(n);
+      if (horizontal) {
+        min = Math.min(min, n.x);
+        max = Math.max(max, n.x + s.width);
+      } else {
+        min = Math.min(min, n.y);
+        max = Math.max(max, n.y + s.height);
+      }
+    }
+    if (!Number.isFinite(min)) continue;
+    const shift = cursor - min;
+    for (const id of ids) {
+      const n = getTopic(laid, id);
+      if (!n) continue;
+      positioned.set(id, horizontal ? { x: n.x + shift, y: n.y } : { x: n.x, y: n.y + shift });
+    }
+    cursor += max - min + ROOT_LAYOUT_GAP;
+  }
+  return {
+    ...state,
+    nodes: state.nodes.map((n) => {
+      const p = positioned.get(n.id);
+      return p ? { ...n, x: p.x, y: p.y } : n;
+    }),
+  };
+}
+
+function autoLayoutOne(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}, rootId = 1): MapState {
+  const root = getTopic(state, rootId);
   if (!root) return state;
   const primaryLang = opts.primaryLang ?? state.langs[0];
   const secondLang =
@@ -1212,6 +1302,7 @@ export function autoLayout(state: MapState, maxLevel: number, opts: AutoLayoutOp
     nodeSizeFor(n, {
       primaryLang,
       secondLang,
+      parentIsRoot: getTopic(state, n.parent)?.parent === 0,
       showSecond:
         secondLang !== null &&
         (opts.showSecondFor ? opts.showSecondFor(n) : (opts.showSecond ?? maxLevel > 1)),
@@ -1304,8 +1395,8 @@ export function autoLayout(state: MapState, maxLevel: number, opts: AutoLayoutOp
  * edge. The whole tree is normalised so its min corner is (24, 24). Only
  * visible topics move — hidden topics keep their stored positions.
  */
-export function topDownLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
-  const root = getTopic(state, 1);
+function topDownLayoutOne(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}, rootId = 1): MapState {
+  const root = getTopic(state, rootId);
   if (!root) return state;
   const primaryLang = opts.primaryLang ?? state.langs[0];
   const secondLang =
@@ -1316,6 +1407,7 @@ export function topDownLayout(state: MapState, maxLevel: number, opts: AutoLayou
     nodeSizeFor(n, {
       primaryLang,
       secondLang,
+      parentIsRoot: getTopic(state, n.parent)?.parent === 0,
       showSecond:
         secondLang !== null &&
         (opts.showSecondFor ? opts.showSecondFor(n) : (opts.showSecond ?? maxLevel > 1)),
@@ -1414,8 +1506,8 @@ export function topDownLayout(state: MapState, maxLevel: number, opts: AutoLayou
  * between its first and last visible child's centres; the whole tree is
  * normalised so its min corner is (24, 24). Only visible topics move.
  */
-export function balancedLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
-  const root = getTopic(state, 1);
+function balancedLayoutOne(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}, rootId = 1): MapState {
+  const root = getTopic(state, rootId);
   if (!root) return state;
   const primaryLang = opts.primaryLang ?? state.langs[0];
   const secondLang =
@@ -1426,6 +1518,7 @@ export function balancedLayout(state: MapState, maxLevel: number, opts: AutoLayo
     nodeSizeFor(n, {
       primaryLang,
       secondLang,
+      parentIsRoot: getTopic(state, n.parent)?.parent === 0,
       showSecond:
         secondLang !== null &&
         (opts.showSecondFor ? opts.showSecondFor(n) : (opts.showSecond ?? maxLevel > 1)),
@@ -1606,8 +1699,8 @@ export const RADIAL_RING_GAP = AUTO_NODE_GAP_Y;
  * Normalised so the min corner is (24, 24). Known v1 limit: no cross-arc
  * collision pass — deep kits may overlap text (ADR 0035).
  */
-export function radialLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
-  const root = getTopic(state, 1);
+function radialLayoutOne(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}, rootId = 1): MapState {
+  const root = getTopic(state, rootId);
   if (!root) return state;
   const primaryLang = opts.primaryLang ?? state.langs[0];
   const secondLang =
@@ -1618,6 +1711,7 @@ export function radialLayout(state: MapState, maxLevel: number, opts: AutoLayout
     nodeSizeFor(n, {
       primaryLang,
       secondLang,
+      parentIsRoot: getTopic(state, n.parent)?.parent === 0,
       showSecond:
         secondLang !== null &&
         (opts.showSecondFor ? opts.showSecondFor(n) : (opts.showSecond ?? maxLevel > 1)),
@@ -1684,6 +1778,21 @@ export function radialLayout(state: MapState, maxLevel: number, opts: AutoLayout
       return p ? { ...n, ...p } : n;
     }),
   };
+}
+
+/** Multi-root layout (ADR 0068): each root laid out separately, stacked
+ *  without overlap; a single root is identical to the pre-forest result. */
+export function autoLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
+  return stackRootLayouts(state, maxLevel, opts, "auto", (s, m, o, id) => autoLayoutOne(s, m, o, id));
+}
+export function topDownLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
+  return stackRootLayouts(state, maxLevel, opts, "topdown", (s, m, o, id) => topDownLayoutOne(s, m, o, id));
+}
+export function balancedLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
+  return stackRootLayouts(state, maxLevel, opts, "balanced", (s, m, o, id) => balancedLayoutOne(s, m, o, id));
+}
+export function radialLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
+  return stackRootLayouts(state, maxLevel, opts, "radial", (s, m, o, id) => radialLayoutOne(s, m, o, id));
 }
 
 /**

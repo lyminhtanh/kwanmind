@@ -9,7 +9,8 @@ Amends ADR 0013 (narrow consolidation) and ADR 0048 (dock labels):
    Vừa khung / Về gốc (always visible); row 2 = Mức chi tiết segmented
    (Gọn/Chi tiết/Đầy đủ) + ⋯ "Thu phóng". Easy Read already wraps (kept);
    mini-dock unchanged.
-2. **Invariant:** Hoàn tác and Làm lại are never folded into ⋯ and never
+2. **Invariant (amended by ADR 0067):** Hoàn tác and Làm lại are never folded into ⋯ and never
+   scrolled away **except** in the user-collapsed dock pill, where both stay visible and tappable.
    scrolled out of view at any width. Feedback round 13 felt Undo was lost:
    evidence shows Undo was always rendered, but `overflow-x: auto` with
    `flex: none` children hid trailing buttons off-screen with no scroll cue,
