@@ -51,7 +51,7 @@ interface Props {
   onColorFilter?: (c: TopicColor | null) => void;
   colorLabels?: Record<TopicColor, string>;
   allColorLabel?: string;
-  dueLabels?: { today: string; overdue1: string; overdue: string; in1: string; inDays: string; done: string };
+  dueLabels?: { today: string; overdue1: string; overdue: string; in1: string; inDays: string; done: string; milestone?: string };
   // ADR 0048 inline editing (host wires these through commit()).
   selectedId?: number;
   locked?: boolean;
@@ -119,9 +119,9 @@ export function OutlineView(p: Props) {
   const unfinishedIds = new Set(flattenOutline(displayMap, maxLevel, onlyUnfinished).map((n) => n.id));
   const today = localTodayISO();
   const dueBadge = (n: Topic) => {
-    if (!p.dueLabels || n.done === null || !n.due) return null;
+    if (!p.dueLabels || !n.due) return null; // ADR 0096: badge mốc trung tính cho Chủ đề thường
     const st = dueStatus(n, today); const diff = dueDayDiff(n.due, today);
-    const text = st === "overdue" ? (diff === -1 ? p.dueLabels.overdue1 : p.dueLabels.overdue.replace("{n}", String(-diff))) : st === "today" ? p.dueLabels.today : st === "upcoming" ? (diff === 1 ? p.dueLabels.in1 : p.dueLabels.inDays.replace("{n}", String(diff))) : st === "done" ? p.dueLabels.done : null;
+    const text = st === "milestone" ? (diff < 0 ? (p.dueLabels.milestone ?? n.due) : diff === 0 ? p.dueLabels.today : diff === 1 ? p.dueLabels.in1 : p.dueLabels.inDays.replace("{n}", String(diff))) : st === "overdue" ? (diff === -1 ? p.dueLabels.overdue1 : p.dueLabels.overdue.replace("{n}", String(-diff))) : st === "today" ? p.dueLabels.today : st === "upcoming" ? (diff === 1 ? p.dueLabels.in1 : p.dueLabels.inDays.replace("{n}", String(diff))) : st === "done" ? p.dueLabels.done : null;
     if (!text) return null;
     return (<span className="km-duebadge" data-due-status={st} aria-label={`${n.due}: ${text}`}>{st === "overdue" ? "⚠ " : ""}{n.due} · {text}</span>);
   };

@@ -1359,11 +1359,11 @@ export function dueDayDiff(due: string, today: string): number {
   const p=(x:string)=>{const [y,m,d]=x.split("-").map(Number); return Date.UTC(y,m-1,d);};
   return Math.round((p(due)-p(today))/86400000);
 }
-export type DueStatus = "none" | "done" | "overdue" | "today" | "upcoming";
+export type DueStatus = "none" | "done" | "overdue" | "today" | "upcoming" | "milestone";
 export function dueStatus(topic: Pick<Topic,"done"|"due">, today: string = localTodayISO()): DueStatus {
   const due = sanitizeDueDate(topic.due); if (!due) return "none";
   if (topic.done === true) return "done";
-  if (topic.done !== false) return "none"; // hạn chỉ gắn với Việc (checkbox)
+  if (topic.done === null) return "milestone"; // ADR 0096: Chủ đề thường = mốc ngày trung tính, không Quá hạn/Đã xong
   const diff = dueDayDiff(due, today);
   return diff < 0 ? "overdue" : diff === 0 ? "today" : "upcoming";
 }
@@ -1374,7 +1374,7 @@ export function setDue(state: MapState, id: number, due: string | null): MapStat
   return patch(state, id, { due: clean });
 }
 export function compareDue(a: Topic, b: Topic, today: string = localTodayISO()): number {
-  const rank=(t:Topic)=>{const s=dueStatus(t,today); return s==="overdue"?0:s==="today"?1:s==="upcoming"?2:3;};
+  const rank=(t:Topic)=>{const s=dueStatus(t,today); return s==="overdue"?0:s==="today"?1:s==="upcoming"?2:s==="milestone"?3:s==="done"?4:5;};
   const r=rank(a)-rank(b); if(r) return r;
   return (sanitizeDueDate(a.due) ?? "9999-12-31").localeCompare(sanitizeDueDate(b.due) ?? "9999-12-31");
 }
@@ -2461,7 +2461,7 @@ export function serializeMindmap(
     if (Object.keys(def).length) out.d = def;
     if (n.id !== 1 && n.icon) out.i = n.icon;
     if (n.url) out.u = n.url;
-    const cleanDue = sanitizeDueDate(n.due); if (cleanDue && n.done !== null) out.due = cleanDue;
+    const cleanDue = sanitizeDueDate(n.due); if (cleanDue) out.due = cleanDue; // ADR 0096
     if (n.shape && n.shape !== "rounded") out.s = n.shape;
     if (n.color && n.color !== "neutral") out.col = n.color;
     if (n.image) out.im = { r: n.image.ref, h: n.image.hash, b: n.image.bytes, w: n.image.w, ht: n.image.h, m: n.image.mime };
