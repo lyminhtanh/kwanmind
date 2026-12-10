@@ -32,7 +32,7 @@ test("loads the sample map and adds a child topic", async ({ page }) => {
 
 test("switches to the outline view", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator(".km-ol")).toContainText("Next Token Prediction");
   await expect(page.locator(".km-ol")).toContainText("Tokenizer");
 });
@@ -67,7 +67,7 @@ test("dragging a topic up reorders it among its siblings in auto layout", async 
   await page.mouse.down();
   await page.mouse.move(above.x + above.width / 2, above.y - 25, { steps: 12 });
   await page.mouse.up();
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect
     .poll(async () => {
       const text = (await page.locator(".km-ol").textContent()) ?? "";
@@ -140,7 +140,7 @@ test("no permanent hints or shortcuts table on the main screen", async ({ page }
   await page.goto("/");
   await expect(page.locator(".km-keys")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("Xem bảng phím tắt bên dưới");
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator("body")).not.toContainText("Tick checkbox để cập nhật bản đồ.");
 });
 
@@ -484,7 +484,7 @@ test("Gọn hides the second-language line except on the selected topic; nodes c
 test("floating toolbar hides in outline, while editing, and in focus mode", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".km-floatbar")).toBeVisible();
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator(".km-floatbar")).toHaveCount(0);
   await page.getByRole("button", { name: "Tới Bản đồ", exact: true }).click();
   await expect(page.locator(".km-floatbar")).toBeVisible();
@@ -499,7 +499,7 @@ test("floating toolbar hides in outline, while editing, and in focus mode", asyn
 
 test("outline search: folded match with mark; definitions and other language do not match; Esc clears then blurs", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const box = page.getByRole("textbox", { name: "Tìm trong Dàn ý" });
   await box.fill("token");
   await expect(page.locator(".km-search")).toBeVisible();
@@ -521,7 +521,7 @@ test("outline search respects level cap, collapsed branches, unfinished filter a
   await page.locator('[data-node-id="2"]').click();
   await page.locator(".km-floatbar").getByRole("button", { name: "☑ Checkbox" }).click();
   await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn / Mở" }).click();
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const box = page.getByRole("textbox", { name: "Tìm trong Dàn ý" });
   await box.fill("tokenizer");
   await expect(page.locator(".km-search")).toContainText("Tokenizer");
@@ -546,7 +546,7 @@ test("clicking a search result expands ancestors, selects and centres it without
   await page.locator('[data-node-id="6"]').click();
   await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn / Mở" }).click();
   const canvasWidth = await page.locator(".km-canvas").evaluate((el) => (el as HTMLElement).style.width);
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await page.getByRole("textbox", { name: "Tìm trong Dàn ý" }).fill("logits");
   await page.locator(".km-search .ot").first().click();
   await expect(page.locator('[data-node-id="7"]')).toHaveClass(/sel/);
@@ -570,7 +570,7 @@ test("clicking a search result expands ancestors, selects and centres it without
 
 test("outline search keeps input intact while IME composing and filters on compositionend", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const box = page.getByRole("textbox", { name: "Tìm trong Dàn ý" });
   await box.evaluate((el) => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
@@ -741,6 +741,8 @@ test("note panel jump rows hide the L chip but keep Mức in aria-label", async 
   await page.goto("/");
   await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
   await expect(page.locator(".km-rail")).not.toContainText("L1");
+  // ADR 0062: panel jump rows live in the collapsed-by-default Outline section.
+  await page.getByTestId("rail-outline-toggle").click();
   await expect(page.locator(".km-outline-item").first()).toHaveAttribute("aria-label", /Mức 1/);
 });
 
@@ -917,10 +919,10 @@ test("topic icon picker in the detail panel and floating toolbar sets, changes a
   await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
   await expect(page.locator(".km-iconpicker")).toHaveCount(0);
   await page.locator('[data-node-id="2"]').click();
-  // ADR 0050: decoration sits behind "Mở rộng thêm", collapsed by default.
-  await expect(page.getByTestId("rail-more-toggle")).toHaveAttribute("aria-expanded", "false");
+  // ADR 0062: decoration sits in the Style group, collapsed by default.
+  await expect(page.getByTestId("rail-style-toggle")).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".km-iconpicker")).toBeHidden();
-  await page.getByTestId("rail-more-toggle").click();
+  await page.getByTestId("rail-style-toggle").click();
   await expect(page.locator(".km-iconpicker")).toBeVisible();
   await page.getByRole("button", { name: "Quan trọng" }).click();
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toBeVisible();
@@ -1234,7 +1236,7 @@ test("command palette in focus mode has only the focus commands plus present and
 
 test("command palette in outline view drops topic and zoom commands; ⋯ menu opens it by mouse", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: /Tìm lệnh/ }).click();
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
@@ -1284,7 +1286,7 @@ test("find and replace: folded palette command opens panel, live count, replace-
 
 test("find and replace via Dàn ý button: Esc closes panel returning focus to the opener", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const opener = page.getByRole("button", { name: "Thay thế…" });
   await opener.click();
   const panel = page.getByRole("dialog", { name: "Tìm và thay thế…" });
@@ -1310,7 +1312,7 @@ test("find and replace over 20 spots asks first; Esc cancels the confirm before 
     localStorage.setItem("kwanmind.uiLang", "vi");
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await page.getByRole("button", { name: "Thay thế…" }).click();
   const panel = page.getByRole("dialog", { name: "Tìm và thay thế…" });
   await panel.getByRole("textbox", { name: "Tìm" }).fill("token");
@@ -1333,7 +1335,7 @@ test("find and replace over 20 spots asks first; Esc cancels the confirm before 
 
 test("find and replace is absent while locked: no Dàn ý button, no palette command, no panel", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await page.locator("header .km-lockbtn").click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await expect(page.getByRole("button", { name: "Thay thế…" })).toHaveCount(0);
@@ -3560,7 +3562,7 @@ test("tts: off loads no chunk; enabling shows speaker button, click speaks subtr
 
 test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc cancels", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator(".km-ol")).toContainText("Tokenizer");
   // ADR 0060: selecting the row expands it (full-label actions wrap below the
   // topic), so a raw double-click's second hit lands after the layout shift.
@@ -3599,7 +3601,7 @@ test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc 
 
 test("ADR0048 outline: IME composing guard keeps Enter/Tab from firing mid-composition", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   // ADR 0060: selecting the row expands it (full-label actions wrap below the
   // topic), so a raw double-click's second hit lands after the layout shift.
   // Click to select first, then double-click the settled row.
@@ -3625,7 +3627,7 @@ test("ADR0048 outline: IME composing guard keeps Enter/Tab from firing mid-compo
 
 test("ADR0048/0049 outline: search allows rename, banner says structural ops need filter off", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const search = page.locator('input[placeholder*="Tìm"], input[placeholder*="Find"]').first();
   if (await search.count()) {
     await search.fill("Tokenizer");
@@ -3645,7 +3647,7 @@ test("ADR0048/0049 outline: search allows rename, banner says structural ops nee
 
 test("ADR0060 outline row: full visible labels, full aria kept", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await page.locator(".km-ol .ot").nth(1).click();
   const actions = page.locator(".km-ol-actions").first();
   for (const label of ["⤢ Tới Bản đồ", "＋ Thêm Chủ đề con", "＋ Thêm dòng ngang hàng", "↪ Thụt cấp", "↩ Lùi cấp", "↑ Chuyển lên", "↓ Chuyển xuống"]) {
@@ -3659,7 +3661,7 @@ test("ADR0060 outline row: full visible labels, full aria kept", async ({ page }
 test("ADR0060 outline row at 360px wraps full labels below the topic without overlap", async ({ page }) => {
   await page.goto("/");
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await page.locator(".km-ol .ot").nth(1).click();
   const actions = page.locator(".km-ol-actions").first();
   await expect(actions.getByRole("button")).toHaveCount(7);
