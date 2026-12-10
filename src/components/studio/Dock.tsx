@@ -65,6 +65,9 @@ export function Dock({
   zoomLevel = 1,
 }: Props) {
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [blockedNote, setBlockedNote] = useState<string | null>(null);
+  const undoReason = undoDisabled ? t.undoNoneReason : null;
+  const redoReason = redoDisabled ? t.redoNoneReason : null;
   const zoomBtnRef = useRef<HTMLButtonElement | null>(null);
   // ADR 0060: narrow dock always uses the two-row layout; Undo/Redo are
   // never folded (the former `bottomMore` fold is deleted, not relabelled).
@@ -83,12 +86,26 @@ export function Dock({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [zoomOpen]);
+  const undoProps = {
+    "aria-disabled": undoDisabled || undefined,
+    "aria-label": undoReason ? `${t.undone} — ${undoReason}` : t.undone,
+    title: undoReason ?? `${t.undone} (Ctrl/⌘+Z)`,
+    onClick: () => { if (undoDisabled) setBlockedNote(undoReason); else onUndo(); },
+  };
+  const redoProps = {
+    "aria-disabled": redoDisabled || undefined,
+    "aria-label": redoReason ? `${t.redone} — ${redoReason}` : t.redone,
+    title: redoReason ?? `${t.redone} (Ctrl/⌘+Shift+Z)`,
+    onClick: () => { if (redoDisabled) setBlockedNote(redoReason); else onRedo(); },
+  };
+  const note = blockedNote ? <div className="km-dock-blocked" role="status">{blockedNote}</div> : null;
   if (collapsed) {
     return (
       <div className="km-dockw km-dockw-collapsed">
+        {note}
         <div className="km-dock km-dock-collapsed" role="toolbar" aria-label={t.dockControls}>
-          <button className="km-dock-undo" aria-label={t.undone} title={`${t.undone} (Ctrl/⌘+Z)`} disabled={undoDisabled} onClick={onUndo}><span aria-hidden="true">{"↶"}</span><span className="km-docklab">{t.undone}</span></button>
-          <button className="km-dock-redo" aria-label={t.redone} title={`${t.redone} (Ctrl/⌘+Shift+Z)`} disabled={redoDisabled} onClick={onRedo}><span aria-hidden="true">{"↷"}</span><span className="km-docklab">{t.redone}</span></button>
+          <button className="km-dock-undo" {...undoProps}><span aria-hidden="true">{"↶"}</span><span className="km-docklab">{t.undone}</span></button>
+          <button className="km-dock-redo" {...redoProps}><span aria-hidden="true">{"↷"}</span><span className="km-docklab">{t.redone}</span></button>
           <button className="km-dock-fit" aria-label={t.fit} title={t.fit} onClick={onFit}><FitIcon /><span className="km-docklab">{t.fit}</span></button>
           <button className="km-dock-expand" aria-label={t.showToolbar} title={t.showToolbar} aria-expanded={false} onClick={() => onCollapsedChange?.(false)}><span aria-hidden="true">{"⌃"}</span><span className="km-docklab">{t.showToolbar}</span></button>
         </div>
@@ -97,12 +114,13 @@ export function Dock({
   }
   return (
     <div className="km-dockw">
+      {note}
       <div className={narrowDock ? "km-dock km-dock-narrow" : "km-dock"} role="toolbar" aria-label={t.dockControls}>
-        <button className="km-dock-undo" aria-label={t.undone} title={`${t.undone} (Ctrl/⌘+Z)`} disabled={undoDisabled} onClick={onUndo}>
+        <button className="km-dock-undo" {...undoProps}>
           <span aria-hidden="true">{"↶"}</span>
           <span className="km-docklab">{t.undone}</span>
         </button>
-        <button className="km-dock-redo" aria-label={t.redone} title={`${t.redone} (Ctrl/⌘+Shift+Z)`} disabled={redoDisabled} onClick={onRedo}>
+        <button className="km-dock-redo" {...redoProps}>
           <span aria-hidden="true">{"↷"}</span>
           <span className="km-docklab">{t.redone}</span>
         </button>
