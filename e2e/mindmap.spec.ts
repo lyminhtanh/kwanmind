@@ -56,6 +56,31 @@ test("editor shows visible Done/Cancel buttons on canvas and outline", async ({ 
   await expect(page.locator(".km-ol")).toContainText("Đổi ở Dàn ý");
 });
 
+test("outline: ArrowDown/ArrowUp move focus+selection between rows when not editing, no wrap at ends (ADR 0094)", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+  const rows = page.locator("[data-outline-row]");
+  const count = await rows.count();
+  expect(count).toBeGreaterThan(1);
+  const firstId = await rows.first().getAttribute("data-outline-row");
+  const secondId = await rows.nth(1).getAttribute("data-outline-row");
+  await rows.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(1)).toBeFocused();
+  await expect(page.locator(`.km-ol li[data-outline-id="${secondId}"]`)).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("ArrowUp");
+  await expect(rows.first()).toBeFocused();
+  await expect(page.locator(`.km-ol li[data-outline-id="${firstId}"]`)).toHaveAttribute("aria-current", "true");
+  // No wrap at the start.
+  await page.keyboard.press("ArrowUp");
+  await expect(rows.first()).toBeFocused();
+  // Jump to the last row and confirm ArrowDown stays put.
+  await rows.nth(count - 1).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(count - 1)).toBeFocused();
+});
+
 test("outline: Alt+Enter splits at the caret; clearing the line and blurring keeps previous text with a notice (EU v4 flow 3)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
@@ -632,6 +657,21 @@ test("outline search respects level cap, collapsed branches, unfinished filter a
   await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toBeChecked();
 });
 
+test("outline sort: Theo Hạn is selectable in the Dàn ý toolbar and tree order returns when switched back", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  const sort = page.getByLabel("Sắp xếp Dàn ý");
+  await expect(sort).toBeVisible();
+  await expect(sort).toHaveValue("tree");
+  const firstRow = page.locator(".km-ol ul li[data-outline-id]").first();
+  await expect(firstRow).toBeVisible();
+  await sort.selectOption("due");
+  await expect(sort).toHaveValue("due");
+  await expect(firstRow).toBeVisible();
+  await sort.selectOption("tree");
+  await expect(sort).toHaveValue("tree");
+});
+
 test("clicking a search result expands ancestors, selects and centres it without a new undo step", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="6"]').click();
@@ -857,7 +897,7 @@ test("more menu signpost opens rail to study group without toggling off (ADR 006
   await page.goto("/");
   const moreBtn = page.locator("header").getByRole("button", { name: "Xem thêm" });
   await moreBtn.click();
-  const hint = page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết tới mục Học và tập trung", exact: true });
+  const hint = page.getByRole("menuitem", { name: "Mở mục Học và tập trung trong Ngăn chi tiết", exact: true });
   await expect(hint).toBeVisible();
   // ADR 0088: Trợ giúp sits in "Làm với Bản đồ này", before the Học và tập trung group heading + signpost.
   await expect(page.getByRole("menuitem", { name: "Trợ giúp", exact: true })).toBeVisible();
@@ -870,7 +910,8 @@ test("more menu signpost opens rail to study group without toggling off (ADR 006
   });
   expect(groupOrder.mapIdx).toBeLessThan(groupOrder.helpIdx);
   expect(groupOrder.helpIdx).toBeLessThan(groupOrder.studyIdx);
-  await expect(hint).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(hint).not.toHaveAttribute("aria-haspopup", /./);
+  await expect(hint).not.toContainText("›");
   await expect(hint).not.toContainText("Bật");
   // ⋯ still has no study toggles (ADR 0062).
   for (const name of ["Hẹn giờ tập trung", "Giọng đọc Chủ đề", "Nhắc hạn Việc"]) await expect(page.getByRole("menuitem", { name })).toHaveCount(0);
@@ -881,7 +922,7 @@ test("more menu signpost opens rail to study group without toggling off (ADR 006
   for (const id of ["pomodoro", "tts", "due"]) await expect(page.getByTestId(`study-toggle-${id}`)).toHaveAttribute("aria-pressed", /true|false/);
   // Rail already open: clicking signpost scrolls/focuses, does not close rail.
   await moreBtn.click();
-  await page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết tới mục Học và tập trung", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Mở mục Học và tập trung trong Ngăn chi tiết", exact: true }).click();
   await expect(study).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("study-focus-group");
 });
@@ -1385,6 +1426,40 @@ test("command palette query folds accents, excludes nonexistent commands, and En
   await editor.fill("Con từ palette");
   await editor.press("Control+Enter");
   await expect(page.locator(".km-node").filter({ hasText: "Con từ palette" })).toBeVisible();
+});
+
+test("command palette topic results show the ancestor path under the label; commands and roots show none", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="1"]').click();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
+  const box = page.getByRole("textbox", { name: "Tìm lệnh" });
+  // EU v5 flow 18: same-named topics under different branches need their path to tell apart.
+  await box.fill("Tokens");
+  const topicItem = palette.locator(".km-paletteitem").first();
+  await expect(topicItem).toContainText("Tokens");
+  await expect(topicItem.locator(".km-palettepath")).toContainText("Next Token Prediction");
+  // Commands never carry a path line.
+  await box.fill("dan y");
+  await expect(palette.locator(".km-paletteitem").first()).toContainText("Dàn ý");
+  await expect(palette.locator(".km-palettepath")).toHaveCount(0);
+  // A root topic has no ancestors, so no path line either.
+  await box.fill("Next Token");
+  await expect(palette.locator(".km-paletteitem").first().locator(".km-palettepath")).toHaveCount(0);
+});
+
+test("command palette topic search matches a word only in a Định nghĩa and names where it matched", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="1"]').click();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
+  const box = page.getByRole("textbox", { name: "Tìm lệnh" });
+  // EU v6 luồng 18 điểm 1: "predicts" occurs only in the root's en Định nghĩa,
+  // never in a topic name — the palette must still find the Chủ đề (like Dàn ý).
+  await box.fill("predicts");
+  const topicItem = palette.locator(".km-paletteitem").first();
+  await expect(topicItem).toContainText("Next Token Prediction");
+  await expect(topicItem.locator(".km-palettepath").filter({ hasText: "Khớp trong en — Định nghĩa" })).toHaveCount(1);
 });
 
 test("command palette while editing commits the draft instead of losing it", async ({ page }) => {
@@ -2940,6 +3015,25 @@ test("pomodoro: disabling mid-session hides chip and command; re-enabling keeps 
   expect(stored.settings.workMin).toBe(10);
   await page.getByTestId("study-toggle-pomodoro").click();
   await expect(page.getByTestId("pomodoro-panel")).toBeVisible();
+});
+
+test("pomodoro: duration preset chips set the work minutes", async ({ page }) => {
+  await seedPomodoroStorage(page);
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
+  const panel = page.getByTestId("pomodoro-panel");
+  await expect(panel).toBeVisible();
+  const preset50 = panel.getByRole("button", { name: "Đặt 50 phút làm" });
+  const box = await preset50.boundingBox();
+  if (!box) throw new Error("preset chip box missing");
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  await preset50.click();
+  await expect(preset50).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.locator(".km-pomodoro-clock")).toContainText("50:00");
+  await panel.getByRole("button", { name: "Đặt 10 phút làm" }).click();
+  await expect(panel.locator(".km-pomodoro-clock")).toContainText("10:00");
 });
 
 test("pomodoro panel at 390px is a bottom sheet without horizontal overflow", async ({ page }) => {

@@ -25,9 +25,18 @@ interface ShareNode {
 interface SharePayload {
   v: number; title: LangMap; langs: string[];
   nodes: ShareNode[]; links: CrossLink[];
+  /** Optional epoch ms when the link was created (recipient provenance line only; no sender identity). */
+  createdAt?: number;
 }
 
-export function buildSharePayload(state: MapState): SharePayload {
+/** Valid optional `createdAt` from a decoded payload, or undefined for old links / bad values. */
+export function shareCreatedAt(raw: unknown): number | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const c = (raw as SharePayload).createdAt;
+  return typeof c === "number" && Number.isFinite(c) && c > 0 ? c : undefined;
+}
+
+export function buildSharePayload(state: MapState, createdAt?: number): SharePayload {
   return {
     v: SHARE_FORMAT_VERSION,
     title: state.title,
@@ -41,6 +50,7 @@ export function buildSharePayload(state: MapState): SharePayload {
       return sn;
     }),
     links: state.links,
+    ...(typeof createdAt === "number" && Number.isFinite(createdAt) && createdAt > 0 ? { createdAt } : {}),
   };
 }
 
@@ -105,9 +115,9 @@ async function inflate(bytes: Uint8Array): Promise<Uint8Array> {
 }
 
 /** Encode a map as a `#map=` fragment value. Throws ShareLinkError("too-large") past the cap. */
-export async function encodeShareFragment(state: MapState): Promise<string> {
+export async function encodeShareFragment(state: MapState, createdAt: number = Date.now()): Promise<string> {
   if (typeof CompressionStream === "undefined") throw new ShareLinkError("unsupported", "CompressionStream is unavailable in this browser.");
-  const json = new TextEncoder().encode(JSON.stringify(buildSharePayload(state)));
+  const json = new TextEncoder().encode(JSON.stringify(buildSharePayload(state, createdAt)));
   const encoded = bytesToBase64url(await deflate(json));
   if (encoded.length > SHARE_MAX_CHARS) throw new ShareLinkError("too-large", `Share link is ${encoded.length} characters (max ${SHARE_MAX_CHARS}). Export a file instead.`);
   return encoded;
@@ -128,14 +138,20 @@ export interface ShareLengthEstimate {
  * Pure w.r.t. `state`: same payload/encoding as `encodeShareFragment`, no
  * side effects. Throws ShareLinkError("unsupported") without CompressionStream.
  */
-export async function estimateShareLength(state: MapState): Promise<ShareLengthEstimate> {
+export async function estimateShareLength(state: MapState, createdAt: number = Date.now()): Promise<ShareLengthEstimate> {
   if (typeof CompressionStream === "undefined") throw new ShareLinkError("unsupported", "CompressionStream is unavailable in this browser.");
-  const json = new TextEncoder().encode(JSON.stringify(buildSharePayload(state)));
+  const json = new TextEncoder().encode(JSON.stringify(buildSharePayload(state, createdAt)));
   const length = bytesToBase64url(await deflate(json)).length;
   return { length, max: SHARE_MAX_CHARS, overBy: Math.max(0, length - SHARE_MAX_CHARS), fits: length <= SHARE_MAX_CHARS };
 }
 
 export async function decodeShareFragment(fragment: string): Promise<MapState> {
+  return (await decodeShareFragmentMeta(fragment)).state;
+}
+
+export interface DecodedShare { state: MapState; createdAt?: number; }
+
+export async function decodeShareFragmentMeta(fragment: string): Promise<DecodedShare> {
   if (typeof DecompressionStream === "undefined") throw new ShareLinkError("unsupported", "DecompressionStream is unavailable in this browser.");
   const value = fragment.startsWith(SHARE_HASH_PREFIX) ? fragment.slice(SHARE_HASH_PREFIX.length) : fragment;
   if (!value || value.length > SHARE_MAX_CHARS * 2) throw new ShareLinkError("invalid", "Share link is empty or too long.");
@@ -146,7 +162,7 @@ export async function decodeShareFragment(fragment: string): Promise<MapState> {
     if (e instanceof ShareLinkError) throw e;
     throw new ShareLinkError("invalid", "Share link could not be decoded.");
   }
-  return payloadToState(json);
+  return { state: payloadToState(json), createdAt: shareCreatedAt(json) };
 }
 
 /** Extract a `#map=` fragment from a hash string, or null. */

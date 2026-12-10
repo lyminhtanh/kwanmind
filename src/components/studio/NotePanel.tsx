@@ -2,12 +2,13 @@ import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type R
 import type { StudioStrings } from "./strings";
 import { IconPicker } from "./IconPicker";
 import { ShapePicker } from "./ShapePicker";
+import { ImageViewer } from "./ImageViewer";
 import type { TopicColor, TopicShape } from "@/lib/mindmap";
 const TopicColorPicker = lazy(() => import("./TopicColorPicker"));
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 
 const GROUPS_KEY = "kwanmind.railGroups";
-import { normalizeExternalUrl, type AttachmentRef, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/mindmap";
+import { normalizeExternalUrl, type AttachmentRef, type Recurrence, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/mindmap";
 
 export interface AsideRow {
   id: number;
@@ -57,6 +58,8 @@ interface Props {
   onExternalUrlChange?: (value: string) => void;
   dueValue?: string | null;
   onDueChange?: (value: string | null) => void;
+  rptValue?: Recurrence | null;
+  onRptChange?: (value: Recurrence | null) => void;
   /** ADR 0045 amend: non-task (non-root) topics get an explanatory due note + make-task action instead of a hidden due group. */
   onMakeTask?: () => void;
   imageUrl?: string | null;
@@ -69,7 +72,7 @@ interface Props {
   onRemoveAttachment?: (id: string) => void;
   resizeHandle?: ReactNode;
   sheetHandle?: ReactNode;
-  readAloud?: { label: string; speaking?: boolean; onToggle: () => void } | null;
+  readAloud?: { label: string; speaking?: boolean; paused?: boolean; pauseSupported?: boolean; pauseLabel?: string; onToggle: () => void; onPauseToggle?: () => void; rate?: number; rates?: readonly number[]; onRate?: (rate: number) => void; speedLabel?: string; speedTitle?: string } | null;
   studyToggles?: { id: string; label: string; pressed: boolean; onToggle: () => void }[];
   studyLoadError?: string | null;
   onStudyRetry?: () => void;
@@ -114,6 +117,8 @@ export function NotePanel({
   externalUrl = null,
   onExternalUrlChange,
   dueValue = null,
+  rptValue = null,
+  onRptChange,
   onDueChange,
   onMakeTask,
   imageUrl = null,
@@ -134,6 +139,7 @@ export function NotePanel({
 }: Props) {
   const [urlError, setUrlError] = useState(false);
   const [pendingMediaRemove, setPendingMediaRemove] = useState<"image" | string | null>(null);
+  const [imageViewerOpen, setImageViewerOpen] = useState(false);
   const keepMediaBtnRef = useRef<HTMLButtonElement | null>(null);
   const [pendingKey, setPendingKey] = useState("");
   const crumbsKey = crumbs.join(">") + "|" + definition;
@@ -251,6 +257,18 @@ export function NotePanel({
             <span>{readAloud.label}</span>
           </button>
         ) : null}
+        {readAloud?.speaking && !readAloud.paused && readAloud.pauseSupported ? (
+          <button type="button" className="km-railclose" aria-label={readAloud.pauseLabel} title={readAloud.pauseLabel} data-testid="tts-pause" onClick={readAloud.onPauseToggle}>
+            <span>{readAloud.pauseLabel}</span>
+          </button>
+        ) : null}
+        {readAloud && readAloud.onRate ? (
+          <span role="group" aria-label={readAloud.speedLabel} title={readAloud.speedTitle}>
+            {(readAloud.rates ?? [0.75, 1, 1.25, 1.5]).map((r) => (
+              <button key={r} type="button" className="km-railclose" data-testid={`tts-rate-${r}`} aria-pressed={(readAloud.rate ?? 1) === r} aria-label={`${readAloud.speedLabel ?? ""} ${r}x`} onClick={() => readAloud.onRate?.(r)}>{r}x</button>
+            ))}
+          </span>
+        ) : null}
         <button
           type="button"
           className="km-railclose"
@@ -355,6 +373,13 @@ export function NotePanel({
               {dueValue || dueDraft ? (<button type="button" data-testid="due-clear" onMouseDown={(e) => e.preventDefault()} onClick={() => { setDueError(false); setDueDraft(null); setDueFoldOpen(false); setDueReset((n) => n + 1); onDueChange(null); }} disabled={locked} style={{ minHeight: "var(--control-min)" }}>{t.dueClear}</button>) : null}
             </div>
             {dueError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{t.dueInvalid}</div> : null}
+            {onRptChange ? (<div style={{ marginTop: 8 }} data-testid="rpt-group">
+              <label className="km-lb" htmlFor="km-rpt">{t.rptLabel}</label>
+              <select id="km-rpt" aria-label={t.rptLabel} disabled={locked || !dueValue} value={rptValue ?? ""} onChange={(e) => onRptChange(e.currentTarget.value ? e.currentTarget.value as Recurrence : null)} style={{ display: "block", width: "100%", marginTop: 4, minHeight: "var(--control-min)" }}>
+                <option value="">{t.rptNone}</option><option value="daily">{t.rptDaily}</option><option value="weekly">{t.rptWeekly}</option><option value="monthly">{t.rptMonthly}</option>
+              </select>
+              {!dueValue ? <div className="km-lb" role="note" style={{ marginTop: 4 }}>{t.rptNeedDue}</div> : null}
+            </div>) : null}
             </>) : null}
           </div>
         ) : onMakeTask && !selectedIsRoot ? (
@@ -441,7 +466,8 @@ export function NotePanel({
             <span className="km-lb">{t.nodeImage}</span>
             {imageUrl ? (
               <div>
-                <img src={imageUrl} alt="" style={{ display: "block", width: "100%", maxHeight: 160, objectFit: "cover", borderRadius: 8, marginTop: 4 }} />
+                <button type="button" className="km-railnodeimg" aria-label={t.viewImageFull} title={t.viewImageFull} onClick={() => setImageViewerOpen(true)}><img src={imageUrl} alt="" style={{ display: "block", width: "100%", height: "100%", maxHeight: 160, objectFit: "cover" }} /></button>
+                {imageViewerOpen ? <ImageViewer src={imageUrl} alt={t.viewImageFull} closeLabel={t.closeImageViewer} onClose={() => setImageViewerOpen(false)} /> : null}
                 {onRemoveImage ? (pendingMediaRemove === "image" ? (
                   <div role="alert" style={{ marginTop: 6 }} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setPendingMediaRemove(null); } }}>
                     <div className="km-lb">{t.removeImageConfirm}</div>

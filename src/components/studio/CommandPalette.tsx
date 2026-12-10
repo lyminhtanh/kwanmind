@@ -15,14 +15,30 @@ export interface PaletteCommand {
   run: () => void;
 }
 
+/** One non-current-language text / Định nghĩa variant of a topic (EU v6 luồng 18 điểm 1). */
+export interface PaletteTopicVariant {
+  field: "text" | "def";
+  lang: string | null;
+  text: string;
+}
+
 export interface PaletteTopic {
   id: number;
   label: string;
+  /** Ancestor labels, root-first (same source as the Dàn ý search path). Shown short under the label, topics only. */
+  path?: string[];
+  /** Composite of every language's text + Định nghĩa, so a word only in a
+   *  Định nghĩa or another language still finds this Chủ đề (same places as
+   *  the Dàn ý `searchOutlineDetailed`). */
+  searchText?: string;
+  /** Variants worth naming when they match: a Định nghĩa, or a text in a
+   *  language other than the current one — mirrors the Dàn ý match note. */
+  searchVariants?: PaletteTopicVariant[];
 }
 
 type PaletteItem =
   | { kind: "command"; command: PaletteCommand }
-  | { kind: "topic"; topic: PaletteTopic };
+  | { kind: "topic"; topic: PaletteTopic; matchedVariants: PaletteTopicVariant[] };
 
 interface Props {
   t: StudioStrings;
@@ -51,10 +67,15 @@ export function CommandPalette({ t, commands, topics = [], onSelectTopic, onClos
         );
     const allMatchedTopics = !q || !onSelectTopic
       ? []
-      : topics.filter((tp) => foldForSearch(tp.label).includes(q));
+      : topics.flatMap((tp) => {
+          const inLabel = foldForSearch(tp.label).includes(q);
+          const matchedVariants = (tp.searchVariants ?? []).filter((v) => foldForSearch(v.text).includes(q));
+          const inSearchText = !inLabel && !!tp.searchText && foldForSearch(tp.searchText).includes(q);
+          return inLabel || inSearchText || matchedVariants.length ? [{ topic: tp, matchedVariants }] : [];
+        });
     const matchedTopics = allMatchedTopics
           .slice(0, TOPIC_LIMIT)
-          .map((topic): PaletteItem => ({ kind: "topic", topic }));
+          .map(({ topic, matchedVariants }): PaletteItem => ({ kind: "topic", topic, matchedVariants }));
     return {
       items: [...matchedCommands.map((command): PaletteItem => ({ kind: "command", command })), ...matchedTopics],
       hiddenTopicCount: Math.max(0, allMatchedTopics.length - TOPIC_LIMIT),
@@ -109,6 +130,11 @@ export function CommandPalette({ t, commands, topics = [], onSelectTopic, onClos
           items.map((item, i) => {
             if (item.kind === "topic") {
               const tp = item.topic;
+              // Same match note as the Dàn ý (OutlineView): "Khớp trong {lang} — {where}".
+              const matchNote = item.matchedVariants.length && t.searchMatchedIn
+                ? item.matchedVariants.map((m) => t.searchMatchedIn!.replace("{lang}", m.lang ?? "").replace("{where}", m.field === "def" ? (t.searchWhereDef ?? "Định nghĩa") : (t.searchWhereText ?? "tên Chủ đề"))).join("; ")
+                : null;
+              const altText = item.matchedVariants.find((m) => m.text !== tp.label)?.text;
               return (
                 <button
                   key={`topic-${tp.id}`}
@@ -119,7 +145,12 @@ export function CommandPalette({ t, commands, topics = [], onSelectTopic, onClos
                   onMouseEnter={() => setHighlight(i)}
                   onClick={() => { onClose(); onSelectTopic?.(tp.id); }}
                 >
-                  <span>{tp.label}</span>
+                  <span>
+                    <span>{tp.label}</span>
+                    {altText ? <span className="km-palettepath">{altText}</span> : null}
+                    {matchNote ? <span className="km-palettepath">{matchNote}</span> : null}
+                    {tp.path?.length ? <span className="km-palettepath">{tp.path.slice(-2).join(" › ")}</span> : null}
+                  </span>
                   <span className="km-palettekey">{t.paletteTopic}</span>
                 </button>
               );

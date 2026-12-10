@@ -11,11 +11,13 @@ import {
   type TopicColor,
   type LibraryState,
   TRASH_RETENTION_MS,
+  TRASH_EXPIRING_SOON_MS,
 } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
 import { useLongPress } from "./useLongPress";
 import { TEMPLATE_INDEX, flattenTemplatePreview, loadTemplateBody, type TemplateBody } from "@/lib/templates/templates";
 import { TreePreview } from "./TreePreview";
+import type { UserTemplate } from "@/lib/templates/user-templates";
 
 const ROOT_KEY = "__root";
 
@@ -25,12 +27,16 @@ interface Props {
   lib: LibraryState;
   onCreate: () => void;
   onCreateFromTemplate?: (templateId: string) => void;
+  userTemplates?: UserTemplate[];
+  onCreateFromUserTemplate?: (templateId: string) => void;
+  onSaveCurrentAsTemplate?: () => void;
   onSwitch: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
   onRestore?: (id: string) => void;
   onPurge?: (id: string) => void;
   onPurgeAll?: () => void;
+  onRestoreExpiringAll?: () => void;
   cloudSupported?: boolean;
   cloudStatus?: Record<string, { fileName: string; dirty: boolean }>;
   onOpenFromCloud?: () => void;
@@ -59,12 +65,16 @@ export function LibraryPanel({
   lib,
   onCreate,
   onCreateFromTemplate,
+  userTemplates = [],
+  onCreateFromUserTemplate,
+  onSaveCurrentAsTemplate,
   onSwitch,
   onRename,
   onDelete,
   onRestore,
   onPurge,
   onPurgeAll,
+  onRestoreExpiringAll,
   cloudSupported = false,
   cloudStatus,
   onOpenFromCloud,
@@ -88,19 +98,23 @@ export function LibraryPanel({
   const liveAll = lib.entries.filter((e) => !e.trashedAt);
   const trashedAll = lib.entries.filter((e) => !!e.trashedAt);
   const [now] = useState(() => Date.now());
+  const expiringCount = trashedAll.filter((e) => (e.trashedAt ?? 0) + TRASH_RETENTION_MS - now <= TRASH_EXPIRING_SOON_MS).length;
   const [showTrash, setShowTrash] = useState(false);
   const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null);
   const [confirmPurgeAll, setConfirmPurgeAll] = useState(false);
+  const [confirmRestoreExpiring, setConfirmRestoreExpiring] = useState(false);
+  const keepRestoreRef = useRef<HTMLButtonElement | null>(null);
   const keepRef = useRef<HTMLButtonElement | null>(null);
   const keepAllRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => { if (confirmPurgeId) keepRef.current?.focus(); }, [confirmPurgeId]);
   useEffect(() => { if (confirmPurgeAll) keepAllRef.current?.focus(); }, [confirmPurgeAll]);
+  useEffect(() => { if (confirmRestoreExpiring) keepRestoreRef.current?.focus(); }, [confirmRestoreExpiring]);
   useEffect(() => {
-    if (!confirmPurgeId && !confirmPurgeAll) return;
-    const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); setConfirmPurgeId(null); setConfirmPurgeAll(false); } };
+    if (!confirmPurgeId && !confirmPurgeAll && !confirmRestoreExpiring) return;
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); setConfirmPurgeId(null); setConfirmPurgeAll(false); setConfirmRestoreExpiring(false); } };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [confirmPurgeId, confirmPurgeAll]);
+  }, [confirmPurgeId, confirmPurgeAll, confirmRestoreExpiring]);
   const activeEntry = liveAll.find((e) => e.id === lib.activeId) ?? liveAll[0] ?? lib.entries[0];
   const activeFolderKey = activeEntry?.folderId ?? ROOT_KEY;
   const [expanded, setExpanded] = useState<string[]>(() => initialExpanded ?? [activeFolderKey]);
@@ -114,6 +128,7 @@ export function LibraryPanel({
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [templatePreviewBody, setTemplatePreviewBody] = useState<TemplateBody | null>(null);
   const [templatePreviewError, setTemplatePreviewError] = useState(false);
+  const [selectedUserTemplateId, setSelectedUserTemplateId] = useState<string | null>(null);
   const previewSeqRef = useRef(0);
   const colorLabelsLib: Record<TopicColor, string> = { mint: t.topicColorMint, blush: t.topicColorBlush, lavender: t.topicColorLavender, horn: t.topicColorHorn, neutral: t.topicColorNeutral };
   const presentColors = TOPIC_COLOR_IDS.filter((c) => c !== "neutral" && liveAll.some((e) => stateHasTopicColor(e.state, c)));
@@ -677,6 +692,17 @@ export function LibraryPanel({
             <>
               <p>{t.trashHint}</p>
               <p>{t.trashExpiryNote}</p>
+              {expiringCount > 0 ? (
+                confirmRestoreExpiring ? (
+                  <div data-trash-restore-expiring-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                    <p>{t.restoreExpiringAllConfirm.replace("{n}", String(expiringCount))}</p>
+                    <button type="button" ref={keepRestoreRef} data-trash-restore-expiring-keep="true" style={{ minHeight: 48 }} onClick={() => setConfirmRestoreExpiring(false)}>{t.keepMap}</button>
+                    <button type="button" data-trash-restore-expiring="true" style={{ minHeight: 48 }} onClick={() => { setConfirmRestoreExpiring(false); setConfirmPurgeId(null); onRestoreExpiringAll?.(); }}>{t.restoreExpiringAllAction}</button>
+                  </div>
+                ) : (
+                  <button type="button" data-trash-restore-expiring="true" style={{ minHeight: 48 }} onClick={() => { setConfirmRestoreExpiring(true); setConfirmPurgeAll(false); setConfirmPurgeId(null); }}>{t.restoreExpiringAll}</button>
+                )
+              ) : null}
               {confirmPurgeAll ? (
                 <div data-trash-purge-all-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                   <p>{t.purgeTrashAllConfirm.replace("{n}", String(trashedAll.length))}</p>
@@ -802,6 +828,33 @@ export function LibraryPanel({
       {showTemplates && onCreateFromTemplate ? (
         <div role="group" aria-label={t.starterMaps}>
           <span className="km-lb">{t.starterMaps}</span>
+          <span className="km-lb">{t.myTemplates}</span>
+          <span className="km-lb">{t.myTemplatesDeviceOnly}</span>
+          {userTemplates.length === 0 ? (
+            <>
+              <p>{t.myTemplatesEmpty}</p>
+              {onSaveCurrentAsTemplate ? (
+                <button type="button" data-save-template="true" style={{ minHeight: 48 }} onClick={() => onSaveCurrentAsTemplate()}>{t.saveAsTemplate}</button>
+              ) : null}
+            </>
+          ) : (
+            userTemplates.map((tpl) => {
+              const firstText = tpl.nodes[0]?.text[ui] || tpl.nodes[0]?.text.vi || tpl.nodes[0]?.text.en || tpl.name;
+              return (
+                <span key={tpl.id} style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
+                  <button type="button" aria-pressed={selectedUserTemplateId === tpl.id} onClick={() => setSelectedUserTemplateId(selectedUserTemplateId === tpl.id ? null : tpl.id)}>
+                    {tpl.name} ({tpl.nodes.length}){firstText && firstText !== tpl.name ? ` — ${firstText}` : ""}
+                  </button>
+                  {selectedUserTemplateId === tpl.id ? (
+                    <span data-user-template-preview="true" style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
+                      <TreePreview testId="user-template" lines={tpl.nodes.slice(0, 20).map((n) => ({ text: n.text[ui] || n.text.vi || n.text.en || "", depth: Math.max(0, n.level - 1) }))} moreLabel={tpl.nodes.length > 20 ? t.previewMoreTopics.replace("{n}", String(tpl.nodes.length - 20)) : undefined} />
+                      <button type="button" data-user-template-use="true" style={{ minHeight: 48 }} disabled={!onCreateFromUserTemplate} onClick={() => { onCreateFromUserTemplate?.(tpl.id); setSelectedUserTemplateId(null); if (closeOnSelect) onClose(); }}>{t.useTemplate}</button>
+                    </span>
+                  ) : null}
+                </span>
+              );
+            })
+          )}
           {TEMPLATE_INDEX.map((tmpl) => (
             <button
               key={tmpl.id}
