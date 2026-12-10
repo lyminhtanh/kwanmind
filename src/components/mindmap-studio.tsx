@@ -798,6 +798,7 @@ export function MindmapStudio() {
   };
   const tbBtnRef = useRef<HTMLButtonElement | null>(null);
   const [ioOpen, setIoOpen] = useState(false);
+  const [ioInitialTab, setIoInitialTab] = useState<"file" | "cloud">("file");
   // ADR 0037: shared-map read-only view decoded from `#map=`; never touches the library until explicit save.
   const [sharedMap, setSharedMap] = useState<MapState | null>(null);
   const [sharedError, setSharedError] = useState(false);
@@ -4439,6 +4440,7 @@ export function MindmapStudio() {
   const cloudTogglesPanel = true;
   const onCloudPress = () => {
     if (activeCloudStatus === "saving") return;
+    if (!ioOpen) setIoInitialTab("cloud");
     setIoOpen((v) => !v);
   };
   const cloudPanelInfo = {
@@ -4605,7 +4607,7 @@ export function MindmapStudio() {
       cmd("focus", V.focusMode, E.focusMode, enterFocus),
       cmd("history", V.historyTitle, E.historyTitle, () => setHistoryOpen(true)),
       cmd("png", V.exportPng, E.exportPng, () => void exportPng()),
-      cmd("filemap", V.fileMap, E.fileMap, () => setIoOpen((v) => !v)),
+      cmd("filemap", V.fileMap, E.fileMap, () => { setIoInitialTab("file"); setIoOpen((v) => !v); }),
       cmd("guide", V.guideAssistant, E.guideAssistant, () => setGuideOpen(true)),
       cmd("present", V.present, E.present, enterPresentation),
     );
@@ -5097,7 +5099,7 @@ export function MindmapStudio() {
                   <button role="menuitem" onClick={() => { closeMore(); void exportPdf(); }}>
                     {t.exportPdf}
                   </button>
-                  <button role="menuitem" onClick={() => { setIoOpen((v) => !v); closeMore(); }}>
+                  <button role="menuitem" onClick={() => { setIoInitialTab("file"); setIoOpen((v) => !v); closeMore(); }}>
                     {t.fileMap}
                   </button>
                   <button role="menuitem" data-save-template-menu="true" onClick={() => { closeMore(); saveCurrentAsUserTemplate(); }}>
@@ -5241,6 +5243,7 @@ export function MindmapStudio() {
             extAiFolders={lib.folders}
             extAiEntries={lib.entries.filter((e) => !e.trashedAt).map((e) => ({ name: e.name, folderId: e.folderId ?? null }))}
             onAskAssistant={(q) => openGuideWith(q)}
+            initialTab={ioInitialTab}
             multiLang={map.langs.length > 1}
           />
         ) : null}

@@ -87,3 +87,17 @@ test("mobile 390px: pill strip replaces the rail and stays tappable", async ({ p
   await rail.getByRole("button", { name: "Đồng bộ mây" }).click();
   await expect(dialog.locator(".km-iocard")).toContainText("Đồng bộ mây");
 });
+
+test("header cloud button opens on the cloud card: rail current matches content, one Drive button, media warning", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.locator("header .km-cloudbtn").click();
+  const dialog = page.getByRole("dialog", { name: "Tệp và đồng bộ mây" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(".km-iocard")).toContainText("Đồng bộ mây");
+  await expect(dialog.locator(".km-iorail").getByRole("button", { name: "Đồng bộ mây" })).toHaveAttribute("aria-current", "true");
+  await expect(dialog.locator(".km-iorail").getByRole("button", { name: "Tạo bằng AI ngoài" })).not.toHaveAttribute("aria-current", "true");
+  // Exactly one Drive-save action in the whole panel (card only, no footer repeat).
+  await expect(dialog.getByRole("button", { name: "Lưu vào Google Drive của tôi" })).toHaveCount(1);
+  await expect(dialog.locator(".km-iocard")).toContainText("không lên mây");
+});
