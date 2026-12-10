@@ -3789,8 +3789,13 @@ test("tts: off loads no chunk; enabling shows speaker button, click speaks subtr
   await expect.poll(() => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.length)).toBeGreaterThan(0);
   const first = await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken[0]);
   expect(first).toContain("Next Token Prediction");
+  await expect(btn).toHaveAttribute("aria-pressed", "true");
+  await expect(btn).toContainText("Dừng đọc");
+  await expect(btn).toHaveCSS("min-height", "48px");
   await btn.click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __cancels: number }).__cancels)).toBeGreaterThan(0);
+  await expect(btn).toHaveAttribute("aria-pressed", "false");
+  await expect(btn).toContainText("Đọc to");
 });
 
 test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc cancels", async ({ page }) => {
