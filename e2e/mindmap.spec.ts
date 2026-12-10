@@ -3306,7 +3306,7 @@ test("cloud toggle: clean press toggles the panel regardless of opener, Esc clos
   await expect(cloudBtn).toBeFocused();
 });
 
-test("cloud toggle: a dirty press saves without closing a menu-opened panel, the next press closes it", async ({ page }) => {
+test("cloud toggle (ADR 0067): a dirty press only toggles the panel — saving needs the in-panel button", async ({ page }) => {
   const drive = await installFakeDrive(page);
   await page.goto("/");
   const cloudBtn = page.locator("header .km-cloudbtn");
@@ -3321,11 +3321,18 @@ test("cloud toggle: a dirty press saves without closing a menu-opened panel, the
   await page.locator(".km-node .edit").fill("Drive dirty again");
   await page.locator(".km-node .edit").press("Escape");
   await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa lưu lên mây:/);
-  expect(await cloudBtn.getAttribute("aria-expanded")).toBeNull();
+  await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
   await expect(page.locator("#km-io")).toBeVisible();
   await cloudBtn.click();
+  // ADR 0067: the header press closes the panel without saving.
+  await expect(page.locator("#km-io")).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(drive.patched).toBe(0);
+  await cloudBtn.click();
+  await expect(page.locator("#km-io")).toBeVisible();
+  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
   await expect.poll(() => drive.patched).toBe(1);
   await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
   await expect(page.locator("#km-io")).toBeVisible();
