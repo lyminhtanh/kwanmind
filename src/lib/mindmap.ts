@@ -7,6 +7,14 @@ import { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCou
 
 export { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText };
 import {
+  NODE_H, AUTO_NODE_W_MIN, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT, LEAF_FONT_SIZE, NODE_FONT_SIZE, AUTO_NODE_CHAR_W, AUTO_NODE_CHAR_W_BRANCH,
+  AUTO_NODE_BASE_W, AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, AUTO_NODE_LINE_H,
+  AUTO_NODE_SUB_H, AUTO_NODE_MAX_LINES, wrapLines, nodeSizeFor,
+} from "./node-size.ts";
+import type { NodeSize, NodeSizeOptions } from "./node-size.ts";
+export { NODE_H, AUTO_NODE_W_MIN, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT, LEAF_FONT_SIZE, NODE_FONT_SIZE, AUTO_NODE_CHAR_W, AUTO_NODE_CHAR_W_BRANCH, AUTO_NODE_BASE_W, AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, AUTO_NODE_LINE_H, AUTO_NODE_SUB_H, AUTO_NODE_MAX_LINES, wrapLines, nodeSizeFor };
+export type { NodeSizeOptions, NodeSize } from "./node-size.ts";
+import {
   ATTACHMENTS_MAX_PER_TOPIC,
   NODE_IMAGE_H,
   sanitizeAttachments,
@@ -146,19 +154,9 @@ export interface MapState {
 }
 
 export const NODE_W = 200;
-export const NODE_H = 38;
 export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 3;
 
-/** Bố cục tự động node sizing (PO-CV, ADR 0022): width from the longest
- *  line of the primary text at 7px/char over a 48px base, clamped to
- *  [200, 320]; depth columns start 48px after the widest node of the
- *  previous column. Bố cục tự do keeps NODE_W/NODE_H exactly. */
-export const AUTO_NODE_W_MIN = 200;
-export const AUTO_NODE_W_MAX = 320;
-/** ADR 0061: root (id 1) may stretch wider in auto-like layouts so its
- *  label is less often truncated; still clamped + ellipsised, never unbounded. */
-export const AUTO_NODE_W_MAX_ROOT = 420;
 export type NodeRole = "root" | "branch" | "leaf";
 /** Every root topic (ADR 0068): nodes with parent === 0, in array order. */
 export function rootsOf(state: MapState): Topic[] {
@@ -175,118 +173,6 @@ export function nodeRole(topic: Topic, state?: MapState): NodeRole {
     return parent && parent.parent === 0 ? "branch" : "leaf";
   }
   return topic.parent === 1 ? "branch" : "leaf";
-}
-/** Leaf primary font in exports ONLY (ADR 0066): screen leaf is 14px via
- *  --text-node-leaf; export keeps 12px on purpose (print density). */
-export const LEAF_FONT_SIZE = 12;
-export const NODE_FONT_SIZE = 14;
-export const AUTO_NODE_CHAR_W = 7;
-/** ADR 0066: screen branch/root are 16px, so their auto-width measure uses
- *  a wider per-char estimate than leaf (14px screen / 12px export). */
-export const AUTO_NODE_CHAR_W_BRANCH = 8;
-export const AUTO_NODE_BASE_W = 48;
-export const AUTO_NODE_GAP_X = 48;
-export const AUTO_NODE_GAP_Y = 18;
-export const AUTO_NODE_LINE_H = 18;
-export const AUTO_NODE_SUB_H = 14;
-export const AUTO_NODE_MAX_LINES = 3;
-
-export interface NodeSizeOptions {
-  /** True when this topic's parent is a root (ADR 0068 branch sizing for
-   *  secondary-root children); callers with state should pass it. */
-  parentIsRoot?: boolean;
-  primaryLang?: string;
-  secondLang?: string | null;
-  showSecond?: boolean;
-}
-
-export interface NodeSize {
-  width: number;
-  height: number;
-  /** Strip height reserved for a node image (ADR 0038); 0/absent = none. */
-  imageHeight?: number;
-  lines: number;
-  subLines: number;
-}
-
-/** Greedy word wrap into at most `maxLines` lines of `charsPerLine`
- *  characters; a word longer than a line is hard-split, and overflow past
- *  the cap ends the last line with an ellipsis. Pure heuristic (7px/char
- *  at the control font size), locked by unit tests. */
-export function wrapLines(text: string, charsPerLine: number, maxLines: number): string[] {
-  const per = Math.max(1, Math.floor(charsPerLine));
-  const cap = Math.max(1, Math.floor(maxLines));
-  const out: string[] = [];
-  for (const para of text.split("\n")) {
-    const words = para.split(/\s+/).filter(Boolean);
-    if (!words.length) {
-      out.push("");
-      continue;
-    }
-    let line = "";
-    const flush = () => {
-      if (line) {
-        out.push(line);
-        line = "";
-      }
-    };
-    for (const word of words) {
-      if (word.length > per) {
-        flush();
-        let rest = word;
-        while (rest.length > per) {
-          out.push(rest.slice(0, per));
-          rest = rest.slice(per);
-        }
-        line = rest;
-      } else if (!line) {
-        line = word;
-      } else if (line.length + 1 + word.length <= per) {
-        line += ` ${word}`;
-      } else {
-        out.push(line);
-        line = word;
-      }
-    }
-    flush();
-  }
-  if (!out.length) return [""];
-  if (out.length <= cap) return out;
-  const cut = out.slice(0, cap);
-  const last = cut[cap - 1];
-  cut[cap - 1] =
-    last.length >= per ? `${last.slice(0, Math.max(1, per - 1)).trimEnd()}…` : `${last}…`;
-  return cut;
-}
-
-/** Pure derived size of one node in Bố cục tự động (PO-CV2): width from
- *  the longest line of the primary-language text, height from the lines
- *  that width produces (primary capped at 3, then ellipsis) plus one
- *  second-language line while that line is shown. */
-export function nodeSizeFor(topic: Topic, opts: NodeSizeOptions = {}): NodeSize {
-  const primary =
-    (opts.primaryLang ? topic.text[opts.primaryLang] : undefined) ??
-    Object.values(topic.text)[0] ??
-    "";
-  const longest = primary.split("\n").reduce((m, l) => Math.max(m, l.length), 0);
-  const isRootSizing = topic.parent === 0;
-  const isBranchSizing = opts.parentIsRoot ?? topic.parent === 1;
-  const charW =
-    isRootSizing || isBranchSizing ? AUTO_NODE_CHAR_W_BRANCH : AUTO_NODE_CHAR_W;
-  const width = Math.min(
-    isRootSizing ? AUTO_NODE_W_MAX_ROOT : AUTO_NODE_W_MAX,
-    Math.max(AUTO_NODE_W_MIN, AUTO_NODE_BASE_W + longest * charW),
-  );
-  const charsPerLine = Math.max(1, Math.floor((width - AUTO_NODE_BASE_W) / charW));
-  const lines = wrapLines(primary, charsPerLine, AUTO_NODE_MAX_LINES).length;
-  const subLines =
-    opts.showSecond && opts.secondLang && topic.text[opts.secondLang] ? 1 : 0;
-  const imageHeight = topic.image ? NODE_IMAGE_H : 0;
-  const height = Math.max(
-    NODE_H,
-    15 + lines * AUTO_NODE_LINE_H + subLines * AUTO_NODE_SUB_H,
-  ) + imageHeight;
-  return imageHeight ? { width, height, lines, subLines, imageHeight } : { width, height, lines, subLines };
 }
 
 /** Per-Bản-đồ arrangement (PO-LAY, ADR 0030): "auto" is the existing
