@@ -1152,6 +1152,7 @@ export function MindmapStudio() {
   const gripMovedRef = useRef(false);
   const [ioText, setIoText] = useState("");
   const [shareOver, setShareOver] = useState<{ length: number; overBy: number; max: number } | null>(null);
+  const [shareListVersion, setShareListVersion] = useState(0);
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
   const storedTheme = useSyncExternalStore(subscribeStored, readStoredTheme, getNullSnapshot);
@@ -3630,6 +3631,12 @@ export function MindmapStudio() {
       let copied = false;
       try { await navigator.clipboard.writeText(full); copied = true; } catch { /* show in panel text */ }
       setIoText(full);
+      // ADR 0093 Decision 3: remember this link on this device only.
+      try {
+        const { recordCreatedShareLink } = await import("@/lib/share-list");
+        recordCreatedShareLink({ title: mapTitle(map), createdAt: Date.now(), url: full });
+        setShareListVersion((v) => v + 1);
+      } catch { /* storage unavailable: link still copied/shown */ }
       ioFeedback(copied ? t.shareCopied : t.shareCopyFailed, !copied);
     } catch (e) {
       if (e instanceof ShareLinkError && e.code === "too-large") ioFeedback(t.shareTooLarge.replace("{max}", String(SHARE_MAX_CHARS)), true);
@@ -5239,6 +5246,7 @@ export function MindmapStudio() {
             onShareLink={() => void createShareLink()}
             onSharePage={() => void exportSharePage()}
             shareOver={shareOver}
+            shareListVersion={shareListVersion}
             onPublishPage={() => void exportPublishPage()}
             mapName={active.name}
             onClose={() => { setIoOpen(false); setShareOver(null); focusCloudBtn(); }}
