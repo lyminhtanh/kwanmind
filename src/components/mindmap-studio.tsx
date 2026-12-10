@@ -95,8 +95,11 @@ import {
   beginDefinitionEdit,
   beginEditSession,
   clearLinkFrom,
+  cancelEditSession,
   commitAndAddChildSession,
   commitAndAddSiblingSession,
+  commitAndIndentSession,
+  commitAndOutdentSession,
   commitMap,
   pasteTopicSession,
   createSession,
@@ -5076,6 +5079,7 @@ export function MindmapStudio() {
                           ) : null}
                           <div className="tx">
                             {editing === n.id ? (
+                              <>
                               <textarea
                                 ref={(el) => {
                                   editRef.current = el;
@@ -5108,11 +5112,17 @@ export function MindmapStudio() {
                                   if (e.key === "F2") {
                                     return;
                                   }
-                                  if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) {
+                                  if (e.key === "Escape") {
+                                    // ADR 0072: Esc discards the draft on the Map too; guardFinishing wins over onBlur.
+                                    e.preventDefault();
+                                    learnHint("edit");
+                                    guardFinishing();
+                                    setSession((s) => cancelEditSession(s));
+                                  } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                                     e.preventDefault();
                                     learnHint("edit");
                                     finishEdit();
-                                  } else if (e.key === "Tab" && e.shiftKey) {
+                                  } else if (e.key === "Enter" && e.altKey) {
                                     e.preventDefault();
                                     if (n.id !== 1) {
                                       const pos = e.currentTarget.selectionStart ?? normalizeEditDraft(editText).length;
@@ -5120,6 +5130,11 @@ export function MindmapStudio() {
                                       guardFinishing();
                                       setSession((s) => splitTopicSession(s, curLang, pos));
                                     }
+                                  } else if (e.key === "Tab" && e.shiftKey) {
+                                    e.preventDefault();
+                                    learnHint("edit");
+                                    guardFinishing();
+                                    setSession((s) => commitAndOutdentSession(s, curLang));
                                   } else if (e.key === "Enter") {
                                     e.preventDefault();
                                     learnHint("edit");
@@ -5129,10 +5144,12 @@ export function MindmapStudio() {
                                     e.preventDefault();
                                     learnHint("edit");
                                     guardFinishing();
-                                    setSession((s) => commitAndAddChildSession(s, curLang));
+                                    setSession((s) => commitAndIndentSession(s, curLang));
                                   }
                                 }}
                               />
+                              <span className="km-ol-hint">{t.editHint}</span>
+                              </>
                             ) : (
                               <>
                                 <span
@@ -5541,6 +5558,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 blockedFilteredReason={t.blockedFilteredReason}
                 filteredHint={t.outlineFilteredHint}
                 editHint={t.outlineEditHint}
+                editHintFiltered={t.outlineFilteredEditHint}
                 jumpLabel={t.outlineJump}
                 addChildLabel={t.outlineAddChild}
                 addSiblingLabel={t.outlineAddSibling}

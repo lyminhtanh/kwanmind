@@ -12,8 +12,8 @@ The outline (`src/components/studio/OutlineView.tsx`) is a core view rendered in
 | Text edit | Ô `<input>` inline trong Dàn ý, commit qua `setText(state,id,curLang,value)` trong `commit()` | Host (`mindmap-studio.tsx`) nối callbacks vào `commit()`; OutlineView thuần, không tự ghi state |
 | Enter (đang sửa) | Commit draft → `addSibling` → sửa ngay node mới cùng cấp | **Khác quán tính text-editor**: hint dưới ô sửa "Enter=dòng mới · Esc/Ctrl+Enter=xong …" |
 | Tab (đang sửa) | Commit draft → làm con của anh/chị em liền trước (`outlineIndentParentId` + `moveTopic`); không có anh trước → không làm gì | Tab ở outline nghĩa là "thụt cấp", không phải thêm con vào chính node |
-| Shift+Tab (đang sửa) | Commit draft → `moveTopic(id, parent-of-parent)` (`outlineOutdentParentId`); con của root là no-op | **Lệch có chủ đích so với canvas** nơi Shift+Tab = tách chủ đề. `Shortcuts.tsx` tách mục theo bề mặt |
-| Esc / Ctrl(⌘)+Enter | Huỷ draft (Esc) / commit và thoát sửa (Ctrl+Enter). Blur = commit | Giống canvas |
+| Shift+Tab (đang sửa) | Commit draft → `moveTopic(id, parent-of-parent)` (`outlineOutdentParentId`); con của root là no-op | **Đã thống nhất với canvas theo ADR 0072** (trước đây canvas Shift+Tab = tách chủ đề; tách nay ở Alt+Enter, chỉ Map) |
+| Esc / Ctrl(⌘)+Enter | Huỷ draft (Esc) / commit và thoát sửa (Ctrl+Enter). Blur = commit | Dòng "Giống canvas" cũ đã sai: canvas Esc trước đây commit. ADR 0072 sửa canvas thành Esc = huỷ draft trên cả hai bề mặt |
 | Kéo thả sắp xếp | Grip handle (⋮⋮): thả lên hàng cùng cha = `reorderTopic`; khác cha = `moveTopic` + `reorderTopic` (`applyOutlineDrop`). Desktop HTML5 DnD; mobile pointer events trên grip. Root không kéo/thả | Grip-only để không xung đột cuộn cảm ứng |
 | Thêm con/cùng cấp không bàn phím | Nút `＋` (con) / `⊕` (cùng cấp) + `▶`/`◀` thụt/lùi + `⤢` nhảy trên hàng đang chọn/đang sửa | Lối vào mobile + người không thuộc phím tắt |
 | Xoá | **Không** thêm Delete-trong-outline đợt này | Xoá qua floatbar/palette/canvas |
@@ -30,5 +30,5 @@ Sửa inline + Enter thêm cùng cấp + Tab/Shift+Tab thụt/lùi cấp + grip 
 ## Hệ quả
 
 - `OutlineView` nhận callbacks (`onRename`, `onAddSibling`, `onAddChild`, `onIndent`, `onOutdent`, `onMove`, `locked`, `selectedId`) do host nối vào `commit()`.
-- `Shortcuts.tsx` tách mục theo bề mặt: canvas Shift+Tab=tách chủ đề; outline Shift+Tab=lùi cấp.
+- `Shortcuts.tsx` tách mục theo bề mặt: nay theo ADR 0072, các hàng đang sửa render từ bảng hợp đồng phím dùng chung (`src/lib/key-contract.ts`); canvas Shift+Tab=lùi cấp, Alt+Enter=tách chủ đề (chỉ Map).
 - Pure helpers `outlineIndentParentId`/`outlineOutdentParentId`/`applyOutlineDrop` trong `src/lib/mindmap.ts` có unit test.

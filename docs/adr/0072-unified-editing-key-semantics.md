@@ -1,7 +1,8 @@
 # Unified editing key semantics: one key contract for Map and Outline
 
-Status: proposed (PO synthesis #2 / flows 3+20, 2026-12-10). ADR-only; no
-feature code in this PR. Supersedes the key rows of ADR 0048
+Status: accepted, implemented (feat/key-semantics, 2026-12-10). Originally
+ADR-only (PO synthesis #2 / flows 3+20); the implementation PR carries the
+key handlers, the generated Shortcuts/Guide rows, and ADR 0048's amendment. Supersedes the key rows of ADR 0048
 (`0048-outline-inline-editing-core.md`) where they conflict — notably its
 "Esc / Ctrl(⌘)+Enter … Giống canvas" row, which is factually wrong against
 current code (see Evidence).

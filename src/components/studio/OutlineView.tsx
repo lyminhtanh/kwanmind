@@ -58,6 +58,7 @@ interface Props {
   blockedLockedReason?: string;
   blockedFilteredReason?: string;
   editHint?: string;
+  editHintFiltered?: string;
   jumpLabel?: string;
   addChildLabel?: string;
   addSiblingLabel?: string;
@@ -237,7 +238,7 @@ export function OutlineView(p: Props) {
               }
             }}
           />
-          {p.editHint ? <span className="km-ol-hint">{p.editHint}</span> : null}
+          {p.editHint ? <span className="km-ol-hint">{filtered && p.editHintFiltered ? `${p.editHint} · ${p.editHintFiltered}` : p.editHint}</span> : null}
         </span>
       );
     }
