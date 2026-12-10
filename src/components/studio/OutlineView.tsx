@@ -99,7 +99,7 @@ export function OutlineView(p: Props) {
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const composingRef = useRef(false);
-  const finishingRef = useRef(false);
+  const finishingRef = useRef<number | null>(null); // id currently finishing; guards only that editor's blur/double-finish, never a sibling editor opened by its Enter/Alt+Enter
   const lastTapRef = useRef<{ id: number; t: number }>({ id: -1, t: 0 });
   const [blockedNote, setBlockedNote] = useState<{ id: number; text: string } | null>(null);
   const [keptNote, setKeptNote] = useState<{ id: number; text: string } | null>(null);
@@ -146,8 +146,9 @@ export function OutlineView(p: Props) {
   };
   const commitDraft = (id: number, value: string) => { const v = value.trim(); if (v) p.onRename?.(id, v); };
   const noteKeptPrevious = (id: number) => { const text = p.keptPreviousLabel ?? "Giữ chữ cũ vì dòng trống"; setKeptNote({ id, text }); window.setTimeout(() => setKeptNote((cur) => (cur && cur.id === id && cur.text === text ? null : cur)), 6000); };
-  const finish = (value?: string) => { if (editing === null || finishingRef.current) return; finishingRef.current = true; const v = value ?? draft; const topic = displayMap.nodes.find((t) => t.id === editing); if (!v.trim() && topic && textOf(topic).trim()) noteKeptPrevious(editing); commitDraft(editing, v); setEditing(null); window.setTimeout(() => { finishingRef.current = false; }, 0); };
-  const cancelEdit = () => { if (editing === null || finishingRef.current) return; finishingRef.current = true; setEditing(null); window.setTimeout(() => { finishingRef.current = false; }, 0); };
+  const beginFinish = (id: number) => { finishingRef.current = id; window.setTimeout(() => { if (finishingRef.current === id) finishingRef.current = null; }, 0); };
+  const finish = (value?: string) => { if (editing === null || finishingRef.current === editing) return; beginFinish(editing); const v = value ?? draft; const topic = displayMap.nodes.find((t) => t.id === editing); if (!v.trim() && topic && textOf(topic).trim()) noteKeptPrevious(editing); commitDraft(editing, v); setEditing(null); };
+  const cancelEdit = () => { if (editing === null || finishingRef.current === editing) return; beginFinish(editing); setEditing(null); };
 
   const onRowClick = (n: Topic, now: number) => {
     p.onSelect?.(n.id);
@@ -255,27 +256,25 @@ export function OutlineView(p: Props) {
             onKeyDown={(e) => {
               e.stopPropagation();
               if (isImeComposing(e.nativeEvent) || composingRef.current) { if (e.key === "Tab") e.preventDefault(); return; }
-              if (e.key === "Escape") { e.preventDefault(); finishingRef.current = true; setEditing(null); window.setTimeout(() => { finishingRef.current = false; }, 0); }
+              if (e.key === "Escape") { e.preventDefault(); beginFinish(n.id); setEditing(null); }
               else if (e.key === "Enter" && e.altKey) {
                 e.preventDefault();
                 if (!filtered && n.id !== 1 && p.onSplit) {
-                  finishingRef.current = true;
+                  beginFinish(n.id);
                   const pos = e.currentTarget.selectionStart ?? e.currentTarget.value.length;
                   const val = e.currentTarget.value;
                   const left = val.slice(0, pos).trim() || textOf(n);
                   const right = val.slice(pos).trim();
                   const newId = p.onSplit(n.id, left, right);
                   if (newId && newId > 0) { setDraft(right || "Ý mới"); setEditing(newId); } else setEditing(null);
-                  window.setTimeout(() => { finishingRef.current = false; }, 0);
                 }
               }
               else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finish(e.currentTarget.value); }
               else if (e.key === "Enter" && filtered) { e.preventDefault(); finish(e.currentTarget.value); }
               else if (e.key === "Enter") {
-                e.preventDefault(); finishingRef.current = true;
+                e.preventDefault(); beginFinish(n.id);
                 const newId = p.onAddSibling?.(n.id, e.currentTarget.value.trim() || textOf(n));
                 if (newId && newId > 0) { setDraft(""); setEditing(newId); } else setEditing(null);
-                window.setTimeout(() => { finishingRef.current = false; }, 0);
               } else if (e.key === "Tab" && e.shiftKey) {
                 e.preventDefault(); if (!filtered) p.onOutdent?.(n.id, e.currentTarget.value);
               } else if (e.key === "Tab") {
