@@ -445,25 +445,27 @@ export function LibraryPanel({
                         <>
                           <button
                             role="menuitem"
+                            aria-current={!entry.folderId || !folderIds.has(entry.folderId) ? "true" : undefined}
                             onClick={() => {
                               onMoveEntry(entry.id, null);
                               setOpenMenuKey(null);
                               setMoveForEntry(null);
                             }}
                           >
-                            {t.notInFolder}
+                            {!entry.folderId || !folderIds.has(entry.folderId) ? "✓ " : ""}{t.notInFolder}
                           </button>
                           {folders.map((f) => (
                             <button
                               key={f.id}
                               role="menuitem"
+                              aria-current={entry.folderId === f.id ? "true" : undefined}
                               onClick={() => {
                                 onMoveEntry(entry.id, f.id);
                                 setOpenMenuKey(null);
                                 setMoveForEntry(null);
                               }}
                             >
-                              {f.name}
+                              {entry.folderId === f.id ? "✓ " : ""}{f.name}
                             </button>
                           ))}
                         </>
