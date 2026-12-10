@@ -1,4 +1,4 @@
-# 0071 — Destructive actions need a confirm; recoverable ones offer one-step Undo
+# 0073 — Destructive actions need a confirm; recoverable ones offer one-step Undo
 
 Status: accepted (end-user synthesis #1, flows 14/16/18; verified on `origin/main@47f9687` — all four behaviours below still present).
 
