@@ -61,6 +61,7 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-popscrim:hover { background: transparent; }
 .km-lb { color: var(--muted); font-size: var(--text-sm); }
 
+.km-stage { cursor: grab; } .km-stage:active { cursor: grabbing; }
 .km-stage { height: 100%; min-height: 0; overflow: auto; touch-action: none; border-radius: var(--radius-stage); background: transparent; position: relative; }
 .km-center { display: flex; min-width: 100%; min-height: 100%; width: max-content; }
 .km-canvas { position: relative; transform-origin: 0 0; flex: none; margin: auto; }
