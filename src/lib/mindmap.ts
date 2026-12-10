@@ -5,6 +5,8 @@
 import { TOPIC_ICON_IDS, type TopicIconId } from "./topic-icon-paths.ts";
 import { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText } from "./tree.ts";
 import { foldForSearch, searchOutlineDetailed } from "./outline-search.ts";
+import { flattenOutline } from "./outline-flatten.ts";
+export { flattenOutline };
 
 export { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText };
 import {
@@ -203,28 +205,6 @@ export function countHiddenSearchMatches(
   // derived textOf), counted over topics below the cap.
   return searchOutlineDetailed(state, Number.MAX_SAFE_INTEGER, foldedQuery, onlyUnfinished, textOf)
     .filter((h) => h.topic.level > maxLevel).length;
-}
-
-
-/**
- * Depth-first order for the outline view. With `onlyUnfinished`, a topic
- * stays only when it is an unfinished checkbox topic or has one below it.
- */
-export function flattenOutline(
-  state: MapState,
-  maxLevel: number,
-  onlyUnfinished = false,
-): Topic[] {
-  const walk = (n: Topic): Topic[] => {
-    const kids = n.collapsed ? [] : childrenOf(state, n.id).filter((c) => c.level <= maxLevel);
-    const below = kids.flatMap(walk);
-    const selfUnfinished = n.done !== null && !n.done;
-    if (onlyUnfinished && !selfUnfinished && !below.length) return [];
-    return [n, ...below];
-  };
-  return rootsOf(state)
-    .filter((r) => r.level <= maxLevel)
-    .flatMap(walk);
 }
 
 
