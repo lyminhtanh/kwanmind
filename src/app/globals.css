@@ -145,7 +145,7 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-ol { border-radius: var(--radius-sheet); padding: calc(var(--space-xs) * 4.5) calc(var(--space-xs) * 5.5); height: 100%; min-height: 0; overflow: auto; background: var(--surface); }
 .km-ol ul { list-style: none; margin: 0; padding-left: calc(var(--space-xs) * 5.5); }
 .km-ol > ul { padding: 0; }
-.km-ol li { padding: var(--space-xs) 0; display: flex; align-items: center; min-height: var(--control-min); }
+.km-ol li { padding: var(--space-xs) 0; }
 .km-ol input { margin-right: var(--space-sm); accent-color: var(--ink); }
 .km-ol .ot { cursor: pointer; }
 .km-ol .ot:hover { text-decoration: underline dotted; }
@@ -411,8 +411,6 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 @media (max-width: 899px) { .km-node { min-height: 44px; } }
 html.easy-read .km-node { min-height: 48px; }
 /* ADR 0058: outline actions + grip touch targets. */
-.km-ol .km-ol-btn { min-width: var(--control-min); min-height: var(--control-min); }
-.km-ol .km-ol-grip { position: relative; display: inline-flex; align-items: center; align-self: stretch; padding: 0 var(--space-xs); }
 .km-ol .km-ol-edit { min-height: var(--control-min); }
 /* ADR 0058: narrow header status indicators (hidden >480px). */
 .km-narrow-lockchip, .km-narrow-clouddot { display: none; }
