@@ -463,3 +463,10 @@ html.easy-read .km-node { min-height: 48px; }
   .km-top .km-mapname { min-width: 0; }
   .km-top .km-libwrap > button .km-easy-label, .km-top .km-morebtn .km-easy-label { display: block; font-size: var(--text-caption); white-space: nowrap; }
 }
+
+.km-info-btn{display:inline-flex;align-items:center;gap:var(--space-xs);min-height:var(--control-min);background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-pill);padding-inline:var(--space-md)}
+.km-info-btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.km-task-switch{display:inline-flex;align-items:center;gap:var(--space-sm);min-height:var(--control-min);background:transparent;color:var(--ink);padding-inline:var(--space-xs)}
+.km-task-switch-state{background:var(--chip);border:1px solid var(--line);border-radius:var(--radius-pill);padding:calc(var(--space-xs)*0.5) var(--space-sm);font-size:var(--text-sm);font-weight:600;line-height:1}
+.km-task-switch-track{display:inline-flex;align-items:center;width:52px;height:28px;flex:none;border-radius:var(--radius-pill);background:var(--line);border:1px solid var(--line);padding:2px}
+.km-task-switch-knob{width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--muted);box-shadow:var(--shadow-node)}

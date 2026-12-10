@@ -34,7 +34,12 @@ test("rail groups: definition first, two named groups collapsed, outline collaps
 
   // hintLevel is not always visible: tap the (i) beside Mức to reveal it.
   await expect(rail).not.toContainText("Mức chi tiết đổi số Chủ đề hiện trên Bản đồ");
-  await rail.locator('button[aria-label^="Mức chi tiết đổi số"]').click();
+  const infoBtn = rail.getByRole("button", { name: /Mức chi tiết đổi số/ });
+  await expect(infoBtn).toContainText("Giải thích");
+  await expect(infoBtn).toHaveAttribute("aria-controls", "km-hint-level");
+  expect((await infoBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
+  await infoBtn.click();
+  await expect(rail.locator("#km-hint-level")).toHaveAttribute("role", "note");
   await expect(rail).toContainText("Mức chi tiết đổi số Chủ đề hiện trên Bản đồ, không đổi nội dung Bản đồ.");
 
   // Outline: collapsed section with count; opens on tap, closes on Định nghĩa focus.
@@ -93,6 +98,11 @@ test("due note: plain topic shows switch line, turning on reveals the due group"
   await expect(page.getByTestId("due-note-non-task")).toContainText("Chuyển thành Việc để đặt hạn");
   const sw = page.getByTestId("due-note-non-task").getByRole("switch");
   await expect(sw).toHaveAttribute("aria-checked", "false");
+  await expect(sw).toContainText("Tắt");
+  await expect(sw.locator(".km-task-switch-track")).toBeVisible();
+  await expect(sw.locator(".km-task-switch-knob")).toBeVisible();
+  expect((await sw.locator(".km-task-switch-track").boundingBox())?.width ?? 0).toBeGreaterThan(40);
+  expect((await sw.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
   await sw.click();
   await expect(page.getByTestId("due-note-non-task")).toBeHidden();
   // ADR 0052 amend (#99): the date input folds behind "Chọn ngày khác…".
