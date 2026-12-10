@@ -815,6 +815,15 @@ export function MindmapStudio() {
     setIoMsg(t.shareSaved);
   };
   const [libOpen, setLibOpen] = useState(false);
+  // EU v5 flow6: rename the open Bản đồ straight from the topbar name,
+  // through the same renameMap path the Thư viện uses.
+  const [topRenameDraft, setTopRenameDraft] = useState<string | null>(null);
+  const topRenameCancelledRef = useRef(false);
+  const [topRenameMapId, setTopRenameMapId] = useState(active.id);
+  if (topRenameMapId !== active.id) {
+    setTopRenameMapId(active.id);
+    setTopRenameDraft(null);
+  }
   const [morePage, setMorePage] = useState<"more" | "display" | null>(null);
   const displayOpen = morePage === "display";
   const moreOpen = morePage !== null;
@@ -4685,7 +4694,51 @@ export function MindmapStudio() {
             </>
           ) : null}
         </span>
-        <span className="km-mapname" title={active.name}>{active.name}</span>
+        {topRenameDraft !== null ? (
+          <input
+            className="km-mapname km-mapname-input"
+            type="text"
+            value={topRenameDraft}
+            aria-label={t.rename}
+            data-testid="topbar-rename-input"
+            autoFocus
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setTopRenameDraft(e.target.value)}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Enter") {
+                renameMap(active.id, topRenameDraft);
+                setTopRenameDraft(null);
+              } else if (e.key === "Escape") {
+                topRenameCancelledRef.current = true;
+                setTopRenameDraft(null);
+              }
+            }}
+            onBlur={() => {
+              if (topRenameCancelledRef.current) { topRenameCancelledRef.current = false; return; }
+              renameMap(active.id, topRenameDraft);
+              setTopRenameDraft(null);
+            }}
+          />
+        ) : locked ? (
+          <button
+            type="button"
+            className="km-mapname km-mapname-btn"
+            data-testid="topbar-mapname"
+            aria-disabled={true}
+            aria-label={t.blockedLockedReason.replace("{label}", t.rename)}
+            title={`${active.name} — ${t.blockedLockedReason.replace("{label}", t.rename)}`}
+          >{active.name}</button>
+        ) : (
+          <button
+            type="button"
+            className="km-mapname km-mapname-btn"
+            data-testid="topbar-mapname"
+            aria-label={`${t.rename}: ${active.name}`}
+            title={active.name}
+            onClick={() => { topRenameCancelledRef.current = false; setTopRenameDraft(active.name); }}
+          >{active.name}</button>
+        )}
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
           <button className={view === "map" ? "on" : ""} aria-label={t.map} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
             <span className="km-seglabel">{t.map}</span>

@@ -21,6 +21,9 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-section { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .km-top { container-type: inline-size; display: flex; align-items: center; gap: calc(var(--space-xs) * 2.5); flex-wrap: nowrap; margin-bottom: var(--space-sm); padding-inline: var(--space-lg); }
 .km-mapname { flex: none; font-weight: 600; font-size: var(--text-control); min-width: 0; max-width: var(--mapname-w); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.km-mapname-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.km-mapname-btn[aria-disabled="true"] { cursor: not-allowed; opacity: 0.6; }
+.km-mapname-input { border: 1px solid var(--line); border-radius: var(--radius-control); padding-inline: var(--space-xs); min-height: var(--control-min); }
 /* EU vong4 luong6 diem1: wide screens get a longer map name (title tooltip still full); narrow keeps --mapname-w / flex shrink, 360px header unaffected. */
 @container (min-width: 1400px) { .km-mapname { max-width: var(--mapname-w-wide); } }
 @container (min-width: 1900px) { .km-mapname { max-width: var(--mapname-w-xwide); } }
