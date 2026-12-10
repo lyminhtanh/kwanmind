@@ -97,6 +97,7 @@ export function LibraryPanel({
   const [showTemplates, setShowTemplates] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [templatePreviewBody, setTemplatePreviewBody] = useState<TemplateBody | null>(null);
+  const [templatePreviewError, setTemplatePreviewError] = useState(false);
   const previewSeqRef = useRef(0);
   const [colorFilter, setColorFilter] = useState<TopicColor | null>(null);
   const colorLabelsLib: Record<TopicColor, string> = { mint: t.topicColorMint, blush: t.topicColorBlush, lavender: t.topicColorLavender, horn: t.topicColorHorn, neutral: t.topicColorNeutral };
@@ -790,9 +791,10 @@ export function LibraryPanel({
                 const seq = ++previewSeqRef.current;
                 setSelectedTemplateId(tmpl.id);
                 setTemplatePreviewBody(null);
+                setTemplatePreviewError(false);
                 void loadTemplateBody(tmpl.id)
                   .then((body) => { if (previewSeqRef.current === seq) setTemplatePreviewBody(body); })
-                  .catch(() => { if (previewSeqRef.current === seq) setTemplatePreviewBody(null); });
+                  .catch(() => { if (previewSeqRef.current === seq) { setTemplatePreviewBody(null); setTemplatePreviewError(true); } });
               }}
             >
               {tmpl.name[ui]} ({t.templateNodes.replace("{n}", String(tmpl.nodeCount))})
@@ -811,6 +813,22 @@ export function LibraryPanel({
                     />
                   );
                 })()
+              ) : templatePreviewError ? (
+                <>
+                  <p>{t.templatePreviewError}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const seq = ++previewSeqRef.current;
+                      setTemplatePreviewError(false);
+                      void loadTemplateBody(selectedTemplateId)
+                        .then((body) => { if (previewSeqRef.current === seq) setTemplatePreviewBody(body); })
+                        .catch(() => { if (previewSeqRef.current === seq) { setTemplatePreviewBody(null); setTemplatePreviewError(true); } });
+                    }}
+                  >
+                    {t.templateRetry}
+                  </button>
+                </>
               ) : (
                 <p>{t.templatePreviewLoading}</p>
               )}
@@ -818,10 +836,12 @@ export function LibraryPanel({
                 type="button"
                 data-template-use="true"
                 disabled={!templatePreviewBody}
+                title={!templatePreviewBody ? (templatePreviewError ? t.templatePreviewError : t.templatePreviewLoading) : undefined}
                 onClick={() => {
                   onCreateFromTemplate(selectedTemplateId);
                   setSelectedTemplateId(null);
                   setTemplatePreviewBody(null);
+                  setTemplatePreviewError(false);
                   if (closeOnSelect) onClose();
                 }}
               >
