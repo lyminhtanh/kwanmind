@@ -2037,14 +2037,15 @@ test("PO-CV/PO-CS desktop first load: whole tree inside the fit safe area, centr
   const maxX = Math.max(...g.nodes.map((n) => n.right));
   const minY = Math.min(...g.nodes.map((n) => n.y));
   const maxY = Math.max(...g.nodes.map((n) => n.bottom));
-  // Safe insets: 24 sides/top, 72 above the dock — nothing cut at the bottom.
+  // Safe insets (ADR 0067): 24 sides/top, measured dock height + 16 at bottom.
+  const dockH = await page.evaluate(() => document.querySelector(".km-dockw")!.getBoundingClientRect().height);
   expect(minX).toBeGreaterThanOrEqual(g.stage.x + 22);
   expect(maxX).toBeLessThanOrEqual(g.stage.x + g.stage.width - 22);
   expect(minY).toBeGreaterThanOrEqual(g.stage.y + 22);
-  expect(maxY).toBeLessThanOrEqual(g.stage.y + g.stage.height - 70);
+  expect(maxY).toBeLessThanOrEqual(g.stage.y + g.stage.height - (dockH + 16) + 2);
   // Tree centre on the visible-area centre (both axes).
   const visibleCx = g.stage.x + g.stage.width / 2;
-  const visibleCy = g.stage.y + 24 + (g.stage.height - 24 - 72) / 2;
+  const visibleCy = g.stage.y + 24 + (g.stage.height - 24 - (dockH + 16)) / 2;
   expect(Math.abs((minX + maxX) / 2 - visibleCx)).toBeLessThan(35);
   expect(Math.abs((minY + maxY) / 2 - visibleCy)).toBeLessThan(35);
   // The long leaf reads in full (wrapped in its widened node), not truncated.
@@ -2067,7 +2068,8 @@ test("PO-CS full-bleed also holds at 1440x900 with the tree fitted inside the sa
   expect(Math.abs(g.stage.y + g.stage.height - 900)).toBeLessThanOrEqual(1);
   const maxY = Math.max(...g.nodes.map((n) => n.bottom));
   const maxX = Math.max(...g.nodes.map((n) => n.right));
-  expect(maxY).toBeLessThanOrEqual(g.stage.y + g.stage.height - 70);
+  const dockH2 = await page.evaluate(() => document.querySelector(".km-dockw")!.getBoundingClientRect().height);
+  expect(maxY).toBeLessThanOrEqual(g.stage.y + g.stage.height - (dockH2 + 16) + 2);
   expect(maxX).toBeLessThanOrEqual(g.stage.x + g.stage.width - 14);
 });
 
@@ -2416,6 +2418,15 @@ test("PO-MB4 editor on the bottom node scrolls fully above a shrunken visualView
     const dock = document.querySelector(".km-dock") as HTMLElement | null;
     const floatbar = document.querySelector(".km-floatbar") as HTMLElement | null;
     if (stage && dock) stage.scrollTop += dock.getBoundingClientRect().height + (floatbar ? floatbar.getBoundingClientRect().height + 12 : 0); // ADR 0060: docked mobile bar sits above dock
+  });
+  await page.waitForTimeout(250);
+  // The docked floatbar appears on selection, after the first adjustment:
+  // scroll clear of dock + floatbar again so the dblclick lands on the node.
+  await page.evaluate(() => {
+    const stage = document.querySelector(".km-stage") as HTMLElement | null;
+    const dock = document.querySelector(".km-dock") as HTMLElement | null;
+    const floatbar = document.querySelector(".km-floatbar") as HTMLElement | null;
+    if (stage && dock) stage.scrollTop += dock.getBoundingClientRect().height + (floatbar ? floatbar.getBoundingClientRect().height + 12 : 0);
   });
   await page.waitForTimeout(250);
   // ADR 0060: the docked mobile bar covers the bottom-centre node on

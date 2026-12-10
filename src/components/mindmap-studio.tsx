@@ -163,6 +163,7 @@ import {
   saveCanvasStyles,
   selectCanvasStyle,
   selectedGalleryStyle,
+  selectedStyleSheet,
   uniqueStyleName,
   updateCustomStyle,
   type CanvasStyleColors,
@@ -170,6 +171,7 @@ import {
 } from "@/lib/canvas-styles";
 import { buildOpml, parseOpml, OpmlError, OPML_MAX_BYTES } from "@/lib/opml";
 import { STYLE_GALLERY, galleryStyleById } from "@/lib/style-gallery";
+import { STYLE_SHEETS, assignBranchColors, styleSheetById } from "@/lib/style-sheet";
 import {
   DriveReloginError,
   disconnectGoogle,
@@ -594,7 +596,13 @@ export function MindmapStudio() {
   const activeGallery = stageStyle.startsWith("gallery:")
     ? galleryStyleById(stageStyle.slice("gallery:".length))
     : selectedGalleryStyle(canvasStylesState);
-  const activeRuntime = activeCustom ?? activeGallery;
+  const activeSheet = stageStyle.startsWith("sheet:")
+    ? styleSheetById(stageStyle.slice("sheet:".length))
+    : selectedStyleSheet(canvasStylesState);
+  const activeRuntime = useMemo(
+    () => activeCustom ?? activeGallery ?? (activeSheet ? { colors: activeSheet.colors } : null),
+    [activeCustom, activeGallery, activeSheet],
+  );
   const chooseStageStyle = (selected: string) => {
     setStageStyle(selected);
     setCanvasStylesState((prev) => {
@@ -625,6 +633,17 @@ export function MindmapStudio() {
     setStyleEditor({
       mode: "create",
       name: uniqueStyleName(canvasStylesState, t.canvasDefaultName),
+      colors: { ...seed },
+      seed,
+    });
+  };
+  const openStyleEditorFromSheet = (sheetId: string) => {
+    const sheet = styleSheetById(sheetId);
+    if (!sheet) return;
+    const seed = { ...sheet.colors };
+    setStyleEditor({
+      mode: "create",
+      name: uniqueStyleName(canvasStylesState, ui === "vi" ? sheet.nameVi : sheet.nameEn),
       colors: { ...seed },
       seed,
     });
@@ -1055,6 +1074,7 @@ export function MindmapStudio() {
   const [dockH, setDockH] = useState(72);
   const dockHRef = useRef(72);
   const [stageScrollTick, setStageScrollTick] = useState(0);
+  const [rootMargin, setRootMargin] = useState({ l: 0, t: 0 });
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const dragAbortRef = useRef<(() => void) | null>(null);
@@ -1108,8 +1128,8 @@ export function MindmapStudio() {
     };
   };
   useEffect(() => {
-    const wrap = canvasRef.current?.parentElement;
-    if (wrap) { wrap.style.marginLeft = ""; wrap.style.marginTop = ""; }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing the centreRoot margin on zoom change
+    setRootMargin({ l: 0, t: 0 });
     zoomRef.current = zoomLevel;
     const stage = stageRef.current;
     const pend = pendingScrollRef.current;
@@ -2096,7 +2116,8 @@ export function MindmapStudio() {
   // ADR 0055: the two-row narrow dock (~120px + wrapper padding) overlays the
   // stage bottom, so narrow canvases need extra bottom scroll room or the
   // lowest nodes can never be scrolled clear of the dock.
-  const canvasBottomPad = dockH + 16;
+  // Narrow: the mobile floatbar docks above the dock (ADR 0060), so scroll room must clear both overlays.
+  const canvasBottomPad = dockH + 16 + (narrow480 ? 64 : 0);
   const canvasH =
     Math.max(320, ...sizedVisible.map((n) => n.y + n.height + canvasBottomPad)) +
     (editing !== null ? kbInset : 0);
@@ -2370,14 +2391,9 @@ export function MindmapStudio() {
       const m = marginFor(stage.clientWidth, stage.clientHeight);
       // Root may sit near the canvas edge: scroll alone cannot centre it.
       // Add a temporary wrapper margin for the shortfall (cleared on zoom/fit).
-      const wrap = canvasRef.current?.parentElement;
       const needL = stage.clientWidth / 2 - (m.x + (root.x + rs.width / 2) * z - stage.scrollLeft);
       const needT = stage.clientHeight / 2 - (m.y + (root.y + rs.height / 2) * z - stage.scrollTop);
-      if (wrap) {
-        // eslint-disable-next-line react-hooks/immutability -- inherited from main #133; CI lint gate
-        if (needL > 0) wrap.style.marginLeft = `${needL}px`;
-        if (needT > 0) wrap.style.marginTop = `${needT}px`;
-      }
+      setRootMargin({ l: Math.max(0, needL), t: Math.max(0, needT) });
       stage.scrollTo({
         left: Math.max(0, m.x + (root.x + rs.width / 2) * z - stage.clientWidth / 2),
         top: Math.max(0, m.y + (root.y + rs.height / 2) * z - stage.clientHeight / 2),
@@ -2883,6 +2899,7 @@ export function MindmapStudio() {
   };
 
   const getExportPalette = (): ExportPalette => {
+    if (activeSheet) return { ...activeSheet.colors, sheet: { mode: activeSheet.mode, branchColors: activeSheet.branchColors } };
     if (activeRuntime) return { ...activeRuntime.colors };
     const rootStyle = getComputedStyle(document.documentElement);
     const cssVar = (name: string, fallback: string) =>
@@ -3725,7 +3742,8 @@ export function MindmapStudio() {
     active: n.id === sel,
   }));
 
-  const lines: string[] = [];
+  const sheetAssigns = activeSheet ? assignBranchColors(displayMap.nodes, activeSheet) : null;
+  const lines: { d: string; id: number }[] = [];
   for (const n of visible) {
     const parent = getTopic(displayMap, n.parent);
     if (!parent || !visibleIds.has(parent.id)) continue;
@@ -3738,7 +3756,7 @@ export function MindmapStudio() {
       const y1 = p.y + pSize.height;
       const x2 = c.x + cSize.width / 2;
       const my = (y1 + c.y) / 2;
-      lines.push(`M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${c.y}`);
+      lines.push({ d: `M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${c.y}`, id: n.id });
       continue;
     }
     if (effectiveMode === "radial") {
@@ -3748,7 +3766,7 @@ export function MindmapStudio() {
       const y2 = c.y + cSize.height / 2;
       const mx = (x1 + x2) / 2;
       const my = (y1 + y2) / 2;
-      lines.push(`M${x1} ${y1}C${mx} ${my} ${mx} ${my} ${x2} ${y2}`);
+      lines.push({ d: `M${x1} ${y1}C${mx} ${my} ${mx} ${my} ${x2} ${y2}`, id: n.id });
       continue;
     }
     const onLeft = effectiveMode === "balanced" && c.x < p.x;
@@ -3756,9 +3774,10 @@ export function MindmapStudio() {
     const x2 = onLeft ? c.x + cSize.width : c.x;
     const y1 = p.y + pSize.height / 2;
     const mx = (x1 + x2) / 2;
-    lines.push(
-      `M${x1} ${y1}C${mx} ${y1} ${mx} ${c.y + cSize.height / 2} ${x2} ${c.y + cSize.height / 2}`,
-    );
+    lines.push({
+      d: `M${x1} ${y1}C${mx} ${y1} ${mx} ${c.y + cSize.height / 2} ${x2} ${c.y + cSize.height / 2}`,
+      id: n.id,
+    });
   }
   const crossPaths: string[] = [];
   for (const link of map.links) {
@@ -4420,6 +4439,31 @@ export function MindmapStudio() {
                     </button>
                   ))}
                 </div>
+                <div className="km-lb">{t.canvasSheets}</div>
+                <div className="km-sheets" role="group" aria-label={t.canvasSheets}>
+                  {STYLE_SHEETS.map((sh) => (
+                    <div key={sh.id} className={stageStyle === `sheet:${sh.id}` ? "km-sheet on" : "km-sheet"}>
+                      <button
+                        className="km-sheet-pick"
+                        aria-pressed={stageStyle === `sheet:${sh.id}`}
+                        title={ui === "vi" ? sh.nameVi : sh.nameEn}
+                        onClick={() => chooseStageStyle(`sheet:${sh.id}`)}
+                      >
+                        <span className="km-sheet-prev" style={{ background: sh.colors.bg }}>
+                          <span className="km-sheet-root" style={{ background: sh.colors.root, color: sh.colors.nodeText }}>{ui === "vi" ? sh.nameVi : sh.nameEn}</span>
+                          {sh.branchColors.slice(0, 3).map((bc, i) => (
+                            <span
+                              key={i}
+                              className="km-sheet-leaf"
+                              style={sh.mode === "fill" ? { background: bc.bg, color: bc.text, borderColor: bc.bg } : sh.mode === "lines" ? { borderColor: bc.bg } : { borderColor: bc.bg, background: sh.colors.nodeBg, color: sh.colors.nodeText }}
+                            />
+                          ))}
+                        </span>
+                      </button>
+                      <button onClick={() => openStyleEditorFromSheet(sh.id)} title={t.sheetFromSample}>{t.canvasEdit}</button>
+                    </div>
+                  ))}
+                </div>
                 <div className="km-lb">{t.canvasMine}</div>
                 {canvasStylesState.styles.map((s) => (
                   <div key={s.id} className="km-seg km-popseg" role="group" aria-label={s.name}>
@@ -4733,7 +4777,7 @@ export function MindmapStudio() {
                   }
                 }}
               >
-                <div className="km-center">
+                <div className="km-center" style={{ marginLeft: rootMargin.l || undefined, marginTop: rootMargin.t || undefined }}>
                 <div
                   ref={canvasRef}
                   className="km-canvas"
@@ -4775,8 +4819,13 @@ export function MindmapStudio() {
                             />
                           ))
                         : null}
-                      {lines.map((d, i) => (
-                        <path key={`l${i}`} className="km-line" d={d} />
+                      {lines.map((l, i) => (
+                        <path
+                          key={`l${i}`}
+                          className="km-line"
+                          d={l.d}
+                          style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { stroke: sheetAssigns.get(l.id)!.line } : undefined}
+                        />
                       ))}
                       {crossPaths.map((d, i) => (
                         <path key={`x${i}`} className="km-line x" d={d} />
@@ -4822,7 +4871,18 @@ export function MindmapStudio() {
                           ]
                             .filter(Boolean)
                             .join(" ")}
-                          style={{ left: p.x, top: p.y, width: sz.width, minHeight: sz.height }}
+                          style={{
+                            left: p.x, top: p.y, width: sz.width, minHeight: sz.height,
+                            ...(activeSheet && sheetAssigns?.get(n.id)
+                              ? activeSheet.mode === "fill"
+                                ? { background: sheetAssigns.get(n.id)!.bg, color: sheetAssigns.get(n.id)!.text, borderColor: sheetAssigns.get(n.id)!.line }
+                                : activeSheet.mode === "outline"
+                                  ? { background: activeSheet.colors.nodeBg, borderColor: sheetAssigns.get(n.id)!.line, borderWidth: 2 }
+                                  : activeSheet.mode === "slate"
+                                    ? { borderColor: sheetAssigns.get(n.id)!.line }
+                                    : {}
+                              : {}),
+                          }}
                           onPointerDown={(e) => onNodePointerDown(e, n)}
                           onContextMenu={(e) => {
                             if (presentation) return;
