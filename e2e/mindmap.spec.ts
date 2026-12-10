@@ -49,7 +49,7 @@ test("theme switch sets data-theme through the theme module", async ({ page }) =
   await page.goto("/");
   await page.getByRole("button", { name: "Xem thêm", exact: true }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "Tối" }).click();
+  await page.getByRole("button", { name: "Tối", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("button", { name: "Sáng" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -724,7 +724,7 @@ test("meta probe is gone and status-bar meta follows the applied theme", async (
   await expect(statusBar).toHaveAttribute("content", "default");
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "Tối" }).click();
+  await page.getByRole("button", { name: "Tối", exact: true }).click();
   await expect(statusBar).toHaveAttribute("content", "black-translucent");
   await page.getByRole("button", { name: "Sáng" }).click();
   await expect(statusBar).toHaveAttribute("content", "default");
@@ -733,12 +733,12 @@ test("meta probe is gone and status-bar meta follows the applied theme", async (
 test("glyph buttons carry UI-language aria-labels in VI and EN", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("toolbar", { name: "Điều khiển Bản đồ" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Mức chi tiết" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Chi tiết tối đa" })).toBeVisible();
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.getByRole("toolbar", { name: "Mind map controls" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Detail level" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Maximum detail" })).toBeVisible();
   await expect(page.locator('button.km-iconbtn[aria-label="More options"]')).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
@@ -819,14 +819,14 @@ test("more menu signpost opens rail to study group without toggling off (ADR 006
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("study-focus-group");
 });
 
-test("note panel jump rows hide the L chip but keep Mức in aria-label", async ({ page }) => {
+test("note panel jump rows hide the L chip but keep Mức sâu hiển thị in aria-label", async ({ page }) => {
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
   await expect(page.locator(".km-rail")).not.toContainText("L1");
   // ADR 0063: panel jump rows live in the collapsed-by-default Outline section.
   await page.getByTestId("rail-outline-toggle").click();
-  await expect(page.locator(".km-outline-item").first()).toHaveAttribute("aria-label", /Mức 1/);
+  await expect(page.locator(".km-outline-item").first()).toHaveAttribute("aria-label", /Mức sâu hiển thị 1/);
 });
 
 test("readable text contrast is at least 7:1 across themes and canvas palettes", async ({ page }) => {
@@ -1241,7 +1241,7 @@ test("deleting a linked map only unlinks; the cloud file can be opened again as 
   await page.getByRole("button", { name: "Thư viện" }).click();
   const cloudRow = page.locator(".km-outline-item", { hasText: "cloud-map" });
   await cloudRow.getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Xóa" }).click();
+  await page.getByRole("menuitem", { name: "Xóa (vào Thùng rác)" }).click();
   await expect(page.locator(".km-mapname")).not.toContainText("cloud-map");
   await page.getByRole("button", { name: "Mở từ mây" }).click();
   await expect(page.locator(".km-mapname")).toContainText("cloud-map");
@@ -1892,7 +1892,7 @@ test("header buttons draw SVG icons that follow the theme and mark open states",
   await page.keyboard.press("Escape");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "Tối" }).click();
+  await page.getByRole("button", { name: "Tối", exact: true }).click();
   const darkColor = await libraryBtn.locator("svg").evaluate((el) => getComputedStyle(el).color);
   expect(darkColor).not.toBe(lightColor);
   expect(fontRequests).toEqual([]);
