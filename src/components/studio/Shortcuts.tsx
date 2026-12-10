@@ -9,6 +9,7 @@ const ROWS: {
   { op: ["Thêm Chủ đề con (khi không sửa)", "Add a child topic (when not editing)"], keys: ["Tab khi không đang sửa", "Tab when not editing"], touch: ["Chạm đúp vùng trống", "Double-tap empty space"] },
   { op: ["Thêm dòng ngang hàng (khi không sửa)", "Add a sibling (when not editing)"], keys: ["Enter khi không đang sửa", "Enter when not editing"], touch: ["Nút ＋ Thêm dòng ngang hàng", "＋ Add same-level topic button"] },
   { op: ["Sửa chữ", "Edit text"], keys: ["Nhấp đúp hoặc F2 khi không sửa", "Double-click or F2 when not editing"], touch: ["Chạm đúp", "Double-tap"] },
+  { op: ["Điều hướng cây bằng phím (khi không sửa)", "Keyboard tree navigation (when not editing)"], keys: ["← lên cha · → xuống con đầu · ↑/↓ anh em", "← parent · → first child · ↑/↓ sibling"], touch: ["Chạm vào Chủ đề", "Tap a topic"] },
   ...KEY_CONTRACT.map((r) => ({ op: r.op, keys: r.keys, touch: r.touch })),
   { op: ["Sao chép / Dán Chủ đề", "Copy / paste topic"], keys: ["Ctrl/⌘+C, Ctrl/⌘+V dán cùng cấp, Ctrl/⌘+Shift+V dán làm con (ở gốc hai phím như nhau; khi không sửa chữ)", "Ctrl/⌘+C, Ctrl/⌘+V paste as sibling, Ctrl/⌘+Shift+V paste as child (same at the root; when not editing text)"], touch: ["Menu Chủ đề → Sao chép Chủ đề; menu vùng trống → Dán Chủ đề", "Topic menu → Copy topic; empty-canvas menu → Paste topic"] },
   { op: ["Liên kết chéo", "Cross-link"], keys: ["Ctrl/⌘+L hoặc nút ↔", "Ctrl/⌘+L or the ↔ button"], touch: ["Nút ↔", "↔ button"] },
