@@ -122,3 +122,28 @@ test("audit B-mobile 390: no horizontal overflow, map name ellipsises", async ({
   }));
   expect(info.doc).toBeLessThanOrEqual(390);
 });
+
+test("ADR 0079: mobile segmented shows words at 360+390, welcome close is square corner", async ({ page }) => {
+  for (const w of [360, 390]) {
+    await page.setViewportSize({ width: w, height: 844 });
+    await page.goto("/");
+    await page.locator(".km-node").first().waitFor();
+    const seg = page.locator(".km-top .km-seg");
+    await expect(seg.locator(".km-seglabel").first()).toBeVisible();
+    await expect(seg.locator(".km-seglabel").last()).toBeVisible();
+    const segText = (await seg.locator(".km-seglabel").allInnerTexts()).join(" ");
+    expect(segText.trim().length).toBeGreaterThan(0);
+    const welcome = page.locator(".km-welcome");
+    if (await welcome.count()) {
+      const close = welcome.locator(".km-welcome-close");
+      await expect(close).toBeVisible();
+      const cb = await close.boundingBox();
+      const wb = await welcome.boundingBox();
+      expect(cb!.width).toBeLessThanOrEqual(48);
+      expect(Math.abs(cb!.width - cb!.height)).toBeLessThanOrEqual(2);
+      expect(cb!.width).toBeLessThan(wb!.width / 2);
+    }
+    const doc = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(doc).toBeLessThanOrEqual(w);
+  }
+});
