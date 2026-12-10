@@ -4964,7 +4964,7 @@ export function MindmapStudio() {
                             title={`${t.branchFocus} (F)`}
                             onClick={() => toggleBranchFocus(sel)}
                           >
-                            <span aria-hidden="true">{"◎"}</span><span className="km-docklab">{t.floatBranch}</span>
+                            <span aria-hidden="true">{"◎"}</span><span className="km-docklab">{t.branchFocus}</span>
                           </button>
                           {!narrow480 ? (
                           <button aria-label={t.sibling} title={t.sibling} disabled={locked} onClick={() => addSiblingAndEdit(sel)}>

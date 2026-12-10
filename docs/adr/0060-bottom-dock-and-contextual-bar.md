@@ -3,7 +3,7 @@
 Status: accepted (PO decision; amends ADR 0048 and ADR 0055 where stated).
 Implementation: PR implementing this ADR (feat/dock-contextual-matrix, stacked
 on PR #109 which carries this file) — `bottomMore` deleted, mobile contextual
-bar docked above the dock with Con/Nhánh/Ô việc/⋯, "Xong/Done" renamed to
+bar docked above the dock with Con/Tập trung nhánh/Ô việc/⋯, "Xong/Done" renamed to
 "Ô việc/Checkbox" with `aria-pressed={done !== null}`.
 
 ## Context checked in code (origin/main at decision time)
@@ -14,7 +14,7 @@ bar docked above the dock with Con/Nhánh/Ô việc/⋯, "Xong/Done" renamed to
   Root. ADR 0055 already mandates ≤480px two-row wrap and "Undo/Redo never
   folded"; the `bottomMore` fold contradicts it and is removed by this ADR.
 - `src/components/mindmap-studio.tsx` floatbar (anchored to the selected
-  node): `+ Con` always; desktop-only `◎ Nhánh`, `⊕ Cùng cấp`, `☑ Xong`,
+  node): `+ Con` always; desktop-only `◎ Tập trung nhánh / ◎ Focus branch`, `⊕ Cùng cấp`, `☑ Xong`,
   `Thu/mở` (only when the node has children); `⋯` always. On narrow screens
   only `Con` + `⋯` are shown. Root node: `Con` + `⋯` only.
 - `done` is tri-state (`src/lib/mindmap.ts:166`): `null` = no checkbox,
@@ -51,7 +51,7 @@ Two surfaces, no overlap of duties:
 | Mức chi tiết + footnote | shown; footnote >640px | shown | shown (row 2), no footnote | shown (row 2), no footnote |
 | Vừa khung / Thu phóng ⋯ / Về gốc | shown | shown | shown | shown |
 | `+ Con` (contextual) | hidden | shown | hidden | shown |
-| `◎ Nhánh` — focus branch | hidden | shown, except root | hidden | shown, except root |
+| `◎ Tập trung nhánh / ◎ Focus branch` — focus branch | hidden | shown, except root | hidden | shown, except root |
 | `☑ Ô việc` — add/remove checkbox | hidden | shown, except root; `on` only when `done !== null` | hidden | shown, except root |
 | `⊕ Cùng cấp` | hidden | shown, except root | hidden | inside ⋯ menu |
 | `Thu/mở` collapse | hidden | shown only when node has children | hidden | inside ⋯ menu, only with children |
@@ -73,9 +73,13 @@ two ways to finish a Việc would split the state explanation.
 ### Consequences
 
 - Removes the last ADR 0013/0048-era fold that contradicts ADR 0055.
-- Mobile gains direct `Nhánh` and `Ô việc` (today: menu-only) — the two
+- Mobile gains direct `Tập trung nhánh` / `Focus branch` and `Ô việc` (today: menu-only) — the two
   verbs a selecting user most plausibly wants; Sibling/Collapse stay in ⋯
   to keep the bar ≤4 targets at ≥48px.
 - Acceptance (e2e): at 360px with a node selected — dock row 1 fully visible
-  with no scroll; contextual bar shows Con/Nhánh/Ô việc/⋯; deselecting hides
+  with no scroll; contextual bar shows Con/Tập trung nhánh/Ô việc/⋯; deselecting hides
   the bar and the dock is unchanged; toggling Ô việc never sets `done=true`.
+
+## Amendment (2026-12-10, PO label fix)
+
+Floatbar branch button label is `Tập trung nhánh` (VI) / `Focus branch` (EN) — the same wording as its `aria-label`/`title` (`branchFocus`). The bare noun `Nhánh`/`Branch` (former `floatBranch` key, now removed) read as adding a child branch or a branch hull (ADR 0061-node-role). Visible label and accessible name are one wording; no second key for one button. Behaviour (`toggleBranchFocus`, F key, `aria-pressed`) unchanged.

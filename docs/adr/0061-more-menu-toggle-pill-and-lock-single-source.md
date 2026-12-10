@@ -39,3 +39,7 @@ Status: accepted (PO decision ⋯-2; implemented). Nguồn: PO vòng ⋯-2, đ�
 - `strings.ts`: thêm nhãn pill On/Off VI+EN nếu chưa có biến dùng chung (hiện dùng chung `pomodoroOn/pomodoroOff` cho cả 3 tính năng — giữ dùng chung, không nhân bản khoá).
 - `globals.css`: pill theo token sẵn có (`--accent` khi On), không hardcode màu/giá trị thị giác ngoài token; vùng chạm ≥44px.
 - E2E: mở ⋯ không thấy hàng Lock; nút Top Bar nhãn đảo Lock↔Unlock khi bấm; ba pill phản ánh đúng `enabledFeatures`; bấm pill/ hàng bật → panel tính năng mở, tắt → panel đóng.
+
+## Amendment (2026-12-10, PO label fix — quyết định 3)
+
+Invariant: the `›` of a type-(c) subpage row is rendered **only by JSX**, and must **never** be inside a `strings.ts` value. The string is also used as the dialog `aria-label` (`mindmap-studio.tsx` tools popover) and as the menuitem accessible name; a `›` in the string makes screen readers read it twice and pins tests to the wrong name. Hence `extraTools` is `Hẹn giờ • Nghe đọc • Nhắc hạn` / `Timer • Read aloud • Reminders` with no trailing `›`; the single visible `›` comes from the JSX `<span aria-hidden>›</span>`, like the `Hiển thị` row. `aria-haspopup="menu"` unchanged.
