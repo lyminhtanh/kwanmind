@@ -1,7 +1,9 @@
-// Read-only share links (ADR 0037): `#map=<base64url(deflate(JSON))>`.
-// Payload is text only: title, langs, nodes (text/def/parent/level/pos/icon/url/shape)
-// and cross-links. Never progress (done), voice, or app keys. No expiry/revocation
-// is possible without a server — the UI must say so plainly.
+// Read-only share links (ADR 0037; expiry per ADR 0093 Decision 1/2):
+// `#map=<base64url(deflate(JSON))>`. Payload is text only: title, langs,
+// nodes (text/def/parent/level/pos/icon/url/shape) and cross-links. Never
+// progress (done), voice, or app keys. An optional in-payload `exp` (epoch ms)
+// is honoured by the receiving app only — there is no server, so it is NOT
+// revocation/access control; the UI must say so plainly.
 import type { CrossLink, LangMap, MapState, Topic } from "./mindmap.ts";
 import { normalizeExternalUrl } from "./mindmap.ts";
 
@@ -11,7 +13,7 @@ export const SHARE_MAX_CHARS = 8000;
 export const SHARE_HASH_PREFIX = "#map=";
 
 export class ShareLinkError extends Error {
-  code: "too-large" | "invalid" | "unsupported";
+  code: "too-large" | "invalid" | "unsupported" | "expired";
   constructor(code: ShareLinkError["code"], message: string) {
     super(message);
     this.code = code;
@@ -25,13 +27,51 @@ interface ShareNode {
 interface SharePayload {
   v: number; title: LangMap; langs: string[];
   nodes: ShareNode[]; links: CrossLink[];
+  /** ADR 0093: optional expiry, epoch ms. Absent = never expires (old links). */
+  exp?: number;
 }
 
-export function buildSharePayload(state: MapState): SharePayload {
+/** Sender-chosen expiry choices (days). 0 = never expires (default). */
+export const SHARE_EXPIRY_DAYS = [0, 1, 7, 30] as const;
+export type ShareExpiryDays = (typeof SHARE_EXPIRY_DAYS)[number];
+
+export interface SharePayloadOptions {
+  /** Epoch ms expiry to bake into the payload; null/undefined = never. */
+  expiresAt?: number | null;
+  /** Convenience alternative: 0/1/7/30 days from `now`. Wins over expiresAt. */
+  expiryDays?: ShareExpiryDays;
+  /** Clock override (tests). Defaults to Date.now(). */
+  now?: number;
+}
+
+/** Epoch-ms expiry for a sender choice; 0 days = null (never expires). */
+export function shareExpiryFromDays(days: ShareExpiryDays, now: number = Date.now()): number | null {
+  if (!(SHARE_EXPIRY_DAYS as readonly number[]).includes(days)) {
+    throw new ShareLinkError("invalid", `Unsupported share expiry ${String(days)} days.`);
+  }
+  if (days === 0) return null;
+  return now + days * 86_400_000;
+}
+
+function resolveExpiry(opts?: SharePayloadOptions): number | undefined {
+  if (!opts) return undefined;
+  const exp = opts.expiryDays !== undefined
+    ? shareExpiryFromDays(opts.expiryDays, opts.now ?? Date.now())
+    : (opts.expiresAt ?? null);
+  if (exp === null) return undefined;
+  if (typeof exp !== "number" || !Number.isFinite(exp) || exp <= 0) {
+    throw new ShareLinkError("invalid", "Share expiry must be a positive epoch-ms timestamp.");
+  }
+  return exp;
+}
+
+export function buildSharePayload(state: MapState, opts?: SharePayloadOptions): SharePayload {
+  const exp = resolveExpiry(opts);
   return {
     v: SHARE_FORMAT_VERSION,
     title: state.title,
     langs: state.langs,
+    ...(exp !== undefined ? { exp } : {}),
     nodes: state.nodes.map((n) => {
       const sn: ShareNode = { id: n.id, t: n.text, parent: n.parent, l: n.level, x: n.x, y: n.y };
       if (Object.keys(n.def).length) sn.d = n.def;
@@ -48,10 +88,17 @@ function isLangMap(v: unknown): v is LangMap {
   return !!v && typeof v === "object" && !Array.isArray(v) && Object.values(v as Record<string, unknown>).every((x) => typeof x === "string");
 }
 
-export function payloadToState(raw: unknown): MapState {
+export function payloadToState(raw: unknown, now: number = Date.now()): MapState {
   if (!raw || typeof raw !== "object") throw new ShareLinkError("invalid", "Share payload is not an object.");
   const p = raw as SharePayload;
   if (p.v !== SHARE_FORMAT_VERSION) throw new ShareLinkError("unsupported", `Unsupported share formatVersion ${String(p.v)}.`);
+  // ADR 0093 Decision 1: an expired payload is rejected distinctly, before any
+  // node validation, so the read-only view shows "expired" instead of the map.
+  // Absent `exp` (links sent before this change) opens as before.
+  if (p.exp !== undefined) {
+    if (typeof p.exp !== "number" || !Number.isFinite(p.exp) || p.exp <= 0) throw new ShareLinkError("invalid", "Share payload has a malformed expiry.");
+    if (p.exp <= now) throw new ShareLinkError("expired", "This share link has expired.");
+  }
   if (!Array.isArray(p.langs) || !p.langs.length || !p.langs.every((l) => typeof l === "string")) throw new ShareLinkError("invalid", "Share payload has no languages.");
   if (!Array.isArray(p.nodes) || !p.nodes.length) throw new ShareLinkError("invalid", "Share payload has no topics.");
   const ids = new Set<number>();
@@ -105,9 +152,9 @@ async function inflate(bytes: Uint8Array): Promise<Uint8Array> {
 }
 
 /** Encode a map as a `#map=` fragment value. Throws ShareLinkError("too-large") past the cap. */
-export async function encodeShareFragment(state: MapState): Promise<string> {
+export async function encodeShareFragment(state: MapState, opts?: SharePayloadOptions): Promise<string> {
   if (typeof CompressionStream === "undefined") throw new ShareLinkError("unsupported", "CompressionStream is unavailable in this browser.");
-  const json = new TextEncoder().encode(JSON.stringify(buildSharePayload(state)));
+  const json = new TextEncoder().encode(JSON.stringify(buildSharePayload(state, opts)));
   const encoded = bytesToBase64url(await deflate(json));
   if (encoded.length > SHARE_MAX_CHARS) throw new ShareLinkError("too-large", `Share link is ${encoded.length} characters (max ${SHARE_MAX_CHARS}). Export a file instead.`);
   return encoded;
@@ -128,14 +175,14 @@ export interface ShareLengthEstimate {
  * Pure w.r.t. `state`: same payload/encoding as `encodeShareFragment`, no
  * side effects. Throws ShareLinkError("unsupported") without CompressionStream.
  */
-export async function estimateShareLength(state: MapState): Promise<ShareLengthEstimate> {
+export async function estimateShareLength(state: MapState, opts?: SharePayloadOptions): Promise<ShareLengthEstimate> {
   if (typeof CompressionStream === "undefined") throw new ShareLinkError("unsupported", "CompressionStream is unavailable in this browser.");
-  const json = new TextEncoder().encode(JSON.stringify(buildSharePayload(state)));
+  const json = new TextEncoder().encode(JSON.stringify(buildSharePayload(state, opts)));
   const length = bytesToBase64url(await deflate(json)).length;
   return { length, max: SHARE_MAX_CHARS, overBy: Math.max(0, length - SHARE_MAX_CHARS), fits: length <= SHARE_MAX_CHARS };
 }
 
-export async function decodeShareFragment(fragment: string): Promise<MapState> {
+export async function decodeShareFragment(fragment: string, now: number = Date.now()): Promise<MapState> {
   if (typeof DecompressionStream === "undefined") throw new ShareLinkError("unsupported", "DecompressionStream is unavailable in this browser.");
   const value = fragment.startsWith(SHARE_HASH_PREFIX) ? fragment.slice(SHARE_HASH_PREFIX.length) : fragment;
   if (!value || value.length > SHARE_MAX_CHARS * 2) throw new ShareLinkError("invalid", "Share link is empty or too long.");
@@ -146,7 +193,7 @@ export async function decodeShareFragment(fragment: string): Promise<MapState> {
     if (e instanceof ShareLinkError) throw e;
     throw new ShareLinkError("invalid", "Share link could not be decoded.");
   }
-  return payloadToState(json);
+  return payloadToState(json, now);
 }
 
 /** Extract a `#map=` fragment from a hash string, or null. */

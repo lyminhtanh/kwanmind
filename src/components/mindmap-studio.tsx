@@ -784,6 +784,10 @@ export function MindmapStudio() {
   // ADR 0037: shared-map read-only view decoded from `#map=`; never touches the library until explicit save.
   const [sharedMap, setSharedMap] = useState<MapState | null>(null);
   const [sharedError, setSharedError] = useState(false);
+  const [sharedExpired, setSharedExpired] = useState(false);
+  // ADR 0093 Decision 1: sender-chosen share-link expiry; 0 = never (default,
+  // so links created before this choice behave exactly as before).
+  const [shareExpiryDays, setShareExpiryDays] = useState<0 | 1 | 7 | 30>(0);
   useEffect(() => {
     // Lazy (ADR 0045): share-link chunk loads only when a #map= link is opened.
     if (!window.location.hash.startsWith("#map=")) return;
@@ -793,7 +797,12 @@ export function MindmapStudio() {
       const frag = shareFragmentFromHash(window.location.hash);
       if (!frag) return;
       try { const s = await decodeShareFragment(frag); if (!cancelled) setSharedMap(s); }
-      catch { if (!cancelled) setSharedError(true); }
+      catch (e) {
+        if (cancelled) return;
+        // ADR 0093: expired links get their own notice instead of opening / generic error.
+        if (e && typeof e === "object" && "code" in e && e.code === "expired") setSharedExpired(true);
+        else setSharedError(true);
+      }
     })();
     return () => { cancelled = true; };
   }, []);
@@ -3493,10 +3502,11 @@ export function MindmapStudio() {
   }, [ioOpen, map]);
   const createShareLink = async () => {
     const { encodeShareFragment, estimateShareLength, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, ShareLinkError } = await import("@/lib/share-link");
+    const shareOpts = { expiryDays: shareExpiryDays } as const;
     // Pre-flight (item #6): warn with the overage BEFORE the privacy confirm,
     // so an oversized map never dead-ends after the user already confirmed.
     try {
-      const est = await estimateShareLength(map);
+      const est = await estimateShareLength(map, shareOpts);
       if (!est.fits) {
         setShareOver({ length: est.length, overBy: est.overBy, max: est.max });
         ioFeedback(t.shareTooLargePrecheck.replace("{len}", String(est.length)).replace("{over}", String(est.overBy)).replace("{max}", String(est.max)), true);
@@ -3506,7 +3516,7 @@ export function MindmapStudio() {
     } catch { /* unsupported browser: fall through to the confirm + encode path */ }
     if (!window.confirm(t.sharePrivacy)) return;
     try {
-      const frag = await encodeShareFragment(map);
+      const frag = await encodeShareFragment(map, shareOpts);
       const url = `${window.location.pathname}${window.location.search}${SHARE_HASH_PREFIX}${frag}`;
       const full = new URL(url, window.location.href).href;
       let copied = false;
@@ -5069,6 +5079,11 @@ export function MindmapStudio() {
               ))}
             </div>
           </div>
+        ) : sharedExpired ? (
+          <div role="alert" style={{ marginBottom: 12, border: "1px solid var(--line, #ccc)", borderRadius: 10, padding: 12, background: "var(--surface, #fff)" }}>
+            <strong>{t.shareExpiredTitle}</strong>
+            <p className="km-hint">{t.shareExpiredNote}</p>
+          </div>
         ) : sharedError ? (
           <p className="km-hint err" role="alert">{t.shareInvalid}</p>
         ) : null}
@@ -5096,6 +5111,8 @@ export function MindmapStudio() {
             onShareLink={() => void createShareLink()}
             onSharePage={() => void exportSharePage()}
             shareOver={shareOver}
+            shareExpiryDays={shareExpiryDays}
+            onShareExpiryChange={setShareExpiryDays}
             onPublishPage={() => void exportPublishPage()}
             mapName={active.name}
             onClose={() => { setIoOpen(false); setShareOver(null); focusCloudBtn(); }}

@@ -68,3 +68,38 @@ test("garbage and wrong version are rejected", async () => {
   assert.throws(() => payloadToState({ v: 99, langs: ["vi"], nodes: [{ id: 1, t: { vi: "x" }, parent: 0 }] }), (e) => e.code === "unsupported");
   assert.throws(() => payloadToState({ v: 1, langs: ["vi"], nodes: [{ id: 1, t: { vi: "x" }, parent: 0 }, { id: 1, t: { vi: "y" }, parent: 1 }] }), (e) => e.code === "invalid");
 });
+
+test("ADR 0093: no exp by default (old behaviour unchanged)", () => {
+  const p = buildSharePayload(state);
+  assert.equal("exp" in p, false);
+  assert.equal(buildSharePayload(state, { expiryDays: 0 }).exp, undefined);
+});
+
+test("ADR 0093: expiryDays bakes exp = now + days, expiresAt passthrough", () => {
+  const now = 1_700_000_000_000;
+  assert.equal(buildSharePayload(state, { expiryDays: 1, now }).exp, now + 86_400_000);
+  assert.equal(buildSharePayload(state, { expiryDays: 7, now }).exp, now + 7 * 86_400_000);
+  assert.equal(buildSharePayload(state, { expiryDays: 30, now }).exp, now + 30 * 86_400_000);
+  assert.equal(buildSharePayload(state, { expiresAt: now + 1234 }).exp, now + 1234);
+  assert.throws(() => buildSharePayload(state, { expiryDays: 3 }), (e) => e.code === "invalid");
+  assert.throws(() => buildSharePayload(state, { expiresAt: -5 }), (e) => e.code === "invalid");
+});
+
+test("ADR 0093: payloadToState rejects expired with distinct code, accepts before/at boundary", () => {
+  const now = 1_700_000_000_000;
+  const p = buildSharePayload(state, { expiryDays: 1, now });
+  assert.equal(payloadToState(p, now + 86_400_000 - 1).nodes.length, 3);
+  assert.throws(() => payloadToState(p, now + 86_400_000), (e) => e.code === "expired");
+  assert.throws(() => payloadToState(p, now + 86_400_001), (e) => e.code === "expired");
+  assert.throws(() => payloadToState({ ...p, exp: "soon" }, now), (e) => e.code === "invalid");
+  assert.throws(() => payloadToState({ ...p, exp: 0 }, now), (e) => e.code === "invalid");
+});
+
+test("ADR 0093: round-trip with expiry opens before, expired after", async () => {
+  const now = 1_700_000_000_000;
+  const frag = await encodeShareFragment(state, { expiresAt: now + 60_000 });
+  assert.equal((await decodeShareFragment(frag, now + 59_999)).nodes.length, 3);
+  await assert.rejects(decodeShareFragment(frag, now + 60_000), (e) => e instanceof ShareLinkError && e.code === "expired");
+  const never = await encodeShareFragment(state);
+  assert.equal((await decodeShareFragment(never, now + 10 * 365 * 86_400_000)).nodes.length, 3);
+});
