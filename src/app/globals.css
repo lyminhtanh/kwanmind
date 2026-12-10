@@ -219,6 +219,8 @@ html.easy-read .km-top .km-easy-label { display: block; }
 .km-topright .km-presentbtn { white-space: nowrap; }
 .km-topright > button, .km-top .km-libwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
+/* ADR 0060: at <=480px the floatbar is icon-only; full-text entry is the \u22ef menu. */
+@media (max-width: 480px) { .km-floatbar .km-docklab { display: none; } }
 .km-dock > button, .km-dock .km-seg button, .km-floatbar > button, .km-floatbar .km-popwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-detailcol { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .km-detailnote { display: block; max-width: 260px; text-align: center; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: var(--ink); }
@@ -389,8 +391,15 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 .km-gal-sw { display: block; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-xs); }
 .km-gal-node { display: block; border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 1px var(--space-xs); font-size: var(--text-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.km-ol li { position: relative; }
-.km-ol-actions { position: absolute; right: var(--space-xs); top: 0; display: inline-flex; }
+.km-ol li { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; }
+.km-ol .ot { flex: 0 1 auto; min-width: 0; }
+.km-ol li > ul { flex: 1 1 100%; }
+/* ADR 0060: full visible labels; the action cluster is in-flow and wraps to a
+   second line inside the same row when it cannot fit beside the topic text —
+   never shrunk, clipped, or horizontally scrolled. */
+.km-ol-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; flex: 1 1 18rem; max-width: 100%; }
+.km-ol-actions .km-ol-btn { white-space: nowrap; }
+.km-ol-actions .km-ol-griplabel { display: inline-flex; align-items: center; min-height: 48px; white-space: nowrap; color: var(--ink-soft); padding: 0 var(--space-xs); }
 .km-ol .km-ol-grip { cursor: grab; touch-action: none; padding: 0 var(--space-xs); color: var(--ink-soft); min-width: 48px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; }
 .km-ol .km-ol-btn { min-width: 48px; min-height: 48px; margin-left: var(--space-xs); }
 .km-moveundo { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-sm); }
