@@ -6,10 +6,11 @@ interface Props {
   value: TopicIconId | null;
   noneLabel: string;
   onPick: (id: TopicIconId) => void;
+  locked?: boolean;
   onRemove: () => void;
 }
 
-export function IconPicker({ labels, value, noneLabel, onPick, onRemove }: Props) {
+export function IconPicker({ labels, value, noneLabel, locked = false, onPick, onRemove }: Props) {
   return (
     <div className="km-iconpicker">
       <div className="km-iconrow" role="group">
@@ -21,6 +22,7 @@ export function IconPicker({ labels, value, noneLabel, onPick, onRemove }: Props
             aria-label={labels[id]}
             title={labels[id]}
             aria-pressed={value === id}
+            disabled={locked}
             onClick={() => onPick(id)}
           >
             <span aria-hidden="true">
@@ -30,7 +32,7 @@ export function IconPicker({ labels, value, noneLabel, onPick, onRemove }: Props
           </button>
         ))}
       </div>
-      <button type="button" className="km-iconnone" disabled={value === null} onClick={onRemove}>
+      <button type="button" className="km-iconnone" disabled={locked || value === null} onClick={onRemove}>
         {noneLabel}
       </button>
     </div>

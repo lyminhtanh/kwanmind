@@ -113,7 +113,7 @@ test("JSON file import: confirms before commit, cancel leaves map intact, same f
 test("replace all at 1 occurrence confirms, Enter does nothing, one Undo restores (ADR 0073.4)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
-  await page.getByRole("button", { name: "Thay thế…" }).click();
+  await page.getByRole("button", { name: "Tìm và thay thế…" }).click();
   const panel = page.getByRole("dialog", { name: "Tìm và thay thế…" });
   await panel.getByRole("textbox", { name: "Tìm" }).fill("Tokenizer");
   await panel.getByRole("textbox", { name: "Thay bằng" }).fill("Bộ tách");

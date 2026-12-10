@@ -1781,6 +1781,7 @@ export function MindmapStudio() {
   };
 
   const createMapFromTemplate = async (templateId: string) => {
+    try {
     const { loadTemplateBody, templateIndexEntry } = await import("@/lib/templates/templates");
     const entry_meta = templateIndexEntry(templateId);
     if (!entry_meta) return;
@@ -1798,6 +1799,9 @@ export function MindmapStudio() {
     };
     setLibEdited(addLibraryEntry(flushed, entry));
     markWelcome("acted");
+    } catch {
+      ioFeedback(t.templateCreateError, true);
+    }
   };
 
   const renameMap = (id: string, name: string) => {
@@ -1932,8 +1936,9 @@ export function MindmapStudio() {
     setPaletteOpen(true);
   };
 
-  // Locked maps get no find-and-replace path at all (PO-FR7); focus mode
-  // and presentation keep the command absent like the other editors.
+  // Locked maps: find-and-replace stays visible as a blocked button
+  // (Nút bị chặn, GLOSSARY) but never opens the panel; focus mode and
+  // presentation keep the command absent like the other editors.
   const openFindReplace = (opener?: HTMLElement | null, focusField: "find" | "replace" = "find") => {
     if (locked || focusMode || presentation) return;
     setFrFocusField(focusField);
@@ -3466,7 +3471,7 @@ export function MindmapStudio() {
       let copied = false;
       try { await navigator.clipboard.writeText(full); copied = true; } catch { /* show in panel text */ }
       setIoText(full);
-      ioFeedback(copied ? t.shareCopied : full, false);
+      ioFeedback(copied ? t.shareCopied : t.shareCopyFailed, !copied);
     } catch (e) {
       if (e instanceof ShareLinkError && e.code === "too-large") ioFeedback(t.shareTooLarge.replace("{max}", String(SHARE_MAX_CHARS)), true);
       else ioFeedback(e instanceof Error ? e.message : String(e), true);
@@ -4398,11 +4403,9 @@ export function MindmapStudio() {
       cmd("level2", `${V.detailLevel} — ${V.details}`, `${E.detailLevel} — ${E.details}`, () => trackLevelChange(2)),
       cmd("level3", `${V.detailLevel} — ${V.full}`, `${E.detailLevel} — ${E.full}`, () => trackLevelChange(3)),
     );
-    if (!locked) {
-      out.push(
-        cmd("findReplace", V.frCommand, E.frCommand, () => openFindReplace(moreBtnRef.current), "Ctrl/⌘+F"),
-      );
-    }
+    out.push(
+      cmd("findReplace", V.frCommand, E.frCommand, () => openFindReplace(moreBtnRef.current), "Ctrl/⌘+F", locked, locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
+    );
     if (view === "map") {
       out.push(
         cmd("zoomOut", V.zoomOut, E.zoomOut, zoomOut),
@@ -4881,11 +4884,11 @@ export function MindmapStudio() {
                   <button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
                     {t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
                   </button>
-                  <span className="km-sep km-seph" aria-hidden="true" />
-                  <div className="km-moregroup">{t.moreGroupStudy}</div>
                   <button role="menuitem" onClick={() => { setGuideOpen(true); closeMore(); }}>
                     {t.help}
                   </button>
+                  <span className="km-sep km-seph" aria-hidden="true" />
+                  <div className="km-moregroup">{t.moreGroupStudy}</div>
                   <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
                     <span className="km-menuitemrow"><span>{t.moreStudyHint}</span><span aria-hidden="true">›</span></span>
                   </button>
@@ -4976,9 +4979,7 @@ export function MindmapStudio() {
                 </button>
               ) : null}
             </span>
-            {locked ? null : (
-              <button onClick={(e) => openFindReplace(e.currentTarget)}>{t.frOpen}</button>
-            )}
+            <button className={locked ? "km-ol-blocked" : undefined} aria-disabled={locked || undefined} aria-label={locked ? t.blockedLockedReason.replace("{label}", t.frOpen) : undefined} title={locked ? t.blockedLockedReason.replace("{label}", t.frOpen) : undefined} onClick={(e) => { if (!locked) openFindReplace(e.currentTarget); }}>{t.frOpen}</button>
             <button className={onlyUnfinished ? "on" : ""} aria-pressed={onlyUnfinished} onClick={() => setOnlyUnfinished((v) => !v)}>
               <span>{t.onlyUnfinished}</span>
               <span aria-hidden="true" className={`km-togglepill${onlyUnfinished ? " on" : ""}`}>{onlyUnfinished ? t.featureOn : t.featureOff}</span>
@@ -5327,6 +5328,10 @@ export function MindmapStudio() {
                                   }
                                 }}
                               />
+                              <span className="km-edit-actions">
+                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); finishEdit(); }}>{t.editDone}</button>
+                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => cancelEditSession(s)); }}>{t.cancel}</button>
+                              </span>
                               <span className="km-ol-hint">{t.editHint}</span>
                               </>
                             ) : (
@@ -5496,11 +5501,14 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                                     labels={iconLabels}
                                     value={selTopic.icon}
                                     noneLabel={t.clearIcon}
+                                    locked={locked}
                                     onPick={(id) => {
+                                      if (locked) return;
                                       commit(setTopicIcon(map, sel, id));
                                       setIconPopSel(null);
                                     }}
                                     onRemove={() => {
+                                      if (locked) return;
                                       commit(setTopicIcon(map, sel, null));
                                       setIconPopSel(null);
                                     }}
@@ -5749,6 +5757,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 blockedFilteredReason={t.blockedFilteredReason}
                 filteredHint={t.outlineFilteredHint}
                 editHint={t.outlineEditHint}
+                editDoneLabel={t.editDone}
+                editCancelLabel={t.cancel}
                 editHintFiltered={t.outlineFilteredEditHint}
                 jumpLabel={t.outlineJump}
                 addChildLabel={t.outlineAddChild}
@@ -5895,10 +5905,10 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             }}
             iconLabels={iconLabels}
             onPickIcon={(id) => {
-              if (selected) commit(setTopicIcon(map, selected.id, id));
+              if (selected && !locked) commit(setTopicIcon(map, selected.id, id));
             }}
             onRemoveIcon={() => {
-              if (selected) commit(setTopicIcon(map, selected.id, null));
+              if (selected && !locked) commit(setTopicIcon(map, selected.id, null));
             }}
             imageUrl={selected?.image ? imageUrls[selected.image.ref] ?? null : null}
             imageOverBudget={map.nodes.reduce((sum, n) => sum + (n.image?.bytes ?? 0), 0) > 50 * 1024 * 1024}
