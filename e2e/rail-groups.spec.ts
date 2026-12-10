@@ -7,7 +7,8 @@ test("rail groups: definition first, decoration collapsed by default, state reme
   await page.goto("/");
   await page.evaluate(() => localStorage.removeItem("kwanmind.railMore"));
   await page.reload();
-  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
   const rail = page.locator(".km-rail");
   await expect(rail).toBeVisible();
 
@@ -34,7 +35,8 @@ test("rail groups: definition first, decoration collapsed by default, state reme
 
   // Remembered on this device across reload.
   await page.reload();
-  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
   await expect(page.getByTestId("rail-more-toggle")).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#km-rail-more")).toBeAttached();
 });
@@ -43,7 +45,8 @@ test("rail groups: existing decoration is summarised in the header without auto-
   await page.goto("/");
   await page.evaluate(() => localStorage.setItem("kwanmind.railMore", "closed"));
   await page.reload();
-  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
   await expect(page.locator(".km-rail")).toBeVisible();
   // Default starter map first topic may or may not carry decoration; if the
   // summary is present it must name an existing locked label and stay collapsed.
@@ -59,7 +62,8 @@ test("rail groups: existing decoration is summarised in the header without auto-
 // with a make-task action instead of hiding the due group entirely.
 test("due note: plain topic explains hạn + make-task reveals the due group", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
   const rail = page.locator(".km-rail");
   await expect(rail).toBeVisible();
   await expect(page.getByTestId("due-note-non-task")).toBeHidden(); // root: no note

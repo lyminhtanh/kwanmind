@@ -3904,20 +3904,6 @@ export function MindmapStudio() {
               : activeCloudStatus === "unsupported"
                 ? t.cloudUnsupportedLabel
                 : t.cloudUnlinked;
-  const cloudShortLabel =
-    activeCloudStatus === "clean"
-      ? t.cloudShortSaved
-      : activeCloudStatus === "dirty"
-        ? t.cloudShortUnsaved
-        : activeCloudStatus === "saving"
-          ? t.cloudShortSaving
-          : activeCloudStatus === "failed"
-            ? t.cloudShortError
-            : activeCloudStatus === "relogin"
-              ? t.cloudShortRelogin
-              : activeCloudStatus === "unsupported"
-                ? t.cloudShortUnsupported
-                : t.cloudShortUnlinked;
   const cloudTogglesPanel =
     activeCloudStatus === "clean" ||
     activeCloudStatus === "unlinked" ||
@@ -4236,9 +4222,6 @@ export function MindmapStudio() {
             </>
           ) : null}
         </span>
-        <div className="km-brand" role="img" aria-label="Kwanmind">
-          <Sprout className="lg" />
-        </div>
         <span className="km-mapname" title={active.name}>{active.name}</span>
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
           <button className={view === "map" ? "on" : ""} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
@@ -4248,23 +4231,6 @@ export function MindmapStudio() {
             {t.outline}
           </button>
         </div>
-        {!narrow ? (
-        <span className="km-popwrap">
-          <button aria-label={t.layoutGroup} title={t.layoutGroup} aria-expanded={layoutOpen} onClick={() => { setLayoutOpen((v) => !v); setMorePage(null); }}>
-            {t.layoutGroup}<span aria-hidden="true">{" ▾"}</span>
-          </button>
-          {layoutOpen ? (
-            <>
-              <button className="km-popscrim" aria-label={t.layoutGroup} onClick={() => setLayoutOpen(false)} />
-              <div className="km-pop km-menucol" role="menu" aria-label={t.layoutGroup}>
-                {([["auto", t.layoutAuto, t.layoutAutoDesc], ["topdown", t.layoutTopdown, t.layoutTopdownDesc], ["balanced", t.layoutBalanced, t.layoutBalancedDesc], ["radial", t.layoutRadial, t.layoutRadialDesc], ["free", t.layoutFree, t.layoutFreeDesc]] as [LayoutMode, string, string][]).map(([value, label, desc]) => (
-                  <button key={value} role="menuitemradio" aria-checked={mode === value} className={mode === value ? "on" : ""} onClick={() => { chooseMode(value); setLayoutOpen(false); }}><span>{label}</span><span className="km-layoutdesc">{desc}</span></button>
-                ))}
-              </div>
-            </>
-          ) : null}
-        </span>
-        ) : null}
         <div className="km-topright">
         <button
           ref={cloudBtnRef}
@@ -4277,34 +4243,13 @@ export function MindmapStudio() {
           onClick={onCloudPress}
         >
           <HeaderIcon id="cloud" cloudState={activeCloudStatus} />
-          <span className="km-easy-label">{cloudShortLabel}</span>
         </button>
         {locked ? (
-          <span className="km-narrow-lockchip" role="status"><HeaderIcon id="lock" /><span>{t.narrowLocked}</span></span>
+          <button className="km-narrow-lockchip" aria-label={t.unlockEditing} title={t.unlockEditing} aria-pressed={locked} onClick={toggleLock}><HeaderIcon id="lock" /><span>{t.narrowLocked}</span></button>
         ) : null}
         {activeCloudStatus === "dirty" || activeCloudStatus === "saving" || activeCloudStatus === "failed" || activeCloudStatus === "relogin" ? (
           <span className="km-narrow-clouddot" role="status" aria-label={`${t.cloudAttention}: ${cloudStatusLabel}`} title={cloudStatusLabel} data-cloud-attention={activeCloudStatus} />
         ) : null}
-        <button
-          className={`km-iconbtn km-railbtn${railOpen ? " on" : ""}`}
-          aria-label={t.railToggle}
-          title={t.railToggle}
-          aria-pressed={railOpen}
-          onClick={toggleRail}
-        >
-          <HeaderIcon id="rail" />
-          <span className="km-easy-label">{t.railToggle}</span>
-        </button>
-        <button
-          className={`km-iconbtn km-lockbtn${locked ? " on" : ""}`}
-          aria-label={locked ? t.unlockEditing : t.lockEditing}
-          title={locked ? t.unlockEditing : t.lockEditing}
-          aria-pressed={locked}
-          onClick={toggleLock}
-        >
-          <HeaderIcon id={locked ? "lock" : "unlock"} />
-          <span className="km-easy-label">{locked ? t.unlockEditing : t.lockEditing}</span>
-        </button>
         <button
           ref={guideBtnRef}
           className={`km-iconbtn km-guidebtn${guideOpen ? " on" : ""}`}
@@ -4315,10 +4260,6 @@ export function MindmapStudio() {
         >
           <HeaderIcon id="guide" />
           <span className="km-easy-label">{t.guideShort}</span>
-        </button>
-        <button className="km-iconbtn km-focusbtn" aria-label={t.focusMode} title={t.focusTip} aria-pressed={focusMode} onClick={enterFocus}>
-          <HeaderIcon id="focus" />
-          <span className="km-easy-label">{t.focusShort}</span>
         </button>
         <button className="km-iconbtn km-presentbtn" aria-label={t.present} title={t.present} onClick={() => enterPresentation()}>{t.present}</button>
         <span className="km-popwrap">
@@ -4412,7 +4353,7 @@ export function MindmapStudio() {
                 >
                   {t.canvasNew}
                 </button>
-                {narrow ? (<>
+                <>
                 <span className="km-sep km-seph" aria-hidden="true" />
                 <div className="km-lb">{t.layoutGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.layoutGroup}>
@@ -4432,7 +4373,7 @@ export function MindmapStudio() {
                     {t.layoutFree}
                   </button>
                 </div>
-                </>) : null}
+                </>
                 <div className="km-lb">{t.languageGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.languageGroup}>
                   <button className={ui === "vi" ? "on" : ""} onClick={() => setUi("vi")}>
@@ -4523,11 +4464,16 @@ export function MindmapStudio() {
                       {t.library}
                     </button>
                   ) : null}
-                  {narrow480 ? (
-                    <button role="menuitem" onClick={() => { closeMore(); enterFocus(); }}>
-                      {t.focusMode}
-                    </button>
-                  ) : null}
+                  <button role="menuitem" aria-haspopup="dialog" onClick={() => { setMorePage("display"); requestAnimationFrame(() => backBtnRef.current?.focus()); }}>
+                    <span>{`${t.layoutGroup}: ${mode === "auto" ? t.layoutAuto : mode === "topdown" ? t.layoutTopdown : mode === "balanced" ? t.layoutBalanced : mode === "radial" ? t.layoutRadial : t.layoutFree}`}</span> <span aria-hidden="true">{"›"}</span>
+                  </button>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO side-panel toggle state */}
+                  <button role="menuitem" aria-pressed={railOpen} onClick={() => { closeMore(); toggleRail(); }}>
+                    <span>{t.railToggle}</span>
+                  </button>
+                  <button role="menuitem" onClick={() => { closeMore(); enterFocus(); }}>
+                    <span className="km-menuitemrow"><span>{t.focusMode}</span><span className="km-layoutdesc">{t.focusTip}</span></span>
+                  </button>
                   <div className="km-moregroup">{t.moreGroupMap}</div>
                   {narrow480 ? (
                     <button role="menuitem" onClick={() => { closeMore(); enterPresentation(); }}>
