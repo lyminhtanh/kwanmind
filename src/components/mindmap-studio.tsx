@@ -218,7 +218,7 @@ import { CommandPalette, type PaletteCommand } from "./studio/CommandPalette";
 import { FindReplacePanel } from "./studio/FindReplacePanel";
 import { IconPicker } from "./studio/IconPicker";
 import { ShapePicker } from "./studio/ShapePicker";
-import { LinkIcon, TopicIcon } from "./studio/TopicIcon";
+import { AttachmentIcon, LinkIcon, TopicIcon } from "./studio/TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 import { JsonPanel } from "./studio/JsonPanel";
 import { LibraryPanel } from "./studio/LibraryPanel";
@@ -5453,6 +5453,11 @@ export function MindmapStudio() {
                             >
                               <LinkIcon size={16} />
                             </a>
+                          ) : null}
+                          {n.attachments?.length ? (
+                            <span className="km-nodeicon km-attachbadge" role="img" aria-label={t.nodeAttachmentsBadge.replace("{n}", String(n.attachments.length))} title={t.nodeAttachmentsBadge.replace("{n}", String(n.attachments.length))}>
+                              <AttachmentIcon size={16} />{n.attachments.length}
+                            </span>
                           ) : null}
                           <div className="tx">
                             {editing === n.id ? (
