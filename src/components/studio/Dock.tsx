@@ -19,6 +19,9 @@ interface Props {
   onZoomIn: () => void;
   onFit: () => void;
   onRoot: () => void;
+  rootDisabledReason?: string;
+  collapsed?: boolean;
+  onCollapsedChange?: (collapsed: boolean) => void;
   wide900?: boolean;
   zoomLevel?: number;
 }
@@ -55,6 +58,9 @@ export function Dock({
   onZoomIn,
   onFit,
   onRoot,
+  rootDisabledReason,
+  collapsed = false,
+  onCollapsedChange,
   wide900 = false,
   zoomLevel = 1,
 }: Props) {
@@ -77,6 +83,17 @@ export function Dock({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [zoomOpen]);
+  if (collapsed) {
+    return (
+      <div className="km-dockw km-dockw-collapsed">
+        <div className="km-dock km-dock-collapsed" role="toolbar" aria-label={t.dockControls}>
+          <button className="km-dock-undo" aria-label={t.undone} title={`${t.undone} (Ctrl/⌘+Z)`} disabled={undoDisabled} onClick={onUndo}><span aria-hidden="true">{"↶"}</span><span className="km-docklab">{t.undone}</span></button>
+          <button className="km-dock-redo" aria-label={t.redone} title={`${t.redone} (Ctrl/⌘+Shift+Z)`} disabled={redoDisabled} onClick={onRedo}><span aria-hidden="true">{"↷"}</span><span className="km-docklab">{t.redone}</span></button>
+          <button className="km-dock-expand" aria-label={t.showToolbar} title={t.showToolbar} aria-expanded={false} onClick={() => onCollapsedChange?.(false)}><span aria-hidden="true">{"⌃"}</span><span className="km-docklab">{t.showToolbar}</span></button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="km-dockw">
       <div className={narrowDock ? "km-dock km-dock-narrow" : "km-dock"} role="toolbar" aria-label={t.dockControls}>
@@ -164,7 +181,8 @@ export function Dock({
             )}
           </>
         )}
-        <button className="km-dock-root" aria-label={t.rootTip} title={t.rootTip} onClick={onRoot}>
+        <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><span aria-hidden="true">{"⌄"}</span><span className="km-docklab">{t.hideToolbar}</span></button>
+        <button className="km-dock-root" aria-label={rootDisabledReason ? `${t.rootTip} — ${rootDisabledReason}` : t.rootTip} title={rootDisabledReason ?? t.rootTip} disabled={!!rootDisabledReason} onClick={onRoot}>
           <RootIcon />
           <span className="km-docklab">{t.rootShort}</span>
         </button>

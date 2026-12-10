@@ -30,9 +30,12 @@ Two surfaces, no overlap of duties:
 1. **Bottom dock (always rendered, app-level verbs only).** Fixed core on
    every width/mode: Hoàn tác, Làm lại, Mức chi tiết (segmented + footnote
    where width allows), Vừa khung, Thu phóng (⋯ popover: Thu nhỏ/Phóng to),
-   Về gốc. Nothing in the core is ever hidden, folded into ⋯, or scrolled
+   Về gốc. Nothing in the core is hidden, folded into ⋯, or scrolled
    away (ADR 0055 invariant reaffirmed; the ADR 0048 narrow Redo fold is
-   deleted, not relabelled). At ≤480px: two-row wrap, row 1 = Hoàn tác /
+   deleted, not relabelled) — sole exception per ADR 0067: the user may
+   actively collapse the dock to a minimal pill that still keeps
+   Hoàn tác/Làm lại visible. Fit bottom inset = measured dock height + 16px
+   at every width (replaces the fixed 72px FIT_INSETS.bottom for the dock). At ≤480px: two-row wrap, row 1 = Hoàn tác /
    Làm lại / Vừa khung / Về gốc, row 2 = Mức chi tiết + Thu phóng ⋯.
    The detail footnote shows only above 640px (ADR 0048 unchanged); below
    that the segmented buttons keep their tooltips.

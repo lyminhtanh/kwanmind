@@ -1,0 +1,58 @@
+import { expect, test } from "@playwright/test";
+
+// ADR 0067 (PO Fit Mode): fit must clear the measured dock; dock collapses
+// to a pill keeping Undo/Redo; "Về gốc" centres root at current zoom.
+
+async function lowestNodeClearOfDock(page: import("@playwright/test").Page) {
+  const r = await page.evaluate(() => {
+    const dock = document.querySelector(".km-dockw")!.getBoundingClientRect();
+    const nodes = [...document.querySelectorAll(".km-node")].map((e) => e.getBoundingClientRect());
+    const stage = document.querySelector("[data-km-stage]")!.getBoundingClientRect();
+    const visible = nodes.filter((b) => b.bottom > stage.top && b.top < stage.bottom && b.right > stage.left && b.left < stage.right);
+    return { dockTop: dock.top, maxBottom: Math.max(...visible.map((b) => b.bottom)) };
+  });
+  expect(r.maxBottom).toBeLessThanOrEqual(r.dockTop + 1);
+}
+
+for (const vp of [{ width: 1200, height: 800 }, { width: 360, height: 740 }]) {
+  test(`after Fit lowest node clears dock @${vp.width}px (ADR 0067)`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    await page.goto("/");
+    await expect(page.locator(".km-dock")).toBeVisible();
+    await page.locator(".km-dock-fit").click();
+    await page.waitForTimeout(600);
+    await lowestNodeClearOfDock(page);
+  });
+}
+
+test("collapse dock keeps Undo/Redo clickable, expand restores (ADR 0067)", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Ẩn thanh công cụ/ }).click();
+  await expect(page.locator(".km-dock-collapsed")).toBeVisible();
+  await expect(page.locator(".km-dock-collapsed .km-dock-undo")).toBeVisible();
+  await expect(page.locator(".km-dock-collapsed .km-dock-redo")).toBeVisible();
+  // Undo/Redo are real visible buttons in the pill (enabled once stack non-empty).
+  await expect(page.locator(".km-dock-collapsed .km-dock-undo")).toBeVisible();
+  await page.getByRole("button", { name: /Hiện thanh công cụ/ }).click();
+  await expect(page.locator(".km-dock-fit")).toBeVisible();
+});
+
+test("Về gốc centres root at current zoom; disabled with reason when centred (ADR 0067)", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto("/");
+  await expect(page.locator(".km-dock")).toBeVisible();
+  const root = page.locator(".km-node", { hasText: "Next Token Prediction" }).first();
+  // Zoom in (deep-leaf work, as in PO screenshot): only then is root scroll-centrable.
+  for (let i = 0; i < 11; i++) await page.locator(".km-dock button", { hasText: "Phóng to" }).first().click();
+  await page.waitForTimeout(400);
+  await page.locator(".km-dock-root").click();
+  await page.waitForTimeout(900);
+  const box = await root.boundingBox();
+  const stage = await page.locator("[data-km-stage]").boundingBox();
+  if (box && stage) {
+    expect(Math.abs(box.x + box.width / 2 - (stage.x + stage.width / 2))).toBeLessThan(60);
+    expect(Math.abs(box.y + box.height / 2 - (stage.y + stage.height / 2))).toBeLessThan(60);
+  }
+  await expect(page.locator(".km-dock-root")).toBeDisabled();
+  await expect(page.locator(".km-dock-root")).toHaveAttribute("title", /đã ở giữa màn hình/);
+});

@@ -29,7 +29,7 @@ test("narrow viewport: two-row dock, Redo visible, no horizontal scroll, ≥48px
   const dock = page.locator(".km-dock-narrow");
   await expect(dock).toBeVisible();
   // Row 1 always visible without scrolling the dock.
-  for (const name of ["Hoàn tác", "Làm lại", "Vừa khung", "Về Chủ đề gốc"]) {
+  for (const name of ["Hoàn tác", "Làm lại", "Vừa khung", "Cuộn tới Chủ đề gốc (giữ mức zoom hiện tại)"]) {
     await expect(page.getByRole("button", { name, exact: true }).first()).toBeVisible();
   }
   await expect(page.locator(".km-dock button", { hasText: "Thu phóng" }).first()).toBeVisible();
