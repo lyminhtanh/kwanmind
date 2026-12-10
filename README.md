@@ -3,11 +3,13 @@
 Vẽ ý nghĩ, nhẹ như mây. Sơ đồ tư duy dễ thương: chức năng gọn như
 SimpleMind, giao diện yên tĩnh như một ứng dụng đọc.
 
-A mind map opens with the sample topic tree (Next Token Prediction /
-Dự đoán token kế tiếp). Draw, collapse, check off, cross-link, switch
-between the map and its Dàn ý, and export the map as JSON — all in the
-browser, no account. See `GLOSSARY.md` for the locked vocabulary and
-`docs/design.md` for the visual spec and brand.
+A mind-map studio that runs entirely in the browser by default. On first
+open it shows the built-in sample map (Next Token Prediction / Dự đoán
+token kế tiếp), which is an ordinary, freely editable Bản đồ. From there
+you can draw on the canvas or in the Dàn ý, save maps in the Thư viện,
+sync them to your own Google Drive, share them read-only, or publish them
+as self-contained HTML pages. See `GLOSSARY.md` for the locked vocabulary
+and `docs/design.md` for the visual spec and brand.
 
 ## Run locally
 
@@ -22,9 +24,87 @@ npm run dev        # http://localhost:3000
 |---|---|
 | `npm run lint` | ESLint passes |
 | `npm run typecheck` | Next typegen + `tsc --noEmit` |
-| `npm run test:unit` | Pure map logic in `src/lib/mindmap.ts` |
+| `npm run test:unit` | Pure logic suites under `src/lib/` and `src/features/` (map model, OPML, Drive, share/publish, style sheets, TTS, templates, guide, …) plus the cloud-guide Worker |
 | `npm test` | Playwright end-to-end (builds and starts the app) |
 | `npm run build` | Production build |
+
+## The studio
+
+- **Canvas and Dàn ý (outline)** — one Bản đồ, two views. The canvas
+  supports auto / top-down / balanced / radial / free layouts, collapse,
+  check off Việc, Liên kết chéo, lasso selection, pinch zoom, long-press
+  and right-click context menus, and copy/paste of whole Nhánh. The
+  outline is editable inline (Enter for a sibling, Tab/Shift+Tab to
+  indent, ⋮⋮ grip to reorder) and can filter to Việc chưa xong.
+- **Thư viện** — every map in one place, grouped in flat Thư mục, with a
+  starter-map gallery (Mẫu bản đồ) whose picks mint a fresh Bản đồ.
+- **Lịch sử thay đổi** — one Bước thay đổi per edit, kept on this device
+  (not in the File bản đồ), viewable and restorable; separate from
+  in-session Hoàn tác.
+- **Thùng rác** — Delete now moves a map to Trash for 30 days on this
+  device; Restore brings it back with its id, folder and cloud link
+  intact, and Xóa hẳn removes the entry, its history and its cloud link
+  (the real file in Drive is never deleted by the app).
+- **Ngăn chi tiết** — the selected Chủ đề's Định nghĩa first, then Mức,
+  Hạn, Biểu tượng, Hình dạng, Nhãn màu, Ảnh trong node, File đính kèm and
+  Liên kết ngoài; a docked panel on wide screens, a bottom sheet under
+  900px.
+- **Optional packages, off by default** — Hẹn giờ tập trung (focus timer),
+  Giọng đọc Chủ đề (browser-voice read-aloud), and Nhắc hạn Việc
+  (due-date reminders), enabled per Chủ đề/Việc from Ngăn chi tiết under
+  Học và tập trung.
+
+## Files, cloud and sharing
+
+All four flows live in the Panel File bản đồ (`JsonPanel`), in this order:
+File & paste JSON → Cloud sync → Exchange format (OPML) → Share & Publish.
+
+- **File bản đồ (JSON)** — import/export the lesson-mindmap shape below;
+  unknown or invalid optional fields are dropped and reported on import.
+- **Cloud sync (Google Drive)** — optional sign-in to your own Google
+  account; each linked Bản đồ keeps one file in a visible `Kwanmind/`
+  folder in your Drive. Saving stays manual; the app never deletes the
+  real Drive file.
+- **OPML** — export/import outlines (lossy: node images and attachments
+  travel as refs only, never as file contents).
+- **Read-only link** — `#map=` + base64url(deflate(JSON)) in the URL
+  fragment (ADR 0037): text, positions and Liên kết chéo only, no expiry
+  and no revocation; opening it is view-only and "Lưu bản vào Thư viện"
+  makes your own copy.
+- **HTML export, two kinds** — a minimal, script-free share page for when
+  a link is too long (ADR 0043), and a fuller published page with
+  definitions, in-session checkboxes, browser read-aloud and embedded
+  images that opens offline and can go on any static host (ADR 0044).
+  Neither is hosted by a server and neither pushes anywhere by itself.
+- **PNG/PDF export** — the canvas as an image or a PDF.
+
+## External AI
+
+You can have an outside AI (any chat/agent you choose, outside Kwanmind)
+draw a map from a PDF, URL or notes: copy a prompt from
+`public/prompts/prompt-vi.txt` / `prompt-en.txt`, or point that AI at the
+bundled skill in `public/prompts/kwanmind-map/SKILL.md`. It replies with
+exactly one `MindmapFile` JSON block; paste or pick the file here to
+preview it, then save it into the Thư viện. Kwanmind sends nothing to
+that platform and keeps nothing from it — the paste is yours to make.
+
+## Look
+
+- **Themes / canvas styles** — built-in stage styles plus a gallery of
+  12 palettes (Bộ sưu tập phong cách, ADR 0039), picked from the Display
+  popover; your choice is device-local and never enters the File bản đồ.
+- **Style sheets (Bảng phong cách, ADR 0069)** — four branch-coloured
+  palettes (Đậm theo nhánh, Viền đêm, Chỉ đường màu, Thép đá) that colour
+  level-1 branches in sequence and shade down by level, with a mini-tree
+  preview and "Sửa" to derive your own; also device-local
+  (`sheet:<id>`), independent of Nhãn màu.
+- **Contrast gate** — text on any chosen colour/background must read at
+  ≥ 7:1 (connectors ≥ 3:1); custom styles and sheets below the gate
+  cannot be saved (ADR 0042, extended ADR 0069).
+- **VI / EN** — the whole UI (`src/components/studio/strings.ts`) and map
+  text are bilingual (`vi` / `en`); a topic carries one text and one
+  Định nghĩa per language, and missing translations are filled from the
+  Ngôn ngữ chính on export.
 
 ## Map file format
 
@@ -42,7 +122,10 @@ Import and export use the lesson-mindmap JSON shape (ADR 0003):
 ```
 
 `t` is topic text per language, `d` the definition, `l` the level (1–3),
-`c` the child topics.
+`c` the child topics. A Bản đồ holds one or more Chủ đề gốc
+(`parent === 0`, ADR 0068); optional fields (icon, shape `s`, colour
+`col`, image ref `im`, attachments `at`, link `u`, due date `due`) are
+sanitised on import.
 
 ## How it ships
 
@@ -51,6 +134,12 @@ preview. Full rules in `docs/devops.md`; decisions in `docs/adr/`.
 
 ## Current limits
 
-The map lives in this browser only (localStorage + JSON backup). Lasso
-selection, pinch zoom and touch long-press are not in v1 — see
-`docs/design.md` for the full list.
+- Local by default: maps, history, trash and style choices live in this
+  browser (`localStorage` + on-device media store) until you link a map
+  to Google Drive or export a file. Node images and attachments never
+  sync to the cloud — they travel as references only (ADR 0038, ADR 0042).
+- Read-only links and HTML exports have no expiry, no revocation and no
+  server copy; anyone with the link/file can read the map.
+- Live collaboration (several people editing one map at once) is not
+  built — the share page is a static file, not a shared session.
+  See `docs/design.md` for the full list.
