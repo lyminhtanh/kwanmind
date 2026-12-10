@@ -11,3 +11,5 @@ entity, node-count and depth limits checked before and during the walk,
 and never fetches or executes anything the file names. The string
 escaping and tree-walk rules port directly to Flutter/Swift; only
 DOMParser is replaced by the platform XML parser there.
+
+**Amended by ADR 0068 (export only in phase 1)**: export now writes one top-level `<outline>` per root topic of a multi-root Bản đồ; a one-root map still exports exactly one outline. Import is unchanged in phase 1 — many top-level outlines are still wrapped under one synthetic root; reading them as several real roots is phase 2.

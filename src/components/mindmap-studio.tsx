@@ -67,6 +67,7 @@ import {
   setTopicUrl,
   topicSize,
   nodeRole,
+  rootsOf,
   MAX_LIBRARY_FOLDERS,
   createLibraryFolder,
   moveLibraryEntry,
@@ -1348,6 +1349,7 @@ export function MindmapStudio() {
     topicSize(getTopic(displayMap, n.id) ?? n, mode, {
       primaryLang: curLang,
       secondLang: secondLangCode,
+      parentIsRoot: getTopic(displayMap, n.parent)?.parent === 0,
       showSecond: showSecondLine(n),
     });
   const visible = visibleTopics(displayMap, presentation ? presentation.maxLevel : maxLevel);
@@ -2308,8 +2310,15 @@ export function MindmapStudio() {
         }
         const root = getTopic(displayMap, 1);
         if (root) {
-          el.scrollLeft = Math.max(0, root.x - 20);
-          el.scrollTop = Math.max(0, root.y + sizeOf(root).height / 2 - el.clientHeight / 2);
+          // ADR 0067: a forest anchors on the bounds centre; a single-root
+          // map keeps the PO-M5 root anchor exactly as before.
+          if (rootsOf(displayMap).length > 1 && treeBounds) {
+            el.scrollLeft = Math.max(0, treeBounds.x + treeBounds.width / 2 - el.clientWidth / 2);
+            el.scrollTop = Math.max(0, treeBounds.y + treeBounds.height / 2 - el.clientHeight / 2);
+          } else {
+            el.scrollLeft = Math.max(0, root.x - 20);
+            el.scrollTop = Math.max(0, root.y + sizeOf(root).height / 2 - el.clientHeight / 2);
+          }
         }
         return;
       }
@@ -2327,8 +2336,13 @@ export function MindmapStudio() {
       const stage = stageRef.current;
       const root = getTopic(displayMap, 1);
       if (stage && root) {
-        stage.scrollLeft = Math.max(0, root.x - 20);
-        stage.scrollTop = Math.max(0, root.y + sizeOf(root).height / 2 - stage.clientHeight / 2);
+        if (rootsOf(displayMap).length > 1 && treeBounds) {
+          stage.scrollLeft = Math.max(0, treeBounds.x + treeBounds.width / 2 - stage.clientWidth / 2);
+          stage.scrollTop = Math.max(0, treeBounds.y + treeBounds.height / 2 - stage.clientHeight / 2);
+        } else {
+          stage.scrollLeft = Math.max(0, root.x - 20);
+          stage.scrollTop = Math.max(0, root.y + sizeOf(root).height / 2 - stage.clientHeight / 2);
+        }
       }
     });
     return () => window.cancelAnimationFrame(raf);
@@ -4703,6 +4717,7 @@ export function MindmapStudio() {
                             topicSize(getTopic(displayMap, n.id) ?? n, effectiveMode, {
                               primaryLang: curLang,
                               secondLang: secondLangCode,
+                              parentIsRoot: getTopic(displayMap, n.parent)?.parent === 0,
                               showSecond: showSecondLine(n),
                             }),
                           ).map((h) => (
@@ -4744,7 +4759,7 @@ export function MindmapStudio() {
                           data-node-id={n.id}
                           data-branch-role={branchRoles.get(n.id) ?? "in"}
                           data-topic-color={normalizeTopicColor(n.color)}
-                          data-node-role={nodeRole(n)}
+                          data-node-role={nodeRole(n, displayMap)}
                           tabIndex={branchRoles.get(n.id) === "out" ? -1 : 0}
                           aria-hidden={branchRoles.get(n.id) === "out" || undefined}
                           role="button"
@@ -4753,7 +4768,7 @@ export function MindmapStudio() {
                           className={[
                             "km-node",
                             mode !== "free" ? "auto" : "",
-                            n.id === 1 ? "root" : "",
+                            n.parent === 0 ? "root" : "",
                             n.shape === "rect" ? "km-node--rect" : n.shape === "pill" ? "km-node--pill" : "",
                             n.image ? "km-node--with-image" : "",
                             branchRoles.get(n.id) === "out" ? "branch-out" : branchRoles.get(n.id) === "ancestor" ? "branch-ancestor" : "",
