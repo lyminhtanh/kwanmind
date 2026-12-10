@@ -1567,6 +1567,10 @@ export function MindmapStudio() {
   const presentStepObj = presentation ? presentation.steps[Math.min(presentIndex, presentation.steps.length - 1)] : null;
   const presentTopicId = presentStepObj?.kind === "topic" ? presentStepObj.topicId : null;
   const presentAtEnd = !!presentation && presentIndex >= presentation.steps.length;
+  // ADR 0087 §3 (amended): at the last sibling branch there is no next branch —
+  // the button is blocked (aria-disabled, reason at the button) and B is a no-op;
+  // only pressing Tiếp at the final step ends the walk.
+  const presentAtLastBranch = !!presentation && !presentAtEnd && presentationNextBranchIndex(presentation.snapshotState, presentation.steps, presentIndex, presentation.scopeRootId) >= presentation.steps.length;
   const presentNotesText = (() => {
     if (!presentation || presentTopicId === null) return "";
     const topic = getTopic(presentation.snapshotState, presentTopicId);
@@ -2062,7 +2066,9 @@ export function MindmapStudio() {
   const goPresentNextBranch = () => {
     const sess = presentationRef.current;
     if (!sess) return;
-    goPresentStep(presentationNextBranchIndex(sess.snapshotState, sess.steps, presentIndex, sess.scopeRootId));
+    const idx = presentationNextBranchIndex(sess.snapshotState, sess.steps, presentIndex, sess.scopeRootId);
+    if (idx >= sess.steps.length) return; // last branch: blocked no-op, never ends the walk
+    goPresentStep(idx);
   };
 
   const exitPresentation = () => {
@@ -5901,8 +5907,10 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       </button>
                       <button
                         type="button"
-                        aria-label={t.presentNextBranch}
-                        title={`${t.presentNextBranch} (B)`}
+                        className={presentAtLastBranch ? "km-ol-blocked" : undefined}
+                        aria-disabled={presentAtLastBranch || undefined}
+                        aria-label={presentAtLastBranch ? `${t.presentNextBranch} — ${t.presentLastBranchReason}` : t.presentNextBranch}
+                        title={presentAtLastBranch ? `${t.presentNextBranch} — ${t.presentLastBranchReason} (B)` : `${t.presentNextBranch} (B)`}
                         onClick={() => goPresentNextBranch()}
                       >
                         <span aria-hidden="true">{"»"}</span>
