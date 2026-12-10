@@ -398,6 +398,8 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   .km-floatbar { position: fixed; left: 50% !important; top: auto !important; bottom: calc(140px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
   /* ADR 0070: when dock is auto/use-collapsed, floatbar sits just above the 1-row pill, not the 2-row dock. */
   .km-main:has(.km-dockw-collapsed) .km-floatbar { bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); }
+  /* PR #196: the wider zoom pill makes the expanded narrow dock taller; lift the sample chip clear of its collapse button. */
+  .km-main:has(.km-dock-narrow) .km-samplechip { bottom: calc(var(--space-xl) * 7 + var(--control-min) * 3 + env(safe-area-inset-bottom, 0px)); }
   html.easy-read .km-top .km-guidebtn { display: none; }
 .km-easymorehint { text-align: right; padding: 0 var(--space-md) var(--space-xs); color: var(--muted); font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
   html.easy-read .km-easy-label { font-size: calc(var(--text-caption) * 0.875); max-width: 56px; text-align: center; }

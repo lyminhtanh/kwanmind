@@ -1098,7 +1098,7 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   expect(bodyPx).toBeGreaterThanOrEqual(19);
   const nodePx = await page.locator('[data-node-id="1"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(nodePx).toBeGreaterThanOrEqual(20);
-  await expect(page.getByRole("button", { name: "Giảm" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thu nhỏ" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Hoàn tác" })).toBeVisible();
   await expect(page.locator(".km-node small")).toHaveCount(0);
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
@@ -1135,7 +1135,7 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByTestId("easy-read-display-toggle").click();
   await expect(page.locator("html")).not.toHaveClass(/easy-read/);
-  await expect(page.getByRole("button", { name: "Giảm", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Thu nhỏ", exact: true })).toHaveCount(0);
 });
 
 test("delete removes a topic without confirmation and undo restores it", async ({ page }) => {
@@ -1378,7 +1378,7 @@ test("command palette in focus mode has only the focus commands plus present and
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   await expect(palette.locator(".km-paletteitem")).toHaveCount(8);
-  await palette.locator(".km-paletteitem", { hasText: "Giảm" }).first().click();
+  await palette.locator(".km-paletteitem", { hasText: "Thu nhỏ" }).first().click();
   await expect(palette).toHaveCount(0);
   await expect(page.locator(".km-top")).toBeHidden();
   await page.keyboard.press("Control+k");
@@ -1398,7 +1398,7 @@ test("command palette in outline view drops topic and zoom commands; ⋯ menu op
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   await expect(palette).toBeVisible();
   await expect(palette).not.toContainText("＋ Chủ đề con");
-  await expect(palette).not.toContainText("Giảm");
+  await expect(palette).not.toContainText("Thu nhỏ");
   await expect(palette).toContainText("Xuất PNG");
   await page.keyboard.press("Escape");
   await expect(palette).toHaveCount(0);
@@ -1541,11 +1541,11 @@ test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar co
   await page.keyboard.press("Escape");
   await expect(page.locator("header").getByRole("button", { name: "Xem thêm" })).toBeFocused();
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
-  await page.getByRole("button", { name: "Thu phóng", exact: true }).click();
+  await page.getByRole("button", { name: /Thu phóng/ }).click();
   await expect(page.getByRole("button", { name: /Phóng to/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Thu nhỏ/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Thu phóng", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: /Thu phóng/ })).toBeFocused();
   await page.locator('[data-node-id="3"]').click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
