@@ -1135,9 +1135,9 @@ test("topic icon picker in the detail panel and floating toolbar sets, changes a
   await expect(page.locator(".km-iconpicker")).toBeHidden();
   await page.getByTestId("rail-style-toggle").click();
   await expect(page.locator(".km-iconpicker")).toBeVisible();
-  await page.getByRole("button", { name: "Quan trọng" }).click();
+  await page.locator(".km-iconpicker").getByRole("button", { name: "Quan trọng", exact: true }).click();
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toBeVisible();
-  await expect(page.getByRole("button", { name: "Quan trọng" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Quan trọng", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.locator(".km-floatbar").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Biểu tượng" }).click();
   await expect(page.locator(".km-iconpop")).toBeVisible();
@@ -1148,9 +1148,9 @@ test("topic icon picker in the detail panel and floating toolbar sets, changes a
   await page.locator(".km-iconpop").getByRole("button", { name: "Mốc chính" }).click();
   await expect(page.locator(".km-iconpop")).toHaveCount(0);
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveAttribute("title", "Mốc chính");
-  await page.getByRole("button", { name: "Không gắn" }).click();
+  await page.locator(".km-iconpicker").getByRole("button", { name: "Không gắn", exact: true }).click();
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Không gắn" })).toBeDisabled();
+  await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Không gắn", exact: true })).toBeDisabled();
 });
 
 test("locked map disables icon picker buttons and changing the icon is a no-op", async ({ page }) => {
@@ -1159,15 +1159,15 @@ test("locked map disables icon picker buttons and changing the icon is a no-op",
   await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
   await page.locator('[data-node-id="2"]').click();
   await page.getByTestId("rail-style-toggle").click();
-  await page.getByRole("button", { name: "Quan trọng" }).click();
+  await page.locator(".km-iconpicker").getByRole("button", { name: "Quan trọng", exact: true }).click();
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toBeVisible();
   await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
-  await expect(page.getByRole("button", { name: "Mốc chính" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Không gắn" })).toBeDisabled();
-  await page.getByRole("button", { name: "Mốc chính" }).click({ force: true });
+  await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true })).toBeDisabled();
+  await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Không gắn", exact: true })).toBeDisabled();
+  await page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true }).click({ force: true });
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveAttribute("title", "Quan trọng");
   await page.locator("header").getByRole("button", { name: "Mở khóa", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Mốc chính" })).toBeEnabled();
+  await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true })).toBeEnabled();
 });
 
 test("easy-to-read mode persists with text step, labels dock, single language, saved chip, and off restores icon chrome", async ({ page }) => {
