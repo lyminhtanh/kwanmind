@@ -18,7 +18,7 @@ export const KEY_CONTRACT: KeyContractRow[] = [
   { id: "esc-editing", key: "Esc", state: "editing", op: ["Hủy sửa, giữ chữ cũ", "Cancel edit, keep previous text"], keys: ["Esc khi đang sửa = hủy, giữ chữ cũ", "Esc while editing = cancel, keep previous text"], touch: ["–", "–"] },
   { id: "tab-editing", key: "Tab", state: "editing", op: ["Thụt cấp Chủ đề đang sửa", "Indent the topic being edited"], keys: ["Tab khi đang sửa (không có anh trước = chỉ lưu chữ)", "Tab while editing (no preceding sibling = text only)"], touch: ["Nút ↪ Thụt cấp", "↪ Indent button"] },
   { id: "shift-tab-editing", key: "Shift+Tab", state: "editing", op: ["Lùi cấp Chủ đề đang sửa", "Outdent the topic being edited"], keys: ["Shift+Tab khi đang sửa (ở gốc = chỉ lưu chữ)", "Shift+Tab while editing (at root = text only)"], touch: ["Nút ↩ Lùi cấp", "↩ Outdent button"] },
-  { id: "alt-enter-split", key: "Alt+Enter", state: "editing", surface: "map", op: ["Tách Chủ đề tại con trỏ (chỉ Bản đồ)", "Split topic at cursor (Map only)"], keys: ["Alt+Enter khi đang sửa trên Bản đồ", "Alt+Enter while editing on the Map"], touch: ["–", "–"] },
+  { id: "alt-enter-split", key: "Alt+Enter", state: "editing", op: ["Tách Chủ đề tại con trỏ", "Split topic at cursor"], keys: ["Alt+Enter khi đang sửa", "Alt+Enter while editing"], touch: ["–", "–"] },
   { id: "blur-editing", key: "Blur", state: "editing", op: ["Xong (lưu chữ) khi rời ô sửa", "Finish (keep text) on blur"], keys: ["Bấm/chạm ra ngoài khi đang sửa", "Click/tap outside while editing"], touch: ["Chạm ra ngoài", "Tap outside"] },
 ];
 export const editingRows = () => KEY_CONTRACT.map((r) => ({ op: r.op, keys: r.keys, touch: r.touch }));
@@ -26,7 +26,7 @@ export const contractRow = (id: string) => KEY_CONTRACT.find((r) => r.id === id)
 // ADR 0072 §4 in-editor hints (VI verbatim from the ADR; EN equivalent).
 export const MAP_EDIT_HINT_VI = "Enter: dòng mới ngang hàng · Esc: hủy, giữ chữ cũ · Ctrl/⌘+Enter: xong · Tab: thụt cấp · Shift+Tab: lùi cấp · Alt+Enter: tách chủ đề tại con trỏ";
 export const MAP_EDIT_HINT_EN = "Enter: new sibling · Esc: cancel, keep previous text · Ctrl/⌘+Enter: finish · Tab: indent · Shift+Tab: outdent · Alt+Enter: split topic at cursor";
-export const OUTLINE_EDIT_HINT_VI = "Enter: dòng mới ngang hàng · Esc: hủy, giữ chữ cũ · Ctrl/⌘+Enter: xong · Tab: thụt cấp · Shift+Tab: lùi cấp";
-export const OUTLINE_EDIT_HINT_EN = "Enter: new sibling · Esc: cancel, keep previous text · Ctrl/⌘+Enter: finish · Tab: indent · Shift+Tab: outdent";
+export const OUTLINE_EDIT_HINT_VI = "Enter: dòng mới ngang hàng · Esc: hủy, giữ chữ cũ · Ctrl/⌘+Enter: xong · Tab: thụt cấp · Shift+Tab: lùi cấp · Alt+Enter: tách chủ đề tại con trỏ";
+export const OUTLINE_EDIT_HINT_EN = "Enter: new sibling · Esc: cancel, keep previous text · Ctrl/⌘+Enter: finish · Tab: indent · Shift+Tab: outdent · Alt+Enter: split topic at cursor";
 export const OUTLINE_FILTERED_EDIT_HINT_VI = "Đang lọc: Enter = xong";
 export const OUTLINE_FILTERED_EDIT_HINT_EN = "Filtered: Enter = finish";

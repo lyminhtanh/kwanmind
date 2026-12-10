@@ -32,7 +32,7 @@ test("ADR0072: guide passages match the key contract (generated, not hand-stated
   assert.ok(!byId["edit-name"].bodyVi.includes("Shift+Tab để tách"));
   assert.ok(!byId["add-child"].bodyVi.includes("không đang sửa chữ"));
   assert.match(byId["add-child"].bodyVi, /Tab: thụt cấp/);
-  assert.ok(KEY_CONTRACT.some((r) => r.id === "alt-enter-split" && r.surface === "map"));
+  assert.ok(KEY_CONTRACT.some((r) => r.id === "alt-enter-split" && r.surface === undefined));
   assert.ok(KEY_CONTRACT.some((r) => r.id === "enter-filtered" && r.surface === "outline"));
 });
 
@@ -53,6 +53,20 @@ test("ADR 0075 refreshed topics land on their passages (VI+EN)", () => {
 
 test("one-term query can return a passage (ADR 0075 retrieval rule)", () => {
   assert.ok(searchGuide("opml", "en").some((h) => h.passage.id === "opml"));
+});
+
+test("EU vòng 4: khóa/mở khóa Bản đồ lands on lock-map, before the Library passage (VI+EN)", () => {
+  assert.equal(topId("khóa bản đồ rồi mở khóa sao", "vi"), "lock-map");
+  assert.equal(topId("đang khóa mở khóa ở đâu", "vi"), "lock-map");
+  assert.equal(topId("mở khóa bản đồ", "vi"), "lock-map");
+  assert.equal(topId("khóa", "vi"), "lock-map");
+  assert.equal(topId("how do I lock and unlock a map", "en"), "lock-map");
+  assert.equal(topId("locked unlock map", "en"), "lock-map");
+  const byId = Object.fromEntries(GUIDE_PASSAGES.map((p) => [p.id, p]));
+  assert.match(byId["lock-map"].bodyVi, /Đang khóa/);
+  assert.match(byId["lock-map"].bodyVi, /Mở khóa/);
+  assert.match(byId["lock-map"].bodyVi, /vẫn xem, cuộn, phóng to và chọn/);
+  assert.match(byId["lock-map"].bodyEn, /Unlock editing/);
 });
 
 test("nearestGuideTitles returns 3 titles for no-match questions", () => {

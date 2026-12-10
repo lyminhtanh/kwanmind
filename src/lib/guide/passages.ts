@@ -161,6 +161,13 @@ export const GUIDE_PASSAGES: GuidePassage[] = [
     bodyEn: "Easy-read mode (the Easy Read button in the top bar, labelled On ✓/Off) enlarges text and touch targets, shows text labels under icon buttons, and shows one language per topic. It changes presentation only, never the map. Toggle it in one tap from the top bar or the same-labelled row in Display.",
   },
   {
+    id: "lock-map",
+    titleVi: "Khóa và mở khóa Bản đồ",
+    titleEn: "Lock and unlock a map",
+    bodyVi: "Đang khóa là trạng thái theo Bản đồ trên máy này: bấm nút Khóa sửa (nút ổ khóa trên thanh trên cùng) để khóa — khi đó chạm và phím không sửa, thêm hay xóa Chủ đề được, nhưng vẫn xem, cuộn, phóng to và chọn Chủ đề bình thường. Muốn sửa lại thì mở khóa: bấm nút ổ khóa một lần nữa — nhãn nút lúc này là Mở khóa — không cần mật khẩu hay xác nhận. Trạng thái Đang khóa chỉ nằm trên máy này, không đi vào File bản đồ và không đồng bộ lên mây.",
+    bodyEn: "Locked (Đang khóa) is a per-map state on this device: press the Lock editing button (the lock button in the top bar) to lock — then touch and keys cannot edit, add or delete topics, but viewing, scrolling, zooming and selecting stay normal. To edit again, unlock: press the lock button once more — its label then reads Unlock editing — with no password or confirmation. The locked state lives only on this device; it never enters the map file and never syncs to the cloud.",
+  },
+  {
     id: "large-map-nav",
     titleVi: "Điều hướng bản đồ lớn",
     titleEn: "Navigating large maps",

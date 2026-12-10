@@ -56,6 +56,33 @@ test("editor shows visible Done/Cancel buttons on canvas and outline", async ({ 
   await expect(page.locator(".km-ol")).toContainText("Đổi ở Dàn ý");
 });
 
+test("outline: Alt+Enter splits at the caret; clearing the line and blurring keeps previous text with a notice (EU v4 flow 3)", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+  const rowBtn = page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true });
+  await rowBtn.click();
+  await rowBtn.dblclick();
+  const editor = page.locator(".km-ol-edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Token phần hai");
+  await editor.evaluate((el) => { (el as HTMLInputElement).setSelectionRange(5, 5); });
+  await editor.press("Alt+Enter");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("phần hai");
+  await expect(page.locator(".km-ol")).toContainText("Token");
+  await editor.press("Control+Enter");
+  await expect(page.locator(".km-ol")).toContainText("phần hai");
+  const row2Btn = page.locator(".km-ol").getByRole("button", { name: "phần hai", exact: true });
+  await row2Btn.click();
+  await row2Btn.dblclick();
+  await expect(editor).toBeVisible();
+  await editor.fill("");
+  await editor.evaluate((el) => { (el as HTMLInputElement).blur(); });
+  await expect(page.locator(".km-ol")).toContainText("Giữ chữ cũ vì dòng trống");
+  await expect(page.locator(".km-ol")).toContainText("phần hai");
+});
+
 test("switches to the outline view", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
@@ -1098,7 +1125,7 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   expect(bodyPx).toBeGreaterThanOrEqual(19);
   const nodePx = await page.locator('[data-node-id="1"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(nodePx).toBeGreaterThanOrEqual(20);
-  await expect(page.getByRole("button", { name: "Giảm" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thu nhỏ" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Hoàn tác" })).toBeVisible();
   await expect(page.locator(".km-node small")).toHaveCount(0);
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
@@ -1135,7 +1162,7 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByTestId("easy-read-display-toggle").click();
   await expect(page.locator("html")).not.toHaveClass(/easy-read/);
-  await expect(page.getByRole("button", { name: "Giảm", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Thu nhỏ", exact: true })).toHaveCount(0);
 });
 
 test("delete removes a topic without confirmation and undo restores it", async ({ page }) => {
@@ -1378,7 +1405,7 @@ test("command palette in focus mode has only the focus commands plus present and
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   await expect(palette.locator(".km-paletteitem")).toHaveCount(8);
-  await palette.locator(".km-paletteitem", { hasText: "Giảm" }).first().click();
+  await palette.locator(".km-paletteitem", { hasText: "Thu nhỏ" }).first().click();
   await expect(palette).toHaveCount(0);
   await expect(page.locator(".km-top")).toBeHidden();
   await page.keyboard.press("Control+k");
@@ -1398,7 +1425,7 @@ test("command palette in outline view drops topic and zoom commands; ⋯ menu op
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   await expect(palette).toBeVisible();
   await expect(palette).not.toContainText("＋ Chủ đề con");
-  await expect(palette).not.toContainText("Giảm");
+  await expect(palette).not.toContainText("Thu nhỏ");
   await expect(palette).toContainText("Xuất PNG");
   await page.keyboard.press("Escape");
   await expect(palette).toHaveCount(0);
@@ -1541,11 +1568,11 @@ test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar co
   await page.keyboard.press("Escape");
   await expect(page.locator("header").getByRole("button", { name: "Xem thêm" })).toBeFocused();
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
-  await page.getByRole("button", { name: "Thu phóng", exact: true }).click();
+  await page.getByRole("button", { name: /Thu phóng/ }).click();
   await expect(page.getByRole("button", { name: /Phóng to/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Thu nhỏ/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Thu phóng", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: /Thu phóng/ })).toBeFocused();
   await page.locator('[data-node-id="3"]').click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
@@ -3070,6 +3097,8 @@ test("presentation: leaving fullscreen stays presenting, hidden-bar hint strip s
   // after 3s idle the bar hides but a thin hint strip remains
   await expect(page.locator(".km-present-hintstrip")).toBeVisible({ timeout: 5000 });
   await expect(page.locator(".km-present-hintstrip")).toContainText("Esc thoát");
+  await expect(page.locator(".km-present-hintstrip")).toContainText("B: nhánh tiếp theo");
+  await expect(page.locator(".km-present-hintstrip")).toContainText("N: ghi chú");
   await page.mouse.move(10, 10);
   await expect(page.locator(".km-present-bar")).toBeVisible();
   // notes button is never silently disabled; shown note auto-offs on step change

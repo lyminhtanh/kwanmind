@@ -38,25 +38,34 @@ export function CommandPalette({ t, commands, topics = [], onSelectTopic, onClos
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
-  const items = useMemo<PaletteItem[]>(() => {
+  const { items, hiddenTopicCount } = useMemo(() => {
     const q = foldForSearch(query.trim().replace(/\s+/g, " "));
     const matchedCommands = !q
       ? commands
       : commands.filter(
           (c) => foldForSearch(c.labelVi).includes(q) || foldForSearch(c.labelEn).includes(q),
         );
-    const matchedTopics = !q || !onSelectTopic
+    const allMatchedTopics = !q || !onSelectTopic
       ? []
-      : topics
-          .filter((tp) => foldForSearch(tp.label).includes(q))
+      : topics.filter((tp) => foldForSearch(tp.label).includes(q));
+    const matchedTopics = allMatchedTopics
           .slice(0, TOPIC_LIMIT)
           .map((topic): PaletteItem => ({ kind: "topic", topic }));
-    return [...matchedCommands.map((command): PaletteItem => ({ kind: "command", command })), ...matchedTopics];
+    return {
+      items: [...matchedCommands.map((command): PaletteItem => ({ kind: "command", command })), ...matchedTopics],
+      hiddenTopicCount: Math.max(0, allMatchedTopics.length - TOPIC_LIMIT),
+    };
   }, [commands, topics, query, onSelectTopic]);
   const hi = items.length ? Math.min(highlight, items.length - 1) : 0;
+  useEffect(() => {
+    listRef.current
+      ?.querySelector<HTMLElement>(".km-paletteitem.on")
+      ?.scrollIntoView({ block: "nearest" });
+  }, [hi]);
   const runHighlighted = () => {
     const item = items[hi];
     if (!item) return;
@@ -95,7 +104,7 @@ export function CommandPalette({ t, commands, topics = [], onSelectTopic, onClos
           }
         }}
       />
-      <div className="km-palettelist" role="listbox" aria-label={t.findCommand}>
+      <div ref={listRef} className="km-palettelist" role="listbox" aria-label={t.findCommand}>
         {items.length ? (
           items.map((item, i) => {
             if (item.kind === "topic") {
@@ -142,6 +151,9 @@ export function CommandPalette({ t, commands, topics = [], onSelectTopic, onClos
         ) : (
           <div className="km-paletteempty">{t.noCommands}</div>
         )}
+        {hiddenTopicCount > 0 ? (
+          <div className="km-paletteempty" role="note">{t.paletteMoreResults.replace("{n}", String(hiddenTopicCount))}</div>
+        ) : null}
       </div>
     </div>
   );
