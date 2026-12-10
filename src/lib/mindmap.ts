@@ -4,6 +4,7 @@
 
 import { TOPIC_ICON_IDS, type TopicIconId } from "./topic-icon-paths.ts";
 import { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText } from "./tree.ts";
+import { foldForSearch, searchOutlineDetailed } from "./outline-search.ts";
 
 export { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText };
 import {
@@ -247,10 +248,6 @@ export function flattenOutline(
 }
 
 
-/** Fold a string for outline search: đ→d, strip accents (NFD), lowercase. */
-export function foldForSearch(value: string): string {
-  return foldWithMap(value).folded;
-}
 
 /** Max Bản đồ shown for one Thư viện search (content matches can be many). */
 export const LIBRARY_SEARCH_MAX_RESULTS = 20;
@@ -279,308 +276,6 @@ export function librarySearchRank(
     }
   }
   return defMatch ? 2 : -1;
-}
-
-function foldWithMap(value: string): { folded: string; starts: number[]; ends: number[] } {
-  let folded = "";
-  const starts: number[] = [];
-  const ends: number[] = [];
-  let i = 0;
-  for (const cp of value) {
-    const base = cp
-      .replace(/đ/g, "d")
-      .replace(/Đ/g, "D")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "");
-    for (const ch of base.toLowerCase()) {
-      folded += ch;
-      starts.push(i);
-      ends.push(i + cp.length);
-    }
-    i += cp.length;
-  }
-  return { folded, starts, ends };
-}
-
-/**
- * Intervals [start, end) in the original string covered by every occurrence
- * of the folded query in the folded text, merged when overlapping.
- */
-export function highlightIntervals(text: string, foldedQuery: string): [number, number][] {
-  if (!foldedQuery) return [];
-  const { folded, starts, ends } = foldWithMap(text);
-  const raw: [number, number][] = [];
-  let from = 0;
-  for (;;) {
-    const at = folded.indexOf(foldedQuery, from);
-    if (at < 0) break;
-    raw.push([starts[at], ends[at + foldedQuery.length - 1]]);
-    from = at + 1;
-  }
-  const merged: [number, number][] = [];
-  for (const iv of raw) {
-    const last = merged[merged.length - 1];
-    if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1]);
-    else merged.push([...iv]);
-  }
-  return merged;
-}
-
-/** One place a topic matched an outline search: its name (`text`) or its
- *  Định nghĩa (`def`), in one language. `lang` is null only for a legacy
- *  `textOf` candidate that is not stored in either map. */
-export interface OutlineSearchMatch {
-  field: "text" | "def";
-  lang: string | null;
-  text: string;
-}
-
-export interface OutlineSearchHit {
-  topic: Topic;
-  matches: OutlineSearchMatch[];
-}
-
-/**
- * Outline search over topics at or above maxLevel, ignoring collapsed
- * branches. Preorder, no result cap. `query` must already be folded+trimmed.
- * Multi-language (EU vòng 2 luồng 22 điểm 5): a topic matches when the query
- * appears in ANY language of its `text` or `def` — not only the current
- * language — and every matching place is reported in `matches` so the UI can
- * say where it matched. An optional `textOf` adds its (derived) string as an
- * extra text candidate for callers that display a computed name.
- */
-export function searchOutlineDetailed(
-  state: MapState,
-  maxLevel: number,
-  foldedQuery: string,
-  onlyUnfinished: boolean,
-  textOf?: (topic: Topic) => string,
-): OutlineSearchHit[] {
-  if (!rootsOf(state).length || !foldedQuery) return [];
-  const matchesOf = (n: Topic): OutlineSearchMatch[] => {
-    const out: OutlineSearchMatch[] = [];
-    const seen = new Set<string>();
-    const push = (field: OutlineSearchMatch["field"], lang: string | null, text: string) => {
-      if (!text || !foldForSearch(text).includes(foldedQuery)) return;
-      const key = `${field} ${lang ?? ""} ${text}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      out.push({ field, lang, text });
-    };
-    const langs = [...state.langs, ...Object.keys(n.text).filter((l) => !state.langs.includes(l)), ...Object.keys(n.def).filter((l) => !state.langs.includes(l) && !(n.text[l]))];
-    for (const lang of langs) {
-      if (n.text[lang]) push("text", lang, n.text[lang]);
-      if (n.def[lang]) push("def", lang, n.def[lang]);
-    }
-    if (textOf) {
-      const derived = textOf(n);
-      if (derived && !out.some((m) => m.text === derived)) push("text", null, derived);
-    }
-    return out;
-  };
-  const walk = (n: Topic): OutlineSearchHit[] => {
-    const matches = matchesOf(n);
-    const self =
-      matches.length > 0 &&
-      (!onlyUnfinished || (n.done !== null && !n.done));
-    const below = childrenOf(state, n.id)
-      .filter((c) => c.level <= maxLevel)
-      .flatMap(walk);
-    return [...(self ? [{ topic: n, matches }] : []), ...below];
-  };
-  return rootsOf(state)
-    .filter((r) => r.level <= maxLevel)
-    .flatMap(walk);
-}
-
-/**
- * Outline search over topics at or above maxLevel, ignoring collapsed
- * branches. Preorder, no result cap. `query` must already be folded+trimmed.
- * Multi-language: matches any language in `text`/`def` (see
- * searchOutlineDetailed for the matching places).
- */
-export function searchOutline(
-  state: MapState,
-  maxLevel: number,
-  foldedQuery: string,
-  onlyUnfinished: boolean,
-  textOf: (topic: Topic) => string,
-): Topic[] {
-  return searchOutlineDetailed(state, maxLevel, foldedQuery, onlyUnfinished, textOf).map((h) => h.topic);
-}
-
-/** Occurrences a find-and-replace would really change, per PO-FR7/FR10. */
-export interface FindReplaceStats {
-  occurrences: number;
-  topics: number;
-  /** Topics with matches left unchanged: excluded ids, or a result that
-   *  trims to empty (a topic name may never be empty). */
-  skipped: number;
-}
-
-export interface FindReplaceResult extends FindReplaceStats {
-  state: MapState;
-}
-
-/** Non-overlapping match intervals of `needle` in `text`, left to right.
- *  Folded mode searches the folded text and maps each span back onto the
- *  original; exact mode searches the original verbatim. Never a regex. */
-function findReplaceIntervals(text: string, needle: string, exactMatch: boolean): [number, number][] {
-  if (!needle) return [];
-  const intervals: [number, number][] = [];
-  if (exactMatch) {
-    let from = 0;
-    for (;;) {
-      const at = text.indexOf(needle, from);
-      if (at < 0) break;
-      intervals.push([at, at + needle.length]);
-      from = at + needle.length;
-    }
-    return intervals;
-  }
-  const { folded, starts, ends } = foldWithMap(text);
-  let from = 0;
-  for (;;) {
-    const at = folded.indexOf(needle, from);
-    if (at < 0) break;
-    intervals.push([starts[at], ends[at + needle.length - 1]]);
-    from = at + needle.length;
-  }
-  return intervals;
-}
-
-interface FindReplacePlan {
-  stats: FindReplaceStats;
-  nextTextById: Map<number, string>;
-}
-
-/** One scan shared by count and apply so the preview always equals the
- *  real change (PO-FR10): every topic in `state.nodes` (root included,
- *  any level, collapsed or not) in the single language `lang`. Topics
- *  without that language key never participate. */
-function planFindReplace(
-  state: MapState,
-  lang: string,
-  query: string,
-  replacement: string,
-  exactMatch: boolean,
-  excludeIds: Iterable<number>,
-): FindReplacePlan {
-  const stats: FindReplaceStats = { occurrences: 0, topics: 0, skipped: 0 };
-  const nextTextById = new Map<number, string>();
-  const needle = exactMatch ? query.trim() : foldForSearch(query.trim());
-  if (!needle) return { stats, nextTextById };
-  const excluded = new Set(excludeIds);
-  for (const topic of state.nodes) {
-    const text = topic.text[lang];
-    if (typeof text !== "string") continue;
-    const intervals = findReplaceIntervals(text, needle, exactMatch);
-    if (!intervals.length) continue;
-    if (excluded.has(topic.id)) {
-      stats.skipped += 1;
-      continue;
-    }
-    let replaced = "";
-    let pos = 0;
-    for (const [a, b] of intervals) {
-      replaced += text.slice(pos, a) + replacement;
-      pos = b;
-    }
-    replaced += text.slice(pos);
-    const trimmed = replaced.trim();
-    if (!trimmed) {
-      stats.skipped += 1;
-      continue;
-    }
-    if (trimmed === text) continue;
-    stats.occurrences += intervals.length;
-    stats.topics += 1;
-    nextTextById.set(topic.id, trimmed);
-  }
-  return { stats, nextTextById };
-}
-
-/** Preview a find-and-replace (PO-FR6/FR10): the exact statistics
- *  `applyFindReplace` with the same inputs would report. */
-export function countFindReplace(
-  state: MapState,
-  lang: string,
-  query: string,
-  replacement: string,
-  exactMatch: boolean,
-  excludeIds: Iterable<number> = [],
-): FindReplaceStats {
-  return planFindReplace(state, lang, query, replacement, exactMatch, excludeIds).stats;
-}
-
-export interface FindMatchTopic {
-  id: number;
-  text: string;
-  intervals: [number, number][];
-}
-
-/** Topics (preorder) a find-and-replace with `replacement` would change,
- *  with their match intervals, for next/prev navigation and highlighting.
- *  Same participation rules as `planFindReplace`: excluded ids and matches
- *  whose result would trim to empty (or change nothing) are left out. */
-export function listFindMatches(
-  state: MapState,
-  lang: string,
-  query: string,
-  replacement: string,
-  exactMatch: boolean,
-  excludeIds: Iterable<number> = [],
-): FindMatchTopic[] {
-  const needle = exactMatch ? query.trim() : foldForSearch(query.trim());
-  if (!needle) return [];
-  const excluded = new Set(excludeIds);
-  const out: FindMatchTopic[] = [];
-  const walk = (topic: Topic): void => {
-    const text = topic.text[lang];
-    if (typeof text === "string" && !excluded.has(topic.id)) {
-      const intervals = findReplaceIntervals(text, needle, exactMatch);
-      if (intervals.length) {
-        let replaced = "";
-        let pos = 0;
-        for (const [a, b] of intervals) { replaced += text.slice(pos, a) + replacement; pos = b; }
-        replaced += text.slice(pos);
-        const trimmed = replaced.trim();
-        if (trimmed && trimmed !== text) out.push({ id: topic.id, text, intervals });
-      }
-    }
-    for (const child of childrenOf(state, topic.id)) walk(child);
-  };
-  for (const root of rootsOf(state)) walk(root);
-  return out;
-}
-
-/** Replace every non-overlapping match in the single language `lang`
- *  (PO-FR1..FR4). The trimmed query is matched as plain text — folded
- *  (đ→d, accents stripped, case-insensitive) by default, verbatim when
- *  `exactMatch`. The replacement is inserted verbatim and the result
- *  trimmed at both ends; a topic whose result would trim to empty is
- *  skipped unchanged, as is any id in `excludeIds`. With nothing to
- *  change the input state is returned by reference. */
-export function applyFindReplace(
-  state: MapState,
-  lang: string,
-  query: string,
-  replacement: string,
-  exactMatch: boolean,
-  excludeIds: Iterable<number> = [],
-): FindReplaceResult {
-  const { stats, nextTextById } = planFindReplace(state, lang, query, replacement, exactMatch, excludeIds);
-  if (!nextTextById.size) return { ...stats, state };
-  return {
-    ...stats,
-    state: {
-      ...state,
-      nodes: state.nodes.map((n) => {
-        const next = nextTextById.get(n.id);
-        return next === undefined ? n : { ...n, text: { ...n.text, [lang]: next } };
-      }),
-    },
-  };
 }
 
 export function addTopic(
@@ -1873,6 +1568,23 @@ export {
   resolvePresentationBranchRoot,
   type PresentationStep,
 } from "./presentation.ts";
+// ADR 0097 slice 9: outline-search + find/replace live in ./outline-search.ts; re-exported here temporarily (barrel removed in L3).
+export {
+  applyFindReplace,
+  countFindReplace,
+  foldForSearch,
+  highlightIntervals,
+  listFindMatches,
+  searchOutline,
+  searchOutlineDetailed,
+} from "./outline-search.ts";
+export type {
+  FindMatchTopic,
+  FindReplaceResult,
+  FindReplaceStats,
+  OutlineSearchHit,
+  OutlineSearchMatch,
+} from "./outline-search.ts";
 
 // ADR 0097 L3 (slice 8): visibility helpers live in ./visibility.ts;
 // re-exported here temporarily (barrel removed in a later slice).
