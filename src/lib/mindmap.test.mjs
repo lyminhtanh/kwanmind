@@ -56,6 +56,8 @@ import {
   restoreLibraryEntry,
   purgeExpiredTrash,
   purgeAllTrash,
+  restoreExpiringTrash,
+  expiringTrashEntries,
   liveEntries,
   trashedEntries,
   TRASH_RETENTION_MS,
@@ -1414,6 +1416,25 @@ test("purgeAllTrash empties trash now, keeps live entries (ADR 0082)", () => {
   assert.equal(next.activeId, "a");
   assert.deepEqual(purgeAllTrash(next).purgedIds, []);
   assert.equal(purgeAllTrash(next).lib, next);
+});
+
+test("restoreExpiringTrash restores only <=7d-left entries in one pass (EU v5 flow 10)", () => {
+  let lib = libraryFromMap("a", 100, blankState("vi"));
+  lib = addLibraryEntry(lib, { id: "soon", name: "Sắp hết", updatedAt: 200, state: blankState("vi"), folderId: "gone" });
+  lib = addLibraryEntry(lib, { id: "later", name: "Còn lâu", updatedAt: 300, state: blankState("vi"), folderId: null });
+  const now = 30 * 86400000;
+  lib = trashLibraryEntry(lib, "soon", now - 28 * 86400000); // 2 days left
+  lib = trashLibraryEntry(lib, "later", now - 5 * 86400000); // 25 days left
+  assert.deepEqual(expiringTrashEntries(lib, now).map((e) => e.id), ["soon"]);
+  const { lib: next, restoredIds } = restoreExpiringTrash(lib, now);
+  assert.deepEqual(restoredIds, ["soon"]);
+  assert.equal(next.entries.find((e) => e.id === "soon").trashedAt, undefined);
+  assert.equal(next.entries.find((e) => e.id === "soon").folderId, null);
+  assert.equal(next.entries.find((e) => e.id === "soon").name, "Sắp hết");
+  assert.ok(next.entries.find((e) => e.id === "later").trashedAt != null);
+  assert.deepEqual(liveEntries(next).map((e) => e.id).sort(), ["a", "soon"]);
+  assert.deepEqual(restoreExpiringTrash(next, now).restoredIds, []);
+  assert.equal(restoreExpiringTrash(next, now).lib, next);
 });
 
 test("ADR 0056 outlineMoveByStep swaps one sibling step, edges/root unchanged", () => {

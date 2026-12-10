@@ -12,7 +12,7 @@ import {
   startWork,
   tick,
 } from "./engine.ts";
-import { appendSession, countSessionsFor, parseStoredPomodoro } from "./storage.ts";
+import { appendSession, countSessionsFor, lastSessionFor, parseStoredPomodoro, totalMinutesFor } from "./storage.ts";
 
 const settings = { workMin: 25, breakMin: 5, sound: true, vibrate: false };
 const topic = { id: 7, text: "Chủ đề bảy" };
@@ -117,4 +117,17 @@ test("sessions are capped at the most recent 500 and counted per topic", () => {
   assert.equal(sessions[0].endedAt, 20);
   assert.equal(countSessionsFor(sessions, 1), 250);
   assert.equal(countSessionsFor(sessions, null), 0);
+});
+
+test("last session and total minutes are per topic, null/0 when none", () => {
+  const sessions = [
+    { topicId: 1, endedAt: 100, workMin: 25 },
+    { topicId: 2, endedAt: 900, workMin: 50 },
+    { topicId: 1, endedAt: 300, workMin: 10 },
+  ];
+  assert.equal(lastSessionFor(sessions, 1).endedAt, 300);
+  assert.equal(lastSessionFor(sessions, 99), null);
+  assert.equal(lastSessionFor(sessions, null), null);
+  assert.equal(totalMinutesFor(sessions, 1), 35);
+  assert.equal(totalMinutesFor(sessions, null), 0);
 });

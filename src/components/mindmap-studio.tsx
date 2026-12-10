@@ -52,6 +52,7 @@ import {
   restoreLibraryEntry,
   purgeExpiredTrash,
   purgeAllTrash,
+  restoreExpiringTrash,
   liveEntries,
   renameLibraryEntry,
   sampleLibrary,
@@ -63,6 +64,7 @@ import {
   expandAncestors,
   setDone,
   setDue,
+  setRecurrence,
   shouldOpenOutlineFirst,
   setLevel,
   setText,
@@ -138,6 +140,14 @@ import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
 import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import {
+  buildMapStateFromUserTemplate,
+  checkUserTemplateSave,
+  loadUserTemplatesFromStorage,
+  saveUserTemplatesToStorage,
+  snapshotAsUserTemplate,
+  type UserTemplate,
+} from "@/lib/templates/user-templates";
+import {
   STAGE_EXPORT_PALETTES,
   buildMapSvg,
   type ExportPalette,
@@ -209,11 +219,12 @@ import { CommandPalette, type PaletteCommand } from "./studio/CommandPalette";
 import { FindReplacePanel } from "./studio/FindReplacePanel";
 import { IconPicker } from "./studio/IconPicker";
 import { ShapePicker } from "./studio/ShapePicker";
-import { LinkIcon, TopicIcon } from "./studio/TopicIcon";
+import { AttachmentIcon, LinkIcon, TopicIcon } from "./studio/TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 import { JsonPanel } from "./studio/JsonPanel";
 import { LibraryPanel } from "./studio/LibraryPanel";
 import { NotePanel, type AsideRow } from "./studio/NotePanel";
+import { ImageViewer } from "./studio/ImageViewer";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { Sprout } from "./studio/Sprout";
@@ -608,6 +619,9 @@ export function MindmapStudio() {
       return next;
     });
   };
+  const [userTemplates, setUserTemplates] = useState<UserTemplate[]>(() =>
+    typeof window === "undefined" ? [] : loadUserTemplatesFromStorage(window.localStorage),
+  );
   const [canvasStylesState, setCanvasStylesState] = useState<CanvasStylesState>(() =>
     loadCanvasStyles(),
   );
@@ -761,6 +775,7 @@ export function MindmapStudio() {
   // scroll/resize so the floatbar can flip/clamp against what is visible.
   const [stageView, setStageView] = useState({ x: 0, y: 0, w: 0, h: 0 });
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
+  const [outlineSort, setOutlineSort] = useState<"tree" | "due">("tree");
   const [topicColorFilter, setTopicColorFilter] = useState<TopicColor | null>(null);
   const [outlineQuery, setOutlineQuery] = useState("");
   const [committedQuery, setCommittedQuery] = useState("");
@@ -786,16 +801,17 @@ export function MindmapStudio() {
   const [ioOpen, setIoOpen] = useState(false);
   // ADR 0037: shared-map read-only view decoded from `#map=`; never touches the library until explicit save.
   const [sharedMap, setSharedMap] = useState<MapState | null>(null);
+  const [sharedCreatedAt, setSharedCreatedAt] = useState<number | undefined>(undefined);
   const [sharedError, setSharedError] = useState(false);
   useEffect(() => {
     // Lazy (ADR 0045): share-link chunk loads only when a #map= link is opened.
     if (!window.location.hash.startsWith("#map=")) return;
     let cancelled = false;
     void (async () => {
-      const { shareFragmentFromHash, decodeShareFragment } = await import("@/lib/share-link");
+      const { shareFragmentFromHash, decodeShareFragmentMeta } = await import("@/lib/share-link");
       const frag = shareFragmentFromHash(window.location.hash);
       if (!frag) return;
-      try { const s = await decodeShareFragment(frag); if (!cancelled) setSharedMap(s); }
+      try { const { state: s, createdAt } = await decodeShareFragmentMeta(frag); if (!cancelled) { setSharedMap(s); setSharedCreatedAt(createdAt); } }
       catch { if (!cancelled) setSharedError(true); }
     })();
     return () => { cancelled = true; };
@@ -980,7 +996,7 @@ export function MindmapStudio() {
     fileName: string;
     resolve: (ok: boolean) => void;
   } | null>(null);
-  const [importConfirm, setImportConfirm] = useState<{ next: MapState; msg: string; title: string } | null>(null);
+  const [importConfirm, setImportConfirm] = useState<{ next: MapState; msg: string; warnings: string; title: string } | null>(null);
   const [cloudSaving, setCloudSaving] = useState(false);
   const cloudSavingRef = useRef(false);
   const [cloudLastErrorKind, setCloudLastErrorKind] = useState<CloudLastErrorKind>(null);
@@ -1019,6 +1035,9 @@ export function MindmapStudio() {
   const [panelFeatureId, setPanelFeatureId] = useState<string | null>(null);
   const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
   const [ttsSpeaking, setTtsSpeaking] = useState(false);
+  const [ttsPaused, setTtsPaused] = useState(false);
+  const [ttsPauseSupported, setTtsPauseSupported] = useState(() => typeof window !== "undefined" && "speechSynthesis" in window && typeof window.speechSynthesis.pause === "function");
+  const [ttsRate, setTtsRate] = useState<number>(() => { try { const r = (JSON.parse(localStorage.getItem("kwanmind.tts.v1") ?? "{}") as { rate?: number }).rate; return r === 0.75 || r === 1.25 || r === 1.5 ? r : 1; } catch { return 1; } });
   const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
   const [trashToast, setTrashToast] = useState<{ id: string; name: string } | null>(null);
   const [moveToast, setMoveToast] = useState(false);
@@ -1781,7 +1800,7 @@ export function MindmapStudio() {
 
   // External-AI import (ADR 0067): preview already validated in JsonPanel;
   // saving creates a NEW library map — current map untouched, never auto-saved.
-  const saveExternalAi = (raw: string): boolean => {
+  const saveExternalAi = (raw: string, folderId: string | null = null): boolean => {
     let state: ReturnType<typeof parseMindmapDetailed>["state"];
     try {
       state = parseMindmapTextDetailed(raw).state;
@@ -1796,7 +1815,7 @@ export function MindmapStudio() {
       // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
       updatedAt: Date.now(),
       state,
-      folderId: null,
+      folderId,
     };
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(addLibraryEntry(flushed, entry));
@@ -1828,6 +1847,41 @@ export function MindmapStudio() {
     }
   };
 
+  const saveCurrentAsUserTemplate = () => {
+    const name = window.prompt(t.saveTemplateNamePrompt, textOf(map.nodes.find((n) => n.parent === 0) ?? map.nodes[0]) || active.name);
+    if (name === null) return;
+    if (!name.trim()) { ioFeedback(t.templateNameRequired, true); return; }
+    const candidate = snapshotAsUserTemplate(map, name, `ut-${Date.now()}`, Date.now()); // eslint-disable-line react-hooks/purity -- event-handler timestamp/id, not render
+    const check = checkUserTemplateSave(userTemplates, candidate);
+    if (!check.ok) {
+      ioFeedback(check.reason === "topics" ? t.templateTooManyTopics : check.reason === "count" ? t.templateShelfFull : check.reason === "name" ? t.templateNameRequired : t.templateTooManyTopics, true);
+      return;
+    }
+    const next = [...userTemplates, candidate];
+    if (!saveUserTemplatesToStorage(window.localStorage, next)) { ioFeedback(t.templateNoSpace, true); return; }
+    setUserTemplates(next);
+    ioFeedback(t.templateSaved.replace("{name}", candidate.name), false);
+  };
+
+  const createMapFromUserTemplate = (templateId: string) => {
+    const tpl = userTemplates.find((x) => x.id === templateId);
+    if (!tpl) return;
+    try {
+      const flushed = withActiveState(lib, map, Date.now()); // eslint-disable-line react-hooks/purity -- event-handler timestamp, not render
+      const entry = {
+        id: newMapId(), // eslint-disable-line react-hooks/purity -- event-handler id, not render
+        name: tpl.name,
+        updatedAt: Date.now(), // eslint-disable-line react-hooks/purity -- event-handler timestamp, not render
+        state: buildMapStateFromUserTemplate(tpl, ui),
+        folderId: null,
+      };
+      setLibEdited(addLibraryEntry(flushed, entry));
+      markWelcome("acted");
+    } catch {
+      ioFeedback(t.templateCreateError, true);
+    }
+  };
+
   const renameMap = (id: string, name: string) => {
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(renameLibraryEntry(flushed, id, name));
@@ -1839,6 +1893,17 @@ export function MindmapStudio() {
     setLibEdited(restoreLibraryEntry(flushed, id));
     setTrashToast(null);
     setPomodoroToast(t.restoredToast.replace("{name}", entry?.name ?? ""));
+    if (pomodoroToastTimerRef.current !== null) window.clearTimeout(pomodoroToastTimerRef.current);
+    pomodoroToastTimerRef.current = window.setTimeout(() => setPomodoroToast(null), 6000);
+  };
+
+  const restoreExpiringMaps = () => {
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    const { lib: next, restoredIds } = restoreExpiringTrash(flushed, Date.now());
+    if (!restoredIds.length) return;
+    setLibEdited(next);
+    setTrashToast(null);
+    setPomodoroToast(t.restoreExpiringDone.replace("{n}", String(restoredIds.length)));
     if (pomodoroToastTimerRef.current !== null) window.clearTimeout(pomodoroToastTimerRef.current);
     pomodoroToastTimerRef.current = window.setTimeout(() => setPomodoroToast(null), 6000);
   };
@@ -3217,6 +3282,8 @@ export function MindmapStudio() {
     name.replace(/[^\p{L}\p{N}+-]+/gu, "-").replace(/^-+|-+$/g, "") || "kwanmind-map";
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
+  const [viewerImageSrc, setViewerImageSrc] = useState<string | null>(null);
+  const nodeImgTapRef = useRef<{ x: number; y: number } | null>(null);
   const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({});
   const attachmentRefsKey = map.nodes.flatMap((n) => (n.attachments ?? []).map((a) => a.ref)).join(",");
   useEffect(() => { let alive = true; if (!map.nodes.some((n) => n.attachments?.length)) return; void import("@/lib/node-image").then(({ loadAttachmentUrls }) => loadAttachmentUrls(map)).then((u) => { if (alive) setAttachmentUrls(u); }).catch(() => {}); return () => { alive = false; }; // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3886,7 +3953,7 @@ export function MindmapStudio() {
         },
       },
       chip: { set: (chip) => setPomodoroChip(chip) },
-      speaking: { set: (s) => { if (manifest.id === TTS_MANIFEST.id) setTtsSpeaking(s); } },
+      speaking: { set: (s, paused, pauseSupported, rate) => { if (manifest.id === TTS_MANIFEST.id) { setTtsSpeaking(s); setTtsPaused(!!paused); if (pauseSupported !== undefined) setTtsPauseSupported(pauseSupported); if (rate !== undefined) setTtsRate(rate); } } },
       openPanel: () => { setPanelFeatureId(manifest.id); setPomodoroPanelOpen(true); },
     },
   });
@@ -4035,6 +4102,7 @@ export function MindmapStudio() {
         parseMindmapTextDetailed(raw);
       setIoErr(false);
       let msg = ui === "vi" ? `Đã nhập ${next.nodes.length} chủ đề.` : `Imported ${next.nodes.length} topics.`;
+      let warnings = "";
       if (skippedIcons.length) {
         const parts = skippedIcons.map((w) =>
           w.root
@@ -4043,26 +4111,27 @@ export function MindmapStudio() {
               : `root topic (“${w.id}”)`
             : `${w.path} (“${w.id}”)`,
         );
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedIcons.length} Biểu tượng: ${parts.join(", ")}.`
             : ` Skipped ${skippedIcons.length} marks: ${parts.join(", ")}.`;
       }
       if (skippedShapes.length) {
         const parts = skippedShapes.map((w) => `${w.path} (“${w.id}”)`);
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedShapes.length} Hình dạng: ${parts.join(", ")}.`
             : ` Skipped ${skippedShapes.length} shapes: ${parts.join(", ")}.`;
       }
       if (skippedExternalLinks.length) {
         const parts = skippedExternalLinks.map((w) => `${w.path} (“${w.url}”)`);
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedExternalLinks.length} Liên kết ngoài: ${parts.join(", ")}.`
             : ` Skipped ${skippedExternalLinks.length} external links: ${parts.join(", ")}.`;
       }
-      setImportConfirm({ next, msg, title: mapTitle(next) });
+      msg += warnings;
+      setImportConfirm({ next, msg, warnings, title: mapTitle(next) });
     } catch (err) {
       setIoErr(true);
       setIoMsg(err instanceof Error ? err.message : String(err));
@@ -4080,12 +4149,12 @@ export function MindmapStudio() {
   };
   const applyImportAddNew = () => {
     if (!importConfirm) return;
-    const { next, title } = importConfirm;
+    const { next, title, warnings } = importConfirm;
     setImportConfirm(null);
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(addLibraryEntry(flushed, { id: newMapId(), name: title, updatedAt: Date.now(), state: next, folderId: null }));
     setIoErr(false);
-    setIoMsg(t.impAddedNew.replace("{title}", title));
+    setIoMsg(t.impAddedNew.replace("{title}", title) + warnings);
   };
 
   const copyIoText = () => {
@@ -4656,12 +4725,16 @@ export function MindmapStudio() {
                 lib={lib}
                 onCreate={createMap}
                 onCreateFromTemplate={(id) => { void createMapFromTemplate(id); }}
+                userTemplates={userTemplates}
+                onCreateFromUserTemplate={createMapFromUserTemplate}
+                onSaveCurrentAsTemplate={saveCurrentAsUserTemplate}
                 onSwitch={switchToMap}
                 onRename={renameMap}
                 onDelete={deleteMap}
                 onRestore={restoreMap}
                 onPurge={purgeMapForever}
                 onPurgeAll={purgeAllTrashForever}
+                onRestoreExpiringAll={restoreExpiringMaps}
                 cloudSupported={cloudFileSupport()}
                 cloudStatus={cloudStatus}
                 onOpenFromCloud={() => void openFromCloud()}
@@ -5012,8 +5085,8 @@ export function MindmapStudio() {
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupStudy}</div>
-                  <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
-                    <span className="km-menuitemrow"><span>{t.moreStudyHint}</span><span aria-hidden="true">›</span></span>
+                  <button role="menuitem" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
+                    <span>{t.moreStudyHint}</span>
                   </button>
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO read-aloud toggle state */}
                   <button role="menuitem" data-testid="more-read-aloud" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
@@ -5030,6 +5103,9 @@ export function MindmapStudio() {
                   </button>
                   <button role="menuitem" onClick={() => { setIoOpen((v) => !v); closeMore(); }}>
                     {t.fileMap}
+                  </button>
+                  <button role="menuitem" data-save-template-menu="true" onClick={() => { closeMore(); saveCurrentAsUserTemplate(); }}>
+                    {t.saveAsTemplate}
                   </button>
                   {narrow480 ? (
                     <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
@@ -5109,6 +5185,10 @@ export function MindmapStudio() {
               <span>{t.onlyUnfinished}</span>
               <span aria-hidden="true" className={`km-togglepill${onlyUnfinished ? " on" : ""}`}>{onlyUnfinished ? t.featureOn : t.featureOff}</span>
             </button>
+            <select aria-label={t.outlineSortLabel} title={t.outlineSortLabel} value={outlineSort} onChange={(e) => setOutlineSort(e.target.value === "due" ? "due" : "tree")}>
+              <option value="tree">{t.outlineSortTree}</option>
+              <option value="due">{t.outlineSortDue}</option>
+            </select>
           </div>
         ) : null}
 
@@ -5116,6 +5196,7 @@ export function MindmapStudio() {
           <div role="region" aria-label={t.shareReadonlyTitle} style={{ marginBottom: 12, border: "1px solid var(--line, #ccc)", borderRadius: 10, padding: 12, background: "var(--surface, #fff)" }}>
             <strong>{t.shareReadonlyTitle}: {mapTitle(sharedMap)}</strong>
             <p className="km-hint">{t.shareReadonlyNote}</p>
+            {sharedCreatedAt ? <p className="km-hint">{t.shareCreatedOn.replace("{date}", new Date(sharedCreatedAt).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US"))}</p> : null}
             <button onClick={saveSharedCopy}>{t.saveCopyToLibrary}</button>
             <div style={{ overflow: "auto", position: "relative", height: 360, marginTop: 10 }}>
               <svg style={{ position: "absolute", inset: 0 }} width={Math.max(...sharedMap.nodes.map((n) => n.x + 220), 640)} height={Math.max(...sharedMap.nodes.map((n) => n.y + 60), 360)} aria-hidden="true">
@@ -5162,6 +5243,8 @@ export function MindmapStudio() {
             mapName={active.name}
             onClose={() => { setIoOpen(false); setShareOver(null); focusCloudBtn(); }}
             onSaveExternalAi={saveExternalAi}
+            extAiFolders={lib.folders}
+            extAiEntries={lib.entries.filter((e) => !e.trashedAt).map((e) => ({ name: e.name, folderId: e.folderId ?? null }))}
             onAskAssistant={(q) => openGuideWith(q)}
             multiLang={map.langs.length > 1}
           />
@@ -5349,7 +5432,10 @@ export function MindmapStudio() {
                           }}
                         >
                           {n.image && imageUrls[n.image.ref] ? (
-                            <img className="km-nodeimg" src={imageUrls[n.image.ref]} alt="" draggable={false} />
+                            <img className="km-nodeimg" src={imageUrls[n.image.ref]} alt="" draggable={false} data-testid="node-image"
+                              onPointerDown={(e) => { nodeImgTapRef.current = { x: e.clientX, y: e.clientY }; }}
+                              onPointerUp={(e) => { const d = nodeImgTapRef.current; nodeImgTapRef.current = null; if (!d || presentation) return; if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return; e.preventDefault(); e.stopPropagation(); setViewerImageSrc(imageUrls[n.image!.ref] ?? null); }}
+                              onClick={(e) => e.stopPropagation()} />
                           ) : null}
                           {n.id === 1 ? <Sprout /> : null}
                           {n.done !== null ? (
@@ -5383,6 +5469,11 @@ export function MindmapStudio() {
                             >
                               <LinkIcon size={16} />
                             </a>
+                          ) : null}
+                          {n.attachments?.length ? (
+                            <span className="km-nodeicon km-attachbadge" role="img" aria-label={t.nodeAttachmentsBadge.replace("{n}", String(n.attachments.length))} title={t.nodeAttachmentsBadge.replace("{n}", String(n.attachments.length))}>
+                              <AttachmentIcon size={16} />{n.attachments.length}
+                            </span>
                           ) : null}
                           <div className="tx">
                             {editing === n.id ? (
@@ -5876,6 +5967,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 root={getTopic(displayMap, 1) as Topic}
                 maxLevel={maxLevel}
                 onlyUnfinished={onlyUnfinished}
+                outlineSort={outlineSort}
                 emptyText={t.emptyOutline}
                 query={committedQuery}
                 noResultsText={t.noResults}
@@ -5939,7 +6031,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onColorFilter={setTopicColorFilter}
                 colorLabels={topicColorLabels}
                 allColorLabel={t.topicColorAll}
-                dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone }}
+                dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone, recurDaily: t.rptDaily, recurWeekly: t.rptWeekly, recurMonthly: t.rptMonthly }}
               />
             )}
 
@@ -5977,9 +6069,18 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             readAloud={
               loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
                 ? {
-                    label: ttsSpeaking ? t.ttsStop : t.ttsRead,
+                    label: ttsSpeaking && !ttsPaused ? t.ttsStop : ttsPaused ? t.ttsResume : t.ttsRead,
                     speaking: ttsSpeaking,
+                    paused: ttsPaused,
+                    pauseSupported: ttsPauseSupported,
+                    pauseLabel: t.ttsPause,
                     onToggle: () => featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"),
+                    onPauseToggle: () => featureHandlesRef.current.get("tts")?.runCommand("tts.pause"),
+                    rate: ttsRate,
+                    rates: [0.75, 1, 1.25, 1.5],
+                    onRate: (r) => { setTtsRate(r); featureHandlesRef.current.get("tts")?.runCommand(`tts.rate.${r}`); },
+                    speedLabel: t.ttsSpeed,
+                    speedTitle: t.ttsSpeedNext,
                   }
                 : null
             }
@@ -6047,6 +6148,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             onJump={goToTopic}
             iconValue={selected?.icon ?? null}
             dueValue={selected?.due ?? null}
+            rptValue={selected?.rpt ?? null}
+            onRptChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setRecurrence(map, selected.id, v)); } : undefined}
             onDueChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setDue(map, selected.id, v)); } : undefined}
             onMakeTask={selected && selected.done === null && selected.id !== 1 ? () => { if (!locked) commit(setDone(map, selected.id, false)); } : undefined}
             externalUrl={selected?.url ?? null}
@@ -6386,6 +6489,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           </div>
         </div>
       ) : null}
+      {viewerImageSrc ? <ImageViewer src={viewerImageSrc} alt={t.viewImageFull} closeLabel={t.closeImageViewer} onClose={() => setViewerImageSrc(null)} /> : null}
       {paletteOpen ? (
         <div className="km-helpwrap">
           <button
@@ -6408,7 +6512,24 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                   const ancestorLabel = textOf(cur);
                   if (ancestorLabel) path.unshift(ancestorLabel);
                 }
-                return [{ id: n.id, label, ...(path.length ? { path } : {}) }];
+                // EU v6 luồng 18 điểm 1: search every language's text + Định nghĩa,
+                // like the Dàn ý (searchOutlineDetailed), not only the current label.
+                const langs = [...new Set([...session.map.langs, ...Object.keys(n.text), ...Object.keys(n.def)])];
+                const searchParts: string[] = [];
+                const searchVariants: { field: "text" | "def"; lang: string | null; text: string }[] = [];
+                const seenVariant = new Set<string>();
+                for (const lang of langs) {
+                  for (const field of ["text", "def"] as const) {
+                    const value = field === "text" ? n.text[lang] : n.def[lang];
+                    if (!value) continue;
+                    searchParts.push(value);
+                    if (field === "def" || lang !== curLang) {
+                      const key = `${field}\0${lang}\0${value}`;
+                      if (!seenVariant.has(key)) { seenVariant.add(key); searchVariants.push({ field, lang, text: value }); }
+                    }
+                  }
+                }
+                return [{ id: n.id, label, ...(path.length ? { path } : {}), searchText: searchParts.join("\n"), ...(searchVariants.length ? { searchVariants } : {}) }];
               })}
               onSelectTopic={goToSearchResult}
               onClose={() => setPaletteOpen(false)}
