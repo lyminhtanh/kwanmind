@@ -274,7 +274,7 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   .km-dock-narrow button, .km-dock-narrow .km-seg button { min-width: 48px; min-height: 48px; }
   .km-dock-narrow .km-zoompop button { min-width: 48px; min-height: 48px; }
   /* ADR 0060: mobile contextual bar docks directly above the bottom dock. */
-  .km-floatbar { position: fixed; left: 50% !important; top: auto !important; bottom: calc(172px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
+  .km-floatbar { position: fixed; left: 50% !important; top: auto !important; bottom: calc(140px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
   html.easy-read .km-top .km-guidebtn { display: none; }
   html.easy-read .km-easy-label { font-size: calc(var(--text-caption) * 0.875); max-width: 56px; text-align: center; }
 }

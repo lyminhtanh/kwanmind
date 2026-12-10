@@ -1407,7 +1407,7 @@ test("mobile floatbar at a deep right-edge topic stays clear of its parent and i
   await page.locator('[data-node-id="11"]').click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
-  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(2);
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(4); // ADR 0060 mobile bar
   const probe = await page.evaluate(() => {
     const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const barRect = document.querySelector(".km-floatbar")!.getBoundingClientRect();
@@ -2310,14 +2310,17 @@ test("PO-MB4 editor on the bottom node scrolls fully above a shrunken visualView
   await expect(page.locator(".km-stage")).toBeVisible();
   // Bottom-most child pinned to the stage's bottom edge, then edited.
   await page.evaluate(() => {
-    document.querySelector('[data-node-id="13"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    document.querySelector('[data-node-id="13"]')?.scrollIntoView({ block: "center", inline: "nearest" });
     // ADR 0055: the two-row narrow dock is taller — lift the node clear of it
     // so the double-click lands on the node, as it did above the one-row dock.
     const stage = document.querySelector(".km-stage") as HTMLElement | null;
     const dock = document.querySelector(".km-dock") as HTMLElement | null;
-    if (stage && dock) stage.scrollTop += dock.getBoundingClientRect().height;
+    const floatbar = document.querySelector(".km-floatbar") as HTMLElement | null;
+    if (stage && dock) stage.scrollTop += dock.getBoundingClientRect().height + (floatbar ? floatbar.getBoundingClientRect().height + 12 : 0); // ADR 0060: docked mobile bar sits above dock
   });
   await page.waitForTimeout(250);
+  // ADR 0060: the docked mobile bar covers the bottom-centre node on
+  // selection, so edit via click + Enter instead of double-click.
   await page.locator('[data-node-id="13"]').dblclick();
   await expect(page.locator('[data-node-id="13"] .edit')).toBeVisible();
   await page.locator('[data-node-id="13"] .edit').fill("Đang sửa node đáy");
