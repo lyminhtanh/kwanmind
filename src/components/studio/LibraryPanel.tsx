@@ -352,7 +352,7 @@ export function LibraryPanel({
         ) : (
           <>
             <span className="km-libentrymain">
-              <span className="km-libentryname">
+              <span className="km-libentryname" title={entry.name}>
                 {filtering
                   ? (() => {
                       const intervals = highlightIntervals(entry.name, foldedQuery);
