@@ -138,7 +138,7 @@ import { branchFocusRoles } from "@/lib/branch-focus";
 import { minimapModel, minimapPointToMap, shouldShowMinimap } from "@/lib/minimap";
 import { hasMediaRefs, parseTopicClipboard, serializeTopicBranch } from "@/lib/topic-clipboard";
 import { basePathUrl } from "@/lib/base-path";
-import { THEME_STORAGE_KEY, applyTheme, watchSystemTheme, type ThemeMode } from "@/lib/theme";
+import { type ThemeMode } from "@/lib/theme";
 import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import {
@@ -230,6 +230,7 @@ import { NotePanel, type AsideRow } from "./studio/NotePanel";
 import { ImageViewer } from "./studio/ImageViewer";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
+import { getNullSnapshot, subscribeStored, useUiPrefs } from "./studio/useUiPrefs";
 import { Sprout } from "./studio/Sprout";
 
 type StageStyle = "mono" | "sky" | "warm" | "night";
@@ -300,16 +301,6 @@ function readHullPrefs(): Record<string, boolean> {
 
 const STORAGE_KEY_V1 = "kwanmind.map.v1";
 const STORAGE_KEY = "kwanmind.maps.v2";
-const RAIL_KEY = "kwanmind.rail";
-const RAIL_WIDTH_KEY = "kwanmind.railWidth";
-
-function subscribeStored(): () => void {
-  return () => undefined;
-}
-
-function getNullSnapshot(): null {
-  return null;
-}
 
 let storedLibCache: { key: string; value: LibraryState | null } | undefined;
 
@@ -386,49 +377,6 @@ function readStoredLibrary(): LibraryState | null {
   }
 }
 
-const UI_LANG_KEY = "kwanmind.uiLang";
-function readStoredUiLang(): UiLang {
-  try {
-    const saved = window.localStorage.getItem(UI_LANG_KEY);
-    if (saved === "vi" || saved === "en") return saved;
-  } catch {
-    // Fall through to the browser language.
-  }
-  try {
-    return navigator.language.toLowerCase().startsWith("vi") ? "vi" : "en";
-  } catch {
-    return "vi";
-  }
-}
-function getViSnapshot(): UiLang {
-  return "vi";
-}
-
-const EASY_KEY = "kwanmind.easyRead";
-const TEXT_SCALE_KEY = "kwanmind.textScale";
-const TEXT_SCALES = [100, 112, 125] as const;
-function readStoredEasy(): boolean {
-  try {
-    return window.localStorage.getItem(EASY_KEY) === "on";
-  } catch {
-    return false;
-  }
-}
-function getFalseSnapshot(): boolean {
-  return false;
-}
-function readStoredTextScale(): number {
-  try {
-    const v = Number(window.localStorage.getItem(TEXT_SCALE_KEY));
-    return (TEXT_SCALES as readonly number[]).includes(v) ? v : 100;
-  } catch {
-    return 100;
-  }
-}
-function get100Snapshot(): number {
-  return 100;
-}
-
 type OpenPickerFn = (options: {
   types: { description: string; accept: Record<string, string[]> }[];
   multiple?: boolean;
@@ -454,30 +402,8 @@ function readCloudHeaderSupported(): boolean {
   return cloudFileSupport() || (isGoogleDriveConfigured() && isDriveOriginSupported());
 }
 
-function readStoredRailWidth(): number | null {
-  try {
-    const value = Number(window.localStorage.getItem(RAIL_WIDTH_KEY));
-    return Number.isFinite(value) && value > 0 ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function readStoredRail(): boolean | null {
-  try {
-    const value = window.localStorage.getItem(RAIL_KEY);
-    return value === "open" ? true : value === "closed" ? false : null;
-  } catch {
-    return null;
-  }
-}
-
-function readStoredTheme(): ThemeMode | null {
-  try {
-    return window.localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
-  } catch {
-    return null;
-  }
+function getFalseSnapshot(): boolean {
+  return false;
 }
 
 
@@ -550,61 +476,11 @@ export function MindmapStudio() {
     catch { setHistPersistFailed(true); }
   }, [session.undoStack, session.redoStack, session.currentAt, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const { map, sel, multi, editing, editDraft: editText, editSelectAll, linkFrom } = session;
-  const storedUi = useSyncExternalStore(subscribeStored, readStoredUiLang, getViSnapshot);
-  const [uiOverride, setUiOverride] = useState<UiLang | null>(null);
-  const ui = uiOverride ?? storedUi;
-  const setUi = (lang: UiLang) => {
-    setUiOverride(lang);
-    try {
-      localStorage.setItem(UI_LANG_KEY, lang);
-    } catch {
-      // Preference only.
-    }
-  };
-  useEffect(() => {
-    document.documentElement.lang = ui;
-  }, [ui]);
-  const storedEasy = useSyncExternalStore(subscribeStored, readStoredEasy, getFalseSnapshot);
-  const [easyOverride, setEasyOverride] = useState<boolean | null>(null);
-  const easyRead = easyOverride ?? storedEasy;
-  const storedScale = useSyncExternalStore(subscribeStored, readStoredTextScale, get100Snapshot);
-  const [scaleOverride, setScaleOverride] = useState<number | null>(null);
-  const textScale = scaleOverride ?? storedScale;
-  const setTextScale = (v: number) => {
-    const clamped = TEXT_SCALES.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
-    setScaleOverride(clamped);
-    try {
-      localStorage.setItem(TEXT_SCALE_KEY, String(clamped));
-    } catch {
-      // Preference only.
-    }
-  };
-  const setEasyRead = (on: boolean) => {
-    setEasyOverride(on);
-    try {
-      localStorage.setItem(EASY_KEY, on ? "on" : "off");
-    } catch {
-      // Preference only.
-    }
-  };
-  useEffect(() => {
-    document.documentElement.classList.toggle("easy-read", easyRead);
-    document.documentElement.style.setProperty("--text-scale", String(textScale / 100));
-  }, [easyRead, textScale]);
-  const [savedChip, setSavedChip] = useState(false);
-  const savedFirstRef = useRef(true);
-  useEffect(() => {
-    if (savedFirstRef.current) {
-      savedFirstRef.current = false;
-      return;
-    }
-    if (!easyRead) return;
-    const show = window.setTimeout(() => {
-      setSavedChip(true);
-      window.setTimeout(() => setSavedChip(false), 2000);
-    }, 800);
-    return () => window.clearTimeout(show);
-  }, [session.map, easyRead]);
+  const {
+    ui, setUi, setUiOverride, easyRead, setEasyRead, textScale, setTextScale, savedChip,
+    railOpen, setRailOpen, setRailOverride, railWidth, effRailWidth, setRailWidth, railMin, railMax, vw,
+    theme, setTheme, systemDark,
+  } = useUiPrefs(session.map);
   const [curSel, setCurSel] = useState<string | null>(null);
   const curLang = curSel && map.langs.includes(curSel) ? curSel : map.langs[0];
   const setCurLang = (lang: string) => setCurSel(lang);
@@ -947,10 +823,6 @@ export function MindmapStudio() {
   const prevEditingRef = useRef<number | null>(null);
   const prevLinkRef = useRef<number | null>(null);
   const prevViewRef = useRef<"map" | "outline">("map");
-  const storedRail = useSyncExternalStore(subscribeStored, readStoredRail, getNullSnapshot);
-  const [railOverride, setRailOverride] = useState<boolean | null>(null);
-  const railOpen = railOverride ?? storedRail ?? false;
-  const setRailOpen = (open: boolean) => setRailOverride(open);
   const locked = active.locked === true;
   const [lockedSync, setLockedSync] = useState(locked);
   if (lockedSync !== locked) {
@@ -962,23 +834,6 @@ export function MindmapStudio() {
   const pomodoroLangRef = useRef(curLang);
   const pomodoroUiRef = useRef(ui);
   const pomodoroLockedRef = useRef(locked);
-  const storedRailWidth = useSyncExternalStore(subscribeStored, readStoredRailWidth, getNullSnapshot);
-  const [railWidthOverride, setRailWidthOverride] = useState<number | null>(null);
-  const railWidth = railWidthOverride ?? storedRailWidth ?? 300;
-  // ADR 0083: start from the server snapshot (1280) and sync on mount/resize,
-  // so the first client render matches SSR instead of branching on window.
-  const [vw, setVw] = useState(1280);
-  useEffect(() => {
-    const onResize = () => setVw(window.innerWidth);
-    onResize();
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-  const railMax = Math.min(480, Math.floor(vw * 0.45));
-  const railMin = Math.min(260, railMax);
-  const effRailWidth = Math.max(railMin, Math.min(railMax, railWidth));
-  const setRailWidth = (w: number) =>
-    setRailWidthOverride(Math.max(railMin, Math.min(railMax, Math.round(w))));
   const [cloudRecords, setCloudRecords] = useState<Record<string, CloudLinkRecord>>({});
   const [cloudDiscover, setCloudDiscover] = useState<{ candidates: DriveCandidate[]; scanned: boolean }>({ candidates: [], scanned: false });
   const [cloudDiscoverScanning, setCloudDiscoverScanning] = useState(false);
@@ -1179,15 +1034,7 @@ export function MindmapStudio() {
   const [shareListVersion, setShareListVersion] = useState(0);
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
-  const storedTheme = useSyncExternalStore(subscribeStored, readStoredTheme, getNullSnapshot);
   const cloudHeaderSupported = useSyncExternalStore(subscribeStored, readCloudHeaderSupported, getFalseSnapshot);
-  const [themeOverride, setThemeOverride] = useState<ThemeMode | null>(null);
-  const theme = themeOverride ?? storedTheme ?? "auto";
-  const setTheme = (value: ThemeMode) => setThemeOverride(value);
-  const [systemDark, setSystemDark] = useState<boolean>(() =>
-    typeof window !== "undefined" ? window.matchMedia("(prefers-color-scheme: dark)").matches : false,
-  );
-  useEffect(() => watchSystemTheme(setSystemDark), []);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -1623,33 +1470,12 @@ export function MindmapStudio() {
     }
   }, [session, lib, libEdited, active.state]);
 
-  useEffect(() => {
-    if (railOverride === null) return;
-    try {
-      localStorage.setItem(RAIL_KEY, railOverride ? "open" : "closed");
-    } catch {
-      // Preference is a nicety, not data.
-    }
-  }, [railOverride]);
-  useEffect(() => {
-    if (railWidthOverride === null) return;
-    try {
-      localStorage.setItem(RAIL_WIDTH_KEY, String(railWidthOverride));
-    } catch {
-      // Preference only.
-    }
-  }, [railWidthOverride]);
-
   // Offline shell, production builds only (dev keeps HMR uncached).
   useEffect(() => {
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register(basePathUrl("/sw.js")).catch(() => undefined);
     }
   }, []);
-
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
 
   const commit = (next: MapState) => {
     if (locked && !isCollapsedOnlyChange(map, next)) noteLockAttempt();
