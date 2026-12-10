@@ -10,6 +10,9 @@ Status: accepted (PO decision; amends ADR 0061 and ADR 0011's toggle surface). N
 4. **Export parity exception (amends ADR 0061)**: PNG/PDF keep leaf 12px (`LEAF_FONT_SIZE`) and branch 14px (`NODE_FONT_SIZE`). Parity now covers node *roles* (root/branch/leaf derived from tree structure, hull default), not leaf font size between screen and print. Rationale: print density differs from a phone screen, where 12px cannot be enlarged. Do not “fix” this parity back.
 5. **Easy-read floor unchanged**: leaf ≥16px × text-scale in Easy Read (`globals.css`), branch/root 18px × text-scale (ADR 0011/0061). The 14px floor is the *off* state. ADR 0042 contrast gate (≥7:1) still applies to leaf text at both sizes; leaf colour must not be softened.
 
+6. **No duplicate label in Hiển thị**: the `km-lb` heading repeating "Chế độ dễ đọc" directly above the Easy Read toggle row is removed; the row itself carries the full label + pill. The header shortcut (decision 1) is the single primary surface — no second copy at the top of the ⋯ menu. The Hiển thị row stays as the secondary surface with the same handler/key. (The similar `branchHull` duplication is out of scope here.)
+7. **"Other buttons are in ⋯" hint, narrow + Easy Read only**: when Easy Read is on AND the viewport is ≤480px (where CSS hides Tập trung/Khóa/Mây/Trình chiếu/Hướng dẫn from the header), a short non-tooltip line "Các nút khác nằm trong ⋯" (EN "Other buttons are in ⋯") appears under the header beside ⋯. It never shows on wide screens (nothing hidden there) nor with Easy Read off. Truth condition: every header button hidden at ≤480px must be reachable from ⋯ — Focus, Presentation, Guide, Cloud already were; Lock was not ("Lock only in top bar"), so a Lock menuitem (same `toggleLock`, label switches lock/unlock) was added to ⋯ at ≤480px before the hint shipped.
+
 ## Consequences
 
 - No map data/file format change (ADR 0003 untouched); presentation tokens + one button only.
