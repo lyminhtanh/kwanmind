@@ -1936,8 +1936,9 @@ export function MindmapStudio() {
     setPaletteOpen(true);
   };
 
-  // Locked maps get no find-and-replace path at all (PO-FR7); focus mode
-  // and presentation keep the command absent like the other editors.
+  // Locked maps: find-and-replace stays visible as a blocked button
+  // (Nút bị chặn, GLOSSARY) but never opens the panel; focus mode and
+  // presentation keep the command absent like the other editors.
   const openFindReplace = (opener?: HTMLElement | null, focusField: "find" | "replace" = "find") => {
     if (locked || focusMode || presentation) return;
     setFrFocusField(focusField);
@@ -4402,11 +4403,9 @@ export function MindmapStudio() {
       cmd("level2", `${V.detailLevel} — ${V.details}`, `${E.detailLevel} — ${E.details}`, () => trackLevelChange(2)),
       cmd("level3", `${V.detailLevel} — ${V.full}`, `${E.detailLevel} — ${E.full}`, () => trackLevelChange(3)),
     );
-    if (!locked) {
-      out.push(
-        cmd("findReplace", V.frCommand, E.frCommand, () => openFindReplace(moreBtnRef.current), "Ctrl/⌘+F"),
-      );
-    }
+    out.push(
+      cmd("findReplace", V.frCommand, E.frCommand, () => openFindReplace(moreBtnRef.current), "Ctrl/⌘+F", locked, locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
+    );
     if (view === "map") {
       out.push(
         cmd("zoomOut", V.zoomOut, E.zoomOut, zoomOut),
@@ -4980,9 +4979,7 @@ export function MindmapStudio() {
                 </button>
               ) : null}
             </span>
-            {locked ? null : (
-              <button onClick={(e) => openFindReplace(e.currentTarget)}>{t.frOpen}</button>
-            )}
+            <button className={locked ? "km-ol-blocked" : undefined} aria-disabled={locked || undefined} aria-label={locked ? t.blockedLockedReason.replace("{label}", t.frOpen) : undefined} title={locked ? t.blockedLockedReason.replace("{label}", t.frOpen) : undefined} onClick={(e) => { if (!locked) openFindReplace(e.currentTarget); }}>{t.frOpen}</button>
             <button className={onlyUnfinished ? "on" : ""} aria-pressed={onlyUnfinished} onClick={() => setOnlyUnfinished((v) => !v)}>
               <span>{t.onlyUnfinished}</span>
               <span aria-hidden="true" className={`km-togglepill${onlyUnfinished ? " on" : ""}`}>{onlyUnfinished ? t.featureOn : t.featureOff}</span>
