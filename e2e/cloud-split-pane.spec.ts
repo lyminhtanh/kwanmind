@@ -25,7 +25,8 @@ test("desktop: rail + detail, footer primary follows tab, warnings stay in their
   await expect(dialog).toContainText("Next Token Prediction");
   // File tab is default; footer primary repeats Export.
   await expect(dialog.locator(".km-iocard")).toContainText("File và dán JSON");
-  await expect(dialog.locator(".km-iofoot").getByRole("button", { name: "Xuất ra ô" })).toBeVisible();
+  await expect(dialog.locator(".km-iofoot").getByRole("button", { name: "Tải file JSON" })).toBeVisible();
+  await expect(dialog.locator(".km-iocard").getByRole("button", { name: "Xuất ra ô" })).toBeVisible();
   // OPML lossy warning lives only in the OPML tab.
   await dialog.getByRole("button", { name: "Trao đổi định dạng (OPML)" }).click();
   await expect(dialog.locator(".km-iocard")).toContainText("mất checkbox, Tiến độ, icon, link chéo");
@@ -39,6 +40,19 @@ test("desktop: rail + detail, footer primary follows tab, warnings stay in their
   await dialog.getByRole("button", { name: /Bắt đầu lại từ bản mẫu/ }).click();
   await expect(dialog).toContainText("Thay toàn bộ Bản đồ hiện tại bằng bản mẫu?");
   await dialog.getByRole("button", { name: "Hủy", exact: true }).click();
+});
+
+test("primary export downloads a .json file named after the map; box export stays secondary", async ({ page }) => {
+  const dialog = await openCloudPanel(page);
+  const downloadPromise = page.waitForEvent("download");
+  await dialog.locator(".km-iocard").getByRole("button", { name: "Tải file JSON" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.json$/);
+  expect(download.suggestedFilename()).not.toBe("download.json");
+  const path = await download.path();
+  expect(path).toBeTruthy();
+  await dialog.locator(".km-iocard").getByRole("button", { name: "Xuất ra ô" }).click();
+  await expect(dialog.locator(".km-iocard textarea").first()).not.toHaveValue("");
 });
 
 test("Esc closes one layer and returns focus; backdrop click closes; dock is covered", async ({ page }) => {

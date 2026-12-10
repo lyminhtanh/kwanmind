@@ -3918,6 +3918,23 @@ export function MindmapStudio() {
     }
   };
 
+  const exportJsonFile = () => {
+    try {
+      const text = serializeMap(map);
+      const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${slugMapName(active.name)}.json`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      setIoErr(false);
+      setIoMsg(t.exportedFile);
+    } catch (err) {
+      setIoErr(true);
+      setIoMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const doImport = (raw: string) => {
     try {
       const { state: next, skippedIcons, skippedExternalLinks, skippedShapes } =
@@ -5019,6 +5036,7 @@ export function MindmapStudio() {
             onTextChange={setIoText}
             onImport={() => doImport(ioText)}
             onExport={doExport}
+            onExportFile={exportJsonFile}
             onCopy={copyIoText}
             onReset={resetSampleMap}
             onFile={onIoFile}

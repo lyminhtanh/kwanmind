@@ -23,6 +23,8 @@ interface Props {
   onTextChange: (value: string) => void;
   onImport: () => void;
   onExport: () => void;
+  /** Primary export: downloads the map as a .json file (same JSON, no format change). */
+  onExportFile?: () => void;
   onCopy: () => void;
   onReset: () => void;
   onFile: (file: File) => void;
@@ -58,6 +60,7 @@ export function JsonPanel({
   onTextChange,
   onImport,
   onExport,
+  onExportFile,
   onCopy,
   onReset,
   onFile,
@@ -204,7 +207,7 @@ export function JsonPanel({
   };
   const primary: { label: string; run: () => void } | null =
     activeTab === "file"
-      ? { label: t.exp, run: withPaste(onExport) }
+      ? { label: onExportFile ? t.expFile : t.exp, run: onExportFile ?? withPaste(onExport) }
       : activeTab === "cloud" && cloud?.fileName && onSaveCloud
         ? { label: t.saveToCloud, run: onSaveCloud }
         : activeTab === "cloud" && onSaveToDrive
@@ -294,7 +297,8 @@ export function JsonPanel({
                 <h3 className="km-iocard-t">{t.ioCardFile}</h3>
                 <div className="km-bar">
                   <button onClick={withPaste(onImport)}>{t.imp}</button>
-                  <button onClick={withPaste(onExport)}>{t.exp}</button>
+                  <button onClick={onExportFile ?? withPaste(onExport)}>{onExportFile ? t.expFile : t.exp}</button>
+                  {onExportFile ? <button onClick={withPaste(onExport)}>{t.exp}</button> : null}
                   <button onClick={withPaste(onCopy)}>{t.cp}</button>
                 </div>
                 {filePicker(t.orFile, ".json,application/json", jsonFileRef, jsonFileName, (f) => {

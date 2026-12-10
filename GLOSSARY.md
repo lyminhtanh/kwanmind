@@ -314,7 +314,7 @@ _Avoid_: File JSON (when the map format is meant)
 The first language of a File bản đồ. Missing translations are filled from it on export.
 
 **Panel File bản đồ**:
-The import/export panel (`JsonPanel`, ADR 0064) as four flow cards in working order: "File và dán JSON" (import/export/copy, file picker, collapsed manual-paste box, and the muted guarded sample reset at its foot) → "Đồng bộ mây" → "Trao đổi định dạng (OPML)" → "Chia sẻ và xuất bản" (each share action carries only its own one-line privacy warning). EN: "File & paste JSON" / "Cloud sync" / "Exchange format (OPML)" / "Share & Publish". When a cloud file is linked, the card shows an explicit emphasised status line "Đang liên kết: {file} · Đã lưu lên mây" / "Linked: {file} · Saved to cloud" (dirty state kept in the same line); no last-saved time is promised until a savedAt timestamp exists.
+The import/export panel (`JsonPanel`, ADR 0064) as four flow cards in working order: "File và dán JSON" (import, primary export downloads the File bản đồ as `{Bản đồ}.json` to the device, secondary "Xuất ra ô" puts the same JSON in the collapsed manual-paste box for hand-copying, file picker, and the muted guarded sample reset at its foot) → "Đồng bộ mây" → "Trao đổi định dạng (OPML)" → "Chia sẻ và xuất bản" (each share action carries only its own one-line privacy warning). EN: "File & paste JSON" / "Cloud sync" / "Exchange format (OPML)" / "Share & Publish". When a cloud file is linked, the card shows an explicit emphasised status line "Đang liên kết: {file} · Đã lưu lên mây" / "Linked: {file} · Saved to cloud" (dirty state kept in the same line); no last-saved time is promised until a savedAt timestamp exists.
 _Avoid_: một khối phẳng, wall of text, ô dán luôn mở
 
 **Bản mẫu**:
