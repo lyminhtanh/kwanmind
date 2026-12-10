@@ -4884,11 +4884,11 @@ export function MindmapStudio() {
                   <button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
                     {t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
                   </button>
-                  <span className="km-sep km-seph" aria-hidden="true" />
-                  <div className="km-moregroup">{t.moreGroupStudy}</div>
                   <button role="menuitem" onClick={() => { setGuideOpen(true); closeMore(); }}>
                     {t.help}
                   </button>
+                  <span className="km-sep km-seph" aria-hidden="true" />
+                  <div className="km-moregroup">{t.moreGroupStudy}</div>
                   <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
                     <span className="km-menuitemrow"><span>{t.moreStudyHint}</span><span aria-hidden="true">›</span></span>
                   </button>
