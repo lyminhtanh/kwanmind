@@ -6,7 +6,7 @@ import type { TopicColor, TopicShape } from "@/lib/mindmap";
 const TopicColorPicker = lazy(() => import("./TopicColorPicker"));
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 
-const MORE_KEY = "kwanmind.railMore";
+const GROUPS_KEY = "kwanmind.railGroups";
 import { normalizeExternalUrl, type AttachmentRef, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/mindmap";
 
 export interface AsideRow {
@@ -135,38 +135,38 @@ export function NotePanel({
   useEffect(() => {
     if (dueOpen && dueFocusPending.current) { dueFocusPending.current = false; dueInputRef.current?.focus(); }
   }, [dueOpen]);
-  const [moreOpen, setMoreOpen] = useState<boolean>(() => {
-    try { return window.localStorage.getItem(MORE_KEY) === "open"; } catch { return false; }
+  const [hintOpen, setHintOpen] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [groupsOpen, setGroupsOpen] = useState<{ style: boolean; media: boolean }>(() => {
+    try {
+      const raw = window.localStorage.getItem(GROUPS_KEY);
+      const parsed = raw ? JSON.parse(raw) as { style?: boolean; media?: boolean } : null;
+      return { style: Boolean(parsed?.style), media: Boolean(parsed?.media) };
+    } catch { return { style: false, media: false }; }
   });
-  const toggleMore = () => {
-    setMoreOpen((prev) => {
-      const next = !prev;
-      try { window.localStorage.setItem(MORE_KEY, next ? "open" : "closed"); } catch { /* device-local only */ }
+  const toggleGroup = (key: "style" | "media") => {
+    setGroupsOpen((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try { window.localStorage.setItem(GROUPS_KEY, JSON.stringify(next)); } catch { /* device-local only */ }
       return next;
     });
   };
-  const moreHasParts: string[] = [
+  const styleHasParts: string[] = [
     ...(iconValue ? [t.mark] : []),
     ...(shapeValue ? [t.shape] : []),
     ...(colorValue ? [t.topicColor] : []),
+  ];
+  const mediaHasParts: string[] = [
     ...(imageUrl ? [t.nodeImage] : []),
     ...(attachments.length ? [t.topicAttachments] : []),
     ...(externalUrl ? [t.externalLink] : []),
   ];
-  const moreInsideParts: string[] = [
-    ...(iconLabels && onPickIcon && onRemoveIcon && !selectedIsRoot ? [t.mark] : []),
-    ...(shapeLabels && onPickShape && onRemoveShape ? [t.shape] : []),
-    ...(colorLabels && onPickColor && onRemoveColor ? [t.topicColor] : []),
-    ...(onAttachImage ? [t.nodeImage] : []),
-    ...(onAttachFile ? [t.topicAttachments] : []),
-    ...(onExternalUrlChange ? [t.externalLink] : []),
-  ];
-  const showMoreGroup = Boolean(
+  const showStyleGroup = Boolean(
     (iconLabels && onPickIcon && onRemoveIcon && !selectedIsRoot) ||
     (shapeLabels && onPickShape && onRemoveShape) ||
-    (colorLabels && onPickColor && onRemoveColor) ||
-    onAttachImage || onAttachFile || onExternalUrlChange,
+    (colorLabels && onPickColor && onRemoveColor),
   );
+  const showMediaGroup = Boolean(onAttachImage || onAttachFile || onExternalUrlChange);
   const commitUrl = (raw: string) => {
     const v = raw.trim();
     if (!v) {
@@ -183,7 +183,7 @@ export function NotePanel({
     onExternalUrlChange?.(normalized);
   };
   return (
-    <aside aria-label={t.outlineAside} className={className} style={style}>
+    <aside aria-label={t.outlineAside.replace("{n}", String(rows.length))} className={className} style={style}>
       {resizeHandle}
       <div className="km-railhead">
         <div className="km-lb km-railcrumbs">{crumbs.join(" › ")}</div>
@@ -223,7 +223,7 @@ export function NotePanel({
           rows={2}
           value={definition}
           placeholder={`${t.definition} (${curLang})`}
-          onFocus={onDefinitionFocus}
+          onFocus={() => { setOutlineOpen(false); onDefinitionFocus(); }}
           onBlur={onDefinitionBlur}
           onChange={(e) => onDefinitionChange(e.target.value)}
           onKeyDown={onDefinitionKeyDown}
@@ -257,7 +257,8 @@ export function NotePanel({
             ))}
           </select>
         </label>
-        <div className="km-lb" style={{ marginTop: 4 }}>{t.hintLevel}</div>
+        <button type="button" className={`km-info-btn${hintOpen ? " on" : ""}`} aria-label={t.hintLevel} title={t.hintLevel} aria-expanded={hintOpen} aria-controls="km-hint-level" onClick={() => setHintOpen((v) => !v)} style={{ marginTop: 2 }}><span aria-hidden="true">ⓘ</span> {t.explainLevel}</button>
+        {hintOpen ? <div id="km-hint-level" className="km-lb" role="note" style={{ marginTop: 4 }}>{t.hintLevel}</div> : null}
         {onDueChange ? (
           <div style={{ marginTop: 10 }}>
             <span className="km-lb" id="km-due-label">{t.dueLabel}</span><div className="km-lb" style={{ marginTop: 4 }}>{t.dueExplainer}</div>
@@ -298,12 +299,11 @@ export function NotePanel({
           </div>
         ) : onMakeTask && !selectedIsRoot ? (
           <div style={{ marginTop: 10 }} data-testid="due-note-non-task">
-            <div className="km-lb">
-              {dueValue ? t.dueNonTaskHasDue.replace("{due}", dueValue) : t.dueNonTaskNote}
+            {dueValue ? <div className="km-lb" role="alert">{t.dueNonTaskHasDue.replace("{due}", dueValue)}</div> : null}
+            <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
+              <span className="km-lb" id="km-make-task-label">{t.dueNonTaskNote}</span>
+              <button type="button" className="km-task-switch" role="switch" aria-checked={false} aria-labelledby="km-make-task-label" onClick={onMakeTask} disabled={locked} style={{ marginLeft: "auto" }}><span aria-hidden="true" className="km-task-switch-state">{t.taskSwitchOff}</span><span aria-hidden="true" className="km-task-switch-track"><span className="km-task-switch-knob" /></span></button>
             </div>
-            <button type="button" onClick={onMakeTask} disabled={locked} style={{ marginTop: 4, minHeight: "var(--control-min)", whiteSpace: "normal", overflowWrap: "break-word" }}>
-              {t.dueMakeTask}
-            </button>
           </div>
         ) : null}
         {studyToggles && studyToggles.length ? (
@@ -319,14 +319,14 @@ export function NotePanel({
             {studyLoadError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{studyLoadError}</div> : null}
           </div>
         ) : null}
-        {showMoreGroup ? (
+        {showStyleGroup ? (
           <div style={{ marginTop: 10 }}>
-            <button type="button" data-testid="rail-more-toggle" aria-expanded={moreOpen} aria-controls="km-rail-more" onClick={toggleMore} style={{ minHeight: 48, width: "100%", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
-              {moreOpen ? t.moreLabel : t.moreInside.replace("{parts}", moreInsideParts.join(", "))}{moreHasParts.length ? ` · ${t.moreHas.replace("{parts}", moreHasParts.join(", "))}` : ""}
+            <button type="button" data-testid="rail-style-toggle" aria-expanded={groupsOpen.style} aria-controls="km-rail-style" onClick={() => toggleGroup("style")} style={{ minHeight: 48, width: "100%", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
+              {t.styleGroup}{styleHasParts.length ? ` · ${t.moreHas.replace("{parts}", styleHasParts.join(", "))}` : ""}
             </button>
-            <div className="km-lb" style={{ marginTop: 4 }}>{t.moreHint}</div>
-            {moreOpen ? (
-              <div id="km-rail-more">
+            {groupsOpen.style ? (<>
+              <div className="km-lb" style={{ marginTop: 4 }}>{t.moreHint}</div>
+              <div id="km-rail-style">
         {iconLabels && onPickIcon && onRemoveIcon && !selectedIsRoot ? (
           <div style={{ marginTop: 10 }}>
             <IconPicker
@@ -357,6 +357,18 @@ export function NotePanel({
             <Suspense fallback={null}><TopicColorPicker labels={colorLabels} value={colorValue} noneLabel={t.topicColorDefault} locked={locked} onPick={onPickColor} onRemove={onRemoveColor} /></Suspense>
           </div>
         ) : null}
+                      </div>
+            </>) : null}
+          </div>
+        ) : null}
+        {showMediaGroup ? (
+          <div style={{ marginTop: 10 }}>
+            <button type="button" data-testid="rail-media-toggle" aria-expanded={groupsOpen.media} aria-controls="km-rail-media" onClick={() => toggleGroup("media")} style={{ minHeight: 48, width: "100%", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
+              {t.mediaGroup}{mediaHasParts.length ? ` · ${t.moreHas.replace("{parts}", mediaHasParts.join(", "))}` : ""}
+            </button>
+            {groupsOpen.media ? (<>
+              <div className="km-lb" style={{ marginTop: 4 }}>{t.moreHint}</div>
+              <div id="km-rail-media">
         {onAttachImage ? (
           <div style={{ marginTop: 10 }}>
             <span className="km-lb">{t.nodeImage}</span>
@@ -458,14 +470,15 @@ export function NotePanel({
           </div>
         ) : null}
               </div>
-            ) : null}
+            </>) : null}
           </div>
         ) : null}
       </div>
-      <div className="km-lb" style={{ marginTop: 16 }}>
-        {t.outlineAside}
-      </div>
-      <div>
+      <button type="button" data-testid="rail-outline-toggle" aria-expanded={outlineOpen} aria-controls="km-rail-outline" onClick={() => setOutlineOpen((v) => !v)} style={{ minHeight: 48, width: "100%", textAlign: "left", marginTop: 16, whiteSpace: "normal", overflowWrap: "break-word" }}>
+        {t.outlineAside.replace("{n}", String(rows.length))}
+      </button>
+      {outlineOpen ? (
+      <div id="km-rail-outline">
         {rows.map((row) => (
           <div
             key={row.id}
@@ -478,6 +491,7 @@ export function NotePanel({
           </div>
         ))}
       </div>
+      ) : null}
     </aside>
   );
 }
