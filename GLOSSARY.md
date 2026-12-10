@@ -26,7 +26,7 @@ Hiển thị là trang thứ hai trong cùng một popover ⋯ (ADR 0055), khôn
 _Avoid_: Popover Hiển thị riêng, mở trong mở
 
 **Xem màn hình** / **Làm với Bản đồ này** / **Lưu và xuất file**:
-Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem (mở/thu gọn, Trình bày, Khóa sửa, Trợ giúp, rồi dòng chỉ đường `moreStudyHint` “Học và tập trung: mở Ngăn chi tiết” ở cuối nhóm — hàng loại (c) mở Ngăn chi tiết, dấu › chỉ ở JSX, không phải toggle). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
+Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem (mở/thu gọn, Trình bày, Khóa sửa, Trợ giúp, rồi dòng chỉ đường `moreStudyHint` “Học và tập trung: mở Ngăn chi tiết tới mục Học và tập trung” ở cuối nhóm — hàng loại (c) mở Ngăn chi tiết, dấu › chỉ ở JSX, không phải toggle). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
 _Avoid_: Thao tác khác (tên cũ), nhóm Xuất file ở đầu menu
 
 **Học và tập trung** (Study & Focus):
@@ -314,7 +314,7 @@ _Avoid_: File JSON (when the map format is meant)
 The first language of a File bản đồ. Missing translations are filled from it on export.
 
 **Panel File bản đồ**:
-The import/export panel (`JsonPanel`, ADR 0064) as four flow cards in working order: "File và dán JSON" (import/export/copy, file picker, collapsed manual-paste box, and the muted guarded sample reset at its foot) → "Đồng bộ mây" → "Trao đổi định dạng (OPML)" → "Chia sẻ và xuất bản" (each share action carries only its own one-line privacy warning). EN: "File & paste JSON" / "Cloud sync" / "Exchange format (OPML)" / "Share & Publish". When a cloud file is linked, the card shows an explicit emphasised status line "Đang liên kết: {file} · Đã lưu lên mây" / "Linked: {file} · Saved to cloud" (dirty state kept in the same line); no last-saved time is promised until a savedAt timestamp exists.
+The import/export panel (`JsonPanel`, ADR 0064) as four flow cards in working order: "File và dán JSON" (import, primary export downloads the File bản đồ as `{Bản đồ}.json` to the device, secondary "Xuất ra ô" puts the same JSON in the collapsed manual-paste box for hand-copying, file picker, and the muted guarded sample reset at its foot) → "Đồng bộ mây" → "Trao đổi định dạng (OPML)" → "Chia sẻ và xuất bản" (each share action carries only its own one-line privacy warning). EN: "File & paste JSON" / "Cloud sync" / "Exchange format (OPML)" / "Share & Publish". When a cloud file is linked, the card shows an explicit emphasised status line "Đang liên kết: {file} · Đã lưu lên mây" / "Linked: {file} · Saved to cloud" (dirty state kept in the same line); no last-saved time is promised until a savedAt timestamp exists.
 _Avoid_: một khối phẳng, wall of text, ô dán luôn mở
 
 **Bản mẫu**:

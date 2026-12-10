@@ -1004,6 +1004,7 @@ export function MindmapStudio() {
   const [panelByFeature, setPanelByFeature] = useState<Record<string, ComponentType<{ t: StudioStrings; onClose?: () => void }>>>({});
   const [panelFeatureId, setPanelFeatureId] = useState<string | null>(null);
   const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
+  const [ttsSpeaking, setTtsSpeaking] = useState(false);
   const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
   const [trashToast, setTrashToast] = useState<{ id: string; name: string } | null>(null);
   const [moveToast, setMoveToast] = useState(false);
@@ -1937,8 +1938,9 @@ export function MindmapStudio() {
     setPaletteOpen(true);
   };
 
-  // Locked maps get no find-and-replace path at all (PO-FR7); focus mode
-  // and presentation keep the command absent like the other editors.
+  // Locked maps: find-and-replace stays visible as a blocked button
+  // (Nút bị chặn, GLOSSARY) but never opens the panel; focus mode and
+  // presentation keep the command absent like the other editors.
   const openFindReplace = (opener?: HTMLElement | null, focusField: "find" | "replace" = "find") => {
     if (locked || focusMode || presentation) return;
     setFrFocusField(focusField);
@@ -3794,6 +3796,7 @@ export function MindmapStudio() {
         },
       },
       chip: { set: (chip) => setPomodoroChip(chip) },
+      speaking: { set: (s) => { if (manifest.id === TTS_MANIFEST.id) setTtsSpeaking(s); } },
       openPanel: () => { setPanelFeatureId(manifest.id); setPomodoroPanelOpen(true); },
     },
   });
@@ -3830,6 +3833,7 @@ export function MindmapStudio() {
       });
       setFeatureRegisteredCommands((prev) => prev.filter((c) => c.featureId !== manifest.id));
       if (manifest.id === POMODORO_MANIFEST.id) setPomodoroChip(null);
+      if (manifest.id === TTS_MANIFEST.id) setTtsSpeaking(false);
       setPanelByFeature((prev) => { const copy = { ...prev }; delete copy[manifest.id]; return copy; });
       setPanelFeatureId((prev) => { if (prev === manifest.id) { setPomodoroPanelOpen(false); return null; } return prev; });
       setFeatureLoadError((prev) => (prev?.id === manifest.id ? null : prev));
@@ -3912,6 +3916,23 @@ export function MindmapStudio() {
           ? `Đã xuất ${map.nodes.length} chủ đề. Thiếu bản dịch (điền tạm ngôn ngữ chính): ${filledTranslations}. Mức 1-2 chưa có định nghĩa: ${missingDefinitions}.`
           : `Exported ${map.nodes.length} topics. Missing translations (filled with the primary language): ${filledTranslations}. Level 1-2 without a definition: ${missingDefinitions}.`,
       );
+    } catch (err) {
+      setIoErr(true);
+      setIoMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const exportJsonFile = () => {
+    try {
+      const text = serializeMap(map);
+      const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${slugMapName(active.name)}.json`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      setIoErr(false);
+      setIoMsg(t.exportedFile);
     } catch (err) {
       setIoErr(true);
       setIoMsg(err instanceof Error ? err.message : String(err));
@@ -4403,11 +4424,9 @@ export function MindmapStudio() {
       cmd("level2", `${V.detailLevel} — ${V.details}`, `${E.detailLevel} — ${E.details}`, () => trackLevelChange(2)),
       cmd("level3", `${V.detailLevel} — ${V.full}`, `${E.detailLevel} — ${E.full}`, () => trackLevelChange(3)),
     );
-    if (!locked) {
-      out.push(
-        cmd("findReplace", V.frCommand, E.frCommand, () => openFindReplace(moreBtnRef.current), "Ctrl/⌘+F"),
-      );
-    }
+    out.push(
+      cmd("findReplace", V.frCommand, E.frCommand, () => openFindReplace(moreBtnRef.current), "Ctrl/⌘+F", locked, locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
+    );
     if (view === "map") {
       out.push(
         cmd("zoomOut", V.zoomOut, E.zoomOut, zoomOut),
@@ -4886,15 +4905,15 @@ export function MindmapStudio() {
                   <button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
                     {t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
                   </button>
-                  <span className="km-sep km-seph" aria-hidden="true" />
-                  <div className="km-moregroup">{t.moreGroupStudy}</div>
                   <button role="menuitem" onClick={() => { setGuideOpen(true); closeMore(); }}>
                     {t.help}
                   </button>
+                  <span className="km-sep km-seph" aria-hidden="true" />
+                  <div className="km-moregroup">{t.moreGroupStudy}</div>
                   <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
                     <span className="km-menuitemrow"><span>{t.moreStudyHint}</span><span aria-hidden="true">›</span></span>
                   </button>
-                  <button role="menuitem" data-testid="more-read-aloud" onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) return; if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
+                  <button role="menuitem" data-testid="more-read-aloud" onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
                     <span>{t.readAloudMenu}</span>
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
@@ -4981,9 +5000,7 @@ export function MindmapStudio() {
                 </button>
               ) : null}
             </span>
-            {locked ? null : (
-              <button onClick={(e) => openFindReplace(e.currentTarget)}>{t.frOpen}</button>
-            )}
+            <button className={locked ? "km-ol-blocked" : undefined} aria-disabled={locked || undefined} aria-label={locked ? t.blockedLockedReason.replace("{label}", t.frOpen) : undefined} title={locked ? t.blockedLockedReason.replace("{label}", t.frOpen) : undefined} onClick={(e) => { if (!locked) openFindReplace(e.currentTarget); }}>{t.frOpen}</button>
             <button className={onlyUnfinished ? "on" : ""} aria-pressed={onlyUnfinished} onClick={() => setOnlyUnfinished((v) => !v)}>
               <span>{t.onlyUnfinished}</span>
               <span aria-hidden="true" className={`km-togglepill${onlyUnfinished ? " on" : ""}`}>{onlyUnfinished ? t.featureOn : t.featureOff}</span>
@@ -5023,6 +5040,7 @@ export function MindmapStudio() {
             onTextChange={setIoText}
             onImport={() => doImport(ioText)}
             onExport={doExport}
+            onExportFile={exportJsonFile}
             onCopy={copyIoText}
             onReset={resetSampleMap}
             onFile={onIoFile}
@@ -5332,6 +5350,10 @@ export function MindmapStudio() {
                                   }
                                 }}
                               />
+                              <span className="km-edit-actions">
+                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); finishEdit(); }}>{t.editDone}</button>
+                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => cancelEditSession(s)); }}>{t.cancel}</button>
+                              </span>
                               <span className="km-ol-hint">{t.editHint}</span>
                               </>
                             ) : (
@@ -5758,6 +5780,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 blockedFilteredReason={t.blockedFilteredReason}
                 filteredHint={t.outlineFilteredHint}
                 editHint={t.outlineEditHint}
+                editDoneLabel={t.editDone}
+                editCancelLabel={t.cancel}
                 editHintFiltered={t.outlineFilteredEditHint}
                 jumpLabel={t.outlineJump}
                 addChildLabel={t.outlineAddChild}
@@ -5824,7 +5848,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             readAloud={
               loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
                 ? {
-                    label: curLang === "en" ? "Read topic aloud" : "Đọc Chủ đề",
+                    label: ttsSpeaking ? t.ttsStop : t.ttsRead,
+                    speaking: ttsSpeaking,
                     onToggle: () => featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"),
                   }
                 : null

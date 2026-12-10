@@ -30,6 +30,32 @@ test("loads the sample map and adds a child topic", async ({ page }) => {
   await expect(page.locator(".km-node").filter({ hasText: "Chủ đề mới trong test" })).toBeVisible();
 });
 
+test("editor shows visible Done/Cancel buttons on canvas and outline", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await expect(page.getByRole("button", { name: "Xong", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hủy", exact: true })).toBeVisible();
+  await editor.fill("Đổi bằng nút Xong");
+  await page.getByRole("button", { name: "Xong", exact: true }).click();
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Đổi bằng nút Xong");
+  await page.locator('[data-node-id="2"]').dblclick();
+  await expect(editor).toBeVisible();
+  await editor.fill("Bản nháp bị hủy");
+  await page.getByRole("button", { name: "Hủy", exact: true }).click();
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Đổi bằng nút Xong");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+  const outlineRow = page.locator(".km-ol li", { hasText: "Đổi bằng nút Xong" }).first();
+  await outlineRow.locator(".ot").first().dblclick();
+  await expect(page.locator(".km-ol-edit")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Xong", exact: true })).toBeVisible();
+  await page.locator(".km-ol-edit").fill("Đổi ở Dàn ý");
+  await page.getByRole("button", { name: "Xong", exact: true }).click();
+  await expect(page.locator(".km-ol")).toContainText("Đổi ở Dàn ý");
+});
+
 test("switches to the outline view", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
@@ -804,8 +830,19 @@ test("more menu signpost opens rail to study group without toggling off (ADR 006
   await page.goto("/");
   const moreBtn = page.locator("header").getByRole("button", { name: "Xem thêm" });
   await moreBtn.click();
-  const hint = page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết", exact: true });
+  const hint = page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết tới mục Học và tập trung", exact: true });
   await expect(hint).toBeVisible();
+  // ADR 0088: Trợ giúp sits in "Làm với Bản đồ này", before the Học và tập trung group heading + signpost.
+  await expect(page.getByRole("menuitem", { name: "Trợ giúp", exact: true })).toBeVisible();
+  const groupOrder = await page.evaluate(() => {
+    const items = [...document.querySelectorAll(".km-menucol > *")].map((el) => el.textContent?.trim() ?? "");
+    const helpIdx = items.findIndex((x) => x === "Trợ giúp");
+    const studyIdx = items.findIndex((x) => x === "Học và tập trung");
+    const mapIdx = items.findIndex((x) => x === "Làm với Bản đồ này");
+    return { helpIdx, studyIdx, mapIdx };
+  });
+  expect(groupOrder.mapIdx).toBeLessThan(groupOrder.helpIdx);
+  expect(groupOrder.helpIdx).toBeLessThan(groupOrder.studyIdx);
   await expect(hint).toHaveAttribute("aria-haspopup", "dialog");
   await expect(hint).not.toContainText("Bật");
   // ⋯ still has no study toggles (ADR 0062).
@@ -817,7 +854,7 @@ test("more menu signpost opens rail to study group without toggling off (ADR 006
   for (const id of ["pomodoro", "tts", "due"]) await expect(page.getByTestId(`study-toggle-${id}`)).toHaveAttribute("aria-pressed", /true|false/);
   // Rail already open: clicking signpost scrolls/focuses, does not close rail.
   await moreBtn.click();
-  await page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết tới mục Học và tập trung", exact: true }).click();
   await expect(study).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("study-focus-group");
 });
@@ -1419,7 +1456,7 @@ test("find and replace: folded palette command opens panel, live count, replace-
 test("find and replace via Dàn ý button: Esc closes panel returning focus to the opener", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
-  const opener = page.getByRole("button", { name: "Thay thế…" });
+  const opener = page.getByRole("button", { name: "Tìm và thay thế…" });
   await opener.click();
   const panel = page.getByRole("dialog", { name: "Tìm và thay thế…" });
   await expect(panel).toBeVisible();
@@ -1445,7 +1482,7 @@ test("find and replace over 20 spots asks first; Esc cancels the confirm before 
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
-  await page.getByRole("button", { name: "Thay thế…" }).click();
+  await page.getByRole("button", { name: "Tìm và thay thế…" }).click();
   const panel = page.getByRole("dialog", { name: "Tìm và thay thế…" });
   await panel.getByRole("textbox", { name: "Tìm" }).fill("token");
   await expect(panel).toContainText("23 chỗ khớp trong 23 Chủ đề.");
@@ -1465,18 +1502,24 @@ test("find and replace over 20 spots asks first; Esc cancels the confirm before 
   await expect(page.locator(".km-ol")).not.toContainText("token con 1");
 });
 
-test("find and replace is absent while locked: no Dàn ý button, no palette command, no panel", async ({ page }) => {
+test("find and replace while locked: dimmed blocked button, palette shows reason, no panel", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Thay thế…" })).toHaveCount(0);
+  const opener = page.getByRole("button", { name: /Tìm và thay thế… — đang khóa/ });
+  await expect(opener).toBeVisible();
+  await expect(opener).toHaveAttribute("aria-disabled", "true");
+  await opener.click({ force: true });
+  await expect(page.getByRole("dialog", { name: "Tìm và thay thế…" })).toHaveCount(0);
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   await palette.getByRole("textbox", { name: "Tìm lệnh" }).fill("tim va thay the");
-  await expect(palette).toContainText("Không có lệnh hay Chủ đề nào khớp.");
-  await page.keyboard.press("Escape");
+  await expect(palette).toContainText("Tìm và thay thế…");
+  await expect(palette).toContainText("Đang khóa");
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Tìm và thay thế…" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 });
 
 test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar consolidate into the ⋯ menus", async ({ page }) => {
@@ -3806,8 +3849,13 @@ test("tts: off loads no chunk; enabling shows speaker button, click speaks subtr
   await expect.poll(() => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.length)).toBeGreaterThan(0);
   const first = await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken[0]);
   expect(first).toContain("Next Token Prediction");
+  await expect(btn).toHaveAttribute("aria-pressed", "true");
+  await expect(btn).toContainText("Dừng đọc");
+  await expect(btn).toHaveCSS("min-height", "48px");
   await btn.click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __cancels: number }).__cancels)).toBeGreaterThan(0);
+  await expect(btn).toHaveAttribute("aria-pressed", "false");
+  await expect(btn).toContainText("Đọc to");
 });
 
 test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc cancels", async ({ page }) => {

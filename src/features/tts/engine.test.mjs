@@ -28,6 +28,20 @@ test("queue speaks one utterance at a time, bấm lại (stop) cancels pending",
   assert.equal(q.speaking, false);
 });
 
+test("queue reports speaking transitions (start/stop/natural end/no-voice)", () => {
+  const spoken = [];
+  const events = [];
+  const q = new SpeechQueue(fakeSynth(spoken), mk, (s) => events.push(s));
+  q.start([{ id: 1, lang: "vi", text: "a" }]);
+  assert.deepEqual(events, [true]);
+  q.stop();
+  assert.deepEqual(events, [true, false]);
+  const q2 = new SpeechQueue({ speak: () => {}, cancel: () => {}, getVoices: () => [] }, mk, (s) => events.push(s));
+  q2.start([{ id: 1, lang: "vi", text: "a" }]);
+  assert.equal(q2.speaking, false);
+  assert.deepEqual(events, [true, false, true, false]);
+});
+
 test("queue advances on end and skips items with no matching voice", () => {
   const spoken = [];
   const q = new SpeechQueue(fakeSynth(spoken), mk);
