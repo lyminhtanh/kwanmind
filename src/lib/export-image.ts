@@ -20,6 +20,7 @@ import {
   type Topic,
 } from "./mindmap.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
+import { assignBranchColors, type BranchAssignment, type BranchColor, type StyleSheetMode } from "./style-sheet.ts";
 
 export interface ExportPalette {
   bg: string;
@@ -32,6 +33,34 @@ export interface ExportPalette {
    *  fall back to `line` (fill drawn at low opacity). */
   hullLine?: string;
   hullFill?: string;
+  /** Style-sheet branch paint (ADR 0069); absent = one-colour connectors. */
+  sheet?: { mode: StyleSheetMode; branchColors: BranchColor[] };
+}
+
+/** Per-topic branch assignment for a sheet palette, or null without one. */
+export function branchAssignments(state: MapState, palette: ExportPalette): Map<number, BranchAssignment> | null {
+  if (!palette.sheet) return null;
+  return assignBranchColors(state.nodes, {
+    id: "", nameVi: "", nameEn: "", mode: palette.sheet.mode,
+    colors: palette, branchColors: palette.sheet.branchColors,
+  });
+}
+
+/** Node fill/text/stroke for one topic under export palette (ADR 0069 parity). */
+export function nodePaint(palette: ExportPalette, root: boolean, a: BranchAssignment | undefined): { fill: string; text: string; stroke: string; width: number } {
+  if (root || !a || !palette.sheet) return { fill: palette.nodeBg, text: palette.nodeText, stroke: root ? palette.root : palette.line, width: root ? 2.5 : 1.5 };
+  switch (palette.sheet.mode) {
+    case "fill": return { fill: a.bg, text: a.text, stroke: a.line, width: 1.5 };
+    case "outline": return { fill: palette.nodeBg, text: palette.nodeText, stroke: a.line, width: 2.5 };
+    case "lines": return { fill: palette.nodeBg, text: palette.nodeText, stroke: palette.line, width: 1.5 };
+    case "slate": return { fill: palette.nodeBg, text: palette.nodeText, stroke: a.line, width: 1.5 };
+  }
+}
+
+/** Connector stroke for a child topic (ADR 0069): branch line, else palette line. */
+export function connectorStroke(palette: ExportPalette, a: BranchAssignment | undefined): string {
+  if (!a || !palette.sheet || palette.sheet.mode === "slate") return palette.line;
+  return a.line;
 }
 
 /** Fixed stage palettes from globals.css (Mono comes from CSS variables). */
@@ -131,6 +160,7 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
   const X = (x: number) => x - minX + PAD;
   const Y = (y: number) => y - minY + PAD;
 
+  const assigns = branchAssignments(state, palette);
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(W)}" height="${fmt(H)}" viewBox="0 0 ${fmt(W)} ${fmt(H)}" font-family="Inter, system-ui, sans-serif">`,
     `<rect width="100%" height="100%" fill="${palette.bg}"/>`,
@@ -154,7 +184,7 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
       const y2 = Y(n.y);
       const my = (y1 + y2) / 2;
       parts.push(
-        `<path d="M${fmt(x1)} ${fmt(y1)}C${fmt(x1)} ${fmt(my)} ${fmt(x2)} ${fmt(my)} ${fmt(x2)} ${fmt(y2)}" fill="none" stroke="${palette.line}" stroke-width="2" opacity="0.7"/>`,
+        `<path d="M${fmt(x1)} ${fmt(y1)}C${fmt(x1)} ${fmt(my)} ${fmt(x2)} ${fmt(my)} ${fmt(x2)} ${fmt(y2)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="2" opacity="0.7"/>`,
       );
       continue;
     }
@@ -166,7 +196,7 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
       const mx = (x1 + x2) / 2;
       const my = (y1 + y2) / 2;
       parts.push(
-        `<path d="M${fmt(x1)} ${fmt(y1)}C${fmt(mx)} ${fmt(my)} ${fmt(mx)} ${fmt(my)} ${fmt(x2)} ${fmt(y2)}" fill="none" stroke="${palette.line}" stroke-width="2" opacity="0.7"/>`,
+        `<path d="M${fmt(x1)} ${fmt(y1)}C${fmt(mx)} ${fmt(my)} ${fmt(mx)} ${fmt(my)} ${fmt(x2)} ${fmt(y2)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="2" opacity="0.7"/>`,
       );
       continue;
     }
@@ -177,7 +207,7 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
     const y2 = Y(n.y + ns.height / 2);
     const mx = (x1 + x2) / 2;
     parts.push(
-      `<path d="M${fmt(x1)} ${fmt(y1)}C${fmt(mx)} ${fmt(y1)} ${fmt(mx)} ${fmt(y2)} ${fmt(x2)} ${fmt(y2)}" fill="none" stroke="${palette.line}" stroke-width="2" opacity="0.7"/>`,
+      `<path d="M${fmt(x1)} ${fmt(y1)}C${fmt(mx)} ${fmt(y1)} ${fmt(mx)} ${fmt(y2)} ${fmt(x2)} ${fmt(y2)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="2" opacity="0.7"/>`,
     );
   }
 
@@ -218,6 +248,7 @@ function nodeSvg(
   const y = Y(n.y);
   const role = nodeRole(n, state);
   const root = role === "root";
+  const paint = nodePaint(palette, root, palette.sheet ? assignBranchColors(state.nodes, { id: "", nameVi: "", nameEn: "", mode: palette.sheet.mode, colors: palette, branchColors: palette.sheet.branchColors }).get(n.id) : undefined);
   const primary = n.text[lang] ?? Object.values(n.text)[0] ?? "";
   const otherLang = state.langs.find((c) => c !== lang && n.text[c]);
   const autoLike = opts.layout === "auto" || opts.layout === "topdown" || opts.layout === "balanced" || opts.layout === "radial";
@@ -235,7 +266,7 @@ function nodeSvg(
   const imgH = size.imageHeight ?? 0;
   const blockTop = y + imgH + Math.max(4, (size.height - imgH - blockH) / 2);
 
-  let svg = `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, n.shape))}" fill="${palette.nodeBg}" stroke="${root ? palette.root : palette.line}" stroke-width="${root ? 2.5 : 1.5}"/>`;
+  let svg = `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, n.shape))}" fill="${paint.fill}" stroke="${paint.stroke}" stroke-width="${paint.width}"/>`;
 
   const imgUrl = opts.nodeImages?.[n.id];
   if (imgUrl && imgH > 0) {
@@ -254,28 +285,28 @@ function nodeSvg(
     const segs = TOPIC_ICON_PATHS[n.icon]
       .map((seg) =>
         seg.filled
-          ? `<path d="${seg.d}" fill="${palette.nodeText}" stroke="none"/>`
+          ? `<path d="${seg.d}" fill="${paint.text}" stroke="none"/>`
           : `<path d="${seg.d}"/>`,
       )
       .join("");
-    svg += `<g transform="translate(${fmt(iconX)} ${fmt(iconY)}) scale(0.6667)" fill="none" stroke="${palette.nodeText}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${segs}</g>`;
+    svg += `<g transform="translate(${fmt(iconX)} ${fmt(iconY)}) scale(0.6667)" fill="none" stroke="${paint.text}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${segs}</g>`;
   }
   if (n.url) {
     const linkX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0);
     const iconY = y + (size.height - 16) / 2;
     const segs = LINK_ICON_PATHS.map((seg) => `<path d="${seg.d}"/>`).join("");
-    svg += `<g transform="translate(${fmt(linkX)} ${fmt(iconY)}) scale(0.6667)" fill="none" stroke="${palette.nodeText}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${segs}</g>`;
+    svg += `<g transform="translate(${fmt(linkX)} ${fmt(iconY)}) scale(0.6667)" fill="none" stroke="${paint.text}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${segs}</g>`;
   }
   primaryLines.forEach((line, i) => {
-    svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + 13 + i * 18)}" font-size="${role !== "leaf" ? 14 : 12}" data-role="${role}" fill="${palette.nodeText}">${escXml(line)}</text>`;
+    svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + 13 + i * 18)}" font-size="${role !== "leaf" ? 14 : 12}" data-role="${role}" fill="${paint.text}">${escXml(line)}</text>`;
   });
   if (showSub && otherLang) {
-    svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + primaryLines.length * 18 + 11)}" font-size="11" fill="${palette.nodeText}" opacity="0.7">${escXml(truncateLabel(n.text[otherLang], Math.max(8, availChars + 8)))}</text>`;
+    svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + primaryLines.length * 18 + 11)}" font-size="11" fill="${paint.text}" opacity="0.7">${escXml(truncateLabel(n.text[otherLang], Math.max(8, availChars + 8)))}</text>`;
   }
 
   if (hasKids) {
-    svg += `<circle cx="${fmt(x + size.width - 11)}" cy="${fmt(y + size.height / 2)}" r="7" fill="none" stroke="${palette.nodeText}" stroke-width="1" opacity="0.7"/>`;
-    svg += `<text x="${fmt(x + size.width - 11)}" y="${fmt(y + size.height / 2 + 3.5)}" font-size="10" fill="${palette.nodeText}" text-anchor="middle">${n.collapsed ? "+" : "−"}</text>`;
+    svg += `<circle cx="${fmt(x + size.width - 11)}" cy="${fmt(y + size.height / 2)}" r="7" fill="none" stroke="${paint.text}" stroke-width="1" opacity="0.7"/>`;
+    svg += `<text x="${fmt(x + size.width - 11)}" y="${fmt(y + size.height / 2 + 3.5)}" font-size="10" fill="${paint.text}" text-anchor="middle">${n.collapsed ? "+" : "−"}</text>`;
   }
 
   if (progress !== null) {
