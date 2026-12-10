@@ -4405,7 +4405,6 @@ export function MindmapStudio() {
                   </button>
                 </div>
                 <span className="km-sep km-seph" aria-hidden="true" />
-                <div className="km-lb">{t.easyRead}</div>
                 <button
                   className={easyRead ? "on" : ""}
                   aria-pressed={easyRead}
@@ -4498,6 +4497,11 @@ export function MindmapStudio() {
                     {t.fileMap}
                   </button>
                   {narrow480 ? (
+                    <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
+                      {locked ? t.unlockEditing : t.lockEditing}
+                    </button>
+                  ) : null}
+                  {narrow480 ? (
                     <button role="menuitem" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
                       {activeCloudStatus === "dirty" ? `${t.notSavedToCloud} — ${t.saveToCloud}` : cloudStatusLabel}
                     </button>
@@ -4511,6 +4515,9 @@ export function MindmapStudio() {
         </div>
       </header>
       )}
+      {easyRead && narrow480 ? (
+        <div className="km-easymorehint" data-testid="easy-more-hint" role="note">{t.easyMoreHint}</div>
+      ) : null}
 
       <section className="km-section" aria-label="Kwanmind studio">
         {focusMode ? null : (<>

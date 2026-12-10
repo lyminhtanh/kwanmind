@@ -331,6 +331,7 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   /* ADR 0060: mobile contextual bar docks directly above the bottom dock. */
   .km-floatbar { position: fixed; left: 50% !important; top: auto !important; bottom: calc(140px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
   html.easy-read .km-top .km-guidebtn { display: none; }
+.km-easymorehint { text-align: right; padding: 0 var(--space-md) var(--space-xs); color: var(--muted); font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
   html.easy-read .km-easy-label { font-size: calc(var(--text-caption) * 0.875); max-width: 56px; text-align: center; }
 }
 .km-guidewrap { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
