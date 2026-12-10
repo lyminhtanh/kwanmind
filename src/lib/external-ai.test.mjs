@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { test } from "node:test";
-import { SAMPLE_FILE, parseMindmapDetailed } from "./mindmap.ts";
+import { SAMPLE_FILE, parseMindmapDetailed, parseMindmapTextDetailed, extractJsonText } from "./mindmap.ts";
 
 const root = new URL("../../", import.meta.url).pathname;
 const read = (p) => readFileSync(root + p, "utf8");
@@ -65,4 +65,21 @@ test("card copy uses plain-language lead with technical terms in parentheses (AD
   assert.match(adr, /dòng giải thích đời thường/);
   const panel = read("src/components/studio/JsonPanel.tsx");
   assert.ok(panel.indexOf("t.extAiLead") < panel.indexOf("t.extAiSkill"), "plain lead must sit above the download/copy buttons");
+});
+
+test("pasted AI output wrapped in ```json fences (with prose) parses", () => {
+  const json = JSON.stringify(SAMPLE_FILE);
+  const wrapped = `Đây là bản đồ của bạn:\n\`\`\`json\n${json}\n\`\`\`\nMình đã tóm tắt ở trên nhé.`;
+  assert.equal(extractJsonText(wrapped), json);
+  const { state } = parseMindmapTextDetailed(wrapped);
+  assert.ok(state.nodes.length > 1);
+  // plain JSON and a bare fence also work
+  assert.ok(parseMindmapTextDetailed(json).state.nodes.length > 1);
+  assert.ok(parseMindmapTextDetailed(`\`\`\`\n${json}\n\`\`\``).state.nodes.length > 1);
+});
+
+test("truly invalid pasted text keeps a strict plain-language VI/EN error", () => {
+  assert.throws(() => parseMindmapTextDetailed("không phải json"), /Nội dung dán không phải JSON/);
+  assert.throws(() => parseMindmapTextDetailed("không phải json"), /Pasted content is not a valid map JSON/);
+  assert.throws(() => parseMindmapTextDetailed('```json\n{"langs":[]}\n```'), /Nội dung dán không phải JSON/);
 });
