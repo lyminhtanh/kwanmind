@@ -64,6 +64,7 @@ import {
   expandAncestors,
   setDone,
   setDue,
+  setRecurrence,
   shouldOpenOutlineFirst,
   setLevel,
   setText,
@@ -6022,7 +6023,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onColorFilter={setTopicColorFilter}
                 colorLabels={topicColorLabels}
                 allColorLabel={t.topicColorAll}
-                dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone }}
+                dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone, recurDaily: t.rptDaily, recurWeekly: t.rptWeekly, recurMonthly: t.rptMonthly }}
               />
             )}
 
@@ -6139,6 +6140,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             onJump={goToTopic}
             iconValue={selected?.icon ?? null}
             dueValue={selected?.due ?? null}
+            rptValue={selected?.rpt ?? null}
+            onRptChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setRecurrence(map, selected.id, v)); } : undefined}
             onDueChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setDue(map, selected.id, v)); } : undefined}
             onMakeTask={selected && selected.done === null && selected.id !== 1 ? () => { if (!locked) commit(setDone(map, selected.id, false)); } : undefined}
             externalUrl={selected?.url ?? null}
