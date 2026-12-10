@@ -13,6 +13,8 @@ export interface CloudPanelInfo {
   backend?: "fsa" | "drive" | null;
   /** The Google Drive backend is built with a client ID. */
   driveConfigured?: boolean;
+  /** ADR 0090 Dec.5: Drive file differs from this device's trace. */
+  newerOnCloud?: boolean;
 }
 
 interface Props {
@@ -400,6 +402,7 @@ export function JsonPanel({
                     <button onClick={onUnlinkCloud}>{t.unlinkFile}</button>
                   </div>
                   <p className="km-hint">{t.cloudSaveNote}</p>
+                  {cloud.newerOnCloud ? <p className="km-hint" role="status">{t.cloudNewerLabel}</p> : null}
                   </>
                 ) : (
                   <>

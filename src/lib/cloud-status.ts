@@ -5,7 +5,7 @@
 
 export type CloudBackendKind = "fsa" | "drive";
 export type CloudLastErrorKind = "error" | "relogin" | null;
-export type CloudStatus = "unlinked" | "clean" | "dirty" | "saving" | "failed" | "unsupported" | "relogin";
+export type CloudStatus = "unlinked" | "clean" | "dirty" | "saving" | "failed" | "unsupported" | "relogin" | "newer";
 
 export interface CloudStatusRecord {
   backend?: CloudBackendKind;
@@ -22,6 +22,9 @@ export interface CloudStatusInput {
   lastErrorKind: CloudLastErrorKind;
   /** A stored Google token was dropped by a 401 and sign-in is needed again. */
   relogin: boolean;
+  /** ADR 0090 Dec.5: the Drive file differs from this device's trace (another
+   * device saved since) and the local copy was not reloaded. Caller-set only. */
+  newerOnCloud?: boolean;
 }
 
 export function deriveCloudStatus(input: CloudStatusInput): CloudStatus {
@@ -30,5 +33,6 @@ export function deriveCloudStatus(input: CloudStatusInput): CloudStatus {
   if (!input.supported && !input.rec) return "unsupported";
   if (input.lastErrorKind) return "failed";
   if (!input.rec) return "unlinked";
+  if (input.newerOnCloud) return "newer";
   return input.serialized !== input.rec.content ? "dirty" : "clean";
 }

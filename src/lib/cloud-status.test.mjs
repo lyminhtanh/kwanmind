@@ -37,6 +37,16 @@ test("cloud status: an existing link stays clean/dirty even if support flips", (
   assert.equal(deriveCloudStatus({ ...base, supported: false, serialized: "X" }), "dirty");
 });
 
+test("cloud status: newer-on-cloud (ADR 0090 Dec.5) outranks clean and dirty, not saving/relogin/failed", () => {
+  const driveRec = { backend: "drive", content: "TRACE" };
+  assert.equal(deriveCloudStatus({ ...base, rec: driveRec, newerOnCloud: true }), "newer");
+  assert.equal(deriveCloudStatus({ ...base, rec: driveRec, serialized: "X", newerOnCloud: true }), "newer");
+  assert.equal(deriveCloudStatus({ ...base, rec: driveRec, newerOnCloud: true, saving: true }), "saving");
+  assert.equal(deriveCloudStatus({ ...base, rec: driveRec, newerOnCloud: true, relogin: true }), "relogin");
+  assert.equal(deriveCloudStatus({ ...base, rec: driveRec, newerOnCloud: true, lastErrorKind: "error" }), "failed");
+  assert.equal(deriveCloudStatus({ ...base, rec: null, newerOnCloud: true }), "unlinked");
+});
+
 test("cloud status: relogin-needed outranks failed, dirty and unsupported", () => {
   const driveRec = { backend: "drive", content: "TRACE" };
   assert.equal(deriveCloudStatus({ ...base, rec: driveRec, relogin: true }), "relogin");
