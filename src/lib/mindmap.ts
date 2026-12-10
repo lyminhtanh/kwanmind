@@ -5,6 +5,8 @@
 import { TOPIC_ICON_IDS, type TopicIconId } from "./topic-icon-paths.ts";
 import { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText } from "./tree.ts";
 import { foldForSearch, searchOutlineDetailed } from "./outline-search.ts";
+import { patch } from "./patch.ts";
+export { patch };
 import { flattenOutline } from "./outline-flatten.ts";
 export { flattenOutline };
 
@@ -25,6 +27,15 @@ export { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank };
 import { normalizeLayoutMode, topicSize, ROOT_LAYOUT_GAP, type LayoutMode } from "./layout-mode.ts";
 export { normalizeLayoutMode, topicSize, ROOT_LAYOUT_GAP };
 export type { LayoutMode };
+// ADR 0097 slice 19: autoLayoutOne lives in ./auto-layout.ts; imported
+// (still used by autoLayout below) and re-exported here temporarily until
+// the barrel-removal slice.
+import { autoLayoutOne } from "./auto-layout.ts";
+export { autoLayoutOne };
+// ADR 0097 slice 18: blankState/mapTitle/libraryFromMap/sampleLibrary/
+// SAMPLE_FILE/sampleState live in ./sample.ts; re-exported here
+// temporarily until the barrel-removal slice.
+export { blankState, libraryFromMap, mapTitle, sampleLibrary, sampleState, SAMPLE_FILE } from "./sample.ts";
 import {
   ATTACHMENTS_MAX_PER_TOPIC,
   NODE_IMAGE_H,
@@ -165,12 +176,6 @@ export function nodeRole(topic: Topic, state?: MapState): NodeRole {
   return topic.parent === 1 ? "branch" : "leaf";
 }
 
-function patch(state: MapState, id: number, changes: Partial<Topic>): MapState {
-  return {
-    ...state,
-    nodes: state.nodes.map((n) => (n.id === id ? { ...n, ...changes } : n)),
-  };
-}
 
 /** Search matches hidden by the detail cap (ADR 0083): same matching rules
  *  as searchOutline (folded query, only-unfinished) but over topics below
@@ -570,98 +575,6 @@ function stackRootLayouts(
     nodes: state.nodes.map((n) => {
       const p = positioned.get(n.id);
       return p ? { ...n, x: p.x, y: p.y } : n;
-    }),
-  };
-}
-
-function autoLayoutOne(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}, rootId = 1): MapState {
-  const root = getTopic(state, rootId);
-  if (!root) return state;
-  const primaryLang = opts.primaryLang ?? state.langs[0];
-  const secondLang =
-    opts.secondLang === undefined
-      ? (state.langs.find((c) => c !== primaryLang) ?? null)
-      : opts.secondLang;
-  const sizeOf = (n: Topic): NodeSize =>
-    nodeSizeFor(n, {
-      primaryLang,
-      secondLang,
-      parentIsRoot: getTopic(state, n.parent)?.parent === 0,
-      showSecond:
-        secondLang !== null &&
-        (opts.showSecondFor ? opts.showSecondFor(n) : (opts.showSecond ?? maxLevel > 1)),
-    });
-  const kidsOf = (n: Topic): Topic[] =>
-    n.collapsed ? [] : childrenOf(state, n.id).filter((c) => c.level <= maxLevel);
-
-  // Column widths from the widest visible node at each depth.
-  const sizes = new Map<number, NodeSize>();
-  const colW: number[] = [];
-  const collect = (n: Topic, depth: number) => {
-    const s = sizeOf(n);
-    sizes.set(n.id, s);
-    colW[depth] = Math.max(colW[depth] ?? 0, s.width);
-    kidsOf(n).forEach((c) => collect(c, depth + 1));
-  };
-  collect(root, 0);
-  const colX: number[] = [];
-  for (let d = 0; d < colW.length; d++) {
-    colX[d] = d === 0 ? 24 : colX[d - 1] + colW[d - 1] + AUTO_NODE_GAP_X;
-  }
-
-  // Vertical pass in a local frame whose origin is the subtree extent's
-  // top; returns the extent height so sibling subtrees stack by their
-  // measured heights. A parent taller than the gap between its extreme
-  // children extends the extent above the first child — handled by the
-  // final shift.
-  const pos = new Map<number, { x: number; y: number }>();
-  const layoutY = (n: Topic, depth: number): { ids: number[]; height: number } => {
-    const size = sizes.get(n.id) ?? nodeSizeFor(n);
-    const kids = kidsOf(n);
-    if (!kids.length) {
-      pos.set(n.id, { x: colX[depth], y: 0 });
-      return { ids: [n.id], height: size.height };
-    }
-    const ids: number[] = [n.id];
-    let cursor = 0;
-    for (const kid of kids) {
-      const r = layoutY(kid, depth + 1);
-      for (const id of r.ids) {
-        const p = pos.get(id);
-        if (p) p.y += cursor;
-        ids.push(id);
-      }
-      cursor += r.height + AUTO_NODE_GAP_Y;
-    }
-    const first = pos.get(kids[0].id);
-    const last = pos.get(kids[kids.length - 1].id);
-    const firstSize = sizes.get(kids[0].id);
-    const lastSize = sizes.get(kids[kids.length - 1].id);
-    let parentY = 0;
-    if (first && last && firstSize && lastSize) {
-      const firstCenter = first.y + firstSize.height / 2;
-      const lastCenter = last.y + lastSize.height / 2;
-      parentY = (firstCenter + lastCenter) / 2 - size.height / 2;
-    }
-    pos.set(n.id, { x: colX[depth], y: parentY });
-    const extentTop = Math.min(0, parentY);
-    const extentBottom = Math.max(cursor - AUTO_NODE_GAP_Y, parentY + size.height);
-    if (extentTop !== 0) {
-      for (const id of ids) {
-        const p = pos.get(id);
-        if (p) p.y -= extentTop;
-      }
-    }
-    return { ids, height: extentBottom - extentTop };
-  };
-  layoutY(root, 0);
-  for (const p of pos.values()) p.y += 24;
-
-  return {
-    ...state,
-    nodes: state.nodes.map((n) => {
-      const p = pos.get(n.id);
-      return p ? { ...n, ...p } : n;
     }),
   };
 }
@@ -1511,54 +1424,6 @@ export interface LibraryState {
   folders: LibraryFolder[];
 }
 
-/** A blank map: one root topic, ready to grow. */
-export function blankState(lang: string): MapState {
-  return {
-    nodes: [
-      {
-        id: 1,
-        text: { [lang]: "Ý mới" },
-        def: {},
-        done: null,
-        parent: 0,
-        level: 1,
-        x: 24,
-        y: 24,
-        collapsed: false,
-        icon: null,
-        shape: null,
-      },
-    ],
-    links: [],
-    langs: [lang],
-    title: {},
-    source: "",
-    nextId: 2,
-  };
-}
-
-/** Display name of a map: its title, else its root text, else the fallback. */
-export function mapTitle(state: MapState, fallback = "Chưa đặt tên"): string {
-  for (const lang of state.langs) {
-    const title = state.title[lang]?.trim();
-    if (title) return title;
-  }
-  const root = getTopic(state, 1);
-  return (root ? Object.values(root.text)[0]?.trim() : "") || fallback;
-}
-
-export function libraryFromMap(id: string, updatedAt: number, state: MapState): LibraryState {
-  return {
-    entries: [{ id, name: mapTitle(state), updatedAt, state, folderId: null }],
-    activeId: id,
-    folders: [],
-  };
-}
-
-export function sampleLibrary(id: string, updatedAt: number): LibraryState {
-  return libraryFromMap(id, updatedAt, sampleState());
-}
-
 export function activeEntry(lib: LibraryState): LibraryEntry {
   const live = liveEntries(lib);
   return live.find((e) => e.id === lib.activeId) ?? live[0] ?? lib.entries[0];
@@ -1600,109 +1465,3 @@ export function removeLibraryEntry(lib: LibraryState, id: string): LibraryState 
 }
 
 
-export const SAMPLE_FILE: MindmapFile = {
-  title: { en: "Next Token Prediction", vi: "Dự đoán token kế tiếp" },
-  source: "demo",
-  langs: ["en", "vi"],
-  root: {
-    t: { en: "Next Token Prediction", vi: "Dự đoán token kế tiếp" },
-    d: {
-      en: "A language model reads text and predicts which token most likely comes next.",
-      vi: "Mô hình ngôn ngữ đọc văn bản và dự đoán token nào có khả năng xuất hiện tiếp theo nhất.",
-    },
-    l: 1,
-    c: [
-      {
-        t: { en: "Tokens", vi: "Token" },
-        d: {
-          en: "The small pieces of text the model reads, such as words or word parts.",
-          vi: "Các mẩu văn bản nhỏ mà mô hình đọc, như từ hoặc một phần của từ.",
-        },
-        l: 1,
-        c: [
-          {
-            t: { en: "Tokenizer", vi: "Bộ tách token (Tokenizer)" },
-            d: { en: "The tool that splits raw text into tokens.", vi: "Công cụ chia văn bản thô thành các token." },
-            l: 2,
-          },
-          {
-            t: { en: "Vocabulary", vi: "Từ vựng (Vocabulary)" },
-            d: { en: "The fixed list of tokens a model knows.", vi: "Danh sách token cố định mà mô hình biết." },
-            l: 2,
-            c: [{ t: { en: "Often tens of thousands of entries", vi: "Thường có hàng chục nghìn mục" }, l: 3 }],
-          },
-        ],
-      },
-      {
-        t: { en: "Probabilities", vi: "Xác suất" },
-        d: {
-          en: "The model scores every token in the vocabulary as the possible next one.",
-          vi: "Mô hình chấm điểm mọi token trong từ vựng như ứng viên kế tiếp.",
-        },
-        l: 1,
-        c: [
-          {
-            t: { en: "Logits", vi: "Logit (Logits)" },
-            d: {
-              en: "Raw scores the model outputs before they become probabilities.",
-              vi: "Điểm thô mô hình xuất ra trước khi thành xác suất.",
-            },
-            l: 2,
-          },
-          {
-            t: { en: "Softmax", vi: "Softmax" },
-            d: {
-              en: "A function that turns logits into probabilities.",
-              vi: "Hàm biến logit thành xác suất.",
-            },
-            l: 2,
-            c: [{ t: { en: "Outputs sum to 1", vi: "Tổng đầu ra bằng 1" }, l: 3 }],
-          },
-        ],
-      },
-      {
-        t: { en: "Sampling", vi: "Lấy mẫu (Sampling)" },
-        d: {
-          en: "Choosing one token from the probabilities.",
-          vi: "Chọn một token từ các xác suất.",
-        },
-        l: 1,
-        c: [
-          {
-            t: { en: "Greedy decoding", vi: "Giải mã tham lam (Greedy)" },
-            d: { en: "Always pick the most likely token.", vi: "Luôn chọn token có khả năng cao nhất." },
-            l: 2,
-          },
-          {
-            t: { en: "Temperature", vi: "Nhiệt độ (Temperature)" },
-            d: { en: "A setting that makes choices more or less random.", vi: "Thiết lập làm lựa chọn ngẫu nhiên hơn hoặc ít hơn." },
-            l: 2,
-            c: [{ t: { en: "Higher means more random", vi: "Càng cao càng ngẫu nhiên" }, l: 3 }],
-          },
-        ],
-      },
-      {
-        t: { en: "Training", vi: "Huấn luyện (Training)" },
-        d: {
-          en: "Adjusting the model so its predictions match real text.",
-          vi: "Điều chỉnh mô hình để dự đoán khớp với văn bản thật.",
-        },
-        l: 1,
-        c: [
-          {
-            t: { en: "Loss function", vi: "Hàm mất mát (Loss)" },
-            d: {
-              en: "A number measuring how wrong the prediction was.",
-              vi: "Con số đo mức sai của dự đoán.",
-            },
-            l: 2,
-          },
-        ],
-      },
-    ],
-  },
-};
-
-export function sampleState(): MapState {
-  return parseMindmap(SAMPLE_FILE);
-}
