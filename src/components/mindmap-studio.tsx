@@ -1000,7 +1000,7 @@ export function MindmapStudio() {
     Array<{ featureId: string; id: string; label: { vi: string; en: string }; run: () => void }>
   >([]);
   const [pomodoroPanelOpen, setPomodoroPanelOpen] = useState(false);
-  const [panelByFeature, setPanelByFeature] = useState<Record<string, ComponentType<{ t: StudioStrings; onClose?: () => void }>>>({});
+  const [panelByFeature, setPanelByFeature] = useState<Record<string, ComponentType<{ t: StudioStrings; onClose?: () => void; tasks?: readonly { id: number; due: string | null; done: boolean | null; text?: string }[]; onJump?: (id: number) => void }>>>({});
   const [panelFeatureId, setPanelFeatureId] = useState<string | null>(null);
   const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
   const [ttsSpeaking, setTtsSpeaking] = useState(false);
@@ -3745,7 +3745,7 @@ export function MindmapStudio() {
         pomodoroCommitRef.current(setDone(current, topicId, done));
         return { ok: true };
       },
-      tasks: () => pomodoroMapRef.current.nodes.filter((n) => n.done !== null).map((n) => ({ id: n.id, due: n.due ?? null, done: n.done })),
+      tasks: () => pomodoroMapRef.current.nodes.filter((n) => n.done !== null).map((n) => ({ id: n.id, due: n.due ?? null, done: n.done, text: textOf(n) })),
     },
     clock: {
       now: () => Date.now(),
@@ -6197,7 +6197,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
       {pomodoroPanelOpen && !focusMode && panelFeatureId && enabledFeatures.has(panelFeatureId) && panelByFeature[panelFeatureId]
         ? (() => {
             const PanelComponent = panelByFeature[panelFeatureId];
-            return <PanelComponent t={t} onClose={() => setPomodoroPanelOpen(false)} />;
+            return <PanelComponent t={t} onClose={() => setPomodoroPanelOpen(false)} tasks={map.nodes.filter((n) => n.done !== null).map((n) => ({ id: n.id, due: n.due ?? null, done: n.done, text: textOf(n) }))} onJump={(id) => { setPomodoroPanelOpen(false); goToTopic(id); }} />;
           })()
         : null}
       {pomodoroChip && enabledFeatures.has(POMODORO_MANIFEST.id) ? (
