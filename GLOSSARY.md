@@ -21,7 +21,7 @@ Danh sách lệnh của một Chủ đề (canvas) hoặc một hàng Thư việ
 _Avoid_: Menu chuột phải (when the trigger is long-press or keyboard)
 
 **Trang con trong ⋯**:
-Hiển thị và Công cụ phụ trợ là các trang con (ADR 0055, ADR 0061) trong cùng một popover ⋯ có trần chiều cao `min(100dvh-120px, 640px)` và cuộn nội bộ. Hàng lệnh bị tắt (Mở rộng/Thu gọn tất cả) hiện lý do ngay trên hàng bằng `aria-disabled` (vẫn focus được), không dùng `disabled` thuần.
+Hiển thị và Hẹn giờ • Nghe đọc • Nhắc hạn › là các trang con (ADR 0055, ADR 0061) trong cùng một popover ⋯ có trần chiều cao `min(100dvh-120px, 640px)` và cuộn nội bộ. Hàng lệnh bị tắt (Mở rộng/Thu gọn tất cả) hiện lý do ngay trên hàng bằng `aria-disabled` (vẫn focus được), không dùng `disabled` thuần.
 Hiển thị là trang thứ hai trong cùng một popover ⋯ (ADR 0055), không phải popover riêng mở-chồng-lên. Mở ⋯ là trang danh sách; chạm “Hiển thị” chuyển trang trong cùng popover, nút ⋯ giữ trạng thái đang chọn; đầu trang Hiển thị có nút “← Quay lại — Xem thêm” (≥48px). Esc hoặc bấm scrim ở trang Hiển thị lùi về trang ⋯ (focus về hàng Hiển thị) thay vì đóng thẳng ra canvas; Esc/scrim ở trang ⋯ mới đóng hẳn.
 _Avoid_: Popover Hiển thị riêng, mở trong mở
 
@@ -313,7 +313,7 @@ Một file `.html` tự chứa xuất từ một Bản đồ (ADR 0044, gói laz
 _Avoid_: Trang web của ứng dụng (published page là file đứng riêng, không phải route), link công khai (no server holds it)
 
 **Lịch sử thay đổi**:
-Các Bước thay đổi của một Bản đồ trên máy này, xem và khôi phục được; không nằm trong File bản đồ (ADR 0041).
+Các Bước thay đổi của một Bản đồ trên máy này, xem và khôi phục được; không nằm trong File bản đồ (ADR 0041). UI dùng “lần sửa” thay “bước” trong câu phụ chú/nút/toast; “Bước thay đổi” giữ nguyên làm term nội bộ/glossary.
 _Avoid_: History, log
 
 **Bước thay đổi**:
