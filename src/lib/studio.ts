@@ -49,6 +49,8 @@ export interface SessionState {
   defSnapDone: boolean;
   /** Editing lock gate (PO-LK): content changes are refused while true. */
   locked?: boolean;
+  /** ADR 0041 amend: per-map in-RAM step cap (60 default / 120 opt-in); persisted cap stays 60. */
+  historyRamCap?: number;
 }
 
 export function createSession(map: MapState, locked = false): SessionState {
@@ -68,10 +70,11 @@ export function createSession(map: MapState, locked = false): SessionState {
 }
 
 function pushUndo(s: SessionState, base: MapState, now = Date.now()): SessionState {
+  const cap = Math.max(1, Math.min(120, s.historyRamCap ?? HISTORY_MAX_STEPS));
   return {
     ...s,
-    undoStack: [...s.undoStack.slice(-59), cloneState(base)],
-    stepAt: [...(s.stepAt ?? []).slice(-59), now],
+    undoStack: [...s.undoStack.slice(-(cap - 1)), cloneState(base)],
+    stepAt: [...(s.stepAt ?? []).slice(-(cap - 1)), now],
     redoStack: [],
     redoAt: [],
     currentAt: now,
@@ -226,6 +229,23 @@ export function serializeHistory(s: SessionState): StoredHistory {
     if (!data.redo.shift() && !data.undo.shift()) break;
   }
   return data;
+}
+
+export const HISTORY_WARN_STEPS = 48;
+export const HISTORY_WARN_BYTES = 4_000_000;
+export const HISTORY_TRIM_KEEP = 30;
+export interface HistoryCapStatus { steps: number; bytes: number; ramCap: number; near: boolean; atCap: boolean; }
+/** ADR 0041 amend: 80% warning tier (>=48 steps or >=4MB serialized); atCap = FIFO evicting. */
+export function historyCapStatus(s: SessionState, serializedBytes?: number): HistoryCapStatus {
+  const steps = s.undoStack.length + s.redoStack.length;
+  const bytes = serializedBytes ?? JSON.stringify(serializeHistory(s)).length;
+  const ramCap = s.historyRamCap ?? HISTORY_MAX_STEPS;
+  return { steps, bytes, ramCap, near: steps >= HISTORY_WARN_STEPS || bytes >= HISTORY_WARN_BYTES, atCap: steps >= ramCap || bytes > HISTORY_MAX_BYTES };
+}
+/** Keep only the newest `keep` undo steps (current map untouched); redo cleared. */
+export function trimHistory(s: SessionState, keep = HISTORY_TRIM_KEEP): SessionState {
+  const k = Math.max(0, Math.floor(keep));
+  return { ...s, undoStack: s.undoStack.slice(-k), stepAt: (s.stepAt ?? []).slice(-k), redoStack: [], redoAt: [] };
 }
 
 export function applyStoredHistory(s: SessionState, data: StoredHistory): SessionState {

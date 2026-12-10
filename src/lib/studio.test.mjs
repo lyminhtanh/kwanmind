@@ -414,7 +414,7 @@ test("applyLassoSelect additive unions with multi, preorder and deduped", () => 
   assert.equal(next.sel, 2);
 });
 
-import { diffHistoryLabel, historyTimeline, jumpToSession, serializeHistory, applyStoredHistory } from "./studio.ts";
+import { diffHistoryLabel, historyTimeline, jumpToSession, serializeHistory, applyStoredHistory, historyCapStatus, trimHistory, HISTORY_MAX_STEPS } from "./studio.ts";
 test("ADR0041 timeline labels, jump, locked, serialize roundtrip+cap", () => {
   let s = session();
   s = commitMap(s, setText(s.map, 2, "vi", "A đổi"), 1000);
@@ -430,4 +430,19 @@ test("ADR0041 timeline labels, jump, locked, serialize roundtrip+cap", () => {
   const restored = applyStoredHistory(session(), serializeHistory(s));
   assert.equal(restored.undoStack.length, 1);
   assert.equal(jumpToSession(restored,0).map.nodes.find(n=>n.id===2).text.vi, "A");
+});
+
+test("ADR0041 amend cap status, trim, RAM cap 120", () => {
+  let s = session();
+  for (let i = 0; i < 50; i++) s = commitMap(s, setText(s.map, 2, "vi", `s${i}`), 1000 + i);
+  const st = historyCapStatus(s, 1000);
+  assert.equal(st.near, true); assert.equal(st.atCap, false); assert.equal(st.steps, 50);
+  assert.equal(historyCapStatus(s, 4_000_000).near, true);
+  const trimmed = trimHistory(s);
+  assert.equal(trimmed.undoStack.length, 30); assert.equal(trimmed.map, s.map); assert.equal(trimmed.redoStack.length, 0);
+  assert.equal(historyCapStatus(trimmed, 1000).near, false);
+  let big = { ...session(), historyRamCap: 120 };
+  for (let i = 0; i < 80; i++) big = commitMap(big, setText(big.map, 2, "vi", `b${i}`), 2000 + i);
+  assert.equal(big.undoStack.length, 80);
+  assert.equal(serializeHistory(big).undo.length, HISTORY_MAX_STEPS);
 });
