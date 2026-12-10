@@ -768,13 +768,11 @@ export function MindmapStudio() {
     setIoMsg(t.shareSaved);
   };
   const [libOpen, setLibOpen] = useState(false);
-  const [morePage, setMorePage] = useState<"more" | "display" | "tools" | null>(null);
+  const [morePage, setMorePage] = useState<"more" | "display" | null>(null);
   const displayOpen = morePage === "display";
-  const toolsOpen = morePage === "tools";
   const moreOpen = morePage !== null;
   const displayRowRef = useRef<HTMLButtonElement | null>(null);
   const backBtnRef = useRef<HTMLButtonElement | null>(null);
-  const toolsRowRef = useRef<HTMLButtonElement | null>(null);
   const closeMore = () => setMorePage(null);
   const backToMore = () => { setMorePage("more"); requestAnimationFrame(() => displayRowRef.current?.focus()); };
   const [focusMode, setFocusMode] = useState(false);
@@ -1923,9 +1921,9 @@ export function MindmapStudio() {
         setLayoutOpen(false);
         return;
       }
-      if (e.key === "Escape" && (displayOpen || toolsOpen)) {
+      if (e.key === "Escape" && displayOpen) {
         setMorePage("more");
-        requestAnimationFrame(() => (toolsOpen ? toolsRowRef.current : displayRowRef.current)?.focus());
+        requestAnimationFrame(() => displayRowRef.current?.focus());
         return;
       }
       if (e.key === "Escape" && moreOpen) {
@@ -1989,7 +1987,7 @@ export function MindmapStudio() {
       if (
         ((e.key.toLowerCase() === "f" && !e.metaKey && !e.ctrlKey && !e.altKey) ||
           (e.key === "." && (e.metaKey || e.ctrlKey))) &&
-        view === "map" && !paletteOpen && !frOpen && !helpOpen && !libOpen && !(displayOpen || toolsOpen) &&
+        view === "map" && !paletteOpen && !frOpen && !helpOpen && !libOpen && !displayOpen &&
         !moreOpen && !tbMenuOpen && !iconPopOpen && !guideOpen && !cloudConfirm
       ) {
         e.preventDefault();
@@ -2016,7 +2014,7 @@ export function MindmapStudio() {
         !frOpen &&
         !helpOpen &&
         !libOpen &&
-        !(displayOpen || toolsOpen) &&
+        !displayOpen &&
         !moreOpen &&
         !tbMenuOpen &&
         !iconPopOpen &&
@@ -2042,7 +2040,7 @@ export function MindmapStudio() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
-  }, [editing, sel, view, curLang, libOpen, displayOpen, toolsOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId, layoutOpen]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId, layoutOpen]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -3762,7 +3760,7 @@ export function MindmapStudio() {
   const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
   const showFloatbar =
     view === "map" && !presentation && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id);
-  const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : narrow480 ? 2 : selChildren.length > 0 ? 6 : 5;
+  const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : narrow480 ? 4 : selChildren.length > 0 ? 6 : 5;
   // The floatbar is a child of .km-canvas but OUTSIDE the scale(zoomLevel)
   // world div, so its left/top are outer-canvas pixels (world coords times
   // zoom), while the buttons keep their screen size (48px, ADR 0044) at
@@ -3904,20 +3902,8 @@ export function MindmapStudio() {
               : activeCloudStatus === "unsupported"
                 ? t.cloudUnsupportedLabel
                 : t.cloudUnlinked;
-  const cloudShortLabel =
-    activeCloudStatus === "clean"
-      ? t.cloudShortSaved
-      : activeCloudStatus === "dirty"
-        ? t.cloudShortUnsaved
-        : activeCloudStatus === "saving"
-          ? t.cloudShortSaving
-          : activeCloudStatus === "failed"
-            ? t.cloudShortError
-            : activeCloudStatus === "relogin"
-              ? t.cloudShortRelogin
-              : activeCloudStatus === "unsupported"
-                ? t.cloudShortUnsupported
-                : t.cloudShortUnlinked;
+  const cloudBadgeLabel =
+    activeCloudStatus === "dirty" ? t.cloudBadgeDirty : activeCloudStatus === "failed" ? t.cloudBadgeFailed : activeCloudStatus === "relogin" ? t.cloudBadgeRelogin : null;
   const cloudTogglesPanel =
     activeCloudStatus === "clean" ||
     activeCloudStatus === "unlinked" ||
@@ -4236,9 +4222,6 @@ export function MindmapStudio() {
             </>
           ) : null}
         </span>
-        <div className="km-brand" role="img" aria-label="Kwanmind">
-          <Sprout className="lg" />
-        </div>
         <span className="km-mapname" title={active.name}>{active.name}</span>
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
           <button className={view === "map" ? "on" : ""} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
@@ -4248,23 +4231,6 @@ export function MindmapStudio() {
             {t.outline}
           </button>
         </div>
-        {!narrow ? (
-        <span className="km-popwrap">
-          <button aria-label={t.layoutGroup} title={t.layoutGroup} aria-expanded={layoutOpen} onClick={() => { setLayoutOpen((v) => !v); setMorePage(null); }}>
-            {t.layoutGroup}<span aria-hidden="true">{" ▾"}</span>
-          </button>
-          {layoutOpen ? (
-            <>
-              <button className="km-popscrim" aria-label={t.layoutGroup} onClick={() => setLayoutOpen(false)} />
-              <div className="km-pop km-menucol" role="menu" aria-label={t.layoutGroup}>
-                {([["auto", t.layoutAuto, t.layoutAutoDesc], ["topdown", t.layoutTopdown, t.layoutTopdownDesc], ["balanced", t.layoutBalanced, t.layoutBalancedDesc], ["radial", t.layoutRadial, t.layoutRadialDesc], ["free", t.layoutFree, t.layoutFreeDesc]] as [LayoutMode, string, string][]).map(([value, label, desc]) => (
-                  <button key={value} role="menuitemradio" aria-checked={mode === value} className={mode === value ? "on" : ""} onClick={() => { chooseMode(value); setLayoutOpen(false); }}><span>{label}</span><span className="km-layoutdesc">{desc}</span></button>
-                ))}
-              </div>
-            </>
-          ) : null}
-        </span>
-        ) : null}
         <div className="km-topright">
         <button
           className={`km-easybtn${easyRead ? " on" : ""}`}
@@ -4288,24 +4254,13 @@ export function MindmapStudio() {
           onClick={onCloudPress}
         >
           <HeaderIcon id="cloud" cloudState={activeCloudStatus} />
-          <span className="km-easy-label">{cloudShortLabel}</span>
         </button>
         {locked ? (
           <span className="km-narrow-lockchip" role="status"><HeaderIcon id="lock" /><span>{t.narrowLocked}</span></span>
         ) : null}
         {activeCloudStatus === "dirty" || activeCloudStatus === "saving" || activeCloudStatus === "failed" || activeCloudStatus === "relogin" ? (
-          <span className="km-narrow-clouddot" role="status" aria-label={`${t.cloudAttention}: ${cloudStatusLabel}`} title={cloudStatusLabel} data-cloud-attention={activeCloudStatus} />
+          <span className="km-narrow-clouddot" role="status" aria-label={`${t.cloudAttention}: ${cloudStatusLabel}`} title={cloudStatusLabel} data-cloud-attention={activeCloudStatus}>{cloudBadgeLabel ? <span className="km-cloudbadge">{cloudBadgeLabel}</span> : null}</span>
         ) : null}
-        <button
-          className={`km-iconbtn km-railbtn${railOpen ? " on" : ""}`}
-          aria-label={t.railToggle}
-          title={t.railToggle}
-          aria-pressed={railOpen}
-          onClick={toggleRail}
-        >
-          <HeaderIcon id="rail" />
-          <span className="km-easy-label">{t.railToggle}</span>
-        </button>
         <button
           className={`km-iconbtn km-lockbtn${locked ? " on" : ""}`}
           aria-label={locked ? t.unlockEditing : t.lockEditing}
@@ -4327,10 +4282,6 @@ export function MindmapStudio() {
           <HeaderIcon id="guide" />
           <span className="km-easy-label">{t.guideShort}</span>
         </button>
-        <button className="km-iconbtn km-focusbtn" aria-label={t.focusMode} title={t.focusTip} aria-pressed={focusMode} onClick={enterFocus}>
-          <HeaderIcon id="focus" />
-          <span className="km-easy-label">{t.focusShort}</span>
-        </button>
         <button className="km-iconbtn km-presentbtn" aria-label={t.present} title={t.present} onClick={() => enterPresentation()}>{t.present}</button>
         <span className="km-popwrap">
           <button ref={moreBtnRef} className="km-iconbtn km-morebtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { const open = morePage === null; setMorePage(open ? "more" : null); setLibOpen(false); if (open) requestAnimationFrame(() => displayRowRef.current?.focus()); }}>
@@ -4342,9 +4293,9 @@ export function MindmapStudio() {
               <button
                 className="km-popscrim"
                 aria-label={t.moreActions}
-                onClick={morePage === "display" || morePage === "tools" ? backToMore : closeMore}
+                onClick={morePage === "display" ? backToMore : closeMore}
               />
-              <div className="km-pop km-displaypop" {...(morePage === "display" ? { role: "dialog" as const, "aria-label": t.display } : morePage === "tools" ? { role: "dialog" as const, "aria-label": t.extraTools } : {})}>
+              <div className="km-pop km-displaypop" {...(morePage === "display" ? { role: "dialog" as const, "aria-label": t.display } : {})}>
                 {morePage === "display" ? (
                   <>
                     <button ref={backBtnRef} className="km-backbtn" onClick={backToMore}>
@@ -4423,7 +4374,7 @@ export function MindmapStudio() {
                 >
                   {t.canvasNew}
                 </button>
-                {narrow ? (<>
+                <>
                 <span className="km-sep km-seph" aria-hidden="true" />
                 <div className="km-lb">{t.layoutGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.layoutGroup}>
@@ -4443,7 +4394,7 @@ export function MindmapStudio() {
                     {t.layoutFree}
                   </button>
                 </div>
-                </>) : null}
+                </>
                 <div className="km-lb">{t.languageGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.languageGroup}>
                   <button className={ui === "vi" ? "on" : ""} onClick={() => setUi("vi")}>
@@ -4492,35 +4443,6 @@ export function MindmapStudio() {
                   </button>
                 </div>
                   </>
-                ) : morePage === "tools" ? (
-                  <>
-                    <button ref={backBtnRef} className="km-backbtn" onClick={() => { setMorePage("more"); requestAnimationFrame(() => toolsRowRef.current?.focus()); }}>
-                      {"← "}{t.backBtn}{" — "}{t.moreActions}
-                    </button>
-                    <div className="km-menucol" role="menu">
-                  {([
-                    { id: POMODORO_MANIFEST.id, title: t.pomodoroTitle },
-                    { id: TTS_MANIFEST.id, title: t.ttsTitle },
-                    { id: DUE_MANIFEST.id, title: t.dueTitle },
-                  ] as const).map((feature) => {
-                    const on = enabledFeatures.has(feature.id);
-                    return (
-                      <button key={feature.id} role="menuitem" className="km-menuitemrow km-toggleitem" onClick={() => {
-                        closeMore();
-                        if (feature.id === DUE_MANIFEST.id) {
-                          try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: !on })); } catch {}
-                          void toggleFeature(DUE_MANIFEST);
-                        } else if (feature.id === POMODORO_MANIFEST.id) void toggleFeature(POMODORO_MANIFEST);
-                        else void toggleFeature(TTS_MANIFEST);
-                      }}>
-                        <span>{feature.title}</span>
-                        <span className={`km-togglepill${on ? " on" : ""}`} role="switch" aria-checked={on} aria-label={feature.title}>{on ? t.featureOn : t.featureOff}</span>
-                      </button>
-                    );
-                  })}
-                  {featureLoadError ? <div className="km-lb">{t.pomodoroLoadError}</div> : null}
-                    </div>
-                  </>
                 ) : (
                 <div className="km-menucol" role="menu">
                   <div className="km-moregroup">{t.moreGroupView}</div>
@@ -4536,11 +4458,16 @@ export function MindmapStudio() {
                       {t.library}
                     </button>
                   ) : null}
-                  {narrow480 ? (
-                    <button role="menuitem" onClick={() => { closeMore(); enterFocus(); }}>
-                      {t.focusMode}
-                    </button>
-                  ) : null}
+                  <button role="menuitem" className="km-layoutrow" aria-haspopup="dialog" aria-label={`${t.layoutGroup}: ${mode === "auto" ? t.layoutAuto : mode === "topdown" ? t.layoutTopdown : mode === "balanced" ? t.layoutBalanced : mode === "radial" ? t.layoutRadial : t.layoutFree}`} onClick={() => { setMorePage("display"); requestAnimationFrame(() => backBtnRef.current?.focus()); }}>
+                    <span className="km-layoutname">{t.layoutGroup}</span><span className="km-layoutvalue">{mode === "auto" ? t.layoutAuto : mode === "topdown" ? t.layoutTopdown : mode === "balanced" ? t.layoutBalanced : mode === "radial" ? t.layoutRadial : t.layoutFree}</span><span aria-hidden="true">{"›"}</span>
+                  </button>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO side-panel toggle state */}
+                  <button role="menuitem" aria-pressed={railOpen} onClick={() => { closeMore(); toggleRail(); }}>
+                    <span>{t.railToggle}</span>
+                  </button>
+                  <button role="menuitem" onClick={() => { closeMore(); enterFocus(); }}>
+                    <span className="km-menuitemrow"><span>{t.focusMode}</span><span className="km-layoutdesc">{t.focusTip}</span></span>
+                  </button>
                   <div className="km-moregroup">{t.moreGroupMap}</div>
                   {narrow480 ? (
                     <button role="menuitem" onClick={() => { closeMore(); enterPresentation(); }}>
@@ -4553,14 +4480,11 @@ export function MindmapStudio() {
                   <button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
                     {t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
                   </button>
-                  <button ref={toolsRowRef} role="menuitem" aria-haspopup="menu" onClick={() => { setMorePage("tools"); requestAnimationFrame(() => toolsRowRef.current?.focus()); }}>
-                    <span>{t.extraTools}</span> <span aria-hidden="true">{"›"}</span>
-                  </button>
                   <button role="menuitem" onClick={() => { setHelpOpen(true); closeMore(); }}>
                     {t.help}
                   </button>
-                  <button role="menuitem" onClick={() => { closeMore(); setGuideOpen(true); }}>
-                    {t.guideAssistant}
+                  <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
+                    <span className="km-menuitemrow"><span>{t.moreStudyHint}</span><span aria-hidden="true">›</span></span>
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupFile}</div>
@@ -5014,8 +4938,6 @@ export function MindmapStudio() {
                       </button>
                       {selTopic.id !== 1 ? (
                         <>
-                          {!narrow480 ? (
-                          <>
                           <button
                             className={focusedBranchId === sel ? "on" : ""}
                             aria-pressed={focusedBranchId === sel}
@@ -5023,13 +4945,16 @@ export function MindmapStudio() {
                             title={`${t.branchFocus} (F)`}
                             onClick={() => toggleBranchFocus(sel)}
                           >
-                            <span aria-hidden="true">{"◎"}</span><span className="km-docklab">{t.floatBranch}</span>
+                            <span aria-hidden="true">{"◎"}</span><span className="km-docklab">{t.branchFocus}</span>
                           </button>
+                          {!narrow480 ? (
                           <button aria-label={t.sibling} title={t.sibling} disabled={locked} onClick={() => addSiblingAndEdit(sel)}>
                             <span aria-hidden="true">{"⊕"}</span><span className="km-docklab">{t.floatSibling}</span>
                           </button>
+                          ) : null}
                           <button
                             className={selTopic.done !== null ? "on" : ""}
+                            aria-pressed={selTopic.done !== null}
                             disabled={locked}
                             aria-label={t.checkbox}
                             title={t.checkbox}
@@ -5039,7 +4964,7 @@ export function MindmapStudio() {
                           >
                             <span aria-hidden="true">{"☑"}</span><span className="km-docklab">{t.floatDone}</span>
                           </button>
-                          {selChildren.length > 0 ? (
+                          {!narrow480 && selChildren.length > 0 ? (
                             <button
                               aria-label={t.collapse}
                               title={t.collapse}
@@ -5047,8 +4972,6 @@ export function MindmapStudio() {
                             >
                               <span aria-hidden="true">{selTopic.collapsed ? "+" : "−"}</span><span className="km-docklab">{t.floatToggle}</span>
                             </button>
-                          ) : null}
-                          </>
                           ) : null}
                           <span className="km-popwrap">
                             <button
@@ -5413,6 +5336,12 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             }
             onClose={closeRail}
             locked={locked}
+            studyToggles={[
+              { id: "pomodoro", label: `${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`, pressed: enabledFeatures.has(POMODORO_MANIFEST.id), onToggle: () => { void toggleFeature(POMODORO_MANIFEST); } },
+              { id: "tts", label: `${t.ttsTitle}: ${enabledFeatures.has(TTS_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`, pressed: enabledFeatures.has(TTS_MANIFEST.id), onToggle: () => { void toggleFeature(TTS_MANIFEST); } },
+              { id: "due", label: `${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`, pressed: enabledFeatures.has(DUE_MANIFEST.id), onToggle: () => { const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); } },
+            ]}
+            studyLoadError={featureLoadError ? t.pomodoroLoadError : null}
             readAloud={
               loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
                 ? {

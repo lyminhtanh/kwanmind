@@ -26,8 +26,12 @@ Hiển thị là trang thứ hai trong cùng một popover ⋯ (ADR 0055), khôn
 _Avoid_: Popover Hiển thị riêng, mở trong mở
 
 **Xem màn hình** / **Làm với Bản đồ này** / **Lưu và xuất file**:
-Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem và cài đặt trong app (mở/thu gọn, Trình bày, Khóa sửa, 3 toggle tính năng, Trợ giúp, Trợ lý vẽ bản đồ). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
+Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem (mở/thu gọn, Trình bày, Khóa sửa, Trợ giúp, rồi dòng chỉ đường `moreStudyHint` “Học và tập trung: mở Ngăn chi tiết” ở cuối nhóm — hàng loại (c) mở Ngăn chi tiết, dấu › chỉ ở JSX, không phải toggle). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
 _Avoid_: Thao tác khác (tên cũ), nhóm Xuất file ở đầu menu
+
+**Học và tập trung** (Study & Focus):
+Mục trong Ngăn chi tiết (ADR 0062) chứa 3 toggle bật package tùy chọn theo Chủ đề/Việc đang chọn: Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc. 3 toggle không nằm trong menu ⋯ toàn cục (ADR 0062 amend ADR 0055 §4); trong ⋯ chỉ có biển chỉ đường tĩnh `moreStudyHint` cuối nhóm “Làm với Bản đồ này” trỏ tới mục này (ADR 0065).
+_Avoid_: Pomodoro, Zen
 
 **Gợi ý tại chỗ** (smart hint):
 Một gợi ý ngắn hiện đúng lúc bên đối tượng cần, tự ẩn sau 6 giây, tối đa một gợi ý tại một thời điểm (ADR 0008, mở rộng ADR 0053 cho giữ lâu, chạm hai lần và tay kéo `⋮⋮`). Làm đúng hành động được gợi ý hoặc bấm `×` thì tắt vĩnh viễn trên máy; Trợ giúp có mục “Hiện lại gợi ý”.
@@ -57,7 +61,7 @@ it returns its Bản đồ to the root and never deletes a Bản đồ.
 The root group of Bản đồ that are in no Thư mục.
 
 **Ngăn chi tiết**:
-The side panel holding the selected topic's Định nghĩa first, then Mức and Hạn, with the Dàn ý jump list below. Display-only decoration (Biểu tượng, Hình dạng, Nhãn màu, Ảnh trong node, File đính kèm, Liên kết ngoài) sits behind the **Mở rộng thêm** disclosure (ADR 0050), collapsed by default but remembered per device; when collapsed its label lists the items available inside (e.g. `Mở rộng thêm: Biểu tượng, Hình dạng, …`) and when expanded shrinks to `Mở rộng thêm`; the header separately summarises decoration already set (`Đã có: …`) without auto-expanding, and the hint says the open/closed state is remembered on this device (ADR 0051 amending ADR 0050). On wide screens it docks beside the canvas, resizable by its edge, and can collapse; under 900px it becomes a two-stop bottom sheet, and the group expands inline inside the sheet.
+The side panel holding the selected topic's Định nghĩa first, then Mức and Hạn, with the Dàn ý jump list below. Display-only decoration sits in two named groups behind ≥48px disclosures (ADR 0063 amending ADR 0050/0051): **Kiểu hiện** (Biểu tượng, Hình dạng, Nhãn màu) and **Ảnh & liên kết** (Ảnh trong node, File đính kèm, Liên kết ngoài), each collapsed by default, remembered per device under `kwanmind.railGroups`; a collapsed group label names only its group and summarises what is already set in that group (`Đã có: …`) without auto-expanding, and opening a group shows one short reassurance line. The Mức hint lives behind an (i) tap beside the Mức label, not as an always-visible line. A non-Việc topic shows one line plus a switch ("Chuyển thành Việc để đặt hạn") instead of a paragraph and a button. The Dàn ý jump list is its own collapsed section at the panel bottom ("Dàn ý · {n} chủ đề con") and closes itself when the Định nghĩa field gains focus. On wide screens it docks beside the canvas, resizable by its edge, and can collapse; under 900px it becomes a two-stop bottom sheet, and the group expands inline inside the sheet.
 _Avoid_: Cột phải, thanh bên
 
 **Chủ đề gốc**:
@@ -262,6 +266,8 @@ _Avoid_: Phần trăm hoàn thành (for anything else)
 
 ## Arranging a map
 
+**Hàng Bố cục trong ⋯** (ADR 0060, amend 0064): hàng cùng dòng trong nhóm Xem màn hình của ⋯ — nhãn "Bố cục" trái đậm, giá trị bố cục hiện tại căn phải màu muted, một `›` ở mép phải (tên truy cập đầy đủ "Bố cục: {giá trị}") — mở trang Hiển thị để chọn Bố cục. Bố cục không còn là nút trên header desktop.
+
 **Bố cục tự động**:
 The app places every Chủ đề by its Nhánh. Dragging a topic onto another makes it a Chủ đề con there.
 _Avoid_: Auto layout (in Vietnamese prose)
@@ -290,6 +296,10 @@ _Avoid_: File JSON (when the map format is meant)
 
 **Ngôn ngữ chính**:
 The first language of a File bản đồ. Missing translations are filled from it on export.
+
+**Panel File bản đồ**:
+The import/export panel (`JsonPanel`, ADR 0064) as four flow cards in working order: "File và dán JSON" (import/export/copy, file picker, collapsed manual-paste box, and the muted guarded sample reset at its foot) → "Đồng bộ mây" → "Trao đổi định dạng (OPML)" → "Chia sẻ và xuất bản" (each share action carries only its own one-line privacy warning). EN: "File & paste JSON" / "Cloud sync" / "Exchange format (OPML)" / "Share & Publish". When a cloud file is linked, the card shows an explicit emphasised status line "Đang liên kết: {file} · Đã lưu lên mây" / "Linked: {file} · Saved to cloud" (dirty state kept in the same line); no last-saved time is promised until a savedAt timestamp exists.
+_Avoid_: một khối phẳng, wall of text, ô dán luôn mở
 
 **Bản mẫu**:
 The built-in Bản đồ a newcomer opens first. It is an ordinary Bản đồ, and resetting brings it back.

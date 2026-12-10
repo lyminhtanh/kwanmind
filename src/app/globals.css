@@ -160,6 +160,11 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-path { color: var(--muted); font-size: var(--text-caption); margin: 1px 0 2px var(--space-xl); cursor: pointer; }
 .km-path:hover { text-decoration: underline dotted; }
 .km-hint { color: var(--muted); font-size: var(--text-sm); margin: calc(var(--space-xs) * 2.5) var(--space-xs) 0; }
+.km-iocard { border: 1px solid var(--line); border-radius: var(--radius-pop); padding: var(--space-md); margin-bottom: var(--space-md); }
+.km-iocard-t { margin: 0 0 var(--space-sm); font-size: var(--text-sm); color: var(--muted); }
+.km-iorest { border-top: 1px solid var(--line); margin-top: var(--space-md); padding-top: var(--space-sm); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs); }
+.km-iorest-label { color: var(--muted); font-size: var(--text-caption); letter-spacing: .04em; text-transform: uppercase; }
+.km-ioreset { background: transparent; color: var(--muted); border: 1px solid var(--line); }
 .km-hint.err { color: var(--danger); }
 .km-hint.ok { color: var(--success); }
 #km-io textarea, .km-note textarea { width: 100%; resize: vertical; margin-top: calc(var(--space-xs) * 1.5); }
@@ -259,6 +264,13 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-frnotice { min-height: 1.4em; margin-top: var(--space-xs); }
 .km-frconfirm { margin-top: calc(var(--space-xs) * 3.5); padding-top: calc(var(--space-xs) * 3.5); border-top: 1px solid var(--line); }
 .km-menuitemrow { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); width: 100%; }
+/* ADR 0064: layout row — bold label left, muted value right-aligned, one chevron at far edge. */
+.km-layoutrow { display: flex; align-items: center; gap: var(--space-md); width: 100%; }
+.km-layoutname { font-weight: 600; }
+.km-layoutvalue { margin-left: auto; color: var(--muted); white-space: nowrap; }
+/* ADR 0064: short cloud badge text next to dot, only >=900px container; clean/unlinked render no badge. */
+.km-cloudbadge { display: none; margin-left: var(--space-xs); font-size: var(--text-caption); color: var(--danger); white-space: nowrap; }
+@media (min-width: 900px) { .km-cloudbadge { display: inline; } }
 .km-togglepill { flex: none; min-width: 3.5rem; min-height: var(--control-min); display: inline-flex; align-items: center; justify-content: center; padding: var(--space-xs) var(--space-sm); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
 .km-togglepill.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 /* ADR 0062: header Easy Read shortcut — always visible, word pill ≥48px, state by text not colour alone. */
@@ -292,6 +304,7 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-toggleitem { min-height: var(--control-min); }
 .km-cloudrow { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; margin: 0 0 calc(var(--space-xs) * 2.5); }
 .km-cloudname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-sm); }
+.km-cloudlinked { color: var(--ink); font-weight: 600; }
 .km-cloudspin { transform-origin: 18px 6px; animation: km-cloudspin 1.1s linear infinite; }
 @keyframes km-cloudspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .km-cloudspin { animation: none; } }
@@ -315,6 +328,8 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   .km-dock-narrow .km-dock-more { order: 6; }
   .km-dock-narrow button, .km-dock-narrow .km-seg button { min-width: 48px; min-height: 48px; }
   .km-dock-narrow .km-zoompop button { min-width: 48px; min-height: 48px; }
+  /* ADR 0060: mobile contextual bar docks directly above the bottom dock. */
+  .km-floatbar { position: fixed; left: 50% !important; top: auto !important; bottom: calc(140px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
   html.easy-read .km-top .km-guidebtn { display: none; }
   html.easy-read .km-easy-label { font-size: calc(var(--text-caption) * 0.875); max-width: 56px; text-align: center; }
 }
@@ -463,12 +478,15 @@ html.easy-read .km-node { min-height: 48px; }
 /* ADR 0058: outline actions + grip touch targets. */
 .km-ol .km-ol-edit { min-height: var(--control-min); }
 /* ADR 0058: narrow header status indicators (hidden >480px). */
-.km-narrow-lockchip, .km-narrow-clouddot { display: none; }
+.km-narrow-lockchip { display: none; }
+.km-narrow-clouddot { display: inline-flex; align-items: center; flex: none; margin-left: -4px; }
+.km-narrow-clouddot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; }
 @media (max-width: 480px) {
   .km-top .km-libwrap > button { display: flex; min-width: var(--control-min); min-height: var(--control-min); }
   .km-narrow-lockchip { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-caption); white-space: nowrap; }
   .km-narrow-lockchip svg { width: 14px; height: 14px; }
-  .km-narrow-clouddot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; margin-left: -4px; }
+  .km-narrow-clouddot { display: inline-flex; align-items: center; flex: none; margin-left: -4px; }
+.km-narrow-clouddot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; }
   .km-guidefab { width: var(--control-min); height: var(--control-min); bottom: calc(158px + env(safe-area-inset-bottom, 0px)); }
 }
 
@@ -485,3 +503,10 @@ html.easy-read .km-node { min-height: 48px; }
   html.easy-read .km-top .km-seg button { font-size: var(--text-control); }
   .km-top { gap: 2px; padding-inline: 2px; }
 }
+
+.km-info-btn{display:inline-flex;align-items:center;gap:var(--space-xs);min-height:var(--control-min);background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-pill);padding-inline:var(--space-md)}
+.km-info-btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.km-task-switch{display:inline-flex;align-items:center;gap:var(--space-sm);min-height:var(--control-min);background:transparent;color:var(--ink);padding-inline:var(--space-xs)}
+.km-task-switch-state{background:var(--chip);border:1px solid var(--line);border-radius:var(--radius-pill);padding:calc(var(--space-xs)*0.5) var(--space-sm);font-size:var(--text-sm);font-weight:600;line-height:1}
+.km-task-switch-track{display:inline-flex;align-items:center;width:52px;height:28px;flex:none;border-radius:var(--radius-pill);background:var(--line);border:1px solid var(--line);padding:2px}
+.km-task-switch-knob{width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--muted);box-shadow:var(--shadow-node)}
