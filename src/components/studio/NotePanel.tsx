@@ -253,8 +253,8 @@ export function NotePanel({
             ))}
           </select>
         </label>
-        <button type="button" aria-label={t.hintLevel} title={t.hintLevel} aria-expanded={hintOpen} onClick={() => setHintOpen((v) => !v)} style={{ minHeight: 48, minWidth: 48, marginTop: 2 }}>i</button>
-        {hintOpen ? <div className="km-lb" role="note" style={{ marginTop: 4 }}>{t.hintLevel}</div> : null}
+        <button type="button" className={`km-info-btn${hintOpen ? " on" : ""}`} aria-label={t.hintLevel} title={t.hintLevel} aria-expanded={hintOpen} aria-controls="km-hint-level" onClick={() => setHintOpen((v) => !v)} style={{ marginTop: 2 }}><span aria-hidden="true">ⓘ</span> {t.explainLevel}</button>
+        {hintOpen ? <div id="km-hint-level" className="km-lb" role="note" style={{ marginTop: 4 }}>{t.hintLevel}</div> : null}
         {onDueChange ? (
           <div style={{ marginTop: 10 }}>
             <span className="km-lb" id="km-due-label">{t.dueLabel}</span><div className="km-lb" style={{ marginTop: 4 }}>{t.dueExplainer}</div>
@@ -298,7 +298,7 @@ export function NotePanel({
             {dueValue ? <div className="km-lb" role="alert">{t.dueNonTaskHasDue.replace("{due}", dueValue)}</div> : null}
             <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
               <span className="km-lb" id="km-make-task-label">{t.dueNonTaskNote}</span>
-              <button type="button" role="switch" aria-checked={false} aria-labelledby="km-make-task-label" onClick={onMakeTask} disabled={locked} style={{ minHeight: 48, minWidth: 48, marginLeft: "auto" }}><span aria-hidden="true">○</span></button>
+              <button type="button" className="km-task-switch" role="switch" aria-checked={false} aria-labelledby="km-make-task-label" onClick={onMakeTask} disabled={locked} style={{ marginLeft: "auto" }}><span aria-hidden="true" className="km-task-switch-state">{t.taskSwitchOff}</span><span aria-hidden="true" className="km-task-switch-track"><span className="km-task-switch-knob" /></span></button>
             </div>
           </div>
         ) : null}
