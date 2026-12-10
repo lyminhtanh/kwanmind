@@ -15,32 +15,59 @@ export interface PaletteCommand {
   run: () => void;
 }
 
+export interface PaletteTopic {
+  id: number;
+  label: string;
+}
+
+type PaletteItem =
+  | { kind: "command"; command: PaletteCommand }
+  | { kind: "topic"; topic: PaletteTopic };
+
 interface Props {
   t: StudioStrings;
   commands: PaletteCommand[];
+  topics?: PaletteTopic[];
+  onSelectTopic?: (id: number) => void;
   onClose: () => void;
 }
 
-export function CommandPalette({ t, commands, onClose }: Props) {
+const TOPIC_LIMIT = 20;
+
+export function CommandPalette({ t, commands, topics = [], onSelectTopic, onClose }: Props) {
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
-  const filtered = useMemo(() => {
+  const items = useMemo<PaletteItem[]>(() => {
     const q = foldForSearch(query.trim().replace(/\s+/g, " "));
-    if (!q) return commands;
-    return commands.filter(
-      (c) => foldForSearch(c.labelVi).includes(q) || foldForSearch(c.labelEn).includes(q),
-    );
-  }, [commands, query]);
-  const hi = filtered.length ? Math.min(highlight, filtered.length - 1) : 0;
+    const matchedCommands = !q
+      ? commands
+      : commands.filter(
+          (c) => foldForSearch(c.labelVi).includes(q) || foldForSearch(c.labelEn).includes(q),
+        );
+    const matchedTopics = !q || !onSelectTopic
+      ? []
+      : topics
+          .filter((tp) => foldForSearch(tp.label).includes(q))
+          .slice(0, TOPIC_LIMIT)
+          .map((topic): PaletteItem => ({ kind: "topic", topic }));
+    return [...matchedCommands.map((command): PaletteItem => ({ kind: "command", command })), ...matchedTopics];
+  }, [commands, topics, query, onSelectTopic]);
+  const hi = items.length ? Math.min(highlight, items.length - 1) : 0;
   const runHighlighted = () => {
-    const cmd = filtered[hi];
-    if (!cmd || cmd.disabled) return;
+    const item = items[hi];
+    if (!item) return;
+    if (item.kind === "topic") {
+      onClose();
+      onSelectTopic?.(item.topic.id);
+      return;
+    }
+    if (item.command.disabled) return;
     onClose();
-    cmd.run();
+    item.command.run();
   };
   return (
     <div className="km-palette">
@@ -54,10 +81,10 @@ export function CommandPalette({ t, commands, onClose }: Props) {
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") {
             e.preventDefault();
-            if (filtered.length) setHighlight((h) => (h + 1) % filtered.length);
+            if (items.length) setHighlight((h) => (h + 1) % items.length);
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
-            if (filtered.length) setHighlight((h) => (h - 1 + filtered.length) % filtered.length);
+            if (items.length) setHighlight((h) => (h - 1 + items.length) % items.length);
           } else if (e.key === "Enter") {
             e.preventDefault();
             runHighlighted();
@@ -69,29 +96,49 @@ export function CommandPalette({ t, commands, onClose }: Props) {
         }}
       />
       <div className="km-palettelist" role="listbox" aria-label={t.findCommand}>
-        {filtered.length ? (
-          filtered.map((c, i) => (
-            <button
-              key={c.id}
-              type="button"
-              role="option"
-              aria-disabled={c.disabled || undefined}
-              title={c.disabled && c.disabledReason ? `${c.label} — ${c.disabledReason}` : undefined}
-              aria-label={c.disabled && c.disabledReason ? `${c.label} — ${c.disabledReason}` : undefined}
-              aria-selected={i === hi}
-              className={`km-paletteitem${i === hi ? " on" : ""}`}
-              onMouseEnter={() => setHighlight(i)}
-              onClick={() => {
-                setHighlight(i);
-                if (c.disabled) return;
-                onClose();
-                c.run();
-              }}
-            >
-              <span>{c.label}{c.disabled && c.disabledReason ? <span className="km-disabledreason">{" — "}{c.disabledReason}</span> : null}</span>
-              {c.shortcut ? <span className="km-palettekey">{c.shortcut}</span> : null}
-            </button>
-          ))
+        {items.length ? (
+          items.map((item, i) => {
+            if (item.kind === "topic") {
+              const tp = item.topic;
+              return (
+                <button
+                  key={`topic-${tp.id}`}
+                  type="button"
+                  role="option"
+                  aria-selected={i === hi}
+                  className={`km-paletteitem${i === hi ? " on" : ""}`}
+                  onMouseEnter={() => setHighlight(i)}
+                  onClick={() => { onClose(); onSelectTopic?.(tp.id); }}
+                >
+                  <span>{tp.label}</span>
+                  <span className="km-palettekey">{t.paletteTopic}</span>
+                </button>
+              );
+            }
+            const c = item.command;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                role="option"
+                aria-disabled={c.disabled || undefined}
+                title={c.disabled && c.disabledReason ? `${c.label} — ${c.disabledReason}` : undefined}
+                aria-label={c.disabled && c.disabledReason ? `${c.label} — ${c.disabledReason}` : undefined}
+                aria-selected={i === hi}
+                className={`km-paletteitem${i === hi ? " on" : ""}`}
+                onMouseEnter={() => setHighlight(i)}
+                onClick={() => {
+                  setHighlight(i);
+                  if (c.disabled) return;
+                  onClose();
+                  c.run();
+                }}
+              >
+                <span>{c.label}{c.disabled && c.disabledReason ? <span className="km-disabledreason">{" — "}{c.disabledReason}</span> : null}</span>
+                {c.shortcut ? <span className="km-palettekey">{c.shortcut}</span> : null}
+              </button>
+            );
+          })
         ) : (
           <div className="km-paletteempty">{t.noCommands}</div>
         )}

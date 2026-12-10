@@ -311,12 +311,15 @@ export function NotePanel({
           <div style={{ marginTop: 10 }} data-testid="study-focus-group" tabIndex={-1}>
             <div className="km-lb">{t.moreGroupStudy}</div>
             {studyToggles.map((item) => (
-              <button key={item.id} type="button" data-testid={`study-toggle-${item.id}`} aria-pressed={item.pressed}
+              <div key={item.id}>
+              <button type="button" data-testid={`study-toggle-${item.id}`} aria-pressed={item.pressed}
                 onClick={item.onToggle}
                 style={{ display: "block", width: "100%", marginTop: 4, minHeight: "var(--control-min)", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
                 <span>{item.label}</span>
                 <span aria-hidden="true" className={`km-togglepill${item.pressed ? " on" : ""}`}>{item.pressed ? t.featureOn : t.featureOff}</span>
               </button>
+              {item.id === "due" ? <div className="km-lb" data-testid="due-open-only-note" style={{ marginTop: 4 }}>{t.dueOpenOnlyNote}</div> : null}
+              </div>
             ))}
             {studyLoadError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{studyLoadError}</div> : null}
           </div>

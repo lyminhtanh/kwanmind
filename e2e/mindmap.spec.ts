@@ -140,6 +140,31 @@ test("focus mode hides chrome and exits on Escape", async ({ page }) => {
   await expect(page.getByRole("button", { name: "＋ Chủ đề con" })).toBeVisible();
 });
 
+test("pomodoro: timer chip stays visible in focus mode with exit, time-up toast breaks focus silence", async ({ page }) => {
+  await page.clock.install();
+  await seedPomodoroStorage(page);
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.locator('[data-node-id="2"]').click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
+  const panel = page.getByTestId("pomodoro-panel");
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "Bắt đầu" }).click();
+  await expect(page.locator(".km-pomodorochip")).toContainText("Làm 10:00");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: /Chế độ tập trung/ }).click();
+  const focusChip = page.locator("[data-focus-timer-chip]");
+  await expect(focusChip).toBeVisible();
+  await expect(focusChip).toContainText("Làm 10:00");
+  await page.clock.fastForward(10 * 60 * 1000);
+  await expect(page.locator(".km-toast")).toBeVisible();
+  await focusChip.getByRole("button", { name: "Thoát chế độ tập trung" }).click();
+  await expect(page.locator(".km-top")).toBeVisible();
+  await expect(page.locator(".km-pomodorochip")).toBeVisible();
+});
+
 test("no permanent hints or shortcuts table on the main screen", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".km-keys")).toHaveCount(0);
@@ -530,7 +555,7 @@ test("outline search respects level cap, collapsed branches, unfinished filter a
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
   await page.locator(".km-floatbar").getByRole("button", { name: "☑ Checkbox" }).click();
-  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn / Mở" }).click();
+  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn Chủ đề", exact: true }).click();
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const box = page.getByRole("textbox", { name: "Tìm trong Dàn ý" });
   await box.fill("tokenizer");
@@ -554,7 +579,7 @@ test("outline search respects level cap, collapsed branches, unfinished filter a
 test("clicking a search result expands ancestors, selects and centres it without a new undo step", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="6"]').click();
-  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn / Mở" }).click();
+  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn Chủ đề", exact: true }).click();
   const canvasWidth = await page.locator(".km-canvas").evaluate((el) => (el as HTMLElement).style.width);
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await page.getByRole("textbox", { name: "Tìm trong Dàn ý" }).fill("logits");
@@ -1263,10 +1288,13 @@ test("command palette query folds accents, excludes nonexistent commands, and En
   await box.fill("chu de goc");
   await expect(page.getByRole("dialog", { name: "Tìm lệnh" }).locator(".km-paletteitem").first()).toContainText("Cuộn tới Chủ đề gốc (giữ mức zoom hiện tại)");
   await box.fill("tạo bản đồ");
-  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).toContainText("Không có lệnh nào khớp.");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).toContainText("Không có lệnh hay Chủ đề nào khớp.");
   await box.fill("Tokens");
-  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).toContainText("Không có lệnh nào khớp.");
-  await box.fill("");
+  // Synthesis #11: ⌘K also searches topics; selecting one jumps to it.
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" }).locator(".km-paletteitem").first()).toContainText("Tokens");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-node-id="2"]')).toHaveClass(/sel/);
+  await page.keyboard.press("Control+k");
   await page.keyboard.press("Enter");
   const editor = page.locator(".km-node .edit");
   await expect(editor).toBeVisible();
@@ -1337,6 +1365,16 @@ test("find and replace: folded palette command opens panel, live count, replace-
   await panel.getByRole("textbox", { name: "Tìm" }).fill("token");
   await expect(panel).toContainText("3 chỗ khớp trong 3 Chủ đề.");
   await expect(replaceAll).toBeEnabled();
+  // Synthesis #11: next/prev walks matches, highlights one, jumps to its topic.
+  await expect(panel).toContainText("Khớp 1/3");
+  await expect(panel.locator(".km-frmark.on")).toHaveCount(1);
+  await panel.getByRole("button", { name: "Tiếp theo" }).click();
+  await expect(panel).toContainText("Khớp 2/3");
+  await expect(page.locator('[data-node-id="2"]')).toHaveClass(/sel/);
+  await panel.getByRole("button", { name: "Trước" }).click();
+  await expect(panel).toContainText("Khớp 1/3");
+  await panel.getByRole("button", { name: "Tiếp theo" }).click();
+  await expect(panel).toContainText("Khớp 2/3");
   // Enter in Tìm moves to Thay bằng; Enter there must NOT replace (ADR 0073) — only the confirm dialog does.
   await panel.getByRole("textbox", { name: "Tìm" }).press("Enter");
   await expect(panel.getByRole("textbox", { name: "Thay bằng" })).toBeFocused();
@@ -1416,7 +1454,7 @@ test("find and replace is absent while locked: no Dàn ý button, no palette com
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   await palette.getByRole("textbox", { name: "Tìm lệnh" }).fill("tim va thay the");
-  await expect(palette).toContainText("Không có lệnh nào khớp.");
+  await expect(palette).toContainText("Không có lệnh hay Chủ đề nào khớp.");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Tìm và thay thế…" })).toHaveCount(0);
 });
@@ -1452,14 +1490,16 @@ test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar co
   await bar.getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "＋ Thêm dòng ngang hàng" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "☑ Checkbox" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Thu gọn / Mở" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Thu gọn Chủ đề", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Mở rộng Chủ đề", exact: true })).toHaveCount(0);
 });
 
 test("expand all and collapse all are single undo steps; palette redo reapplies", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
-  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn / Mở" }).click();
+  await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn Chủ đề", exact: true }).click();
   await expect(page.locator('[data-node-id="2"] .cb')).toHaveText("+");
+  await expect(page.locator(".km-floatbar").getByRole("button", { name: "Mở rộng Chủ đề", exact: true })).toHaveAttribute("aria-expanded", "false");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Mở rộng tất cả" }).click();
   await expect(page.locator('[data-node-id="2"] .cb')).toHaveText("−");
