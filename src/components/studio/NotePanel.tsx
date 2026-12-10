@@ -50,6 +50,7 @@ interface Props {
   colorLabels?: Record<TopicColor, string>;
   onPickColor?: (id: TopicColor) => void;
   onRemoveColor?: () => void;
+  onApplyColorToBranch?: () => void;
   externalUrl?: string | null;
   onExternalUrlChange?: (value: string) => void;
   dueValue?: string | null;
@@ -106,6 +107,7 @@ export function NotePanel({
   colorLabels,
   onPickColor,
   onRemoveColor,
+  onApplyColorToBranch,
   externalUrl = null,
   onExternalUrlChange,
   dueValue = null,
@@ -402,7 +404,7 @@ export function NotePanel({
         {colorLabels && onPickColor && onRemoveColor ? (
           <div style={{ marginTop: 10 }}>
             <span className="km-lb">{t.topicColor}</span>
-            <Suspense fallback={null}><TopicColorPicker labels={colorLabels} value={colorValue} noneLabel={t.topicColorDefault} locked={locked} onPick={onPickColor} onRemove={onRemoveColor} /></Suspense>
+            <Suspense fallback={null}><TopicColorPicker labels={colorLabels} value={colorValue} noneLabel={t.topicColorDefault} locked={locked} onPick={onPickColor} onRemove={onRemoveColor} applyBranchLabel={onApplyColorToBranch ? t.topicColorApplyBranch : undefined} onApplyBranch={onApplyColorToBranch} /></Suspense>
           </div>
         ) : null}
                       </div>

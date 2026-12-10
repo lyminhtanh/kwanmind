@@ -1465,6 +1465,16 @@ export function setTopicColor(state: MapState, id: number, color: TopicColor | n
   return patch(state, id, { color: color === "neutral" ? null : color });
 }
 
+/** Apply one Nhãn màu to a Chủ đề and every descendant in a single returned state (one Hoàn tác step). */
+export function setTopicColorForBranch(state: MapState, id: number, color: TopicColor | null): MapState {
+  if (!getTopic(state, id)) return state;
+  if (color !== null && !(TOPIC_COLOR_IDS as readonly string[]).includes(color)) return state;
+  const value = color === "neutral" ? null : color;
+  let next = state;
+  for (const branchId of [id, ...descendantsOf(state, id)]) next = patch(next, branchId, { color: value });
+  return next;
+}
+
 export function setTopicShape(state: MapState, id: number, shape: TopicShape | null): MapState {
   if (!getTopic(state, id)) return state;
   if (shape !== null && !(TOPIC_SHAPE_IDS as readonly string[]).includes(shape)) return state;
