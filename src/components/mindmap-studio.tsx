@@ -224,6 +224,7 @@ import type { TopicIconId } from "@/lib/topic-icon-paths";
 import { JsonPanel } from "./studio/JsonPanel";
 import { LibraryPanel } from "./studio/LibraryPanel";
 import { NotePanel, type AsideRow } from "./studio/NotePanel";
+import { ImageViewer } from "./studio/ImageViewer";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { Sprout } from "./studio/Sprout";
@@ -3280,6 +3281,8 @@ export function MindmapStudio() {
     name.replace(/[^\p{L}\p{N}+-]+/gu, "-").replace(/^-+|-+$/g, "") || "kwanmind-map";
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
+  const [viewerImageSrc, setViewerImageSrc] = useState<string | null>(null);
+  const nodeImgTapRef = useRef<{ x: number; y: number } | null>(null);
   const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({});
   const attachmentRefsKey = map.nodes.flatMap((n) => (n.attachments ?? []).map((a) => a.ref)).join(",");
   useEffect(() => { let alive = true; if (!map.nodes.some((n) => n.attachments?.length)) return; void import("@/lib/node-image").then(({ loadAttachmentUrls }) => loadAttachmentUrls(map)).then((u) => { if (alive) setAttachmentUrls(u); }).catch(() => {}); return () => { alive = false; }; // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -5427,7 +5430,10 @@ export function MindmapStudio() {
                           }}
                         >
                           {n.image && imageUrls[n.image.ref] ? (
-                            <img className="km-nodeimg" src={imageUrls[n.image.ref]} alt="" draggable={false} />
+                            <img className="km-nodeimg" src={imageUrls[n.image.ref]} alt="" draggable={false} data-testid="node-image"
+                              onPointerDown={(e) => { nodeImgTapRef.current = { x: e.clientX, y: e.clientY }; }}
+                              onPointerUp={(e) => { const d = nodeImgTapRef.current; nodeImgTapRef.current = null; if (!d || presentation) return; if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return; e.preventDefault(); e.stopPropagation(); setViewerImageSrc(imageUrls[n.image!.ref] ?? null); }}
+                              onClick={(e) => e.stopPropagation()} />
                           ) : null}
                           {n.id === 1 ? <Sprout /> : null}
                           {n.done !== null ? (
@@ -6481,6 +6487,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           </div>
         </div>
       ) : null}
+      {viewerImageSrc ? <ImageViewer src={viewerImageSrc} alt={t.viewImageFull} closeLabel={t.closeImageViewer} onClose={() => setViewerImageSrc(null)} /> : null}
       {paletteOpen ? (
         <div className="km-helpwrap">
           <button

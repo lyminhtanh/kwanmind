@@ -126,6 +126,13 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-ol input[type="checkbox"] { position: relative; }
 .km-ol input[type="checkbox"]::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 .km-node--with-image { }
+.km-imgviewwrap { position: fixed; inset: 0; z-index: var(--z-help); display: grid; place-items: center; padding: var(--space-lg); }
+.km-imgviewscrim { position: absolute; inset: 0; background: var(--scrim-strong); border-radius: 0; padding: 0; min-height: 0; border: 0; cursor: pointer; }
+.km-imgviewscrim:hover { background: var(--scrim-strong); }
+.km-imgview { position: relative; max-width: 100%; max-height: calc(100dvh - 120px); width: auto; height: auto; object-fit: contain; border-radius: var(--radius-panel); box-shadow: var(--shadow); background: var(--bg); pointer-events: none; }
+.km-imgviewclose { position: absolute; top: calc(var(--space-md) + env(safe-area-inset-top, 0px)); right: calc(var(--space-md) + env(safe-area-inset-right, 0px)); min-height: max(44px, var(--control-min)); min-width: 44px; padding: var(--space-xs) var(--space-md); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-pill); box-shadow: var(--shadow); cursor: pointer; z-index: 1; }
+.km-nodeimg { cursor: zoom-in; }
+.km-railnodeimg { display: block; width: 100%; max-height: 160px; object-fit: cover; border-radius: var(--radius-node); margin-top: var(--space-xs); cursor: zoom-in; border: 0; padding: 0; background: transparent; }
 .km-nodeimg { flex: 0 0 100%; width: 100%; height: 64px; object-fit: cover; border-radius: calc(var(--radius-node) - 2px); }
 .km-node .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: var(--leading-node); }
 .km-node .tx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

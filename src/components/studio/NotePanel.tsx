@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type R
 import type { StudioStrings } from "./strings";
 import { IconPicker } from "./IconPicker";
 import { ShapePicker } from "./ShapePicker";
+import { ImageViewer } from "./ImageViewer";
 import type { TopicColor, TopicShape } from "@/lib/mindmap";
 const TopicColorPicker = lazy(() => import("./TopicColorPicker"));
 import type { TopicIconId } from "@/lib/topic-icon-paths";
@@ -138,6 +139,7 @@ export function NotePanel({
 }: Props) {
   const [urlError, setUrlError] = useState(false);
   const [pendingMediaRemove, setPendingMediaRemove] = useState<"image" | string | null>(null);
+  const [imageViewerOpen, setImageViewerOpen] = useState(false);
   const keepMediaBtnRef = useRef<HTMLButtonElement | null>(null);
   const [pendingKey, setPendingKey] = useState("");
   const crumbsKey = crumbs.join(">") + "|" + definition;
@@ -464,7 +466,8 @@ export function NotePanel({
             <span className="km-lb">{t.nodeImage}</span>
             {imageUrl ? (
               <div>
-                <img src={imageUrl} alt="" style={{ display: "block", width: "100%", maxHeight: 160, objectFit: "cover", borderRadius: 8, marginTop: 4 }} />
+                <button type="button" className="km-railnodeimg" aria-label={t.viewImageFull} title={t.viewImageFull} onClick={() => setImageViewerOpen(true)}><img src={imageUrl} alt="" style={{ display: "block", width: "100%", height: "100%", maxHeight: 160, objectFit: "cover" }} /></button>
+                {imageViewerOpen ? <ImageViewer src={imageUrl} alt={t.viewImageFull} closeLabel={t.closeImageViewer} onClose={() => setImageViewerOpen(false)} /> : null}
                 {onRemoveImage ? (pendingMediaRemove === "image" ? (
                   <div role="alert" style={{ marginTop: 6 }} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setPendingMediaRemove(null); } }}>
                     <div className="km-lb">{t.removeImageConfirm}</div>

@@ -119,6 +119,9 @@ tương đối kèm hash + kích thước (field `im`, ADR 0038). Không bao gi�
 URL ngoài hay base64. OPML chỉ mang `imageRef` tuỳ chọn, không kèm file.
 _Avoid_: ảnh đính kèm bằng link, base64 trong JSON
 
+**Xem ảnh toàn màn hình**:
+Bấm/tap vào **Ảnh trong node** (trên canvas hoặc trong Ngăn chi tiết) mở lớp xem ảnh toàn màn hình giữ tỉ lệ gốc: nút Đóng rõ ràng ≥44px, Esc đóng, bấm nền đóng. Trên canvas chỉ mở khi tap tại chỗ (≤10px), kéo trên ảnh vẫn kéo Chủ đề như cũ.
+
 **File đính kèm**:
 Tối đa 10 file (ảnh PNG/JPEG/WebP + PDF) trên một Chủ đề, tải từ máy, copy
 nguyên bản vào media store của thiết bị và tham chiếu trong File bản đồ
