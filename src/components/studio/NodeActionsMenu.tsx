@@ -138,6 +138,7 @@ export function NodeActionsMenu({
         <>
           {full ? (
             <>
+              <span className="km-sep km-seph" aria-hidden="true" />
               <button role="menuitem" {...lockedItem(t.sibling, actions.addSibling)}>
                 {t.sibling}
               </button>
@@ -175,6 +176,7 @@ export function NodeActionsMenu({
           >
             {branchFocused ? t.exitBranchFocus : t.branchFocus}
           </button>
+          <span className="km-sep km-seph" aria-hidden="true" />
           <button role="menuitem" {...lockedItem(t.mark, actions.openIcon)}>
             {t.mark}
           </button>

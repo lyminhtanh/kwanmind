@@ -136,6 +136,12 @@ export function NotePanel({
     if (dueOpen && dueFocusPending.current) { dueFocusPending.current = false; dueInputRef.current?.focus(); }
   }, [dueOpen]);
   const [hintOpen, setHintOpen] = useState(false);
+  const railRef = useRef<HTMLElement | null>(null);
+  const [railCanDown, setRailCanDown] = useState(false);
+  const measureRail = () => {
+    const el = railRef.current;
+    if (el) setRailCanDown(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
+  };
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [groupsOpen, setGroupsOpen] = useState<{ style: boolean; media: boolean }>(() => {
     try {
@@ -151,6 +157,14 @@ export function NotePanel({
       return next;
     });
   };
+  useEffect(() => { measureRail(); }, [groupsOpen, outlineOpen, dueOpen, hintOpen]);
+  useEffect(() => {
+    const el = railRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measureRail);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const styleHasParts: string[] = [
     ...(iconValue ? [t.mark] : []),
     ...(shapeValue ? [t.shape] : []),
@@ -183,7 +197,7 @@ export function NotePanel({
     onExternalUrlChange?.(normalized);
   };
   return (
-    <aside aria-label={t.outlineAside.replace("{n}", String(rows.length))} className={className} style={style}>
+    <aside ref={railRef} aria-label={t.outlineAside.replace("{n}", String(rows.length))} className={`km-rail-scroll ${className ?? ""}${railCanDown ? " km-rail-can-down" : ""}`} style={style} onScroll={measureRail}>
       {resizeHandle}
       <div className="km-railhead">
         <div className="km-lb km-railcrumbs">{crumbs.join(" › ")}</div>
