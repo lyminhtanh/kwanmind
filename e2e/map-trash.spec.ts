@@ -25,7 +25,7 @@ async function trashTheNewMap(page: import("@playwright/test").Page) {
   }
   const row = page.locator(".km-outline-item").filter({ hasText: "Bản đồ mới" }).first();
   await row.getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Xóa" }).click();
+  await page.getByRole("menuitem", { name: "Xóa (vào Thùng rác)" }).click();
 }
 
 test("trash: delete hides map, toast Hoàn tác restores it", async ({ page }) => {

@@ -1897,29 +1897,133 @@ export interface SkippedImage { path: string; ref: string }
  * map JSON in a later block after an example block.
  */
 export function extractJsonText(raw: string): string {
-  const lines = raw.split(/\r?\n/);
-  const open = lines.findIndex((l) => /^\s*```[^\s`]*\s*$/.test(l));
+  const lines = raw.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const open = lines.findIndex((l) => /^\s*```\s*[^\s`]*\s*$/.test(l));
   if (open === -1) return raw.trim();
   const close = lines.findIndex((l, i) => i > open && /^\s*```\s*$/.test(l));
   const body = close === -1 ? lines.slice(open + 1) : lines.slice(open + 1, close);
   return body.join("\n").trim();
 }
 
+/** All fenced bodies (AI may emit an example block before the real map). */
+function fencedBodies(raw: string): string[] {
+  const lines = raw.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*```\s*[^\s`]*\s*$/.test(lines[i])) continue;
+    const body: string[] = [];
+    let j = i + 1;
+    for (; j < lines.length; j++) {
+      if (/^\s*```\s*$/.test(lines[j])) break;
+      body.push(lines[j]);
+    }
+    out.push(body.join("\n").trim());
+    i = j;
+  }
+  return out;
+}
+
+/** First balanced {...} span outside fences (prose-wrapped unfenced JSON). */
+function balancedObjectSpan(raw: string): string | null {
+  const start = raw.indexOf("{");
+  if (start === -1) return null;
+  let depth = 0, inStr = false, esc = false;
+  for (let i = start; i < raw.length; i++) {
+    const ch = raw[i];
+    if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') inStr = true;
+    else if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) return raw.slice(start, i + 1);
+  }
+  return null;
+}
+
+function stripTrailingCommas(s: string): string {
+  let out = "", inStr = false, esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) { out += ch; if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') { inStr = true; out += ch; continue; }
+    if (ch === "," ) { let k = i + 1; while (k < s.length && /\s/.test(s[k])) k++; if (s[k] === "}" || s[k] === "]") continue; }
+    out += ch;
+  }
+  return out;
+}
+
+type AnyNode = Record<string, unknown>;
+function asLangMap(v: unknown, primary: string): LangMap | undefined {
+  if (typeof v === "string" && v.trim()) return { [primary]: v };
+  if (v && typeof v === "object" && !Array.isArray(v)) {
+    const o: LangMap = {};
+    for (const [k, val] of Object.entries(v as Record<string, unknown>)) if (typeof val === "string" && val) o[k] = val;
+    return Object.keys(o).length ? o : undefined;
+  }
+  return undefined;
+}
+function collectLangs(node: unknown, acc: Set<string>): void {
+  if (!node || typeof node !== "object") return;
+  const n = node as AnyNode;
+  for (const f of ["t", "d"]) { const v = n[f]; if (v && typeof v === "object") for (const k of Object.keys(v)) acc.add(k); }
+  const kids = n.c ?? n.children;
+  if (Array.isArray(kids)) for (const c of kids) collectLangs(c, acc);
+}
+/** Lenient shape for pasted AI output only: wrapper unwrap, string t/d/title,
+ *  `children` alias, missing langs inferred. Strict file imports keep the
+ *  MindmapFile contract via parseMindmapDetailed (still throws on {} etc.). */
+function normalizePastedMindmap(input: unknown): unknown {
+  let obj: unknown = input;
+  for (let depth = 0; depth < 3 && obj && typeof obj === "object" && !Array.isArray(obj) && !("root" in obj) && !("t" in obj); depth++) {
+    const o = obj as AnyNode;
+    const wrapped = o.mindmap ?? o.map ?? o.data ?? o.file;
+    if (!wrapped || typeof wrapped !== "object") break;
+    obj = wrapped;
+  }
+  if (Array.isArray(obj) && obj.length === 1) obj = obj[0];
+  if (!obj || typeof obj !== "object" || !("root" in obj)) return obj;
+  const rec = obj as AnyNode;
+  const acc = new Set<string>();
+  if (rec.title && typeof rec.title === "object") for (const k of Object.keys(rec.title)) acc.add(k);
+  collectLangs(rec.root, acc);
+  const ordered = ["vi", "en", ...[...acc].filter((l) => l !== "vi" && l !== "en").sort()];
+  const langs: string[] = Array.isArray(rec.langs) && rec.langs.length ? rec.langs.filter((l: unknown) => typeof l === "string" && !!l) as string[] : ordered.filter((l) => acc.has(l));
+  const primary = langs[0] ?? "vi";
+  if (!langs.length) langs.push(primary);
+  const normNode = (inputNode: unknown): unknown => {
+    if (!inputNode || typeof inputNode !== "object") return inputNode;
+    const n = inputNode as AnyNode;
+    const t = asLangMap(n.t ?? n.text ?? n.title ?? n.name, primary) ?? {};
+    const d = asLangMap(n.d ?? n.def ?? n.definition ?? n.description, primary);
+    const fill = (m: LangMap) => { const src = m[primary] ?? Object.values(m)[0]; if (!src) return m; const o = { ...m }; for (const l of langs) if (!o[l]) o[l] = src; return o; };
+    const kidsRaw = n.c ?? n.children ?? n.childs ?? [];
+    const out: AnyNode = { ...n, t: fill(t), l: typeof n.l === "number" ? n.l : n.level, c: Array.isArray(kidsRaw) ? kidsRaw.map(normNode) : [] };
+    if (d) out.d = fill(d); else delete out.d;
+    return out;
+  };
+  const title = asLangMap(rec.title, primary);
+  return { ...rec, langs, ...(title ? { title } : {}), root: normNode(rec.root) };
+}
+
 export const INVALID_MAP_JSON_MESSAGE =
   "Nội dung dán không phải JSON bản đồ hợp lệ — hãy dán nguyên khối JSON {...} của AI (bỏ lời giải thích quanh nó), rồi thử lại. / Pasted content is not a valid map JSON — paste the AI's raw {...} JSON block without surrounding explanation, then try again.";
 
 export function parseMindmapTextDetailed(raw: string): ReturnType<typeof parseMindmapDetailed> {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(extractJsonText(raw)) as unknown;
-  } catch {
-    throw new Error(INVALID_MAP_JSON_MESSAGE);
+  const clean = raw.replace(/^\uFEFF/, "");
+  const candidates = [...fencedBodies(clean)];
+  const span = balancedObjectSpan(clean);
+  if (span) candidates.push(span);
+  candidates.push(extractJsonText(clean));
+  let lastErr: unknown = null;
+  for (const cand of candidates) {
+    if (!cand.trim()) continue;
+    // Strip fences left inside span candidates / trailing commas AI emits.
+    let parsed: unknown;
+    try { parsed = JSON.parse(stripTrailingCommas(cand)); } catch (e) { lastErr = e; continue; }
+    try { return parseMindmapDetailed(normalizePastedMindmap(parsed)); }
+    catch (e) { lastErr = e; }
   }
-  try {
-    return parseMindmapDetailed(parsed);
-  } catch (err) {
-    throw new Error(`${INVALID_MAP_JSON_MESSAGE}\n${err instanceof Error ? err.message : String(err)}`);
-  }
+  throw new Error(lastErr && lastErr instanceof Error && /thiếu|vấn đề/.test(lastErr.message)
+    ? `${INVALID_MAP_JSON_MESSAGE}\n${lastErr.message}`
+    : INVALID_MAP_JSON_MESSAGE);
 }
 
 export function parseMindmap(input: unknown): MapState {
@@ -1950,7 +2054,9 @@ export function parseMindmapDetailed(input: unknown): {
     if (level < parentLevel) errors.push(`${path}: mức ${level} thấp hơn mức cha (${parentLevel})`);
     const fields: [keyof TopicInput, boolean][] = [
       ["t", true],
-      ["d", level < 3],
+      // d is a Định nghĩa: welcome, not a hard requirement (serialize counts
+      // it as missingDefinitions, never an error) — absent/partial d imports.
+      ["d", false],
     ];
     for (const [field, required] of fields) {
       const value = n[field] as LangMap | undefined;

@@ -328,6 +328,7 @@ export function JsonPanel({
               <section className="km-iocard" aria-label={t.ioCardCloud}>
                 <h3 className="km-iocard-t">{t.ioCardCloud}</h3>
                 {cloud.fileName ? (
+                  <>
                   <div className="km-cloudrow">
                     <span className="km-cloudname km-cloudlinked" title={cloud.fileName}>
                       {t.cloudLinked} {cloud.fileName} · {cloud.dirty ? t.notSavedToCloud : t.savedToCloud}
@@ -335,6 +336,8 @@ export function JsonPanel({
                     <button onClick={onSaveCloud}>{t.saveToCloud}</button>
                     <button onClick={onUnlinkCloud}>{t.unlinkFile}</button>
                   </div>
+                  <p className="km-hint">{t.cloudSaveNote}</p>
+                  </>
                 ) : (
                   <>
                     {cloud.supported ? (
@@ -347,7 +350,8 @@ export function JsonPanel({
                         <button onClick={driveSave}>{t.saveToDrive}</button>
                       </div>
                     )}
-                    <p className="km-hint">{cloud.supported ? t.driveDesktopHint : t.cloudUnsupported}</p>
+                    {cloud.supported ? <p className="km-hint">{t.cloudSaveNote}</p> : null}
+                    <p className="km-hint">{t.cloudDriveNote} {cloud.supported ? t.driveDesktopHint : t.cloudUnsupported}</p>
                   </>
                 )}
               </section>
@@ -481,16 +485,22 @@ export function JsonPanel({
                         .replace("{max}", String(shareOver.max))}
                     </p>
                     {onSharePage ? (
+                      <>
                       <div className="km-cloudrow">
                         <button onClick={onSharePage}>{t.shareExportPageNow}</button>
                       </div>
+                      <p className="km-hint">{t.sharePagePrivacy}</p>
+                      </>
                     ) : null}
                   </>
                 ) : null}
                 {onSharePage ? (
+                  <>
                   <div className="km-cloudrow">
                     <button onClick={onSharePage}>{t.sharePage}</button>
                   </div>
+                  <p className="km-hint">{t.sharePagePrivacy}</p>
+                  </>
                 ) : null}
                 {onPublishPage ? (
                   <>
