@@ -11,6 +11,7 @@ export interface PaletteCommand {
   labelEn: string;
   shortcut?: string;
   disabled?: boolean;
+  disabledReason?: string;
   run: () => void;
 }
 
@@ -74,17 +75,20 @@ export function CommandPalette({ t, commands, onClose }: Props) {
               key={c.id}
               type="button"
               role="option"
-              disabled={c.disabled}
+              aria-disabled={c.disabled || undefined}
+              title={c.disabled && c.disabledReason ? `${c.label} — ${c.disabledReason}` : undefined}
+              aria-label={c.disabled && c.disabledReason ? `${c.label} — ${c.disabledReason}` : undefined}
               aria-selected={i === hi}
               className={`km-paletteitem${i === hi ? " on" : ""}`}
               onMouseEnter={() => setHighlight(i)}
               onClick={() => {
                 setHighlight(i);
+                if (c.disabled) return;
                 onClose();
                 c.run();
               }}
             >
-              <span>{c.label}</span>
+              <span>{c.label}{c.disabled && c.disabledReason ? <span className="km-disabledreason">{" — "}{c.disabledReason}</span> : null}</span>
               {c.shortcut ? <span className="km-palettekey">{c.shortcut}</span> : null}
             </button>
           ))

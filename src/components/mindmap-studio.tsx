@@ -761,11 +761,13 @@ export function MindmapStudio() {
     setIoMsg(t.shareSaved);
   };
   const [libOpen, setLibOpen] = useState(false);
-  const [morePage, setMorePage] = useState<"more" | "display" | null>(null);
+  const [morePage, setMorePage] = useState<"more" | "display" | "tools" | null>(null);
   const displayOpen = morePage === "display";
+  const toolsOpen = morePage === "tools";
   const moreOpen = morePage !== null;
   const displayRowRef = useRef<HTMLButtonElement | null>(null);
   const backBtnRef = useRef<HTMLButtonElement | null>(null);
+  const toolsRowRef = useRef<HTMLButtonElement | null>(null);
   const closeMore = () => setMorePage(null);
   const backToMore = () => { setMorePage("more"); requestAnimationFrame(() => displayRowRef.current?.focus()); };
   const [focusMode, setFocusMode] = useState(false);
@@ -1233,6 +1235,10 @@ export function MindmapStudio() {
   const expandAllDisabled = !map.nodes.some((n) => n.collapsed && n.level <= maxLevel);
   const collapseAllDisabled =
     getTopic(map, 1)?.collapsed === true || childrenOf(map, 1).length === 0;
+  const expandAllReason = expandAllDisabled ? t.alreadyExpanded : null;
+  const collapseAllReason = collapseAllDisabled
+    ? childrenOf(map, 1).length === 0 ? t.noBranchesYet : t.alreadyCollapsed
+    : null;
   const noteLockAttempt = () => {
     if (!locked || lockAttemptedRef.current) return;
     lockAttemptedRef.current = true;
@@ -1910,9 +1916,9 @@ export function MindmapStudio() {
         setLayoutOpen(false);
         return;
       }
-      if (e.key === "Escape" && displayOpen) {
+      if (e.key === "Escape" && (displayOpen || toolsOpen)) {
         setMorePage("more");
-        requestAnimationFrame(() => displayRowRef.current?.focus());
+        requestAnimationFrame(() => (toolsOpen ? toolsRowRef.current : displayRowRef.current)?.focus());
         return;
       }
       if (e.key === "Escape" && moreOpen) {
@@ -1976,7 +1982,7 @@ export function MindmapStudio() {
       if (
         ((e.key.toLowerCase() === "f" && !e.metaKey && !e.ctrlKey && !e.altKey) ||
           (e.key === "." && (e.metaKey || e.ctrlKey))) &&
-        view === "map" && !paletteOpen && !frOpen && !helpOpen && !libOpen && !displayOpen &&
+        view === "map" && !paletteOpen && !frOpen && !helpOpen && !libOpen && !(displayOpen || toolsOpen) &&
         !moreOpen && !tbMenuOpen && !iconPopOpen && !guideOpen && !cloudConfirm
       ) {
         e.preventDefault();
@@ -2003,7 +2009,7 @@ export function MindmapStudio() {
         !frOpen &&
         !helpOpen &&
         !libOpen &&
-        !displayOpen &&
+        !(displayOpen || toolsOpen) &&
         !moreOpen &&
         !tbMenuOpen &&
         !iconPopOpen &&
@@ -2029,7 +2035,7 @@ export function MindmapStudio() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId, layoutOpen]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, toolsOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId, layoutOpen]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -3971,6 +3977,7 @@ export function MindmapStudio() {
       run: () => void,
       shortcut?: string,
       disabled?: boolean,
+      disabledReason?: { vi: string; en: string },
     ): PaletteCommand => ({
       id,
       label: ui === "vi" ? vi : en,
@@ -3978,6 +3985,7 @@ export function MindmapStudio() {
       labelEn: en,
       shortcut,
       disabled,
+      disabledReason: disabledReason ? (ui === "vi" ? disabledReason.vi : disabledReason.en) : undefined,
       run,
     });
     const zoomOut = () => setZoomLevel((z) => Math.max(0.3, +(z - 0.15).toFixed(2)));
@@ -4050,8 +4058,8 @@ export function MindmapStudio() {
       );
     }
     out.push(
-      cmd("expandAll", V.expandAll, E.expandAll, expandAll, undefined, expandAllDisabled),
-      cmd("collapseAll", V.collapseAll, E.collapseAll, collapseAll, undefined, collapseAllDisabled),
+      cmd("expandAll", V.expandAll, E.expandAll, expandAll, undefined, expandAllDisabled, expandAllDisabled ? { vi: V.alreadyExpanded, en: E.alreadyExpanded } : undefined),
+      cmd("collapseAll", V.collapseAll, E.collapseAll, collapseAll, undefined, collapseAllDisabled, collapseAllDisabled ? { vi: childrenOf(map, 1).length === 0 ? V.noBranchesYet : V.alreadyCollapsed, en: childrenOf(map, 1).length === 0 ? E.noBranchesYet : E.alreadyCollapsed } : undefined),
       cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length),
       cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length),
       cmd("focus", V.focusMode, E.focusMode, enterFocus),
@@ -4286,9 +4294,9 @@ export function MindmapStudio() {
               <button
                 className="km-popscrim"
                 aria-label={t.moreActions}
-                onClick={morePage === "display" ? backToMore : closeMore}
+                onClick={morePage === "display" || morePage === "tools" ? backToMore : closeMore}
               />
-              <div className="km-pop km-displaypop" {...(morePage === "display" ? { role: "dialog" as const, "aria-label": t.display } : {})}>
+              <div className="km-pop km-displaypop" {...(morePage === "display" ? { role: "dialog" as const, "aria-label": t.display } : morePage === "tools" ? { role: "dialog" as const, "aria-label": t.extraTools } : {})}>
                 {morePage === "display" ? (
                   <>
                     <button ref={backBtnRef} className="km-backbtn" onClick={backToMore}>
@@ -4434,6 +4442,28 @@ export function MindmapStudio() {
                   </button>
                 </div>
                   </>
+                ) : morePage === "tools" ? (
+                  <>
+                    <button ref={backBtnRef} className="km-backbtn" onClick={() => { setMorePage("more"); requestAnimationFrame(() => toolsRowRef.current?.focus()); }}>
+                      {"← "}{t.backBtn}{" — "}{t.moreActions}
+                    </button>
+                    <div className="km-menucol" role="menu">
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-PM toggle state */}
+                  <button role="menuitem" aria-pressed={enabledFeatures.has(POMODORO_MANIFEST.id)} onClick={() => { closeMore(); void toggleFeature(POMODORO_MANIFEST); }}>
+                    {`${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
+                  </button>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- ADR 0047 toggle state */}
+                  <button role="menuitem" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void toggleFeature(TTS_MANIFEST); }}>
+                    {`${t.ttsTitle}: ${enabledFeatures.has(TTS_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
+                  </button>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO due toggle state */}
+                  <button role="menuitem" aria-pressed={enabledFeatures.has(DUE_MANIFEST.id)}
+                    onClick={() => { closeMore(); const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); }}>
+                    {`${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
+                  </button>
+                  {featureLoadError ? <div className="km-lb">{t.pomodoroLoadError}</div> : null}
+                    </div>
+                  </>
                 ) : (
                 <div className="km-menucol" role="menu">
                   <div className="km-moregroup">{t.moreGroupView}</div>
@@ -4460,29 +4490,18 @@ export function MindmapStudio() {
                       {t.present}
                     </button>
                   ) : null}
-                  <button role="menuitem" disabled={expandAllDisabled} onClick={() => { closeMore(); expandAll(); }}>
-                    {t.expandAll}
+                  <button role="menuitem" aria-disabled={expandAllDisabled || undefined} title={expandAllReason ?? undefined} aria-label={expandAllReason ? `${t.expandAll} — ${expandAllReason}` : undefined} onClick={() => { if (expandAllDisabled) return; closeMore(); expandAll(); }}>
+                    {t.expandAll}{expandAllReason ? <span className="km-disabledreason">{" — "}{expandAllReason}</span> : null}
                   </button>
-                  <button role="menuitem" disabled={collapseAllDisabled} onClick={() => { closeMore(); collapseAll(); }}>
-                    {t.collapseAll}
+                  <button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
+                    {t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
                   </button>
                   <button role="menuitem" onClick={() => { closeMore(); toggleLock(); }}>
                     {locked ? t.unlockEditing : t.lockEditing}
                   </button>
-                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-PM toggle state */}
-                  <button role="menuitem" aria-pressed={enabledFeatures.has(POMODORO_MANIFEST.id)} onClick={() => { closeMore(); void toggleFeature(POMODORO_MANIFEST); }}>
-                    {`${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
+                  <button ref={toolsRowRef} role="menuitem" aria-haspopup="menu" onClick={() => { setMorePage("tools"); requestAnimationFrame(() => backBtnRef.current?.focus()); }}>
+                    <span>{t.extraTools}</span> <span aria-hidden="true">{"›"}</span>
                   </button>
-                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- ADR 0047 toggle state */}
-                  <button role="menuitem" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void toggleFeature(TTS_MANIFEST); }}>
-                    {`${t.ttsTitle}: ${enabledFeatures.has(TTS_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
-                  </button>
-                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO due toggle state */}
-                  <button role="menuitem" aria-pressed={enabledFeatures.has(DUE_MANIFEST.id)}
-                    onClick={() => { closeMore(); const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); }}>
-                    {`${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
-                  </button>
-                  {featureLoadError ? <div className="km-lb">{t.pomodoroLoadError}</div> : null}
                   <button role="menuitem" onClick={() => { setHelpOpen(true); closeMore(); }}>
                     {t.help}
                   </button>

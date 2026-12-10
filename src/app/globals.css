@@ -54,7 +54,7 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-actions button { min-height: var(--control-min); flex: none; }
 .km-sep { width: 1px; height: 22px; background: var(--line); flex: none; }
 .km-popwrap { position: relative; display: inline-flex; }
-.km-pop { position: absolute; top: calc(100% + 8px); left: 0; width: min(320px, 90vw); background: var(--bg); border-radius: var(--radius-pop); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-md); z-index: var(--z-pop); margin-bottom: 0; }
+.km-pop { position: absolute; top: calc(100% + 8px); left: 0; width: min(320px, 90vw); max-height: min(calc(100dvh - 120px), 640px); overflow-y: auto; overscroll-behavior: contain; background: var(--bg); border-radius: var(--radius-pop); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-md); z-index: var(--z-pop); margin-bottom: 0; }
 .km-displaypop { left: auto; right: 0; width: min(300px, 90vw); }
 .km-popseg { display: flex; flex-wrap: wrap; margin: 2px 0 calc(var(--space-xs) * 2.5); }
 .km-popscrim { position: fixed; inset: 0; z-index: 29; background: transparent; border-radius: 0; padding: 0; }
@@ -173,6 +173,8 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-iconbtn { min-width: var(--control-min); padding: calc(var(--space-xs) * 1.75) calc(var(--space-xs) * 2.5); }
 .km-menucol { display: flex; flex-direction: column; gap: 2px; min-width: 180px; }
 .km-menucol button { text-align: left; }
+.km-disabledreason { color: var(--muted); font-size: var(--text-sm); }
+.km-menucol button[aria-disabled="true"], .km-paletteitem[aria-disabled="true"] { opacity: .6; }
 .km-layoutdesc { display:block; font-size: var(--text-xs, 0.75rem); opacity: 0.75; margin-top: 2px; white-space: normal; }
 .km-moregroup { color: var(--muted); font-size: var(--text-sm); padding: var(--space-sm) 0 var(--space-xs); }
 .km-backbtn { min-height: var(--control-min); width: 100%; text-align: left; margin-bottom: var(--space-sm); }
