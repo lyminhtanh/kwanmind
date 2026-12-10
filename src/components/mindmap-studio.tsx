@@ -6032,6 +6032,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 query={committedQuery}
                 noResultsText={t.noResults}
                 textOf={(topic) => textOf(topic)}
+                secondTextOf={(topic) => (showSecondLine(topic) ? topic.text[secondLangCode as string] : null)}
+                secondLangCode={secondLangCode}
                 currentLang={curLang}
                 searchMatchedIn={t.searchMatchedIn}
                 searchWhereText={t.searchWhereText}
