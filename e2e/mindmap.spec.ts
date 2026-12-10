@@ -593,6 +593,23 @@ test("Gọn hides the second-language line except on the selected topic; nodes c
   await expect(long).toHaveAttribute("title", "Often tens of thousands of entries");
 });
 
+test("outline density: second-language line under topic name, no row padding, bottom clearance above toast zone", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+  const second = page.locator(".km-ol-second").first();
+  await expect(second).toBeVisible();
+  await expect(second).toHaveAttribute("lang", /.+/);
+  const metrics = await page.locator(".km-ol").evaluate((ol) => {
+    const li = ol.querySelector("li");
+    const cs = getComputedStyle(ol);
+    return { liPadTop: li ? getComputedStyle(li).paddingTop : null, padBottom: parseFloat(cs.paddingBottom), scrollPadBottom: parseFloat(cs.scrollPaddingBottom) };
+  });
+  expect(metrics.liPadTop).toBe("0px");
+  expect(metrics.padBottom).toBeGreaterThanOrEqual(80);
+  expect(metrics.scrollPadBottom).toBeGreaterThanOrEqual(80);
+});
+
 test("floating toolbar hides in outline, while editing, and in focus mode", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".km-floatbar")).toBeVisible();
@@ -655,6 +672,21 @@ test("outline search respects level cap, collapsed branches, unfinished filter a
   await rowCheckbox.check();
   await page.getByRole("button", { name: "Tới Bản đồ", exact: true }).click();
   await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toBeChecked();
+});
+
+test("outline sort: Theo Hạn is selectable in the Dàn ý toolbar and tree order returns when switched back", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  const sort = page.getByLabel("Sắp xếp Dàn ý");
+  await expect(sort).toBeVisible();
+  await expect(sort).toHaveValue("tree");
+  const firstRow = page.locator(".km-ol ul li[data-outline-id]").first();
+  await expect(firstRow).toBeVisible();
+  await sort.selectOption("due");
+  await expect(sort).toHaveValue("due");
+  await expect(firstRow).toBeVisible();
+  await sort.selectOption("tree");
+  await expect(sort).toHaveValue("tree");
 });
 
 test("clicking a search result expands ancestors, selects and centres it without a new undo step", async ({ page }) => {
@@ -1431,6 +1463,20 @@ test("command palette topic results show the ancestor path under the label; comm
   // A root topic has no ancestors, so no path line either.
   await box.fill("Next Token");
   await expect(palette.locator(".km-paletteitem").first().locator(".km-palettepath")).toHaveCount(0);
+});
+
+test("command palette topic search matches a word only in a Định nghĩa and names where it matched", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="1"]').click();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
+  const box = page.getByRole("textbox", { name: "Tìm lệnh" });
+  // EU v6 luồng 18 điểm 1: "predicts" occurs only in the root's en Định nghĩa,
+  // never in a topic name — the palette must still find the Chủ đề (like Dàn ý).
+  await box.fill("predicts");
+  const topicItem = palette.locator(".km-paletteitem").first();
+  await expect(topicItem).toContainText("Next Token Prediction");
+  await expect(topicItem.locator(".km-palettepath").filter({ hasText: "Khớp trong en — Định nghĩa" })).toHaveCount(1);
 });
 
 test("command palette while editing commits the draft instead of losing it", async ({ page }) => {
@@ -2990,6 +3036,25 @@ test("pomodoro: disabling mid-session hides chip and command; re-enabling keeps 
   await expect(page.getByTestId("pomodoro-panel")).toBeVisible();
 });
 
+test("pomodoro: duration preset chips set the work minutes", async ({ page }) => {
+  await seedPomodoroStorage(page);
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
+  const panel = page.getByTestId("pomodoro-panel");
+  await expect(panel).toBeVisible();
+  const preset50 = panel.getByRole("button", { name: "Đặt 50 phút làm" });
+  const box = await preset50.boundingBox();
+  if (!box) throw new Error("preset chip box missing");
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  await preset50.click();
+  await expect(preset50).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.locator(".km-pomodoro-clock")).toContainText("50:00");
+  await panel.getByRole("button", { name: "Đặt 10 phút làm" }).click();
+  await expect(panel.locator(".km-pomodoro-clock")).toContainText("10:00");
+});
+
 test("pomodoro panel at 390px is a bottom sheet without horizontal overflow", async ({ page }) => {
   await seedPomodoroStorage(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -3079,6 +3144,25 @@ test("presentation: keyboard walk follows preorder, collapsed branches open virt
   expect(mapAfter).toBe(stateBefore.mapJson);
   await page.getByRole("button", { name: "Hoàn tác" }).click();
   await expect(page.locator('[data-node-id="3"]')).toBeVisible();
+});
+
+test("presentation: Nhánh tiếp theo at last branch is blocked with reason and B does not end the walk", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Trình bày", exact: true }).click();
+  const bar = page.locator(".km-present-bar");
+  await expect(bar).toBeVisible();
+  await page.keyboard.press("End");
+  const nextBranch = bar.getByRole("button", { name: /Nhánh tiếp theo — Đã ở nhánh cuối/ });
+  await expect(nextBranch).toHaveAttribute("aria-disabled", "true");
+  await expect(nextBranch).toHaveAttribute("title", /Đã ở nhánh cuối/);
+  await page.keyboard.press("b");
+  await expect(bar).toBeVisible();
+  await expect(page.locator(".km-present-end")).toHaveCount(0);
+  await nextBranch.click({ force: true }); // aria-disabled (blocked pattern): still focusable/clickable to read the reason
+  await expect(page.locator(".km-present-end")).toHaveCount(0);
+  // Only Tiếp (ArrowRight) at the final step still ends the walk.
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".km-present-end")).toBeVisible();
 });
 
 test("presentation: entering from focus and from outline restores focus mode and outline view", async ({ page }) => {
@@ -3369,7 +3453,7 @@ test("opml round-trip: Vietnamese text, multiline definition and hierarchy survi
   await page.getByRole("button", { name: "Trao đổi định dạng (OPML)" }).click();
   await page.locator("#km-io").getByRole("button", { name: "Xuất OPML" }).first().click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toContain(".opml");
+  expect(download.suggestedFilename()).toMatch(/-\d{8}-\d{4}\.opml$/);
   const path = await download.path();
   if (!path) throw new Error("download path missing");
   const xml = readFileSync(path, "utf8");

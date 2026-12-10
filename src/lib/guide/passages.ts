@@ -143,8 +143,8 @@ export const GUIDE_PASSAGES: GuidePassage[] = [
     id: "read-aloud",
     titleVi: "Giọng đọc Chủ đề",
     titleEn: "Topic read-aloud",
-    bodyVi: "Giọng đọc Chủ đề là package tùy chọn (tắt mặc định, bật trong ⋯ Xem thêm): giọng đọc của trình duyệt đọc cây con của Chủ đề đang chọn theo thứ tự đọc, từ nút loa trong Ngăn chi tiết. Không có chọn giọng/không lưu âm thanh; không có giọng tiếng Việt trên máy thì trình duyệt dùng giọng mặc định nó có.",
-    bodyEn: "Topic read-aloud is an optional package (off by default, enable it in ⋯ More): your browser's system voice reads the selected topic's subtree in preorder, from the speaker button in the detail panel. There is no voice picker and no stored audio; without a Vietnamese voice on the device the browser uses whatever default voice it has.",
+    bodyVi: "Giọng đọc Chủ đề là package tùy chọn (tắt mặc định, bật trong ⋯ Xem thêm): giọng đọc của trình duyệt đọc cây con của Chủ đề đang chọn theo thứ tự đọc, từ nút loa trong Ngăn chi tiết. Đọc to có thể tạm dừng/tiếp tục (trên trình duyệt hỗ trợ — nút Tạm dừng chỉ hiện khi trình duyệt thật sự tạm dừng được, không thì vẫn dùng Dừng đọc) và chỉnh tốc độ 0.75x–1.5x lưu trên máy này; đổi tốc độ áp dụng từ câu tiếp theo. Không có chọn giọng/không lưu âm thanh; không có giọng tiếng Việt trên máy thì trình duyệt dùng giọng mặc định nó có.",
+    bodyEn: "Topic read-aloud is an optional package (off by default, enable it in ⋯ More): your browser's system voice reads the selected topic's subtree in preorder, from the speaker button in the detail panel. Reading can be paused/resumed (on browsers that support it — the Pause button only shows when the browser can really pause, otherwise Stop remains) and the speed set to 0.75x–1.5x, saved on this device only; a speed change applies from the next sentence. There is no voice picker and no stored audio; without a Vietnamese voice on the device the browser uses whatever default voice it has.",
   },
   {
     id: "due-pomodoro",
@@ -191,10 +191,26 @@ export interface GuideHit {
   body: string;
 }
 
+// Query-only synonym expansion (EU vòng 6 luồng 2 điểm 1): users from
+// Eagle/DEVONthink say tag/metadata/gán nhãn/lọc theo nhãn màu, but the
+// passages say Nhãn màu/Biểu tượng/Hình dạng. Expanding the query (never
+// the passage text) lets those familiar words find the right passage.
+const SYNONYM_GROUPS: { triggers: string[]; terms: string[] }[] = [
+  { triggers: ["tag", "tags", "metadata", "gan"], terms: ["nhan", "mau", "bieu", "tuong", "hinh", "dang", "colour", "tags"] },
+  { triggers: ["nhan mau"], terms: ["nhan", "mau", "bieu", "tuong", "hinh", "dang", "colour", "tags"] },
+];
+
 /** Top-3 passages for a how-to question in the given UI language. */
 export function searchGuide(query: string, lang: "vi" | "en"): GuideHit[] {
-  const terms = fold(query).trim().split(/\s+/).filter(Boolean);
-  if (!terms.length) return [];
+  const foldedQuery = fold(query).trim();
+  const baseTerms = foldedQuery.split(/\s+/).filter(Boolean);
+  if (!baseTerms.length) return [];
+  const synonymTerms = new Set<string>();
+  for (const group of SYNONYM_GROUPS) {
+    const hit = group.triggers.some((t) => t.includes(" ") ? foldedQuery.includes(t) : baseTerms.includes(t));
+    if (hit) for (const t of group.terms) synonymTerms.add(t);
+  }
+  const terms = [...new Set([...baseTerms, ...synonymTerms])];
   const scored = GUIDE_PASSAGES.map((p, index) => {
     const title = fold(lang === "vi" ? p.titleVi : p.titleEn);
     const body = fold(lang === "vi" ? p.bodyVi : p.bodyEn);
@@ -202,6 +218,7 @@ export function searchGuide(query: string, lang: "vi" | "en"): GuideHit[] {
     const otherBody = fold(lang === "vi" ? p.bodyEn : p.bodyVi);
     let score = 0;
     let primaryTerms = 0;
+    let synonymTermsMatched = 0;
     let primaryMaxLen = 0;
     const titleTokens = new Set(title.split(/[^a-z0-9]+/).filter(Boolean));
     const titleHit = terms.some((t) => titleTokens.has(t));
@@ -211,15 +228,18 @@ export function searchGuide(query: string, lang: "vi" | "en"): GuideHit[] {
       if (hasTerm(title, term)) {
         score += 3;
         primaryTerms++;
+        if (term === "nhan" || term === "mau" || term === "colour" || term === "tags") synonymTermsMatched++;
         primaryMaxLen = Math.max(primaryMaxLen, term.length);
       } else if (hasTerm(body, term)) {
         score += 1;
         primaryTerms++;
+        if (term === "nhan" || term === "mau" || term === "colour" || term === "tags") synonymTermsMatched++;
         primaryMaxLen = Math.max(primaryMaxLen, term.length);
       }
       if (hasTerm(otherTitle, term) || hasTerm(otherBody, term)) score += 1;
     }
-    return { p, score, index, keep: titleHit || (primaryTerms >= 2 && score >= 4) || (primaryTerms === 1 && score >= 3 && primaryMaxLen >= 4) };
+    if (synonymTermsMatched >= 2) score += synonymTermsMatched * 3;
+    return { p, score, index, keep: titleHit || synonymTermsMatched >= 2 || (primaryTerms >= 2 && score >= 4) || (primaryTerms === 1 && score >= 3 && primaryMaxLen >= 4) };
   });
   return scored
     .filter((s) => s.keep && s.score > 0)

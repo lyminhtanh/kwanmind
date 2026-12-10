@@ -67,3 +67,19 @@ export function countSessionsFor(sessions: CompletedSession[], topicId: number |
   if (topicId === null) return 0;
   return sessions.filter((s) => s.topicId === topicId).length;
 }
+
+/** Most recent completed session for a topic (by stored endedAt), or null. */
+export function lastSessionFor(sessions: CompletedSession[], topicId: number | null): CompletedSession | null {
+  if (topicId === null) return null;
+  let latest: CompletedSession | null = null;
+  for (const s of sessions) {
+    if (s.topicId === topicId && (latest === null || s.endedAt > latest.endedAt)) latest = s;
+  }
+  return latest;
+}
+
+/** Total work minutes across all completed sessions for a topic. */
+export function totalMinutesFor(sessions: CompletedSession[], topicId: number | null): number {
+  if (topicId === null) return 0;
+  return sessions.filter((s) => s.topicId === topicId).reduce((sum, s) => sum + s.workMin, 0);
+}

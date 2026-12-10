@@ -29,6 +29,10 @@ Hiển thị và Hẹn giờ • Nghe đọc • Nhắc hạn › là các trang
 Hiển thị là trang thứ hai trong cùng một popover ⋯ (ADR 0055), không phải popover riêng mở-chồng-lên. Mở ⋯ là trang danh sách; chạm “Hiển thị” chuyển trang trong cùng popover, nút ⋯ giữ trạng thái đang chọn; đầu trang Hiển thị có nút “← Quay lại — Xem thêm” (≥48px). Esc hoặc bấm scrim ở trang Hiển thị lùi về trang ⋯ (focus về hàng Hiển thị) thay vì đóng thẳng ra canvas; Esc/scrim ở trang ⋯ mới đóng hẳn.
 _Avoid_: Popover Hiển thị riêng, mở trong mở
 
+**Phạm vi áp dụng trong Hiển thị**:
+Mỗi nhóm trong trang Hiển thị (⋯) hiện nhãn phạm vi ngay trên tiêu đề nhóm: “Áp cho Bản đồ này” (`scopeThisMap`, EN “Applies to this map”) chỉ cho Bố cục — `chooseMode` ghi layout vào entry Bản đồ trong Thư viện (`setLibraryEntryLayout`), nên mỗi Bản đồ giữ bố cục riêng; “Áp cho máy này” (`scopeThisDevice`, EN “Applies to this device”) cho Gam màu (`kwanmind.theme`), Phong cách canvas (`kwanmind.canvasStyles.v1`), Ngôn ngữ giao diện (`kwanmind.uiLang`) và Cỡ chữ (`kwanmind.textScale`) — đều lưu `localStorage` trên thiết bị, không đi theo File bản đồ/Bản đồ mở ở máy khác.
+_Avoid_: Áp cho mọi Bản đồ (cho Bố cục), lưu theo Bản đồ (cho các tuỳ chọn máy)
+
 **Xem màn hình** / **Làm với Bản đồ này** / **Lưu và xuất file**:
 Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem (mở/thu gọn, Trình bày, Khóa sửa, Trợ giúp, rồi dòng chỉ đường `moreStudyHint` “Mở mục Học và tập trung trong Ngăn chi tiết” ở cuối nhóm — hàng loại (c) mở Ngăn chi tiết (teleport tới mục, không phải trang con nên không dấu ›/`aria-haspopup`), không phải toggle). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
 _Avoid_: Thao tác khác (tên cũ), nhóm Xuất file ở đầu menu
@@ -38,7 +42,7 @@ Phạm vi chọn lúc vào Trình bày: Cả Bản đồ (mặc định), Một 
 _Avoid_: slide nhánh, chapter
 
 **Nhánh tiếp theo** (next branch, ADR 0087):
-Nút phím B trong thanh trình bày, nhảy tới Chủ đề đầu tiên của nhánh anh em tiếp theo; ở nhánh cuối nó kết thúc lượt trình bày, không mở rộng phạm vi.
+Nút phím B trong thanh trình bày, nhảy tới Chủ đề đầu tiên của nhánh anh em tiếp theo. Ở nhánh anh em cuối nút hiện mờ kèm lý do "Đã ở nhánh cuối" (theo **Nút bị chặn** — `aria-disabled`, vẫn focus/bấm để đọc lý do) và phím B không làm gì; chỉ bấm Tiếp ở bước cuối mới kết thúc lượt trình bày, không mở rộng phạm vi.
 _Avoid_: slide tiếp theo
 
 **Học và tập trung** (Study & Focus):
@@ -118,6 +122,9 @@ vào media store của thiết bị và tham chiếu trong File bản đồ bằ
 tương đối kèm hash + kích thước (field `im`, ADR 0038). Không bao giờ là
 URL ngoài hay base64. OPML chỉ mang `imageRef` tuỳ chọn, không kèm file.
 _Avoid_: ảnh đính kèm bằng link, base64 trong JSON
+
+**Xem ảnh toàn màn hình**:
+Bấm/tap vào **Ảnh trong node** (trên canvas hoặc trong Ngăn chi tiết) mở lớp xem ảnh toàn màn hình giữ tỉ lệ gốc: nút Đóng rõ ràng ≥44px, Esc đóng, bấm nền đóng. Trên canvas chỉ mở khi tap tại chỗ (≤10px), kéo trên ảnh vẫn kéo Chủ đề như cũ.
 
 **File đính kèm**:
 Tối đa 10 file (ảnh PNG/JPEG/WebP + PDF) trên một Chủ đề, tải từ máy, copy
@@ -235,11 +242,15 @@ _Avoid_: Pomodoro (in Vietnamese UI text)
 
 **Phiên tập trung**:
 One completed work stretch of the Hẹn giờ tập trung, counted per Chủ đề
-on this device only. It is never written into the File bản đồ.
+on this device only. It is never written into the File bản đồ. The panel
+shows, under the session count, one small line for the topic's most recent
+session (“Lần học gần nhất: {date} — {minutes} phút” / “Last study session:
+{date} — {minutes} min”, minutes summed over that topic's sessions),
+hidden until the topic has a completed session.
 _Avoid_: Pomodoro (in Vietnamese UI text)
 
 **Giọng đọc Chủ đề**:
-The optional read-aloud package (ADR 0047): the browser's system voice reads the selected Chủ đề's subtree in preorder from its Ngăn chi tiết speaker button. Lazy chunk, off by default; no voice picker, no stored audio.
+The optional read-aloud package (ADR 0047): the browser's system voice reads the selected Chủ đề's subtree in preorder from its Ngăn chi tiết speaker button. Lazy chunk, off by default; no voice picker, no stored audio. Đọc to can be paused/resumed and its speed set to 0.75x–1.5x (device setting, `kwanmind.tts.v1`); speed changes apply from the next sentence. On browsers where `speechSynthesis.paused` never becomes true, the pause button is hidden and Stop remains the fallback (ADR 0092).
 _Avoid_: TTS trả phí, giọng đọc đám mây (in Vietnamese UI text)
 
 **Chế độ trình bày**:
@@ -348,7 +359,7 @@ Drive; each linked Bản đồ keeps one file there, named once at link time.
 _Avoid_: Thư mục đồng bộ (it is not a sync folder; saving stays manual)
 
 **Liên kết chỉ-đọc**:
-A Bản đồ shared as `#map=` + base64url(deflate(JSON)) in the URL fragment (ADR 0037): text, positions and Liên kết chéo only — never Tiến độ or voice. Anyone with the link can read it; it has no expiry and cannot be revoked. Opening it is view-only; only "Lưu bản vào Thư viện" creates a copy.
+A Bản đồ shared as `#map=` + base64url(deflate(JSON)) in the URL fragment (ADR 0037): text, positions and Liên kết chéo only — never Tiến độ or voice. Anyone with the link can read it; it has no expiry and cannot be revoked. Opening it is view-only; only "Lưu bản vào Thư viện" creates a copy. Links created on a device are listed on that device only (ADR 0093 Decision 3: title, created date, expiry when set, the link) so the sender can re-copy them; removing an entry only tidies that device's list, never invalidates copies already sent, and the list never records who opened a link.
 
 **Trang chia sẻ chỉ-đọc (self-contained share page)**
 Một file `.html` tự chứa xuất từ Bản đồ (ADR 0043, gói lazy `share-view`): chỉ chữ, định nghĩa, cây Chủ đề và Liên kết chéo trong một trang tĩnh không script, mở được không cần Kwanmind. Người nhận chỉ xem, không sửa; dùng khi liên kết `#map=` quá dài. Không nhầm với cùng xem trực tiếp (live collaboration) — phần đó chờ Worker của người dùng, chưa có.

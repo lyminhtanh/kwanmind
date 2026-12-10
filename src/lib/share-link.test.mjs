@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildSharePayload, decodeShareFragment, encodeShareFragment, estimateShareLength, payloadToState, SHARE_MAX_CHARS, ShareLinkError } from "./share-link.ts";
+import { buildSharePayload, decodeShareFragment, decodeShareFragmentMeta, encodeShareFragment, estimateShareLength, payloadToState, shareCreatedAt, SHARE_MAX_CHARS, ShareLinkError } from "./share-link.ts";
 
 const node = (id, parent, level, text, extra = {}) => ({ id, parent, level, text, def: {}, done: true, icon: null, url: null, shape: null, x: id * 10, y: id * 5, collapsed: true, ...extra });
 const state = {
@@ -46,8 +46,8 @@ test("oversized map throws too-large", async () => {
 });
 
 test("estimateShareLength matches the real encoded length and fits", async () => {
-  const est = await estimateShareLength(state);
-  const frag = await encodeShareFragment(state);
+  const est = await estimateShareLength(state, 1735689600000);
+  const frag = await encodeShareFragment(state, 1735689600000);
   assert.equal(est.length, frag.length);
   assert.equal(est.max, SHARE_MAX_CHARS);
   assert.equal(est.overBy, 0);
@@ -61,6 +61,24 @@ test("estimateShareLength reports the overage for an oversized map", async () =>
   assert.equal(est.fits, false);
   assert.ok(est.length > SHARE_MAX_CHARS);
   assert.equal(est.overBy, est.length - SHARE_MAX_CHARS);
+});
+
+test("createdAt: new links carry it, old links omit it and still decode", async () => {
+  const at = 1735689600000;
+  assert.equal(buildSharePayload(state, at).createdAt, at);
+  assert.equal(buildSharePayload(state).createdAt, undefined);
+  assert.equal(buildSharePayload(state, -1).createdAt, undefined);
+  const frag = await encodeShareFragment(state, at);
+  const meta = await decodeShareFragmentMeta(`#map=${frag}`);
+  assert.equal(meta.createdAt, at);
+  assert.equal(meta.state.nodes.length, 3);
+  // Old-format payload (no createdAt) still opens, with no provenance date.
+  const old = payloadToState({ ...buildSharePayload(state), createdAt: undefined });
+  assert.equal(old.nodes.length, 3);
+  assert.equal(shareCreatedAt({}), undefined);
+  assert.equal(shareCreatedAt({ createdAt: "1735689600000" }), undefined);
+  assert.equal(shareCreatedAt({ createdAt: -5 }), undefined);
+  assert.equal(shareCreatedAt({ createdAt: at }), at);
 });
 
 test("garbage and wrong version are rejected", async () => {

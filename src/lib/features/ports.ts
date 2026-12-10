@@ -60,7 +60,7 @@ export interface FeaturePorts {
     openPanel(): void;
     /** Report a read-aloud session starting/stopping so the host can label
      * its toggle (short text + aria-pressed); optional for other packages. */
-    speaking?: { set(speaking: boolean): void };
+    speaking?: { set(speaking: boolean, paused?: boolean, pauseSupported?: boolean, rate?: number): void };
   };
 }
 

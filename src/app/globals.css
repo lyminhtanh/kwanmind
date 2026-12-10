@@ -126,6 +126,13 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-ol input[type="checkbox"] { position: relative; }
 .km-ol input[type="checkbox"]::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 .km-node--with-image { }
+.km-imgviewwrap { position: fixed; inset: 0; z-index: var(--z-help); display: grid; place-items: center; padding: var(--space-lg); }
+.km-imgviewscrim { position: absolute; inset: 0; background: var(--scrim-strong); border-radius: 0; padding: 0; min-height: 0; border: 0; cursor: pointer; }
+.km-imgviewscrim:hover { background: var(--scrim-strong); }
+.km-imgview { position: relative; max-width: 100%; max-height: calc(100dvh - 120px); width: auto; height: auto; object-fit: contain; border-radius: var(--radius-panel); box-shadow: var(--shadow); background: var(--bg); pointer-events: none; }
+.km-imgviewclose { position: absolute; top: calc(var(--space-md) + env(safe-area-inset-top, 0px)); right: calc(var(--space-md) + env(safe-area-inset-right, 0px)); min-height: max(44px, var(--control-min)); min-width: 44px; padding: var(--space-xs) var(--space-md); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-pill); box-shadow: var(--shadow); cursor: pointer; z-index: 1; }
+.km-nodeimg { cursor: zoom-in; }
+.km-railnodeimg { display: block; width: 100%; max-height: 160px; object-fit: cover; border-radius: var(--radius-node); margin-top: var(--space-xs); cursor: zoom-in; border: 0; padding: 0; background: transparent; }
 .km-nodeimg { flex: 0 0 100%; width: 100%; height: 64px; object-fit: cover; border-radius: calc(var(--radius-node) - 2px); }
 .km-node .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: var(--leading-node); }
 .km-node .tx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -168,10 +175,12 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-outline-item { display: flex; justify-content: space-between; gap: calc(var(--space-xs) * 1.5); padding: calc(var(--space-xs) * 1.5) calc(var(--space-xs) * 2.5); border-radius: var(--radius-control); cursor: pointer; font-size: var(--text-sm); }
 .km-outline-item:hover { background: var(--chip); }
 .km-outline-item.on { background: var(--accent-soft); color: var(--on-accent-soft); font-weight: 600; }
-.km-ol { border-radius: var(--radius-sheet); padding: calc(var(--space-xs) * 4.5) calc(var(--space-xs) * 5.5); height: 100%; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--surface); }
+.km-rail-outline-row { min-height: var(--control-min); width: 100%; text-align: left; background: transparent; }
+.km-ol { border-radius: var(--radius-sheet); padding: calc(var(--space-xs) * 4.5) calc(var(--space-xs) * 5.5); height: 100%; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--surface); padding-bottom: calc(var(--space-xs) * 4.5 + var(--km-toast-clear)); scroll-padding-bottom: calc(var(--km-toast-clear) + var(--space-lg)); }
 .km-ol ul { list-style: none; margin: 0; padding-left: calc(var(--space-xs) * 5.5); }
 .km-ol > ul { padding: 0; }
-.km-ol li { padding: var(--space-xs) 0; }
+.km-ol li { padding: 0; }
+.km-ol .km-ol-second { flex: 1 1 100%; color: var(--ink-soft); font-size: var(--text-sm); line-height: 1.25; margin: 0 0 calc(var(--space-xs) / 2) var(--space-xl); min-width: 0; overflow-wrap: anywhere; }
 .km-ol input { margin-right: var(--space-sm); accent-color: var(--ink); }
 .km-ol .ot { cursor: pointer; }
 .km-ol .ot:hover { text-decoration: underline dotted; }
@@ -245,7 +254,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 }
 
 .km-help .km-keys { margin-top: var(--space-xs); }
-.km-smartchip { position: fixed; left: 50%; transform: translateX(-50%); bottom: 86px; z-index: var(--z-pop); display: flex; gap: var(--space-sm); align-items: center; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-sm) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow); max-width: min(92vw, 560px); font-size: var(--text-sm); pointer-events: none; }
+.km-smartchip { position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--km-toast-clear); z-index: var(--z-pop); display: flex; gap: var(--space-sm); align-items: center; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-sm) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow); max-width: min(92vw, 560px); font-size: var(--text-sm); pointer-events: none; }
 .km-smartchip button { pointer-events: auto; min-width: var(--control-min); min-height: var(--control-min); padding: 2px calc(var(--space-xs) * 2.5); flex: none; }
 .km-welcome { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--space-lg) * 3); z-index: var(--z-pop); display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; justify-content: center; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) calc(var(--control-min) + var(--space-sm)) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow); max-width: min(94vw, 820px); font-size: var(--text-easy); pointer-events: none; }
 .km-welcome button { pointer-events: auto; min-width: var(--control-min); min-height: var(--control-min); padding: 2px calc(var(--space-xs) * 2.5); flex: none; font-size: var(--text-easy); }
@@ -264,6 +273,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-danger { color: var(--danger); }
 .km-danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .km-nodeicon { flex: none; display: flex; align-items: center; color: inherit; }
+.km-attachbadge { flex: none; display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--accent); font-size: var(--text-caption); font-weight: 600; line-height: 1; }
 .km-iconpicker { display: flex; flex-direction: column; gap: calc(var(--space-xs) * 1.5); }
 .km-iconrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--space-xs) * 1.5); }
 .km-iconrow button { min-width: var(--control-min); min-height: var(--control-min); padding: calc(var(--space-xs) * 1.5); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
@@ -302,7 +312,7 @@ html.easy-read .km-top .km-easy-label { display: block; }
 .km-node .cb::after { content: ""; position: absolute; inset: calc((16px - var(--control-min)) / 2); }
 html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-scaleval { display: flex; align-items: center; padding: calc(var(--space-xs) * 1.5) var(--space-sm); font-size: var(--text-sm); }
-.km-savedchip { position: fixed; left: 14px; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 2.5) var(--space-lg); box-shadow: var(--shadow); font-size: var(--text-sm); }
+.km-savedchip { position: fixed; left: 14px; bottom: var(--km-toast-clear); z-index: var(--z-pop); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 2.5) var(--space-lg); box-shadow: var(--shadow); font-size: var(--text-sm); }
 .km-main.focus-mode .km-savedchip { left: auto; right: 14px; }
 @media (max-width: 640px) {
   html.easy-read .km-brand { display: none; }
@@ -503,6 +513,9 @@ html.easy-read .km-present-notes { font-size: calc(var(--text-easy) * var(--text
 .km-pomodoro-stepper { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
 .km-pomodoro-stepbtns { display: flex; align-items: center; gap: var(--space-sm); }
 .km-pomodoro-stepbtns button { min-width: var(--control-min); min-height: var(--control-min); }
+.km-pomodoro-presets { display: flex; gap: var(--space-sm); }
+.km-pomodoro-presets button { flex: 1; min-width: var(--control-min); min-height: var(--control-min); font-variant-numeric: tabular-nums; }
+.km-pomodoro-presets button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 .km-pomodoro-actions { display: flex; gap: var(--space-sm); justify-content: center; }
 .km-pomodoro-actions button { min-width: var(--control-min); min-height: var(--control-min); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-pomodoro-mark { width: 100%; }
@@ -512,7 +525,7 @@ html.easy-read .km-present-notes { font-size: calc(var(--text-easy) * var(--text
 .km-pomodorochip { position: fixed; left: calc(var(--space-lg) + env(safe-area-inset-left, 0px)); top: calc(108px + env(safe-area-inset-top, 0px)); z-index: var(--z-pop, 60); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-md); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .km-pomodorochip-focus { display: inline-flex; align-items: center; gap: var(--space-sm); top: calc(var(--space-lg) + env(safe-area-inset-top, 0px)); }
 .km-pomodorochip-focus button { min-height: 48px; color: inherit; text-decoration: underline; }
-.km-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop, 60); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 2.5) var(--space-lg); box-shadow: var(--shadow), 0 0 0 1px var(--line); font-size: var(--text-sm); max-width: 92vw; text-align: center; }
+.km-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--km-toast-clear); z-index: var(--z-pop, 60); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 2.5) var(--space-lg); box-shadow: var(--shadow), 0 0 0 1px var(--line); font-size: var(--text-sm); max-width: 92vw; text-align: center; }
 @media (max-width: 480px) {
   .km-pomodoro { top: auto; left: 0; right: 0; bottom: 0; width: auto; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; max-height: 85dvh; overflow: auto; overscroll-behavior: contain; padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); }
 }
