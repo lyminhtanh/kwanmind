@@ -1387,6 +1387,26 @@ test("command palette query folds accents, excludes nonexistent commands, and En
   await expect(page.locator(".km-node").filter({ hasText: "Con từ palette" })).toBeVisible();
 });
 
+test("command palette topic results show the ancestor path under the label; commands and roots show none", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="1"]').click();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
+  const box = page.getByRole("textbox", { name: "Tìm lệnh" });
+  // EU v5 flow 18: same-named topics under different branches need their path to tell apart.
+  await box.fill("Tokens");
+  const topicItem = palette.locator(".km-paletteitem").first();
+  await expect(topicItem).toContainText("Tokens");
+  await expect(topicItem.locator(".km-palettepath")).toContainText("Next Token Prediction");
+  // Commands never carry a path line.
+  await box.fill("dan y");
+  await expect(palette.locator(".km-paletteitem").first()).toContainText("Dàn ý");
+  await expect(palette.locator(".km-palettepath")).toHaveCount(0);
+  // A root topic has no ancestors, so no path line either.
+  await box.fill("Next Token");
+  await expect(palette.locator(".km-paletteitem").first().locator(".km-palettepath")).toHaveCount(0);
+});
+
 test("command palette while editing commits the draft instead of losing it", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="2"]').dblclick();

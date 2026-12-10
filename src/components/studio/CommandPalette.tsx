@@ -18,6 +18,8 @@ export interface PaletteCommand {
 export interface PaletteTopic {
   id: number;
   label: string;
+  /** Ancestor labels, root-first (same source as the Dàn ý search path). Shown short under the label, topics only. */
+  path?: string[];
 }
 
 type PaletteItem =
@@ -119,7 +121,10 @@ export function CommandPalette({ t, commands, topics = [], onSelectTopic, onClos
                   onMouseEnter={() => setHighlight(i)}
                   onClick={() => { onClose(); onSelectTopic?.(tp.id); }}
                 >
-                  <span>{tp.label}</span>
+                  <span>
+                    <span>{tp.label}</span>
+                    {tp.path?.length ? <span className="km-palettepath">{tp.path.slice(-2).join(" › ")}</span> : null}
+                  </span>
                   <span className="km-palettekey">{t.paletteTopic}</span>
                 </button>
               );

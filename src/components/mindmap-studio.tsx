@@ -6399,7 +6399,16 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               commands={paletteCommands}
               topics={session.map.nodes.flatMap((n) => {
                 const label = textOf(n);
-                return label ? [{ id: n.id, label }] : [];
+                if (!label) return [];
+                // Same ancestor walk as the Dàn ý search path (OutlineView pathOf): root-first labels.
+                const path: string[] = [];
+                const seen = new Set<number>([n.id]);
+                for (let cur = getTopic(session.map, n.parent); cur && !seen.has(cur.id); cur = getTopic(session.map, cur.parent)) {
+                  seen.add(cur.id);
+                  const ancestorLabel = textOf(cur);
+                  if (ancestorLabel) path.unshift(ancestorLabel);
+                }
+                return [{ id: n.id, label, ...(path.length ? { path } : {}) }];
               })}
               onSelectTopic={goToSearchResult}
               onClose={() => setPaletteOpen(false)}
