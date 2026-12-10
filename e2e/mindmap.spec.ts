@@ -2593,7 +2593,20 @@ test("PO-MB3 small tree keeps the PO-M5 canvas first load at 390px", async ({ pa
   // vertical centre carries the flex-centring margin of a small canvas).
   expect(geo.rootX).toBeGreaterThanOrEqual(geo.stageX);
   expect(geo.rootX).toBeLessThanOrEqual(geo.stageX + 60);
-  expect(Math.abs(geo.rootCY - geo.stageCY)).toBeLessThanOrEqual(120);
+  // Poll the vertical anchor: the flex-centred small canvas settles a
+  // frame or two after the stage mounts (root transiently ~37px above
+  // its settled centre), so a one-shot read races that settle under load.
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const stage = document.querySelector(".km-stage") as HTMLElement;
+        const root = document.querySelector('[data-node-id="1"]') as HTMLElement;
+        const sr = stage.getBoundingClientRect();
+        const rr = root.getBoundingClientRect();
+        return Math.abs(rr.y + rr.height / 2 - (sr.y + sr.height / 2));
+      }),
+    )
+    .toBeLessThanOrEqual(120);
 });
 
 test("PO-MB4 tall tree at 360x740 opens in the outline with no horizontal overflow", async ({ page }) => {
