@@ -4188,7 +4188,7 @@ test("cloud panel: five flow cards (external-AI after File, ADR 0065), collapsed
   await panel.getByRole("button", { name: "Trao đổi định dạng (OPML)" }).click();
   await expect(panel).toContainText("OPML chỉ giữ phân cấp, chữ và Định nghĩa");
   await panel.getByRole("button", { name: "Chia sẻ và xuất bản" }).click();
-  await expect(cards.nth(0)).toContainText("Ai có link đều xem được toàn bộ chữ. Không hết hạn, không thu hồi.");
+  await expect(cards.nth(0)).toContainText("Ai có link đều xem được toàn bộ chữ. Hạn hết hạn bạn chọn bên dưới được ứng dụng tôn trọng khi mở link — đây không phải thu hồi phía máy chủ, và link đã gửi đi không thu hồi được.");
   await expect(cards.nth(0)).toContainText("Trang chứa toàn bộ chữ và ảnh nhúng. Ai nhận file cũng đăng lại được.");
 });
 
