@@ -4212,8 +4212,8 @@ export function MindmapStudio() {
             <>
               <button className="km-popscrim" aria-label={t.layoutGroup} onClick={() => setLayoutOpen(false)} />
               <div className="km-pop km-menucol" role="menu" aria-label={t.layoutGroup}>
-                {([["auto", t.layoutAuto], ["topdown", t.layoutTopdown], ["balanced", t.layoutBalanced], ["radial", t.layoutRadial], ["free", t.layoutFree]] as [LayoutMode, string][]).map(([value, label]) => (
-                  <button key={value} role="menuitemradio" aria-checked={mode === value} className={mode === value ? "on" : ""} onClick={() => { chooseMode(value); setLayoutOpen(false); }}>{label}</button>
+                {([["auto", t.layoutAuto, t.layoutAutoDesc], ["topdown", t.layoutTopdown, t.layoutTopdownDesc], ["balanced", t.layoutBalanced, t.layoutBalancedDesc], ["radial", t.layoutRadial, t.layoutRadialDesc], ["free", t.layoutFree, t.layoutFreeDesc]] as [LayoutMode, string, string][]).map(([value, label, desc]) => (
+                  <button key={value} role="menuitemradio" aria-checked={mode === value} className={mode === value ? "on" : ""} onClick={() => { chooseMode(value); setLayoutOpen(false); }}><span>{label}</span><span className="km-layoutdesc">{desc}</span></button>
                 ))}
               </div>
             </>
@@ -4372,19 +4372,19 @@ export function MindmapStudio() {
                 <div className="km-lb">{t.layoutGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.layoutGroup}>
                   <button className={mode === "auto" ? "on" : ""} onClick={() => chooseMode("auto")}>
-                    Auto layout
+                    {t.layoutAuto}
                   </button>
                   <button className={mode === "topdown" ? "on" : ""} onClick={() => chooseMode("topdown")}>
-                    Top-down
+                    {t.layoutTopdown}
                   </button>
                   <button className={mode === "balanced" ? "on" : ""} onClick={() => chooseMode("balanced")}>
-                    Balanced
+                    {t.layoutBalanced}
                   </button>
                   <button className={mode === "radial" ? "on" : ""} onClick={() => chooseMode("radial")}>
-                    Radial
+                    {t.layoutRadial}
                   </button>
                   <button className={mode === "free" ? "on" : ""} onClick={() => chooseMode("free")}>
-                    Free-form
+                    {t.layoutFree}
                   </button>
                 </div>
                 </>) : null}

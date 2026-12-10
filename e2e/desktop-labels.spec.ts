@@ -23,8 +23,8 @@ test("wide desktop: Trình bày + Bố cục text buttons on header, Zoom in doc
   await expect(page.locator(".km-dock-more")).toHaveCount(0);
   // Bố cục menu opens and choosing a layout closes it.
   await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
-  await page.getByRole("menuitemradio", { name: /Top-down/ }).click();
-  await expect(page.getByRole("menuitemradio", { name: /Top-down/ })).toHaveCount(0);
+  await page.getByRole("menuitemradio", { name: /từ trên xuống/ }).click();
+  await expect(page.getByRole("menuitemradio", { name: /từ trên xuống/ })).toHaveCount(0);
   // Trình bày is gone from ⋯ and Bố cục is gone from Hiển thị on desktop.
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "Trình bày" })).toHaveCount(0);
