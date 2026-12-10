@@ -140,9 +140,9 @@ export function JsonPanel({
 
   const tabs: { id: TabId; label: string }[] = [
     { id: "file", label: t.ioCardFile },
+    ...(onSaveExternalAi ? [{ id: "extai" as TabId, label: t.extAiCard }] : []),
     ...(cloud ? [{ id: "cloud" as TabId, label: t.ioCardCloud }] : []),
     { id: "opml", label: t.ioCardOpml },
-    ...(onSaveExternalAi ? [{ id: "extai" as TabId, label: t.extAiCard }] : []),
     ...(onShareLink ? [{ id: "share" as TabId, label: t.ioCardShare }] : []),
   ];
   const activeTab = tabs.some((x) => x.id === tab) ? tab : "file";

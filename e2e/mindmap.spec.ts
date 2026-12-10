@@ -2551,12 +2551,13 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   await expect(page.locator("#km-io")).toBeVisible();
   await page.waitForTimeout(300);
   expect(drive.patched).toBe(0);
-  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
   await expect.poll(() => drive.patched).toBe(1);
   await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
   expect(drive.lastPatchBody).toContain("Drive đã sửa");
-  // Panel is still open from the dirty-press above: close it, then toggle cleanly.
-  await cloudBtn.click();
+  // Panel is still open from the dirty-press above: close it via the footer, then toggle cleanly.
+  await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
   await expect(page.locator("#km-io")).toHaveCount(0);
   await cloudBtn.click();
   await expect(page.locator("#km-io")).toBeVisible();
@@ -2574,7 +2575,8 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   drive.unauthorized = true;
   await cloudBtn.click();
   await expect(page.locator("#km-io")).toBeVisible();
-  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
   await expect(cloudBtn).toHaveAttribute("aria-label", "Cần đăng nhập lại Google");
   // ADR 0067: relogin is handled inside the open panel, not by jumping to a card.
   await expect(page.locator("#km-io")).toBeVisible();
@@ -2606,8 +2608,10 @@ test("drive at 390px: the cloud status lives in the ⋯ menu and saving works fr
   await expect(page.locator("#km-io")).toBeVisible();
   await page.waitForTimeout(300);
   expect(drive.patched).toBe(0);
-  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
   await expect.poll(() => drive.patched).toBe(1);
+  await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: /Đã lưu lên mây:/ })).toBeVisible();
 });
