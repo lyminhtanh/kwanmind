@@ -27,12 +27,12 @@ export default function HistoryPanel({ t, session, mapName, persistFailed, onJum
           <button aria-label={t.closePanel} onClick={onClose}>×</button>
         </div>
         <p className="km-histnote">{t.historyLocalNote}</p>
-        {capLine ? <p className="km-histnote" role="status">{capLine}</p> : null}
+        {capLine ? <p className="km-histnote" role="status" aria-label={`${cap.steps}/${cap.ramCap}`}>{capLine}</p> : null}
         {persistFailed ? <p className="km-histnote" role="alert">{t.histPersistFailed}</p> : null}
         <label>{t.histRamCap}:{" "}
           <select aria-label={t.histRamCap} value={cap.ramCap} disabled={session.locked}
             onChange={(e) => onTrim({ ...session, historyRamCap: Number(e.target.value) })}>
-            <option value={60}>60</option><option value={120}>120</option>
+            <option value={60}>{t.histEdits60}</option><option value={120}>{t.histEdits120}</option>
           </select>{" "}{cap.ramCap > 60 ? t.histRamCapWarn : null}
         </label>
         <div className="km-histlist">

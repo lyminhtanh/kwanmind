@@ -18,3 +18,6 @@ Reload vẫn xem/khôi phục được; file xuất không phình, không nhiễ
 4. Xuất tay `StoredHistory` ra file JSON riêng (`kwanmind-history-<Bản đồ>-<ngày>.json`) có xác nhận riêng tư (chứa nội dung đã xóa tới 60 bước); không tự động, không vào File bản đồ/Drive (ADR 0026), chưa hỗ trợ nhập lại.
 5. Dọn bớt: nút trong panel cắt còn 30 bước gần nhất (xác nhận một bước), giữ nguyên Bản đồ hiện tại.
 6. Consequences bổ sung: panel thành nơi quản lý dung lượng lịch sử (trạng thái trần, dọn bớt, xuất, đặt trần in-RAM); bề mặt rủi ro nội dung đã xóa tăng khi xuất file nên xác nhận bắt buộc. Chưa đo: quota localStorage thực tế theo trình duyệt và thời gian `serializeHistory` với Bản đồ 1.000-5.000 Chủ đề ở trần 120 — quyết định có cần chỉnh ngưỡng 80%/4MB, không quyết định có cảnh báo hay không.
+
+## Amendment 2 (PO plain wording, 2026-12-10)
+Chỉ đổi chữ hiển thị phụ chú/nút/toast trong panel Lịch sử thay đổi (bỏ RAM/bước/trần/Dọn/Xuất; dùng "lần sửa" và "lưu ra file"; nút trấn an "Bản đồ không đổi" ngay trên nút). Không đổi ngưỡng 80%/48, trần 60/120, số giữ 30 khi dọn, hay hành vi nút. Title "Lịch sử thay đổi" giữ nguyên.

@@ -32,3 +32,6 @@ Status: accepted (PO ⋯-3; implemented in `fix/more-menu-density`). Nguồn: PO
 - `CommandPalette.tsx`: bỏ `disabled` thuần, hiển thị `disabledReason` cạnh nhãn, click/Enter trên lệnh đã tắt không chạy và không đóng palette.
 - `globals.css`: `.km-pop` có trần chiều cao + cuộn nội bộ; `.km-disabledreason` dùng token `--muted`/`--text-sm`.
 - E2E: kiểm hàng disabled vẫn focus được, click không đóng menu, popover không tràn viewport ở chiều cao 600px, submenu Công cụ phụ trợ + Back/Esc, palette hiện lý do.
+
+## Amendment (PO plain wording, 2026-12-10)
+Chỉ đổi nhãn hàng trang con ⋯: "Công cụ phụ trợ" → "Hẹn giờ • Nghe đọc • Nhắc hạn ›" (VI) / "Timer • Read aloud • Reminders ›" (EN). Không đổi cấu trúc submenu, popover, hay lệnh bên trong (ADR 0055 giữ nguyên).
