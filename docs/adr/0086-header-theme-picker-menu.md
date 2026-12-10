@@ -1,4 +1,4 @@
-# ADR 0083: Header theme picker opens a menu instead of cycling
+# ADR 0086: Header theme picker opens a menu instead of cycling
 
 Status: Accepted. Amends ADR 0077 decision 3 (header theme quick-toggle).
 

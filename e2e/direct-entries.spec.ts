@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// ADR 0077/0083: theme picker on the header; read-aloud entry in the ⋯ menu.
+// ADR 0077/0086: theme picker on the header; read-aloud entry in the ⋯ menu.
 test("header gam màu button opens a picker menu instead of cycling", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Đã hiểu" }).click().catch(() => {});
