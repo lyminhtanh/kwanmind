@@ -155,6 +155,7 @@ import {
   type ExportPalette,
 } from "@/lib/export-image";
 import { Dock } from "./studio/Dock";
+import { useViewState } from "./studio/useViewState";
 import { HeaderIcon } from "./studio/HeaderIcon";
 import { NodeActionsMenu } from "./studio/NodeActionsMenu";
 import { EmptyCanvasMenu } from "./studio/EmptyCanvasMenu";
@@ -520,6 +521,21 @@ export function MindmapStudio() {
   const sampleLib = useMemo(() => sampleLibrary("sample", 0), []);
   const lib = libEdited ?? storedLib ?? sampleLib;
   const active = activeEntry(lib);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const zoomRef = useRef(1);
+  const pendingScrollRef = useRef<{ wx: number; wy: number; anchorX: number; anchorY: number } | null>(null);
+  // The flex-centred canvas (.km-center) sits behind an auto margin when
+  // the scaled canvas is smaller than the stage; every world<->screen
+  // scroll conversion must include that margin.
+  const marginFor = (stageW: number, stageH: number) => {
+    const c = canvasRef.current;
+    if (!c) return { x: 0, y: 0 };
+    return {
+      x: Math.max(0, (stageW - c.offsetWidth) / 2),
+      y: Math.max(0, (stageH - c.offsetHeight) / 2),
+    };
+  };
   const [session, setSession] = useState<SessionState>(() => createSession(active.state, active.locked === true));
   const [sessionEntryId, setSessionEntryId] = useState(active.id);
   if (sessionEntryId !== active.id) {
@@ -739,7 +755,11 @@ export function MindmapStudio() {
     if (stageStyle === `custom:${styleEditor.id}`) setStageStyle(next.selected);
     setStyleEditor(null);
   };
-  const [view, setView] = useState<"map" | "outline">("map");
+  const {
+    view, setView, maxLevel, setMaxLevel, zoomLevel, setZoomLevel, stageView, setStageView,
+    onlyUnfinished, setOnlyUnfinished, outlineSort, setOutlineSort, topicColorFilter, setTopicColorFilter,
+    outlineQuery, setOutlineQuery, committedQuery, setCommittedQuery, saveView,
+  } = useViewState({ activeId: lib.activeId, stageRef, zoomRef, pendingScrollRef, marginFor });
   useEffect(() => {
     const el = document.querySelector("[data-km-stage]") as HTMLElement | null;
     if (!el) return;
@@ -766,22 +786,6 @@ export function MindmapStudio() {
       for (const [varName] of CANVAS_VARS) el.style.removeProperty(varName);
     }
   }, [styleEditor, activeRuntime, view]);
-  // ADR 0083: server-default 3 (not a matchMedia branch) so SSR and the
-  // first client render lay out the same levels; synced on mount below.
-  const [maxLevel, setMaxLevel] = useState(3);
-  useEffect(() => {
-    const sync = () => setMaxLevel(window.matchMedia("(max-width: 480px)").matches ? 2 : 3);
-    sync();
-  }, []);
-  const [zoomLevel, setZoomLevel] = useState(1);
-  // Stage viewport in scroll-content pixels; synced (rAF-throttled) from
-  // scroll/resize so the floatbar can flip/clamp against what is visible.
-  const [stageView, setStageView] = useState({ x: 0, y: 0, w: 0, h: 0 });
-  const [onlyUnfinished, setOnlyUnfinished] = useState(false);
-  const [outlineSort, setOutlineSort] = useState<"tree" | "due">("tree");
-  const [topicColorFilter, setTopicColorFilter] = useState<TopicColor | null>(null);
-  const [outlineQuery, setOutlineQuery] = useState("");
-  const [committedQuery, setCommittedQuery] = useState("");
   const composingRef = useRef(false);
   const editComposingRef = useRef(false);
   const editRef = useRef<HTMLTextAreaElement | null>(null);
@@ -1192,7 +1196,6 @@ export function MindmapStudio() {
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
-  const stageRef = useRef<HTMLDivElement | null>(null);
   // ADR 0070: single mobile breakpoint (899px, same as the bottom sheet):
   // first load / entry auto-compacts the dock to the pill; tap expands.
   const [dockCollapsed, setDockCollapsed] = useState(() => narrow);
@@ -1206,11 +1209,8 @@ export function MindmapStudio() {
   const dockHRef = useRef(72);
   const [stageScrollTick, setStageScrollTick] = useState(0);
   const [rootMargin, setRootMargin] = useState({ l: 0, t: 0 });
-  const canvasRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const dragAbortRef = useRef<(() => void) | null>(null);
-  const zoomRef = useRef(1);
-  const pendingScrollRef = useRef<{ wx: number; wy: number; anchorX: number; anchorY: number } | null>(null);
   const stageSizeRef = useRef<{ w: number; h: number } | null>(null);
   const preserveCenterRef = useRef(false);
   const prevFocusRef = useRef(false);
@@ -1247,17 +1247,6 @@ export function MindmapStudio() {
     setLassoRectState(r);
   };
   const [dockZoomOpen, setDockZoomOpen] = useState(false);
-  // The flex-centred canvas (.km-center) sits behind an auto margin when
-  // the scaled canvas is smaller than the stage; every world<->screen
-  // scroll conversion must include that margin.
-  const marginFor = (stageW: number, stageH: number) => {
-    const c = canvasRef.current;
-    if (!c) return { x: 0, y: 0 };
-    return {
-      x: Math.max(0, (stageW - c.offsetWidth) / 2),
-      y: Math.max(0, (stageH - c.offsetHeight) / 2),
-    };
-  };
   // Dock/palette zoom keeps the stage centre fixed in world coordinates
   // (shift: zoom around centre, not the top-left scroll origin).
   const zoomKeepingCenter = (next: number) => {
@@ -1279,58 +1268,6 @@ export function MindmapStudio() {
     zoomRef.current = z1;
     setZoomLevel(z1);
   };
-  // Per-Bản-đồ view (centre in world coords + zoom), device-local only.
-  const VIEW_KEY = (id: string) => `kwanmind.view.v1:${id}`;
-  const saveView = (id: string) => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    const m = marginFor(stage.clientWidth, stage.clientHeight);
-    const z = zoomRef.current;
-    try {
-      window.localStorage.setItem(VIEW_KEY(id), JSON.stringify({
-        wx: (stage.scrollLeft - m.x + stage.clientWidth / 2) / z,
-        wy: (stage.scrollTop - m.y + stage.clientHeight / 2) / z,
-        zoom: z,
-      }));
-    } catch { /* device preference only */ }
-  };
-  useEffect(() => {
-    const id = lib.activeId;
-    const t = window.setTimeout(() => saveView(id), 300);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- stageView tick drives debounce via closure refs
-  }, [stageView, zoomLevel, lib.activeId]);
-  const restoredForRef = useRef<string | null>(null);
-  useEffect(() => {
-    const id = lib.activeId;
-    if (restoredForRef.current === id) return;
-    restoredForRef.current = id;
-    try {
-      const raw = window.localStorage.getItem(VIEW_KEY(id));
-      if (!raw) return;
-      const v = JSON.parse(raw) as { wx?: number; wy?: number; zoom?: number };
-      if (typeof v.wx !== "number" || typeof v.wy !== "number" || typeof v.zoom !== "number") return;
-      const raf = window.requestAnimationFrame(() => {
-        const stage = stageRef.current;
-        if (!stage) return;
-        pendingScrollRef.current = { wx: v.wx!, wy: v.wy!, anchorX: stage.clientWidth / 2, anchorY: stage.clientHeight / 2 };
-        zoomRef.current = v.zoom!;
-        setZoomLevel(v.zoom!);
-        // Same-zoom case: zoom effect never runs, apply next frame too.
-        window.requestAnimationFrame(() => {
-          const pend = pendingScrollRef.current;
-          const st = stageRef.current;
-          if (pend && st && restoredForRef.current === id) {
-            const m = marginFor(st.clientWidth, st.clientHeight);
-            st.scrollLeft = Math.max(0, m.x + pend.wx * v.zoom! - pend.anchorX);
-            st.scrollTop = Math.max(0, m.y + pend.wy * v.zoom! - pend.anchorY);
-            pendingScrollRef.current = null;
-          }
-        });
-      });
-      return () => window.cancelAnimationFrame(raf);
-    } catch { /* ignore corrupt view */ }
-  }, [lib.activeId]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing the centreRoot margin on zoom change
     setRootMargin({ l: 0, t: 0 });
@@ -1344,35 +1281,6 @@ export function MindmapStudio() {
       pendingScrollRef.current = null;
     }
   }, [zoomLevel]);
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    let raf = 0;
-    const sync = () => {
-      raf = 0;
-      setStageView((v) => {
-        const next = {
-          x: stage.scrollLeft,
-          y: stage.scrollTop,
-          w: stage.clientWidth,
-          h: stage.clientHeight,
-        };
-        return v.x === next.x && v.y === next.y && v.w === next.w && v.h === next.h ? v : next;
-      });
-    };
-    const schedule = () => {
-      if (!raf) raf = window.requestAnimationFrame(sync);
-    };
-    schedule();
-    stage.addEventListener("scroll", schedule, { passive: true });
-    const ro = new ResizeObserver(schedule);
-    ro.observe(stage);
-    return () => {
-      stage.removeEventListener("scroll", schedule);
-      ro.disconnect();
-      if (raf) window.cancelAnimationFrame(raf);
-    };
-  }, [view]);
   // PO-CV4/PO-CS5: resizes never re-fit; they keep the view centre in map
   // coordinates. A height-only wobble under 80px (mobile URL bar) is
   // ignored entirely; entering/leaving Focus always re-anchors.
