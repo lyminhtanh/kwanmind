@@ -1797,7 +1797,7 @@ export function MindmapStudio() {
 
   // External-AI import (ADR 0067): preview already validated in JsonPanel;
   // saving creates a NEW library map — current map untouched, never auto-saved.
-  const saveExternalAi = (raw: string): boolean => {
+  const saveExternalAi = (raw: string, folderId: string | null = null): boolean => {
     let state: ReturnType<typeof parseMindmapDetailed>["state"];
     try {
       state = parseMindmapTextDetailed(raw).state;
@@ -1812,7 +1812,7 @@ export function MindmapStudio() {
       // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
       updatedAt: Date.now(),
       state,
-      folderId: null,
+      folderId,
     };
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(addLibraryEntry(flushed, entry));
@@ -5237,6 +5237,8 @@ export function MindmapStudio() {
             mapName={active.name}
             onClose={() => { setIoOpen(false); setShareOver(null); focusCloudBtn(); }}
             onSaveExternalAi={saveExternalAi}
+            extAiFolders={lib.folders}
+            extAiEntries={lib.entries.filter((e) => !e.trashedAt).map((e) => ({ name: e.name, folderId: e.folderId ?? null }))}
             onAskAssistant={(q) => openGuideWith(q)}
             multiLang={map.langs.length > 1}
           />

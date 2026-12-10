@@ -45,7 +45,11 @@ interface Props {
   mapName?: string;
   /** Close the modal: backdrop, header/footer "Đóng"; Esc is handled by the parent ioOpen handler. */
   onClose?: () => void;
-  onSaveExternalAi?: (raw: string) => boolean;
+  onSaveExternalAi?: (raw: string, folderId: string | null) => boolean;
+  /** Thư mục Thư viện sẵn có để chọn nơi lưu Bản đồ AI ngoài (mặc định gốc). */
+  extAiFolders?: { id: string; name: string }[];
+  /** Tên Bản đồ Thư viện hiện có (kèm thư mục) để cảnh báo trùng tên trong preview. */
+  extAiEntries?: { name: string; folderId: string | null }[];
   /** ADR 0074 Phase 1: coach entry at dead ends (share too-large, disabled save). */
   onAskAssistant?: (topic: string) => void;
   multiLang?: boolean;
@@ -80,6 +84,8 @@ export function JsonPanel({
   mapName,
   onClose,
   onSaveExternalAi,
+  extAiFolders,
+  extAiEntries,
   onAskAssistant,
   multiLang,
 }: Props) {
@@ -90,6 +96,8 @@ export function JsonPanel({
   const [extPreview, setExtPreview] = useState<string | null>(null);
   const [extPreviewLines, setExtPreviewLines] = useState<{ lines: PreviewLine[]; total: number } | null>(null);
   const [extError, setExtError] = useState<string | null>(null);
+  const [extFolderId, setExtFolderId] = useState<string>("");
+  const [extPreviewName, setExtPreviewName] = useState<string | null>(null);
   const [discoverArmId, setDiscoverArmId] = useState<string | null>(null);
   const [promptLang, setPromptLang] = useState<UiLang>(ui);
   const [promptCopied, setPromptCopied] = useState(false);
@@ -114,6 +122,7 @@ export function JsonPanel({
     if (!raw.trim()) {
       setExtOpen(true);
       setExtPreview(null);
+      setExtPreviewName(null);
       setExtPreviewLines(null);
       setExtError(t.extAiNeedPaste);
       return;
@@ -121,10 +130,12 @@ export function JsonPanel({
     try {
       const { state } = parseMindmapTextDetailed(raw);
       setExtPreview(t.extAiPreviewOk.replace("{name}", mapTitle(state)));
+      setExtPreviewName(mapTitle(state));
       setExtPreviewLines(flattenStatePreview(state));
       setExtError(null);
     } catch (err) {
       setExtPreview(null);
+      setExtPreviewName(null);
       setExtPreviewLines(null);
       setExtError(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)) + " " + t.extAiInvalidHelp);
     }
@@ -221,6 +232,11 @@ export function JsonPanel({
           : activeTab === "share" && onShareLink
             ? { label: t.shareLink, run: onShareLink }
             : null;
+
+  const extDestFolderId = extFolderId === "" ? null : extFolderId;
+  const extDuplicate = extPreviewName && extAiEntries?.some((e) => e.name.trim().toLowerCase() === extPreviewName.trim().toLowerCase() && (e.folderId ?? null) === extDestFolderId)
+    ? t.extAiDuplicateWarn.replace("{name}", extPreviewName)
+    : null;
 
   const filePicker = (
     label: string,
@@ -476,6 +492,7 @@ export function JsonPanel({
             onChange={(e) => {
               setExtRaw(e.target.value);
               setExtPreview(null);
+              setExtPreviewName(null);
               setExtPreviewLines(null);
               setExtError(null);
             }}
@@ -506,10 +523,19 @@ export function JsonPanel({
                 previewExternal(raw);
               }}
             />
+            <label className="km-hint">
+              {t.extAiDestFolder}{" "}
+              <select aria-label={t.extAiDestFolder} data-testid="extai-dest-folder" value={extFolderId} onChange={(e) => setExtFolderId(e.target.value)}>
+                <option value="">{t.notInFolder}</option>
+                {(extAiFolders ?? []).map((f) => (
+                  <option key={f.id} value={f.id}>{f.name}</option>
+                ))}
+              </select>
+            </label>
             <button
               type="button"
               onClick={() => {
-                if (onSaveExternalAi(extRaw)) { setExtPreview(null); setExtPreviewLines(null); }
+                if (onSaveExternalAi(extRaw, extDestFolderId)) { setExtPreview(null); setExtPreviewName(null); setExtPreviewLines(null); }
               }}
               disabled={!extPreview}
             >
@@ -517,6 +543,7 @@ export function JsonPanel({
             </button>
           </div>
           {extPreview ? <p className="km-hint ok">{extPreview}</p> : null}
+          {extDuplicate ? <p className="km-hint err" role="alert">{extDuplicate}</p> : null}
           {extPreview && extPreviewLines ? (
             <TreePreview
               testId="external-ai"
