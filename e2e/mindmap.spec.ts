@@ -1312,7 +1312,7 @@ test("find and replace is absent while locked: no Dàn ý button, no palette com
   await expect(page.getByRole("dialog", { name: "Tìm và thay thế…" })).toHaveCount(0);
 });
 
-test("narrow 390px consolidates header, dock and floatbar into the ⋯ menus", async ({ page }) => {
+test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar consolidate into the ⋯ menus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Chi tiết", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -1321,7 +1321,7 @@ test("narrow 390px consolidates header, dock and floatbar into the ⋯ menus", a
   if (!stage || !root) throw new Error("stage/root missing");
   expect(root.x).toBeGreaterThanOrEqual(stage.x);
   expect(root.x).toBeLessThan(stage.x + stage.width);
-  await expect(page.getByRole("button", { name: "Thư viện" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Thư viện" })).toBeVisible(); // ADR 0056: Thư viện stays on the narrow header
   await expect(page.getByRole("button", { name: "Chế độ tập trung" })).toBeHidden();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "Thư viện" })).toBeVisible();
@@ -1673,7 +1673,7 @@ test("map guide assistant respects Easy targets and closes when entering focus m
   await expect(page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" })).toBeHidden();
 });
 
-test("guide FAB shows above 480px with the unicorn, hides at narrow widths and in focus mode; panel header carries the unicorn", async ({ page }) => {
+test("guide FAB shows above 480px with the unicorn, stays visible (above dock) at narrow widths and hides in focus mode; panel header carries the unicorn", async ({ page }) => {
   await page.goto("/");
   const fab = page.locator(".km-guidefab");
   await expect(fab).toBeVisible();
@@ -1690,10 +1690,12 @@ test("guide FAB shows above 480px with the unicorn, hides at narrow widths and i
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  await expect(page.locator(".km-guidefab")).toHaveCount(0);
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Trợ lý vẽ bản đồ" }).click();
-  await expect(page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" })).toBeVisible();
+  // ADR 0056: at narrow widths the FAB is the one visible Trợ lý entry, anchored above the dock.
+  await expect(page.locator(".km-guidefab")).toBeVisible();
+  const fabBox = await page.locator(".km-guidefab").boundingBox();
+  const dockBox = await page.locator(".km-dock").boundingBox();
+  expect(fabBox).toBeTruthy(); expect(dockBox).toBeTruthy();
+  expect(fabBox!.y + fabBox!.height).toBeLessThanOrEqual(dockBox!.y + 1);
 });
 
 test("header buttons draw SVG icons that follow the theme and mark open states", async ({ page }) => {
@@ -3167,12 +3169,11 @@ test("burger: first header element opens the library drawer, Esc returns focus, 
   await expect(page.locator(".km-libdrawer")).toBeVisible();
 });
 
-test("burger at 390px is hidden, the ⋯ library entry opens the drawer, and Esc returns focus to ⋯", async ({ page }) => {
+test("burger at 390px stays on the header (ADR 0056), opens the drawer, and Esc returns focus to it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(page.locator("header .km-libwrap > button")).toBeHidden();
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Thư viện" }).click();
+  await expect(page.locator("header .km-libwrap > button")).toBeVisible();
+  await page.locator("header .km-libwrap > button").click();
   await expect(page.locator(".km-libdrawer")).toBeVisible();
   const overflow = await page.evaluate(() => ({
     scrollW: document.documentElement.scrollWidth,
@@ -3181,7 +3182,7 @@ test("burger at 390px is hidden, the ⋯ library entry opens the drawer, and Esc
   expect(overflow.scrollW).toBeLessThanOrEqual(overflow.innerW);
   await page.keyboard.press("Escape");
   await expect(page.locator(".km-libdrawer")).toHaveCount(0);
-  await expect(page.locator("header").getByRole("button", { name: "Xem thêm" })).toBeFocused();
+  await expect(page.locator("header .km-libwrap > button")).toBeFocused();
 });
 
 test("burger in easy mode shows its dynamic label at at least 48px and hides with focus", async ({ page }) => {
@@ -3478,6 +3479,7 @@ test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc 
   await expect(page.locator(".km-ol")).toContainText("Tokenizer đã sửa");
   await expect(page.locator(".km-ol")).toContainText("Dòng cùng cấp mới");
   // Tab indents the new row under its previous sibling.
+  await page.locator(".km-ol").getByRole("button", { name: "Dòng cùng cấp mới", exact: true }).click();
   await page.locator(".km-ol").getByRole("button", { name: "Dòng cùng cấp mới", exact: true }).dblclick();
   await expect(page.locator(".km-ol-edit")).toBeVisible();
   await page.locator(".km-ol-edit").press("Tab");
