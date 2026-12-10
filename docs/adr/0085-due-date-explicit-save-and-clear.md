@@ -1,4 +1,4 @@
-# ADR 0083 — Hạn: Lưu rõ ràng, Xoá hạn áp dụng ngay (amend ADR 0045)
+# ADR 0085 — Hạn: Lưu rõ ràng, Xoá hạn áp dụng ngay (amend ADR 0045)
 
 ## Quyết định
 Ô lịch ngày khác trong Ngăn chi tiết giữ một bản nháp chưa lưu. Khi bản nháp khác hạn đã lưu:
