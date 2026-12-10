@@ -22,6 +22,9 @@ const ROWS: {
   { op: ["Thu phóng", "Zoom"], keys: ["Ctrl/⌘ + cuộn chuột trên canvas", "Ctrl/⌘ + scroll over the canvas"], touch: ["Hai ngón trên canvas: mở để phóng to, chụm để thu nhỏ", "Two fingers on the canvas: spread to zoom in, pinch to zoom out"] },
   { op: ["Mở bảng lệnh", "Open command palette"], keys: ["⌘K / Ctrl+K", "⌘K / Ctrl+K"], touch: ["⋯ → Tìm lệnh", "⋯ → Find command"] },
   { op: ["Điều hướng bảng lệnh", "Command palette navigation"], keys: ["↑ ↓ chọn · Enter chạy · Esc đóng", "↑ ↓ select · Enter run · Esc close"], touch: ["Chạm lệnh trực tiếp", "Tap a command directly"] },
+  { op: ["Nhánh tập trung (mờ các nhánh khác)", "Branch focus (dims other branches)"], keys: ["F (khi không sửa chữ) hoặc Ctrl/⌘+. trên Chủ đề đang chọn; hoặc Alt+nhấp đúp vào Chủ đề để bật/tắt Nhánh tập trung của Chủ đề đó", "F (when not editing) or Ctrl/⌘+. on the selected topic; or Alt+double-click a topic to toggle Branch focus for that topic"], touch: ["Nút ◎ Nhánh tập trung", "◎ Branch focus button"] },
+  { op: ["Chế độ tập trung (ẩn giao diện)", "Focus mode (hides the UI)"], keys: ["⋯ → Chế độ tập trung", "⋯ → Focus mode"], touch: ["⋯ → Chế độ tập trung", "⋯ → Focus mode"] },
+  { op: ["Hẹn giờ tập trung (Pomodoro)", "Focus timer"], keys: ["Ngăn chi tiết → Học và tập trung → Hẹn giờ tập trung", "Side panel → Study & Focus → Focus timer"], touch: ["Ngăn chi tiết → Học và tập trung → Hẹn giờ tập trung", "Side panel → Study & Focus → Focus timer"] },
   { op: ["Mở Trợ giúp", "Open Help"], keys: ["?", "?"], touch: ["⋯ → Trợ giúp", "⋯ → Help"] },
 ];
 
