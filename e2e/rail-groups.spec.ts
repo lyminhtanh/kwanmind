@@ -33,14 +33,14 @@ test("rail groups: definition first, two named groups collapsed, outline collaps
   expect(defBox && togBox && defBox.y < togBox.y).toBe(true);
 
   // hintLevel is not always visible: tap the (i) beside Mức to reveal it.
-  await expect(rail).not.toContainText("Mức chi tiết đổi số Chủ đề hiện trên Bản đồ");
-  const infoBtn = rail.getByRole("button", { name: /Mức chi tiết đổi số/ });
+  await expect(rail).not.toContainText("Chi tiết tối đa đổi số Chủ đề hiện trên Bản đồ");
+  const infoBtn = rail.getByRole("button", { name: /Chi tiết tối đa đổi số/ });
   await expect(infoBtn).toContainText("Giải thích");
   await expect(infoBtn).toHaveAttribute("aria-controls", "km-hint-level");
   expect((await infoBtn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
   await infoBtn.click();
   await expect(rail.locator("#km-hint-level")).toHaveAttribute("role", "note");
-  await expect(rail).toContainText("Mức chi tiết đổi số Chủ đề hiện trên Bản đồ, không đổi nội dung Bản đồ.");
+  await expect(rail).toContainText("Chi tiết tối đa đổi số Chủ đề hiện trên Bản đồ, không đổi nội dung Bản đồ.");
 
   // Outline: collapsed section with count; opens on tap, closes on Định nghĩa focus.
   const outlineToggle = page.getByTestId("rail-outline-toggle");

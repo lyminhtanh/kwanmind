@@ -163,12 +163,12 @@ _Avoid_: Shape (in Vietnamese UI text), node
 The branch kept clear by branch focus (PO-BF, ADR 0040): one branch root plus all its descendants, while every other branch dims (ancestors on the path dim one step less). A session-only view state, never saved into the File bản đồ. Distinct from **chọn** (selection — one topic chosen to edit) and from **Chế độ tập trung** (focus mode — hiding the chrome); branch focus xem một nhánh, selection sửa một Chủ đề, focus mode ẩn khung giao diện.
 _Avoid_: Zen mode, branch lock
 
-**Mức**:
-A topic's depth in a lesson: 1, 2 or 3. A topic is never below its parent's Mức.
-_Avoid_: Cấp độ (use for Mức chi tiết only when speaking of the view)
+**Mức sâu hiển thị** (UI label in Ngăn chi tiết; term **Mức**):
+A topic's depth in a lesson: 1, 2 or 3. A topic is never below its parent's Mức. The rail label says "Mức sâu hiển thị" so it is not confused with the dock's view cap below.
+_Avoid_: Cấp độ; bare "Mức" next to the dock control
 
-**Mức chi tiết**:
-How much of a Bản đồ the view shows: Gọn, Chi tiết or Đầy đủ. It hides topics by Mức, and at Gọn it also hides each topic's second-language line except on the selected Chủ đề; it changes nothing in the map. The dock shows a one-line on-screen note under the Gọn/Chi tiết/Đầy đủ control saying it hides deeper topics and deletes nothing (ADR 0048); the names themselves stay locked.
+**Chi tiết tối đa** (former name: Mức chi tiết):
+How much of a Bản đồ the view shows: Gọn, Chi tiết or Đầy đủ. Renamed from "Mức chi tiết" so the two same-word controls at point of use read distinctly: rail "Mức sâu hiển thị" (a topic's own depth) vs dock "Chi tiết tối đa" (the view cap) (ADR 0077). It hides topics by Mức, and at Gọn it also hides each topic's second-language line except on the selected Chủ đề; it changes nothing in the map. The dock shows a one-line on-screen note under the Gọn/Chi tiết/Đầy đủ control saying it hides deeper topics and deletes nothing (ADR 0048); the option names Gọn/Chi tiết/Đầy đủ stay locked, the control name itself was renamed by ADR 0077.
 
 **Chế độ dễ đọc**:
 An opt-in display mode, off by default, with larger touch targets and text,
@@ -360,7 +360,9 @@ _Avoid_: Hoàn tác (chỉ dùng cho toast ngay sau khi Xóa / undo trong phiên
 
 **Xóa hẳn**:
 Xóa vĩnh viễn Bản đồ đã ở Thùng rác: bỏ entry, xóa Lịch sử thay đổi trên máy và liên kết mây; file trên mây thật không bao giờ bị app xóa (ADR 0012, 0053).
-_Avoid_: Xóa (nay nghĩa là chuyển vào Thùng rác)
+_Avoid_: Xóa (bare; the Library button now reads “Xóa (vào Thùng rác)” so soft-delete never reads as permanent)
+
+**Mỗi nút lưu/xuất một dòng hệ quả**: cloud-save buttons (Lưu lên mây vs Lưu vào Google Drive của tôi), read-only HTML export and static publish each carry a one-line consequence note directly under the button; the read-only page carries the same privacy warning as publish (sharePagePrivacy) (ADR 0077).
 
 **Trash** (EN):
 The on-device holding area for deleted maps for 30 days (ADR 0053), with Restore or Delete forever.

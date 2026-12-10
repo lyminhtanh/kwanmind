@@ -733,12 +733,12 @@ test("meta probe is gone and status-bar meta follows the applied theme", async (
 test("glyph buttons carry UI-language aria-labels in VI and EN", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("toolbar", { name: "Điều khiển Bản đồ" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Mức chi tiết" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Chi tiết tối đa" })).toBeVisible();
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.getByRole("toolbar", { name: "Mind map controls" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Detail level" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Maximum detail" })).toBeVisible();
   await expect(page.locator('button.km-iconbtn[aria-label="More options"]')).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
@@ -1241,7 +1241,7 @@ test("deleting a linked map only unlinks; the cloud file can be opened again as 
   await page.getByRole("button", { name: "Thư viện" }).click();
   const cloudRow = page.locator(".km-outline-item", { hasText: "cloud-map" });
   await cloudRow.getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Xóa" }).click();
+  await page.getByRole("menuitem", { name: "Xóa (vào Thùng rác)" }).click();
   await expect(page.locator(".km-mapname")).not.toContainText("cloud-map");
   await page.getByRole("button", { name: "Mở từ mây" }).click();
   await expect(page.locator(".km-mapname")).toContainText("cloud-map");
