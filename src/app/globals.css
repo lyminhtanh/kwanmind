@@ -211,6 +211,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 @media (hover: hover) and (pointer: fine) { .km-menucol button { min-height: 32px; padding-block: var(--space-xs); } }
 .km-rail.km-rail-can-down { mask-image: linear-gradient(to bottom, black calc(100% - var(--space-xl)), transparent); -webkit-mask-image: linear-gradient(to bottom, black calc(100% - var(--space-xl)), transparent); }
 .km-menucol button { text-align: left; }
+.km-menucol button[aria-current="true"] { background: var(--chip); color: var(--ink); font-weight: 600; }
 .km-disabledreason { color: var(--ink); font-size: var(--text-sm); }
 .km-menucol button[aria-disabled="true"], .km-paletteitem[aria-disabled="true"] { opacity: .75; }
 .km-layoutdesc { display:block; font-size: var(--text-xs, 0.75rem); opacity: 0.75; margin-top: 2px; white-space: normal; }
