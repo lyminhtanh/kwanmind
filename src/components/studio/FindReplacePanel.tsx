@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { countFindReplaceSession, isImeComposing, type SessionState } from "@/lib/studio";
+import { countFindReplaceSession, findMatchesSession, isImeComposing, type SessionState } from "@/lib/studio";
 import type { FindReplaceStats } from "@/lib/mindmap";
 import type { StudioStrings } from "./strings";
 
@@ -11,10 +11,11 @@ interface Props {
   session: SessionState;
   onClose: () => void;
   onReplaceAll: (query: string, replacement: string, exactMatch: boolean) => FindReplaceStats;
+  onJumpToTopic?: (id: number) => void;
   onUndo?: () => void;
 }
 
-export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll, onUndo }: Props) {
+export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll, onJumpToTopic, onUndo }: Props) {
   const [find, setFind] = useState("");
   const [replaceWith, setReplaceWith] = useState("");
   const [exactMatch, setExactMatch] = useState(false);
@@ -23,6 +24,13 @@ export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll, onUn
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [showUndo, setShowUndo] = useState(false);
+  const [matchIndex, setMatchIndex] = useState(0);
+  const matchKey = `${lang}|${exactMatch}|${committedFind}`;
+  const [prevMatchKey, setPrevMatchKey] = useState(matchKey);
+  if (prevMatchKey !== matchKey) {
+    setPrevMatchKey(matchKey);
+    setMatchIndex(0);
+  }
   const composingRef = useRef(false);
   const findRef = useRef<HTMLInputElement | null>(null);
   const replaceRef = useRef<HTMLInputElement | null>(null);
@@ -40,6 +48,19 @@ export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll, onUn
     () => countFindReplaceSession(session, lang, committedFind, committedReplace, exactMatch),
     [session, lang, committedFind, committedReplace, exactMatch],
   );
+  const matches = useMemo(
+    () => findMatchesSession(session, lang, committedFind, committedReplace, exactMatch),
+    [session, lang, committedFind, committedReplace, exactMatch],
+  );
+  const occurrences = matches.flatMap((m) => m.intervals.map((_, occ) => ({ topicId: m.id, occ })));
+  const curOcc = occurrences.length ? Math.min(matchIndex, occurrences.length - 1) : 0;
+  const curMatch = occurrences.length ? matches.find((m) => m.id === occurrences[curOcc].topicId) : undefined;
+  const goToMatch = (index: number) => {
+    if (!occurrences.length) return;
+    const next = ((index % occurrences.length) + occurrences.length) % occurrences.length;
+    setMatchIndex(next);
+    onJumpToTopic?.(occurrences[next].topicId);
+  };
 
   const applyNow = () => {
     const done = onReplaceAll(committedFind, committedReplace, exactMatch);
@@ -163,6 +184,34 @@ export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll, onUn
       <p className="km-frcount">
         {t.frCount.replace("{n}", String(stats.occurrences)).replace("{m}", String(stats.topics))}
       </p>
+      {occurrences.length ? (
+        <>
+          <div className="km-confirmrow">
+            <button type="button" disabled={!onJumpToTopic} onClick={() => goToMatch(curOcc - 1)}>
+              {t.frPrev}
+            </button>
+            <span aria-live="polite">
+              {t.frMatchOf.replace("{i}", String(curOcc + 1)).replace("{n}", String(occurrences.length))}
+            </span>
+            <button type="button" disabled={!onJumpToTopic} onClick={() => goToMatch(curOcc + 1)}>
+              {t.frNext}
+            </button>
+          </div>
+          {curMatch ? (
+            <p className="km-frmatch">
+              {curMatch.intervals.map(([a, b], i) => (
+                <span key={i}>
+                  {curMatch.text.slice(i === 0 ? 0 : curMatch.intervals[i - 1][1], a)}
+                  <mark className={i === occurrences[curOcc].occ ? "km-frmark on" : "km-frmark"}>
+                    {curMatch.text.slice(a, b)}
+                  </mark>
+                </span>
+              ))}
+              {curMatch.text.slice(curMatch.intervals[curMatch.intervals.length - 1][1])}
+            </p>
+          ) : null}
+        </>
+      ) : null}
       <p className="km-frscope">
         {t.languageGroup} ({lang.toUpperCase()}) · {t.frScope}
       </p>

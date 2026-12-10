@@ -206,7 +206,6 @@ import { JsonPanel } from "./studio/JsonPanel";
 import { LibraryPanel } from "./studio/LibraryPanel";
 import { NotePanel, type AsideRow } from "./studio/NotePanel";
 import { OutlineView } from "./studio/OutlineView";
-import { Shortcuts } from "./studio/Shortcuts";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { Sprout } from "./studio/Sprout";
 
@@ -859,7 +858,6 @@ export function MindmapStudio() {
   const iconPopOpen = iconPopSel !== null && iconPopSel === sel;
   const shapePopOpen = shapePopSel !== null && shapePopSel === sel;
   const tbMenuOpen = tbMenuSel !== null && tbMenuSel === sel;
-  const [helpOpen, setHelpOpen] = useState(false);
   const [hintStore, setHintStore] = useState<HintStore>(readHintStore);
   // First-open welcome line (ADR 0049): device-local seen state, separate from hint counts.
   const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => {
@@ -1815,7 +1813,6 @@ export function MindmapStudio() {
     if (defFocused && document.activeElement?.tagName === "TEXTAREA") {
       (document.activeElement as HTMLElement).blur();
     }
-    setHelpOpen(false);
     setLibOpen(false);
     closeMore();
     setIconPopSel(null);
@@ -2003,10 +2000,6 @@ export function MindmapStudio() {
         closeFindReplace();
         return;
       }
-      if (e.key === "Escape" && helpOpen) {
-        setHelpOpen(false);
-        return;
-      }
       if (e.key === "Escape" && libOpen) {
         setLibOpen(false);
         focusLibOpener();
@@ -2082,7 +2075,7 @@ export function MindmapStudio() {
       if (
         ((e.key.toLowerCase() === "f" && !e.metaKey && !e.ctrlKey && !e.altKey) ||
           (e.key === "." && (e.metaKey || e.ctrlKey))) &&
-        view === "map" && !paletteOpen && !frOpen && !helpOpen && !libOpen && !displayOpen &&
+        view === "map" && !paletteOpen && !frOpen && !libOpen && !displayOpen &&
         !moreOpen && !tbMenuOpen && !iconPopOpen && !guideOpen && !cloudConfirm
       ) {
         e.preventDefault();
@@ -2107,7 +2100,6 @@ export function MindmapStudio() {
         view === "map" &&
         !paletteOpen &&
         !frOpen &&
-        !helpOpen &&
         !libOpen &&
         !displayOpen &&
         !moreOpen &&
@@ -2135,7 +2127,7 @@ export function MindmapStudio() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId, layoutOpen]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId, layoutOpen]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -2338,7 +2330,6 @@ export function MindmapStudio() {
     };
     setLibOpen(false);
     closeMore();
-    setHelpOpen(false);
     setGuideOpen(false);
     setPaletteOpen(false);
     setIconPopSel(null);
@@ -3951,7 +3942,7 @@ export function MindmapStudio() {
   const hintAvail = (id: HintId, sig: string) =>
     !suppressedSigs.includes(sig) && (canShowHint(id) || activeHint?.sig === sig);
   let candidate: { id: HintId; sig: string; text: string } | null = null;
-  if (!focusMode && !helpOpen && !showWelcome) {
+  if (!focusMode && !showWelcome) {
     if (editing !== null && hintAvail("edit", `edit:${editSeq}`)) {
       candidate = { id: "edit", sig: `edit:${editSeq}`, text: t.hintEdit };
     } else if (linkFrom !== null && hintAvail("crosslink", `link:${armSeq}`)) {
@@ -4222,7 +4213,6 @@ export function MindmapStudio() {
     closeMore();
     setIoOpen(false);
     closeMore();
-    setHelpOpen(false);
     setGuideOpen(false);
     setFrOpen(false);
     setPomodoroPanelOpen(false);
@@ -6003,6 +5993,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           driveState={driveFlow}
           driveBusy={driveBusy}
           onDriveEvent={(event) => void runDriveEvent(event)}
+          onShowHintsAgain={resetHints}
         />
       ) : null}
       {pomodoroPanelOpen && !focusMode && pomodoroPanelComponent && (enabledFeatures.has(POMODORO_MANIFEST.id) || enabledFeatures.has(DUE_MANIFEST.id))
@@ -6059,6 +6050,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               session={session}
               onClose={closeFindReplace}
               onReplaceAll={findReplaceAll}
+              onJumpToTopic={goToSearchResult}
               onUndo={undo}
             />
           </div>
@@ -6075,27 +6067,13 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             <CommandPalette
               t={t}
               commands={paletteCommands}
+              topics={session.map.nodes.flatMap((n) => {
+                const label = textOf(n);
+                return label ? [{ id: n.id, label }] : [];
+              })}
+              onSelectTopic={goToSearchResult}
               onClose={() => setPaletteOpen(false)}
             />
-          </div>
-        </div>
-      ) : null}
-      {helpOpen && !focusMode ? (
-        <div className="km-helpwrap">
-          <button
-            className="km-helpscrim"
-            aria-label={t.closeHelp}
-            onClick={() => setHelpOpen(false)}
-          />
-          <div className="km-help" role="dialog" aria-modal="true" aria-label={t.help}>
-            <div className="km-helphead">
-              <b>{t.help}</b>
-              <button aria-label={t.closeHelp} onClick={() => setHelpOpen(false)}>
-                {"×"}
-              </button>
-            </div>
-            <Shortcuts ui={ui} />
-            <button onClick={resetHints}>{t.showHintsAgain}</button>
           </div>
         </div>
       ) : null}
