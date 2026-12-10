@@ -1065,7 +1065,10 @@ export function nextSaturdayISO(iso: string): string {
   return addDueDays(iso, dow===0 ? 6 : 6-dow);
 }
 export function dueQuickPicks(todayISO: string): {key:"today"|"tomorrow"|"plus7"|"weekend"; value:string}[] {
-  return [{key:"today",value:todayISO},{key:"tomorrow",value:addDueDays(todayISO,1)},{key:"plus7",value:addDueDays(todayISO,7)},{key:"weekend",value:nextSaturdayISO(todayISO)}];
+  const weekend = nextSaturdayISO(todayISO);
+  const picks: {key:"today"|"tomorrow"|"plus7"|"weekend"; value:string}[] = [{key:"today",value:todayISO},{key:"tomorrow",value:addDueDays(todayISO,1)},{key:"plus7",value:addDueDays(todayISO,7)}];
+  if (weekend !== todayISO) picks.push({key:"weekend",value:weekend});
+  return picks;
 }
 export function localTodayISO(now: Date = new Date()): string {
   const pad=(n:number)=>String(n).padStart(2,"0");

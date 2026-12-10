@@ -986,14 +986,15 @@ export function MindmapStudio() {
     Array<{ featureId: string; id: string; label: { vi: string; en: string }; run: () => void }>
   >([]);
   const [pomodoroPanelOpen, setPomodoroPanelOpen] = useState(false);
-  const [pomodoroPanelComponent, setPomodoroPanelComponent] = useState<ComponentType<{ t: StudioStrings; onClose?: () => void }> | null>(null);
+  const [panelByFeature, setPanelByFeature] = useState<Record<string, ComponentType<{ t: StudioStrings; onClose?: () => void }>>>({});
+  const [panelFeatureId, setPanelFeatureId] = useState<string | null>(null);
   const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
   const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
   const [trashToast, setTrashToast] = useState<{ id: string; name: string } | null>(null);
   const [moveToast, setMoveToast] = useState(false);
   const moveToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trashToastTimerRef = useRef<number | null>(null);
-  const [featureLoadError, setFeatureLoadError] = useState(false);
+  const [featureLoadError, setFeatureLoadError] = useState<{ id: string } | null>(null);
   const featureHandlesRef = useRef<Map<string, FeatureHandle>>(new Map());
   const pomodoroToastTimerRef = useRef<number | null>(null);
   const featureAutoLoadRef = useRef(false);
@@ -3658,7 +3659,7 @@ export function MindmapStudio() {
         },
       },
       chip: { set: (chip) => setPomodoroChip(chip) },
-      openPanel: () => setPomodoroPanelOpen(true),
+      openPanel: () => { setPanelFeatureId(manifest.id); setPomodoroPanelOpen(true); },
     },
   });
   const loadFeature = async (manifest: FeatureManifest): Promise<boolean> => {
@@ -3668,14 +3669,14 @@ export function MindmapStudio() {
       const mod = await manifest.loader();
       const handle = mod.create(buildFeaturePorts(manifest));
       featureHandlesRef.current.set(manifest.id, handle);
-      setPomodoroPanelComponent(
-        () => mod.Panel as ComponentType<{ t: StudioStrings; onClose?: () => void }>,
-      );
+      if (mod.Panel) {
+        setPanelByFeature((prev) => ({ ...prev, [manifest.id]: mod.Panel as ComponentType<{ t: StudioStrings; onClose?: () => void }> }));
+      }
       setLoadedFeatures((prev) => new Set(prev).add(manifest.id));
-      setFeatureLoadError(false);
+      setFeatureLoadError((prev) => (prev?.id === manifest.id ? null : prev));
       return true;
     } catch {
-      setFeatureLoadError(true);
+      setFeatureLoadError({ id: manifest.id });
       return false;
     }
   };
@@ -3693,17 +3694,20 @@ export function MindmapStudio() {
         return copy;
       });
       setFeatureRegisteredCommands((prev) => prev.filter((c) => c.featureId !== manifest.id));
-      setPomodoroChip(null);
-      setPomodoroPanelOpen(false);
-      setPomodoroPanelComponent(null);
-      setFeatureLoadError(false);
+      if (manifest.id === POMODORO_MANIFEST.id) setPomodoroChip(null);
+      setPanelByFeature((prev) => { const copy = { ...prev }; delete copy[manifest.id]; return copy; });
+      setPanelFeatureId((prev) => { if (prev === manifest.id) { setPomodoroPanelOpen(false); return null; } return prev; });
+      setFeatureLoadError((prev) => (prev?.id === manifest.id ? null : prev));
       return;
     }
     const next = new Set(enabledFeatures).add(manifest.id);
     setEnabledFeatures(next);
     persistEnabledFeatures(next);
     const ok = await loadFeature(manifest);
-    if (ok) { setClipNotice(t.featureEnabled.replace("{name}", manifest.name[ui])); setPomodoroPanelOpen(true); }
+    if (ok) {
+      setClipNotice(t.featureEnabled.replace("{name}", manifest.name[ui]));
+      if (manifest.ports.includes("ui.openPanel")) { setPanelFeatureId(manifest.id); setPomodoroPanelOpen(true); }
+    }
   };
   useEffect(() => {
     if (featureAutoLoadRef.current) return;
@@ -4889,6 +4893,7 @@ export function MindmapStudio() {
             onClose={() => { setIoOpen(false); setShareOver(null); focusCloudBtn(); }}
             onSaveExternalAi={saveExternalAi}
             onAskAssistant={(q) => openGuideWith(q)}
+            multiLang={map.langs.length > 1}
           />
         ) : null}
         </>)}
@@ -5649,7 +5654,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               { id: "tts", label: `${t.ttsTitle}: ${enabledFeatures.has(TTS_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`, pressed: enabledFeatures.has(TTS_MANIFEST.id), onToggle: () => { void toggleFeature(TTS_MANIFEST); } },
               { id: "due", label: `${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`, pressed: enabledFeatures.has(DUE_MANIFEST.id), onToggle: () => { const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); } },
             ]}
-            studyLoadError={featureLoadError ? t.pomodoroLoadError : null}
+            studyLoadError={featureLoadError ? t.packageLoadError.replace("{name}", getFeatureManifest(featureLoadError.id)?.name[ui] ?? featureLoadError.id) : null}
+            onStudyRetry={() => { const m = featureLoadError ? getFeatureManifest(featureLoadError.id) : null; if (m) void loadFeature(m).then((ok) => { if (ok && m.ports.includes("ui.openPanel")) { setPanelFeatureId(m.id); setPomodoroPanelOpen(true); } }); }}
+            definitionEmptyWarning={selected && !(selected.def[curLang] ?? "").trim() && map.langs.some((l) => l !== curLang && (selected.def[l] ?? "").trim()) ? t.defEmptyInLang.replace("{lang}", curLang.toUpperCase()) : null}
             readAloud={
               loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
                 ? {
@@ -5996,10 +6003,10 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           onDriveEvent={(event) => void runDriveEvent(event)}
         />
       ) : null}
-      {pomodoroPanelOpen && !focusMode && pomodoroPanelComponent && (enabledFeatures.has(POMODORO_MANIFEST.id) || enabledFeatures.has(DUE_MANIFEST.id))
+      {pomodoroPanelOpen && !focusMode && panelFeatureId && enabledFeatures.has(panelFeatureId) && panelByFeature[panelFeatureId]
         ? (() => {
-            const PomodoroPanelComponent = pomodoroPanelComponent;
-            return <PomodoroPanelComponent t={t} onClose={() => setPomodoroPanelOpen(false)} />;
+            const PanelComponent = panelByFeature[panelFeatureId];
+            return <PanelComponent t={t} onClose={() => setPomodoroPanelOpen(false)} />;
           })()
         : null}
       {pomodoroChip && enabledFeatures.has(POMODORO_MANIFEST.id) ? (
@@ -6013,7 +6020,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           type="button"
           className="km-pomodorochip"
           aria-label={pomodoroChip.label[ui]}
-          onClick={() => setPomodoroPanelOpen(true)}
+          onClick={() => { setPanelFeatureId(POMODORO_MANIFEST.id); setPomodoroPanelOpen(true); }}
         >
           {pomodoroChip.label[ui]}
         </button>
