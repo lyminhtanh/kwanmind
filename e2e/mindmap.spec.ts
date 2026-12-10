@@ -736,7 +736,7 @@ test("glyph buttons carry UI-language aria-labels in VI and EN", async ({ page }
   await expect(page.getByRole("group", { name: "Chi tiết tối đa" })).toBeVisible();
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await page.getByRole("button", { name: "Ngôn ngữ giao diện: English" }).click();
   await expect(page.getByRole("toolbar", { name: "Mind map controls" })).toBeVisible();
   await expect(page.getByRole("group", { name: "Maximum detail" })).toBeVisible();
   await expect(page.locator('button.km-iconbtn[aria-label="More options"]')).toBeVisible();

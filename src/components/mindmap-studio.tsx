@@ -4527,8 +4527,8 @@ export function MindmapStudio() {
         <div className="km-topright">
         <button
           className={`km-easybtn${easyRead ? " on" : ""}`}
-          aria-label={t.easyShort}
-          title={t.easyRead}
+          aria-label={`${t.easyRead}: ${t.easyReadDesc}`}
+          title={`${t.easyRead} — ${t.easyReadDesc}`}
           aria-pressed={easyRead}
           data-testid="easy-read-shortcut"
           onClick={() => setEasyRead(!easyRead)}
@@ -4725,13 +4725,13 @@ export function MindmapStudio() {
                   </button>
                 </div>
                 </>
-                <div className="km-lb">{t.languageGroup}</div>
-                <div className="km-seg km-popseg" role="group" aria-label={t.languageGroup}>
-                  <button className={ui === "vi" ? "on" : ""} aria-pressed={ui === "vi"} onClick={() => setUi("vi")}>
-                    VI
+                <div className="km-lb">{t.uiLanguage}</div>
+                <div className="km-seg km-popseg" role="group" aria-label={t.uiLanguage}>
+                  <button className={ui === "vi" ? "on" : ""} aria-label={`${t.uiLanguage}: ${t.langVi}`} aria-pressed={ui === "vi"} onClick={() => setUi("vi")}>
+                    {t.langVi}
                   </button>
-                  <button className={ui === "en" ? "on" : ""} aria-pressed={ui === "en"} onClick={() => setUi("en")}>
-                    EN
+                  <button className={ui === "en" ? "on" : ""} aria-label={`${t.uiLanguage}: ${t.langEn}`} aria-pressed={ui === "en"} onClick={() => setUi("en")}>
+                    {t.langEn}
                   </button>
                 </div>
                 <span className="km-sep km-seph" aria-hidden="true" />
@@ -4744,6 +4744,7 @@ export function MindmapStudio() {
                   <span>{t.easyRead}</span>
                   <span className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
                 </button>
+                <div className="km-lb" data-testid="easy-read-desc">{t.easyReadDesc}</div>
                 <div className="km-lb">{t.branchHull}</div>
                 <button
                   className={hullOn ? "on" : ""}

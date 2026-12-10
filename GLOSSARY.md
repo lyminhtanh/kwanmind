@@ -176,7 +176,11 @@ text labels under icon buttons, and one language at a time on topics. It
 changes presentation only. Toggled in one tap from the always-visible header
 shortcut “Dễ đọc” with a word pill “Bật ✓/Tắt” (≥48px), or from the Hiển thị
 page row carrying the same pill — both call the same handler and persisted
-key (ADR 0066). Screen leaf text floor is 14px with Easy Read off (16px ×
+key (ADR 0066). The Hiển thị row shows a one-line description under the
+toggle ("Chữ lớn hơn, nút to hơn, mỗi lúc một ngôn ngữ") so the state pill
+alone is not the whole explanation; the header shortcut carries the same
+description in its aria-label/title.
+Screen leaf text floor is 14px with Easy Read off (16px ×
 text-scale when on); PNG/PDF export keeps leaf at 12px on purpose.
 
 **Mã trợ lý**:
