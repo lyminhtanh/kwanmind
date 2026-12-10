@@ -164,8 +164,8 @@ export const GUIDE_PASSAGES: GuidePassage[] = [
     id: "large-map-nav",
     titleVi: "Điều hướng bản đồ lớn",
     titleEn: "Navigating large maps",
-    bodyVi: "Bản đồ nhiều nhánh: thu gọn nhánh, dùng Mức chi tiết (Gọn/Chi tiết/Đầy đủ ở thanh dưới) để ẩn Chủ đề sâu, Tập trung Nhánh để nhìn một nhánh, hoặc mở Dàn ý để nhảy theo danh sách. Vừa khung đưa toàn bộ về tầm nhìn; các cách này chỉ đổi khung nhìn, không xóa Chủ đề nào.",
-    bodyEn: "For maps with many branches: collapse branches, use Detail level (Compact/Detailed/Full in the dock) to hide deeper topics, Branch focus to view one branch, or open the Outline to jump by list. Fit brings everything into view; all of these change only the view — no topic is deleted.",
+    bodyVi: "Bản đồ nhiều nhánh: thu gọn nhánh, dùng Chi tiết tối đa (Gọn/Chi tiết/Đầy đủ ở thanh dưới) để ẩn Chủ đề sâu, Tập trung Nhánh để nhìn một nhánh, hoặc mở Dàn ý để nhảy theo danh sách. Vừa khung đưa toàn bộ về tầm nhìn; các cách này chỉ đổi khung nhìn, không xóa Chủ đề nào.",
+    bodyEn: "For maps with many branches: collapse branches, use Maximum detail (Compact/Detailed/Full in the dock) to hide deeper topics, Branch focus to view one branch, or open the Outline to jump by list. Fit brings everything into view; all of these change only the view — no topic is deleted.",
   },
 
 ];
