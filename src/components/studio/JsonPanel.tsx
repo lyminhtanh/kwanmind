@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { childrenOf, mapTitle, parseMindmapTextDetailed, rootsOf, type MapState } from "@/lib/mindmap";
 import type { PreviewLine } from "@/lib/templates/templates";
 import { TreePreview } from "./TreePreview";
+import { forgetShareLink, isShareEntryExpired, loadShareList, type ShareListEntry } from "@/lib/share-list";
 import type { StudioStrings, UiLang } from "./strings";
 
 export interface CloudPanelInfo {
@@ -40,6 +41,8 @@ interface Props {
   onSharePage?: () => void;
   /** Pre-flight share-link estimate (ADR 0037): set only when over the cap. */
   shareOver?: { length: number; overBy: number; max: number } | null;
+  /** ADR 0093 Decision 3: bump after creating a link so the local list reloads. */
+  shareListVersion?: number;
   onPublishPage?: () => void;
   /** Map name shown as a badge in the modal header (ADR 0064 amend). */
   mapName?: string;
@@ -83,6 +86,7 @@ export function JsonPanel({
   onShareLink,
   onSharePage,
   shareOver,
+  shareListVersion,
   onPublishPage,
   mapName,
   onClose,
@@ -97,6 +101,14 @@ export function JsonPanel({
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const extFileRef = useRef<HTMLInputElement | null>(null);
   const [extRaw, setExtRaw] = useState("");
+  // ADR 0093 Decision 3: links created on this device (localStorage only).
+  const [shareList, setShareList] = useState<ShareListEntry[]>(() => loadShareList());
+  const [shareNow] = useState(() => Date.now());
+  const [shareListVer, setShareListVer] = useState(shareListVersion ?? 0);
+  if (shareListVer !== (shareListVersion ?? 0)) {
+    setShareListVer(shareListVersion ?? 0);
+    setShareList(loadShareList());
+  }
   const [extPreview, setExtPreview] = useState<string | null>(null);
   const [extPreviewLines, setExtPreviewLines] = useState<{ lines: PreviewLine[]; total: number } | null>(null);
   const [extError, setExtError] = useState<string | null>(null);
@@ -578,6 +590,34 @@ export function JsonPanel({
                   <button onClick={onShareLink}>{t.shareLink}</button>
                 </div>
                 <p className="km-hint">{t.sharePrivacy}</p>
+                {shareList.length ? (
+                  <>
+                    <h4 className="km-iocard-t">{t.shareListHeading}</h4>
+                    <p className="km-hint">{t.shareListRemoveNote}</p>
+                    {shareList.map((e) => {
+                      const expired = isShareEntryExpired(e, shareNow);
+                      const fmt = (ts: number) => new Date(ts).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US");
+                      return (
+                        <div key={e.id} className="km-cloudrow">
+                          <span>
+                            {e.title} — {t.shareListCreated.replace("{date}", fmt(e.createdAt))} ·{" "}
+                            {e.expiresAt ? t.shareListExpires.replace("{date}", fmt(e.expiresAt)) : t.shareListNoExpiry}
+                            {expired ? ` · ${t.shareListExpired}` : ""}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => { try { await navigator.clipboard.writeText(e.url); } catch { onTextChange(e.url); } }}
+                          >
+                            {t.shareListCopyAgain}
+                          </button>
+                          <button type="button" onClick={() => setShareList(forgetShareLink(e.id))}>
+                            {t.shareListRemove}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </>
+                ) : null}
                 {shareOver ? (
                   <>
                     <p className="km-hint err" role="alert">
