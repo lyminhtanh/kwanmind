@@ -4234,8 +4234,14 @@ export function MindmapStudio() {
           <HeaderIcon id="cloud" cloudState={activeCloudStatus} />
           <span className="km-easy-label">{cloudShortLabel}</span>
         </button>
+        {locked ? (
+          <span className="km-narrow-lockchip" role="status"><HeaderIcon id="lock" /><span>{t.narrowLocked}</span></span>
+        ) : null}
+        {activeCloudStatus === "dirty" || activeCloudStatus === "saving" || activeCloudStatus === "failed" || activeCloudStatus === "relogin" ? (
+          <span className="km-narrow-clouddot" role="status" aria-label={`${t.cloudAttention}: ${cloudStatusLabel}`} title={cloudStatusLabel} data-cloud-attention={activeCloudStatus} />
+        ) : null}
         <button
-          className={`km-iconbtn${railOpen ? " on" : ""}`}
+          className={`km-iconbtn km-railbtn${railOpen ? " on" : ""}`}
           aria-label={t.railToggle}
           title={t.railToggle}
           aria-pressed={railOpen}
@@ -4271,7 +4277,7 @@ export function MindmapStudio() {
         </button>
         <button className="km-iconbtn km-presentbtn" aria-label={t.present} title={t.present} onClick={() => enterPresentation()}>{t.present}</button>
         <span className="km-popwrap">
-          <button ref={moreBtnRef} className="km-iconbtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { const open = morePage === null; setMorePage(open ? "more" : null); setLibOpen(false); if (open) requestAnimationFrame(() => displayRowRef.current?.focus()); }}>
+          <button ref={moreBtnRef} className="km-iconbtn km-morebtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { const open = morePage === null; setMorePage(open ? "more" : null); setLibOpen(false); if (open) requestAnimationFrame(() => displayRowRef.current?.focus()); }}>
             <HeaderIcon id="more" />
             <span className="km-easy-label">{t.moreActions}</span>
           </button>
@@ -5626,7 +5632,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           </div>
         </div>
       ) : null}
-      {!guideOpen && !focusMode && !narrow480 ? (
+      {!guideOpen && !focusMode ? (
         <button
           type="button"
           className="km-guidefab"
@@ -5751,7 +5757,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
       {locked && !focusMode ? (
         <div className="km-lockchip" aria-hidden="true">
           <HeaderIcon id="lock" size={14} />
-          <span>{t.locked}</span>
+          <span>{t.narrowLocked}</span>
         </div>
       ) : null}
       {savedChip && easyRead ? (
