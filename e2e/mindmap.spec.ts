@@ -3765,17 +3765,18 @@ test("ADR0060 outline row at 360px wraps full labels below the topic without ove
   }
 });
 
-test("cloud panel: four flow cards, collapsed paste box, guarded sample reset (ADR 0064)", async ({ page }) => {
+test("cloud panel: five flow cards (external-AI after File, ADR 0065), collapsed paste box, guarded sample reset (ADR 0064)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
   const panel = page.locator("#km-io");
   const cards = panel.locator(".km-iocard");
-  await expect(cards).toHaveCount(4);
+  await expect(cards).toHaveCount(5);
   await expect(cards.nth(0)).toContainText("File và dán JSON");
-  await expect(cards.nth(1)).toContainText("Đồng bộ mây");
-  await expect(cards.nth(2)).toContainText("Trao đổi định dạng (OPML)");
-  await expect(cards.nth(3)).toContainText("Chia sẻ và xuất bản");
+  await expect(cards.nth(1)).toContainText("Tạo bằng AI ngoài");
+  await expect(cards.nth(2)).toContainText("Đồng bộ mây");
+  await expect(cards.nth(3)).toContainText("Trao đổi định dạng (OPML)");
+  await expect(cards.nth(4)).toContainText("Chia sẻ và xuất bản");
   // Paste box starts collapsed; export still works and reveals it.
   await expect(panel.locator("textarea")).toHaveCount(0);
   await page.getByRole("button", { name: "Xuất ra ô" }).click();
@@ -3790,6 +3791,6 @@ test("cloud panel: four flow cards, collapsed paste box, guarded sample reset (A
   await expect(panel).toContainText("Đã nạp lại bản đồ mẫu.");
   // One short hint per card/action, no stacked privacy wall.
   await expect(panel).toContainText("OPML chỉ giữ phân cấp, chữ và Định nghĩa");
-  await expect(cards.nth(3)).toContainText("Ai có link đều xem được toàn bộ chữ. Không hết hạn, không thu hồi.");
-  await expect(cards.nth(3)).toContainText("Trang chứa toàn bộ chữ và ảnh nhúng. Ai nhận file cũng đăng lại được.");
+  await expect(cards.nth(4)).toContainText("Ai có link đều xem được toàn bộ chữ. Không hết hạn, không thu hồi.");
+  await expect(cards.nth(4)).toContainText("Trang chứa toàn bộ chữ và ảnh nhúng. Ai nhận file cũng đăng lại được.");
 });

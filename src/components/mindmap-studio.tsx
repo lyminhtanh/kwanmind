@@ -1595,6 +1595,31 @@ export function MindmapStudio() {
     setLibEdited(addLibraryEntry(flushed, entry));
   };
 
+  // External-AI import (ADR 0067): preview already validated in JsonPanel;
+  // saving creates a NEW library map — current map untouched, never auto-saved.
+  const saveExternalAi = (raw: string): boolean => {
+    let state: ReturnType<typeof parseMindmapDetailed>["state"];
+    try {
+      state = parseMindmapDetailed(JSON.parse(raw) as unknown).state;
+    } catch (err) {
+      ioFeedback(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
+      return false;
+    }
+    const name = mapTitle(state);
+    const entry = {
+      id: newMapId(),
+      name,
+      // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
+      updatedAt: Date.now(),
+      state,
+      folderId: null,
+    };
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    setLibEdited(addLibraryEntry(flushed, entry));
+    ioFeedback(t.extAiSaved.replace("{name}", name), false);
+    return true;
+  };
+
   const createMapFromTemplate = async (templateId: string) => {
     const { loadTemplateBody, templateIndexEntry } = await import("@/lib/templates/templates");
     const entry_meta = templateIndexEntry(templateId);
@@ -4622,6 +4647,7 @@ export function MindmapStudio() {
             onShareLink={() => void createShareLink()}
             onSharePage={() => void exportSharePage()}
             onPublishPage={() => void exportPublishPage()}
+            onSaveExternalAi={saveExternalAi}
           />
         ) : null}
         </>)}
