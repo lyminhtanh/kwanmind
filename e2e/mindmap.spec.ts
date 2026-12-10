@@ -3003,6 +3003,25 @@ test("pomodoro: disabling mid-session hides chip and command; re-enabling keeps 
   await expect(page.getByTestId("pomodoro-panel")).toBeVisible();
 });
 
+test("pomodoro: duration preset chips set the work minutes", async ({ page }) => {
+  await seedPomodoroStorage(page);
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
+  const panel = page.getByTestId("pomodoro-panel");
+  await expect(panel).toBeVisible();
+  const preset50 = panel.getByRole("button", { name: "Đặt 50 phút làm" });
+  const box = await preset50.boundingBox();
+  if (!box) throw new Error("preset chip box missing");
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  await preset50.click();
+  await expect(preset50).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.locator(".km-pomodoro-clock")).toContainText("50:00");
+  await panel.getByRole("button", { name: "Đặt 10 phút làm" }).click();
+  await expect(panel.locator(".km-pomodoro-clock")).toContainText("10:00");
+});
+
 test("pomodoro panel at 390px is a bottom sheet without horizontal overflow", async ({ page }) => {
   await seedPomodoroStorage(page);
   await page.setViewportSize({ width: 390, height: 844 });

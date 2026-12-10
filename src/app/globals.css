@@ -503,6 +503,9 @@ html.easy-read .km-present-notes { font-size: calc(var(--text-easy) * var(--text
 .km-pomodoro-stepper { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
 .km-pomodoro-stepbtns { display: flex; align-items: center; gap: var(--space-sm); }
 .km-pomodoro-stepbtns button { min-width: var(--control-min); min-height: var(--control-min); }
+.km-pomodoro-presets { display: flex; gap: var(--space-sm); }
+.km-pomodoro-presets button { flex: 1; min-width: var(--control-min); min-height: var(--control-min); font-variant-numeric: tabular-nums; }
+.km-pomodoro-presets button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 .km-pomodoro-actions { display: flex; gap: var(--space-sm); justify-content: center; }
 .km-pomodoro-actions button { min-width: var(--control-min); min-height: var(--control-min); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-pomodoro-mark { width: 100%; }
