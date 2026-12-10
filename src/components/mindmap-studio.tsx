@@ -1851,6 +1851,7 @@ export function MindmapStudio() {
     const sess = presentationRef.current;
     if (!sess) return;
     setPresentIndex(Math.max(0, Math.min(sess.steps.length, next)));
+    setPresentNotesOn(false); // notes are per-step (Ghi chú người trình bày); never leak to next step
     pokePresentChrome();
   };
 
@@ -1886,6 +1887,11 @@ export function MindmapStudio() {
     pokePresentChrome();
     if (e.key === "Escape") {
       e.preventDefault();
+      // Leaving browser fullscreen (Esc) stays in presentation in-app; a second Esc (non-fullscreen) exits.
+      if (document.fullscreenElement) {
+        try { void document.exitFullscreen().catch(() => undefined); } catch { exitPresentation(); }
+        return;
+      }
       exitPresentation();
       return;
     }
@@ -1914,7 +1920,7 @@ export function MindmapStudio() {
       if (step.kind === "topic") {
         const topic = getTopic(sess.snapshotState, step.topicId);
         const def = topic ? (topic.def[sess.lang] ?? topic.def[sess.snapshotState.langs[0]] ?? "").trim() : "";
-        if (def) setPresentNotesOn((v) => !v);
+        void def; setPresentNotesOn((v) => !v);
       }
     }
   };
@@ -2374,8 +2380,9 @@ export function MindmapStudio() {
   useEffect(() => {
     const onFs = () => {
       if (!presentationRef.current) return;
-      if (!document.fullscreenElement) exitPresentation();
-      else framePresentationStep(presentIndex);
+      // Leaving fullscreen stays in presentation in-app (silent fallback stage); only Exit/Esc-outside-fullscreen ends it.
+      framePresentationStep(presentIndex);
+      pokePresentChrome();
     };
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
@@ -5468,10 +5475,13 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                   ) : null}
                 </div>
                 </div>
-                {presentation && presentNotesOn && !presentAtEnd && presentNotesText ? (
+                {presentation && presentNotesOn && !presentAtEnd ? (
                   <div className="km-present-notes" role="note">
-                    {presentNotesText}
+                    {presentNotesText || t.presentNoNote}
                   </div>
+                ) : null}
+                {presentation && !presentAtEnd && !presentChromeShown ? (
+                  <div className="km-present-hintstrip" role="note">{t.presentHintStrip}</div>
                 ) : null}
                 {presentation && !presentAtEnd ? (
                   <div className={`km-present-bar${presentChromeShown ? "" : " km-presenting-hidden-bar"}`}>
@@ -5506,10 +5516,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       </button>
                       <button
                         type="button"
-                        aria-label={t.presentNotes}
-                        title={t.presentNotes}
                         aria-pressed={presentNotesOn}
-                        disabled={!presentNotesText}
+                        title={presentNotesText ? t.presentNotes : `${t.presentNotes} — ${t.presentNoNote}`}
+                        aria-label={presentNotesText ? t.presentNotes : `${t.presentNotes}. ${t.presentNoNote}`}
                         onClick={() => setPresentNotesOn((v) => !v)}
                       >
                         <span aria-hidden="true">{"☰"}</span>
