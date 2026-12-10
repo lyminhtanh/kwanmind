@@ -3070,6 +3070,8 @@ test("presentation: leaving fullscreen stays presenting, hidden-bar hint strip s
   // after 3s idle the bar hides but a thin hint strip remains
   await expect(page.locator(".km-present-hintstrip")).toBeVisible({ timeout: 5000 });
   await expect(page.locator(".km-present-hintstrip")).toContainText("Esc thoát");
+  await expect(page.locator(".km-present-hintstrip")).toContainText("B: nhánh tiếp theo");
+  await expect(page.locator(".km-present-hintstrip")).toContainText("N: ghi chú");
   await page.mouse.move(10, 10);
   await expect(page.locator(".km-present-bar")).toBeVisible();
   // notes button is never silently disabled; shown note auto-offs on step change
