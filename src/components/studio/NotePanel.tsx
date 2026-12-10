@@ -408,14 +408,18 @@ export function NotePanel({
                 ) : null}
               </div>
             ) : (
-              <input
-                type="file"
-                accept="image/*"
-                aria-label={t.attachImage}
-                disabled={locked}
-                style={{ display: "block", marginTop: 4 }}
-                onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onAttachImage(f); e.currentTarget.value = ""; }}
-              />
+              <div className="km-cloudrow">
+                <button type="button" disabled={locked} onClick={() => document.getElementById("km-node-image-input")?.click()}>{t.attachImage}</button>
+                <input
+                  id="km-node-image-input"
+                  type="file"
+                  accept="image/*"
+                  aria-label={t.attachImage}
+                  disabled={locked}
+                  hidden
+                  onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onAttachImage(f); e.currentTarget.value = ""; }}
+                />
+              </div>
             )}
             {imageOverBudget ? (
               <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{t.imageBudgetWarn}</div>
@@ -440,8 +444,11 @@ export function NotePanel({
                 ) : null}
               </div>
             ))}
-            <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" aria-label={t.attachFile} disabled={locked} style={{ display: "block", marginTop: 4 }}
-              onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onAttachFile(f); e.currentTarget.value = ""; }} />
+            <div className="km-cloudrow">
+              <button type="button" disabled={locked} onClick={() => document.getElementById("km-node-attach-input")?.click()}>{t.attachFile}</button>
+              <input id="km-node-attach-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" aria-label={t.attachFile} disabled={locked} hidden
+                onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onAttachFile(f); e.currentTarget.value = ""; }} />
+            </div>
           </div>
         ) : null}
         {onExternalUrlChange ? (

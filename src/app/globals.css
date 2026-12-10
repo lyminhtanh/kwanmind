@@ -90,6 +90,9 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-colorpicker .km-iconrow button[data-topic-color="lavender"]{background:var(--topic-lavender-bg);color:var(--topic-lavender-fg)}
 .km-colorpicker .km-iconrow button[data-topic-color="horn"]{background:var(--topic-horn-bg);color:var(--topic-horn-fg)}
 .km-colorpicker .km-iconrow button[data-topic-color="neutral"]{background:var(--topic-neutral-bg);color:var(--topic-neutral-fg)}
+.km-colorpicker .km-iconrow { grid-template-columns: repeat(2, 1fr); }
+.km-colorpicker .km-iconrow button { overflow-wrap: break-word; text-align: center; }
+.km-colorpicker .km-iconnone.on { font-weight: 700; border: 2px solid var(--ink); }
 .km-node.branch-out { opacity: var(--branch-dim); }
 .km-node.branch-ancestor { opacity: var(--branch-dim-ancestor); }
 @media (prefers-reduced-motion: reduce) { .km-node { transition: none; } }
