@@ -4267,6 +4267,17 @@ export function MindmapStudio() {
         ) : null}
         <div className="km-topright">
         <button
+          className={`km-easybtn${easyRead ? " on" : ""}`}
+          aria-label={t.easyRead}
+          title={t.easyRead}
+          aria-pressed={easyRead}
+          data-testid="easy-read-shortcut"
+          onClick={() => setEasyRead(!easyRead)}
+        >
+          <span className="km-easybtn-label">{t.easyShort}</span>
+          <span className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
+        </button>
+        <button
           ref={cloudBtnRef}
           className={`km-iconbtn km-cloudbtn${activeCloudStatus === "dirty" || (cloudTogglesPanel && ioOpen) ? " on" : ""}`}
           aria-label={cloudStatusLabel}
@@ -4447,9 +4458,11 @@ export function MindmapStudio() {
                 <button
                   className={easyRead ? "on" : ""}
                   aria-pressed={easyRead}
+                  data-testid="easy-read-display-toggle"
                   onClick={() => setEasyRead(!easyRead)}
                 >
-                  {t.easyRead}
+                  <span>{t.easyRead}</span>
+                  <span className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
                 </button>
                 <div className="km-lb">{t.branchHull}</div>
                 <button

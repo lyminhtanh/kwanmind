@@ -92,6 +92,7 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-node.branch-out { opacity: var(--branch-dim); }
 .km-node.branch-ancestor { opacity: var(--branch-dim-ancestor); }
 @media (prefers-reduced-motion: reduce) { .km-node { transition: none; } }
+.km-node[data-node-role="branch"], .km-node[data-node-role="root"] { font-size: var(--text-node-branch); }
 .km-node[data-node-role="leaf"] { font-size: var(--text-node-leaf); }
 html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--text-scale, 1)); }
 .km-node.root { border-width: 2px; border-color: var(--root); font-weight: 600; gap: var(--space-sm); }
@@ -260,6 +261,25 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-menuitemrow { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); width: 100%; }
 .km-togglepill { flex: none; min-width: 3.5rem; min-height: var(--control-min); display: inline-flex; align-items: center; justify-content: center; padding: var(--space-xs) var(--space-sm); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
 .km-togglepill.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* ADR 0062: header Easy Read shortcut — always visible, word pill ≥48px, state by text not colour alone. */
+.km-easybtn { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: var(--control-min); white-space: nowrap; }
+.km-easybtn .km-togglepill { min-height: var(--control-min); }
+.km-easybtn-label { font-weight: 600; }
+@media (max-width: 640px) {
+  .km-easybtn { gap: calc(var(--space-xs) * 0.5); padding-inline: var(--space-xs); }
+  .km-easybtn .km-togglepill { min-width: 2.75rem; padding-inline: var(--space-xs); }
+}
+@media (max-width: 480px) {
+  /* ADR 0062/0058: keep the 360px header overflow-free — pill word stays, name label drops (aria-label keeps the full name). */
+  .km-easybtn-label { display: none; }
+  .km-easybtn { min-width: 0; padding: calc(var(--space-xs) * 0.5); }
+  .km-easybtn .km-togglepill { min-width: 2rem; min-height: var(--control-min); padding: 2px var(--space-xs); font-size: var(--text-caption); }
+  .km-top { gap: var(--space-xs); }
+  .km-top .km-mapname { min-width: 0; }
+  .km-top .km-seg button { min-width: 0; padding-inline: var(--space-xs); }
+  .km-top .km-seg { padding: 2px; }
+  .km-topright { gap: 2px; }
+}
 .km-toggleitem { min-height: var(--control-min); }
 .km-cloudrow { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; margin: 0 0 calc(var(--space-xs) * 2.5); }
 .km-cloudname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-sm); }
@@ -450,4 +470,6 @@ html.easy-read .km-node { min-height: 48px; }
   .km-top .km-railbtn > span { display: none; }
   .km-top .km-mapname { min-width: 0; }
   .km-top .km-libwrap > button .km-easy-label, .km-top .km-morebtn .km-easy-label { display: block; font-size: var(--text-caption); white-space: nowrap; }
+  .km-top .km-libwrap > button { min-width: 0; padding: 2px; }
+  .km-top .km-seg button { min-width: 0; padding-inline: 2px; }
 }

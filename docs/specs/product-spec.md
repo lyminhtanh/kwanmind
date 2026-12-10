@@ -251,7 +251,11 @@ indent, and a debounced (≥800ms) transient "Đã lưu trên máy này" status 
 after each save to this device's browser storage. Also landed from PO-U3:
 detail-level segment tooltips (Ý chính/Tất cả), a first-change smart hint
 explaining Mức chi tiết, and an explanatory aria-label on the panel Mức
-select. Turning Easy off restores ADR 0008 chrome exactly.
+select. Turning Easy off restores ADR 0008 chrome exactly. ADR 0062 adds a
+one-tap header shortcut “Dễ đọc” (always visible, word pill “Bật ✓/Tắt” ≥48px,
+same handler/key as the Hiển thị row which gains the same pill), raises the
+screen leaf floor to 14px and screen branch/root to 16px, and deliberately
+keeps PNG/PDF export at leaf 12px / branch 14px.
 
 ## PO-M — Narrow portrait consolidation (done, ADR 0013)
 
