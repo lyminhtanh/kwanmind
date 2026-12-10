@@ -2,7 +2,7 @@
 status: proposed
 ---
 
-# 0089 — "Mẫu của tôi": user templates saved from an existing Bản đồ, in a device-local library
+# 0091 — "Mẫu của tôi": user templates saved from an existing Bản đồ, in a device-local library
 
 PO brief (EU vòng 4, luồng 9). Today the **Mẫu bản đồ** catalogue is frozen in code: 8 bundled bodies behind `TEMPLATE_INDEX` (`src/lib/templates/templates.ts:17-26`), each lazy-loaded by dynamic `import()` (`src/lib/templates/templates.ts:36-51`), trimmed to `{title, note, children}` only (`src/lib/templates/templates.ts:6-10`) — colour, shape, icon and link never survive a mẫu. A person who built a good Bản đồ cannot reuse its skeleton: re-drawing the same Nhánh tree by hand is the pain this ADR removes. This amends ADR 0046 (bundled catalogue) by adding a second, user-owned source next to it; it does not change the shipped catalogue.
 
