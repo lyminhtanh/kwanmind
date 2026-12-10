@@ -30,4 +30,7 @@ test("⋯ menu carries a direct read-aloud entry", async ({ page }) => {
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByTestId("more-read-aloud")).toContainText("Đọc to Chủ đề đang chọn");
+  // EU v4 round 7: row shows its on/off state like the side-panel row above it.
+  await expect(page.getByTestId("more-read-aloud")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("more-read-aloud")).toContainText("Tắt");
 });

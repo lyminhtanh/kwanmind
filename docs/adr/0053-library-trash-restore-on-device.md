@@ -43,3 +43,7 @@ Decision 3 only said "a 'Thùng rác' section in Thư viện"; placement and bad
 - **(b)** The expanded section always carries the 30-day hint (empty state explains the 30-day self-deletion in one line); each trashed row shows days remaining ("còn X ngày") next to its deletion date.
 
 Core decisions above (same-key soft-delete, 30 days, toast Hoàn tác as second path, two danger levels) are unchanged.
+
+## Amendment — expiring-soon signalling (PO vòng 4, luồng 10, điểm 4)
+
+Rows with ≤7 days left (from `trashedAt + TRASH_RETENTION_MS`) carry a `⚠ Sắp hết hạn` label in `var(--danger)` bold, and trashed rows are listed soonest-expiry first, so a map with 2 days left no longer reads like one with 29. Expiry/purge logic unchanged.

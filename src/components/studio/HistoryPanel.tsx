@@ -7,7 +7,12 @@ interface Props { t: StudioStrings; session: SessionState; mapName: string; pers
 
 export default function HistoryPanel({ t, session, mapName, persistFailed, onJump, onClear, onTrim, onClose }: Props) {
   const entries = [...historyTimeline(session)].reverse();
-  const kinds: Record<string, string> = { initial: t.histInitial, added: t.histAdded, removed: t.histRemoved, text: t.histText, moved: t.histMoved, changed: t.histChanged };
+  const kinds: Record<string, string> = { initial: t.histInitial, added: t.histAdded, removed: t.histRemoved, text: t.histText, moved: t.histMoved, changed: t.histChanged, def: t.histDef, icon: t.histIcon, shape: t.histShape, color: t.histColor, url: t.histUrl, due: t.histDue, done: t.histDone, media: t.histMedia, links: t.histLinks };
+  const countLabel = (e: (typeof entries)[number]) => {
+    const c = e.counts; if (!c) return null;
+    const parts = Object.entries(c).filter(([, n]) => n).map(([k, n]) => k === "added" || k === "removed" ? `${kinds[k]} ${n} ${t.histTopics}` : `${n} ${kinds[k] ?? k}`);
+    return parts.length > 1 ? parts.join(", ") : null;
+  };
   const cap = historyCapStatus(session);
   const capLine = cap.atCap ? t.histCapFull.replace("{cap}", String(cap.ramCap)) : cap.near ? t.histCapNear.replace("{n}", String(cap.steps)).replace("{cap}", String(cap.ramCap)) : null;
   const doTrim = () => { if (window.confirm(t.histTrimConfirm.replace("{keep}", String(HISTORY_TRIM_KEEP)))) onTrim(trimHistory(session)); };
@@ -44,8 +49,8 @@ export default function HistoryPanel({ t, session, mapName, persistFailed, onJum
           {entries.map((e) => (
             <button key={e.index} className={`km-histrow${e.isCurrent ? " on" : ""}${e.isFuture ? " future" : ""}`}
               disabled={session.locked || e.isCurrent} onClick={() => doJump(e)}>
-              <span>{e.at ? new Date(e.at).toLocaleString(undefined, { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}</span>
-              <span>{kinds[e.kind] ?? e.kind}{e.beforeText && e.afterText && e.beforeText !== e.afterText ? `: ${e.beforeText} → ${e.afterText}` : e.topicText ? `: ${e.topicText}` : ""}</span>
+              <span>{e.at ? new Date(e.at).toLocaleString(undefined, { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"}</span>
+              <span>{countLabel(e) ?? `${kinds[e.kind] ?? e.kind}${(e.counts?.[e.kind as keyof typeof e.counts] ?? 0) > 1 ? ` ×${e.counts?.[e.kind as keyof typeof e.counts]}` : ""}`}{e.beforeText && e.afterText && e.beforeText !== e.afterText ? `: ${e.beforeText} → ${e.afterText}` : e.topicText && !countLabel(e) ? `: ${e.topicText}` : ""}</span>
               {e.isCurrent ? <span>{t.histCurrent}</span> : null}
               {e.isFuture ? <span>{t.histFutureLabel}</span> : null}
             </button>

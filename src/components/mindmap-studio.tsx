@@ -33,6 +33,7 @@ import {
   FIT_MIN_ZOOM,
   MANUAL_MIN_ZOOM,
   clampManualZoom,
+  stepManualZoom,
   isOverviewZoom,
   presentationStartIndex,
   presentationResumeIndex,
@@ -71,6 +72,7 @@ import {
   removeAttachment,
   setTopicShape,
   setTopicColor,
+  setTopicColorForBranch,
   normalizeTopicColor,
   topicColorDimmedIds,
   type TopicColor,
@@ -197,7 +199,8 @@ import {
   signInWithGoogle,
   storedDriveEmail,
 } from "@/lib/drive/auth";
-import { downloadDriveFileText, ensureKwanmindDriveFolder, uploadDriveFile } from "@/lib/drive/drive";
+import { downloadDriveFileText, ensureKwanmindDriveFolder, listDriveFiles, uploadDriveFile } from "@/lib/drive/drive";
+import { findUnlinkedDriveFiles, type DriveCandidate } from "@/lib/drive/discover";
 import { INITIAL_DRIVE, runDrive, type DriveEvent, type DriveServices, type DriveState } from "@/lib/guide/flow/drive-flow";
 import { DRIVE_STORAGE_KEY, loadDrive, saveDrive } from "@/lib/guide/flow/drive-storage";
 import { commandsForEnabledFeatures, getFeatureManifest, type FeatureManifest } from "@/lib/features/registry";
@@ -940,6 +943,8 @@ export function MindmapStudio() {
   const setRailWidth = (w: number) =>
     setRailWidthOverride(Math.max(railMin, Math.min(railMax, Math.round(w))));
   const [cloudRecords, setCloudRecords] = useState<Record<string, CloudLinkRecord>>({});
+  const [cloudDiscover, setCloudDiscover] = useState<{ candidates: DriveCandidate[]; scanned: boolean }>({ candidates: [], scanned: false });
+  const [cloudDiscoverScanning, setCloudDiscoverScanning] = useState(false);
   const [guideInit] = useState(loadFirstMap);
   const [flow, setFlow] = useState<GuideFlowState>(guideInit.state);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -1005,7 +1010,7 @@ export function MindmapStudio() {
     Array<{ featureId: string; id: string; label: { vi: string; en: string }; run: () => void }>
   >([]);
   const [pomodoroPanelOpen, setPomodoroPanelOpen] = useState(false);
-  const [panelByFeature, setPanelByFeature] = useState<Record<string, ComponentType<{ t: StudioStrings; onClose?: () => void }>>>({});
+  const [panelByFeature, setPanelByFeature] = useState<Record<string, ComponentType<{ t: StudioStrings; onClose?: () => void; tasks?: readonly { id: number; due: string | null; done: boolean | null; text?: string }[]; onJump?: (id: number) => void }>>>({});
   const [panelFeatureId, setPanelFeatureId] = useState<string | null>(null);
   const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
   const [ttsSpeaking, setTtsSpeaking] = useState(false);
@@ -1204,7 +1209,7 @@ export function MindmapStudio() {
   // (shift: zoom around centre, not the top-left scroll origin).
   const zoomKeepingCenter = (next: number) => {
     const stage = stageRef.current;
-    const z1 = Math.min(2, Math.max(MANUAL_MIN_ZOOM, +next.toFixed(2)));
+    const z1 = Math.min(2, Math.max(FIT_MIN_ZOOM, +next.toFixed(2))); // step floor lives in stepManualZoom; never snap overview zoom up to 0.3
     if (stage) {
       const z0 = zoomRef.current;
       const m = marginFor(stage.clientWidth, stage.clientHeight);
@@ -1776,7 +1781,7 @@ export function MindmapStudio() {
     try {
       state = parseMindmapTextDetailed(raw).state;
     } catch (err) {
-      ioFeedback(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
+      ioFeedback(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)) + " " + t.extAiInvalidHelp, true);
       return false;
     }
     const name = mapTitle(state);
@@ -3420,6 +3425,47 @@ export function MindmapStudio() {
       return false;
     }
   };
+  const scanCloudDiscover = async () => {
+    setCloudDiscoverScanning(true);
+    try {
+      const token = await getDriveToken();
+      const folder = await ensureKwanmindDriveFolder(token);
+      const files = await listDriveFiles(token, `'${folder.id}' in parents and trashed = false`);
+      const linked = new Set(Object.values(cloudRecords).flatMap((r) => (r.backend === "drive" ? [r.fileId] : [])));
+      setCloudDiscover({ candidates: findUnlinkedDriveFiles(files, lib.entries.map((e) => e.id), linked), scanned: true });
+    } catch (err) {
+      if (err instanceof DriveReloginError) { setDriveRelogin(true); ioFeedback(t.driveReloginMsg, true); }
+      else ioFeedback(err instanceof Error ? err.message : String(err), true);
+      setCloudDiscover((v) => ({ ...v, scanned: true }));
+    } finally { setCloudDiscoverScanning(false); }
+  };
+  // ADR 0090 slice: import ONE explicitly confirmed Drive file. The JSON has
+  // no full entryId (appProperties deferred), so the import mints a fresh
+  // entryId and links it to this Drive fileId with trace = downloaded content.
+  const importCloudDiscover = async (fileId: string) => {
+    const cand = cloudDiscover.candidates.find((c) => c.id === fileId);
+    if (!cand) return;
+    try {
+      const token = await getDriveToken();
+      const text = await downloadDriveFileText(token, fileId);
+      let parsed: ReturnType<typeof parseMindmapTextDetailed>;
+      try { parsed = parseMindmapTextDetailed(text); } catch (err) {
+        ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true); return;
+      }
+      // eslint-disable-next-line react-hooks/purity -- event-handler id/timestamp
+      const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
+      const name = cand.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
+      const flushed = withActiveState(lib, map, active.updatedAt);
+      // eslint-disable-next-line react-hooks/purity -- event-handler timestamp
+      setLibEdited(addLibraryEntry(flushed, { id: entryId, name, updatedAt: Date.now(), state: parsed.state, folderId: null }));
+      await applyCloudRecord({ backend: "drive", entryId, fileName: cand.name, content: serializeMap(parsed.state), fileId });
+      setCloudDiscover((v) => ({ ...v, candidates: v.candidates.filter((c) => c.id !== fileId) }));
+      ioFeedback(t.cloudDiscoverImported.replace("{name}", cand.name), false);
+    } catch (err) {
+      if (err instanceof DriveReloginError) { setDriveRelogin(true); ioFeedback(t.driveReloginMsg, true); }
+      else ioFeedback(err instanceof Error ? err.message : String(err), true);
+    }
+  };
   const openFromCloud = async () => {
     const w = pickerWindow();
     if (!w.showOpenFilePicker) return;
@@ -3785,7 +3831,7 @@ export function MindmapStudio() {
         pomodoroCommitRef.current(setDone(current, topicId, done));
         return { ok: true };
       },
-      tasks: () => pomodoroMapRef.current.nodes.filter((n) => n.done !== null).map((n) => ({ id: n.id, due: n.due ?? null, done: n.done })),
+      tasks: () => pomodoroMapRef.current.nodes.filter((n) => n.done !== null).map((n) => ({ id: n.id, due: n.due ?? null, done: n.done, text: textOf(n) })),
     },
     clock: {
       now: () => Date.now(),
@@ -4412,8 +4458,8 @@ export function MindmapStudio() {
       disabledReason: disabledReason ? (ui === "vi" ? disabledReason.vi : disabledReason.en) : undefined,
       run,
     });
-    const zoomOut = () => zoomKeepingCenter(zoomRef.current - 0.15);
-    const zoomIn = () => zoomKeepingCenter(zoomRef.current + 0.15);
+    const zoomOut = () => zoomKeepingCenter(stepManualZoom(zoomRef.current, -1));
+    const zoomIn = () => zoomKeepingCenter(stepManualZoom(zoomRef.current, 1));
     if (focusMode) {
       return [
         cmd("zoomOut", V.zoomOut, E.zoomOut, zoomOut),
@@ -4954,8 +5000,10 @@ export function MindmapStudio() {
                   <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
                     <span className="km-menuitemrow"><span>{t.moreStudyHint}</span><span aria-hidden="true">›</span></span>
                   </button>
-                  <button role="menuitem" data-testid="more-read-aloud" onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO read-aloud toggle state */}
+                  <button role="menuitem" data-testid="more-read-aloud" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
                     <span>{t.readAloudMenu}</span>
+                    <span aria-hidden="true" className={`km-togglepill${enabledFeatures.has(TTS_MANIFEST.id) ? " on" : ""}`}>{enabledFeatures.has(TTS_MANIFEST.id) ? t.featureOn : t.featureOff}</span>
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupFile}</div>
@@ -5086,6 +5134,7 @@ export function MindmapStudio() {
             onReset={resetSampleMap}
             onFile={onIoFile}
             cloud={cloudPanelInfo}
+            cloudDiscover={isGoogleDriveConfigured() ? { candidates: cloudDiscover.candidates, scanning: cloudDiscoverScanning, scanned: cloudDiscover.scanned, onScan: () => void scanCloudDiscover(), onImport: (id) => void importCloudDiscover(id) } : undefined}
             onSaveCloud={() => void saveToCloud()}
             onSaveToDrive={() => void saveToDriveFromPanel()}
             onUnlinkCloud={unlinkCloud}
@@ -5832,6 +5881,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onSelect={pick}
                 onRename={(id, value) => { const v = value.trim(); const cur = getTopic(map, id); if (cur && v && v !== textOf(cur)) commit(setText(map, id, curLang, v)); }}
                 onAddSibling={(id, value) => { if (locked || id === 1) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addSibling(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
+                onSplit={(id, left, right) => { if (locked || id === 1) return -1; const l = left.trim(); const r = right.trim(); const base = l ? setText(map, id, curLang, l) : map; const added = addSibling(base, id, curLang, r || "Ý mới"); if (added.id < 0) return -1; commit(added.state); return added.id; }}
+                keptPreviousLabel={t.outlineKeptPreviousText}
                 onAddChild={(id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
                 onIndent={(id, value) => { if (locked) return false; const par = outlineIndentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
                 onOutdent={(id, value) => { if (locked) return false; const par = outlineOutdentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
@@ -6017,6 +6068,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             colorLabels={topicColorLabels}
             onPickColor={(id) => { if (selected && !locked) commit(setTopicColor(map, selected.id, id)); }}
             onRemoveColor={() => { if (selected && !locked) commit(setTopicColor(map, selected.id, null)); }}
+            onApplyColorToBranch={() => { if (selected && !locked && selected.color) commit(setTopicColorForBranch(map, selected.id, selected.color)); }}
           />
         </div>
       </section>
@@ -6260,7 +6312,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
       {pomodoroPanelOpen && !focusMode && panelFeatureId && enabledFeatures.has(panelFeatureId) && panelByFeature[panelFeatureId]
         ? (() => {
             const PanelComponent = panelByFeature[panelFeatureId];
-            return <PanelComponent t={t} onClose={() => setPomodoroPanelOpen(false)} />;
+            return <PanelComponent t={t} onClose={() => setPomodoroPanelOpen(false)} tasks={map.nodes.filter((n) => n.done !== null).map((n) => ({ id: n.id, due: n.due ?? null, done: n.done, text: textOf(n) }))} onJump={(id) => { setPomodoroPanelOpen(false); goToTopic(id); }} />;
           })()
         : null}
       {pomodoroChip && enabledFeatures.has(POMODORO_MANIFEST.id) ? (
@@ -6443,8 +6495,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onRedo={redo}
         onLevel={trackLevelChange}
         onZoomMenuOpenChange={setDockZoomOpen}
-        onZoomOut={() => zoomKeepingCenter(zoomRef.current - 0.15)}
-        onZoomIn={() => zoomKeepingCenter(zoomRef.current + 0.15)}
+        onZoomOut={() => zoomKeepingCenter(stepManualZoom(zoomRef.current, -1))}
+        onZoomIn={() => zoomKeepingCenter(stepManualZoom(zoomRef.current, 1))}
         onFit={fitZoom}
         onRoot={centreRoot}
         rootDisabledReason={rootAtCenter ? t.rootCentered : undefined}
