@@ -86,3 +86,7 @@ two ways to finish a Việc would split the state explanation.
 ## Amendment (2026-12-10, PO label fix)
 
 Floatbar branch button label is `Tập trung nhánh` (VI) / `Focus branch` (EN) — the same wording as its `aria-label`/`title` (`branchFocus`). The bare noun `Nhánh`/`Branch` (former `floatBranch` key, now removed) read as adding a child branch or a branch hull (ADR 0061-node-role). Visible label and accessible name are one wording; no second key for one button. Behaviour (`toggleBranchFocus`, F key, `aria-pressed`) unchanged.
+
+## Amendment (2026-12-10, EU round 3 flow 5: labels on narrow phones)
+
+At <=480px the contextual/floatbar labels are never hidden (GLOSSARY CTA label: seen immediately, ADR 0044). They drop one existing token step (--text-node-sub) and the bar stays one centered row within the viewport (wrapping is allowed only if a future label set cannot fit); every target keeps --control-min. Easy Read keeps its larger scaled label size. This supersedes the earlier <=480px icon-only floatbar wording.

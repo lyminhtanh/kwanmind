@@ -125,3 +125,22 @@ test("replace all at 1 occurrence confirms, Enter does nothing, one Undo restore
   await panel.getByRole("button", { name: /Hoàn tác/ }).click();
   await expect(page.locator(".km-ol")).toContainText("Tokenizer");
 });
+
+test("media remove: two-step confirm, Giữ lại focused, blob deleted only after Xóa hẳn (EU v3-11)", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  const rail = page.locator(".km-rail");
+  await expect(rail).toBeVisible();
+  await page.getByTestId("rail-media-toggle").click();
+  await rail.locator("#km-node-attach-input").setInputFiles({ name: "x.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 minimal") });
+  await expect(rail.getByRole("button", { name: /Gỡ file đính kèm: x\.pdf/ })).toBeVisible();
+  await rail.getByRole("button", { name: /Gỡ file đính kèm: x\.pdf/ }).click();
+  await expect(rail).toContainText("Gỡ file đính kèm “x.pdf”? File sẽ bị xóa hẳn khỏi máy này");
+  await expect(rail.getByRole("button", { name: "Giữ lại" })).toBeFocused();
+  await rail.getByRole("button", { name: "Giữ lại" }).click();
+  await expect(rail.getByRole("button", { name: /Gỡ file đính kèm: x\.pdf/ })).toBeVisible();
+  await rail.getByRole("button", { name: /Gỡ file đính kèm: x\.pdf/ }).click();
+  await rail.getByRole("button", { name: "Xóa hẳn" }).click();
+  await expect(rail.getByRole("button", { name: /Gỡ file đính kèm: x\.pdf/ })).toBeHidden();
+});

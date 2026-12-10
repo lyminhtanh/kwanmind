@@ -128,6 +128,12 @@ export function NotePanel({
   definitionEmptyWarning,
 }: Props) {
   const [urlError, setUrlError] = useState(false);
+  const [pendingMediaRemove, setPendingMediaRemove] = useState<"image" | string | null>(null);
+  const keepMediaBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [pendingKey, setPendingKey] = useState("");
+  const crumbsKey = crumbs.join(">") + "|" + definition;
+  if (pendingKey !== crumbsKey) { setPendingKey(crumbsKey); if (pendingMediaRemove !== null) setPendingMediaRemove(null); }
+  useEffect(() => { if (pendingMediaRemove !== null) keepMediaBtnRef.current?.focus(); }, [pendingMediaRemove]);
   const [dueError, setDueError] = useState(false);
   const [dueReset, setDueReset] = useState(0);
   const [dueDraft, setDueDraft] = useState<string | null>(null);
@@ -415,11 +421,19 @@ export function NotePanel({
             {imageUrl ? (
               <div>
                 <img src={imageUrl} alt="" style={{ display: "block", width: "100%", maxHeight: 160, objectFit: "cover", borderRadius: 8, marginTop: 4 }} />
-                {onRemoveImage ? (
-                  <button type="button" style={{ marginTop: 4 }} onClick={onRemoveImage} disabled={locked}>
+                {onRemoveImage ? (pendingMediaRemove === "image" ? (
+                  <div role="alert" style={{ marginTop: 6 }} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setPendingMediaRemove(null); } }}>
+                    <div className="km-lb">{t.removeImageConfirm}</div>
+                    <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
+                      <button type="button" ref={keepMediaBtnRef} onClick={() => setPendingMediaRemove(null)}>{t.keepMap}</button>
+                      <button type="button" disabled={locked} onClick={() => { setPendingMediaRemove(null); onRemoveImage(); }}>{t.deleteForever}</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" style={{ marginTop: 4 }} onClick={() => setPendingMediaRemove("image")} disabled={locked}>
                     {t.removeImage}
                   </button>
-                ) : null}
+                )) : null}
               </div>
             ) : (
               <div className="km-cloudrow">
@@ -453,9 +467,15 @@ export function NotePanel({
                 ) : (
                   <span>{a.name} ({t.attachmentMissing})</span>
                 )}
-                {onRemoveAttachment ? (
-                  <button type="button" onClick={() => onRemoveAttachment(a.id)} disabled={locked} aria-label={`${t.removeAttachment}: ${a.name}`}>{t.removeAttachment}</button>
-                ) : null}
+                {onRemoveAttachment ? (pendingMediaRemove === a.id ? (
+                  <span role="alert" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setPendingMediaRemove(null); } }}>
+                    <span className="km-lb">{t.removeAttachmentConfirm.replace("{name}", a.name)}</span>{" "}
+                    <button type="button" ref={keepMediaBtnRef} onClick={() => setPendingMediaRemove(null)}>{t.keepMap}</button>{" "}
+                    <button type="button" disabled={locked} onClick={() => { setPendingMediaRemove(null); onRemoveAttachment(a.id); }}>{t.deleteForever}</button>
+                  </span>
+                ) : (
+                  <button type="button" onClick={() => setPendingMediaRemove(a.id)} disabled={locked} aria-label={`${t.removeAttachment}: ${a.name}`}>{t.removeAttachment}</button>
+                )) : null}
               </div>
             ))}
             <div className="km-cloudrow">

@@ -185,6 +185,9 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 #km-io textarea { font-size: var(--text-caption); line-height: 1.5; font-family: ui-monospace, Menlo, monospace; }
 
 .km-dockw { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 0 var(--space-md) calc(var(--space-xs) * 3.5 + env(safe-area-inset-bottom, 0px)); pointer-events: none; z-index: var(--z-dock); }
+.km-dockw { flex-wrap: wrap; align-items: flex-end; }
+.km-dock-blocked { pointer-events: auto; flex-basis: 100%; text-align: center; color: var(--ink-soft); font-size: var(--text-sm); margin-bottom: var(--space-xs); }
+.km-dock button[aria-disabled="true"] { opacity: 0.45; }
 .km-dock { pointer-events: auto; display: flex; align-items: center; gap: var(--space-sm); max-width: 100%; overflow-x: auto; padding: var(--space-sm) calc(var(--space-xs) * 2.5); border-radius: var(--radius-pill); background: var(--bg); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
 .km-dock > * { flex: none; }
 .km-dock-collapse,.km-dock-expand{min-width:48px;min-height:48px}
@@ -274,8 +277,13 @@ html.easy-read .km-top .km-easy-label { display: block; }
 .km-topright .km-presentbtn { white-space: nowrap; }
 .km-topright > button, .km-top .km-libwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
-/* ADR 0060: at <=480px the floatbar is icon-only; full-text entry is the \u22ef menu. */
-@media (max-width: 480px) { .km-floatbar .km-docklab { display: none; } }
+/* ADR 0060 amended: at <=480px floatbar labels stay visible (GLOSSARY: CTA label seen immediately) - one token step smaller, bar stays one row instead of hiding text; targets keep --control-min. Easy Read keeps its larger label size. */
+@media (max-width: 480px) {
+  .km-floatbar { flex-wrap: nowrap; justify-content: center; max-width: calc(100vw - var(--space-md) * 2); }
+  .km-floatbar > button, .km-floatbar .km-popwrap > button { min-width: var(--control-min); min-height: var(--control-min); }
+  .km-floatbar .km-docklab { display: block; font-size: var(--text-node-sub); line-height: var(--leading-tight); text-align: center; overflow-wrap: anywhere; }
+  html.easy-read .km-floatbar .km-docklab { font-size: calc(var(--text-caption) * 0.875 * var(--text-scale, 1)); }
+}
 .km-dock > button, .km-dock .km-seg button, .km-floatbar > button, .km-floatbar .km-popwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-detailcol { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .km-detailnote { display: block; max-width: 260px; text-align: center; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: var(--ink); }
@@ -384,6 +392,8 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   .km-floatbar { position: fixed; left: 50% !important; top: auto !important; bottom: calc(140px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
   /* ADR 0070: when dock is auto/use-collapsed, floatbar sits just above the 1-row pill, not the 2-row dock. */
   .km-main:has(.km-dockw-collapsed) .km-floatbar { bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); }
+  /* PR #196: the wider zoom pill makes the expanded narrow dock taller; lift the sample chip clear of its collapse button. */
+  .km-main:has(.km-dock-narrow) .km-samplechip { bottom: calc(var(--space-xl) * 7 + var(--control-min) * 3 + env(safe-area-inset-bottom, 0px)); }
   html.easy-read .km-top .km-guidebtn { display: none; }
 .km-easymorehint { text-align: right; padding: 0 var(--space-md) var(--space-xs); color: var(--muted); font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
   html.easy-read .km-easy-label { font-size: calc(var(--text-caption) * 0.875); max-width: 56px; text-align: center; }
