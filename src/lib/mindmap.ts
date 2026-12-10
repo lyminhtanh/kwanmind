@@ -1253,6 +1253,20 @@ export function setCollapsed(state: MapState, id: number, collapsed: boolean): M
   return patch(state, id, { collapsed });
 }
 
+/** Jump-to-topic prep (ADR 0084): open every collapsed ancestor of `id` so the
+ * jump target is actually visible on the Ban do; the target itself keeps its
+ * own collapsed state. Unknown id / no collapsed ancestor = same state. Pure. */
+export function expandAncestors(state: MapState, id: number): MapState {
+  let next = state;
+  const seen = new Set<number>();
+  for (let cur = getTopic(next, id); cur && cur.parent !== 0 && !seen.has(cur.id); cur = getTopic(next, cur.parent)) {
+    seen.add(cur.id);
+    const parent = getTopic(next, cur.parent);
+    if (parent?.collapsed) next = setCollapsed(next, parent.id, false);
+  }
+  return next;
+}
+
 /** Set (or clear) a topic's Hình dạng. Unknown shapes are a no-op; root allowed. */
 export function setTopicImage(state: MapState, id: number, image: NodeImageRef | null): MapState {
   if (!getTopic(state, id)) return state;

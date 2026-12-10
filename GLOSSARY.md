@@ -167,6 +167,10 @@ _Avoid_: Zen mode, branch lock
 A topic's depth in a lesson: 1, 2 or 3. A topic is never below its parent's Mức. The rail label says "Mức sâu hiển thị" so it is not confused with the dock's view cap below.
 _Avoid_: Cấp độ; bare "Mức" next to the dock control
 
+**Nhảy tới Chủ đề**:
+Jumping the Bản đồ camera/selection to a Chủ đề (e.g. the Dàn ý ⤢ Tới Bản đồ row button) first opens every collapsed Nhánh ancestor of the target — the target's own collapsed state is untouched — so the jump always lands on a visible topic (ADR 0084, amending ADR 0071). Search-result jumps behave the same way.
+_Avoid_: teleporting to a hidden topic, silently selecting an invisible topic
+
 **Chi tiết tối đa** (former name: Mức chi tiết):
 How much of a Bản đồ the view shows: Gọn, Chi tiết or Đầy đủ. Renamed from "Mức chi tiết" so the two same-word controls at point of use read distinctly: rail "Mức sâu hiển thị" (a topic's own depth) vs dock "Chi tiết tối đa" (the view cap) (ADR 0078). It hides topics by Mức, and at Gọn it also hides each topic's second-language line except on the selected Chủ đề; it changes nothing in the map. The dock shows a one-line on-screen note under the Gọn/Chi tiết/Đầy đủ control saying it hides deeper topics and deletes nothing (ADR 0048); the option names Gọn/Chi tiết/Đầy đủ stay locked, the control name itself was renamed by ADR 0078.
 
