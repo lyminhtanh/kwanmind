@@ -2082,7 +2082,7 @@ test("lock mode blocks every edit path but keeps reading open; unlocking restore
   await page.addInitScript(() => localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" })));
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
-  const lockBtn = page.locator("header .km-narrow-lockchip");
+  const lockBtn = page.locator("header .km-lockbtn");
   await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
   await expect(lockBtn).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".km-lockchip")).toContainText("Đang khóa");
