@@ -4,9 +4,12 @@
 
 Đã gộp vào `main`: slice 1 `serialize.ts` ([PR #281](https://github.com/lyminhtanh/kwanmind/pull/281)),
 slice 2 `due.ts` (#284), slice 3 `presentation.ts` (#285), slice 4 `node-media.ts` (#286),
-slice 5 `tree.ts` (#288), slice 6 `fit.ts` (#292), slice 7 `node-size.ts` (#296).
-Đang mở: slice 8 `visibility.ts` ([PR #298](https://github.com/lyminhtanh/kwanmind/pull/298)).
-Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine/visibility, outline, library)
+slice 5 `tree.ts` (#288), slice 6 `fit.ts` (#292), slice 7 `node-size.ts` (#296),
+slice 8 `visibility.ts` ([PR #298](https://github.com/lyminhtanh/kwanmind/pull/298)).
+Đang mở: slice 9 `outline-search.ts` ([PR #302](https://github.com/lyminhtanh/kwanmind/pull/302)),
+slice 10 `library-search.ts` ([PR #303](https://github.com/lyminhtanh/kwanmind/pull/303)).
+Slice 11 và 12 chưa có PR.
+Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và toàn bộ lát UI-state L5–L7 chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 
 ## Quyết định
