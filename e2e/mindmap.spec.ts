@@ -103,14 +103,14 @@ test("library: create a map, then switch back to the sample", async ({ page }) =
   await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
 });
 
-test("display popover groups theme, canvas style and language; layout in Hiển thị subpage via ⋯ (ADR 0060)", async ({ page }) => {
+test("display popover groups theme, canvas style and language; layout in Hiển thị subpage via ⋯ (ADR 0062)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await expect(page.getByRole("group", { name: "Phong cách canvas" })).toBeVisible();
   await page.getByRole("button", { name: "Sky" }).click();
   await expect(page.locator(".km-stage")).toHaveAttribute("data-s", "sky");
-  // ADR 0060: layout lives in the Hiển thị subpage (reached via ⋯ "Bố cục: … ›" row).
+  // ADR 0062: layout lives in the Hiển thị subpage (reached via ⋯ "Bố cục: … ›" row).
   await expect(page.locator(".km-displaypop")).toContainText("Bố cục");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("group", { name: "Phong cách canvas" })).toBeHidden();
@@ -1322,8 +1322,7 @@ test("find and replace over 20 spots asks first; Esc cancels the confirm before 
 test("find and replace is absent while locked: no Dàn ý button, no palette command, no panel", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý" }).click();
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await expect(page.getByRole("button", { name: "Thay thế…" })).toHaveCount(0);
   await page.keyboard.press("Control+k");
@@ -1718,7 +1717,7 @@ test("map guide assistant respects Easy targets and closes when entering focus m
   await expect(dialog).toBeVisible();
   const panelPx = await dialog.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(panelPx).toBeGreaterThanOrEqual(17);
-  // ADR 0060: Focus lives in ⋯, but the open guide dialog covers the ⋯ popover — enter Focus via the palette instead.
+  // ADR 0062: Focus lives in ⋯, but the open guide dialog covers the ⋯ popover — enter Focus via the palette instead.
   await page.keyboard.press("Control+k");
   await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("tập trung");
   await page.locator(".km-paletteitem", { hasText: "Chế độ tập trung" }).first().click();
@@ -1869,7 +1868,7 @@ test("guide AI quota failure falls back to the bundled guide card silently", asy
   await expect(dialog).not.toContainText("429");
 });
 
-test("sprout mark shows in root topic, FAB and panel (not header, ADR 0060); app icon PNGs serve at their sizes", async ({ page }) => {
+test("sprout mark shows in root topic, FAB and panel (not header, ADR 0062); app icon PNGs serve at their sizes", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("header .km-sprout")).toHaveCount(0);
   await expect(page.locator('[data-node-id="1"] .km-sprout')).toBeVisible();
@@ -2084,8 +2083,7 @@ test("lock mode blocks every edit path but keeps reading open; unlocking restore
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
   const lockBtn = page.locator("header .km-narrow-lockchip");
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
   await expect(lockBtn).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".km-lockchip")).toContainText("Đang khóa");
   const node = page.locator('[data-node-id="2"]');
@@ -2126,8 +2124,7 @@ test("lock mode blocks every edit path but keeps reading open; unlocking restore
 
 test("lock state persists per map across reload and switching; export carries no lock field", async ({ page }) => {
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
   await page.reload();
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await page.getByRole("button", { name: "Thư viện" }).click();
@@ -2144,9 +2141,6 @@ test("lock state persists per map across reload and switching; export carries no
 
 test("guide confirm is disabled while locked and applies once after unlocking", async ({ page }) => {
   await page.goto("/");
-  // ADR 0060: lock via ⋯ before opening the guide (its dialog covers the ⋯ menu).
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
   await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
@@ -2155,6 +2149,7 @@ test("guide confirm is disabled while locked and applies once after unlocking", 
   await dialog.getByRole("button", { name: "Tiếp" }).click();
   await dialog.locator(".km-stepcard input").first().fill("Chủ đề khóa");
   await dialog.getByRole("button", { name: "Tiếp" }).click();
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
   await expect(dialog).toContainText("Đang khóa — mở khóa để sửa");
   await expect(dialog.getByRole("button", { name: "Xác nhận" })).toBeDisabled();
   await page.locator("header").getByRole("button", { name: "Mở khóa" }).click();
@@ -2624,8 +2619,7 @@ test("pomodoro: mark done is refused while locked, then works after unlocking", 
   await page.getByRole("switch", { name: "Hẹn giờ tập trung" }).click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
   await panel.getByRole("button", { name: "Bắt đầu" }).click();
   await page.clock.fastForward(10 * 60 * 1000);
   await panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" }).click();
@@ -2855,8 +2849,7 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
 
 test("presentation: a locked map still presents and nothing edits while presenting", async ({ page }) => {
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await page.keyboard.press("Control+k");
   await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("Trình bày");
@@ -3084,8 +3077,7 @@ test("opml import at the exact depth and node limits succeeds", async ({ page })
 
 test("opml import while locked creates a new unlocked map and keeps the locked one intact", async ({ page }) => {
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await openFilePanel(page);
   const before = await librarySnapshot(page);
@@ -3108,7 +3100,7 @@ test("layout: Horizontal → Top-down → Free-form restores stored positions; c
       return { left: e.style.left, top: e.style.top };
     });
   const autoPos = await posOf(2);
-  // ADR 0060: layout chosen via ⋯ → Bố cục row → Hiển thị subpage.
+  // ADR 0062: layout chosen via ⋯ → Bố cục row → Hiển thị subpage.
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: /Bố cục:/ }).click();
   await page.locator(".km-displaypop").getByRole("button", { name: /Bố cục từ trên xuống/ }).click();
@@ -3149,8 +3141,7 @@ test("layout: Horizontal → Top-down → Free-form restores stored positions; c
   // Locked maps still allow switching layout (a view operation).
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: /Bố cục:/ }).click();

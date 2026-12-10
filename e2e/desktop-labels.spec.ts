@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("wide desktop (ADR 0060): Trình bày on header, Bố cục in ⋯→Hiển thị, Zoom in dock with %, cloud icon-only with aria-label", async ({ page }) => {
+test("wide desktop (ADR 0062): Trình bày on header, Bố cục in ⋯→Hiển thị, Zoom in dock with %, cloud icon-only with aria-label", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await expect(page.locator("header .km-presentbtn")).toBeVisible();
@@ -20,7 +20,7 @@ test("wide desktop (ADR 0060): Trình bày on header, Bố cục in ⋯→Hiển
   await expect(page.locator(".km-brand")).toHaveCount(0);
   await expect(page.locator(".km-cloudbtn .km-easy-label")).toHaveCount(0);
   await expect(page.locator(".km-cloudbtn")).toHaveAttribute("aria-label", /.+/);
-  await expect(page.locator("header .km-lockbtn")).toHaveCount(0);
+  await expect(page.locator("header .km-lockbtn")).toBeVisible();
   await expect(page.locator("header .km-railbtn")).toHaveCount(0);
   await expect(page.locator("header .km-focusbtn")).toHaveCount(0);
   await expect(page.locator(".km-dock .km-scaleval")).toContainText("%");
@@ -38,18 +38,18 @@ test("wide desktop (ADR 0060): Trình bày on header, Bố cục in ⋯→Hiển
   await page.keyboard.press("Escape");
 });
 
-test("1000px (ADR 0060): compact header — no lock/focus/rail buttons, guide label hidden, Trình bày visible", async ({ page }) => {
+test("1000px (ADR 0062): compact header — lock stays (ADR 0061), no focus/rail buttons, guide label hidden, Trình bày visible", async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 800 });
   await page.goto("/");
   await expect(page.locator(".km-cloudbtn .km-easy-label")).toHaveCount(0);
-  await expect(page.locator(".km-lockbtn")).toHaveCount(0);
+  await expect(page.locator(".km-lockbtn")).toBeVisible();
   await expect(page.locator(".km-focusbtn")).toHaveCount(0);
   await expect(page.locator(".km-railbtn")).toHaveCount(0);
   await expect(page.locator(".km-guidebtn .km-easy-label")).toBeHidden();
   await expect(page.locator("header .km-presentbtn")).toBeVisible();
 });
 
-test("900px (ADR 0060): compact header, Zoom in dock, no header overflow", async ({ page }) => {
+test("900px (ADR 0062): compact header, Zoom in dock, no header overflow", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 800 });
   await page.goto("/");
   await expect(page.locator(".km-cloudbtn .km-easy-label")).toHaveCount(0);

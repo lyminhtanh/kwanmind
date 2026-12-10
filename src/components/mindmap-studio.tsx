@@ -4245,11 +4245,21 @@ export function MindmapStudio() {
           <HeaderIcon id="cloud" cloudState={activeCloudStatus} />
         </button>
         {locked ? (
-          <button className="km-narrow-lockchip" aria-label={t.unlockEditing} title={t.unlockEditing} aria-pressed={locked} onClick={toggleLock}><HeaderIcon id="lock" /><span>{t.narrowLocked}</span></button>
+          <span className="km-narrow-lockchip" role="status"><HeaderIcon id="lock" /><span>{t.narrowLocked}</span></span>
         ) : null}
         {activeCloudStatus === "dirty" || activeCloudStatus === "saving" || activeCloudStatus === "failed" || activeCloudStatus === "relogin" ? (
           <span className="km-narrow-clouddot" role="status" aria-label={`${t.cloudAttention}: ${cloudStatusLabel}`} title={cloudStatusLabel} data-cloud-attention={activeCloudStatus} />
         ) : null}
+        <button
+          className={`km-iconbtn km-lockbtn${locked ? " on" : ""}`}
+          aria-label={locked ? t.unlockEditing : t.lockEditing}
+          title={locked ? t.unlockEditing : t.lockEditing}
+          aria-pressed={locked}
+          onClick={toggleLock}
+        >
+          <HeaderIcon id={locked ? "lock" : "unlock"} />
+          <span className="km-easy-label">{locked ? t.unlockEditing : t.lockEditing}</span>
+        </button>
         <button
           ref={guideBtnRef}
           className={`km-iconbtn km-guidebtn${guideOpen ? " on" : ""}`}

@@ -16,12 +16,11 @@ test("dock, detail note and header status labels are visible by default", async 
   await expect(page.locator(".km-dock .km-seg button").first()).toHaveAttribute("title", /Chủ đề cấp 1/);
   await expect(page.locator(".km-dock .km-seg button").nth(1)).toHaveAttribute("title", /cấp 1 và 2/);
   await expect(page.locator(".km-dock .km-seg button").nth(2)).toHaveAttribute("title", /tất cả Chủ đề, mọi cấp/);
-  // ADR 0060: cloud state is icon+aria-label (no visible short label); lock lives in ⋯ until locked.
+  // ADR 0062/0061: cloud state is icon+aria-label (no visible short label); lock button is the single source on the Top Bar.
   await expect(page.locator(".km-cloudbtn")).toHaveAttribute("aria-label", /Mây:|lên mây|Google|Chưa liên kết/);
   await expect(page.locator(".km-cloudbtn .km-easy-label")).toHaveCount(0);
-  await expect(page.locator("header .km-lockbtn")).toHaveCount(0);
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await expect(page.getByRole("menuitem", { name: "Khóa sửa" })).toBeVisible();
+  await expect(page.locator(".km-lockbtn .km-easy-label")).toContainText(/Khóa sửa|Mở khóa/);
+  await expect(page.locator(".km-lockbtn")).toBeVisible();
 });
 
 test("narrow viewport: two-row dock, Redo visible, no horizontal scroll, ≥48px targets (ADR 0055)", async ({ page }) => {

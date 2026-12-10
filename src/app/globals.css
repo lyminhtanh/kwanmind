@@ -434,8 +434,7 @@ html.easy-read .km-node { min-height: 48px; }
 /* ADR 0058: outline actions + grip touch targets. */
 .km-ol .km-ol-edit { min-height: var(--control-min); }
 /* ADR 0058: narrow header status indicators (hidden >480px). */
-.km-narrow-lockchip { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-caption); white-space: nowrap; }
-.km-narrow-lockchip svg { width: 14px; height: 14px; }
+.km-narrow-lockchip { display: none; }
 .km-narrow-clouddot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; margin-left: -4px; }
 @media (max-width: 480px) {
   .km-top .km-libwrap > button { display: flex; min-width: var(--control-min); min-height: var(--control-min); }
