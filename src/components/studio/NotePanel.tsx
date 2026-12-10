@@ -181,13 +181,13 @@ export function NotePanel({
     return () => ro.disconnect();
   }, []);
   const styleHasParts: string[] = [
-    ...(iconValue ? [t.mark] : []),
-    ...(shapeValue ? [t.shape] : []),
-    ...(colorValue ? [t.topicColor] : []),
+    ...(iconValue ? [`${t.mark}: ${iconLabels?.[iconValue] ?? iconValue}`] : []),
+    ...(shapeValue ? [`${t.shape}: ${shapeLabels?.[shapeValue] ?? shapeValue}`] : []),
+    ...(colorValue ? [`${t.topicColor}: ${colorLabels?.[colorValue] ?? colorValue}`] : []),
   ];
   const mediaHasParts: string[] = [
     ...(imageUrl ? [t.nodeImage] : []),
-    ...(attachments.length ? [t.topicAttachments] : []),
+    ...(attachments.length ? [t.topicAttachmentsCount.replace("{n}", String(attachments.length))] : []),
     ...(externalUrl ? [t.externalLink] : []),
   ];
   const showStyleGroup = Boolean(
