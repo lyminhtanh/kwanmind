@@ -6,8 +6,9 @@ import { expect, test } from "@playwright/test";
 test("dock, detail note and header status labels are visible by default", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".km-dock")).toBeVisible();
-  // ⋯ dock button carries its label on screen, not only in aria/title.
-  await expect(page.locator(".km-dock button", { hasText: "Thu phóng" }).first()).toBeVisible();
+  // ADR 0056: on wide desktop Zoom −/+ with percent lives in the main dock (no ⋯ zoom popover).
+  await expect(page.locator(".km-dock button", { hasText: "Phóng to" }).first()).toBeVisible();
+  await expect(page.locator(".km-dock .km-scaleval")).toContainText("%");
   // Detail-level footnote under the segmented control.
   await expect(page.locator(".km-detailnote")).toContainText("Không xóa gì");
   await expect(page.locator(".km-detailnote")).toBeVisible();

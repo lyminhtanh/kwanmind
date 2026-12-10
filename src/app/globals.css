@@ -209,6 +209,9 @@ html.easy-read .km-node .tx small { font-size: calc(13px * var(--text-scale, 1))
 html.easy-read .km-node .cb { min-width: 48px; min-height: 48px; }
 /* ADR 0044: text labels visible by default (not gated on Easy Read); Easy Read only enlarges targets/text. */
 .km-easy-label { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
+/* ADR 0056: header icon labels only on wide desktop >=1100px; Easy Read always shows them. */
+@media (max-width: 1099px) { .km-top .km-easy-label { display: none; } html.easy-read .km-top .km-easy-label { display: block; } }
+.km-topright .km-presentbtn { white-space: nowrap; }
 .km-topright > button, .km-top .km-libwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
 .km-dock > button, .km-dock .km-seg button, .km-floatbar > button, .km-floatbar .km-popwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
@@ -252,8 +255,8 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-confirm { max-width: 480px; }
 .km-confirmrow { display: flex; gap: var(--space-sm); justify-content: flex-end; margin-top: calc(var(--space-xs) * 3.5); }
 @media (max-width: 480px) {
-  .km-top .km-libwrap > button, .km-top .km-focusbtn, .km-top .km-guidebtn, .km-top .km-lockbtn, .km-top .km-cloudbtn { display: none; }
-  html.easy-read .km-top .km-libwrap > button, html.easy-read .km-top .km-focusbtn, html.easy-read .km-top .km-lockbtn, html.easy-read .km-top .km-cloudbtn { display: none; }
+  .km-top .km-libwrap > button, .km-top .km-focusbtn, .km-top .km-guidebtn, .km-top .km-lockbtn, .km-top .km-cloudbtn, .km-top .km-presentbtn { display: none; }
+  html.easy-read .km-top .km-libwrap > button, html.easy-read .km-top .km-focusbtn, html.easy-read .km-top .km-lockbtn, html.easy-read .km-top .km-cloudbtn, html.easy-read .km-top .km-presentbtn { display: none; }
   .km-top { gap: var(--space-xs); }
   .km-topright { gap: 0; }
   .km-top .km-seg button { padding: calc(var(--space-xs) * 0.75) var(--space-xs); font-size: var(--text-caption); }

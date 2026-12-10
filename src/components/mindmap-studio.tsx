@@ -768,6 +768,7 @@ export function MindmapStudio() {
   const closeMore = () => setMorePage(null);
   const backToMore = () => { setMorePage("more"); requestAnimationFrame(() => displayRowRef.current?.focus()); };
   const [focusMode, setFocusMode] = useState(false);
+  const [layoutOpen, setLayoutOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [frOpen, setFrOpen] = useState(false);
   const frReturnRef = useRef<HTMLElement | null>(null);
@@ -1902,6 +1903,10 @@ export function MindmapStudio() {
         focusLibOpener();
         return;
       }
+      if (e.key === "Escape" && layoutOpen) {
+        setLayoutOpen(false);
+        return;
+      }
       if (e.key === "Escape" && displayOpen) {
         setMorePage("more");
         requestAnimationFrame(() => displayRowRef.current?.focus());
@@ -2021,7 +2026,7 @@ export function MindmapStudio() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId, layoutOpen]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -3680,7 +3685,7 @@ export function MindmapStudio() {
       candidate = { id: "outline", sig: `outline:${outlineSeq}`, text: t.hintOutline };
     } else if (levelHintPending !== null && hintAvail("level", `level:${levelHintPending}`)) {
       candidate = { id: "level", sig: `level:${levelHintPending}`, text: t.hintLevel };
-    } else if (view === "map" && sel !== 1 && hintAvail("longpress", `longpress:${active.id}`)) {
+    } else if (view === "map" && isTouchCoarse && sel !== 1 && hintAvail("longpress", `longpress:${active.id}`)) {
       candidate = { id: "longpress", sig: `longpress:${active.id}`, text: t.hintLongPress };
     } else if (view === "outline" && isTouchCoarse && sel !== 1 && hintAvail("doubletap", `doubletap:${outlineSeq}:${active.id}`)) {
       candidate = { id: "doubletap", sig: `doubletap:${outlineSeq}:${active.id}`, text: t.hintDoubleTap };
@@ -4185,6 +4190,23 @@ export function MindmapStudio() {
             {t.outline}
           </button>
         </div>
+        {!narrow ? (
+        <span className="km-popwrap">
+          <button aria-label={t.layoutGroup} title={t.layoutGroup} aria-expanded={layoutOpen} onClick={() => { setLayoutOpen((v) => !v); setMorePage(null); }}>
+            {t.layoutGroup}<span aria-hidden="true">{" ▾"}</span>
+          </button>
+          {layoutOpen ? (
+            <>
+              <button className="km-popscrim" aria-label={t.layoutGroup} onClick={() => setLayoutOpen(false)} />
+              <div className="km-pop km-menucol" role="menu" aria-label={t.layoutGroup}>
+                {([["auto", t.layoutAuto], ["topdown", t.layoutTopdown], ["balanced", t.layoutBalanced], ["radial", t.layoutRadial], ["free", t.layoutFree]] as [LayoutMode, string][]).map(([value, label]) => (
+                  <button key={value} role="menuitemradio" aria-checked={mode === value} className={mode === value ? "on" : ""} onClick={() => { chooseMode(value); setLayoutOpen(false); }}>{label}</button>
+                ))}
+              </div>
+            </>
+          ) : null}
+        </span>
+        ) : null}
         <div className="km-topright">
         <button
           ref={cloudBtnRef}
@@ -4230,10 +4252,11 @@ export function MindmapStudio() {
           <HeaderIcon id="guide" />
           <span className="km-easy-label">{t.guideShort}</span>
         </button>
-        <button className="km-iconbtn km-focusbtn" aria-label={t.focusMode} title={t.focusMode} aria-pressed={focusMode} onClick={enterFocus}>
+        <button className="km-iconbtn km-focusbtn" aria-label={t.focusMode} title={t.focusTip} aria-pressed={focusMode} onClick={enterFocus}>
           <HeaderIcon id="focus" />
           <span className="km-easy-label">{t.focusShort}</span>
         </button>
+        <button className="km-iconbtn km-presentbtn" aria-label={t.present} title={t.present} onClick={() => enterPresentation()}>{t.present}</button>
         <span className="km-popwrap">
           <button ref={moreBtnRef} className="km-iconbtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { const open = morePage === null; setMorePage(open ? "more" : null); setLibOpen(false); if (open) requestAnimationFrame(() => displayRowRef.current?.focus()); }}>
             <HeaderIcon id="more" />
@@ -4325,6 +4348,7 @@ export function MindmapStudio() {
                 >
                   {t.canvasNew}
                 </button>
+                {narrow ? (<>
                 <span className="km-sep km-seph" aria-hidden="true" />
                 <div className="km-lb">{t.layoutGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.layoutGroup}>
@@ -4344,6 +4368,7 @@ export function MindmapStudio() {
                     Free-form
                   </button>
                 </div>
+                </>) : null}
                 <div className="km-lb">{t.languageGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.languageGroup}>
                   <button className={ui === "vi" ? "on" : ""} onClick={() => setUi("vi")}>
@@ -4411,14 +4436,16 @@ export function MindmapStudio() {
                     </button>
                   ) : null}
                   <div className="km-moregroup">{t.moreGroupMap}</div>
+                  {narrow480 ? (
+                    <button role="menuitem" onClick={() => { closeMore(); enterPresentation(); }}>
+                      {t.present}
+                    </button>
+                  ) : null}
                   <button role="menuitem" disabled={expandAllDisabled} onClick={() => { closeMore(); expandAll(); }}>
                     {t.expandAll}
                   </button>
                   <button role="menuitem" disabled={collapseAllDisabled} onClick={() => { closeMore(); collapseAll(); }}>
                     {t.collapseAll}
-                  </button>
-                  <button role="menuitem" onClick={() => { closeMore(); enterPresentation(); }}>
-                    {t.present}
                   </button>
                   <button role="menuitem" onClick={() => { closeMore(); toggleLock(); }}>
                     {locked ? t.unlockEditing : t.lockEditing}
@@ -5790,6 +5817,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onZoomIn={() => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)))}
         onFit={fitZoom}
         onRoot={centreRoot}
+        wide900={!narrow}
+        zoomLevel={zoomLevel}
       />
       {historyOpen && HistoryPanelComp ? (
         <HistoryPanelComp t={t} session={session} onJump={(i) => { setSession((s) => jumpToSession(s, i)); setHistoryOpen(false); }}
