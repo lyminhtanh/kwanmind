@@ -11,6 +11,30 @@ sync them to your own Google Drive, share them read-only, or publish them
 as self-contained HTML pages. See `GLOSSARY.md` for the locked vocabulary
 and `docs/design.md` for the visual spec and brand.
 
+## Ảnh nổi bật
+
+Bản mẫu *Next Token Prediction* (Dự đoán token kế tiếp) trên canvas:
+
+![Canvas với Bản mẫu Next Token Prediction](docs/screenshots/canvas.png)
+
+Cùng một Bản đồ ở chế độ Dàn ý — sửa trực tiếp trong danh sách:
+
+![Dàn ý của Bản mẫu](docs/screenshots/outline.png)
+
+Ngăn chi tiết của một Chủ đề: Định nghĩa trước, rồi các tùy chọn trong
+*Học và tập trung*:
+
+![Ngăn chi tiết đang mở](docs/screenshots/detail-panel.png)
+
+Panel File bản đồ ở tab Đồng bộ mây — lưu vào Thư mục Kwanmind trên
+Drive của bạn:
+
+![Panel File bản đồ, tab Đồng bộ mây](docs/screenshots/cloud-panel.png)
+
+Trên điện thoại hẹp, Bản đồ vừa khung trong một chạm:
+
+![Bản đồ trên màn hình điện thoại](docs/screenshots/mobile.png)
+
 ## Run locally
 
 ```bash

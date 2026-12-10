@@ -925,6 +925,8 @@ export function MindmapStudio() {
   const [guideInit] = useState(loadFirstMap);
   const [flow, setFlow] = useState<GuideFlowState>(guideInit.state);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [guideSeed, setGuideSeed] = useState<string | null>(null);
+  const openGuideWith = (q: string) => { setGuideSeed(q); setGuideOpen(true); };
   const [flowBusy, setFlowBusy] = useState(false);
   const flowBusyRef = useRef(false);
   const guideBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -1052,13 +1054,31 @@ export function MindmapStudio() {
     const vv = window.visualViewport;
     if (!vv) return;
     const onResize = () => {
-      setKbInset(Math.max(0, window.innerHeight - vv.height));
+      const inset = Math.max(0, window.innerHeight - vv.height);
+      setKbInset(inset);
       setVvHeight(vv.height);
       setVvBottom(vv.offsetTop + vv.height);
+      document.documentElement.style.setProperty("--keyboard-inset", `${inset}px`);
     };
+    onResize();
     vv.addEventListener("resize", onResize);
-    return () => vv.removeEventListener("resize", onResize);
+    vv.addEventListener("scroll", onResize);
+    return () => {
+      vv.removeEventListener("resize", onResize);
+      vv.removeEventListener("scroll", onResize);
+      document.documentElement.style.removeProperty("--keyboard-inset");
+    };
   }, []);
+  // Keep the focused field in the bottom sheet above the keyboard: when the
+  // keyboard opens/changes, scroll the active element inside the rail into view.
+  useEffect(() => {
+    if (kbInset <= 0) return;
+    const rail = document.querySelector(".km-rail");
+    const active = document.activeElement;
+    if (rail && active instanceof HTMLElement && rail.contains(active)) {
+      active.scrollIntoView({ block: "nearest" });
+    }
+  }, [kbInset, vvHeight]);
   const openRail = () => {
     setStopState({ narrow, stop: "expanded" });
     setRailOpen(true);
@@ -1070,6 +1090,7 @@ export function MindmapStudio() {
   const toggleRail = () => (railOpen ? closeRail() : openRail());
   const gripMovedRef = useRef(false);
   const [ioText, setIoText] = useState("");
+  const [shareOver, setShareOver] = useState<{ length: number; overBy: number; max: number } | null>(null);
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
   const storedTheme = useSyncExternalStore(subscribeStored, readStoredTheme, getNullSnapshot);
@@ -1079,14 +1100,15 @@ export function MindmapStudio() {
   const [drag, setDrag] = useState<DragState | null>(null);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
-  // ADR 0070: narrow (≤480px) first load / entry auto-compacts the dock to the pill; tap expands.
-  const [dockCollapsed, setDockCollapsed] = useState(() => narrow480);
-  const prevNarrow480Ref = useRef(narrow480);
+  // ADR 0070: single mobile breakpoint (899px, same as the bottom sheet):
+  // first load / entry auto-compacts the dock to the pill; tap expands.
+  const [dockCollapsed, setDockCollapsed] = useState(() => narrow);
+  const prevNarrowRef = useRef(narrow);
   useEffect(() => {
-    if (prevNarrow480Ref.current === narrow480) return;
-    prevNarrow480Ref.current = narrow480;
-    setDockCollapsed(narrow480);
-  }, [narrow480]);
+    if (prevNarrowRef.current === narrow) return;
+    prevNarrowRef.current = narrow;
+    setDockCollapsed(narrow);
+  }, [narrow]);
   const [dockH, setDockH] = useState(72);
   const dockHRef = useRef(72);
   const [stageScrollTick, setStageScrollTick] = useState(0);
@@ -2048,7 +2070,7 @@ export function MindmapStudio() {
         return;
       }
       if (e.key === "?" && !focusMode) {
-        setHelpOpen(true);
+        setGuideOpen(true);
         return;
       }
       // Branch focus (PO-BF): F toggles on the selection; Cmd/Ctrl+. is the
@@ -3251,9 +3273,31 @@ export function MindmapStudio() {
     setCloudLastErrorKind(null);
     setLibOpen(false);
   };
+  // Estimate in the Share tab as soon as the panel opens (item #6), so an
+  // oversized map shows the overage + export button before any confirm.
+  useEffect(() => {
+    if (!ioOpen) return;
+    let cancelled = false;
+    void import("@/lib/share-link")
+      .then(({ estimateShareLength }) => estimateShareLength(map))
+      .then((est) => { if (!cancelled) setShareOver(est.fits ? null : { length: est.length, overBy: est.overBy, max: est.max }); })
+      .catch(() => { if (!cancelled) setShareOver(null); });
+    return () => { cancelled = true; };
+  }, [ioOpen, map]);
   const createShareLink = async () => {
+    const { encodeShareFragment, estimateShareLength, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, ShareLinkError } = await import("@/lib/share-link");
+    // Pre-flight (item #6): warn with the overage BEFORE the privacy confirm,
+    // so an oversized map never dead-ends after the user already confirmed.
+    try {
+      const est = await estimateShareLength(map);
+      if (!est.fits) {
+        setShareOver({ length: est.length, overBy: est.overBy, max: est.max });
+        ioFeedback(t.shareTooLargePrecheck.replace("{len}", String(est.length)).replace("{over}", String(est.overBy)).replace("{max}", String(est.max)), true);
+        return;
+      }
+      setShareOver(null);
+    } catch { /* unsupported browser: fall through to the confirm + encode path */ }
     if (!window.confirm(t.sharePrivacy)) return;
-    const { encodeShareFragment, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, ShareLinkError } = await import("@/lib/share-link");
     try {
       const frag = await encodeShareFragment(map);
       const url = `${window.location.pathname}${window.location.search}${SHARE_HASH_PREFIX}${frag}`;
@@ -3629,7 +3673,7 @@ export function MindmapStudio() {
     setEnabledFeatures(next);
     persistEnabledFeatures(next);
     const ok = await loadFeature(manifest);
-    if (ok) setPomodoroPanelOpen(true);
+    if (ok) { setClipNotice(t.featureEnabled.replace("{name}", manifest.name[ui])); setPomodoroPanelOpen(true); }
   };
   useEffect(() => {
     if (featureAutoLoadRef.current) return;
@@ -3863,6 +3907,10 @@ export function MindmapStudio() {
 
   // Welcome line is the single active hint while visible (ADR 0049): smart hints stay suppressed.
   const showWelcome = !welcomeSeen && view === "map" && !focusMode && !presentation;
+  // Sample-map signpost (#7): unlike the dismissible welcome line, this label
+  // stays on the canvas while the bundled sample map is open, so nobody mistakes
+  // it for their own finished map; its button adds a topic in one tap (no double-tap).
+  const showSampleChip = active.id === "sample" && view === "map" && !focusMode && !presentation;
   const hintAvail = (id: HintId, sig: string) =>
     !suppressedSigs.includes(sig) && (canShowHint(id) || activeHint?.sig === sig);
   let candidate: { id: HintId; sig: string; text: string } | null = null;
@@ -4321,9 +4369,11 @@ export function MindmapStudio() {
       ? `${dragSheetH}px`
       : kbInset > 0 && sheetStop === "expanded"
         ? `${vvHeight}px`
-        : sheetStop === "expanded"
-          ? "85dvh"
-          : "30dvh";
+        : kbInset > 0
+          ? `${Math.round(vvHeight * 0.45)}px`
+          : sheetStop === "expanded"
+            ? "85dvh"
+            : "30dvh";
 
 
   return (
@@ -4379,11 +4429,11 @@ export function MindmapStudio() {
         </span>
         <span className="km-mapname" title={active.name}>{active.name}</span>
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
-          <button className={view === "map" ? "on" : ""} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
-            {t.map}
+          <button className={view === "map" ? "on" : ""} aria-label={t.map} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
+            <span className="km-seglabel">{t.map}</span>
           </button>
-          <button className={view === "outline" ? "on" : ""} aria-pressed={view === "outline"} onClick={() => setView("outline")}>
-            {t.outline}
+          <button className={view === "outline" ? "on" : ""} aria-label={t.outline} aria-pressed={view === "outline"} onClick={() => setView("outline")}>
+            <span className="km-seglabel">{t.outline}</span>
           </button>
         </div>
         <div className="km-topright">
@@ -4660,7 +4710,7 @@ export function MindmapStudio() {
                   <button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
                     {t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
                   </button>
-                  <button role="menuitem" onClick={() => { setHelpOpen(true); closeMore(); }}>
+                  <button role="menuitem" onClick={() => { setGuideOpen(true); closeMore(); }}>
                     {t.help}
                   </button>
                   <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
@@ -4802,10 +4852,12 @@ export function MindmapStudio() {
             onImportOpmlFile={(file) => void importOpmlFile(file)}
             onShareLink={() => void createShareLink()}
             onSharePage={() => void exportSharePage()}
+            shareOver={shareOver}
             onPublishPage={() => void exportPublishPage()}
             mapName={active.name}
-            onClose={() => { setIoOpen(false); focusCloudBtn(); }}
+            onClose={() => { setIoOpen(false); setShareOver(null); focusCloudBtn(); }}
             onSaveExternalAi={saveExternalAi}
+            onAskAssistant={(q) => openGuideWith(q)}
           />
         ) : null}
         </>)}
@@ -5553,6 +5605,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               narrow
                 ? {
                     height: sheetHeightCss,
+                    ["--keyboard-inset" as string]: `${kbInset}px`,
                     bottom: kbInset > 0 ? kbInset : undefined,
                     transition: dragSheetH !== null ? "none" : undefined,
                   }
@@ -5838,6 +5891,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             <b>{t.cloudChangedTitle}</b>
             <p>{t.cloudChangedBody.replace("{name}", cloudConfirm.fileName)}</p>
             <div className="km-confirmrow">
+              <button type="button" onClick={() => { cloudConfirm.resolve(false); setCloudConfirm(null); openGuideWith(ui === "vi" ? "lưu bản đồ lên mây khi file đã đổi" : "save map to cloud when the file changed"); }}>
+                {t.askAssistant}
+              </button>
               <button
                 autoFocus
                 onClick={() => {
@@ -5903,6 +5959,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           onConfirm={() => runFlow({ type: "CONFIRM" })}
           onRetry={() => runFlow({ type: "RETRY" })}
           locked={locked}
+          seedQuery={guideSeed}
           driveState={driveFlow}
           driveBusy={driveBusy}
           onDriveEvent={(event) => void runDriveEvent(event)}
@@ -6010,6 +6067,14 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
       {pdfError && !focusMode ? (
         <div className="km-smartchip" role="status">
           <span>{pdfError}</span>
+        </div>
+      ) : null}
+      {showSampleChip ? (
+        <div className="km-samplechip" role="status">
+          <span className="km-samplechip-text">{t.sampleMapLabel}</span>
+          <button type="button" className="km-samplechip-btn" disabled={locked} onClick={() => { markWelcome("acted"); addChildAndEdit(sel); }}>
+            {t.addFirstTopic}
+          </button>
         </div>
       ) : null}
       {showWelcome ? (
