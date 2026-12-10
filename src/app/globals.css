@@ -315,6 +315,8 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-paletteitem.on { background: var(--ink); color: var(--bg); }
 .km-palettekey { color: var(--muted); font-size: var(--text-caption); flex: none; }
 .km-paletteitem.on .km-palettekey { color: inherit; opacity: 0.75; }
+.km-palettepath { display: block; color: var(--muted); font-size: var(--text-caption); margin-top: 1px; }
+.km-paletteitem.on .km-palettepath { color: inherit; opacity: 0.75; }
 .km-paletteempty { color: var(--muted); padding: calc(var(--space-xs) * 2.5) var(--space-xs); }
 .km-frpanel { max-width: 480px; }
 .km-frrow { display: flex; align-items: center; gap: var(--space-sm); margin-top: calc(var(--space-xs) * 2.5); }

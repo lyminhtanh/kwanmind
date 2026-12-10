@@ -971,6 +971,11 @@ export function MindmapStudio() {
       // Preference only.
     }
   };
+  // Thư viện search/filter/sort: session-only host state (unlike libFolders, no localStorage) so they survive panel unmount.
+  const [libSearchText, setLibSearchText] = useState("");
+  const [libSearchQuery, setLibSearchQuery] = useState("");
+  const [libColorFilter, setLibColorFilter] = useState<TopicColor | null>(null);
+  const [libSort, setLibSort] = useState<"recent" | "name">("recent");
   const [cloudConfirm, setCloudConfirm] = useState<{
     fileName: string;
     resolve: (ok: boolean) => void;
@@ -4118,8 +4123,10 @@ export function MindmapStudio() {
 
   const selected = getTopic(map, sel) ?? getTopic(map, 1);
   const crumbs: string[] = [];
+  const crumbIds: number[] = [];
   for (let cur: Topic | undefined = selected; cur; cur = getTopic(map, cur.parent)) {
     crumbs.unshift(textOf(cur));
+    crumbIds.unshift(cur.id);
   }
   const asideRows: AsideRow[] = flattenOutline(displayMap, maxLevel, false).map((n) => ({
     id: n.id,
@@ -4662,6 +4669,14 @@ export function MindmapStudio() {
                 closeOnSelect={narrow}
                 initialExpanded={libExpandedInit}
                 onExpandedChange={onLibExpandedChange}
+                libSearchText={libSearchText}
+                onLibSearchTextChange={setLibSearchText}
+                libSearchQuery={libSearchQuery}
+                onLibSearchQueryChange={setLibSearchQuery}
+                libColorFilter={libColorFilter}
+                onLibColorFilterChange={setLibColorFilter}
+                libSort={libSort}
+                onLibSortChange={setLibSort}
                 onCreateFolder={createFolder}
                 onRenameFolder={renameFolder}
                 onDeleteFolder={deleteFolder}
@@ -5998,6 +6013,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             }
             t={t}
             crumbs={crumbs}
+            crumbIds={crumbIds}
             selectedLevel={selected?.level ?? 1}
             selectedIsRoot={!selected || selected.id === 1}
             parentLevel={getTopic(map, selected?.parent ?? 0)?.level ?? 1}
@@ -6383,7 +6399,16 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               commands={paletteCommands}
               topics={session.map.nodes.flatMap((n) => {
                 const label = textOf(n);
-                return label ? [{ id: n.id, label }] : [];
+                if (!label) return [];
+                // Same ancestor walk as the Dàn ý search path (OutlineView pathOf): root-first labels.
+                const path: string[] = [];
+                const seen = new Set<number>([n.id]);
+                for (let cur = getTopic(session.map, n.parent); cur && !seen.has(cur.id); cur = getTopic(session.map, cur.parent)) {
+                  seen.add(cur.id);
+                  const ancestorLabel = textOf(cur);
+                  if (ancestorLabel) path.unshift(ancestorLabel);
+                }
+                return [{ id: n.id, label, ...(path.length ? { path } : {}) }];
               })}
               onSelectTopic={goToSearchResult}
               onClose={() => setPaletteOpen(false)}
