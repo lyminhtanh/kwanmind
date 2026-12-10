@@ -42,7 +42,7 @@ const measureBar = (page: Page): Promise<BarMeasure> =>
   });
 
 const expectDocked = (m: BarMeasure, label: string) => {
-  expect(m.buttons, `${label}: ADR 0060 mobile bar = Con/Nhánh/Ô việc/⋯`).toBe(4);
+  expect(m.buttons, `${label}: ADR 0060 mobile bar = Con/Tập trung nhánh/Ô việc/⋯`).toBe(4);
   expect(m.allHit, `${label}: button centres must hit-test on the buttons`).toBe(true);
   expect(m.barBottom, `${label}: bar sits directly above the dock`).toBeLessThanOrEqual(m.dockTop + 1);
   expect(m.barBottom, `${label}: bar hugs the dock (gap <= 24px)`).toBeGreaterThanOrEqual(m.dockTop - 24);
