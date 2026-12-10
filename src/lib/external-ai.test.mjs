@@ -40,3 +40,29 @@ test("ADR 0067 is present and rejects #map= output for external AI", () => {
   assert.match(adr, /#map=/);
   assert.match(adr, /OPML.*dự phòng|dự phòng.*OPML/s);
 });
+
+test("card copy uses plain-language lead with technical terms in parentheses (ADR 0067 decision 6)", () => {
+  const strings = read("src/components/studio/strings.ts");
+  for (const needle of [
+    "Chép câu lệnh này dán vào ChatGPT/Claude",
+    "Copy this prompt into ChatGPT/Claude",
+    "Người rành: tải SKILL.md cho trợ lý có Skills (SKILL.md)",
+    "Tải hướng dẫn cho trợ lý AI (SKILL.md)",
+    "Download guide for AI assistants (SKILL.md)",
+    "Chép câu lệnh dán vào ChatGPT… (prompt {lang})",
+    "Copy prompt to paste into ChatGPT… (prompt {lang})",
+    "Dán đoạn mã AI ngoài trả về vào đây (JSON)",
+    "Paste the code block the external AI returned (JSON)",
+    "Đoạn mã này còn lỗi, chưa lưu được: {detail}",
+    "This code block still has an error and can't be saved yet: {detail}",
+    "Đã chép. Mở ChatGPT/Claude, dán câu lệnh vào ô nhắn tin",
+    "Copied. Open ChatGPT/Claude, paste the prompt into the message box",
+  ]) assert.ok(strings.includes(needle), `missing copy: ${needle}`);
+  // Privacy copy unchanged.
+  assert.ok(strings.includes("Riêng tư: app không gửi gì đi."));
+  assert.ok(strings.includes("Privacy: this app sends nothing."));
+  const adr = read("docs/adr/0067-external-ai-prompt-and-skill-import.md");
+  assert.match(adr, /dòng giải thích đời thường/);
+  const panel = read("src/components/studio/JsonPanel.tsx");
+  assert.ok(panel.indexOf("t.extAiLead") < panel.indexOf("t.extAiSkill"), "plain lead must sit above the download/copy buttons");
+});
