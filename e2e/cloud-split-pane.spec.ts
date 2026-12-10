@@ -25,7 +25,8 @@ test("desktop: rail + detail, footer primary follows tab, warnings stay in their
   await expect(dialog).toContainText("Next Token Prediction");
   // File tab is default; footer primary repeats Export.
   await expect(dialog.locator(".km-iocard")).toContainText("File và dán JSON");
-  await expect(dialog.locator(".km-iofoot").getByRole("button", { name: "Xuất ra ô" })).toBeVisible();
+  await expect(dialog.locator(".km-iofoot").getByRole("button", { name: "Tải file JSON" })).toBeVisible();
+  await expect(dialog.locator(".km-iocard").getByRole("button", { name: "Xuất ra ô" })).toBeVisible();
   // OPML lossy warning lives only in the OPML tab.
   await dialog.getByRole("button", { name: "Trao đổi định dạng (OPML)" }).click();
   await expect(dialog.locator(".km-iocard")).toContainText("mất checkbox, Tiến độ, icon, link chéo");
@@ -39,6 +40,19 @@ test("desktop: rail + detail, footer primary follows tab, warnings stay in their
   await dialog.getByRole("button", { name: /Bắt đầu lại từ bản mẫu/ }).click();
   await expect(dialog).toContainText("Thay toàn bộ Bản đồ hiện tại bằng bản mẫu?");
   await dialog.getByRole("button", { name: "Hủy", exact: true }).click();
+});
+
+test("primary export downloads a .json file named after the map; box export stays secondary", async ({ page }) => {
+  const dialog = await openCloudPanel(page);
+  const downloadPromise = page.waitForEvent("download");
+  await dialog.locator(".km-iocard").getByRole("button", { name: "Tải file JSON" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/-\d{8}-\d{4}\.json$/);
+  expect(download.suggestedFilename()).not.toBe("download.json");
+  const path = await download.path();
+  expect(path).toBeTruthy();
+  await dialog.locator(".km-iocard").getByRole("button", { name: "Xuất ra ô" }).click();
+  await expect(dialog.locator(".km-iocard textarea").first()).not.toHaveValue("");
 });
 
 test("Esc closes one layer and returns focus; backdrop click closes; dock is covered", async ({ page }) => {
@@ -72,4 +86,18 @@ test("mobile 390px: pill strip replaces the rail and stays tappable", async ({ p
   expect(first!.height).toBeGreaterThanOrEqual(44);
   await rail.getByRole("button", { name: "Đồng bộ mây" }).click();
   await expect(dialog.locator(".km-iocard")).toContainText("Đồng bộ mây");
+});
+
+test("header cloud button opens on the cloud card: rail current matches content, one Drive button, media warning", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.locator("header .km-cloudbtn").click();
+  const dialog = page.getByRole("dialog", { name: "Tệp và đồng bộ mây" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(".km-iocard")).toContainText("Đồng bộ mây");
+  await expect(dialog.locator(".km-iorail").getByRole("button", { name: "Đồng bộ mây" })).toHaveAttribute("aria-current", "true");
+  await expect(dialog.locator(".km-iorail").getByRole("button", { name: "Tạo bằng AI ngoài" })).not.toHaveAttribute("aria-current", "true");
+  // Exactly one Drive-save action in the whole panel (card only, no footer repeat).
+  await expect(dialog.getByRole("button", { name: "Lưu vào Google Drive của tôi" })).toHaveCount(1);
+  await expect(dialog.locator(".km-iocard")).toContainText("không lên mây");
 });

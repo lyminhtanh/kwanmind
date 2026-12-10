@@ -12,7 +12,9 @@ export function createTtsFeature(ports: FeaturePorts): FeatureHandle {
   return {
     runCommand(commandId: string) {
       if (commandId === "tts.read" || commandId === "tts.toggle") controller?.toggle();
+      if (commandId === "tts.pause") controller?.pauseToggle();
       if (commandId === "tts.stop") controller?.stop();
+      if (commandId.startsWith("tts.rate.")) controller?.setRate(Number(commandId.slice("tts.rate.".length)));
     },
     dispose() {
       controller?.dispose();
@@ -27,9 +29,17 @@ export function TtsFeaturePanel({ t, onClose }: { t: StudioStrings; onClose?: ()
   void vi;
   return (
     <div className="km-note">
-      <button type="button" className="km-railclose" aria-label="Đọc Chủ đề" onClick={() => controller?.toggle()}>
-        🔊
+      <button type="button" className="km-railclose" aria-label={controller.paused ? t.ttsResume : controller.speaking ? t.ttsStop : t.ttsRead} aria-pressed={controller.speaking} onClick={() => controller?.toggle()}>
+        {controller.paused ? t.ttsResume : controller.speaking ? t.ttsStop : t.ttsRead}
       </button>
+      {controller.speaking && !controller.paused && controller.pauseSupported ? (
+        <button type="button" className="km-railclose" data-testid="tts-pause" aria-label={t.ttsPause} onClick={() => controller?.pauseToggle()}>{t.ttsPause}</button>
+      ) : null}
+      <span role="group" aria-label={t.ttsSpeed} title={t.ttsSpeedNext}>
+        {[0.75, 1, 1.25, 1.5].map((r) => (
+          <button key={r} type="button" className="km-railclose" data-testid={`tts-rate-${r}`} aria-pressed={controller?.rate === r} aria-label={`${t.ttsSpeed} ${r}x`} onClick={() => controller?.setRate(r)}>{r}x</button>
+        ))}
+      </span>
       {onClose ? (
         <button type="button" className="km-railclose" aria-label={t.closeRail} onClick={onClose}>×</button>
       ) : null}

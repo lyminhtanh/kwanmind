@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { childrenOf, mapTitle, parseMindmapTextDetailed, rootsOf, type MapState } from "@/lib/mindmap";
 import type { PreviewLine } from "@/lib/templates/templates";
 import { TreePreview } from "./TreePreview";
+import { forgetShareLink, isShareEntryExpired, loadShareList, type ShareListEntry } from "@/lib/share-list";
 import type { StudioStrings, UiLang } from "./strings";
 
 export interface CloudPanelInfo {
@@ -23,6 +24,8 @@ interface Props {
   onTextChange: (value: string) => void;
   onImport: () => void;
   onExport: () => void;
+  /** Primary export: downloads the map as a .json file (same JSON, no format change). */
+  onExportFile?: () => void;
   onCopy: () => void;
   onReset: () => void;
   onFile: (file: File) => void;
@@ -30,21 +33,32 @@ interface Props {
   onSaveCloud?: () => void;
   onSaveToDrive?: () => void;
   onUnlinkCloud?: () => void;
+  /** ADR 0090 slice: Drive files not yet linked on this device; import is per-file explicit. */
+  cloudDiscover?: { candidates: { id: string; name: string; modifiedTime: string; match?: string }[]; scanning: boolean; scanned: boolean; onScan: () => void; onImport: (id: string) => void };
   onExportOpml?: () => void;
   onImportOpmlFile?: (file: File) => void;
   onShareLink?: () => void;
   onSharePage?: () => void;
   /** Pre-flight share-link estimate (ADR 0037): set only when over the cap. */
   shareOver?: { length: number; overBy: number; max: number } | null;
+  /** ADR 0093 Decision 3: bump after creating a link so the local list reloads. */
+  shareListVersion?: number;
   onPublishPage?: () => void;
   /** Map name shown as a badge in the modal header (ADR 0064 amend). */
   mapName?: string;
   /** Close the modal: backdrop, header/footer "Đóng"; Esc is handled by the parent ioOpen handler. */
   onClose?: () => void;
-  onSaveExternalAi?: (raw: string) => boolean;
+  onSaveExternalAi?: (raw: string, folderId: string | null) => boolean;
+  /** Thư mục Thư viện sẵn có để chọn nơi lưu Bản đồ AI ngoài (mặc định gốc). */
+  extAiFolders?: { id: string; name: string }[];
+  /** Tên Bản đồ Thư viện hiện có (kèm thư mục) để cảnh báo trùng tên trong preview. */
+  extAiEntries?: { name: string; folderId: string | null }[];
   /** ADR 0074 Phase 1: coach entry at dead ends (share too-large, disabled save). */
   onAskAssistant?: (topic: string) => void;
   multiLang?: boolean;
+  /** Tab shown on open: the Cloud header entry opens on "cloud" so the rail
+   * highlight (aria-current) always matches the visible card. */
+  initialTab?: TabId;
 }
 
 type TabId = "file" | "cloud" | "opml" | "share" | "extai";
@@ -58,6 +72,7 @@ export function JsonPanel({
   onTextChange,
   onImport,
   onExport,
+  onExportFile,
   onCopy,
   onReset,
   onFile,
@@ -65,27 +80,45 @@ export function JsonPanel({
   onSaveCloud,
   onSaveToDrive,
   onUnlinkCloud,
+  cloudDiscover,
   onExportOpml,
   onImportOpmlFile,
   onShareLink,
   onSharePage,
   shareOver,
+  shareListVersion,
   onPublishPage,
   mapName,
   onClose,
   onSaveExternalAi,
+  extAiFolders,
+  extAiEntries,
   onAskAssistant,
   multiLang,
+  initialTab,
 }: Props) {
   const opmlFileRef = useRef<HTMLInputElement | null>(null);
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const extFileRef = useRef<HTMLInputElement | null>(null);
   const [extRaw, setExtRaw] = useState("");
+  // ADR 0093 Decision 3: links created on this device (localStorage only).
+  const [shareList, setShareList] = useState<ShareListEntry[]>(() => loadShareList());
+  const [shareNow] = useState(() => Date.now());
+  const [shareListVer, setShareListVer] = useState(shareListVersion ?? 0);
+  if (shareListVer !== (shareListVersion ?? 0)) {
+    setShareListVer(shareListVersion ?? 0);
+    setShareList(loadShareList());
+  }
   const [extPreview, setExtPreview] = useState<string | null>(null);
   const [extPreviewLines, setExtPreviewLines] = useState<{ lines: PreviewLine[]; total: number } | null>(null);
   const [extError, setExtError] = useState<string | null>(null);
+  const [extFolderId, setExtFolderId] = useState<string>("");
+  const [extPreviewName, setExtPreviewName] = useState<string | null>(null);
+  const [discoverArmId, setDiscoverArmId] = useState<string | null>(null);
   const [promptLang, setPromptLang] = useState<UiLang>(ui);
   const [promptCopied, setPromptCopied] = useState(false);
+  const [promptText, setPromptText] = useState("");
+  const [promptCopyFailed, setPromptCopyFailed] = useState(false);
   const [extOpen, setExtOpen] = useState(false);
   const flattenStatePreview = (state: MapState, cap = 20) => {
     const lines: PreviewLine[] = [];
@@ -102,29 +135,50 @@ export function JsonPanel({
     return { lines, total: state.nodes.length };
   };
   const previewExternal = (raw: string) => {
+    if (!raw.trim()) {
+      setExtOpen(true);
+      setExtPreview(null);
+      setExtPreviewName(null);
+      setExtPreviewLines(null);
+      setExtError(t.extAiNeedPaste);
+      return;
+    }
     try {
       const { state } = parseMindmapTextDetailed(raw);
       setExtPreview(t.extAiPreviewOk.replace("{name}", mapTitle(state)));
+      setExtPreviewName(mapTitle(state));
       setExtPreviewLines(flattenStatePreview(state));
       setExtError(null);
     } catch (err) {
       setExtPreview(null);
+      setExtPreviewName(null);
       setExtPreviewLines(null);
-      setExtError(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)));
+      setExtError(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)) + " " + t.extAiInvalidHelp);
     }
   };
   const copyPrompt = async () => {
     try {
       const res = await fetch(`${base}/prompts/prompt-${promptLang}.txt`);
       if (!res.ok) throw new Error(String(res.status));
-      await navigator.clipboard.writeText(await res.text());
-      setPromptCopied(true);
-    } catch { setPromptCopied(false); }
+      const text = await res.text();
+      setPromptText(text);
+      try {
+        await navigator.clipboard.writeText(text);
+        setPromptCopied(true);
+        setPromptCopyFailed(false);
+      } catch {
+        setPromptCopied(false);
+        setPromptCopyFailed(true);
+      }
+    } catch {
+      setPromptCopied(false);
+      setPromptCopyFailed(true);
+    }
   };
   const jsonFileRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
-  const [tab, setTab] = useState<TabId>("file");
+  const [tab, setTab] = useState<TabId>(initialTab ?? "file");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
   const [jsonFileName, setJsonFileName] = useState<string | null>(null);
@@ -184,16 +238,19 @@ export function JsonPanel({
   };
   const primary: { label: string; run: () => void } | null =
     activeTab === "file"
-      ? { label: t.exp, run: withPaste(onExport) }
-      : activeTab === "cloud" && cloud?.fileName && onSaveCloud
-        ? { label: t.saveToCloud, run: onSaveCloud }
-        : activeTab === "cloud" && onSaveToDrive
-          ? { label: t.saveToDrive, run: driveSave }
-        : activeTab === "opml" && onExportOpml
+      ? { label: onExportFile ? t.expFile : t.exp, run: onExportFile ?? withPaste(onExport) }
+        : activeTab === "cloud" && cloud?.fileName && onSaveCloud
+          ? { label: t.saveToCloud, run: onSaveCloud }
+          : activeTab === "opml" && onExportOpml
           ? { label: t.exportOpml, run: onExportOpml }
           : activeTab === "share" && onShareLink
             ? { label: t.shareLink, run: onShareLink }
             : null;
+
+  const extDestFolderId = extFolderId === "" ? null : extFolderId;
+  const extDuplicate = extPreviewName && extAiEntries?.some((e) => e.name.trim().toLowerCase() === extPreviewName.trim().toLowerCase() && (e.folderId ?? null) === extDestFolderId)
+    ? t.extAiDuplicateWarn.replace("{name}", extPreviewName)
+    : null;
 
   const filePicker = (
     label: string,
@@ -274,7 +331,8 @@ export function JsonPanel({
                 <h3 className="km-iocard-t">{t.ioCardFile}</h3>
                 <div className="km-bar">
                   <button onClick={withPaste(onImport)}>{t.imp}</button>
-                  <button onClick={withPaste(onExport)}>{t.exp}</button>
+                  <button onClick={onExportFile ?? withPaste(onExport)}>{onExportFile ? t.expFile : t.exp}</button>
+                  {onExportFile ? <button onClick={withPaste(onExport)}>{t.exp}</button> : null}
                   <button onClick={withPaste(onCopy)}>{t.cp}</button>
                 </div>
                 {filePicker(t.orFile, ".json,application/json", jsonFileRef, jsonFileName, (f) => {
@@ -354,6 +412,35 @@ export function JsonPanel({
                     <p className="km-hint">{t.cloudDriveNote} {cloud.supported ? t.driveDesktopHint : t.cloudUnsupported}</p>
                   </>
                 )}
+                <p className="km-hint">{t.cloudMediaNote}</p>
+                {cloudDiscover ? (
+                  <div className="km-iorest">
+                    <span className="km-iorest-label">{t.cloudDiscoverTitle}</span>
+                    <div className="km-cloudrow">
+                      <button type="button" onClick={cloudDiscover.onScan} disabled={cloudDiscover.scanning}>
+                        {cloudDiscover.scanning ? t.cloudDiscoverScanning : t.cloudDiscoverScan}
+                      </button>
+                    </div>
+                    {cloudDiscover.scanned && !cloudDiscover.scanning && cloudDiscover.candidates.length === 0 ? (
+                      <p className="km-hint">{t.cloudDiscoverNone}</p>
+                    ) : null}
+                    {cloudDiscover.candidates.map((c) => (
+                      <div key={c.id} className="km-cloudrow">
+                        <span className="km-cloudname" title={c.name}>{c.name}{c.modifiedTime ? ` · ${c.modifiedTime.slice(0, 10)}` : ""}</span>
+                        {discoverArmId === c.id ? (
+                          <>
+                            <span className="km-hint">{(c.match === "id8-local" ? t.cloudDiscoverManualConfirm : c.match === "id8-ambiguous" ? t.cloudDiscoverAmbiguousConfirm : t.cloudDiscoverConfirm).replace("{name}", c.name)}</span>
+                            <button type="button" onClick={() => { setDiscoverArmId(null); cloudDiscover.onImport(c.id); }}>{c.match === "id8-local" ? t.cloudDiscoverManualLink : t.cloudDiscoverImport}</button>
+                            <button type="button" onClick={() => setDiscoverArmId(null)}>{t.cancel}</button>
+                          </>
+                        ) : (
+                          <button type="button" onClick={() => setDiscoverArmId(c.id)}>{c.match === "id8-local" ? t.cloudDiscoverManualLink : t.cloudDiscoverImport}</button>
+                        )}
+                      </div>
+                    ))}
+                    {cloudDiscover.candidates.length ? <p className="km-hint">{t.cloudDiscoverHint}</p> : null}
+                  </div>
+                ) : null}
               </section>
             ) : null}
             {activeTab === "opml" ? (
@@ -366,6 +453,7 @@ export function JsonPanel({
                   setOpmlFileName(f.name);
                   onImportOpmlFile?.(f);
                 })}
+                <p className="km-hint">{t.xmindHint}</p>
                 <p className="km-hint">{t.opmlLossy}</p>
                 {multiLang ? <p className="km-hint">{t.exportOneLanguage}</p> : null}
               </section>
@@ -387,14 +475,29 @@ export function JsonPanel({
               onClick={() => {
                 setPromptLang(promptLang === "vi" ? "en" : "vi");
                 setPromptCopied(false);
+                setPromptCopyFailed(false);
+                setPromptText("");
               }}
             >
               {t.extAiOtherLang}
             </button>
           </div>
           {promptCopied ? <p className="km-hint ok">{t.extAiCopied}</p> : null}
+          {promptCopyFailed ? (
+            <>
+              <p className="km-hint">{t.extAiCopyFail}</p>
+              <textarea
+                rows={6}
+                readOnly
+                spellCheck={false}
+                value={promptText}
+                aria-label={t.extAiPromptLabel}
+                data-testid="extai-prompt-fallback"
+              />
+            </>
+          ) : null}
           <button type="button" aria-expanded={extOpen} onClick={() => setExtOpen((v) => !v)}>
-            {t.extAiPreview} {extOpen ? "▴" : "▾"}
+            {t.extAiPasteToggle} {extOpen ? "▴" : "▾"}
           </button>
           {extOpen ? (
           <textarea
@@ -404,6 +507,7 @@ export function JsonPanel({
             onChange={(e) => {
               setExtRaw(e.target.value);
               setExtPreview(null);
+              setExtPreviewName(null);
               setExtPreviewLines(null);
               setExtError(null);
             }}
@@ -412,7 +516,7 @@ export function JsonPanel({
           />
           ) : null}
           <div className="km-cloudrow">
-            <button type="button" onClick={() => previewExternal(extRaw)} disabled={!extRaw.trim()}>
+            <button type="button" onClick={() => previewExternal(extRaw)}>
               {t.extAiPreview}
             </button>
             <button type="button" onClick={() => extFileRef.current?.click()}>
@@ -434,10 +538,19 @@ export function JsonPanel({
                 previewExternal(raw);
               }}
             />
+            <label className="km-hint">
+              {t.extAiDestFolder}{" "}
+              <select aria-label={t.extAiDestFolder} data-testid="extai-dest-folder" value={extFolderId} onChange={(e) => setExtFolderId(e.target.value)}>
+                <option value="">{t.notInFolder}</option>
+                {(extAiFolders ?? []).map((f) => (
+                  <option key={f.id} value={f.id}>{f.name}</option>
+                ))}
+              </select>
+            </label>
             <button
               type="button"
               onClick={() => {
-                if (onSaveExternalAi(extRaw)) { setExtPreview(null); setExtPreviewLines(null); }
+                if (onSaveExternalAi(extRaw, extDestFolderId)) { setExtPreview(null); setExtPreviewName(null); setExtPreviewLines(null); }
               }}
               disabled={!extPreview}
             >
@@ -445,6 +558,7 @@ export function JsonPanel({
             </button>
           </div>
           {extPreview ? <p className="km-hint ok">{extPreview}</p> : null}
+          {extDuplicate ? <p className="km-hint err" role="alert">{extDuplicate}</p> : null}
           {extPreview && extPreviewLines ? (
             <TreePreview
               testId="external-ai"
@@ -476,6 +590,34 @@ export function JsonPanel({
                   <button onClick={onShareLink}>{t.shareLink}</button>
                 </div>
                 <p className="km-hint">{t.sharePrivacy}</p>
+                {shareList.length ? (
+                  <>
+                    <h4 className="km-iocard-t">{t.shareListHeading}</h4>
+                    <p className="km-hint">{t.shareListRemoveNote}</p>
+                    {shareList.map((e) => {
+                      const expired = isShareEntryExpired(e, shareNow);
+                      const fmt = (ts: number) => new Date(ts).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US");
+                      return (
+                        <div key={e.id} className="km-cloudrow">
+                          <span>
+                            {e.title} — {t.shareListCreated.replace("{date}", fmt(e.createdAt))} ·{" "}
+                            {e.expiresAt ? t.shareListExpires.replace("{date}", fmt(e.expiresAt)) : t.shareListNoExpiry}
+                            {expired ? ` · ${t.shareListExpired}` : ""}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => { try { await navigator.clipboard.writeText(e.url); } catch { onTextChange(e.url); } }}
+                          >
+                            {t.shareListCopyAgain}
+                          </button>
+                          <button type="button" onClick={() => setShareList(forgetShareLink(e.id))}>
+                            {t.shareListRemove}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </>
+                ) : null}
                 {shareOver ? (
                   <>
                     <p className="km-hint err" role="alert">

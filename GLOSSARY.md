@@ -12,6 +12,14 @@ _Avoid_: File mẫu tải về, template file
 One bundled starter-map definition (a versioned node tree) in the gallery catalogue (ADR 0046). The index loads with the app; the body loads only when the learner picks it.
 _Avoid_: Mẫu sẵn tải về
 
+**Mẫu của tôi**:
+Thư viện mẫu riêng trên máy (key `kwanmind.userTemplates.v1`, ADR 0091): lưu từ Bản đồ hiện tại, hiện ở mục "Mẫu của tôi" trong gallery Bản đồ khởi đầu, chỉ ở trên máy này (không đồng bộ mây). Áp mẫu tạo Bản đồ mới giữ text/Định nghĩa/Nhãn màu/Hình dạng/Biểu tượng/Liên kết ngoài và Liên kết chéo (remap id mới); Việc về chưa làm; bỏ Hạn, ảnh, file đính kèm, vị trí, collapsed. Tối đa 50 mẫu, mỗi mẫu 500 Chủ đề — vượt giới hạn báo rõ, không cắt âm thầm.
+_Avoid_: Thư mục (mẫu không phải Bản đồ), File bản đồ
+
+**Bản đồ thu nhỏ** / Minimap:
+ADR 0094 read-only thumbnail overview of the whole Bản đồ: plain rects (no text/editing), shown only when the map is larger than the view, hidden ≤480px, in presentation, while editing, and at overview zoom. Tap/drag pans; never changes zoom or the File bản đồ.
+_Avoid_: bản đồ nhỏ để sửa, mini canvas
+
 **Bản đồ**:
 One mind map: a single Chủ đề gốc with every topic under it. A Bản đồ is an ordinary saved thing, like the Bản mẫu.
 _Avoid_: Sơ đồ (for the whole thing), file
@@ -25,9 +33,21 @@ Hiển thị và Hẹn giờ • Nghe đọc • Nhắc hạn › là các trang
 Hiển thị là trang thứ hai trong cùng một popover ⋯ (ADR 0055), không phải popover riêng mở-chồng-lên. Mở ⋯ là trang danh sách; chạm “Hiển thị” chuyển trang trong cùng popover, nút ⋯ giữ trạng thái đang chọn; đầu trang Hiển thị có nút “← Quay lại — Xem thêm” (≥48px). Esc hoặc bấm scrim ở trang Hiển thị lùi về trang ⋯ (focus về hàng Hiển thị) thay vì đóng thẳng ra canvas; Esc/scrim ở trang ⋯ mới đóng hẳn.
 _Avoid_: Popover Hiển thị riêng, mở trong mở
 
+**Phạm vi áp dụng trong Hiển thị**:
+Mỗi nhóm trong trang Hiển thị (⋯) hiện nhãn phạm vi ngay trên tiêu đề nhóm: “Áp cho Bản đồ này” (`scopeThisMap`, EN “Applies to this map”) chỉ cho Bố cục — `chooseMode` ghi layout vào entry Bản đồ trong Thư viện (`setLibraryEntryLayout`), nên mỗi Bản đồ giữ bố cục riêng; “Áp cho máy này” (`scopeThisDevice`, EN “Applies to this device”) cho Gam màu (`kwanmind.theme`), Phong cách canvas (`kwanmind.canvasStyles.v1`), Ngôn ngữ giao diện (`kwanmind.uiLang`) và Cỡ chữ (`kwanmind.textScale`) — đều lưu `localStorage` trên thiết bị, không đi theo File bản đồ/Bản đồ mở ở máy khác.
+_Avoid_: Áp cho mọi Bản đồ (cho Bố cục), lưu theo Bản đồ (cho các tuỳ chọn máy)
+
 **Xem màn hình** / **Làm với Bản đồ này** / **Lưu và xuất file**:
-Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem (mở/thu gọn, Trình bày, Khóa sửa, Trợ giúp, rồi dòng chỉ đường `moreStudyHint` “Học và tập trung: mở Ngăn chi tiết” ở cuối nhóm — hàng loại (c) mở Ngăn chi tiết, dấu › chỉ ở JSX, không phải toggle). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
+Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem (mở/thu gọn, Trình bày, Khóa sửa, Trợ giúp, rồi dòng chỉ đường `moreStudyHint` “Mở mục Học và tập trung trong Ngăn chi tiết” ở cuối nhóm — hàng loại (c) mở Ngăn chi tiết (teleport tới mục, không phải trang con nên không dấu ›/`aria-haspopup`), không phải toggle). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
 _Avoid_: Thao tác khác (tên cũ), nhóm Xuất file ở đầu menu
+
+**Phạm vi trình bày** (presentation scope, ADR 0087):
+Phạm vi chọn lúc vào Trình bày: Cả Bản đồ (mặc định), Một Nhánh, hoặc Từ Chủ đề đang chọn. Không đổi giữa chừng; thanh trình bày hiện nhãn phạm vi.
+_Avoid_: slide nhánh, chapter
+
+**Nhánh tiếp theo** (next branch, ADR 0087):
+Nút phím B trong thanh trình bày, nhảy tới Chủ đề đầu tiên của nhánh anh em tiếp theo. Ở nhánh anh em cuối nút hiện mờ kèm lý do "Đã ở nhánh cuối" (theo **Nút bị chặn** — `aria-disabled`, vẫn focus/bấm để đọc lý do) và phím B không làm gì; chỉ bấm Tiếp ở bước cuối mới kết thúc lượt trình bày, không mở rộng phạm vi.
+_Avoid_: slide tiếp theo
 
 **Học và tập trung** (Study & Focus):
 Mục trong Ngăn chi tiết (ADR 0062) chứa 3 toggle bật package tùy chọn theo Chủ đề/Việc đang chọn: Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc. 3 toggle không nằm trong menu ⋯ toàn cục (ADR 0062 amend ADR 0055 §4); trong ⋯ chỉ có biển chỉ đường tĩnh `moreStudyHint` cuối nhóm “Làm với Bản đồ này” trỏ tới mục này (ADR 0067).
@@ -61,7 +81,7 @@ it returns its Bản đồ to the root and never deletes a Bản đồ.
 The root group of Bản đồ that are in no Thư mục.
 
 **Ngăn chi tiết**:
-The side panel holding the selected topic's Định nghĩa first, then Mức and Hạn, with the Dàn ý jump list below. Display-only decoration sits in two named groups behind ≥48px disclosures (ADR 0063 amending ADR 0050/0051): **Kiểu hiện** (Biểu tượng, Hình dạng, Nhãn màu) and **Ảnh & liên kết** (Ảnh trong node, File đính kèm, Liên kết ngoài), each collapsed by default, remembered per device under `kwanmind.railGroups`; a collapsed group label names only its group and summarises what is already set in that group (`Đã có: …`) without auto-expanding, and opening a group shows one short reassurance line. The Mức hint lives behind an (i) tap beside the Mức label, not as an always-visible line. A non-Việc topic shows one line plus a switch ("Chuyển thành Việc để đặt hạn") instead of a paragraph and a button. The Dàn ý jump list is its own collapsed section at the panel bottom ("Dàn ý · {n} chủ đề con") and closes itself when the Định nghĩa field gains focus. On wide screens it docks beside the canvas, resizable by its edge, and can collapse; under 900px it becomes a two-stop bottom sheet, and the group expands inline inside the sheet.
+The side panel holding the selected topic's Định nghĩa first, then Mức and Hạn, with the Dàn ý jump list below. Display-only decoration sits in two named groups behind ≥48px disclosures (ADR 0063 amending ADR 0050/0051): **Kiểu hiện** (Biểu tượng, Hình dạng, Nhãn màu) and **Ảnh & liên kết** (Ảnh trong node, File đính kèm, Liên kết ngoài), each collapsed by default, remembered per device under `kwanmind.railGroups`; a collapsed group label names only its group and summarises what is already set in that group (`Đã có: …`) without auto-expanding, and opening a group shows one short reassurance line. The Mức hint lives behind an (i) tap beside the Mức label, not as an always-visible line. Mọi Chủ đề (kể cả Chủ đề thường/gốc) đều thấy cùng nhóm Hạn; Chủ đề thường hiện dòng phụ chú mốc trung tính (ADR 0096). The Dàn ý jump list is its own collapsed section at the panel bottom ("Dàn ý · {n} chủ đề con") and closes itself when the Định nghĩa field gains focus. On wide screens it docks beside the canvas, resizable by its edge, and can collapse; under 900px it becomes a two-stop bottom sheet, and the group expands inline inside the sheet.
 _Avoid_: Cột phải, thanh bên
 
 **Chủ đề gốc**:
@@ -106,6 +126,9 @@ vào media store của thiết bị và tham chiếu trong File bản đồ bằ
 tương đối kèm hash + kích thước (field `im`, ADR 0038). Không bao giờ là
 URL ngoài hay base64. OPML chỉ mang `imageRef` tuỳ chọn, không kèm file.
 _Avoid_: ảnh đính kèm bằng link, base64 trong JSON
+
+**Xem ảnh toàn màn hình**:
+Bấm/tap vào **Ảnh trong node** (trên canvas hoặc trong Ngăn chi tiết) mở lớp xem ảnh toàn màn hình giữ tỉ lệ gốc: nút Đóng rõ ràng ≥44px, Esc đóng, bấm nền đóng. Trên canvas chỉ mở khi tap tại chỗ (≤10px), kéo trên ảnh vẫn kéo Chủ đề như cũ.
 
 **File đính kèm**:
 Tối đa 10 file (ảnh PNG/JPEG/WebP + PDF) trên một Chủ đề, tải từ máy, copy
@@ -223,11 +246,15 @@ _Avoid_: Pomodoro (in Vietnamese UI text)
 
 **Phiên tập trung**:
 One completed work stretch of the Hẹn giờ tập trung, counted per Chủ đề
-on this device only. It is never written into the File bản đồ.
+on this device only. It is never written into the File bản đồ. The panel
+shows, under the session count, one small line for the topic's most recent
+session (“Lần học gần nhất: {date} — {minutes} phút” / “Last study session:
+{date} — {minutes} min”, minutes summed over that topic's sessions),
+hidden until the topic has a completed session.
 _Avoid_: Pomodoro (in Vietnamese UI text)
 
 **Giọng đọc Chủ đề**:
-The optional read-aloud package (ADR 0047): the browser's system voice reads the selected Chủ đề's subtree in preorder from its Ngăn chi tiết speaker button. Lazy chunk, off by default; no voice picker, no stored audio.
+The optional read-aloud package (ADR 0047): the browser's system voice reads the selected Chủ đề's subtree in preorder from its Ngăn chi tiết speaker button. Lazy chunk, off by default; no voice picker, no stored audio. Đọc to can be paused/resumed and its speed set to 0.75x–1.5x (device setting, `kwanmind.tts.v1`); speed changes apply from the next sentence. On browsers where `speechSynthesis.paused` never becomes true, the pause button is hidden and Stop remains the fallback (ADR 0092).
 _Avoid_: TTS trả phí, giọng đọc đám mây (in Vietnamese UI text)
 
 **Chế độ trình bày**:
@@ -262,7 +289,7 @@ _Avoid_: Mô tả
 The one persistent line attached to the canvas on the very first open on a device (ADR 0049): it says the open Bản đồ is the Bản mẫu they may freely edit and Hoàn tác, how to start editing/adding, and carries the word buttons "Vẽ bản đồ đầu tiên" (opens the Trợ lý first-map flow) and — only when templates are really in the build — "Bắt đầu từ mẫu"; it never auto-hides, suppresses smart hints while visible, and is remembered only on the device (`kwanmind.welcome.v1`). _Avoid_: modal chào mừng, tour hướng dẫn, banner quảng cáo
 
 **Dàn ý**:
-A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them. Since ADR 0048 it is also editable inline: tap/click selects (syncing the canvas selection), double-click/F2/second tap edits, Enter adds a sibling row, Tab/Shift+Tab indent/outdent, and the ⋮⋮ grip reorders. Editing keys are unified with the Map by ADR 0072 (Esc cancels the draft keeping previous text on both surfaces, Ctrl/⌘+Enter or blur commits, Tab/Shift+Tab indent/outdent the edited topic, Alt+Enter splits at the cursor on the Map only, and filtered-Outline Enter commits and finishes as the one named exception); Shortcuts and Guide wording is generated from / checked against the single key-contract table. Since ADR 0061 (amending ADR 0049) the selected/editing row shows full visible action labels (`⤢ Tới Bản đồ`, `＋ Thêm Chủ đề con`, `＋ Thêm dòng ngang hàng`, `↪ Thụt cấp`, `↩ Lùi cấp`, `↑ Chuyển lên`/`↓ Chuyển xuống`, grip `⋮⋮ Kéo để chuyển thứ tự`; full `title`/`aria-label` kept), wrapping to a second line inside the row when narrow instead of shrinking or clipping, and in search or only-unfinished mode rename is allowed but structural ops (add/indent/drag) stay off with a banner saying so. _Avoid_: Outline (in Vietnamese UI text)
+A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them. Since ADR 0048 it is also editable inline: tap/click selects (syncing the canvas selection), double-click/F2/second tap edits, Enter adds a sibling row, Tab/Shift+Tab indent/outdent, and the ⋮⋮ grip reorders. When a row is focused but not being edited, ArrowDown/ArrowUp move selection+focus to the next/previous row that is actually displayed (filtered-out or cap-hidden rows are skipped), stopping at the first/last row without wrapping (ADR 0094); this holds in normal, only-unfinished and search-result lists alike. Editing keys are unified with the Map by ADR 0072 (Esc cancels the draft keeping previous text on both surfaces, Ctrl/⌘+Enter or blur commits, Tab/Shift+Tab indent/outdent the edited topic, Alt+Enter splits at the cursor on both surfaces, and filtered-Outline Enter commits and finishes as the one named exception); Shortcuts and Guide wording is generated from / checked against the single key-contract table. Since ADR 0061 (amending ADR 0049) the selected/editing row shows full visible action labels (`⤢ Tới Bản đồ`, `＋ Thêm Chủ đề con`, `＋ Thêm dòng ngang hàng`, `↪ Thụt cấp`, `↩ Lùi cấp`, `↑ Chuyển lên`/`↓ Chuyển xuống`, grip `⋮⋮ Kéo để chuyển thứ tự`; full `title`/`aria-label` kept), wrapping to a second line inside the row when narrow instead of shrinking or clipping, and in search or only-unfinished mode rename is allowed but structural ops (add/indent/drag) stay off with a banner saying so. _Avoid_: Outline (in Vietnamese UI text)
 
 **Việc**:
 A Chủ đề whose checkbox exists — the thing the person ticks when done. Unfinished = unticked. _Avoid_: Task/Todo item (confuses Việc with Bài)
@@ -271,10 +298,14 @@ A Chủ đề whose checkbox exists — the thing the person ticks when done. Un
 A Chủ đề whose checkbox exists and is unticked. The Dàn ý can show only these, with the path to them; with a Hạn it sorts overdue first, then Hôm nay, then upcoming.
 
 **Hạn**:
-The local calendar day (`YYYY-MM-DD`, File field `due`, ADR 0045) the person sets for a Việc in the Ngăn chi tiết — by one-tap quick pick (Hôm nay / Ngày mai / +7 ngày / Cuối tuần, ADR 0052) or the native date input below it. Absent = no due date. _Avoid_: Deadline (implies an absolute moment), ngày hết hạn
+The local calendar day (`YYYY-MM-DD`, File field `due`, ADR 0045/0096) the person sets in the Ngăn chi tiết — by one-tap quick pick (Hôm nay / Ngày mai / +7 ngày / Cuối tuần, ADR 0052) or the native date input below it. On a Việc it is its deadline; on a plain Chủ đề it is a neutral milestone date (no "Quá hạn", no tick-to-clear). Absent = no date. _Avoid_: Deadline (implies an absolute moment), ngày hết hạn
+
+**Việc lặp**:
+A Việc with a recurrence (`rpt` = daily/weekly/monthly, File field beside `due`, ADR 0095): ticking it done rolls its Hạn to the next period and unticks it in the same undo step — no new Chủ đề is spawned. Only meaningful with a Hạn, and only on a Việc.
+_Avoid_: Việc định kỳ (in UI text — use "lặp"), recurring task spawn/copy
 
 **Quá hạn**:
-A Việc unticked whose Hạn is before local today, shown with icon+text (never colour alone, with the day count). Due today is the separate state "Hôm nay", not yet overdue. _Avoid_: Overdue standing alone without the day count
+A Việc unticked whose Hạn is before local today, shown with icon+text (never colour alone, with the day count); Việc-only — a plain Chủ đề past its milestone date shows only the neutral "Mốc" badge (ADR 0096), never Quá hạn. Due today is the separate state "Hôm nay", not yet overdue. _Avoid_: Overdue standing alone without the day count
 
 **Tiến độ**:
 The share of done checkbox children under a Chủ đề. It appears only when at least two children have checkboxes.
@@ -314,7 +345,7 @@ _Avoid_: File JSON (when the map format is meant)
 The first language of a File bản đồ. Missing translations are filled from it on export.
 
 **Panel File bản đồ**:
-The import/export panel (`JsonPanel`, ADR 0064) as four flow cards in working order: "File và dán JSON" (import/export/copy, file picker, collapsed manual-paste box, and the muted guarded sample reset at its foot) → "Đồng bộ mây" → "Trao đổi định dạng (OPML)" → "Chia sẻ và xuất bản" (each share action carries only its own one-line privacy warning). EN: "File & paste JSON" / "Cloud sync" / "Exchange format (OPML)" / "Share & Publish". When a cloud file is linked, the card shows an explicit emphasised status line "Đang liên kết: {file} · Đã lưu lên mây" / "Linked: {file} · Saved to cloud" (dirty state kept in the same line); no last-saved time is promised until a savedAt timestamp exists.
+The import/export panel (`JsonPanel`, ADR 0064) as four flow cards in working order: "File và dán JSON" (import, primary export downloads the File bản đồ as `{Bản đồ}.json` to the device, secondary "Xuất ra ô" puts the same JSON in the collapsed manual-paste box for hand-copying, file picker, and the muted guarded sample reset at its foot) → "Đồng bộ mây" → "Trao đổi định dạng (OPML)" → "Chia sẻ và xuất bản" (each share action carries only its own one-line privacy warning). EN: "File & paste JSON" / "Cloud sync" / "Exchange format (OPML)" / "Share & Publish". When a cloud file is linked, the card shows an explicit emphasised status line "Đang liên kết: {file} · Đã lưu lên mây" / "Linked: {file} · Saved to cloud" (dirty state kept in the same line); no last-saved time is promised until a savedAt timestamp exists.
 _Avoid_: một khối phẳng, wall of text, ô dán luôn mở
 
 **Bản mẫu**:
@@ -332,7 +363,7 @@ Drive; each linked Bản đồ keeps one file there, named once at link time.
 _Avoid_: Thư mục đồng bộ (it is not a sync folder; saving stays manual)
 
 **Liên kết chỉ-đọc**:
-A Bản đồ shared as `#map=` + base64url(deflate(JSON)) in the URL fragment (ADR 0037): text, positions and Liên kết chéo only — never Tiến độ or voice. Anyone with the link can read it; it has no expiry and cannot be revoked. Opening it is view-only; only "Lưu bản vào Thư viện" creates a copy.
+A Bản đồ shared as `#map=` + base64url(deflate(JSON)) in the URL fragment (ADR 0037): text, positions and Liên kết chéo only — never Tiến độ or voice. Anyone with the link can read it; it has no expiry and cannot be revoked. Opening it is view-only; only "Lưu bản vào Thư viện" creates a copy. Links created on a device are listed on that device only (ADR 0093 Decision 3: title, created date, expiry when set, the link) so the sender can re-copy them; removing an entry only tidies that device's list, never invalidates copies already sent, and the list never records who opened a link.
 
 **Trang chia sẻ chỉ-đọc (self-contained share page)**
 Một file `.html` tự chứa xuất từ Bản đồ (ADR 0043, gói lazy `share-view`): chỉ chữ, định nghĩa, cây Chủ đề và Liên kết chéo trong một trang tĩnh không script, mở được không cần Kwanmind. Người nhận chỉ xem, không sửa; dùng khi liên kết `#map=` quá dài. Không nhầm với cùng xem trực tiếp (live collaboration) — phần đó chờ Worker của người dùng, chưa có.

@@ -67,6 +67,27 @@ test("card copy uses plain-language lead with technical terms in parentheses (AD
   assert.ok(panel.indexOf("t.extAiLead") < panel.indexOf("t.extAiSkill"), "plain lead must sit above the download/copy buttons");
 });
 
+test("EU round-2 flow-21: paste toggle != Preview, empty Preview explains, copy failure shows prompt by hand", () => {
+  const strings = read("src/components/studio/strings.ts");
+  for (const needle of [
+    "Dán đoạn mã AI ngoài trả về",
+    "Paste code the external AI returned",
+    "Chưa có đoạn mã nào để xem trước. Dán đoạn mã AI ngoài trả về vào ô dán trước.",
+    "Nothing to preview yet. Paste the code the external AI returned into the paste box first.",
+    "Chưa chép được câu lệnh. Hãy chọn và chép tay nội dung câu lệnh bên dưới.",
+    "Couldn't copy the prompt. Select and copy the prompt text below by hand.",
+    "Câu lệnh dán vào ChatGPT… (chép tay nếu nút chép không được)",
+    "Prompt to paste into ChatGPT… (copy by hand if the Copy button fails)",
+  ]) assert.ok(strings.includes(needle), `missing copy: ${needle}`);
+  const panel = read("src/components/studio/JsonPanel.tsx");
+  assert.match(panel, /t\.extAiPasteToggle/, "paste-box toggle must not reuse the Preview label");
+  assert.ok(!/onClick=\{\(\) => previewExternal\(extRaw\)\} disabled/.test(panel), "Preview must stay clickable on an empty box so it can explain");
+  assert.match(panel, /setExtError\(t\.extAiNeedPaste\)/);
+  assert.match(panel, /setPromptCopyFailed\(true\)/);
+  assert.match(panel, /data-testid="extai-prompt-fallback"/);
+  assert.match(panel, /value=\{promptText\}/);
+});
+
 test("pasted AI output wrapped in ```json fences (with prose) parses", () => {
   const json = JSON.stringify(SAMPLE_FILE);
   const wrapped = `Đây là bản đồ của bạn:\n\`\`\`json\n${json}\n\`\`\`\nMình đã tóm tắt ở trên nhé.`;
@@ -96,6 +117,19 @@ test("AI paste variants that real chatbots emit still import (repro)", () => {
   const partial = parseMindmapTextDetailed(JSON.stringify({ langs: ["vi", "en"], root: { t: { vi: "Goc" }, l: 1, c: [{ t: { en: "Child" }, l: 2, c: [] }] } })).state;
   assert.equal(partial.nodes.length, 2, "partial translations filled");
   assert.ok(partial.nodes[0].text.en, "missing lang filled from primary");
+});
+
+test("EU round-5 flow-21 point-5: destination folder picker in external-AI card, duplicate-name warning in preview (non-blocking)", () => {
+  const strings = read("src/components/studio/strings.ts");
+  for (const needle of ["Thư mục đích", "Destination folder", "đã có trong thư mục này", "already exists in this folder"]) assert.ok(strings.includes(needle), `missing copy: ${needle}`);
+  const panel = read("src/components/studio/JsonPanel.tsx");
+  assert.match(panel, /data-testid="extai-dest-folder"/);
+  assert.match(panel, /extAiFolders/);
+  assert.match(panel, /t\.extAiDuplicateWarn/);
+  assert.match(panel, /onSaveExternalAi\(extRaw, extDestFolderId\)/);
+  const studio = read("src/components/mindmap-studio.tsx");
+  assert.match(studio, /saveExternalAi = \(raw: string, folderId: string \| null = null\)/);
+  assert.match(studio, /extAiFolders=\{lib\.folders\}/);
 });
 
 test("truly invalid pasted text keeps a strict plain-language VI/EN error", () => {

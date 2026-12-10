@@ -180,7 +180,9 @@ export function redoSession(s: SessionState): SessionState {
 }
 
 export type HistoryKind = "added" | "removed" | "text" | "moved" | "changed" | "initial";
-export interface HistoryEntry { index: number; at: number | undefined; kind: HistoryKind; topicText?: string; beforeText?: string; afterText?: string; isCurrent: boolean; isFuture: boolean; }
+export type HistoryChangeKind = "added" | "removed" | "text" | "def" | "icon" | "shape" | "color" | "url" | "due" | "done" | "recur" | "moved" | "media" | "links";
+export type HistoryCounts = Partial<Record<HistoryChangeKind, number>>;
+export interface HistoryEntry { index: number; at: number | undefined; kind: HistoryKind; counts?: HistoryCounts; topicText?: string; beforeText?: string; afterText?: string; isCurrent: boolean; isFuture: boolean; }
 
 function topicTextOf(m: MapState, id: number): string {
   const t = getTopic(m, id);
@@ -188,21 +190,55 @@ function topicTextOf(m: MapState, id: number): string {
   return t.text.vi ?? t.text[m.langs[0] ?? ""] ?? Object.values(t.text)[0] ?? "";
 }
 
-/** Label a step from the diff between consecutive snapshots (ADR 0041). */
-export function diffHistoryLabel(prev: MapState, next: MapState): { kind: HistoryKind; topicText?: string; beforeText?: string; afterText?: string } {
+const langMapEq = (a: Record<string,string>, b: Record<string,string>) => JSON.stringify(a)===JSON.stringify(b);
+
+/** Full diff counts per change type between consecutive snapshots (ADR 0041). */
+export function diffHistoryCounts(prev: MapState, next: MapState): HistoryCounts {
+  const counts: HistoryCounts = {};
+  const bump = (k: HistoryChangeKind) => { counts[k] = (counts[k] ?? 0) + 1; };
   const pm = new Map(prev.nodes.map((n) => [n.id, n]));
   const nm = new Map(next.nodes.map((n) => [n.id, n]));
-  for (const n of next.nodes) if (!pm.has(n.id)) { const tx = topicTextOf(next, n.id); return { kind: "added", topicText: tx, afterText: tx }; }
-  for (const n of prev.nodes) if (!nm.has(n.id)) { const tx = topicTextOf(prev, n.id); return { kind: "removed", topicText: tx, beforeText: tx }; }
+  for (const n of next.nodes) if (!pm.has(n.id)) bump("added");
+  for (const n of prev.nodes) if (!nm.has(n.id)) bump("removed");
   for (const n of next.nodes) {
-    const o = pm.get(n.id)!;
-    const ot = o.text.vi ?? Object.values(o.text)[0] ?? "";
-    const nt = n.text.vi ?? Object.values(n.text)[0] ?? "";
-    if (ot !== nt) return { kind: "text", topicText: nt, beforeText: ot, afterText: nt };
+    const o = pm.get(n.id); if (!o) continue;
+    if (!langMapEq(o.text, n.text)) bump("text");
+    if (!langMapEq(o.def, n.def)) bump("def");
+    if ((o.icon ?? null) !== (n.icon ?? null)) bump("icon");
+    if ((o.shape ?? null) !== (n.shape ?? null)) bump("shape");
+    if ((o.color ?? null) !== (n.color ?? null)) bump("color");
+    if ((o.url ?? null) !== (n.url ?? null)) bump("url");
+    if ((o.due ?? null) !== (n.due ?? null)) bump("due");
+    if ((o.rpt ?? null) !== (n.rpt ?? null)) bump("recur");
+    else if (((o.due ?? null) !== (n.due ?? null)) && n.rpt) bump("recur");
+    if ((o.done ?? null) !== (n.done ?? null)) bump("done");
+    if (o.parent !== n.parent) bump("moved");
+    if (JSON.stringify(o.image ?? null) !== JSON.stringify(n.image ?? null) || JSON.stringify(o.attachments ?? null) !== JSON.stringify(n.attachments ?? null)) bump("media");
   }
-  for (const n of next.nodes) if (pm.get(n.id)!.parent !== n.parent) return { kind: "moved", topicText: topicTextOf(next, n.id) };
-  if (prev.nodes.length !== next.nodes.length) return { kind: "changed" };
-  return { kind: "changed" };
+  const linkKey = (l: {from:number;to:number}) => `${Math.min(l.from,l.to)}-${Math.max(l.from,l.to)}`;
+  const pl = new Set(prev.links.map(linkKey)), nl = new Set(next.links.map(linkKey));
+  let linkDiff = 0;
+  for (const k of nl) if (!pl.has(k)) linkDiff++;
+  for (const k of pl) if (!nl.has(k)) linkDiff++;
+  if (linkDiff) counts.links = linkDiff;
+  return counts;
+}
+
+/** Label a step from the full diff (ADR 0041): primary kind kept for
+ *  single-type steps; multi-type steps are "changed" with counts so the
+ *  panel can summarise every type instead of only the first. */
+export function diffHistoryLabel(prev: MapState, next: MapState): { kind: HistoryKind; counts: HistoryCounts; topicText?: string; beforeText?: string; afterText?: string } {
+  const counts = diffHistoryCounts(prev, next);
+  const keys = Object.keys(counts) as HistoryChangeKind[];
+  if (keys.length === 1) {
+    const k = keys[0];
+    const pm = new Map(prev.nodes.map((n) => [n.id, n]));
+    if (k === "added") for (const n of next.nodes) if (!pm.has(n.id)) { const tx = topicTextOf(next, n.id); return { kind: "added", counts, topicText: tx, afterText: tx }; }
+    if (k === "removed") { const nm = new Map(next.nodes.map((n) => [n.id, n])); for (const n of prev.nodes) if (!nm.has(n.id)) { const tx = topicTextOf(prev, n.id); return { kind: "removed", counts, topicText: tx, beforeText: tx }; } }
+    if (k === "text") for (const n of next.nodes) { const o = pm.get(n.id)!; if (!langMapEq(o.text,n.text)) { const ot = o.text.vi ?? Object.values(o.text)[0] ?? ""; const nt = n.text.vi ?? Object.values(n.text)[0] ?? ""; return { kind: "text", counts, topicText: nt, beforeText: ot, afterText: nt }; } }
+    if (k === "moved") for (const n of next.nodes) if (pm.get(n.id)!.parent !== n.parent) return { kind: "moved", counts, topicText: topicTextOf(next, n.id) };
+  }
+  return { kind: "changed", counts };
 }
 
 /** Chronological timeline: undoStack oldest→current→redo (next first). Index = jump target. */
@@ -213,7 +249,7 @@ export function historyTimeline(s: SessionState): HistoryEntry[] {
   return states.map((st, i) => {
     if (i === 0) return { index: i, at: ats[i], kind: "initial" as const, topicText: topicTextOf(st, 1) || undefined, isCurrent: i === cur, isFuture: i > cur };
     const d = diffHistoryLabel(states[i - 1], st);
-    return { index: i, at: ats[i], kind: d.kind, topicText: d.topicText, beforeText: d.beforeText, afterText: d.afterText, isCurrent: i === cur, isFuture: i > cur };
+    return { index: i, at: ats[i], kind: d.kind, counts: d.counts, topicText: d.topicText, beforeText: d.beforeText, afterText: d.afterText, isCurrent: i === cur, isFuture: i > cur };
   });
 }
 
