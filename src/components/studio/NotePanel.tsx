@@ -69,6 +69,8 @@ interface Props {
   readAloud?: { label: string; onToggle: () => void } | null;
   studyToggles?: { id: string; label: string; pressed: boolean; onToggle: () => void }[];
   studyLoadError?: string | null;
+  onStudyRetry?: () => void;
+  definitionEmptyWarning?: string | null;
 }
 
 export function NotePanel({
@@ -122,6 +124,8 @@ export function NotePanel({
   readAloud = null,
   studyToggles,
   studyLoadError,
+  onStudyRetry,
+  definitionEmptyWarning,
 }: Props) {
   const [urlError, setUrlError] = useState(false);
   const [dueError, setDueError] = useState(false);
@@ -242,12 +246,14 @@ export function NotePanel({
           onChange={(e) => onDefinitionChange(e.target.value)}
           onKeyDown={onDefinitionKeyDown}
         />
+        {definitionEmptyWarning ? <div className="km-lb" role="note" style={{ marginTop: 4 }}>{definitionEmptyWarning}</div> : null}
         {langs.length > 1 ? (
           <div className="km-seg" role="group" aria-label={t.languageGroup} style={{ marginTop: 10 }}>
             {langs.map((lang) => (
               <button
                 key={lang}
                 className={curLang === lang ? "on" : ""}
+                aria-pressed={curLang === lang}
                 onClick={() => onLangChange(lang)}
               >
                 {lang.toUpperCase()}
@@ -279,7 +285,7 @@ export function NotePanel({
             <div role="group" aria-labelledby="km-due-label" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
               {duePicks.map((pick) => {
                 const pressed = dueValue === pick.value;
-                const label = pick.key === "today" ? t.dueToday : pick.key === "tomorrow" ? t.dueTomorrow : pick.key === "plus7" ? t.duePlus7 : t.dueWeekend;
+                const label = pick.key === "today" ? t.dueToday : pick.key === "tomorrow" ? t.dueTomorrow : pick.key === "plus7" ? t.duePlus7 : t.dueWeekendSat;
                 const [, mm, dd] = pick.value.split("-");
                 const dayLabel = curLang === "en" ? `${mm}/${dd}` : `${dd}/${mm}`;
                 return (
@@ -316,7 +322,7 @@ export function NotePanel({
             {dueValue ? <div className="km-lb" role="alert">{t.dueNonTaskHasDue.replace("{due}", dueValue)}</div> : null}
             <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
               <span className="km-lb" id="km-make-task-label">{t.dueNonTaskNote}</span>
-              <button type="button" className="km-task-switch" role="switch" aria-checked={false} aria-labelledby="km-make-task-label" onClick={onMakeTask} disabled={locked} style={{ marginLeft: "auto" }}><span aria-hidden="true" className="km-task-switch-state">{t.taskSwitchOff}</span><span aria-hidden="true" className="km-task-switch-track"><span className="km-task-switch-knob" /></span></button>
+              <button type="button" className="km-task-switch" role="switch" aria-checked={false} aria-labelledby="km-make-task-label" aria-label={`${t.dueNonTaskNote}: ${t.taskSwitchOff}`} onClick={onMakeTask} disabled={locked} style={{ marginLeft: "auto" }}><span aria-hidden="true" className="km-task-switch-state">{t.taskSwitchOff}</span><span aria-hidden="true" className="km-task-switch-track"><span className="km-task-switch-knob" /></span></button>
             </div>
           </div>
         ) : null}
@@ -328,12 +334,13 @@ export function NotePanel({
               <button type="button" data-testid={`study-toggle-${item.id}`} aria-pressed={item.pressed}
                 onClick={item.onToggle}
                 style={{ display: "block", width: "100%", marginTop: 4, minHeight: "var(--control-min)", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
-                {item.label}
+                <span>{item.label}</span>
+                <span aria-hidden="true" className={`km-togglepill${item.pressed ? " on" : ""}`}>{item.pressed ? t.featureOn : t.featureOff}</span>
               </button>
               {item.id === "due" ? <div className="km-lb" data-testid="due-open-only-note" style={{ marginTop: 4 }}>{t.dueOpenOnlyNote}</div> : null}
               </div>
             ))}
-            {studyLoadError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{studyLoadError}</div> : null}
+            {studyLoadError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{studyLoadError}{onStudyRetry ? <> <button type="button" onClick={onStudyRetry} style={{ minHeight: 48 }}>{t.retryLoad}</button></> : null}</div> : null}
           </div>
         ) : null}
         {showStyleGroup ? (
@@ -341,6 +348,7 @@ export function NotePanel({
             <button type="button" data-testid="rail-style-toggle" aria-expanded={groupsOpen.style} aria-controls="km-rail-style" onClick={() => toggleGroup("style")} style={{ minHeight: 48, width: "100%", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
               {t.styleGroup}{styleHasParts.length ? ` · ${t.moreHas.replace("{parts}", styleHasParts.join(", "))}` : ""}
             </button>
+            <div className="km-lb" data-testid="rail-style-desc" style={{ marginTop: 4 }}>{t.styleGroupDesc}</div>
             {groupsOpen.style ? (<>
               <div className="km-lb" style={{ marginTop: 4 }}>{t.moreHint}</div>
               <div id="km-rail-style">
@@ -383,6 +391,7 @@ export function NotePanel({
             <button type="button" data-testid="rail-media-toggle" aria-expanded={groupsOpen.media} aria-controls="km-rail-media" onClick={() => toggleGroup("media")} style={{ minHeight: 48, width: "100%", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
               {t.mediaGroup}{mediaHasParts.length ? ` · ${t.moreHas.replace("{parts}", mediaHasParts.join(", "))}` : ""}
             </button>
+            <div className="km-lb" data-testid="rail-media-desc" style={{ marginTop: 4 }}>{t.mediaGroupDesc}</div>
             {groupsOpen.media ? (<>
               <div className="km-lb" style={{ marginTop: 4 }}>{t.moreHint}</div>
               <div id="km-rail-media">

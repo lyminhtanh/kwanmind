@@ -23,6 +23,9 @@ test("rail groups: definition first, two named groups collapsed, outline collaps
   await expect(styleToggle).not.toContainText("Mở rộng thêm:");
   await expect(styleToggle).toHaveAttribute("aria-expanded", "false");
   await expect(mediaToggle).toHaveAttribute("aria-expanded", "false");
+  // ADR 0077: one-line descriptions visible while collapsed.
+  await expect(page.getByTestId("rail-style-desc")).toContainText("Biểu tượng, hình dạng và màu cho Chủ đề đang chọn");
+  await expect(page.getByTestId("rail-media-desc")).toContainText("Ảnh, file đính kèm và liên kết mở ngoài cho Chủ đề đang chọn");
   expect((await styleToggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
 
   // Collapsed: decoration hidden; reassurance hint only shows when a group opens.

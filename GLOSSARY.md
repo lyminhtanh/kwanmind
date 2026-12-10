@@ -199,8 +199,12 @@ _Avoid_: readonly, chế độ chỉ đọc (in Vietnamese UI text)
 
 **Quét chọn**:
 Selecting several Chủ đề at once by dragging a frame over empty canvas
-with the mouse (ADR 0034). Touch keeps its one-finger pan, so on touch a
-person selects several via the ⋯ "Chọn nhiều" path instead.
+with the mouse while holding Shift/Ctrl/⌘ (canvas-habits fix amending
+ADR 0034). A plain mouse drag on empty canvas pans, like touch's
+one-finger pan; on touch a person selects several via the ⋯ "Chọn nhiều"
+path instead. Dock/palette zoom keeps the view centre fixed, and each
+Bản đồ remembers its own view centre + zoom on this device
+(`kwanmind.view.v1:<mapId>`, never in the File bản đồ).
 _Avoid_: lasso, rubber-band (in Vietnamese UI text)
 
 **Hẹn giờ tập trung**:

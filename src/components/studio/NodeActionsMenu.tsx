@@ -7,6 +7,10 @@ export interface NodeMenuLabels {
   sibling: string;
   checkbox: string;
   collapse: string;
+  expandTopic: string;
+  collapseTopic: string;
+  featureOn: string;
+  featureOff: string;
   multi: string;
   branchFocus: string;
   exitBranchFocus: string;
@@ -68,6 +72,7 @@ export function NodeActionsMenu({
   isRoot,
   full,
   done,
+  collapsed,
   hasChildren,
   multiActive,
   branchFocused,
@@ -149,11 +154,12 @@ export function NodeActionsMenu({
                 aria-pressed={done !== null}
                 className={done !== null ? "on" : ""}
               >
-                {t.checkbox}
+                <span>{t.checkbox}</span>
+                <span aria-hidden="true" className={`km-togglepill${done !== null ? " on" : ""}`}>{done !== null ? t.featureOn : t.featureOff}</span>
               </button>
               {hasChildren ? (
-                <button role="menuitem" onClick={run(actions.toggleCollapse)}>
-                  {t.collapse}
+                <button role="menuitem" aria-expanded={!collapsed} onClick={run(actions.toggleCollapse)}>
+                  {collapsed ? t.expandTopic : t.collapseTopic}
                 </button>
               ) : null}
             </>
