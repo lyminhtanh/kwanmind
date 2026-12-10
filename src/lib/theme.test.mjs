@@ -5,6 +5,7 @@ import {
   THEME_STORAGE_KEY,
   effectiveDataset,
   isDarkTheme,
+  resolveEffectiveTheme,
 } from "./theme.ts";
 
 test("effectiveDataset keeps explicit choices and maps auto to null", () => {
@@ -23,6 +24,16 @@ test("isDarkTheme: explicit wins, auto follows the OS preference", () => {
   assert.equal(isDarkTheme("auto", false), false);
   assert.equal(isDarkTheme(null, true), true);
   assert.equal(isDarkTheme(null, false), false);
+});
+
+test("resolveEffectiveTheme: explicit wins, auto resolves from the OS preference", () => {
+  assert.equal(resolveEffectiveTheme("light", true), "light");
+  assert.equal(resolveEffectiveTheme("dark", false), "dark");
+  assert.equal(resolveEffectiveTheme("contrast", false), "contrast");
+  assert.equal(resolveEffectiveTheme("auto", true), "dark");
+  assert.equal(resolveEffectiveTheme("auto", false), "light");
+  assert.equal(resolveEffectiveTheme(null, true), "dark");
+  assert.equal(resolveEffectiveTheme(null, false), "light");
 });
 
 test("the init script reads the shared storage key", () => {

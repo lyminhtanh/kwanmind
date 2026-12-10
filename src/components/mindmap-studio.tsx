@@ -129,7 +129,7 @@ import {
 import { branchFocusRoles } from "@/lib/branch-focus";
 import { hasMediaRefs, parseTopicClipboard, serializeTopicBranch } from "@/lib/topic-clipboard";
 import { basePathUrl } from "@/lib/base-path";
-import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
+import { THEME_STORAGE_KEY, applyTheme, watchSystemTheme, type ThemeMode } from "@/lib/theme";
 import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import {
@@ -1117,6 +1117,10 @@ export function MindmapStudio() {
   const [themeOverride, setThemeOverride] = useState<ThemeMode | null>(null);
   const theme = themeOverride ?? storedTheme ?? "auto";
   const setTheme = (value: ThemeMode) => setThemeOverride(value);
+  const [systemDark, setSystemDark] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.matchMedia("(prefers-color-scheme: dark)").matches : false,
+  );
+  useEffect(() => watchSystemTheme(setSystemDark), []);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -1343,6 +1347,9 @@ export function MindmapStudio() {
   const finishingRef = useRef(false);
 
   const t = STR[ui];
+  const themeAutoLabel = systemDark ? t.themeAutoDark : t.themeAutoLight;
+  const themeLabel =
+    theme === "auto" ? themeAutoLabel : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast;
   const iconLabels: Record<TopicIconId, string> = {
     star: t.iconStar,
     flag: t.iconFlag,
@@ -4609,14 +4616,14 @@ export function MindmapStudio() {
           <button
             ref={themeBtnRef}
             className="km-iconbtn km-themebtn"
-            aria-label={`${t.themeQuick}: ${theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}`}
-            title={`${t.themeQuick}: ${theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}`}
+            aria-label={`${t.themeQuick}: ${themeLabel}`}
+            title={`${t.themeQuick}: ${themeLabel}`}
             data-testid="theme-quick-toggle"
             aria-haspopup="menu"
             aria-expanded={themeMenuOpen}
             onClick={() => setThemeMenuOpen((v) => !v)}
           >
-            <span className="km-seglabel">{theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}</span>
+            <span className="km-seglabel">{themeLabel}</span>
           </button>
           {themeMenuOpen ? (
             <>
@@ -4625,7 +4632,7 @@ export function MindmapStudio() {
                 <div className="km-lb">{t.themeGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.themeGroup}>
                   {([
-                    ["auto", t.themeAuto],
+                      ["auto", themeAutoLabel],
                     ["light", t.themeLight],
                     ["dark", t.themeDark],
                     ["contrast", t.themeContrast],
@@ -4702,7 +4709,7 @@ export function MindmapStudio() {
                 <div className="km-seg km-popseg" role="group" aria-label={t.themeGroup}>
                   {(
                     [
-                      ["auto", t.themeAuto],
+                    ["auto", themeAutoLabel],
                       ["light", t.themeLight],
                       ["dark", t.themeDark],
                       ["contrast", t.themeContrast],
