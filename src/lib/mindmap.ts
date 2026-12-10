@@ -18,7 +18,6 @@ export type { NodeSizeOptions, NodeSize } from "./node-size.ts";
 import { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank } from "./library-search.ts";
 export { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank };
 import {
-  ATTACHMENTS_MAX_PER_TOPIC,
   NODE_IMAGE_H,
   sanitizeAttachments,
   sanitizeAttachment,
@@ -30,6 +29,7 @@ import type {
   TopicInputImage,
 } from "./node-media.ts";
 
+export { setTopicImage, mediaBytesOf, addAttachment, removeAttachment } from "./node-media.ts";
 export type LangMap = Record<string, string>;
 export type { TopicIconId };
 
@@ -450,31 +450,6 @@ export function expandAncestors(state: MapState, id: number): MapState {
     if (parent?.collapsed) next = setCollapsed(next, parent.id, false);
   }
   return next;
-}
-
-/** Set (or clear) a topic's Hình dạng. Unknown shapes are a no-op; root allowed. */
-export function setTopicImage(state: MapState, id: number, image: NodeImageRef | null): MapState {
-  if (!getTopic(state, id)) return state;
-  const clean = image ? sanitizeNodeImage({ r: image.ref, h: image.hash, b: image.bytes, w: image.w, ht: image.h, m: image.mime }) : null;
-  if (image && !clean) return state;
-  return patch(state, id, { image: clean });
-}
-
-export function mediaBytesOf(state: MapState): number {
-  return state.nodes.reduce((sum, n) => sum + (n.image?.bytes ?? 0) + (n.attachments ?? []).reduce((a, x) => a + x.bytes, 0), 0);
-}
-export function addAttachment(state: MapState, id: number, raw: unknown): MapState {
-  const topic = getTopic(state, id); if (!topic) return state;
-  const clean = sanitizeAttachment(raw); if (!clean) return state;
-  const cur = topic.attachments ?? [];
-  if (cur.length >= ATTACHMENTS_MAX_PER_TOPIC || cur.some((a) => a.id === clean.id)) return state;
-  return patch(state, id, { attachments: [...cur, clean] });
-}
-export function removeAttachment(state: MapState, id: number, attachmentId: string): MapState {
-  const topic = getTopic(state, id); if (!topic?.attachments?.length) return state;
-  const next = topic.attachments.filter((a) => a.id !== attachmentId);
-  if (next.length === topic.attachments.length) return state;
-  return patch(state, id, { attachments: next.length ? next : null });
 }
 
 /** Set (or clear) a topic's Hình dạng. Unknown shapes are a no-op; root allowed. */
