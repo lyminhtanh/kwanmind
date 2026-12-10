@@ -140,6 +140,8 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-rail { display: none; position: relative; height: 100%; max-height: none; overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-sheet); padding: var(--space-lg); background: var(--surface); }
 .km-railhead { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: var(--space-sm); background: var(--surface); padding: 2px 0 calc(var(--space-xs) * 0.5); }
 .km-railcrumbs { flex: 1; min-width: 0; }
+.km-crumb-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: var(--space-xs); min-height: var(--control-min); }
+.km-crumb-btn:hover, .km-crumb-btn:focus-visible { color: var(--accent); }
 .km-gripwrap { display: none; flex: 1; justify-content: center; }
 .km-railclose { min-width: var(--control-min); min-height: var(--control-min); padding: calc(var(--space-xs) * 1.5) var(--space-md); flex: none; }
 .km-railresize { position: absolute; left: 0; top: 0; bottom: 0; width: 14px; transform: translateX(-50%); cursor: col-resize; touch-action: none; z-index: 7; }
@@ -211,6 +213,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 @media (hover: hover) and (pointer: fine) { .km-menucol button { min-height: 32px; padding-block: var(--space-xs); } }
 .km-rail.km-rail-can-down { mask-image: linear-gradient(to bottom, black calc(100% - var(--space-xl)), transparent); -webkit-mask-image: linear-gradient(to bottom, black calc(100% - var(--space-xl)), transparent); }
 .km-menucol button { text-align: left; }
+.km-menucol button[aria-current="true"] { background: var(--chip); color: var(--ink); font-weight: 600; }
 .km-disabledreason { color: var(--ink); font-size: var(--text-sm); }
 .km-menucol button[aria-disabled="true"], .km-paletteitem[aria-disabled="true"] { opacity: .75; }
 .km-layoutdesc { display:block; font-size: var(--text-xs, 0.75rem); opacity: 0.75; margin-top: 2px; white-space: normal; }

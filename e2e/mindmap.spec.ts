@@ -2119,8 +2119,15 @@ test("library folders: create inline, move by menu and drag, rename, delete retu
   const entryRow = page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" });
   await entryRow.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Chuyển vào thư mục" }).click();
+  await expect(page.getByRole("menuitem", { name: /Chưa vào thư mục/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("menuitem", { name: "Học tập", exact: true })).not.toHaveAttribute("aria-current", "true");
   await page.getByRole("menuitem", { name: "Học tập", exact: true }).click();
   await expect(folderRow).toContainText("1");
+  await entryRow.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Chuyển vào thư mục" }).click();
+  await expect(page.getByRole("menuitem", { name: /Học tập/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("menuitem", { name: /Chưa vào thư mục/ })).not.toHaveAttribute("aria-current", "true");
+  await page.locator(".km-popscrim").click();
   await expect(page.locator(".km-libtree")).toContainText("Next Token Prediction");
   // Create a second map at the root so the root group row exists, then drag back.
   await drawer.getByRole("button", { name: "＋ Bản đồ mới" }).click();

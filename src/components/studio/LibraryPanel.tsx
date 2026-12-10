@@ -42,6 +42,15 @@ interface Props {
   closeOnSelect: boolean;
   initialExpanded: string[] | null;
   onExpandedChange: (ids: string[]) => void;
+  // Session-only (host state, no localStorage): search/filter/sort survive close/reopen.
+  libSearchText: string;
+  onLibSearchTextChange: (v: string) => void;
+  libSearchQuery: string;
+  onLibSearchQueryChange: (v: string) => void;
+  libColorFilter: TopicColor | null;
+  onLibColorFilterChange: (v: TopicColor | null) => void;
+  libSort: "recent" | "name";
+  onLibSortChange: (v: "recent" | "name") => void;
   onCreateFolder: () => string | null;
   onRenameFolder: (id: string, name: string) => void;
   onDeleteFolder: (id: string) => void;
@@ -70,6 +79,14 @@ export function LibraryPanel({
   closeOnSelect,
   initialExpanded,
   onExpandedChange,
+  libSearchText: searchText,
+  onLibSearchTextChange: setSearchText,
+  libSearchQuery: searchQuery,
+  onLibSearchQueryChange: setSearchQuery,
+  libColorFilter: colorFilter,
+  onLibColorFilterChange: setColorFilter,
+  libSort,
+  onLibSortChange: setLibSort,
   onCreateFolder,
   onRenameFolder,
   onDeleteFolder,
@@ -100,19 +117,15 @@ export function LibraryPanel({
   const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
   const [moveForEntry, setMoveForEntry] = useState<string | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
-  const [searchText, setSearchText] = useState("");
   const [showTemplates, setShowTemplates] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [templatePreviewBody, setTemplatePreviewBody] = useState<TemplateBody | null>(null);
   const [templatePreviewError, setTemplatePreviewError] = useState(false);
   const [selectedUserTemplateId, setSelectedUserTemplateId] = useState<string | null>(null);
   const previewSeqRef = useRef(0);
-  const [colorFilter, setColorFilter] = useState<TopicColor | null>(null);
   const colorLabelsLib: Record<TopicColor, string> = { mint: t.topicColorMint, blush: t.topicColorBlush, lavender: t.topicColorLavender, horn: t.topicColorHorn, neutral: t.topicColorNeutral };
   const presentColors = TOPIC_COLOR_IDS.filter((c) => c !== "neutral" && liveAll.some((e) => stateHasTopicColor(e.state, c)));
   const colorCount = (c: TopicColor) => liveAll.filter((e) => stateHasTopicColor(e.state, c)).length;
-  const [searchQuery, setSearchQuery] = useState("");
-  const [libSort, setLibSort] = useState<"recent" | "name">("recent");
   const dupCount = new Map<string, number>();
   for (const e of liveAll) { const k = foldForSearch(e.name); dupCount.set(k, (dupCount.get(k) ?? 0) + 1); }
   const folderPathOf = (e: (typeof liveAll)[number]) => lib.folders.find((f) => f.id === e.folderId)?.name ?? t.notInFolder;
@@ -453,25 +466,27 @@ export function LibraryPanel({
                         <>
                           <button
                             role="menuitem"
+                            aria-current={!entry.folderId || !folderIds.has(entry.folderId) ? "true" : undefined}
                             onClick={() => {
                               onMoveEntry(entry.id, null);
                               setOpenMenuKey(null);
                               setMoveForEntry(null);
                             }}
                           >
-                            {t.notInFolder}
+                            {!entry.folderId || !folderIds.has(entry.folderId) ? "✓ " : ""}{t.notInFolder}
                           </button>
                           {folders.map((f) => (
                             <button
                               key={f.id}
                               role="menuitem"
+                              aria-current={entry.folderId === f.id ? "true" : undefined}
                               onClick={() => {
                                 onMoveEntry(entry.id, f.id);
                                 setOpenMenuKey(null);
                                 setMoveForEntry(null);
                               }}
                             >
-                              {f.name}
+                              {entry.folderId === f.id ? "✓ " : ""}{f.name}
                             </button>
                           ))}
                         </>
