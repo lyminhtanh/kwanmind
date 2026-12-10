@@ -235,7 +235,11 @@ _Avoid_: Pomodoro (in Vietnamese UI text)
 
 **Phiên tập trung**:
 One completed work stretch of the Hẹn giờ tập trung, counted per Chủ đề
-on this device only. It is never written into the File bản đồ.
+on this device only. It is never written into the File bản đồ. The panel
+shows, under the session count, one small line for the topic's most recent
+session (“Lần học gần nhất: {date} — {minutes} phút” / “Last study session:
+{date} — {minutes} min”, minutes summed over that topic's sessions),
+hidden until the topic has a completed session.
 _Avoid_: Pomodoro (in Vietnamese UI text)
 
 **Giọng đọc Chủ đề**:
