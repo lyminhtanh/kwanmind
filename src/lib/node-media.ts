@@ -1,8 +1,12 @@
 // ADR 0097 L4 (slice 4): extracted verbatim from ./mindmap.ts (node image +
 // attachment constants, types and sanitizers). Behaviour unchanged;
 // ./mindmap.ts re-exports these from here until the L3 barrel removal.
-// MapState setters (setTopicImage/addAttachment/...) stay in ./mindmap.ts:
-// they need its internal patch() helper.
+// ADR 0097 slice 14: MapState setters (setTopicImage/mediaBytesOf/
+// addAttachment/removeAttachment) moved verbatim from ./mindmap.ts below;
+// ./mindmap.ts re-exports them temporarily until the barrel-removal slice.
+
+import { getTopic } from "./tree.ts";
+import type { MapState, Topic } from "./mindmap.ts";
 
 export interface TopicInputImage {
   r: string; h: string; b: number; w: number; ht: number; m: string;
@@ -80,3 +84,37 @@ export function sanitizeAttachments(raw: unknown): { ok: AttachmentRef[]; skippe
   }
   return { ok, skipped };
 }
+
+
+function patchTopic(state: MapState, id: number, changes: Partial<Topic>): MapState {
+  return {
+    ...state,
+    nodes: state.nodes.map((n) => (n.id === id ? { ...n, ...changes } : n)),
+  };
+}
+
+/** Set (or clear) a topic's Hình dạng. Unknown shapes are a no-op; root allowed. */
+export function setTopicImage(state: MapState, id: number, image: NodeImageRef | null): MapState {
+  if (!getTopic(state, id)) return state;
+  const clean = image ? sanitizeNodeImage({ r: image.ref, h: image.hash, b: image.bytes, w: image.w, ht: image.h, m: image.mime }) : null;
+  if (image && !clean) return state;
+  return patchTopic(state, id, { image: clean });
+}
+
+export function mediaBytesOf(state: MapState): number {
+  return state.nodes.reduce((sum, n) => sum + (n.image?.bytes ?? 0) + (n.attachments ?? []).reduce((a, x) => a + x.bytes, 0), 0);
+}
+export function addAttachment(state: MapState, id: number, raw: unknown): MapState {
+  const topic = getTopic(state, id); if (!topic) return state;
+  const clean = sanitizeAttachment(raw); if (!clean) return state;
+  const cur = topic.attachments ?? [];
+  if (cur.length >= ATTACHMENTS_MAX_PER_TOPIC || cur.some((a) => a.id === clean.id)) return state;
+  return patchTopic(state, id, { attachments: [...cur, clean] });
+}
+export function removeAttachment(state: MapState, id: number, attachmentId: string): MapState {
+  const topic = getTopic(state, id); if (!topic?.attachments?.length) return state;
+  const next = topic.attachments.filter((a) => a.id !== attachmentId);
+  if (next.length === topic.attachments.length) return state;
+  return patchTopic(state, id, { attachments: next.length ? next : null });
+}
+
