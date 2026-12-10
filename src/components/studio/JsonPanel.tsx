@@ -168,13 +168,14 @@ export function JsonPanel({
       {onSaveExternalAi ? (
         <section className="km-iocard" aria-label={t.extAiCard}>
           <h3 className="km-iocard-t">{t.extAiCard}</h3>
+          <p className="km-hint">{t.extAiLead}</p>
           <p className="km-hint">{t.extAiHint}</p>
           <div className="km-cloudrow">
             <a href={`${base}/prompts/kwanmind-map/SKILL.md`} download>
               <button type="button">{t.extAiSkill}</button>
             </a>
             <button type="button" onClick={() => void copyPrompt()}>
-              {t.extAiCopyPrompt} ({promptLang.toUpperCase()})
+              {t.extAiCopyPrompt.replace("{lang}", promptLang.toUpperCase())}
             </button>
             <button
               type="button"

@@ -9,7 +9,7 @@ Status: accepted (PO external-AI; implemented). Nguồn: PO đối chiếu File/
 3. Import là **xem trước rồi lưu khi người dùng chọn** (precedent ADR 0037): dán JSON hoặc chọn file `.json` qua parser File sẵn có → hiện tiêu đề/số Chủ đề hoặc lỗi parser → nút "Lưu vào Thư viện" mới tạo Bản đồ mới. Không tự lưu, không thay Bản đồ hiện tại.
 4. Giới hạn sinh do prompt tự ràng: ≤60 nút, sâu ≤3 mức, `t` ≤120 ký tự, `d` ≤600 ký tự; bài dài chia nhiều File. Cấm `im`/`at`; chỉ dùng `i/u/s/col/due` trong tập giá trị liệt kê. OPML (ADR 0029) là dự phòng thứ ba một chiều (khi model không xuất được JSON hợp lệ), ghi rõ mất `col`/icon/`due`/checkbox.
 5. Guide Worker (ADR 0017) giữ nguyên phạm vi trả lời how-to; không mở endpoint sinh Bản đồ từ tài liệu người dùng.
-6. Thẻ "Tạo bằng AI ngoài" đặt trong panel Import/Export (JsonPanel, sau card File, trước Cloud), kèm cảnh báo riêng tư hai chiều: app không gửi gì đi; nội dung dán cho nền tảng AI ngoài (gồm PDF/tài liệu học) nằm trên máy chủ của nền tảng đó — Kwanmind không thấy và không giữ. Không đặt trong panel Cloud/sync.
+6. Thẻ "Tạo bằng AI ngoài" đặt trong panel Import/Export (JsonPanel, sau card File, trước Cloud), kèm cảnh báo riêng tư hai chiều: app không gửi gì đi; nội dung dán cho nền tảng AI ngoài (gồm PDF/tài liệu học) nằm trên máy chủ của nền tảng đó — Kwanmind không thấy và không giữ. Không đặt trong panel Cloud/sync. Nguyên tắc nhãn (PO feedback lần 26): dòng giải thích đời thường đặt ngay trên thẻ, dưới tiêu đề “Tạo bằng AI ngoài”, trước hai nút tải/chép; thuật ngữ kỹ thuật (`SKILL.md`/`prompt`/`JSON`) chỉ xuất hiện trong ngoặc hoặc ở dòng phụ cho người rành; đổi nhãn không đổi hành vi (vẫn một khối JSON `MindmapFile`, vẫn xem trước rồi mới lưu).
 
 ## Không đổi
 
