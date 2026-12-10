@@ -272,11 +272,12 @@ export function NotePanel({
           >
             {[1, 2, 3].map((value) => (
               <option key={value} value={value} disabled={value < parentLevel}>
-                {value}
+                {value}{value < parentLevel ? ` — ${t.levelBelowParentLocked.replace("{parent}", String(parentLevel))}` : ""}
               </option>
             ))}
           </select>
         </label>
+        {parentLevel > 1 && !selectedIsRoot ? <div className="km-lb" role="note" data-testid="level-below-parent-note" style={{ marginTop: 4 }}>{t.levelBelowParentLocked.replace("{parent}", String(parentLevel))}</div> : null}
         <button type="button" className={`km-info-btn${hintOpen ? " on" : ""}`} aria-label={t.hintLevel} title={t.hintLevel} aria-expanded={hintOpen} aria-controls="km-hint-level" onClick={() => setHintOpen((v) => !v)} style={{ marginTop: 2 }}><span aria-hidden="true">ⓘ</span> {t.explainLevel}</button>
         {hintOpen ? <div id="km-hint-level" className="km-lb" role="note" style={{ marginTop: 4 }}>{t.hintLevel}</div> : null}
         {onDueChange ? (

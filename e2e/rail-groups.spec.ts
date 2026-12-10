@@ -112,3 +112,28 @@ test("due note: plain topic shows switch line, turning on reveals the due group"
   await rail.getByRole("button", { name: /Chọn ngày khác/ }).click();
   await expect(rail.locator("#km-due")).toBeVisible();
 });
+
+test("rail groups: level below parent is labelled locked, definition stays above decoration", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  const rail = page.locator(".km-rail");
+  await expect(rail).toBeVisible();
+  await page.getByTestId("rail-outline-toggle").click();
+  const items = rail.locator(".km-outline-item");
+  const count = await items.count();
+  let lockedSeen = false;
+  for (let i = 0; i < count; i++) {
+    await items.nth(i).click();
+    const note = page.getByTestId("level-below-parent-note");
+    if ((await note.count()) > 0 && (await note.first().isVisible().catch(() => false))) {
+      await expect(note.first()).toContainText("Không nhỏ hơn Mức của Chủ đề cha");
+      lockedSeen = true;
+      break;
+    }
+  }
+  expect(lockedSeen).toBe(true);
+  const defBox = await rail.locator("textarea").first().boundingBox();
+  const styleBox = await page.getByTestId("rail-style-toggle").boundingBox();
+  expect(defBox && styleBox && defBox.y < styleBox.y).toBe(true);
+});
