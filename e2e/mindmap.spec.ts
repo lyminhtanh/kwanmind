@@ -2549,6 +2549,7 @@ test("more menu: feature toggles show On/Off pill switch, Lock only in top bar (
     await expect(sw).toContainText("Tắt");
   }
   await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
   await lockBtn.click();
   await expect(page.locator("header").getByRole("button", { name: "Mở khóa" })).toBeVisible();
   await expect(page.locator("header").getByRole("button", { name: "Mở khóa" })).toContainText("Mở khóa");
