@@ -32,8 +32,8 @@ test("ADR 0070: 360px starts auto-compact pill (Undo/Redo/Fit labelled, >=48px),
   for (const sel of [".km-dock-undo", ".km-dock-redo", ".km-dock-fit", ".km-dock-expand"]) {
     const box = await page.locator(`.km-dock-collapsed ${sel}`).boundingBox();
     expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThanOrEqual(44);
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.width).toBeGreaterThanOrEqual(48);
+    expect(box!.height).toBeGreaterThanOrEqual(48);
     await expect(page.locator(`.km-dock-collapsed ${sel}`)).toBeVisible();
   }
   await page.getByRole("button", { name: /Hiện thanh công cụ/ }).click();

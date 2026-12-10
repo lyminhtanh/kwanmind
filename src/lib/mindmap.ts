@@ -69,6 +69,8 @@ export interface TopicInput {
   col?: string;
   /** Hạn của Việc (ADR 0045): ngày local YYYY-MM-DD, vắng = không hạn. */
   due?: string;
+  /** Lặp của Việc (ADR 0095): vắng = không lặp. Chỉ serialize khi có due + là Việc. */
+  rpt?: string;
 }
 
 export interface TopicInputAttachment {
@@ -183,6 +185,8 @@ export interface Topic {
   color?: TopicColor | null;
   /** Hạn (ADR 0045): local YYYY-MM-DD or null/absent = no due date. Only meaningful on a Việc (done!==null). */
   due?: string | null;
+  /** Lặp (ADR 0095): daily/weekly/monthly or null/absent. Chỉ có nghĩa trên Việc có hạn. */
+  rpt?: Recurrence | null;
   x: number;
   y: number;
   collapsed: boolean;
@@ -403,18 +407,30 @@ export function clampManualZoom(z: number): number {
   return Math.max(MANUAL_MIN_ZOOM, Math.min(MANUAL_MAX_ZOOM, z));
 }
 
+/**
+ * One discrete manual zoom step (+/- buttons, dock + palette) computed from
+ * the CURRENT zoom, never by clamping an absolute target to the manual
+ * floor. Step size = min(0.15, max(0.03, 60% of current)): at the normal
+ * range (>= 0.3) this is the historic fixed 0.15 step; down in overview
+ * (< 0.3, reached via Fit) it shrinks proportionally, so zooming in from
+ * 0.05 lands at 0.08 instead of snapping straight to the 0.3 floor.
+ * Direction floors (ADR 0071 intent preserved): zooming out stops at the
+ * 0.3 legibility floor from the normal range, and only inside overview
+ * does it step down toward the 0.05 fit floor; zooming in is never
+ * clamped UP to 0.3. Continuous wheel/pinch still use clampManualZoom.
+ */
+export function stepManualZoom(current: number, direction: 1 | -1): number {
+  const step = Math.min(0.15, Math.max(0.03, current * 0.6));
+  if (direction === 1) return Math.min(MANUAL_MAX_ZOOM, current + step);
+  const floor = current < MANUAL_MIN_ZOOM ? FIT_MIN_ZOOM : MANUAL_MIN_ZOOM;
+  return Math.max(floor, current - step);
+}
+
 /** Overview territory (ADR 0071): fit zoom below the manual floor. */
 export function isOverviewZoom(zoom: number): boolean {
   return zoom < MANUAL_MIN_ZOOM;
 }
 
-/** Presentation start (ADR 0071): step of the selected topic when present in
- *  the frozen step list, otherwise the overview step (0). */
-export function presentationStartIndex(steps: PresentationStep[], selectedId: number | null): number {
-  if (selectedId === null) return 0;
-  const idx = steps.findIndex((st) => st.kind === "topic" && st.topicId === selectedId);
-  return idx >= 0 ? idx : 0;
-}
 
 export interface FitView {
   zoom: number;
@@ -509,6 +525,14 @@ export function treeNavTarget(
 
 export function descendantsOf(state: MapState, id: number): number[] {
   return childrenOf(state, id).flatMap((c) => [c.id, ...descendantsOf(state, c.id)]);
+}
+
+/** How many Chủ đề sit under `id` at any depth — shown on the canvas
+ * collapse button while the branch is collapsed so a bare "+" does not
+ * hide that work exists below (round-4 EU feedback). Pure count of the
+ * subtree; 0 for a leaf or unknown id. */
+export function hiddenDescendantCount(state: MapState, id: number): number {
+  return descendantsOf(state, id).length;
 }
 
 /** Subtree text in preorder for read-aloud (ADR 0047): primary lang by
@@ -672,64 +696,39 @@ export function flattenOutline(
     .flatMap(walk);
 }
 
-export type PresentationStep = { kind: "overview" } | { kind: "topic"; topicId: number };
-
-/**
- * Presentation steps (PO-SL2, ADR 0028): an overview pseudo-step followed
- * by every topic at or below the entry detail level in preorder, exactly
- * like `flattenOutline` order but including descendants of collapsed
- * branches. `collapsedAtEntry` is part of the frozen entry snapshot; the
- * step list itself never skips collapsed topics.
- */
-export function buildPresentationSteps(
-  state: MapState,
-  maxLevel: number,
-  collapsedAtEntry: ReadonlySet<number> | readonly number[] = [],
-): PresentationStep[] {
-  void collapsedAtEntry;
-  const walk = (n: Topic): number[] => [
-    n.id,
-    ...childrenOf(state, n.id)
-      .filter((c) => c.level <= maxLevel)
-      .flatMap(walk),
-  ];
-  const ids = rootsOf(state)
-    .filter((r) => r.level <= maxLevel)
-    .flatMap(walk);
-  return [{ kind: "overview" }, ...ids.map((topicId): PresentationStep => ({ kind: "topic", topicId }))];
-}
-
-/**
- * The visible state at a presentation step, computed from the entry
- * snapshot: ancestors of every topic step up to `index` are virtually
- * expanded on a clone, so going backwards re-collapses later branches by
- * prefix. The snapshot itself is never mutated.
- */
-export function presentationVirtualState(
-  state: MapState,
-  steps: PresentationStep[],
-  index: number,
-): MapState {
-  const expanded = new Set<number>();
-  const last = Math.max(0, Math.min(index, steps.length - 1));
-  for (let i = 1; i <= last; i += 1) {
-    const step = steps[i];
-    if (step.kind !== "topic") continue;
-    let parentId = getTopic(state, step.topicId)?.parent ?? 0;
-    while (parentId !== 0) {
-      expanded.add(parentId);
-      parentId = getTopic(state, parentId)?.parent ?? 0;
-    }
-  }
-  if (expanded.size === 0) return cloneState(state);
-  const clone = cloneState(state);
-  clone.nodes = clone.nodes.map((n) => (expanded.has(n.id) ? { ...n, collapsed: false } : n));
-  return clone;
-}
 
 /** Fold a string for outline search: đ→d, strip accents (NFD), lowercase. */
 export function foldForSearch(value: string): string {
   return foldWithMap(value).folded;
+}
+
+/** Max Bản đồ shown for one Thư viện search (content matches can be many). */
+export const LIBRARY_SEARCH_MAX_RESULTS = 20;
+
+/**
+ * Rank one Thư viện entry against an already-folded query:
+ * 0 = map name matches, 1 = a Chủ đề text (any language) matches,
+ * 2 = a Định nghĩa (any language) matches, -1 = no match.
+ * Name matches always rank ahead of content matches.
+ */
+export function librarySearchRank(
+  entry: Pick<LibraryEntry, "name" | "state">,
+  foldedQuery: string,
+): 0 | 1 | 2 | -1 {
+  if (!foldedQuery) return 0;
+  if (foldForSearch(entry.name).includes(foldedQuery)) return 0;
+  let defMatch = false;
+  for (const n of entry.state.nodes) {
+    for (const v of Object.values(n.text ?? {})) {
+      if (v && foldForSearch(v).includes(foldedQuery)) return 1;
+    }
+    if (!defMatch) {
+      for (const v of Object.values(n.def ?? {})) {
+        if (v && foldForSearch(v).includes(foldedQuery)) { defMatch = true; break; }
+      }
+    }
+  }
+  return defMatch ? 2 : -1;
 }
 
 function foldWithMap(value: string): { folded: string; starts: number[]; ends: number[] } {
@@ -1179,9 +1178,35 @@ export function setDefinition(state: MapState, id: number, lang: string, value: 
   return patch(state, id, { def: { ...topic.def, [lang]: value } });
 }
 
-export function setDone(state: MapState, id: number, done: boolean | null): MapState {
-  if (!getTopic(state, id)) return state;
+export function setDone(state: MapState, id: number, done: boolean | null, todayISO: string = localTodayISO()): MapState {
+  const t = getTopic(state, id); if (!t) return state;
+  const rpt = sanitizeRecurrence(t.rpt); const due = sanitizeDueDate(t.due);
+  if (done === true && t.done === false && rpt && due) {
+    return patch(state, id, { done: false, due: nextDueDate(due, rpt, todayISO) });
+  }
   return patch(state, id, { done });
+}
+export type Recurrence = "daily" | "weekly" | "monthly";
+export const RECURRENCES: readonly Recurrence[] = ["daily", "weekly", "monthly"];
+export function sanitizeRecurrence(v: unknown): Recurrence | null {
+  return typeof v === "string" && (RECURRENCES as readonly string[]).includes(v) ? v as Recurrence : null;
+}
+/** ADR 0095: next due from current due if on/early, else today+period; monthly clamps to month-end. */
+export function nextDueDate(due: string, rpt: Recurrence, todayISO: string): string {
+  const base = due < todayISO ? todayISO : due;
+  if (rpt === "daily") return addDueDays(base, 1);
+  if (rpt === "weekly") return addDueDays(base, 7);
+  const [y,m,d] = base.split("-").map(Number);
+  const nm = m === 12 ? 1 : m + 1, ny = m === 12 ? y + 1 : y;
+  const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  const pad=(n:number)=>String(n).padStart(2,"0");
+  return `${ny}-${pad(nm)}-${pad(Math.min(d,last))}`;
+}
+export function setRecurrence(state: MapState, id: number, rpt: Recurrence | null): MapState {
+  const t = getTopic(state, id); if (!t) return state;
+  if (rpt !== null && !RECURRENCES.includes(rpt)) return state;
+  if (rpt !== null && !sanitizeDueDate(t.due)) return state;
+  return patch(state, id, { rpt });
 }
 
 /** Hạn validity (ADR 0045): YYYY-MM-DD and a real calendar day. */
@@ -1217,11 +1242,11 @@ export function dueDayDiff(due: string, today: string): number {
   const p=(x:string)=>{const [y,m,d]=x.split("-").map(Number); return Date.UTC(y,m-1,d);};
   return Math.round((p(due)-p(today))/86400000);
 }
-export type DueStatus = "none" | "done" | "overdue" | "today" | "upcoming";
+export type DueStatus = "none" | "done" | "overdue" | "today" | "upcoming" | "milestone";
 export function dueStatus(topic: Pick<Topic,"done"|"due">, today: string = localTodayISO()): DueStatus {
   const due = sanitizeDueDate(topic.due); if (!due) return "none";
   if (topic.done === true) return "done";
-  if (topic.done !== false) return "none"; // hạn chỉ gắn với Việc (checkbox)
+  if (topic.done === null) return "milestone"; // ADR 0096: Chủ đề thường = mốc ngày trung tính, không Quá hạn/Đã xong
   const diff = dueDayDiff(due, today);
   return diff < 0 ? "overdue" : diff === 0 ? "today" : "upcoming";
 }
@@ -1229,10 +1254,10 @@ export function setDue(state: MapState, id: number, due: string | null): MapStat
   const t = getTopic(state, id); if (!t) return state;
   const clean = due === null || due === "" ? null : sanitizeDueDate(due);
   if (due && !clean) return state;
-  return patch(state, id, { due: clean });
+  return patch(state, id, clean ? { due: clean } : { due: null, rpt: null });
 }
 export function compareDue(a: Topic, b: Topic, today: string = localTodayISO()): number {
-  const rank=(t:Topic)=>{const s=dueStatus(t,today); return s==="overdue"?0:s==="today"?1:s==="upcoming"?2:3;};
+  const rank=(t:Topic)=>{const s=dueStatus(t,today); return s==="overdue"?0:s==="today"?1:s==="upcoming"?2:s==="milestone"?3:s==="done"?4:5;};
   const r=rank(a)-rank(b); if(r) return r;
   return (sanitizeDueDate(a.due) ?? "9999-12-31").localeCompare(sanitizeDueDate(b.due) ?? "9999-12-31");
 }
@@ -1262,6 +1287,7 @@ export function isCollapsedOnlyChange(a: MapState, b: MapState): boolean {
       x.icon !== y.icon ||
       (x.url ?? null) !== (y.url ?? null) ||
       (x.due ?? null) !== (y.due ?? null) ||
+      (x.rpt ?? null) !== (y.rpt ?? null) ||
       (x.shape ?? null) !== (y.shape ?? null) ||
       JSON.stringify(x.attachments ?? []) !== JSON.stringify(y.attachments ?? []) ||
       normalizeTopicColor(x.color) !== normalizeTopicColor(y.color)
@@ -1321,6 +1347,16 @@ export function setTopicColor(state: MapState, id: number, color: TopicColor | n
   if (!getTopic(state, id)) return state;
   if (color !== null && !(TOPIC_COLOR_IDS as readonly string[]).includes(color)) return state;
   return patch(state, id, { color: color === "neutral" ? null : color });
+}
+
+/** Apply one Nhãn màu to a Chủ đề and every descendant in a single returned state (one Hoàn tác step). */
+export function setTopicColorForBranch(state: MapState, id: number, color: TopicColor | null): MapState {
+  if (!getTopic(state, id)) return state;
+  if (color !== null && !(TOPIC_COLOR_IDS as readonly string[]).includes(color)) return state;
+  const value = color === "neutral" ? null : color;
+  let next = state;
+  for (const branchId of [id, ...descendantsOf(state, id)]) next = patch(next, branchId, { color: value });
+  return next;
 }
 
 export function setTopicShape(state: MapState, id: number, shape: TopicShape | null): MapState {
@@ -2151,6 +2187,7 @@ export function parseMindmapDetailed(input: unknown): {
   skippedImages: SkippedImage[];
   skippedAttachments: { path: string; ref: string }[];
   skippedDueDates: { path: string; value: string }[];
+  skippedRecurrences: { path: string; value: string }[];
 } {
   const errors: string[] = [];
   const file = (input ?? {}) as Partial<MindmapFile>;
@@ -2199,6 +2236,7 @@ export function parseMindmapDetailed(input: unknown): {
   const skippedImages: SkippedImage[] = [];
   const skippedAttachments: { path: string; ref: string }[] = [];
   const skippedDueDates: { path: string; value: string }[] = [];
+  const skippedRecurrences: { path: string; value: string }[] = [];
   let nextId = 1;
   const build = (n: TopicInput, parent: number, parentLevel: number, path: string) => {
     const level = Math.max(n.l ?? 1, parentLevel);
@@ -2233,6 +2271,12 @@ export function parseMindmapDetailed(input: unknown): {
       due = sanitizeDueDate(rawDue);
       if (!due) skippedDueDates.push({ path, value: String(rawDue) });
     }
+    let rpt: Recurrence | null = null;
+    const rawRpt: unknown = (n as TopicInput).rpt;
+    if (rawRpt !== null && rawRpt !== undefined) {
+      rpt = sanitizeRecurrence(rawRpt);
+      if (!rpt) skippedRecurrences.push({ path, value: String(rawRpt) });
+    }
     let url: string | null = null;
     const rawUrl: unknown = (n as TopicInput).u;
     if (rawUrl !== null && rawUrl !== undefined) {
@@ -2264,6 +2308,7 @@ export function parseMindmapDetailed(input: unknown): {
       icon,
       url,
       due,
+      rpt,
       shape,
       color,
       image,
@@ -2282,50 +2327,23 @@ export function parseMindmapDetailed(input: unknown): {
     source: file.source ?? "",
     nextId,
   };
-  return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks, skippedShapes, skippedTopicColors, skippedImages, skippedAttachments, skippedDueDates };
+  return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks, skippedShapes, skippedTopicColors, skippedImages, skippedAttachments, skippedDueDates, skippedRecurrences };
 }
 
-/** Write a state back to the file format, filling gaps with the primary lang. */
-export function serializeMindmap(
-  state: MapState,
-  primaryLang: string,
-): { file: MindmapFile; filledTranslations: number; missingDefinitions: number } {
-  let filledTranslations = 0;
-  let missingDefinitions = 0;
-  const build = (n: Topic, parentLevel: number): TopicInput => {
-    const level = Math.max(n.level, parentLevel);
-    const text: LangMap = {};
-    const def: LangMap = {};
-    for (const lang of state.langs) {
-      if (n.text[lang]) text[lang] = n.text[lang];
-      else {
-        text[lang] = n.text[primaryLang] ?? Object.values(n.text)[0] ?? "";
-        filledTranslations += 1;
-      }
-      if (n.def[lang]) def[lang] = n.def[lang];
-    }
-    if (!Object.keys(def).length && level <= 2) missingDefinitions += 1;
-    const out: TopicInput = { t: text, l: level };
-    if (Object.keys(def).length) out.d = def;
-    if (n.id !== 1 && n.icon) out.i = n.icon;
-    if (n.url) out.u = n.url;
-    const cleanDue = sanitizeDueDate(n.due); if (cleanDue && n.done !== null) out.due = cleanDue;
-    if (n.shape && n.shape !== "rounded") out.s = n.shape;
-    if (n.color && n.color !== "neutral") out.col = n.color;
-    if (n.image) out.im = { r: n.image.ref, h: n.image.hash, b: n.image.bytes, w: n.image.w, ht: n.image.h, m: n.image.mime };
-    if (n.attachments?.length) out.at = n.attachments.map((a) => ({ i: a.id, r: a.ref, k: a.kind, n: a.name, m: a.mime, b: a.bytes, h: a.hash, ...(a.createdAt ? { c: a.createdAt } : {}) }));
-    const kids = childrenOf(state, n.id);
-    if (kids.length) out.c = kids.map((c) => build(c, level));
-    return out;
-  };
-  const root = getTopic(state, 1);
-  if (!root) throw new Error("Bản đồ thiếu chủ đề gốc.");
-  return {
-    file: { title: state.title, source: state.source, langs: state.langs, root: build(root, 1) },
-    filledTranslations,
-    missingDefinitions,
-  };
-}
+// ADR 0097 L1: serializeMindmap lives in ./serialize.ts; re-exported here
+// temporarily so existing imports from "@/lib/mindmap" keep working (barrel
+// removed in L3).
+export { serializeMindmap } from "./serialize.ts";
+// ADR 0097 L1 (slice 3): presentation steps live in ./presentation.ts; re-exported here.
+export {
+  buildPresentationSteps,
+  presentationNextBranchIndex,
+  presentationResumeIndex,
+  presentationStartIndex,
+  presentationVirtualState,
+  resolvePresentationBranchRoot,
+  type PresentationStep,
+} from "./presentation.ts";
 
 /** Clone a state so it can be kept on the undo stack. */
 export function cloneState(state: MapState): MapState {
@@ -2358,6 +2376,9 @@ export interface LibraryEntry {
 }
 
 export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Maps with at most this much retention left (ADR 0053 expiring-soon, EU v5 flow 10): 7 days. */
+export const TRASH_EXPIRING_SOON_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function liveEntries(lib: LibraryState): LibraryEntry[] {
   return lib.entries.filter((e) => e.trashedAt == null);
@@ -2490,6 +2511,31 @@ export function restoreLibraryEntry(lib: LibraryState, id: string): LibraryState
     entries: lib.entries.map((e) =>
       e.id === id ? { ...e, trashedAt: undefined, folderId: e.folderId && folderIds.has(e.folderId) ? e.folderId : null } : e,
     ),
+  };
+}
+
+/** Trashed entries expiring within TRASH_EXPIRING_SOON_MS of `now` (soonest first). */
+export function expiringTrashEntries(lib: LibraryState, now: number): LibraryEntry[] {
+  return lib.entries
+    .filter((e) => e.trashedAt != null && e.trashedAt + TRASH_RETENTION_MS - now <= TRASH_EXPIRING_SOON_MS)
+    .sort((a, b) => (a.trashedAt ?? 0) - (b.trashedAt ?? 0));
+}
+
+/** Restore every expiring-soon trashed entry in ONE LibraryState pass (one persisted commit),
+ * reusing restoreLibraryEntry's per-entry rule (folder kept if it exists, else root; id/name/history/cloud kept). */
+export function restoreExpiringTrash(lib: LibraryState, now: number): { lib: LibraryState; restoredIds: string[] } {
+  const restoredIds = expiringTrashEntries(lib, now).map((e) => e.id);
+  if (!restoredIds.length) return { lib, restoredIds };
+  const folderIds = new Set(lib.folders.map((f) => f.id));
+  const restored = new Set(restoredIds);
+  return {
+    lib: {
+      ...lib,
+      entries: lib.entries.map((e) =>
+        restored.has(e.id) ? { ...e, trashedAt: undefined, folderId: e.folderId && folderIds.has(e.folderId) ? e.folderId : null } : e,
+      ),
+    },
+    restoredIds,
   };
 }
 

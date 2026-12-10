@@ -20,7 +20,16 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-main { display: flex; flex-direction: column; height: 100dvh; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
 .km-section { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .km-top { container-type: inline-size; display: flex; align-items: center; gap: calc(var(--space-xs) * 2.5); flex-wrap: nowrap; margin-bottom: var(--space-sm); padding-inline: var(--space-lg); }
-.km-mapname { flex: none; font-weight: 600; font-size: var(--text-control); min-width: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.km-mapname { flex: none; font-weight: 600; font-size: var(--text-control); min-width: 0; max-width: var(--mapname-w); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.km-mapname-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; position: relative; overflow: visible; }
+.km-mapname-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Keep a 44px touch target (control-min minus one step) without growing the visible box: the hit area rides on ::after. */
+.km-mapname-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: calc(var(--control-min) - var(--space-xs)); transform: translateY(-50%); }
+.km-mapname-btn[aria-disabled="true"] { cursor: not-allowed; opacity: 0.6; }
+.km-mapname-input { border: 1px solid var(--line); border-radius: var(--radius-control); padding-inline: var(--space-xs); min-height: var(--control-min); }
+/* EU vong4 luong6 diem1: wide screens get a longer map name (title tooltip still full); narrow keeps --mapname-w / flex shrink, 360px header unaffected. */
+@container (min-width: 1400px) { .km-mapname { max-width: var(--mapname-w-wide); } }
+@container (min-width: 1900px) { .km-mapname { max-width: var(--mapname-w-xwide); } }
 .km-topright { display: flex; align-items: center; gap: var(--space-sm); margin-left: auto; flex: none; }
 .km-short { display: none; }
 .km-brand { display: flex; align-items: center; gap: var(--space-sm); font-size: var(--text-lg); letter-spacing: var(--tracking-brand); }
@@ -38,6 +47,9 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
   .km-brand .lg { width: 24px; height: 24px; }
   .km-topright { gap: var(--space-xs); }
   .km-top button { padding: calc(var(--space-xs) * 1.5) calc(var(--space-xs) * 1.25); font-size: var(--text-caption); min-height: var(--control-min); }
+  /* Map-name button stays a slim one-line label at narrow widths (long-name test: <40px tall);
+     token padding + line-height land just under 40px, ::after above keeps the 44px touch target. */
+  .km-top .km-mapname-btn { min-height: 0; padding-block: calc(var(--space-md) * 0.75); font-size: var(--text-control); line-height: var(--leading-normal); }
   .km-top .km-seg button { padding: calc(var(--space-xs) * 1.25) var(--space-sm); }
   .km-full { display: none; }
   .km-short { display: inline; }
@@ -123,20 +135,30 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-ol input[type="checkbox"] { position: relative; }
 .km-ol input[type="checkbox"]::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 .km-node--with-image { }
+.km-imgviewwrap { position: fixed; inset: 0; z-index: var(--z-help); display: grid; place-items: center; padding: var(--space-lg); }
+.km-imgviewscrim { position: absolute; inset: 0; background: var(--scrim-strong); border-radius: 0; padding: 0; min-height: 0; border: 0; cursor: pointer; }
+.km-imgviewscrim:hover { background: var(--scrim-strong); }
+.km-imgview { position: relative; max-width: 100%; max-height: calc(100dvh - 120px); width: auto; height: auto; object-fit: contain; border-radius: var(--radius-panel); box-shadow: var(--shadow); background: var(--bg); pointer-events: none; }
+.km-imgviewclose { position: absolute; top: calc(var(--space-md) + env(safe-area-inset-top, 0px)); right: calc(var(--space-md) + env(safe-area-inset-right, 0px)); min-height: max(44px, var(--control-min)); min-width: 44px; padding: var(--space-xs) var(--space-md); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-pill); box-shadow: var(--shadow); cursor: pointer; z-index: 1; }
+.km-nodeimg { cursor: zoom-in; }
+.km-railnodeimg { display: block; width: 100%; max-height: 160px; object-fit: cover; border-radius: var(--radius-node); margin-top: var(--space-xs); cursor: zoom-in; border: 0; padding: 0; background: transparent; }
 .km-nodeimg { flex: 0 0 100%; width: 100%; height: 64px; object-fit: cover; border-radius: calc(var(--radius-node) - 2px); }
 .km-node .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: var(--leading-node); }
 .km-node .tx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .km-node .tx small { font-size: var(--text-node-sub); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .km-node.auto .tx span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; text-overflow: ellipsis; }
 .km-node .cb { font-style: normal; font-size: var(--text-caption); border: 1px solid currentColor; border-radius: 50%; width: 16px; height: 16px; line-height: 14px; text-align: center; flex: none; background: transparent; padding: 0; }
+.km-node .cb.cb-count { width: auto; min-width: 16px; border-radius: 999px; padding-inline: 4px; white-space: nowrap; font-size: calc(var(--text-caption) * 0.85); }
 .km-node .pg { position: absolute; left: 12px; bottom: 3px; height: 4px; border-radius: calc(var(--space-xs) * 0.75); background: var(--progress); max-width: calc(100% - 24px); }
 .km-node .edit { flex: none; min-width: 0; width: 100%; background: transparent; padding: 2px var(--space-xs); border-radius: var(--space-xs); resize: none; overflow-x: hidden; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; line-height: var(--leading-node); max-height: calc(var(--leading-node) * 4 * var(--text-control) + 8px); }
 
 .km-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--space-xs) * 3.5); align-items: stretch; flex: 1; min-height: 0; margin-top: calc(var(--space-xs) * 2.5); }
 .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr) var(--rail-w, 300px); }
-.km-rail { display: none; position: relative; height: 100%; max-height: none; overflow: auto; border-radius: var(--radius-sheet); padding: var(--space-lg); background: var(--surface); }
+.km-rail { display: none; position: relative; height: 100%; max-height: none; overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-sheet); padding: var(--space-lg); background: var(--surface); }
 .km-railhead { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: var(--space-sm); background: var(--surface); padding: 2px 0 calc(var(--space-xs) * 0.5); }
 .km-railcrumbs { flex: 1; min-width: 0; }
+.km-crumb-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: var(--space-xs); min-height: var(--control-min); }
+.km-crumb-btn:hover, .km-crumb-btn:focus-visible { color: var(--accent); }
 .km-gripwrap { display: none; flex: 1; justify-content: center; }
 .km-railclose { min-width: var(--control-min); min-height: var(--control-min); padding: calc(var(--space-xs) * 1.5) var(--space-md); flex: none; }
 .km-railresize { position: absolute; left: 0; top: 0; bottom: 0; width: 14px; transform: translateX(-50%); cursor: col-resize; touch-action: none; z-index: 7; }
@@ -149,7 +171,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-scrim { display: none; }
 @media (max-width: 899px) {
   .km-wrap, .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr); }
-  .km-rail { display: block; position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 85dvh; width: auto; max-height: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 0 var(--space-lg) var(--space-lg); z-index: var(--z-sheet); transform: translateY(105%); transition: transform 0.2s ease; box-shadow: var(--shadow); }
+  .km-rail { display: block; position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 85dvh; width: auto; max-height: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 0 var(--space-lg) calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; z-index: var(--z-sheet); transform: translateY(105%); transition: transform 0.2s ease; box-shadow: var(--shadow); }
   .km-wrap.rail-open .km-rail { transform: translateY(0); }
   .km-gripwrap { display: flex; }
   .km-railresize { display: none; }
@@ -162,10 +184,12 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-outline-item { display: flex; justify-content: space-between; gap: calc(var(--space-xs) * 1.5); padding: calc(var(--space-xs) * 1.5) calc(var(--space-xs) * 2.5); border-radius: var(--radius-control); cursor: pointer; font-size: var(--text-sm); }
 .km-outline-item:hover { background: var(--chip); }
 .km-outline-item.on { background: var(--accent-soft); color: var(--on-accent-soft); font-weight: 600; }
-.km-ol { border-radius: var(--radius-sheet); padding: calc(var(--space-xs) * 4.5) calc(var(--space-xs) * 5.5); height: 100%; min-height: 0; overflow: auto; background: var(--surface); }
+.km-rail-outline-row { min-height: var(--control-min); width: 100%; text-align: left; background: transparent; }
+.km-ol { border-radius: var(--radius-sheet); padding: calc(var(--space-xs) * 4.5) calc(var(--space-xs) * 5.5); height: 100%; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--surface); padding-bottom: calc(var(--space-xs) * 4.5 + var(--km-toast-clear)); scroll-padding-bottom: calc(var(--km-toast-clear) + var(--space-lg)); }
 .km-ol ul { list-style: none; margin: 0; padding-left: calc(var(--space-xs) * 5.5); }
 .km-ol > ul { padding: 0; }
-.km-ol li { padding: var(--space-xs) 0; }
+.km-ol li { padding: 0; }
+.km-ol .km-ol-second { flex: 1 1 100%; color: var(--ink-soft); font-size: var(--text-sm); line-height: 1.25; margin: 0 0 calc(var(--space-xs) / 2) var(--space-xl); min-width: 0; overflow-wrap: anywhere; }
 .km-ol input { margin-right: var(--space-sm); accent-color: var(--ink); }
 .km-ol .ot { cursor: pointer; }
 .km-ol .ot:hover { text-decoration: underline dotted; }
@@ -196,7 +220,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-dock-collapse,.km-dock-expand{min-width:48px;min-height:48px}
 /* ADR 0070: auto-compact pill on narrow — one row, ≥48px targets, text labels kept. */
 .km-dock-collapsed{flex-wrap:nowrap;overflow-x:visible;justify-content:center;max-width:calc(100vw - var(--space-md) * 2)}
-.km-dock-collapsed button{min-width:44px;min-height:48px;flex:0 1 auto}
+.km-dock-collapsed button{min-width:var(--control-min);min-height:var(--control-min);flex:0 1 auto}
 .km-dock-collapsed .km-docklab{max-width:calc(var(--space-md) * 4);text-align:center;overflow-wrap:anywhere}
 
 .km-main.focus-mode .km-wrap { margin-top: 0; }
@@ -208,6 +232,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 @media (hover: hover) and (pointer: fine) { .km-menucol button { min-height: 32px; padding-block: var(--space-xs); } }
 .km-rail.km-rail-can-down { mask-image: linear-gradient(to bottom, black calc(100% - var(--space-xl)), transparent); -webkit-mask-image: linear-gradient(to bottom, black calc(100% - var(--space-xl)), transparent); }
 .km-menucol button { text-align: left; }
+.km-menucol button[aria-current="true"] { background: var(--chip); color: var(--ink); font-weight: 600; }
 .km-disabledreason { color: var(--ink); font-size: var(--text-sm); }
 .km-menucol button[aria-disabled="true"], .km-paletteitem[aria-disabled="true"] { opacity: .75; }
 .km-layoutdesc { display:block; font-size: var(--text-xs, 0.75rem); opacity: 0.75; margin-top: 2px; white-space: normal; }
@@ -238,7 +263,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 }
 
 .km-help .km-keys { margin-top: var(--space-xs); }
-.km-smartchip { position: fixed; left: 50%; transform: translateX(-50%); bottom: 86px; z-index: var(--z-pop); display: flex; gap: var(--space-sm); align-items: center; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-sm) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow); max-width: min(92vw, 560px); font-size: var(--text-sm); pointer-events: none; }
+.km-smartchip { position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--km-toast-clear); z-index: var(--z-pop); display: flex; gap: var(--space-sm); align-items: center; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-sm) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow); max-width: min(92vw, 560px); font-size: var(--text-sm); pointer-events: none; }
 .km-smartchip button { pointer-events: auto; min-width: var(--control-min); min-height: var(--control-min); padding: 2px calc(var(--space-xs) * 2.5); flex: none; }
 .km-welcome { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--space-lg) * 3); z-index: var(--z-pop); display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; justify-content: center; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) calc(var(--control-min) + var(--space-sm)) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow); max-width: min(94vw, 820px); font-size: var(--text-easy); pointer-events: none; }
 .km-welcome button { pointer-events: auto; min-width: var(--control-min); min-height: var(--control-min); padding: 2px calc(var(--space-xs) * 2.5); flex: none; font-size: var(--text-easy); }
@@ -257,6 +282,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-danger { color: var(--danger); }
 .km-danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .km-nodeicon { flex: none; display: flex; align-items: center; color: inherit; }
+.km-attachbadge { flex: none; display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--accent); font-size: var(--text-caption); font-weight: 600; line-height: 1; }
 .km-iconpicker { display: flex; flex-direction: column; gap: calc(var(--space-xs) * 1.5); }
 .km-iconrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--space-xs) * 1.5); }
 .km-iconrow button { min-width: var(--control-min); min-height: var(--control-min); padding: calc(var(--space-xs) * 1.5); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
@@ -295,7 +321,7 @@ html.easy-read .km-top .km-easy-label { display: block; }
 .km-node .cb::after { content: ""; position: absolute; inset: calc((16px - var(--control-min)) / 2); }
 html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-scaleval { display: flex; align-items: center; padding: calc(var(--space-xs) * 1.5) var(--space-sm); font-size: var(--text-sm); }
-.km-savedchip { position: fixed; left: 14px; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 2.5) var(--space-lg); box-shadow: var(--shadow); font-size: var(--text-sm); }
+.km-savedchip { position: fixed; left: 14px; bottom: var(--km-toast-clear); z-index: var(--z-pop); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 2.5) var(--space-lg); box-shadow: var(--shadow); font-size: var(--text-sm); }
 .km-main.focus-mode .km-savedchip { left: auto; right: 14px; }
 @media (max-width: 640px) {
   html.easy-read .km-brand { display: none; }
@@ -309,6 +335,8 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-paletteitem.on { background: var(--ink); color: var(--bg); }
 .km-palettekey { color: var(--muted); font-size: var(--text-caption); flex: none; }
 .km-paletteitem.on .km-palettekey { color: inherit; opacity: 0.75; }
+.km-palettepath { display: block; color: var(--muted); font-size: var(--text-caption); margin-top: 1px; }
+.km-paletteitem.on .km-palettepath { color: inherit; opacity: 0.75; }
 .km-paletteempty { color: var(--muted); padding: calc(var(--space-xs) * 2.5) var(--space-xs); }
 .km-frpanel { max-width: 480px; }
 .km-frrow { display: flex; align-items: center; gap: var(--space-sm); margin-top: calc(var(--space-xs) * 2.5); }
@@ -395,6 +423,8 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   .km-floatbar { position: fixed; left: 50% !important; top: auto !important; bottom: calc(140px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
   /* ADR 0070: when dock is auto/use-collapsed, floatbar sits just above the 1-row pill, not the 2-row dock. */
   .km-main:has(.km-dockw-collapsed) .km-floatbar { bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); }
+  /* PR #196: the wider zoom pill makes the expanded narrow dock taller; lift the sample chip clear of its collapse button. */
+  .km-main:has(.km-dock-narrow) .km-samplechip { bottom: calc(var(--space-xl) * 7 + var(--control-min) * 3 + env(safe-area-inset-bottom, 0px)); }
   html.easy-read .km-top .km-guidebtn { display: none; }
 .km-easymorehint { text-align: right; padding: 0 var(--space-md) var(--space-xs); color: var(--muted); font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
   html.easy-read .km-easy-label { font-size: calc(var(--text-caption) * 0.875); max-width: 56px; text-align: center; }
@@ -404,7 +434,7 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-guide { position: absolute; top: 76px; right: 16px; width: min(360px, 92vw); max-height: calc(100dvh - 96px); display: flex; flex-direction: column; background: var(--bg); color: var(--ink); border-radius: var(--radius-panel); box-shadow: var(--shadow), 0 0 0 1px var(--line); pointer-events: auto; overflow: hidden; }
 .km-guidehead { display: flex; align-items: center; gap: var(--space-sm); padding: calc(var(--space-xs) * 2.5) var(--space-md) calc(var(--space-xs) * 1.5); }
 .km-guidehead b { flex: 1; }
-.km-guidemsgs { overflow: auto; padding: var(--space-sm) calc(var(--space-xs) * 3.5); display: flex; flex-direction: column; gap: calc(var(--space-xs) * 2.5); }
+.km-guidemsgs { overflow: auto; overscroll-behavior: contain; padding: var(--space-sm) calc(var(--space-xs) * 3.5); display: flex; flex-direction: column; gap: calc(var(--space-xs) * 2.5); }
 .km-guidebubble { max-width: 92%; border-radius: 16px; padding: calc(var(--space-xs) * 2.25) var(--space-md); background: var(--surface); align-self: flex-start; display: flex; flex-direction: column; gap: var(--space-xs); }
 .km-guidebubble.user { align-self: flex-end; background: var(--chip); }
 .km-guidesources { color: var(--muted); font-size: var(--text-caption); }
@@ -425,14 +455,14 @@ html.easy-read .km-guide { font-size: calc(var(--text-easy) * var(--text-scale, 
   .km-guidewrap { pointer-events: auto; }
   .km-guide-scrim { display: block; position: absolute; inset: 0; background: var(--scrim); border-radius: 0; padding: 0; min-height: 0; }
   .km-guide-scrim:hover { background: var(--scrim); }
-  .km-guide { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 85dvh; max-height: 85dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; }
+  .km-guide { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 85dvh; max-height: 85dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
   .km-guide .km-gripwrap { display: flex; }
 }
 .km-guidefab { position: fixed; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; padding: 0; z-index: 24; box-shadow: var(--shadow), 0 0 0 1px var(--line); }
 .km-guidehead .km-sprout { flex: none; }
 .km-drawerscrim { position: fixed; inset: 0; top: var(--km-top-h, 0px); z-index: 38; background: var(--scrim); border-radius: 0; padding: 0; min-height: 0; }
 .km-drawerscrim:hover { background: var(--scrim); }
-.km-libdrawer { position: fixed; left: 0; top: var(--km-top-h, 0px); bottom: 0; width: min(92vw, 360px); background: var(--bg); color: var(--ink); z-index: 39; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md); }
+.km-libdrawer { position: fixed; left: 0; top: var(--km-top-h, 0px); bottom: 0; width: min(92vw, 360px); background: var(--bg); color: var(--ink); z-index: 39; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md) var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); }
 /* ADR 0076: on wide screens the Thư viện is a sidebar below the topbar that
    pushes the canvas (and re-centres the dock over it) instead of covering both. */
 @media (min-width: 901px) {
@@ -446,7 +476,7 @@ html.easy-read .km-guide { font-size: calc(var(--text-easy) * var(--text-scale, 
 .km-libsearch input { flex: 1; min-width: 0; }
 .km-libsearch button { min-width: var(--control-min); min-height: var(--control-min); flex: none; }
 .km-libempty { color: var(--muted); font-size: var(--text-sm); margin: 0; }
-.km-libtree { overflow: auto; flex: 1; display: flex; flex-direction: column; gap: var(--space-xs); }
+.km-libtree { overflow: auto; overscroll-behavior: contain; flex: 1; display: flex; flex-direction: column; gap: var(--space-xs); }
 .km-libfolder, .km-libentry { min-height: 44px; border-radius: var(--radius-control); position: relative; }
 html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }
 .km-libfolder.km-drop { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -467,7 +497,7 @@ html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }
 .km-node.present-target { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--accent); z-index: 2; }
 .km-node.present-dim { opacity: 0.25; }
 .km-pickerlab { font-size: var(--text-xs, 0.75rem); line-height: 1.15; overflow-wrap: anywhere; }
-.km-present-hintstrip { position: fixed; left: 50%; transform: translateX(-50%); bottom: env(safe-area-inset-bottom, 0px); z-index: var(--z-pop); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-bottom: none; border-radius: var(--radius-panel) var(--radius-panel) 0 0; padding: 2px var(--space-md); font-size: var(--text-sm); opacity: 0.85; pointer-events: none; }
+.km-present-hintstrip { position: fixed; left: 50%; transform: translateX(-50%); bottom: env(safe-area-inset-bottom, 0px); z-index: var(--z-pop); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-bottom: none; border-radius: var(--radius-panel) var(--radius-panel) 0 0; padding: 2px var(--space-md); font-size: var(--text-sm); opacity: 0.85; pointer-events: none; max-width: 96vw; box-sizing: border-box; white-space: normal; text-align: center; overflow-wrap: anywhere; }
 .km-present-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); display: flex; flex-direction: column; gap: var(--space-xs); align-items: center; max-width: min(720px, 96vw); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-sm) var(--space-md); transition: opacity 0.2s ease; }
 .km-present-meta { display: flex; align-items: center; gap: var(--space-md); font-size: var(--text-sm); white-space: nowrap; }
 .km-present-meta .km-mapname { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; }
@@ -492,6 +522,9 @@ html.easy-read .km-present-notes { font-size: calc(var(--text-easy) * var(--text
 .km-pomodoro-stepper { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
 .km-pomodoro-stepbtns { display: flex; align-items: center; gap: var(--space-sm); }
 .km-pomodoro-stepbtns button { min-width: var(--control-min); min-height: var(--control-min); }
+.km-pomodoro-presets { display: flex; gap: var(--space-sm); }
+.km-pomodoro-presets button { flex: 1; min-width: var(--control-min); min-height: var(--control-min); font-variant-numeric: tabular-nums; }
+.km-pomodoro-presets button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 .km-pomodoro-actions { display: flex; gap: var(--space-sm); justify-content: center; }
 .km-pomodoro-actions button { min-width: var(--control-min); min-height: var(--control-min); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-pomodoro-mark { width: 100%; }
@@ -501,9 +534,9 @@ html.easy-read .km-present-notes { font-size: calc(var(--text-easy) * var(--text
 .km-pomodorochip { position: fixed; left: calc(var(--space-lg) + env(safe-area-inset-left, 0px)); top: calc(108px + env(safe-area-inset-top, 0px)); z-index: var(--z-pop, 60); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-md); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .km-pomodorochip-focus { display: inline-flex; align-items: center; gap: var(--space-sm); top: calc(var(--space-lg) + env(safe-area-inset-top, 0px)); }
 .km-pomodorochip-focus button { min-height: 48px; color: inherit; text-decoration: underline; }
-.km-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop, 60); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 2.5) var(--space-lg); box-shadow: var(--shadow), 0 0 0 1px var(--line); font-size: var(--text-sm); max-width: 92vw; text-align: center; }
+.km-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--km-toast-clear); z-index: var(--z-pop, 60); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 2.5) var(--space-lg); box-shadow: var(--shadow), 0 0 0 1px var(--line); font-size: var(--text-sm); max-width: 92vw; text-align: center; }
 @media (max-width: 480px) {
-  .km-pomodoro { top: auto; left: 0; right: 0; bottom: 0; width: auto; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; max-height: 85dvh; overflow: auto; }
+  .km-pomodoro { top: auto; left: 0; right: 0; bottom: 0; width: auto; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; max-height: 85dvh; overflow: auto; overscroll-behavior: contain; padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); }
 }
 html.easy-read .km-pomodoro { font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
 html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
@@ -518,6 +551,19 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 
 /* Style gallery swatches (ADR 0039): layout from tokens; swatch colors are
    shipped palette data applied inline per style, never hex in CSS. */
+/* ADR 0094 minimap: read-only gated overview, top-end corner, tokens only. */
+.km-minimap { position: absolute; z-index: var(--z-floatbar); pointer-events: auto; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md, 8px); box-shadow: var(--shadow); padding: var(--space-xs); cursor: pointer; animation: km-minimap-fade .15s ease-out; }
+@keyframes km-minimap-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .km-minimap { animation: none; } }
+.km-minimap-hint { color: var(--ink); font-size: var(--text-sm); max-width: 180px; padding-top: var(--space-xs); }
+.km-minimap-rect { fill: var(--topic-neutral-border); }
+.km-minimap-rect[data-topic-color="mint"] { fill: var(--topic-mint-border); }
+.km-minimap-rect[data-topic-color="blush"] { fill: var(--topic-blush-border); }
+.km-minimap-rect[data-topic-color="lavender"] { fill: var(--topic-lavender-border); }
+.km-minimap-rect[data-topic-color="horn"] { fill: var(--topic-horn-border); }
+.km-minimap-rect[data-branch-role="out"] { opacity: .25; }
+.km-minimap-viewport { fill: none; stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
+.km-stage-name { display: block; margin-top: calc(var(--space-xs) * 0.75); color: var(--ink); font-size: var(--text-sm); line-height: var(--leading-tight); text-align: center; overflow-wrap: anywhere; }
 .km-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--space-xs) * 0.75); }
 .km-gallery > button { padding: calc(var(--space-xs) * 0.75); }
 .km-gal-sw { display: block; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-xs); }
@@ -592,7 +638,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
    Theme quick-toggle is already hidden ≤640px, so its seglabel is unaffected. */
 @media (max-width: 480px) {
   .km-top .km-seglabel { display: inline; white-space: nowrap; }
-  .km-top .km-seg button { min-width: 0; padding: calc(var(--space-xs) * 0.75) var(--space-xs); font-size: var(--text-caption); }
+  .km-top .km-seg button { min-width: calc(var(--control-min) - var(--space-xs)); min-height: calc(var(--control-min) - var(--space-xs)); padding: calc(var(--space-xs) * 0.75) var(--space-xs); font-size: var(--text-caption); }
   .km-top .km-mapname { min-width: 0; }
 }
 /* ADR 0077: theme quick-toggle yields header room on narrow widths; full picker stays in ⋯ Display. */
@@ -605,7 +651,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-top .km-mapname { min-width: 0; }
   .km-top .km-libwrap > button .km-easy-label, .km-top .km-morebtn .km-easy-label { display: block; font-size: var(--text-caption); white-space: nowrap; }
   .km-top .km-libwrap > button { padding: 2px; }
-  .km-top .km-seg button { min-width: 40px; padding-inline: 1px; }
+  .km-top .km-seg button { min-width: calc(var(--control-min) - var(--space-xs)); min-height: calc(var(--control-min) - var(--space-xs)); padding-inline: 1px; }
   .km-top .km-seg { padding: 0; }
   html.easy-read .km-top .km-seg button { font-size: var(--text-control); }
   .km-top { gap: 2px; padding-inline: 2px; }

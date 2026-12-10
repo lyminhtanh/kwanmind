@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   MAX_LIBRARY_FOLDERS,
   foldForSearch,
+  LIBRARY_SEARCH_MAX_RESULTS,
+  librarySearchRank,
   highlightIntervals,
   type LibraryFolder,
   stateHasTopicColor,
@@ -11,11 +13,13 @@ import {
   type TopicColor,
   type LibraryState,
   TRASH_RETENTION_MS,
+  TRASH_EXPIRING_SOON_MS,
 } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
 import { useLongPress } from "./useLongPress";
 import { TEMPLATE_INDEX, flattenTemplatePreview, loadTemplateBody, type TemplateBody } from "@/lib/templates/templates";
 import { TreePreview } from "./TreePreview";
+import type { UserTemplate } from "@/lib/templates/user-templates";
 
 const ROOT_KEY = "__root";
 
@@ -25,12 +29,16 @@ interface Props {
   lib: LibraryState;
   onCreate: () => void;
   onCreateFromTemplate?: (templateId: string) => void;
+  userTemplates?: UserTemplate[];
+  onCreateFromUserTemplate?: (templateId: string) => void;
+  onSaveCurrentAsTemplate?: () => void;
   onSwitch: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
   onRestore?: (id: string) => void;
   onPurge?: (id: string) => void;
   onPurgeAll?: () => void;
+  onRestoreExpiringAll?: () => void;
   cloudSupported?: boolean;
   cloudStatus?: Record<string, { fileName: string; dirty: boolean }>;
   onOpenFromCloud?: () => void;
@@ -38,6 +46,15 @@ interface Props {
   closeOnSelect: boolean;
   initialExpanded: string[] | null;
   onExpandedChange: (ids: string[]) => void;
+  // Session-only (host state, no localStorage): search/filter/sort survive close/reopen.
+  libSearchText: string;
+  onLibSearchTextChange: (v: string) => void;
+  libSearchQuery: string;
+  onLibSearchQueryChange: (v: string) => void;
+  libColorFilter: TopicColor | null;
+  onLibColorFilterChange: (v: TopicColor | null) => void;
+  libSort: "recent" | "name";
+  onLibSortChange: (v: "recent" | "name") => void;
   onCreateFolder: () => string | null;
   onRenameFolder: (id: string, name: string) => void;
   onDeleteFolder: (id: string) => void;
@@ -50,12 +67,16 @@ export function LibraryPanel({
   lib,
   onCreate,
   onCreateFromTemplate,
+  userTemplates = [],
+  onCreateFromUserTemplate,
+  onSaveCurrentAsTemplate,
   onSwitch,
   onRename,
   onDelete,
   onRestore,
   onPurge,
   onPurgeAll,
+  onRestoreExpiringAll,
   cloudSupported = false,
   cloudStatus,
   onOpenFromCloud,
@@ -63,6 +84,14 @@ export function LibraryPanel({
   closeOnSelect,
   initialExpanded,
   onExpandedChange,
+  libSearchText: searchText,
+  onLibSearchTextChange: setSearchText,
+  libSearchQuery: searchQuery,
+  onLibSearchQueryChange: setSearchQuery,
+  libColorFilter: colorFilter,
+  onLibColorFilterChange: setColorFilter,
+  libSort,
+  onLibSortChange: setLibSort,
   onCreateFolder,
   onRenameFolder,
   onDeleteFolder,
@@ -71,19 +100,23 @@ export function LibraryPanel({
   const liveAll = lib.entries.filter((e) => !e.trashedAt);
   const trashedAll = lib.entries.filter((e) => !!e.trashedAt);
   const [now] = useState(() => Date.now());
+  const expiringCount = trashedAll.filter((e) => (e.trashedAt ?? 0) + TRASH_RETENTION_MS - now <= TRASH_EXPIRING_SOON_MS).length;
   const [showTrash, setShowTrash] = useState(false);
   const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null);
   const [confirmPurgeAll, setConfirmPurgeAll] = useState(false);
+  const [confirmRestoreExpiring, setConfirmRestoreExpiring] = useState(false);
+  const keepRestoreRef = useRef<HTMLButtonElement | null>(null);
   const keepRef = useRef<HTMLButtonElement | null>(null);
   const keepAllRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => { if (confirmPurgeId) keepRef.current?.focus(); }, [confirmPurgeId]);
   useEffect(() => { if (confirmPurgeAll) keepAllRef.current?.focus(); }, [confirmPurgeAll]);
+  useEffect(() => { if (confirmRestoreExpiring) keepRestoreRef.current?.focus(); }, [confirmRestoreExpiring]);
   useEffect(() => {
-    if (!confirmPurgeId && !confirmPurgeAll) return;
-    const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); setConfirmPurgeId(null); setConfirmPurgeAll(false); } };
+    if (!confirmPurgeId && !confirmPurgeAll && !confirmRestoreExpiring) return;
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); setConfirmPurgeId(null); setConfirmPurgeAll(false); setConfirmRestoreExpiring(false); } };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [confirmPurgeId, confirmPurgeAll]);
+  }, [confirmPurgeId, confirmPurgeAll, confirmRestoreExpiring]);
   const activeEntry = liveAll.find((e) => e.id === lib.activeId) ?? liveAll[0] ?? lib.entries[0];
   const activeFolderKey = activeEntry?.folderId ?? ROOT_KEY;
   const [expanded, setExpanded] = useState<string[]>(() => initialExpanded ?? [activeFolderKey]);
@@ -93,18 +126,15 @@ export function LibraryPanel({
   const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
   const [moveForEntry, setMoveForEntry] = useState<string | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
-  const [searchText, setSearchText] = useState("");
   const [showTemplates, setShowTemplates] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [templatePreviewBody, setTemplatePreviewBody] = useState<TemplateBody | null>(null);
   const [templatePreviewError, setTemplatePreviewError] = useState(false);
+  const [selectedUserTemplateId, setSelectedUserTemplateId] = useState<string | null>(null);
   const previewSeqRef = useRef(0);
-  const [colorFilter, setColorFilter] = useState<TopicColor | null>(null);
   const colorLabelsLib: Record<TopicColor, string> = { mint: t.topicColorMint, blush: t.topicColorBlush, lavender: t.topicColorLavender, horn: t.topicColorHorn, neutral: t.topicColorNeutral };
   const presentColors = TOPIC_COLOR_IDS.filter((c) => c !== "neutral" && liveAll.some((e) => stateHasTopicColor(e.state, c)));
   const colorCount = (c: TopicColor) => liveAll.filter((e) => stateHasTopicColor(e.state, c)).length;
-  const [searchQuery, setSearchQuery] = useState("");
-  const [libSort, setLibSort] = useState<"recent" | "name">("recent");
   const dupCount = new Map<string, number>();
   for (const e of liveAll) { const k = foldForSearch(e.name); dupCount.set(k, (dupCount.get(k) ?? 0) + 1); }
   const folderPathOf = (e: (typeof liveAll)[number]) => lib.folders.find((f) => f.id === e.folderId)?.name ?? t.notInFolder;
@@ -160,8 +190,23 @@ export function LibraryPanel({
 
   const foldedQuery = foldForSearch(searchQuery.trim());
   const filtering = foldedQuery.length > 0 || colorFilter !== null;
-  const matchesQuery = (name: string) => !filtering || foldForSearch(name).includes(foldedQuery);
-  const filteredEntriesOf = (folderId: string | null) => entriesOf(folderId).filter((e) => matchesQuery(e.name) && (!colorFilter || stateHasTopicColor(e.state, colorFilter)));
+  // Rank: name match (0) before Chủ đề text (1) before Định nghĩa (2); cap at LIBRARY_SEARCH_MAX_RESULTS.
+  const searchRanked = !foldedQuery ? [] : liveAll
+    .map((e) => ({ e, rank: librarySearchRank(e, foldedQuery) }))
+    .filter((x) => x.rank >= 0 && (!colorFilter || stateHasTopicColor(x.e.state, colorFilter)))
+    .sort((a, b) => a.rank - b.rank || (libSort === "name"
+      ? (foldForSearch(a.e.name) < foldForSearch(b.e.name) ? -1 : foldForSearch(a.e.name) > foldForSearch(b.e.name) ? 1 : b.e.updatedAt - a.e.updatedAt)
+      : b.e.updatedAt - a.e.updatedAt));
+  const searchTruncated = foldedQuery.length > 0 && searchRanked.length > LIBRARY_SEARCH_MAX_RESULTS;
+  const searchVisibleIds = new Set(searchRanked.slice(0, LIBRARY_SEARCH_MAX_RESULTS).map((x) => x.e.id));
+  const searchRankById = new Map(searchRanked.map((x) => [x.e.id, x.rank]));
+  const filteredEntriesOf = (folderId: string | null) => entriesOf(folderId)
+    .filter((e) => (!colorFilter || stateHasTopicColor(e.state, colorFilter))
+      && (foldedQuery ? searchVisibleIds.has(e.id) : true))
+    .sort((a, b) => (foldedQuery
+      ? ((searchRankById.get(a.id) ?? 9) - (searchRankById.get(b.id) ?? 9))
+        || searchRanked.findIndex((x) => x.e.id === a.id) - searchRanked.findIndex((x) => x.e.id === b.id)
+      : 0));
   const folderHasMatch = (folderId: string | null) => filteredEntriesOf(folderId).length > 0;
   const displayOpen = (key: string) => filtering || expanded.includes(key);
   const clearSearch = (focusInput = true) => {
@@ -445,25 +490,27 @@ export function LibraryPanel({
                         <>
                           <button
                             role="menuitem"
+                            aria-current={!entry.folderId || !folderIds.has(entry.folderId) ? "true" : undefined}
                             onClick={() => {
                               onMoveEntry(entry.id, null);
                               setOpenMenuKey(null);
                               setMoveForEntry(null);
                             }}
                           >
-                            {t.notInFolder}
+                            {!entry.folderId || !folderIds.has(entry.folderId) ? "✓ " : ""}{t.notInFolder}
                           </button>
                           {folders.map((f) => (
                             <button
                               key={f.id}
                               role="menuitem"
+                              aria-current={entry.folderId === f.id ? "true" : undefined}
                               onClick={() => {
                                 onMoveEntry(entry.id, f.id);
                                 setOpenMenuKey(null);
                                 setMoveForEntry(null);
                               }}
                             >
-                              {f.name}
+                              {entry.folderId === f.id ? "✓ " : ""}{f.name}
                             </button>
                           ))}
                         </>
@@ -662,6 +709,17 @@ export function LibraryPanel({
             <>
               <p>{t.trashHint}</p>
               <p>{t.trashExpiryNote}</p>
+              {expiringCount > 0 ? (
+                confirmRestoreExpiring ? (
+                  <div data-trash-restore-expiring-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                    <p>{t.restoreExpiringAllConfirm.replace("{n}", String(expiringCount))}</p>
+                    <button type="button" ref={keepRestoreRef} data-trash-restore-expiring-keep="true" style={{ minHeight: 48 }} onClick={() => setConfirmRestoreExpiring(false)}>{t.keepMap}</button>
+                    <button type="button" data-trash-restore-expiring="true" style={{ minHeight: 48 }} onClick={() => { setConfirmRestoreExpiring(false); setConfirmPurgeId(null); onRestoreExpiringAll?.(); }}>{t.restoreExpiringAllAction}</button>
+                  </div>
+                ) : (
+                  <button type="button" data-trash-restore-expiring="true" style={{ minHeight: 48 }} onClick={() => { setConfirmRestoreExpiring(true); setConfirmPurgeAll(false); setConfirmPurgeId(null); }}>{t.restoreExpiringAll}</button>
+                )
+              ) : null}
               {confirmPurgeAll ? (
                 <div data-trash-purge-all-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                   <p>{t.purgeTrashAllConfirm.replace("{n}", String(trashedAll.length))}</p>
@@ -671,7 +729,7 @@ export function LibraryPanel({
               ) : (
                 <button type="button" data-trash-purge-all="true" style={{ minHeight: 48 }} onClick={() => { setConfirmPurgeAll(true); setConfirmPurgeId(null); }}>{t.purgeTrashAll}</button>
               )}
-              {trashedAll.map((e) => {
+              {[...trashedAll].sort((a, b) => (a.trashedAt ?? 0) - (b.trashedAt ?? 0)).map((e) => {
                 const daysLeft = Math.max(
                   0,
                   Math.min(30, Math.ceil(((e.trashedAt ?? 0) + TRASH_RETENTION_MS - now) / 86400000)),
@@ -681,6 +739,11 @@ export function LibraryPanel({
                     <span>
                       {e.name} — {t.trashRestoreUntil.replace("{date}", fmtDate(e.trashedAt ?? 0)).replace("{expiry}", fmtDate((e.trashedAt ?? 0) + TRASH_RETENTION_MS))} ·{" "}
                       {t.trashDaysLeft.replace("{n}", String(daysLeft))}
+                      {daysLeft <= 7 ? (
+                        <span data-trash-expiring-soon="true" style={{ marginLeft: 8, color: "var(--danger)", fontWeight: 700 }}>
+                          ⚠ {t.trashExpiringSoon}
+                        </span>
+                      ) : null}
                     </span>
                     <div style={{ display: "flex", flexDirection: "column" }}><button type="button" data-trash-restore="true" style={{ minHeight: 48 }} onClick={() => { setConfirmPurgeId(null); onRestore?.(e.id); }}>{t.restoreMap}</button><div style={{ borderTop: "1px solid var(--line)", marginTop: 24, paddingTop: 8 }}>{confirmPurgeId === e.id ? (<div data-trash-purge-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}><p>{t.deleteForeverConfirm.replace("{name}", e.name)}</p><button type="button" ref={keepRef} data-trash-keep="true" style={{ minHeight: 48 }} onClick={() => setConfirmPurgeId(null)}>{t.keepMap}</button><button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => { setConfirmPurgeId(null); onPurge?.(e.id); }}>🗑 {t.deleteForever}</button></div>) : (<button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => setConfirmPurgeId(e.id)}>🗑 {t.deleteForever}</button>)}<p>{t.trashNoRush}</p></div></div>
                   </div>
@@ -782,6 +845,33 @@ export function LibraryPanel({
       {showTemplates && onCreateFromTemplate ? (
         <div role="group" aria-label={t.starterMaps}>
           <span className="km-lb">{t.starterMaps}</span>
+          <span className="km-lb">{t.myTemplates}</span>
+          <span className="km-lb">{t.myTemplatesDeviceOnly}</span>
+          {userTemplates.length === 0 ? (
+            <>
+              <p>{t.myTemplatesEmpty}</p>
+              {onSaveCurrentAsTemplate ? (
+                <button type="button" data-save-template="true" style={{ minHeight: 48 }} onClick={() => onSaveCurrentAsTemplate()}>{t.saveAsTemplate}</button>
+              ) : null}
+            </>
+          ) : (
+            userTemplates.map((tpl) => {
+              const firstText = tpl.nodes[0]?.text[ui] || tpl.nodes[0]?.text.vi || tpl.nodes[0]?.text.en || tpl.name;
+              return (
+                <span key={tpl.id} style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
+                  <button type="button" aria-pressed={selectedUserTemplateId === tpl.id} onClick={() => setSelectedUserTemplateId(selectedUserTemplateId === tpl.id ? null : tpl.id)}>
+                    {tpl.name} ({tpl.nodes.length}){firstText && firstText !== tpl.name ? ` — ${firstText}` : ""}
+                  </button>
+                  {selectedUserTemplateId === tpl.id ? (
+                    <span data-user-template-preview="true" style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
+                      <TreePreview testId="user-template" lines={tpl.nodes.slice(0, 20).map((n) => ({ text: n.text[ui] || n.text.vi || n.text.en || "", depth: Math.max(0, n.level - 1) }))} moreLabel={tpl.nodes.length > 20 ? t.previewMoreTopics.replace("{n}", String(tpl.nodes.length - 20)) : undefined} />
+                      <button type="button" data-user-template-use="true" style={{ minHeight: 48 }} disabled={!onCreateFromUserTemplate} onClick={() => { onCreateFromUserTemplate?.(tpl.id); setSelectedUserTemplateId(null); if (closeOnSelect) onClose(); }}>{t.useTemplate}</button>
+                    </span>
+                  ) : null}
+                </span>
+              );
+            })
+          )}
           {TEMPLATE_INDEX.map((tmpl) => (
             <button
               key={tmpl.id}
@@ -851,6 +941,9 @@ export function LibraryPanel({
           ) : null}
         </div>
       ) : null}
+      {searchTruncated ? (
+        <p className="km-libempty" role="status" data-lib-search-truncated="true">{t.libSearchTruncated}</p>
+      ) : null}
       {filtering && !visibleRows.some((r) => r.kind === "entry") ? (
         <p className="km-libempty">{t.noMapsFound}</p>
       ) : (
@@ -864,9 +957,10 @@ export function LibraryPanel({
                   ? filteredEntriesOf(f.id).map((e) => renderEntry(e, 2))
                   : entriesOf(f.id).length ? (
                       <div className="km-libclosedpreview" aria-hidden="true" style={{ opacity: 0.45, paddingLeft: 28 }}>
-                        {entriesOf(f.id).map((e) => (
+                        {entriesOf(f.id).slice(0, 2).map((e) => (
                           <div key={e.id} data-lib-closed-entry={e.id}>{e.name}</div>
                         ))}
+                        {entriesOf(f.id).length > 2 ? <div>+{entriesOf(f.id).length - 2}</div> : null}
                       </div>
                     ) : null}
               </div>
@@ -879,9 +973,10 @@ export function LibraryPanel({
                 ? filteredEntriesOf(null).map((e) => renderEntry(e, 2))
                 : rootEntries.length ? (
                     <div className="km-libclosedpreview" aria-hidden="true" style={{ opacity: 0.45, paddingLeft: 28 }}>
-                      {entriesOf(null).map((e) => (
+                      {entriesOf(null).slice(0, 2).map((e) => (
                         <div key={e.id} data-lib-closed-entry={e.id}>{e.name}</div>
                       ))}
+                      {entriesOf(null).length > 2 ? <div>+{entriesOf(null).length - 2}</div> : null}
                     </div>
                   ) : null}
             </div>

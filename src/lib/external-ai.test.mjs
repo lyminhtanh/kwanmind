@@ -119,6 +119,19 @@ test("AI paste variants that real chatbots emit still import (repro)", () => {
   assert.ok(partial.nodes[0].text.en, "missing lang filled from primary");
 });
 
+test("EU round-5 flow-21 point-5: destination folder picker in external-AI card, duplicate-name warning in preview (non-blocking)", () => {
+  const strings = read("src/components/studio/strings.ts");
+  for (const needle of ["Thư mục đích", "Destination folder", "đã có trong thư mục này", "already exists in this folder"]) assert.ok(strings.includes(needle), `missing copy: ${needle}`);
+  const panel = read("src/components/studio/JsonPanel.tsx");
+  assert.match(panel, /data-testid="extai-dest-folder"/);
+  assert.match(panel, /extAiFolders/);
+  assert.match(panel, /t\.extAiDuplicateWarn/);
+  assert.match(panel, /onSaveExternalAi\(extRaw, extDestFolderId\)/);
+  const studio = read("src/components/mindmap-studio.tsx");
+  assert.match(studio, /saveExternalAi = \(raw: string, folderId: string \| null = null\)/);
+  assert.match(studio, /extAiFolders=\{lib\.folders\}/);
+});
+
 test("truly invalid pasted text keeps a strict plain-language VI/EN error", () => {
   assert.throws(() => parseMindmapTextDetailed("không phải json"), /Nội dung dán không phải JSON/);
   assert.throws(() => parseMindmapTextDetailed("không phải json"), /Pasted content is not a valid map JSON/);
