@@ -2978,10 +2978,10 @@ test("presentation: fullscreen rejection falls back in-app and reduced motion an
 
 test("presentation: leaving fullscreen stays presenting, hidden-bar hint strip shows, notes auto-off and empty step explains", async ({ page }) => {
   await page.addInitScript(() => {
-    let fsEl: unknown = null;
-    Object.defineProperty(document, "fullscreenElement", { get: () => fsEl, configurable: true });
-    Element.prototype.requestFullscreen = function () { fsEl = this; document.dispatchEvent(new Event("fullscreenchange")); return Promise.resolve(); };
-    document.exitFullscreen = async () => { fsEl = null; document.dispatchEvent(new Event("fullscreenchange")); };
+    const holder: { el: Element | null } = { el: null };
+    Object.defineProperty(document, "fullscreenElement", { get: () => holder.el, configurable: true });
+    Element.prototype.requestFullscreen = function () { holder.el = this; document.dispatchEvent(new Event("fullscreenchange")); return Promise.resolve(); };
+    document.exitFullscreen = async () => { holder.el = null; document.dispatchEvent(new Event("fullscreenchange")); };
   });
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Trình bày", exact: true }).click();
