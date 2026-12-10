@@ -576,14 +576,18 @@ html.easy-read .km-node { min-height: 48px; }
    welcome is a bottom card with one primary CTA, floatbar stays inside the
    viewport above the dock, library ⋯ is a fixed 44x44 target. Tokens only. */
 @media (max-width: 399px) {
+  html, body { overflow-x: hidden; }
   .km-top { flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow: visible; }
-  .km-top .km-easy-label, .km-top .km-cloudword, .km-top .km-easybtn-label { display: none; }
+  .km-top .km-easy-label, .km-top .km-easybtn-label { display: none; }
   .km-top .km-libwrap > button .km-easy-label, .km-top .km-morebtn .km-easy-label { display: none; }
+  /* Easy Read keeps header labels (ADR 0056/0058), even <400px. */
+  html.easy-read .km-top .km-easy-label { display: block; }
+  html.easy-read .km-top .km-easybtn-label { display: inline; }
   .km-top .km-mapname { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .km-topright { min-width: 0; flex: none; }
   .km-topright > *, .km-top .km-libwrap, .km-top .km-seg { flex: none; }
   .km-top .km-morebtn { min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; }
-  .km-welcome { top: auto; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); left: var(--space-sm); right: var(--space-sm); transform: none; width: auto; max-width: none; max-height: 38dvh; overflow-y: auto; flex-direction: column; align-items: stretch; justify-content: flex-start; border-radius: var(--radius-panel); text-align: left; }
+  .km-welcome { top: auto; bottom: calc(205px + env(safe-area-inset-bottom, 0px)); left: var(--space-sm); right: var(--space-sm); transform: none; width: auto; max-width: none; max-height: 38dvh; overflow-y: auto; flex-direction: column; align-items: stretch; justify-content: flex-start; border-radius: var(--radius-panel); text-align: left; }
   .km-welcome .km-welcome-secondary { display: none; }
   .km-welcome-text { overflow-wrap: anywhere; }
   .km-floatbar { max-width: calc(100vw - var(--space-md) * 2); bottom: calc(148px + env(safe-area-inset-bottom, 0px)); }
