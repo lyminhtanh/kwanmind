@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import type { StudioStrings } from "./strings";
 import { IconPicker } from "./IconPicker";
 import { ShapePicker } from "./ShapePicker";
@@ -155,7 +155,14 @@ export function NotePanel({
   const [dueFoldOpen, setDueFoldOpen] = useState<boolean | null>(null);
   const dueInputRef = useRef<HTMLInputElement | null>(null);
   const dueFocusPending = useRef(false);
-  const duePicks = onDueChange ? dueQuickPicks(localTodayISO()) : [];
+  // ADR 0096 mở onDueChange cho cả Chủ đề thường (kể cả lúc SSR/prerender):
+  // không đọc new Date() trực tiếp khi render — server snapshot null, client mới có hôm nay.
+  const dueToday = useSyncExternalStore(
+    () => () => {},
+    () => localTodayISO(),
+    () => null,
+  );
+  const duePicks = onDueChange && dueToday ? dueQuickPicks(dueToday) : [];
   const dueIsCustom = Boolean(dueValue) && !duePicks.some((p) => p.value === dueValue);
   const dueOpen = dueFoldOpen ?? dueIsCustom;
   useEffect(() => {
