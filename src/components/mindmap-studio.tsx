@@ -5645,6 +5645,10 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onToggleDone={(id, done) => commit(setDone(map, id, done))}
                 onJump={goToTopic}
                 onResultJump={goToSearchResult}
+                hiddenByDetailLabel={t.hiddenByDetail}
+                hiddenSearchLabel={t.hiddenSearchMatches}
+                expandDetailLabel={t.expandDetailOne}
+                onExpandDetail={() => trackLevelChange(Math.min(3, maxLevel + 1))}
                 selectedId={sel}
                 locked={locked}
                 onSelect={pick}

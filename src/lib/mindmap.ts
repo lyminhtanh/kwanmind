@@ -534,6 +534,32 @@ export function visibleTopics(state: MapState, maxLevel: number): Topic[] {
   return state.nodes.filter((n) => !hidden(n));
 }
 
+/** Topics hidden solely because their Mức exceeds the Chi tiết tối đa cap
+ *  (ADR 0079): counted regardless of collapsed ancestors, so the outline can
+ *  say how many topics are merely not shown — never deletes anything. */
+export function countTopicsHiddenByDetailLevel(state: MapState, maxLevel: number): number {
+  return state.nodes.filter((n) => n.level > maxLevel).length;
+}
+
+/** Search matches hidden by the detail cap (ADR 0079): same matching rules
+ *  as searchOutline (folded query, only-unfinished) but over topics below
+ *  the cap, ignoring collapsed branches like search does. */
+export function countHiddenSearchMatches(
+  state: MapState,
+  maxLevel: number,
+  foldedQuery: string,
+  onlyUnfinished: boolean,
+  textOf: (topic: Topic) => string,
+): number {
+  if (!foldedQuery) return 0;
+  return state.nodes.filter(
+    (n) =>
+      n.level > maxLevel &&
+      foldForSearch(textOf(n)).includes(foldedQuery) &&
+      (!onlyUnfinished || (n.done !== null && !n.done)),
+  ).length;
+}
+
 /** Padding (world px) around a branch hull (ADR 0036): inside the
  *  stage/export padding, so hulls never clip. */
 export const HULL_PADDING = 12;

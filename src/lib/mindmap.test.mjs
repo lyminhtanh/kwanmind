@@ -77,6 +77,8 @@ import {
   serializeMindmap,
   setText,
   visibleTopics,
+  countTopicsHiddenByDetailLevel,
+  countHiddenSearchMatches,
   withActiveState,
 } from "./mindmap.ts";
 
@@ -343,6 +345,30 @@ test("searchOutline: level cap, collapsed branches, only-unfinished, current tex
   // English text is not searched when textOf is Vietnamese.
   assert.deepEqual(searchOutline(state, 2, foldForSearch("straight"), false, vi), []);
   assert.deepEqual(searchOutline(state, 2, "", false, vi), []);
+});
+
+test("hidden-by-detail counts (ADR 0079): hidden topics and hidden search matches", () => {
+  let state = parseMindmap({
+    langs: ["vi", "en"],
+    root: { t: { vi: "Gốc", en: "Root" }, d: { vi: "đn", en: "rd" }, l: 1, c: [
+      { t: { vi: "Đường thẳng", en: "Straight line" }, d: { vi: "đn", en: "rd" }, l: 1, c: [
+        { t: { vi: "Đường sâu", en: "Deep line" }, d: { vi: "đn", en: "rd" }, l: 2, c: [
+          { t: { vi: "Đường rất sâu", en: "Very deep" }, d: { vi: "đn", en: "rd" }, l: 3 },
+        ]},
+      ]},
+    ]},
+  });
+  const vi = (n) => n.text.vi;
+  assert.equal(countTopicsHiddenByDetailLevel(state, 3), 0);
+  assert.equal(countTopicsHiddenByDetailLevel(state, 2), 1);
+  assert.equal(countTopicsHiddenByDetailLevel(state, 1), 2);
+  // Search: hidden matches only below the cap, collapsed branches ignored.
+  state = setCollapsed(state, state.nodes.find((n) => vi(n) === "Đường thẳng")?.id ?? -1, true);
+  assert.equal(countHiddenSearchMatches(state, 1, foldForSearch("duong"), false, vi), 2);
+  assert.equal(countHiddenSearchMatches(state, 2, foldForSearch("duong"), false, vi), 1);
+  assert.equal(countHiddenSearchMatches(state, 3, foldForSearch("duong"), false, vi), 0);
+  assert.equal(countHiddenSearchMatches(state, 1, "", false, vi), 0);
+  assert.equal(countHiddenSearchMatches(state, 1, foldForSearch("duong"), true, vi), 0);
 });
 
 // PO-FR fixture: ids root=1, matched branch 2>3>4 (levels 1,2,3), sibling=5.

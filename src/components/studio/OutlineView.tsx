@@ -10,6 +10,8 @@ import {
   getTopic,
   highlightIntervals,
   searchOutline,
+  countTopicsHiddenByDetailLevel,
+  countHiddenSearchMatches,
   type MapState,
   topicColorDimmedIds,
   topicColorsInState,
@@ -52,6 +54,10 @@ interface Props {
   onOutdent?: (id: number, value: string) => boolean;
   onMove?: (id: number, targetId: number) => void;
   filteredHint?: string;
+  hiddenByDetailLabel?: string;
+  hiddenSearchLabel?: string;
+  expandDetailLabel?: string;
+  onExpandDetail?: () => void;
   onEditStart?: () => void;
   onGripEngage?: () => void;
   lockedNote?: string;
@@ -263,6 +269,9 @@ export function OutlineView(p: Props) {
     },
   };
 
+  const hiddenLine = (count: number, label?: string) => count > 0 && label && p.onExpandDetail && maxLevel < 3 ? (
+    <div className="km-hidden-count" role="status"><span>{label.replace("{n}", String(count))}</span><button type="button" aria-label={p.expandDetailLabel} onClick={() => p.onExpandDetail?.()}>{p.expandDetailLabel}</button></div>
+  ) : null;
   const foldedQuery = foldForSearch(query.trim());
   if (foldedQuery) {
     const results = searchOutline(displayMap, maxLevel, foldedQuery, onlyUnfinished, textOf);
@@ -278,6 +287,7 @@ export function OutlineView(p: Props) {
     return (
       <div className="km-ol">{filterBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
         {p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
+        {hiddenLine(countHiddenSearchMatches(displayMap, maxLevel, foldedQuery, onlyUnfinished, textOf), p.hiddenSearchLabel)}
         {results.length ? (
           <ul className="km-search">{results.map((n) => { const path = pathOf(n); return (
             <li key={n.id} data-outline-id={n.id} className={dimmed.has(n.id) ? "color-dim" : undefined}>
@@ -314,6 +324,7 @@ export function OutlineView(p: Props) {
   return (
     <div className="km-ol">{filterBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
       {onlyUnfinished && p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
+      {hiddenLine(countTopicsHiddenByDetailLevel(displayMap, maxLevel), p.hiddenByDetailLabel)}
       <ul>{onlyUnfinished ? renderFiltered(root) : (renderNode(root) ?? <li>{emptyText}</li>)}</ul>
     </div>
   );
