@@ -139,6 +139,14 @@ import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
 import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import {
+  buildMapStateFromUserTemplate,
+  checkUserTemplateSave,
+  loadUserTemplatesFromStorage,
+  saveUserTemplatesToStorage,
+  snapshotAsUserTemplate,
+  type UserTemplate,
+} from "@/lib/templates/user-templates";
+import {
   STAGE_EXPORT_PALETTES,
   buildMapSvg,
   type ExportPalette,
@@ -609,6 +617,9 @@ export function MindmapStudio() {
       return next;
     });
   };
+  const [userTemplates, setUserTemplates] = useState<UserTemplate[]>(() =>
+    typeof window === "undefined" ? [] : loadUserTemplatesFromStorage(window.localStorage),
+  );
   const [canvasStylesState, setCanvasStylesState] = useState<CanvasStylesState>(() =>
     loadCanvasStyles(),
   );
@@ -1824,6 +1835,41 @@ export function MindmapStudio() {
     };
     setLibEdited(addLibraryEntry(flushed, entry));
     markWelcome("acted");
+    } catch {
+      ioFeedback(t.templateCreateError, true);
+    }
+  };
+
+  const saveCurrentAsUserTemplate = () => {
+    const name = window.prompt(t.saveTemplateNamePrompt, textOf(map.nodes.find((n) => n.parent === 0) ?? map.nodes[0]) || active.name);
+    if (name === null) return;
+    if (!name.trim()) { ioFeedback(t.templateNameRequired, true); return; }
+    const candidate = snapshotAsUserTemplate(map, name, `ut-${Date.now()}`, Date.now()); // eslint-disable-line react-hooks/purity -- event-handler timestamp/id, not render
+    const check = checkUserTemplateSave(userTemplates, candidate);
+    if (!check.ok) {
+      ioFeedback(check.reason === "topics" ? t.templateTooManyTopics : check.reason === "count" ? t.templateShelfFull : check.reason === "name" ? t.templateNameRequired : t.templateTooManyTopics, true);
+      return;
+    }
+    const next = [...userTemplates, candidate];
+    if (!saveUserTemplatesToStorage(window.localStorage, next)) { ioFeedback(t.templateNoSpace, true); return; }
+    setUserTemplates(next);
+    ioFeedback(t.templateSaved.replace("{name}", candidate.name), false);
+  };
+
+  const createMapFromUserTemplate = (templateId: string) => {
+    const tpl = userTemplates.find((x) => x.id === templateId);
+    if (!tpl) return;
+    try {
+      const flushed = withActiveState(lib, map, Date.now()); // eslint-disable-line react-hooks/purity -- event-handler timestamp, not render
+      const entry = {
+        id: newMapId(), // eslint-disable-line react-hooks/purity -- event-handler id, not render
+        name: tpl.name,
+        updatedAt: Date.now(), // eslint-disable-line react-hooks/purity -- event-handler timestamp, not render
+        state: buildMapStateFromUserTemplate(tpl, ui),
+        folderId: null,
+      };
+      setLibEdited(addLibraryEntry(flushed, entry));
+      markWelcome("acted");
     } catch {
       ioFeedback(t.templateCreateError, true);
     }
@@ -4668,6 +4714,9 @@ export function MindmapStudio() {
                 lib={lib}
                 onCreate={createMap}
                 onCreateFromTemplate={(id) => { void createMapFromTemplate(id); }}
+                userTemplates={userTemplates}
+                onCreateFromUserTemplate={createMapFromUserTemplate}
+                onSaveCurrentAsTemplate={saveCurrentAsUserTemplate}
                 onSwitch={switchToMap}
                 onRename={renameMap}
                 onDelete={deleteMap}
@@ -5043,6 +5092,9 @@ export function MindmapStudio() {
                   </button>
                   <button role="menuitem" onClick={() => { setIoOpen((v) => !v); closeMore(); }}>
                     {t.fileMap}
+                  </button>
+                  <button role="menuitem" data-save-template-menu="true" onClick={() => { closeMore(); saveCurrentAsUserTemplate(); }}>
+                    {t.saveAsTemplate}
                   </button>
                   {narrow480 ? (
                     <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>

@@ -12,6 +12,10 @@ _Avoid_: File mẫu tải về, template file
 One bundled starter-map definition (a versioned node tree) in the gallery catalogue (ADR 0046). The index loads with the app; the body loads only when the learner picks it.
 _Avoid_: Mẫu sẵn tải về
 
+**Mẫu của tôi**:
+Thư viện mẫu riêng trên máy (key `kwanmind.userTemplates.v1`, ADR 0091): lưu từ Bản đồ hiện tại, hiện ở mục "Mẫu của tôi" trong gallery Bản đồ khởi đầu, chỉ ở trên máy này (không đồng bộ mây). Áp mẫu tạo Bản đồ mới giữ text/Định nghĩa/Nhãn màu/Hình dạng/Biểu tượng/Liên kết ngoài và Liên kết chéo (remap id mới); Việc về chưa làm; bỏ Hạn, ảnh, file đính kèm, vị trí, collapsed. Tối đa 50 mẫu, mỗi mẫu 500 Chủ đề — vượt giới hạn báo rõ, không cắt âm thầm.
+_Avoid_: Thư mục (mẫu không phải Bản đồ), File bản đồ
+
 **Bản đồ**:
 One mind map: a single Chủ đề gốc with every topic under it. A Bản đồ is an ordinary saved thing, like the Bản mẫu.
 _Avoid_: Sơ đồ (for the whole thing), file
