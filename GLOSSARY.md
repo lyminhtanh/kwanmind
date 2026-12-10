@@ -16,6 +16,10 @@ _Avoid_: Mẫu sẵn tải về
 Thư viện mẫu riêng trên máy (key `kwanmind.userTemplates.v1`, ADR 0091): lưu từ Bản đồ hiện tại, hiện ở mục "Mẫu của tôi" trong gallery Bản đồ khởi đầu, chỉ ở trên máy này (không đồng bộ mây). Áp mẫu tạo Bản đồ mới giữ text/Định nghĩa/Nhãn màu/Hình dạng/Biểu tượng/Liên kết ngoài và Liên kết chéo (remap id mới); Việc về chưa làm; bỏ Hạn, ảnh, file đính kèm, vị trí, collapsed. Tối đa 50 mẫu, mỗi mẫu 500 Chủ đề — vượt giới hạn báo rõ, không cắt âm thầm.
 _Avoid_: Thư mục (mẫu không phải Bản đồ), File bản đồ
 
+**Bản đồ thu nhỏ** / Minimap:
+ADR 0094 read-only thumbnail overview of the whole Bản đồ: plain rects (no text/editing), shown only when the map is larger than the view, hidden ≤480px, in presentation, while editing, and at overview zoom. Tap/drag pans; never changes zoom or the File bản đồ.
+_Avoid_: bản đồ nhỏ để sửa, mini canvas
+
 **Bản đồ**:
 One mind map: a single Chủ đề gốc with every topic under it. A Bản đồ is an ordinary saved thing, like the Bản mẫu.
 _Avoid_: Sơ đồ (for the whole thing), file
