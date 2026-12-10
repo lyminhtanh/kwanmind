@@ -56,6 +56,8 @@ interface Props {
   onSelect?: (id: number) => void;
   onRename?: (id: number, value: string) => void;
   onAddSibling?: (id: number, value: string) => number;
+  onSplit?: (id: number, left: string, right: string) => number;
+  keptPreviousLabel?: string;
   onAddChild?: (id: number, value: string) => number;
   onIndent?: (id: number, value: string) => boolean;
   onOutdent?: (id: number, value: string) => boolean;
@@ -95,6 +97,7 @@ export function OutlineView(p: Props) {
   const finishingRef = useRef(false);
   const lastTapRef = useRef<{ id: number; t: number }>({ id: -1, t: 0 });
   const [blockedNote, setBlockedNote] = useState<{ id: number; text: string } | null>(null);
+  const [keptNote, setKeptNote] = useState<{ id: number; text: string } | null>(null);
   const [moveNotice, setMoveNotice] = useState<{ text: string; undo: boolean } | null>(null);
   const noteMoved = (text: string) => {
     setMoveNotice({ text, undo: !!p.onUndoMove });
@@ -130,7 +133,8 @@ export function OutlineView(p: Props) {
     p.onEditStart?.();
   };
   const commitDraft = (id: number, value: string) => { const v = value.trim(); if (v) p.onRename?.(id, v); };
-  const finish = (value?: string) => { if (editing === null || finishingRef.current) return; finishingRef.current = true; commitDraft(editing, value ?? draft); setEditing(null); window.setTimeout(() => { finishingRef.current = false; }, 0); };
+  const noteKeptPrevious = (id: number) => { const text = p.keptPreviousLabel ?? "Giữ chữ cũ vì dòng trống"; setKeptNote({ id, text }); window.setTimeout(() => setKeptNote((cur) => (cur && cur.id === id && cur.text === text ? null : cur)), 6000); };
+  const finish = (value?: string) => { if (editing === null || finishingRef.current) return; finishingRef.current = true; const v = value ?? draft; const topic = displayMap.nodes.find((t) => t.id === editing); if (!v.trim() && topic && textOf(topic).trim()) noteKeptPrevious(editing); commitDraft(editing, v); setEditing(null); window.setTimeout(() => { finishingRef.current = false; }, 0); };
   const cancelEdit = () => { if (editing === null || finishingRef.current) return; finishingRef.current = true; setEditing(null); window.setTimeout(() => { finishingRef.current = false; }, 0); };
 
   const onRowClick = (n: Topic, now: number) => {
@@ -240,6 +244,19 @@ export function OutlineView(p: Props) {
               e.stopPropagation();
               if (isImeComposing(e.nativeEvent) || composingRef.current) { if (e.key === "Tab") e.preventDefault(); return; }
               if (e.key === "Escape") { e.preventDefault(); finishingRef.current = true; setEditing(null); window.setTimeout(() => { finishingRef.current = false; }, 0); }
+              else if (e.key === "Enter" && e.altKey) {
+                e.preventDefault();
+                if (!filtered && n.id !== 1 && p.onSplit) {
+                  finishingRef.current = true;
+                  const pos = e.currentTarget.selectionStart ?? e.currentTarget.value.length;
+                  const val = e.currentTarget.value;
+                  const left = val.slice(0, pos).trim() || textOf(n);
+                  const right = val.slice(pos).trim();
+                  const newId = p.onSplit(n.id, left, right);
+                  if (newId && newId > 0) { setDraft(right || "Ý mới"); setEditing(newId); } else setEditing(null);
+                  window.setTimeout(() => { finishingRef.current = false; }, 0);
+                }
+              }
               else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finish(e.currentTarget.value); }
               else if (e.key === "Enter" && filtered) { e.preventDefault(); finish(e.currentTarget.value); }
               else if (e.key === "Enter") {
@@ -312,7 +329,7 @@ export function OutlineView(p: Props) {
           <ul className="km-search">{hits.map(({ topic: n, matches }) => { const path = pathOf(n); const shown = textOf(n); const alt = matches.find((m) => m.field === "text" && m.text !== shown) ?? matches.find((m) => m.text !== shown); const note = matchNote(matches); return (
             <li key={n.id} data-outline-id={n.id} className={dimmed.has(n.id) ? "color-dim" : undefined}>
               {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}
-              {topicSpan(n, highlightedText(shown), () => onResultJump(n.id))}{dueBadge(n)}{rowButtons(n)}
+              {topicSpan(n, highlightedText(shown), () => onResultJump(n.id))}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}
               {alt ? <div className="km-path" onClick={() => onResultJump(n.id)}>{highlightedText(alt.text)}</div> : null}
               {note ? <div className="km-path">{note}</div> : null}
               {path.length ? <div className="km-path" onClick={() => onResultJump(n.id)}>{path.join(" › ")}</div> : null}
@@ -327,7 +344,7 @@ export function OutlineView(p: Props) {
     return (
       <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={dimmed.has(n.id) ? "color-dim" : undefined}
         onDragOver={(e) => dropHandlers.onDragOver(e)} onDrop={(e) => dropHandlers.onDrop(e, n.id)}>
-        {grip(n)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{dueBadge(n)}{rowButtons(n)}
+        {grip(n)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}
         {kids.length ? <ul>{kids.map(renderNode)}</ul> : null}
       </li>
     );
@@ -338,7 +355,7 @@ export function OutlineView(p: Props) {
     if (n.id !== 1 && !unfinishedIds.has(n.id)) return null;
     return (
       <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={dimmed.has(n.id) ? "color-dim" : undefined}>
-        {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{dueBadge(n)}{rowButtons(n)}
+        {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}
         {kidNodes.length ? <ul>{kidNodes}</ul> : null}
       </li>
     );

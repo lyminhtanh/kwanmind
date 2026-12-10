@@ -111,6 +111,21 @@ test("trash: row sits above the map list, visible when empty, badge only when n>
   await expect(page.locator("[data-trash-section='true']")).toContainText("30 ngày rồi tự xóa hẳn");
 });
 
+test("trash: row with ≤7 days left shows Sắp hết hạn warning", async ({ page }) => {
+  await createNamedMap(page);
+  await trashTheNewMap(page);
+  await page.evaluate(() => {
+    const lib = JSON.parse(localStorage.getItem("kwanmind.maps.v2") ?? "{}");
+    for (const e of lib.entries ?? []) if (e.trashedAt) e.trashedAt = Date.now() - 28 * 86400000;
+    localStorage.setItem("kwanmind.maps.v2", JSON.stringify(lib));
+  });
+  await page.reload();
+  if (!(await page.locator(".km-libdrawer").isVisible().catch(() => false))) await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.locator("[data-trash-section='true'] > button").click();
+  await expect(page.locator("[data-trashed-entry]")).toContainText(/còn 2 ngày/);
+  await expect(page.locator("[data-trash-expiring-soon='true']")).toContainText("Sắp hết hạn");
+});
+
 test("trash: folder delete does not touch trashed maps", async ({ page }) => {
   await createNamedMap(page);
   await trashTheNewMap(page);
