@@ -569,12 +569,10 @@ export function countHiddenSearchMatches(
   textOf: (topic: Topic) => string,
 ): number {
   if (!foldedQuery) return 0;
-  return state.nodes.filter(
-    (n) =>
-      n.level > maxLevel &&
-      foldForSearch(textOf(n)).includes(foldedQuery) &&
-      (!onlyUnfinished || (n.done !== null && !n.done)),
-  ).length;
+  // Same matching places as searchOutlineDetailed (any language text/def +
+  // derived textOf), counted over topics below the cap.
+  return searchOutlineDetailed(state, Number.MAX_SAFE_INTEGER, foldedQuery, onlyUnfinished, textOf)
+    .filter((h) => h.topic.level > maxLevel).length;
 }
 
 /** Padding (world px) around a branch hull (ADR 0036): inside the
@@ -779,9 +777,78 @@ export function highlightIntervals(text: string, foldedQuery: string): [number, 
   return merged;
 }
 
+/** One place a topic matched an outline search: its name (`text`) or its
+ *  Định nghĩa (`def`), in one language. `lang` is null only for a legacy
+ *  `textOf` candidate that is not stored in either map. */
+export interface OutlineSearchMatch {
+  field: "text" | "def";
+  lang: string | null;
+  text: string;
+}
+
+export interface OutlineSearchHit {
+  topic: Topic;
+  matches: OutlineSearchMatch[];
+}
+
 /**
  * Outline search over topics at or above maxLevel, ignoring collapsed
  * branches. Preorder, no result cap. `query` must already be folded+trimmed.
+ * Multi-language (EU vòng 2 luồng 22 điểm 5): a topic matches when the query
+ * appears in ANY language of its `text` or `def` — not only the current
+ * language — and every matching place is reported in `matches` so the UI can
+ * say where it matched. An optional `textOf` adds its (derived) string as an
+ * extra text candidate for callers that display a computed name.
+ */
+export function searchOutlineDetailed(
+  state: MapState,
+  maxLevel: number,
+  foldedQuery: string,
+  onlyUnfinished: boolean,
+  textOf?: (topic: Topic) => string,
+): OutlineSearchHit[] {
+  if (!rootsOf(state).length || !foldedQuery) return [];
+  const matchesOf = (n: Topic): OutlineSearchMatch[] => {
+    const out: OutlineSearchMatch[] = [];
+    const seen = new Set<string>();
+    const push = (field: OutlineSearchMatch["field"], lang: string | null, text: string) => {
+      if (!text || !foldForSearch(text).includes(foldedQuery)) return;
+      const key = `${field} ${lang ?? ""} ${text}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ field, lang, text });
+    };
+    const langs = [...state.langs, ...Object.keys(n.text).filter((l) => !state.langs.includes(l)), ...Object.keys(n.def).filter((l) => !state.langs.includes(l) && !(n.text[l]))];
+    for (const lang of langs) {
+      if (n.text[lang]) push("text", lang, n.text[lang]);
+      if (n.def[lang]) push("def", lang, n.def[lang]);
+    }
+    if (textOf) {
+      const derived = textOf(n);
+      if (derived && !out.some((m) => m.text === derived)) push("text", null, derived);
+    }
+    return out;
+  };
+  const walk = (n: Topic): OutlineSearchHit[] => {
+    const matches = matchesOf(n);
+    const self =
+      matches.length > 0 &&
+      (!onlyUnfinished || (n.done !== null && !n.done));
+    const below = childrenOf(state, n.id)
+      .filter((c) => c.level <= maxLevel)
+      .flatMap(walk);
+    return [...(self ? [{ topic: n, matches }] : []), ...below];
+  };
+  return rootsOf(state)
+    .filter((r) => r.level <= maxLevel)
+    .flatMap(walk);
+}
+
+/**
+ * Outline search over topics at or above maxLevel, ignoring collapsed
+ * branches. Preorder, no result cap. `query` must already be folded+trimmed.
+ * Multi-language: matches any language in `text`/`def` (see
+ * searchOutlineDetailed for the matching places).
  */
 export function searchOutline(
   state: MapState,
@@ -790,19 +857,7 @@ export function searchOutline(
   onlyUnfinished: boolean,
   textOf: (topic: Topic) => string,
 ): Topic[] {
-  if (!rootsOf(state).length || !foldedQuery) return [];
-  const walk = (n: Topic): Topic[] => {
-    const self =
-      foldForSearch(textOf(n)).includes(foldedQuery) &&
-      (!onlyUnfinished || (n.done !== null && !n.done));
-    const below = childrenOf(state, n.id)
-      .filter((c) => c.level <= maxLevel)
-      .flatMap(walk);
-    return [...(self ? [n] : []), ...below];
-  };
-  return rootsOf(state)
-    .filter((r) => r.level <= maxLevel)
-    .flatMap(walk);
+  return searchOutlineDetailed(state, maxLevel, foldedQuery, onlyUnfinished, textOf).map((h) => h.topic);
 }
 
 /** Occurrences a find-and-replace would really change, per PO-FR7/FR10. */

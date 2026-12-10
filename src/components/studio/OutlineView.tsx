@@ -9,9 +9,14 @@ import {
   foldForSearch,
   getTopic,
   highlightIntervals,
+<<<<<<< HEAD
   searchOutline,
   countTopicsHiddenByDetailLevel,
   countHiddenSearchMatches,
+=======
+  searchOutlineDetailed,
+  type OutlineSearchMatch,
+>>>>>>> origin/main
   type MapState,
   topicColorDimmedIds,
   topicColorsInState,
@@ -33,6 +38,12 @@ interface Props {
   query: string;
   noResultsText: string;
   textOf: (topic: Topic) => string;
+  /** Current UI language code; matches only there need no badge. */
+  currentLang?: string;
+  /** Template with {lang}/{where} naming where a hit matched (multi-language search). */
+  searchMatchedIn?: string;
+  searchWhereText?: string;
+  searchWhereDef?: string;
   onToggleDone: (id: number, done: boolean) => void;
   onJump: (id: number) => void;
   onResultJump: (id: number) => void;
@@ -274,25 +285,33 @@ export function OutlineView(p: Props) {
   ) : null;
   const foldedQuery = foldForSearch(query.trim());
   if (foldedQuery) {
-    const results = searchOutline(displayMap, maxLevel, foldedQuery, onlyUnfinished, textOf);
+    const hits = searchOutlineDetailed(displayMap, maxLevel, foldedQuery, onlyUnfinished, textOf);
     const pathOf = (n: Topic): string[] => { const parts: string[] = []; for (let cur = getTopic(displayMap, n.parent); cur; cur = getTopic(displayMap, cur.parent)) parts.unshift(textOf(cur)); return parts; };
-    const highlighted = (n: Topic): ReactNode => {
-      const text = textOf(n); const intervals = highlightIntervals(text, foldedQuery);
+    const highlightedText = (text: string): ReactNode => {
+      const intervals = highlightIntervals(text, foldedQuery);
       if (!intervals.length) return text;
       const out: ReactNode[] = []; let pos = 0;
       intervals.forEach(([a, b], i) => { if (a > pos) out.push(text.slice(pos, a)); out.push(<mark key={i}>{text.slice(a, b)}</mark>); pos = b; });
       if (pos < text.length) out.push(text.slice(pos));
       return out;
     };
+    const matchNote = (matches: OutlineSearchMatch[]): string | null => {
+      if (!p.searchMatchedIn) return null;
+      const notable = matches.filter((m) => m.field === "def" || (m.lang !== null && m.lang !== p.currentLang));
+      if (!notable.length) return null;
+      return notable.map((m) => p.searchMatchedIn!.replace("{lang}", m.lang ?? "").replace("{where}", m.field === "def" ? (p.searchWhereDef ?? "Định nghĩa") : (p.searchWhereText ?? "tên Chủ đề"))).join("; ");
+    };
     return (
       <div className="km-ol">{filterBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
         {p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
         {hiddenLine(countHiddenSearchMatches(displayMap, maxLevel, foldedQuery, onlyUnfinished, textOf), p.hiddenSearchLabel)}
-        {results.length ? (
-          <ul className="km-search">{results.map((n) => { const path = pathOf(n); return (
+        {hits.length ? (
+          <ul className="km-search">{hits.map(({ topic: n, matches }) => { const path = pathOf(n); const shown = textOf(n); const alt = matches.find((m) => m.field === "text" && m.text !== shown) ?? matches.find((m) => m.text !== shown); const note = matchNote(matches); return (
             <li key={n.id} data-outline-id={n.id} className={dimmed.has(n.id) ? "color-dim" : undefined}>
               {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}
-              {topicSpan(n, highlighted(n), () => onResultJump(n.id))}{dueBadge(n)}{rowButtons(n)}
+              {topicSpan(n, highlightedText(shown), () => onResultJump(n.id))}{dueBadge(n)}{rowButtons(n)}
+              {alt ? <div className="km-path" onClick={() => onResultJump(n.id)}>{highlightedText(alt.text)}</div> : null}
+              {note ? <div className="km-path">{note}</div> : null}
               {path.length ? <div className="km-path" onClick={() => onResultJump(n.id)}>{path.join(" › ")}</div> : null}
             </li>); })}
           </ul>) : (<p className="km-lb">{noResultsText}</p>)}
