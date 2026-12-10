@@ -78,7 +78,10 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-node[data-topic-color="horn"] { background: var(--topic-horn-bg); color: var(--topic-horn-fg); border-color: var(--topic-horn-border); }
 .km-node[data-topic-color="neutral"] { background: var(--topic-neutral-bg); color: var(--topic-neutral-fg); border-color: var(--topic-neutral-border); }
 .km-node.color-dim { opacity: var(--branch-dim); }
-.km-duebadge{display:inline-block;margin-left:8px;font-size:11px;white-space:nowrap}.km-duebadge[data-due-status="overdue"]{color:var(--danger);font-weight:700}.km-duebadge[data-due-status="today"]{font-weight:700}.km-duebadge[data-due-status="done"]{opacity:.65}
+.km-duebadge{display:inline-block;margin-left:8px;font-size:var(--text-control);white-space:nowrap}.km-duebadge[data-due-status="overdue"]{color:var(--danger);font-weight:700}.km-duebadge[data-due-status="today"]{font-weight:700}.km-duebadge[data-due-status="done"]{opacity:.65}
+/* History rows (EU v3 round 3, flows 13+14): touch target >=48px, text >=14px (GLOSSARY screen floor), long labels wrap instead of overflowing. */
+.km-histrow{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:var(--space-xs);width:100%;min-width:0;min-height:var(--control-min);padding:var(--space-sm) var(--space-md);border-radius:var(--radius-control);font-size:var(--text-control);line-height:var(--leading-normal);text-align:left;white-space:normal;overflow-wrap:anywhere}
+.km-histlist{display:flex;flex-direction:column;gap:var(--space-xs)}
 .km-topiccolor-dot { display:inline-block; width:10px; height:10px; border-radius:50%; flex:none; border:1px solid var(--topic-neutral-border); }
 .km-topiccolor-dot[data-topic-color="mint"]{background:var(--topic-mint-border)}
 .km-topiccolor-dot[data-topic-color="blush"]{background:var(--topic-blush-border)}
