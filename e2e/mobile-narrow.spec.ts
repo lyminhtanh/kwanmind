@@ -37,8 +37,9 @@ test("narrow 360px: visible entries, FAB above dock, input font, node height (AD
     const wBox = await welcome.boundingBox();
     expect(wBox!.height).toBeLessThanOrEqual(0.38 * 740 + 1);
     expect(wBox!.y + wBox!.height).toBeLessThanOrEqual(740);
-    await expect(welcome.locator(".km-welcome-secondary").first()).toBeHidden();
-    await expect(welcome.locator(".km-welcome-secondary").last()).toBeHidden();
+    await expect(welcome.locator(".km-welcome-secondary").first()).toBeVisible();
+    await expect(welcome.locator(".km-welcome-secondary").last()).toBeVisible();
+    await expect(welcome.locator(".km-welcome-autosave")).toContainText(/Tự động lưu|Autosaves|tắt app|still here/);
   }
 
   // Header has no horizontal overflow.
