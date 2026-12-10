@@ -1781,6 +1781,7 @@ export function MindmapStudio() {
   };
 
   const createMapFromTemplate = async (templateId: string) => {
+    try {
     const { loadTemplateBody, templateIndexEntry } = await import("@/lib/templates/templates");
     const entry_meta = templateIndexEntry(templateId);
     if (!entry_meta) return;
@@ -1798,6 +1799,9 @@ export function MindmapStudio() {
     };
     setLibEdited(addLibraryEntry(flushed, entry));
     markWelcome("acted");
+    } catch {
+      ioFeedback(t.templateCreateError, true);
+    }
   };
 
   const renameMap = (id: string, name: string) => {
