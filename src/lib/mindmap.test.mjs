@@ -24,6 +24,10 @@ import {
   childrenOf,
   countFindReplace,
   fitView,
+  clampManualZoom,
+  isOverviewZoom,
+  presentationStartIndex,
+  FIT_MIN_ZOOM,
   flattenOutline,
   foldForSearch,
   highlightIntervals,
@@ -677,7 +681,7 @@ test("wrapLines hard-splits long words and ellipsises past the cap", () => {
   assert.ok(capped.every((l) => l.length <= 7));
 });
 
-test("fitView frames both axes inside the insets, centred, clamped [0.3,1.5]", () => {
+test("fitView frames both axes inside the insets, centred, clamped [0.05,1.5]", () => {
   const bounds = { x: 24, y: 24, width: 1000, height: 500 };
   const fit = fitView(bounds, { width: 1920, height: 1080 });
   // avail 1872x984 (24/24/72 insets): min(1.872, 1.968) = 1.872 -> capped 1.5.
@@ -692,8 +696,16 @@ test("fitView frames both axes inside the insets, centred, clamped [0.3,1.5]", (
   // Width is the limiting axis here.
   const wide = fitView(bounds, { width: 800, height: 4000 });
   assert.equal(wide.zoom, (800 - 48) / 1000);
-  // Floor 0.3 for an enormous tree; insets are honoured before the clamp.
-  assert.equal(fitView({ x: 0, y: 0, width: 100000, height: 100000 }, { width: 1920, height: 1080 }).zoom, 0.3);
+  // Fit floor 0.05 (ADR 0071): an enormous tree now fits at its real zoom, not cropped at 0.3.
+  const huge = fitView({ x: 0, y: 0, width: 10000, height: 10000 }, { width: 1920, height: 1080 });
+  assert.equal(huge.zoom, (1080 - 24 - 72) / 10000);
+  assert.ok(huge.zoom < 0.3);
+  assert.equal(fitView({ x: 0, y: 0, width: 1000000, height: 1000000 }, { width: 1920, height: 1080 }).zoom, 0.05);
+  // Manual floor stays 0.3; overview = fit zoom below it.
+  assert.equal(clampManualZoom(0.01), 0.3);
+  assert.equal(clampManualZoom(99), 2);
+  assert.equal(isOverviewZoom(0.1), true);
+  assert.equal(isOverviewZoom(0.3), false);
   const noInsets = fitView(bounds, { width: 2000, height: 1000 }, { left: 0, top: 0, right: 0, bottom: 0 });
   assert.equal(noInsets.zoom, 1.5);
   assert.equal(noInsets.centerX, 1000);
@@ -1011,6 +1023,19 @@ test("buildPresentationSteps walks preorder including collapsed branches and fre
     shallow.map((s) => (s.kind === "overview" ? "overview" : getTopic(state, s.topicId).text.en)),
     ["overview", "Root", "A", "B"],
   );
+});
+
+test("presentationStartIndex: selected topic step, else overview (ADR 0071)", () => {
+  const st = parseMindmap({ langs: ["en"], root: { t: { en: "Root" }, d: { en: "def" }, l: 1, c: [{ t: { en: "A" }, d: { en: "def" }, l: 2 }] } });
+  const steps = buildPresentationSteps(st, 3);
+  const firstTopic = steps[1];
+  assert.equal(firstTopic.kind, "topic");
+  if (firstTopic.kind === "topic") {
+    assert.equal(presentationStartIndex(steps, firstTopic.topicId), 1);
+  }
+  assert.equal(presentationStartIndex(steps, null), 0);
+  assert.equal(presentationStartIndex(steps, 999999), 0);
+  assert.equal(FIT_MIN_ZOOM, 0.05);
 });
 
 test("presentationVirtualState expands ancestors by prefix on a clone only", () => {

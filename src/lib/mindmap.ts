@@ -393,6 +393,29 @@ export interface FitInsets {
  *  top (from the Header's lower edge), 72px bottom to clear the dock. */
 export const FIT_INSETS: FitInsets = { left: 24, top: 24, right: 24, bottom: 72 };
 
+export const FIT_MIN_ZOOM = 0.05;
+export const MANUAL_MIN_ZOOM = 0.3;
+export const FIT_MAX_ZOOM = 1.5;
+export const MANUAL_MAX_ZOOM = 2;
+
+/** Manual zoom floor (ADR 0071): pinch/wheel/dock stop at the legibility floor. */
+export function clampManualZoom(z: number): number {
+  return Math.max(MANUAL_MIN_ZOOM, Math.min(MANUAL_MAX_ZOOM, z));
+}
+
+/** Overview territory (ADR 0071): fit zoom below the manual floor. */
+export function isOverviewZoom(zoom: number): boolean {
+  return zoom < MANUAL_MIN_ZOOM;
+}
+
+/** Presentation start (ADR 0071): step of the selected topic when present in
+ *  the frozen step list, otherwise the overview step (0). */
+export function presentationStartIndex(steps: PresentationStep[], selectedId: number | null): number {
+  if (selectedId === null) return 0;
+  const idx = steps.findIndex((st) => st.kind === "topic" && st.topicId === selectedId);
+  return idx >= 0 ? idx : 0;
+}
+
 export interface FitView {
   zoom: number;
   scrollLeft: number;
@@ -403,7 +426,7 @@ export interface FitView {
 }
 
 /** Pure fit-bounds (PO-CV1): zoom frames both axes inside the insets,
- *  clamped to the fit range [0.3, 1.5] (manual zoom keeps [0.3, 2.0]),
+ *  clamped to the fit range [FIT_MIN_ZOOM, FIT_MAX_ZOOM] (ADR 0071; manual zoom keeps [0.3, 2.0]),
  *  and the scroll puts the bounds centre on the visible-area centre.
  *  The host only measures the viewport and applies zoom/scroll. */
 export function fitView(bounds: FitBounds, viewport: FitViewport, insets: FitInsets = FIT_INSETS): FitView {
@@ -411,7 +434,7 @@ export function fitView(bounds: FitBounds, viewport: FitViewport, insets: FitIns
   const availH = Math.max(1, viewport.height - insets.top - insets.bottom);
   const zw = bounds.width > 0 ? availW / bounds.width : Number.POSITIVE_INFINITY;
   const zh = bounds.height > 0 ? availH / bounds.height : Number.POSITIVE_INFINITY;
-  const zoom = Math.min(1.5, Math.max(0.3, Math.min(zw, zh)));
+  const zoom = Math.min(FIT_MAX_ZOOM, Math.max(FIT_MIN_ZOOM, Math.min(zw, zh)));
   const centerX = insets.left + availW / 2;
   const centerY = insets.top + availH / 2;
   return {
