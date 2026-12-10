@@ -113,6 +113,28 @@ export async function encodeShareFragment(state: MapState): Promise<string> {
   return encoded;
 }
 
+export interface ShareLengthEstimate {
+  /** Exact encoded fragment length (chars) the link would have. */
+  length: number;
+  max: number;
+  /** Characters over the cap; 0 when it fits. */
+  overBy: number;
+  fits: boolean;
+}
+
+/**
+ * Exact pre-flight estimate of the encoded fragment length, so the Share tab
+ * can warn (with the overage) BEFORE the privacy confirm instead of after it.
+ * Pure w.r.t. `state`: same payload/encoding as `encodeShareFragment`, no
+ * side effects. Throws ShareLinkError("unsupported") without CompressionStream.
+ */
+export async function estimateShareLength(state: MapState): Promise<ShareLengthEstimate> {
+  if (typeof CompressionStream === "undefined") throw new ShareLinkError("unsupported", "CompressionStream is unavailable in this browser.");
+  const json = new TextEncoder().encode(JSON.stringify(buildSharePayload(state)));
+  const length = bytesToBase64url(await deflate(json)).length;
+  return { length, max: SHARE_MAX_CHARS, overBy: Math.max(0, length - SHARE_MAX_CHARS), fits: length <= SHARE_MAX_CHARS };
+}
+
 export async function decodeShareFragment(fragment: string): Promise<MapState> {
   if (typeof DecompressionStream === "undefined") throw new ShareLinkError("unsupported", "DecompressionStream is unavailable in this browser.");
   const value = fragment.startsWith(SHARE_HASH_PREFIX) ? fragment.slice(SHARE_HASH_PREFIX.length) : fragment;

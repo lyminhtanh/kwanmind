@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildSharePayload, decodeShareFragment, encodeShareFragment, payloadToState, SHARE_MAX_CHARS, ShareLinkError } from "./share-link.ts";
+import { buildSharePayload, decodeShareFragment, encodeShareFragment, estimateShareLength, payloadToState, SHARE_MAX_CHARS, ShareLinkError } from "./share-link.ts";
 
 const node = (id, parent, level, text, extra = {}) => ({ id, parent, level, text, def: {}, done: true, icon: null, url: null, shape: null, x: id * 10, y: id * 5, collapsed: true, ...extra });
 const state = {
@@ -43,6 +43,24 @@ test("oversized map throws too-large", async () => {
   const bigText = Array.from({ length: 4000 }, (_, i) => `chủ-đề-${i}-${Math.sin(i * 12.9898) * 43758.5453 % 1}`).join(" ");
   const big = { ...state, nodes: [state.nodes[0], node(2, 1, 2, { vi: bigText })], links: [] };
   await assert.rejects(encodeShareFragment(big), (e) => e instanceof ShareLinkError && e.code === "too-large");
+});
+
+test("estimateShareLength matches the real encoded length and fits", async () => {
+  const est = await estimateShareLength(state);
+  const frag = await encodeShareFragment(state);
+  assert.equal(est.length, frag.length);
+  assert.equal(est.max, SHARE_MAX_CHARS);
+  assert.equal(est.overBy, 0);
+  assert.equal(est.fits, true);
+});
+
+test("estimateShareLength reports the overage for an oversized map", async () => {
+  const bigText = Array.from({ length: 4000 }, (_, i) => `chủ-đề-${i}-${Math.sin(i * 12.9898) * 43758.5453 % 1}`).join(" ");
+  const big = { ...state, nodes: [state.nodes[0], node(2, 1, 2, { vi: bigText })], links: [] };
+  const est = await estimateShareLength(big);
+  assert.equal(est.fits, false);
+  assert.ok(est.length > SHARE_MAX_CHARS);
+  assert.equal(est.overBy, est.length - SHARE_MAX_CHARS);
 });
 
 test("garbage and wrong version are rejected", async () => {
