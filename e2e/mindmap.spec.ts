@@ -123,6 +123,7 @@ test("display popover groups theme, canvas style and language; layout in Hiển 
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await page.getByRole("button", { name: /Dán JSON thủ công/ }).click();
   await expect(page.locator("#km-io textarea")).toBeVisible();
 });
 
@@ -1145,7 +1146,7 @@ test("without File System Access there are no cloud buttons and the old panel st
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
-  await expect(page.locator("#km-io")).toContainText("Trình duyệt này chưa giữ liên kết file");
+  await expect(page.locator("#km-io")).toContainText("Trình duyệt này không giữ liên kết file");
   await expect(page.getByRole("button", { name: "Lưu lên mây", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Xuất ra ô" }).click();
   await expect(page.locator("#km-io textarea")).toHaveValue(/"langs"/);
@@ -3709,4 +3710,33 @@ test("ADR0060 outline row at 360px wraps full labels below the topic without ove
     expect(b.right).toBeLessThanOrEqual(boxes.rowRight + 1);
     expect(b.top).toBeGreaterThanOrEqual(boxes.ot.bottom - 1);
   }
+});
+
+test("cloud panel: four flow cards, collapsed paste box, guarded sample reset (ADR 0064)", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  const panel = page.locator("#km-io");
+  const cards = panel.locator(".km-iocard");
+  await expect(cards).toHaveCount(4);
+  await expect(cards.nth(0)).toContainText("File & dán JSON");
+  await expect(cards.nth(1)).toContainText("Cloud & Đồng bộ");
+  await expect(cards.nth(2)).toContainText("Trao đổi định dạng (OPML)");
+  await expect(cards.nth(3)).toContainText("Chia sẻ & Xuất bản");
+  // Paste box starts collapsed; export still works and reveals it.
+  await expect(panel.locator("textarea")).toHaveCount(0);
+  await page.getByRole("button", { name: "Xuất ra ô" }).click();
+  await expect(panel.locator("textarea")).toHaveValue(/"langs"/);
+  // Sample reset sits at the end of card 1, muted, and needs confirmation.
+  await panel.getByRole("button", { name: /Bắt đầu lại từ bản mẫu/ }).click();
+  await expect(panel).toContainText("Thay toàn bộ Bản đồ hiện tại bằng bản mẫu? Sửa đổi chưa lưu sẽ mất.");
+  await page.getByRole("button", { name: "Hủy", exact: true }).click();
+  await expect(panel).not.toContainText("Thay toàn bộ Bản đồ hiện tại");
+  await panel.getByRole("button", { name: /Bắt đầu lại từ bản mẫu/ }).click();
+  await page.getByRole("button", { name: "Thay bằng bản mẫu" }).click();
+  await expect(panel).toContainText("Đã nạp lại bản đồ mẫu.");
+  // One short hint per card/action, no stacked privacy wall.
+  await expect(panel).toContainText("OPML chỉ giữ phân cấp, chữ và Định nghĩa");
+  await expect(cards.nth(3)).toContainText("Ai có link đều xem được toàn bộ chữ. Không hết hạn, không thu hồi.");
+  await expect(cards.nth(3)).toContainText("Trang chứa toàn bộ chữ và ảnh nhúng. Ai nhận file cũng đăng lại được.");
 });
