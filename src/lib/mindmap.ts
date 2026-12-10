@@ -20,8 +20,8 @@ export { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank };
 // ADR 0097 slice 13: LayoutMode/normalizeLayoutMode/topicSize live in
 // ./layout-mode.ts; imported (still used below) and re-exported here
 // temporarily until the barrel-removal slice.
-import { normalizeLayoutMode, topicSize, type LayoutMode } from "./layout-mode.ts";
-export { normalizeLayoutMode, topicSize };
+import { normalizeLayoutMode, topicSize, ROOT_LAYOUT_GAP, type LayoutMode } from "./layout-mode.ts";
+export { normalizeLayoutMode, topicSize, ROOT_LAYOUT_GAP };
 export type { LayoutMode };
 import {
   ATTACHMENTS_MAX_PER_TOPIC,
@@ -525,9 +525,6 @@ export interface AutoLayoutOptions extends NodeSizeOptions {
  * between the centres of its first and last visible children. Only
  * visible topics move — hidden topics keep their stored positions.
  */
-/** Gap between separate root trees in a multi-root layout (ADR 0068). */
-export const ROOT_LAYOUT_GAP = 72;
-
 type LayoutOneFn = (state: MapState, maxLevel: number, opts: AutoLayoutOptions, rootId: number) => MapState;
 
 /** Multi-root stacking (ADR 0068): lay out each root with the single-tree
