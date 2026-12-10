@@ -20,6 +20,8 @@ export const KEY_CONTRACT: KeyContractRow[] = [
   { id: "shift-tab-editing", key: "Shift+Tab", state: "editing", op: ["Lùi cấp Chủ đề đang sửa", "Outdent the topic being edited"], keys: ["Shift+Tab khi đang sửa (ở gốc = chỉ lưu chữ)", "Shift+Tab while editing (at root = text only)"], touch: ["Nút ↩ Lùi cấp", "↩ Outdent button"] },
   { id: "alt-enter-split", key: "Alt+Enter", state: "editing", op: ["Tách Chủ đề tại con trỏ", "Split topic at cursor"], keys: ["Alt+Enter khi đang sửa", "Alt+Enter while editing"], touch: ["–", "–"] },
   { id: "blur-editing", key: "Blur", state: "editing", op: ["Xong (lưu chữ) khi rời ô sửa", "Finish (keep text) on blur"], keys: ["Bấm/chạm ra ngoài khi đang sửa", "Click/tap outside while editing"], touch: ["Chạm ra ngoài", "Tap outside"] },
+  { id: "arrow-down-outline", key: "ArrowDown", state: "not-editing", surface: "outline", op: ["Dán ý: chọn hàng kế dưới (không quấn cuối danh sách)", "Outline: select the next row down (no wrap at the end)"], keys: ["ArrowDown khi không đang sửa ở Dàn ý = chọn hàng kế dưới", "ArrowDown while not editing in the Outline = select the next row down"], touch: ["Chạm hàng", "Tap a row"] },
+  { id: "arrow-up-outline", key: "ArrowUp", state: "not-editing", surface: "outline", op: ["Dàn ý: chọn hàng kế trên (không quấn đầu danh sách)", "Outline: select the previous row up (no wrap at the start)"], keys: ["ArrowUp khi không đang sửa ở Dàn ý = chọn hàng kế trên", "ArrowUp while not editing in the Outline = select the previous row up"], touch: ["Chạm hàng", "Tap a row"] },
 ];
 export const editingRows = () => KEY_CONTRACT.map((r) => ({ op: r.op, keys: r.keys, touch: r.touch }));
 export const contractRow = (id: string) => KEY_CONTRACT.find((r) => r.id === id);

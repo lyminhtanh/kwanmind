@@ -52,6 +52,7 @@ import {
   restoreLibraryEntry,
   purgeExpiredTrash,
   purgeAllTrash,
+  restoreExpiringTrash,
   liveEntries,
   renameLibraryEntry,
   sampleLibrary,
@@ -137,6 +138,14 @@ import { basePathUrl } from "@/lib/base-path";
 import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
 import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";
+import {
+  buildMapStateFromUserTemplate,
+  checkUserTemplateSave,
+  loadUserTemplatesFromStorage,
+  saveUserTemplatesToStorage,
+  snapshotAsUserTemplate,
+  type UserTemplate,
+} from "@/lib/templates/user-templates";
 import {
   STAGE_EXPORT_PALETTES,
   buildMapSvg,
@@ -608,6 +617,9 @@ export function MindmapStudio() {
       return next;
     });
   };
+  const [userTemplates, setUserTemplates] = useState<UserTemplate[]>(() =>
+    typeof window === "undefined" ? [] : loadUserTemplatesFromStorage(window.localStorage),
+  );
   const [canvasStylesState, setCanvasStylesState] = useState<CanvasStylesState>(() =>
     loadCanvasStyles(),
   );
@@ -980,7 +992,7 @@ export function MindmapStudio() {
     fileName: string;
     resolve: (ok: boolean) => void;
   } | null>(null);
-  const [importConfirm, setImportConfirm] = useState<{ next: MapState; msg: string; title: string } | null>(null);
+  const [importConfirm, setImportConfirm] = useState<{ next: MapState; msg: string; warnings: string; title: string } | null>(null);
   const [cloudSaving, setCloudSaving] = useState(false);
   const cloudSavingRef = useRef(false);
   const [cloudLastErrorKind, setCloudLastErrorKind] = useState<CloudLastErrorKind>(null);
@@ -1828,6 +1840,41 @@ export function MindmapStudio() {
     }
   };
 
+  const saveCurrentAsUserTemplate = () => {
+    const name = window.prompt(t.saveTemplateNamePrompt, textOf(map.nodes.find((n) => n.parent === 0) ?? map.nodes[0]) || active.name);
+    if (name === null) return;
+    if (!name.trim()) { ioFeedback(t.templateNameRequired, true); return; }
+    const candidate = snapshotAsUserTemplate(map, name, `ut-${Date.now()}`, Date.now()); // eslint-disable-line react-hooks/purity -- event-handler timestamp/id, not render
+    const check = checkUserTemplateSave(userTemplates, candidate);
+    if (!check.ok) {
+      ioFeedback(check.reason === "topics" ? t.templateTooManyTopics : check.reason === "count" ? t.templateShelfFull : check.reason === "name" ? t.templateNameRequired : t.templateTooManyTopics, true);
+      return;
+    }
+    const next = [...userTemplates, candidate];
+    if (!saveUserTemplatesToStorage(window.localStorage, next)) { ioFeedback(t.templateNoSpace, true); return; }
+    setUserTemplates(next);
+    ioFeedback(t.templateSaved.replace("{name}", candidate.name), false);
+  };
+
+  const createMapFromUserTemplate = (templateId: string) => {
+    const tpl = userTemplates.find((x) => x.id === templateId);
+    if (!tpl) return;
+    try {
+      const flushed = withActiveState(lib, map, Date.now()); // eslint-disable-line react-hooks/purity -- event-handler timestamp, not render
+      const entry = {
+        id: newMapId(), // eslint-disable-line react-hooks/purity -- event-handler id, not render
+        name: tpl.name,
+        updatedAt: Date.now(), // eslint-disable-line react-hooks/purity -- event-handler timestamp, not render
+        state: buildMapStateFromUserTemplate(tpl, ui),
+        folderId: null,
+      };
+      setLibEdited(addLibraryEntry(flushed, entry));
+      markWelcome("acted");
+    } catch {
+      ioFeedback(t.templateCreateError, true);
+    }
+  };
+
   const renameMap = (id: string, name: string) => {
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(renameLibraryEntry(flushed, id, name));
@@ -1839,6 +1886,17 @@ export function MindmapStudio() {
     setLibEdited(restoreLibraryEntry(flushed, id));
     setTrashToast(null);
     setPomodoroToast(t.restoredToast.replace("{name}", entry?.name ?? ""));
+    if (pomodoroToastTimerRef.current !== null) window.clearTimeout(pomodoroToastTimerRef.current);
+    pomodoroToastTimerRef.current = window.setTimeout(() => setPomodoroToast(null), 6000);
+  };
+
+  const restoreExpiringMaps = () => {
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    const { lib: next, restoredIds } = restoreExpiringTrash(flushed, Date.now());
+    if (!restoredIds.length) return;
+    setLibEdited(next);
+    setTrashToast(null);
+    setPomodoroToast(t.restoreExpiringDone.replace("{n}", String(restoredIds.length)));
     if (pomodoroToastTimerRef.current !== null) window.clearTimeout(pomodoroToastTimerRef.current);
     pomodoroToastTimerRef.current = window.setTimeout(() => setPomodoroToast(null), 6000);
   };
@@ -4035,6 +4093,7 @@ export function MindmapStudio() {
         parseMindmapTextDetailed(raw);
       setIoErr(false);
       let msg = ui === "vi" ? `Đã nhập ${next.nodes.length} chủ đề.` : `Imported ${next.nodes.length} topics.`;
+      let warnings = "";
       if (skippedIcons.length) {
         const parts = skippedIcons.map((w) =>
           w.root
@@ -4043,26 +4102,27 @@ export function MindmapStudio() {
               : `root topic (“${w.id}”)`
             : `${w.path} (“${w.id}”)`,
         );
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedIcons.length} Biểu tượng: ${parts.join(", ")}.`
             : ` Skipped ${skippedIcons.length} marks: ${parts.join(", ")}.`;
       }
       if (skippedShapes.length) {
         const parts = skippedShapes.map((w) => `${w.path} (“${w.id}”)`);
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedShapes.length} Hình dạng: ${parts.join(", ")}.`
             : ` Skipped ${skippedShapes.length} shapes: ${parts.join(", ")}.`;
       }
       if (skippedExternalLinks.length) {
         const parts = skippedExternalLinks.map((w) => `${w.path} (“${w.url}”)`);
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedExternalLinks.length} Liên kết ngoài: ${parts.join(", ")}.`
             : ` Skipped ${skippedExternalLinks.length} external links: ${parts.join(", ")}.`;
       }
-      setImportConfirm({ next, msg, title: mapTitle(next) });
+      msg += warnings;
+      setImportConfirm({ next, msg, warnings, title: mapTitle(next) });
     } catch (err) {
       setIoErr(true);
       setIoMsg(err instanceof Error ? err.message : String(err));
@@ -4080,12 +4140,12 @@ export function MindmapStudio() {
   };
   const applyImportAddNew = () => {
     if (!importConfirm) return;
-    const { next, title } = importConfirm;
+    const { next, title, warnings } = importConfirm;
     setImportConfirm(null);
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(addLibraryEntry(flushed, { id: newMapId(), name: title, updatedAt: Date.now(), state: next, folderId: null }));
     setIoErr(false);
-    setIoMsg(t.impAddedNew.replace("{title}", title));
+    setIoMsg(t.impAddedNew.replace("{title}", title) + warnings);
   };
 
   const copyIoText = () => {
@@ -4656,12 +4716,16 @@ export function MindmapStudio() {
                 lib={lib}
                 onCreate={createMap}
                 onCreateFromTemplate={(id) => { void createMapFromTemplate(id); }}
+                userTemplates={userTemplates}
+                onCreateFromUserTemplate={createMapFromUserTemplate}
+                onSaveCurrentAsTemplate={saveCurrentAsUserTemplate}
                 onSwitch={switchToMap}
                 onRename={renameMap}
                 onDelete={deleteMap}
                 onRestore={restoreMap}
                 onPurge={purgeMapForever}
                 onPurgeAll={purgeAllTrashForever}
+                onRestoreExpiringAll={restoreExpiringMaps}
                 cloudSupported={cloudFileSupport()}
                 cloudStatus={cloudStatus}
                 onOpenFromCloud={() => void openFromCloud()}
@@ -5012,8 +5076,8 @@ export function MindmapStudio() {
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupStudy}</div>
-                  <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
-                    <span className="km-menuitemrow"><span>{t.moreStudyHint}</span><span aria-hidden="true">›</span></span>
+                  <button role="menuitem" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
+                    <span>{t.moreStudyHint}</span>
                   </button>
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO read-aloud toggle state */}
                   <button role="menuitem" data-testid="more-read-aloud" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
@@ -5030,6 +5094,9 @@ export function MindmapStudio() {
                   </button>
                   <button role="menuitem" onClick={() => { setIoOpen((v) => !v); closeMore(); }}>
                     {t.fileMap}
+                  </button>
+                  <button role="menuitem" data-save-template-menu="true" onClick={() => { closeMore(); saveCurrentAsUserTemplate(); }}>
+                    {t.saveAsTemplate}
                   </button>
                   {narrow480 ? (
                     <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
