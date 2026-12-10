@@ -1070,7 +1070,14 @@ export function MindmapStudio() {
   const [drag, setDrag] = useState<DragState | null>(null);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const [dockCollapsed, setDockCollapsed] = useState(false);
+  // ADR 0070: narrow (≤480px) first load / entry auto-compacts the dock to the pill; tap expands.
+  const [dockCollapsed, setDockCollapsed] = useState(() => narrow480);
+  const prevNarrow480Ref = useRef(narrow480);
+  useEffect(() => {
+    if (prevNarrow480Ref.current === narrow480) return;
+    prevNarrow480Ref.current = narrow480;
+    setDockCollapsed(narrow480);
+  }, [narrow480]);
   const [dockH, setDockH] = useState(72);
   const dockHRef = useRef(72);
   const [stageScrollTick, setStageScrollTick] = useState(0);

@@ -89,6 +89,7 @@ export function Dock({
         <div className="km-dock km-dock-collapsed" role="toolbar" aria-label={t.dockControls}>
           <button className="km-dock-undo" aria-label={t.undone} title={`${t.undone} (Ctrl/⌘+Z)`} disabled={undoDisabled} onClick={onUndo}><span aria-hidden="true">{"↶"}</span><span className="km-docklab">{t.undone}</span></button>
           <button className="km-dock-redo" aria-label={t.redone} title={`${t.redone} (Ctrl/⌘+Shift+Z)`} disabled={redoDisabled} onClick={onRedo}><span aria-hidden="true">{"↷"}</span><span className="km-docklab">{t.redone}</span></button>
+          <button className="km-dock-fit" aria-label={t.fit} title={t.fit} onClick={onFit}><FitIcon /><span className="km-docklab">{t.fit}</span></button>
           <button className="km-dock-expand" aria-label={t.showToolbar} title={t.showToolbar} aria-expanded={false} onClick={() => onCollapsedChange?.(false)}><span aria-hidden="true">{"⌃"}</span><span className="km-docklab">{t.showToolbar}</span></button>
         </div>
       </div>
