@@ -458,7 +458,7 @@ test("floating toolbar hides in outline, while editing, and in focus mode", asyn
   await expect(page.locator(".km-floatbar")).toBeVisible();
   await page.getByRole("button", { name: "Dàn ý" }).click();
   await expect(page.locator(".km-floatbar")).toHaveCount(0);
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await page.getByRole("button", { name: "Tới Bản đồ", exact: true }).click();
   await expect(page.locator(".km-floatbar")).toBeVisible();
   await page.locator('[data-node-id="2"]').dblclick();
   await expect(page.locator(".km-node .edit")).toBeVisible();
@@ -509,7 +509,7 @@ test("outline search respects level cap, collapsed branches, unfinished filter a
   const rowCheckbox = page.locator(".km-search li").first().locator('input[type="checkbox"]');
   await expect(rowCheckbox).toBeVisible();
   await rowCheckbox.check();
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await page.getByRole("button", { name: "Tới Bản đồ", exact: true }).click();
   await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toBeChecked();
 });
 
@@ -2166,7 +2166,7 @@ test("PO-MB3 tall tree opens in the outline at 390px; first Bản đồ switch a
   await page.screenshot({ path: "/tmp/km19-mobile-outline.png" });
   // Manual switch to Bản đồ: PO-M5 applies now (zoom 1.0, root anchored).
   // Poll: the anchor scroll lands on the next frame after the stage mounts.
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await page.getByRole("button", { name: "Tới Bản đồ", exact: true }).click();
   await expect(page.locator(".km-stage")).toBeVisible();
   await expect
     .poll(
@@ -2236,7 +2236,7 @@ test("PO-MB4 tall tree at 360x740 opens in the outline with no horizontal overfl
     innerW: window.innerWidth,
   }));
   expect(overflow.scrollW).toBeLessThanOrEqual(overflow.innerW);
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await page.getByRole("button", { name: "Tới Bản đồ", exact: true }).click();
   await expect(page.locator(".km-stage")).toBeVisible();
   const stageOverflow = await page.evaluate(() => {
     const stage = document.querySelector(".km-stage") as HTMLElement;
@@ -3471,6 +3471,10 @@ test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc 
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý" }).click();
   await expect(page.locator(".km-ol")).toContainText("Tokenizer");
+  // ADR 0060: selecting the row expands it (full-label actions wrap below the
+  // topic), so a raw double-click's second hit lands after the layout shift.
+  // Click to select first, then double-click the settled row.
+  await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).click();
   await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).dblclick();
   const input = page.locator(".km-ol-edit");
   await expect(input).toBeVisible();
@@ -3505,6 +3509,10 @@ test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc 
 test("ADR0048 outline: IME composing guard keeps Enter/Tab from firing mid-composition", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý" }).click();
+  // ADR 0060: selecting the row expands it (full-label actions wrap below the
+  // topic), so a raw double-click's second hit lands after the layout shift.
+  // Click to select first, then double-click the settled row.
+  await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).click();
   await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).dblclick();
   const input = page.locator(".km-ol-edit");
   await expect(input).toBeVisible();
@@ -3544,13 +3552,35 @@ test("ADR0048/0049 outline: search allows rename, banner says structural ops nee
   }
 });
 
-test("ADR0049 outline row: visible short labels, full aria kept", async ({ page }) => {
+test("ADR0060 outline row: full visible labels, full aria kept", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý" }).click();
   await page.locator(".km-ol .ot").nth(1).click();
   const actions = page.locator(".km-ol-actions").first();
-  await expect(actions).toContainText("Bản đồ");
-  await expect(actions).toContainText("Con");
+  for (const label of ["⤢ Tới Bản đồ", "＋ Thêm Chủ đề con", "＋ Thêm dòng ngang hàng", "↪ Thụt cấp", "↩ Lùi cấp", "↑ Chuyển lên", "↓ Chuyển xuống"]) {
+    await expect(actions).toContainText(label);
+  }
   await expect(actions.getByRole("button", { name: "Thêm Chủ đề con" })).toBeVisible();
   await expect(actions.getByRole("button", { name: "Thụt cấp" })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "Chuyển lên" })).toBeVisible();
+});
+
+test("ADR0060 outline row at 360px wraps full labels below the topic without overlap", async ({ page }) => {
+  await page.goto("/");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.locator(".km-ol .ot").nth(1).click();
+  const actions = page.locator(".km-ol-actions").first();
+  await expect(actions.getByRole("button")).toHaveCount(7);
+  const boxes = await page.evaluate(() => {
+    const rowEl = document.querySelector('.km-ol li[aria-current="true"]') as HTMLElement;
+    const ot = rowEl.querySelector(".ot") as HTMLElement;
+    const btns = [...rowEl.querySelectorAll(".km-ol-actions button")] as HTMLElement[];
+    const r = (el: HTMLElement) => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right }; };
+    return { ot: r(ot), btns: btns.map(r), rowRight: rowEl.getBoundingClientRect().right };
+  });
+  for (const b of boxes.btns) {
+    expect(b.right).toBeLessThanOrEqual(boxes.rowRight + 1);
+    expect(b.top).toBeGreaterThanOrEqual(boxes.ot.bottom - 1);
+  }
 });

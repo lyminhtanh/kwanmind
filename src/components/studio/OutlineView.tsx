@@ -176,7 +176,7 @@ export function OutlineView(p: Props) {
           el.setPointerCapture?.(e.pointerId);
         }}
         onClick={(e) => e.stopPropagation()}
-      >⋮⋮{active && p.dragShort ? <> {p.dragShort}</> : null}</span>
+      >⋮⋮</span>
     );
   };
 
@@ -193,6 +193,7 @@ export function OutlineView(p: Props) {
     const blocked = !canEdit;
     return (
       <span className="km-ol-actions">
+        {p.dragShort ? <span className="km-ol-griplabel">⋮⋮ {p.dragShort}</span> : null}
         {btn(`⤢ ${p.jumpShort ?? "Bản đồ"}`, p.jumpLabel, () => onJump(n.id))}
         {btn(`＋ ${p.addChildShort ?? "Con"}`, p.addChildLabel, () => { const id = p.onAddChild?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }, blocked)}
         {n.id !== 1 ? btn(`＋ ${p.addSiblingShort ?? "Ngang hàng"}`, p.addSiblingLabel, () => { const id = p.onAddSibling?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }, blocked) : null}

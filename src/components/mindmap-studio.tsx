@@ -3741,6 +3741,9 @@ export function MindmapStudio() {
   // the scaled world; it does not, so the bar drifted off the selected
   // topic as soon as zoom differed from 1.
   const fbButton = 48; // --control-min (ADR 0044); label row adds ~26px height / wider buttons
+  // ADR 0060: floatbar text labels are full-length on wide screens; at
+  // <=480px they are hidden (icon-only bar, full text in the \u22ef menu), so
+  // the narrow estimate stays the original one.
   const fbEstW = floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
   const fbEstH = fbButton + 26;
   const selPos = selTopic ? posOf(selTopic) : null;
