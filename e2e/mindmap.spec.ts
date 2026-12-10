@@ -446,7 +446,7 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Nhánh/�
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
   await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(4);
-  await expect(bar.getByText("Ô việc", { exact: true })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "☑ Checkbox" })).toBeVisible(); // icon-only ≤480px: aria-label carries Ô việc/Checkbox
   await expect(page.getByRole("button", { name: "Làm lại", exact: true })).toBeVisible();
   const dock = page.locator(".km-dock");
   const scrollW = await dock.evaluate((el) => el.scrollWidth);
