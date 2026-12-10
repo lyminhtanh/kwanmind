@@ -1055,6 +1055,7 @@ export function MindmapStudio() {
   const [dockH, setDockH] = useState(72);
   const dockHRef = useRef(72);
   const [stageScrollTick, setStageScrollTick] = useState(0);
+  const [rootMargin, setRootMargin] = useState({ l: 0, t: 0 });
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const dragAbortRef = useRef<(() => void) | null>(null);
@@ -1108,8 +1109,8 @@ export function MindmapStudio() {
     };
   };
   useEffect(() => {
-    const wrap = canvasRef.current?.parentElement;
-    if (wrap) { wrap.style.marginLeft = ""; wrap.style.marginTop = ""; }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing the centreRoot margin on zoom change
+    setRootMargin({ l: 0, t: 0 });
     zoomRef.current = zoomLevel;
     const stage = stageRef.current;
     const pend = pendingScrollRef.current;
@@ -2370,13 +2371,9 @@ export function MindmapStudio() {
       const m = marginFor(stage.clientWidth, stage.clientHeight);
       // Root may sit near the canvas edge: scroll alone cannot centre it.
       // Add a temporary wrapper margin for the shortfall (cleared on zoom/fit).
-      const wrap = canvasRef.current?.parentElement;
       const needL = stage.clientWidth / 2 - (m.x + (root.x + rs.width / 2) * z - stage.scrollLeft);
       const needT = stage.clientHeight / 2 - (m.y + (root.y + rs.height / 2) * z - stage.scrollTop);
-      if (wrap) {
-        if (needL > 0) wrap.style.marginLeft = `${needL}px`;
-        if (needT > 0) wrap.style.marginTop = `${needT}px`;
-      }
+      setRootMargin({ l: Math.max(0, needL), t: Math.max(0, needT) });
       stage.scrollTo({
         left: Math.max(0, m.x + (root.x + rs.width / 2) * z - stage.clientWidth / 2),
         top: Math.max(0, m.y + (root.y + rs.height / 2) * z - stage.clientHeight / 2),
@@ -4730,7 +4727,7 @@ export function MindmapStudio() {
                   }
                 }}
               >
-                <div className="km-center">
+                <div className="km-center" style={{ marginLeft: rootMargin.l || undefined, marginTop: rootMargin.t || undefined }}>
                 <div
                   ref={canvasRef}
                   className="km-canvas"
