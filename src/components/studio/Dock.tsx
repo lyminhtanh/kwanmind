@@ -155,7 +155,7 @@ export function Dock({
                     <div className="km-lb">{t.zoomGroup}</div>
                     <div className="km-menucol">
                       <button onClick={() => { onZoomIn(); setZoomOpen(false); }}>{"＋ "}{t.zoomIn}</button>
-                      <button onClick={() => { onZoomOut(); setZoomOpen(false); }}>{"− "}{t.zoomOut}</button>
+                      <button onClick={() => { onZoomOut(); setZoomOpen(false); }}>{"− "}{narrowDock ? t.zoomOutNarrow : t.zoomOut}</button>
                     </div>
                   </div>
                 </>
