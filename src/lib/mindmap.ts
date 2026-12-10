@@ -5,6 +5,8 @@
 import { TOPIC_ICON_IDS, type TopicIconId } from "./topic-icon-paths.ts";
 import { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText } from "./tree.ts";
 import { foldForSearch, searchOutlineDetailed } from "./outline-search.ts";
+import { patch } from "./patch.ts";
+export { patch };
 import { flattenOutline } from "./outline-flatten.ts";
 export { flattenOutline };
 
@@ -169,12 +171,6 @@ export function nodeRole(topic: Topic, state?: MapState): NodeRole {
   return topic.parent === 1 ? "branch" : "leaf";
 }
 
-function patch(state: MapState, id: number, changes: Partial<Topic>): MapState {
-  return {
-    ...state,
-    nodes: state.nodes.map((n) => (n.id === id ? { ...n, ...changes } : n)),
-  };
-}
 
 /** Search matches hidden by the detail cap (ADR 0083): same matching rules
  *  as searchOutline (folded query, only-unfinished) but over topics below
