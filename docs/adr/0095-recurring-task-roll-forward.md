@@ -1,4 +1,4 @@
-# ADR 0094 — Việc lặp: lăn hạn tại chỗ khi đánh dấu xong (PO thiết kế, chưa code)
+# ADR 0095 — Việc lặp: lăn hạn tại chỗ khi đánh dấu xong (PO thiết kế, chưa code)
 
 PO decision (extends ADR 0045 Hạn cho Việc + ADR 0085 Lưu/Xoá hạn; EU vòng 5 luồng 19 điểm 4):
 hỏi "Việc có hạn lặp thì xong sinh lần tiếp theo thế nào". **Quyết định này chỉ chốt thiết kế;

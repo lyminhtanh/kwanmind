@@ -282,7 +282,7 @@ A Chủ đề whose checkbox exists and is unticked. The Dàn ý can show only t
 The local calendar day (`YYYY-MM-DD`, File field `due`, ADR 0045) the person sets for a Việc in the Ngăn chi tiết — by one-tap quick pick (Hôm nay / Ngày mai / +7 ngày / Cuối tuần, ADR 0052) or the native date input below it. Absent = no due date. _Avoid_: Deadline (implies an absolute moment), ngày hết hạn
 
 **Việc lặp**:
-A Việc with a recurrence (`rpt` = daily/weekly/monthly, File field beside `due`, ADR 0094): ticking it done rolls its Hạn to the next period and unticks it in the same undo step — no new Chủ đề is spawned. Only meaningful with a Hạn, and only on a Việc.
+A Việc with a recurrence (`rpt` = daily/weekly/monthly, File field beside `due`, ADR 0095): ticking it done rolls its Hạn to the next period and unticks it in the same undo step — no new Chủ đề is spawned. Only meaningful with a Hạn, and only on a Việc.
 _Avoid_: Việc định kỳ (in UI text — use "lặp"), recurring task spawn/copy
 
 **Quá hạn**:
