@@ -211,7 +211,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-dock-collapse,.km-dock-expand{min-width:48px;min-height:48px}
 /* ADR 0070: auto-compact pill on narrow — one row, ≥48px targets, text labels kept. */
 .km-dock-collapsed{flex-wrap:nowrap;overflow-x:visible;justify-content:center;max-width:calc(100vw - var(--space-md) * 2)}
-.km-dock-collapsed button{min-width:44px;min-height:48px;flex:0 1 auto}
+.km-dock-collapsed button{min-width:var(--control-min);min-height:var(--control-min);flex:0 1 auto}
 .km-dock-collapsed .km-docklab{max-width:calc(var(--space-md) * 4);text-align:center;overflow-wrap:anywhere}
 
 .km-main.focus-mode .km-wrap { margin-top: 0; }
