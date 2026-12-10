@@ -36,39 +36,17 @@ export type { TopicIconId };
 export const TOPIC_SHAPE_IDS = ["rounded", "rect", "pill"] as const;
 export type TopicShape = (typeof TOPIC_SHAPE_IDS)[number];
 
-/** Nhãn màu Chủ đề (ADR 0042): semantic token in the File ("col"), never hex. */
-export const TOPIC_COLOR_IDS = ["mint", "blush", "lavender", "horn", "neutral"] as const;
-export type TopicColor = (typeof TOPIC_COLOR_IDS)[number];
-export const DEFAULT_TOPIC_COLOR: TopicColor = "neutral";
-export function normalizeTopicColor(value: unknown): TopicColor {
-  return typeof value === "string" && (TOPIC_COLOR_IDS as readonly string[]).includes(value)
-    ? (value as TopicColor)
-    : DEFAULT_TOPIC_COLOR;
-}
-export interface TopicColorCounts { colors: TopicColor[]; counts: Partial<Record<TopicColor, number>> }
-export function topicColorsInState(state: MapState): TopicColorCounts {
-  const counts: Partial<Record<TopicColor, number>> = {};
-  for (const n of state.nodes) { const c = normalizeTopicColor(n.color); counts[c] = (counts[c] ?? 0) + 1; }
-  return { colors: TOPIC_COLOR_IDS.filter((c) => counts[c]), counts };
-}
-/** Soft filter (ADR 0041 #6): ids dimmed for a colour filter — a topic is
- *  kept when it or any descendant matches; others (and their subtrees) dim. */
-export function topicColorDimmedIds(state: MapState, filter: TopicColor | null): Set<number> {
-  const dimmed = new Set<number>();
-  if (!filter) return dimmed;
-  const matchesSubtree = (n: Topic): boolean =>
-    normalizeTopicColor(n.color) === filter || childrenOf(state, n.id).some(matchesSubtree);
-  const walk = (n: Topic, ancestorDimmed: boolean) => {
-    const dim = ancestorDimmed || !matchesSubtree(n);
-    if (dim) dimmed.add(n.id);
-    for (const c of childrenOf(state, n.id)) walk(c, dim);
-  };
-  for (const n of state.nodes.filter((x) => x.parent === 0)) walk(n, false);
-  return dimmed;
-}
-export function stateHasTopicColor(state: MapState, color: TopicColor): boolean {
-  return state.nodes.some((n) => normalizeTopicColor(n.color) === color);
-}
+import {
+  TOPIC_COLOR_IDS,
+  DEFAULT_TOPIC_COLOR,
+  normalizeTopicColor,
+  topicColorsInState,
+  topicColorDimmedIds,
+  stateHasTopicColor,
+} from "./topic-color.ts";
+import type { TopicColor } from "./topic-color.ts";
+export { TOPIC_COLOR_IDS, DEFAULT_TOPIC_COLOR, normalizeTopicColor, topicColorsInState, topicColorDimmedIds, stateHasTopicColor };
+export type { TopicColor, TopicColorCounts } from "./topic-color.ts";
 export const NODE_RADIUS = 14;
 /** Pure outline radius for (w,h,shape): rounded=token, rect=0, pill=min/2. */
 export function topicShapeRadius(width: number, height: number, shape: TopicShape | null | undefined): number {
