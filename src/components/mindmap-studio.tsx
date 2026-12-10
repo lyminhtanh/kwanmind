@@ -33,6 +33,7 @@ import {
   FIT_MIN_ZOOM,
   MANUAL_MIN_ZOOM,
   clampManualZoom,
+  stepManualZoom,
   isOverviewZoom,
   presentationStartIndex,
   presentationResumeIndex,
@@ -71,6 +72,7 @@ import {
   removeAttachment,
   setTopicShape,
   setTopicColor,
+  setTopicColorForBranch,
   normalizeTopicColor,
   topicColorDimmedIds,
   type TopicColor,
@@ -197,7 +199,8 @@ import {
   signInWithGoogle,
   storedDriveEmail,
 } from "@/lib/drive/auth";
-import { downloadDriveFileText, ensureKwanmindDriveFolder, uploadDriveFile } from "@/lib/drive/drive";
+import { downloadDriveFileText, ensureKwanmindDriveFolder, listDriveFiles, uploadDriveFile } from "@/lib/drive/drive";
+import { findUnlinkedDriveFiles, type DriveCandidate } from "@/lib/drive/discover";
 import { INITIAL_DRIVE, runDrive, type DriveEvent, type DriveServices, type DriveState } from "@/lib/guide/flow/drive-flow";
 import { DRIVE_STORAGE_KEY, loadDrive, saveDrive } from "@/lib/guide/flow/drive-storage";
 import { commandsForEnabledFeatures, getFeatureManifest, type FeatureManifest } from "@/lib/features/registry";
@@ -940,6 +943,8 @@ export function MindmapStudio() {
   const setRailWidth = (w: number) =>
     setRailWidthOverride(Math.max(railMin, Math.min(railMax, Math.round(w))));
   const [cloudRecords, setCloudRecords] = useState<Record<string, CloudLinkRecord>>({});
+  const [cloudDiscover, setCloudDiscover] = useState<{ candidates: DriveCandidate[]; scanned: boolean }>({ candidates: [], scanned: false });
+  const [cloudDiscoverScanning, setCloudDiscoverScanning] = useState(false);
   const [guideInit] = useState(loadFirstMap);
   const [flow, setFlow] = useState<GuideFlowState>(guideInit.state);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -966,6 +971,11 @@ export function MindmapStudio() {
       // Preference only.
     }
   };
+  // Thư viện search/filter/sort: session-only host state (unlike libFolders, no localStorage) so they survive panel unmount.
+  const [libSearchText, setLibSearchText] = useState("");
+  const [libSearchQuery, setLibSearchQuery] = useState("");
+  const [libColorFilter, setLibColorFilter] = useState<TopicColor | null>(null);
+  const [libSort, setLibSort] = useState<"recent" | "name">("recent");
   const [cloudConfirm, setCloudConfirm] = useState<{
     fileName: string;
     resolve: (ok: boolean) => void;
@@ -1204,7 +1214,7 @@ export function MindmapStudio() {
   // (shift: zoom around centre, not the top-left scroll origin).
   const zoomKeepingCenter = (next: number) => {
     const stage = stageRef.current;
-    const z1 = Math.min(2, Math.max(MANUAL_MIN_ZOOM, +next.toFixed(2)));
+    const z1 = Math.min(2, Math.max(FIT_MIN_ZOOM, +next.toFixed(2))); // step floor lives in stepManualZoom; never snap overview zoom up to 0.3
     if (stage) {
       const z0 = zoomRef.current;
       const m = marginFor(stage.clientWidth, stage.clientHeight);
@@ -1776,7 +1786,7 @@ export function MindmapStudio() {
     try {
       state = parseMindmapTextDetailed(raw).state;
     } catch (err) {
-      ioFeedback(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
+      ioFeedback(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)) + " " + t.extAiInvalidHelp, true);
       return false;
     }
     const name = mapTitle(state);
@@ -3420,6 +3430,47 @@ export function MindmapStudio() {
       return false;
     }
   };
+  const scanCloudDiscover = async () => {
+    setCloudDiscoverScanning(true);
+    try {
+      const token = await getDriveToken();
+      const folder = await ensureKwanmindDriveFolder(token);
+      const files = await listDriveFiles(token, `'${folder.id}' in parents and trashed = false`);
+      const linked = new Set(Object.values(cloudRecords).flatMap((r) => (r.backend === "drive" ? [r.fileId] : [])));
+      setCloudDiscover({ candidates: findUnlinkedDriveFiles(files, lib.entries.map((e) => e.id), linked), scanned: true });
+    } catch (err) {
+      if (err instanceof DriveReloginError) { setDriveRelogin(true); ioFeedback(t.driveReloginMsg, true); }
+      else ioFeedback(err instanceof Error ? err.message : String(err), true);
+      setCloudDiscover((v) => ({ ...v, scanned: true }));
+    } finally { setCloudDiscoverScanning(false); }
+  };
+  // ADR 0090 slice: import ONE explicitly confirmed Drive file. The JSON has
+  // no full entryId (appProperties deferred), so the import mints a fresh
+  // entryId and links it to this Drive fileId with trace = downloaded content.
+  const importCloudDiscover = async (fileId: string) => {
+    const cand = cloudDiscover.candidates.find((c) => c.id === fileId);
+    if (!cand) return;
+    try {
+      const token = await getDriveToken();
+      const text = await downloadDriveFileText(token, fileId);
+      let parsed: ReturnType<typeof parseMindmapTextDetailed>;
+      try { parsed = parseMindmapTextDetailed(text); } catch (err) {
+        ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true); return;
+      }
+      // eslint-disable-next-line react-hooks/purity -- event-handler id/timestamp
+      const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
+      const name = cand.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
+      const flushed = withActiveState(lib, map, active.updatedAt);
+      // eslint-disable-next-line react-hooks/purity -- event-handler timestamp
+      setLibEdited(addLibraryEntry(flushed, { id: entryId, name, updatedAt: Date.now(), state: parsed.state, folderId: null }));
+      await applyCloudRecord({ backend: "drive", entryId, fileName: cand.name, content: serializeMap(parsed.state), fileId });
+      setCloudDiscover((v) => ({ ...v, candidates: v.candidates.filter((c) => c.id !== fileId) }));
+      ioFeedback(t.cloudDiscoverImported.replace("{name}", cand.name), false);
+    } catch (err) {
+      if (err instanceof DriveReloginError) { setDriveRelogin(true); ioFeedback(t.driveReloginMsg, true); }
+      else ioFeedback(err instanceof Error ? err.message : String(err), true);
+    }
+  };
   const openFromCloud = async () => {
     const w = pickerWindow();
     if (!w.showOpenFilePicker) return;
@@ -4072,8 +4123,10 @@ export function MindmapStudio() {
 
   const selected = getTopic(map, sel) ?? getTopic(map, 1);
   const crumbs: string[] = [];
+  const crumbIds: number[] = [];
   for (let cur: Topic | undefined = selected; cur; cur = getTopic(map, cur.parent)) {
     crumbs.unshift(textOf(cur));
+    crumbIds.unshift(cur.id);
   }
   const asideRows: AsideRow[] = flattenOutline(displayMap, maxLevel, false).map((n) => ({
     id: n.id,
@@ -4412,8 +4465,8 @@ export function MindmapStudio() {
       disabledReason: disabledReason ? (ui === "vi" ? disabledReason.vi : disabledReason.en) : undefined,
       run,
     });
-    const zoomOut = () => zoomKeepingCenter(zoomRef.current - 0.15);
-    const zoomIn = () => zoomKeepingCenter(zoomRef.current + 0.15);
+    const zoomOut = () => zoomKeepingCenter(stepManualZoom(zoomRef.current, -1));
+    const zoomIn = () => zoomKeepingCenter(stepManualZoom(zoomRef.current, 1));
     if (focusMode) {
       return [
         cmd("zoomOut", V.zoomOut, E.zoomOut, zoomOut),
@@ -4616,6 +4669,14 @@ export function MindmapStudio() {
                 closeOnSelect={narrow}
                 initialExpanded={libExpandedInit}
                 onExpandedChange={onLibExpandedChange}
+                libSearchText={libSearchText}
+                onLibSearchTextChange={setLibSearchText}
+                libSearchQuery={libSearchQuery}
+                onLibSearchQueryChange={setLibSearchQuery}
+                libColorFilter={libColorFilter}
+                onLibColorFilterChange={setLibColorFilter}
+                libSort={libSort}
+                onLibSortChange={setLibSort}
                 onCreateFolder={createFolder}
                 onRenameFolder={renameFolder}
                 onDeleteFolder={deleteFolder}
@@ -5088,6 +5149,7 @@ export function MindmapStudio() {
             onReset={resetSampleMap}
             onFile={onIoFile}
             cloud={cloudPanelInfo}
+            cloudDiscover={isGoogleDriveConfigured() ? { candidates: cloudDiscover.candidates, scanning: cloudDiscoverScanning, scanned: cloudDiscover.scanned, onScan: () => void scanCloudDiscover(), onImport: (id) => void importCloudDiscover(id) } : undefined}
             onSaveCloud={() => void saveToCloud()}
             onSaveToDrive={() => void saveToDriveFromPanel()}
             onUnlinkCloud={unlinkCloud}
@@ -5953,6 +6015,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             }
             t={t}
             crumbs={crumbs}
+            crumbIds={crumbIds}
             selectedLevel={selected?.level ?? 1}
             selectedIsRoot={!selected || selected.id === 1}
             parentLevel={getTopic(map, selected?.parent ?? 0)?.level ?? 1}
@@ -6023,6 +6086,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             colorLabels={topicColorLabels}
             onPickColor={(id) => { if (selected && !locked) commit(setTopicColor(map, selected.id, id)); }}
             onRemoveColor={() => { if (selected && !locked) commit(setTopicColor(map, selected.id, null)); }}
+            onApplyColorToBranch={() => { if (selected && !locked && selected.color) commit(setTopicColorForBranch(map, selected.id, selected.color)); }}
           />
         </div>
       </section>
@@ -6337,7 +6401,16 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               commands={paletteCommands}
               topics={session.map.nodes.flatMap((n) => {
                 const label = textOf(n);
-                return label ? [{ id: n.id, label }] : [];
+                if (!label) return [];
+                // Same ancestor walk as the Dàn ý search path (OutlineView pathOf): root-first labels.
+                const path: string[] = [];
+                const seen = new Set<number>([n.id]);
+                for (let cur = getTopic(session.map, n.parent); cur && !seen.has(cur.id); cur = getTopic(session.map, cur.parent)) {
+                  seen.add(cur.id);
+                  const ancestorLabel = textOf(cur);
+                  if (ancestorLabel) path.unshift(ancestorLabel);
+                }
+                return [{ id: n.id, label, ...(path.length ? { path } : {}) }];
               })}
               onSelectTopic={goToSearchResult}
               onClose={() => setPaletteOpen(false)}
@@ -6449,8 +6522,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onRedo={redo}
         onLevel={trackLevelChange}
         onZoomMenuOpenChange={setDockZoomOpen}
-        onZoomOut={() => zoomKeepingCenter(zoomRef.current - 0.15)}
-        onZoomIn={() => zoomKeepingCenter(zoomRef.current + 0.15)}
+        onZoomOut={() => zoomKeepingCenter(stepManualZoom(zoomRef.current, -1))}
+        onZoomIn={() => zoomKeepingCenter(stepManualZoom(zoomRef.current, 1))}
         onFit={fitZoom}
         onRoot={centreRoot}
         rootDisabledReason={rootAtCenter ? t.rootCentered : undefined}
