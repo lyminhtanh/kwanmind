@@ -965,7 +965,7 @@ export function MindmapStudio() {
     fileName: string;
     resolve: (ok: boolean) => void;
   } | null>(null);
-  const [importConfirm, setImportConfirm] = useState<{ next: MapState; msg: string; title: string } | null>(null);
+  const [importConfirm, setImportConfirm] = useState<{ next: MapState; msg: string; warnings: string; title: string } | null>(null);
   const [cloudSaving, setCloudSaving] = useState(false);
   const cloudSavingRef = useRef(false);
   const [cloudLastErrorKind, setCloudLastErrorKind] = useState<CloudLastErrorKind>(null);
@@ -3944,6 +3944,7 @@ export function MindmapStudio() {
         parseMindmapTextDetailed(raw);
       setIoErr(false);
       let msg = ui === "vi" ? `Đã nhập ${next.nodes.length} chủ đề.` : `Imported ${next.nodes.length} topics.`;
+      let warnings = "";
       if (skippedIcons.length) {
         const parts = skippedIcons.map((w) =>
           w.root
@@ -3952,26 +3953,27 @@ export function MindmapStudio() {
               : `root topic (“${w.id}”)`
             : `${w.path} (“${w.id}”)`,
         );
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedIcons.length} Biểu tượng: ${parts.join(", ")}.`
             : ` Skipped ${skippedIcons.length} marks: ${parts.join(", ")}.`;
       }
       if (skippedShapes.length) {
         const parts = skippedShapes.map((w) => `${w.path} (“${w.id}”)`);
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedShapes.length} Hình dạng: ${parts.join(", ")}.`
             : ` Skipped ${skippedShapes.length} shapes: ${parts.join(", ")}.`;
       }
       if (skippedExternalLinks.length) {
         const parts = skippedExternalLinks.map((w) => `${w.path} (“${w.url}”)`);
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedExternalLinks.length} Liên kết ngoài: ${parts.join(", ")}.`
             : ` Skipped ${skippedExternalLinks.length} external links: ${parts.join(", ")}.`;
       }
-      setImportConfirm({ next, msg, title: mapTitle(next) });
+      msg += warnings;
+      setImportConfirm({ next, msg, warnings, title: mapTitle(next) });
     } catch (err) {
       setIoErr(true);
       setIoMsg(err instanceof Error ? err.message : String(err));
@@ -3989,12 +3991,12 @@ export function MindmapStudio() {
   };
   const applyImportAddNew = () => {
     if (!importConfirm) return;
-    const { next, title } = importConfirm;
+    const { next, title, warnings } = importConfirm;
     setImportConfirm(null);
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(addLibraryEntry(flushed, { id: newMapId(), name: title, updatedAt: Date.now(), state: next, folderId: null }));
     setIoErr(false);
-    setIoMsg(t.impAddedNew.replace("{title}", title));
+    setIoMsg(t.impAddedNew.replace("{title}", title) + warnings);
   };
 
   const copyIoText = () => {
