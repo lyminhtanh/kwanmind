@@ -155,6 +155,8 @@ import {
   type ExportPalette,
 } from "@/lib/export-image";
 import { Dock } from "./studio/Dock";
+import { useViewState } from "./studio/useViewState";
+import { useViewport } from "./studio/useViewport";
 import { HeaderIcon } from "./studio/HeaderIcon";
 import { NodeActionsMenu } from "./studio/NodeActionsMenu";
 import { EmptyCanvasMenu } from "./studio/EmptyCanvasMenu";
@@ -230,28 +232,32 @@ import { NotePanel, type AsideRow } from "./studio/NotePanel";
 import { ImageViewer } from "./studio/ImageViewer";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
-import { getNullSnapshot, subscribeStored, useUiPrefs } from "./studio/useUiPrefs";
+import { useUiPrefs } from "./studio/useUiPrefs";
 import { Sprout } from "./studio/Sprout";
-
-type StageStyle = "mono" | "sky" | "warm" | "night";
-
-const CANVAS_VARS: [string, Exclude<keyof CanvasStyleColors, "hullLine" | "hullFill">][] = [
-  ["--stage-bg", "bg"],
-  ["--node-bg", "nodeBg"],
-  ["--node-text", "nodeText"],
-  ["--edge", "line"],
-  ["--root", "root"],
-  ["--progress", "progress"],
-];
-
-type StyleEditorDraft = {
-  mode: "create" | "edit";
-  id?: string;
-  name: string;
-  colors: Record<keyof Omit<CanvasStyleColors, "hullLine" | "hullFill">, string>;
-  seed: CanvasStyleColors;
-};
-
+import {
+  EASY_KEY,
+  RAIL_KEY,
+  RAIL_WIDTH_KEY,
+  STORAGE_KEY,
+  STORAGE_KEY_V1,
+  TEXT_SCALE_KEY,
+  TEXT_SCALES,
+  UI_LANG_KEY,
+  get100Snapshot,
+  getFalseSnapshot,
+  getNullSnapshot,
+  getViSnapshot,
+  pickerWindow,
+  readStoredEasy,
+  readStoredLibrary,
+  readStoredRail,
+  readStoredRailWidth,
+  readStoredTextScale,
+  readStoredTheme,
+  readStoredUiLang,
+  subscribeStored,
+} from "./studio/storage";
+import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
 const TTS_MANIFEST = getFeatureManifest("tts") as FeatureManifest;
@@ -299,98 +305,6 @@ function readHullPrefs(): Record<string, boolean> {
   return {};
 }
 
-const STORAGE_KEY_V1 = "kwanmind.map.v1";
-const STORAGE_KEY = "kwanmind.maps.v2";
-
-let storedLibCache: { key: string; value: LibraryState | null } | undefined;
-
-function validMapState(value: unknown): value is MapState {
-  const parsed = value as MapState;
-  return (
-    !!parsed &&
-    Array.isArray(parsed.nodes) &&
-    parsed.nodes.length > 0 &&
-    Array.isArray(parsed.langs) &&
-    parsed.langs.length > 0
-  );
-}
-
-// Library storage: v2 holds every map; a lone v1 map migrates in memory
-// and is replaced by v2 on the first save.
-function readStoredLibrary(): LibraryState | null {
-  try {
-    const rawV2 = window.localStorage.getItem(STORAGE_KEY);
-    const rawV1 = window.localStorage.getItem(STORAGE_KEY_V1);
-    const key = `${rawV2 ?? ""}|${rawV1 ?? ""}`;
-    if (storedLibCache && storedLibCache.key === key) return storedLibCache.value;
-    let value: LibraryState | null = null;
-    if (rawV2) {
-      const parsed = JSON.parse(rawV2) as LibraryState;
-      if (
-        parsed &&
-        Array.isArray(parsed.entries) &&
-        parsed.entries.length > 0 &&
-        parsed.entries.every((e) => e && typeof e.id === "string" && validMapState(e.state))
-      ) {
-        const seenFolders = new Set<string>();
-        const folders = (Array.isArray(parsed.folders) ? parsed.folders : []).filter(
-          (f) =>
-            f &&
-            typeof f.id === "string" &&
-            typeof f.name === "string" &&
-            typeof f.seq === "number" &&
-            !seenFolders.has(f.id) &&
-            (seenFolders.add(f.id), true),
-        );
-        const folderIds = new Set(folders.map((f) => f.id));
-        value = {
-          entries: parsed.entries.map((e) => ({
-            ...e,
-            folderId: typeof e.folderId === "string" && folderIds.has(e.folderId) ? e.folderId : null,
-            locked: e.locked === true,
-            layout: normalizeLayoutMode(e.layout),
-          })),
-          activeId: parsed.entries.some((e) => e.id === parsed.activeId) ? parsed.activeId : parsed.entries[0].id,
-          folders,
-        };
-      }
-    }
-    if (!value && rawV1) {
-      const parsedMap = JSON.parse(rawV1) as MapState;
-      if (validMapState(parsedMap)) value = libraryFromMap("migrated-v1", 0, parsedMap);
-    }
-    if (value) {
-      const { lib: purgedLib, purgedIds } = purgeExpiredTrash(value, Date.now());
-      if (purgedIds.length) {
-        value = purgedLib;
-        for (const pid of purgedIds) {
-          try { window.localStorage.removeItem(`kwanmind.history.v1:${pid}`); } catch { /* ignore */ }
-          void deleteCloudLink(pid);
-        }
-        try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(value)); } catch { /* quota */ }
-      }
-    }
-    storedLibCache = { key, value };
-    return value;
-  } catch {
-    return null;
-  }
-}
-
-type OpenPickerFn = (options: {
-  types: { description: string; accept: Record<string, string[]> }[];
-  multiple?: boolean;
-}) => Promise<CloudHandleLike[]>;
-type SavePickerFn = (options: {
-  suggestedName?: string;
-  types: { description: string; accept: Record<string, string[]> }[];
-}) => Promise<CloudHandleLike>;
-function pickerWindow(): { showOpenFilePicker?: OpenPickerFn; showSaveFilePicker?: SavePickerFn } {
-  return window as unknown as {
-    showOpenFilePicker?: OpenPickerFn;
-    showSaveFilePicker?: SavePickerFn;
-  };
-}
 function cloudFileSupport(): boolean {
   if (typeof window === "undefined") return false;
   const w = pickerWindow();
@@ -402,9 +316,6 @@ function readCloudHeaderSupported(): boolean {
   return cloudFileSupport() || (isGoogleDriveConfigured() && isDriveOriginSupported());
 }
 
-function getFalseSnapshot(): boolean {
-  return false;
-}
 
 
 interface DragState {
@@ -446,6 +357,21 @@ export function MindmapStudio() {
   const sampleLib = useMemo(() => sampleLibrary("sample", 0), []);
   const lib = libEdited ?? storedLib ?? sampleLib;
   const active = activeEntry(lib);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const zoomRef = useRef(1);
+  const pendingScrollRef = useRef<{ wx: number; wy: number; anchorX: number; anchorY: number } | null>(null);
+  // The flex-centred canvas (.km-center) sits behind an auto margin when
+  // the scaled canvas is smaller than the stage; every world<->screen
+  // scroll conversion must include that margin.
+  const marginFor = (stageW: number, stageH: number) => {
+    const c = canvasRef.current;
+    if (!c) return { x: 0, y: 0 };
+    return {
+      x: Math.max(0, (stageW - c.offsetWidth) / 2),
+      y: Math.max(0, (stageH - c.offsetHeight) / 2),
+    };
+  };
   const [session, setSession] = useState<SessionState>(() => createSession(active.state, active.locked === true));
   const [sessionEntryId, setSessionEntryId] = useState(active.id);
   if (sessionEntryId !== active.id) {
@@ -501,163 +427,22 @@ export function MindmapStudio() {
   const [userTemplates, setUserTemplates] = useState<UserTemplate[]>(() =>
     typeof window === "undefined" ? [] : loadUserTemplatesFromStorage(window.localStorage),
   );
-  const [canvasStylesState, setCanvasStylesState] = useState<CanvasStylesState>(() =>
-    loadCanvasStyles(),
-  );
-  const [stageStyle, setStageStyle] = useState<string>(() => canvasStylesState.selected);
-  const [styleEditor, setStyleEditor] = useState<StyleEditorDraft | null>(null);
-  const activeCustom = stageStyle.startsWith("custom:")
-    ? customStyleById(canvasStylesState, stageStyle.slice("custom:".length))
-    : null;
-  const activeGallery = stageStyle.startsWith("gallery:")
-    ? galleryStyleById(stageStyle.slice("gallery:".length))
-    : selectedGalleryStyle(canvasStylesState);
-  const activeSheet = stageStyle.startsWith("sheet:")
-    ? styleSheetById(stageStyle.slice("sheet:".length))
-    : selectedStyleSheet(canvasStylesState);
-  const activeRuntime = useMemo(
-    () => activeCustom ?? activeGallery ?? (activeSheet ? { colors: activeSheet.colors } : null),
-    [activeCustom, activeGallery, activeSheet],
-  );
-  const chooseStageStyle = (selected: string) => {
-    setStageStyle(selected);
-    setCanvasStylesState((prev) => {
-      const next = selectCanvasStyle(prev, selected);
-      saveCanvasStyles(next);
-      return next;
-    });
-  };
-  const currentPaletteColors = (): CanvasStyleColors => {
-    if (activeRuntime) return { ...activeRuntime.colors };
-    if (stageStyle !== "mono") {
-      return { ...STAGE_EXPORT_PALETTES[stageStyle as Exclude<StageStyle, "mono">] };
-    }
-    const cs = getComputedStyle(document.documentElement);
-    const pick = (name: string, fallback: string) =>
-      normalizeHexColor(cs.getPropertyValue(name).trim()) ?? fallback;
-    return {
-      bg: pick("--surface", "#ffffff"),
-      nodeBg: pick("--bg", "#ffffff"),
-      nodeText: pick("--ink", "#17324d"),
-      line: pick("--muted", "#4a90d9"),
-      root: pick("--accent", "#07594a"),
-      progress: pick("--accent", "#07594a"),
-    };
-  };
-  const openStyleEditorCreate = () => {
-    const seed = currentPaletteColors();
-    setStyleEditor({
-      mode: "create",
-      name: uniqueStyleName(canvasStylesState, t.canvasDefaultName),
-      colors: { ...seed },
-      seed,
-    });
-  };
-  const openStyleEditorFromSheet = (sheetId: string) => {
-    const sheet = styleSheetById(sheetId);
-    if (!sheet) return;
-    const seed = { ...sheet.colors };
-    setStyleEditor({
-      mode: "create",
-      name: uniqueStyleName(canvasStylesState, ui === "vi" ? sheet.nameVi : sheet.nameEn),
-      colors: { ...seed },
-      seed,
-    });
-  };
-  const openStyleEditorEdit = (style: (typeof canvasStylesState.styles)[number]) => {
-    setStyleEditor({
-      mode: "edit",
-      id: style.id,
-      name: style.name,
-      colors: { ...style.colors },
-      seed: { ...style.colors },
-    });
-  };
-  const closeStyleEditor = () => setStyleEditor(null);
-  const saveStyleEditor = () => {
-    if (!styleEditor) return;
-    const colors = normalizeCanvasColors(styleEditor.colors);
-    if (!colors) return;
-    if (styleEditor.mode === "create") {
-      const id =
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `custom-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const next = createCustomStyle(canvasStylesState, styleEditor.name, colors, id);
-      if (!next) return;
-      setCanvasStylesState(next);
-      saveCanvasStyles(next);
-      setStageStyle(next.selected);
-    } else if (styleEditor.id) {
-      const next = updateCustomStyle(
-        canvasStylesState,
-        styleEditor.id,
-        styleEditor.name,
-        colors,
-      );
-      if (!next) return;
-      setCanvasStylesState(next);
-      saveCanvasStyles(next);
-    }
-    setStyleEditor(null);
-  };
-  const deleteStyleFromEditor = () => {
-    if (!styleEditor || styleEditor.mode !== "edit" || !styleEditor.id) return;
-    if (
-      !window.confirm(
-        t.canvasDeleteConfirm.replace("{name}", styleEditor.name),
-      )
-    )
-      return;
-    const next = deleteCustomStyle(canvasStylesState, styleEditor.id);
-    setCanvasStylesState(next);
-    saveCanvasStyles(next);
-    if (stageStyle === `custom:${styleEditor.id}`) setStageStyle(next.selected);
-    setStyleEditor(null);
-  };
-  const [view, setView] = useState<"map" | "outline">("map");
-  useEffect(() => {
-    const el = document.querySelector("[data-km-stage]") as HTMLElement | null;
-    if (!el) return;
-    const apply = (colors: CanvasStyleColors) => {
-      for (const [varName, key] of CANVAS_VARS) el.style.setProperty(varName, colors[key]);
-      el.style.setProperty("--hull-line", colors.hullLine ?? colors.line);
-      el.style.setProperty("--hull-fill", colors.hullFill ?? colors.line);
-    };
-    if (styleEditor) {
-      const merged = { ...styleEditor.seed };
-      let any = false;
-      for (const [, key] of CANVAS_VARS) {
-        const norm = normalizeHexColor(styleEditor.colors[key]);
-        if (norm) {
-          merged[key] = norm;
-          any = true;
-        }
-      }
-      if (any) apply(merged);
-      else for (const [varName] of CANVAS_VARS) el.style.removeProperty(varName);
-    } else if (activeRuntime) {
-      apply(activeRuntime.colors);
-    } else {
-      for (const [varName] of CANVAS_VARS) el.style.removeProperty(varName);
-    }
-  }, [styleEditor, activeRuntime, view]);
-  // ADR 0083: server-default 3 (not a matchMedia branch) so SSR and the
-  // first client render lay out the same levels; synced on mount below.
-  const [maxLevel, setMaxLevel] = useState(3);
-  useEffect(() => {
-    const sync = () => setMaxLevel(window.matchMedia("(max-width: 480px)").matches ? 2 : 3);
-    sync();
-  }, []);
-  const [zoomLevel, setZoomLevel] = useState(1);
-  // Stage viewport in scroll-content pixels; synced (rAF-throttled) from
-  // scroll/resize so the floatbar can flip/clamp against what is visible.
-  const [stageView, setStageView] = useState({ x: 0, y: 0, w: 0, h: 0 });
-  const [onlyUnfinished, setOnlyUnfinished] = useState(false);
-  const [outlineSort, setOutlineSort] = useState<"tree" | "due">("tree");
-  const [topicColorFilter, setTopicColorFilter] = useState<TopicColor | null>(null);
-  const [outlineQuery, setOutlineQuery] = useState("");
-  const [committedQuery, setCommittedQuery] = useState("");
+  const {
+    view, setView, maxLevel, setMaxLevel, zoomLevel, setZoomLevel, stageView, setStageView,
+    onlyUnfinished, setOnlyUnfinished, outlineSort, setOutlineSort, topicColorFilter, setTopicColorFilter,
+    outlineQuery, setOutlineQuery, committedQuery, setCommittedQuery, saveView,
+  } = useViewState({ activeId: lib.activeId, stageRef, zoomRef, pendingScrollRef, marginFor });
+  const {
+    canvasStylesState, stageStyle, setStageStyle, styleEditor, setStyleEditor,
+    activeCustom, activeGallery, activeSheet, activeRuntime, chooseStageStyle,
+    currentPaletteColors, openStyleEditorCreate, openStyleEditorFromSheet,
+    openStyleEditorEdit, closeStyleEditor, saveStyleEditor, deleteStyleFromEditor,
+  } = useCanvasStyles({
+    canvasDefaultName: STR[ui].canvasDefaultName,
+    canvasDeleteConfirm: STR[ui].canvasDeleteConfirm,
+    ui,
+    view,
+  });
   const composingRef = useRef(false);
   const editComposingRef = useRef(false);
   const editRef = useRef<HTMLTextAreaElement | null>(null);
@@ -834,6 +619,7 @@ export function MindmapStudio() {
   const pomodoroLangRef = useRef(curLang);
   const pomodoroUiRef = useRef(ui);
   const pomodoroLockedRef = useRef(locked);
+  const { narrow, narrow480, firstNarrowRef, kbInset, vvHeight, vvBottom } = useViewport();
   const [cloudRecords, setCloudRecords] = useState<Record<string, CloudLinkRecord>>({});
   const [cloudDiscover, setCloudDiscover] = useState<{ candidates: DriveCandidate[]; scanned: boolean }>({ candidates: [], scanned: false });
   const [cloudDiscoverScanning, setCloudDiscoverScanning] = useState(false);
@@ -957,29 +743,6 @@ export function MindmapStudio() {
       alive = false;
     };
   }, []);
-  // ADR 0083: server-default initial values, synced in effects below.
-  const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 899px)");
-    const onChange = () => setNarrow(mq.matches);
-    onChange();
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  const [narrow480, setNarrow480] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 480px)");
-    const onChange = () => setNarrow480(mq.matches);
-    onChange();
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  // ADR 0083: read the breakpoint straight into the ref (refs render no
-  // HTML, so this cannot mismatch SSR) — the stage callback runs at commit,
-  // before the narrow480 mount sync, and must branch on the real width.
-  const firstNarrowRef = useRef(
-    typeof window !== "undefined" && window.matchMedia("(max-width: 899px)").matches,
-  );
   const [stopState, setStopState] = useState<{ narrow: boolean; stop: "expanded" | "collapsed" }>({
     narrow: false,
     stop: "expanded",
@@ -987,28 +750,6 @@ export function MindmapStudio() {
   const sheetStop = stopState.narrow === narrow ? stopState.stop : "expanded";
   const setSheetStop = (stop: "expanded" | "collapsed") => setStopState({ narrow, stop });
   const [dragSheetH, setDragSheetH] = useState<number | null>(null);
-  const [kbInset, setKbInset] = useState(0);
-  const [vvHeight, setVvHeight] = useState(800);
-  const [vvBottom, setVvBottom] = useState(800);
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const onResize = () => {
-      const inset = Math.max(0, window.innerHeight - vv.height);
-      setKbInset(inset);
-      setVvHeight(vv.height);
-      setVvBottom(vv.offsetTop + vv.height);
-      document.documentElement.style.setProperty("--keyboard-inset", `${inset}px`);
-    };
-    onResize();
-    vv.addEventListener("resize", onResize);
-    vv.addEventListener("scroll", onResize);
-    return () => {
-      vv.removeEventListener("resize", onResize);
-      vv.removeEventListener("scroll", onResize);
-      document.documentElement.style.removeProperty("--keyboard-inset");
-    };
-  }, []);
   // Keep the focused field in the bottom sheet above the keyboard: when the
   // keyboard opens/changes, scroll the active element inside the rail into view.
   useEffect(() => {
@@ -1039,7 +780,6 @@ export function MindmapStudio() {
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
-  const stageRef = useRef<HTMLDivElement | null>(null);
   // ADR 0070: single mobile breakpoint (899px, same as the bottom sheet):
   // first load / entry auto-compacts the dock to the pill; tap expands.
   const [dockCollapsed, setDockCollapsed] = useState(() => narrow);
@@ -1053,11 +793,8 @@ export function MindmapStudio() {
   const dockHRef = useRef(72);
   const [stageScrollTick, setStageScrollTick] = useState(0);
   const [rootMargin, setRootMargin] = useState({ l: 0, t: 0 });
-  const canvasRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const dragAbortRef = useRef<(() => void) | null>(null);
-  const zoomRef = useRef(1);
-  const pendingScrollRef = useRef<{ wx: number; wy: number; anchorX: number; anchorY: number } | null>(null);
   const stageSizeRef = useRef<{ w: number; h: number } | null>(null);
   const preserveCenterRef = useRef(false);
   const prevFocusRef = useRef(false);
@@ -1094,17 +831,6 @@ export function MindmapStudio() {
     setLassoRectState(r);
   };
   const [dockZoomOpen, setDockZoomOpen] = useState(false);
-  // The flex-centred canvas (.km-center) sits behind an auto margin when
-  // the scaled canvas is smaller than the stage; every world<->screen
-  // scroll conversion must include that margin.
-  const marginFor = (stageW: number, stageH: number) => {
-    const c = canvasRef.current;
-    if (!c) return { x: 0, y: 0 };
-    return {
-      x: Math.max(0, (stageW - c.offsetWidth) / 2),
-      y: Math.max(0, (stageH - c.offsetHeight) / 2),
-    };
-  };
   // Dock/palette zoom keeps the stage centre fixed in world coordinates
   // (shift: zoom around centre, not the top-left scroll origin).
   const zoomKeepingCenter = (next: number) => {
@@ -1126,58 +852,6 @@ export function MindmapStudio() {
     zoomRef.current = z1;
     setZoomLevel(z1);
   };
-  // Per-Bản-đồ view (centre in world coords + zoom), device-local only.
-  const VIEW_KEY = (id: string) => `kwanmind.view.v1:${id}`;
-  const saveView = (id: string) => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    const m = marginFor(stage.clientWidth, stage.clientHeight);
-    const z = zoomRef.current;
-    try {
-      window.localStorage.setItem(VIEW_KEY(id), JSON.stringify({
-        wx: (stage.scrollLeft - m.x + stage.clientWidth / 2) / z,
-        wy: (stage.scrollTop - m.y + stage.clientHeight / 2) / z,
-        zoom: z,
-      }));
-    } catch { /* device preference only */ }
-  };
-  useEffect(() => {
-    const id = lib.activeId;
-    const t = window.setTimeout(() => saveView(id), 300);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- stageView tick drives debounce via closure refs
-  }, [stageView, zoomLevel, lib.activeId]);
-  const restoredForRef = useRef<string | null>(null);
-  useEffect(() => {
-    const id = lib.activeId;
-    if (restoredForRef.current === id) return;
-    restoredForRef.current = id;
-    try {
-      const raw = window.localStorage.getItem(VIEW_KEY(id));
-      if (!raw) return;
-      const v = JSON.parse(raw) as { wx?: number; wy?: number; zoom?: number };
-      if (typeof v.wx !== "number" || typeof v.wy !== "number" || typeof v.zoom !== "number") return;
-      const raf = window.requestAnimationFrame(() => {
-        const stage = stageRef.current;
-        if (!stage) return;
-        pendingScrollRef.current = { wx: v.wx!, wy: v.wy!, anchorX: stage.clientWidth / 2, anchorY: stage.clientHeight / 2 };
-        zoomRef.current = v.zoom!;
-        setZoomLevel(v.zoom!);
-        // Same-zoom case: zoom effect never runs, apply next frame too.
-        window.requestAnimationFrame(() => {
-          const pend = pendingScrollRef.current;
-          const st = stageRef.current;
-          if (pend && st && restoredForRef.current === id) {
-            const m = marginFor(st.clientWidth, st.clientHeight);
-            st.scrollLeft = Math.max(0, m.x + pend.wx * v.zoom! - pend.anchorX);
-            st.scrollTop = Math.max(0, m.y + pend.wy * v.zoom! - pend.anchorY);
-            pendingScrollRef.current = null;
-          }
-        });
-      });
-      return () => window.cancelAnimationFrame(raf);
-    } catch { /* ignore corrupt view */ }
-  }, [lib.activeId]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing the centreRoot margin on zoom change
     setRootMargin({ l: 0, t: 0 });
@@ -1191,35 +865,6 @@ export function MindmapStudio() {
       pendingScrollRef.current = null;
     }
   }, [zoomLevel]);
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    let raf = 0;
-    const sync = () => {
-      raf = 0;
-      setStageView((v) => {
-        const next = {
-          x: stage.scrollLeft,
-          y: stage.scrollTop,
-          w: stage.clientWidth,
-          h: stage.clientHeight,
-        };
-        return v.x === next.x && v.y === next.y && v.w === next.w && v.h === next.h ? v : next;
-      });
-    };
-    const schedule = () => {
-      if (!raf) raf = window.requestAnimationFrame(sync);
-    };
-    schedule();
-    stage.addEventListener("scroll", schedule, { passive: true });
-    const ro = new ResizeObserver(schedule);
-    ro.observe(stage);
-    return () => {
-      stage.removeEventListener("scroll", schedule);
-      ro.disconnect();
-      if (raf) window.cancelAnimationFrame(raf);
-    };
-  }, [view]);
   // PO-CV4/PO-CS5: resizes never re-fit; they keep the view centre in map
   // coordinates. A height-only wobble under 80px (mobile URL bar) is
   // ignored entirely; entering/leaving Focus always re-anchors.
