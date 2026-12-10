@@ -2807,6 +2807,38 @@ test("ADR 0064: dirty cloud shows dot + short 'Chưa lưu' at 900/1000px without
   expect(overflow900).toBeLessThanOrEqual(1);
 });
 
+test("ADR 0090 Dec.5: panel-open check flags a newer file on another device without touching local content", async ({ page }) => {
+  const drive = await installFakeDrive(page);
+  await page.goto("/");
+  const cloudBtn = page.locator("header .km-cloudbtn");
+  await cloudBtn.click();
+  await expect(page.locator("#km-io")).toBeVisible();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu vào Google Drive của tôi" }).first().click();
+  await expect.poll(() => drive.created).toBe(1);
+  await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
+  const localNode2 = await page.locator('[data-node-id="2"]').textContent();
+  // Another device saved: the Drive file's trace no longer matches this device's.
+  drive.remoteText = drive.remoteText.replace('"en": "Tokens"', '"en": "Máy khác đã lưu"');
+  expect(drive.remoteText).toContain("Máy khác đã lưu");
+  await page.keyboard.press("Escape"); // Drive save already closed the panel; harmless if open
+  await expect(page.locator("#km-io")).toHaveCount(0);
+  // Opening the Cloud panel downloads + compares; local content is never pulled over.
+  await cloudBtn.click();
+  await expect(page.locator("#km-io")).toBeVisible();
+  await expect(page.locator("#km-io").getByRole("status").filter({ hasText: "Có bản mới hơn trên mây" })).toContainText("Có bản mới hơn trên mây (máy khác đã lưu)");
+  await expect(cloudBtn).toHaveAttribute("aria-label", /Có bản mới hơn trên mây/);
+  await expect(page.locator("[data-cloud-attention='newer']")).toBeAttached();
+  await expect(page.locator("[data-cloud-attention='newer'] .km-cloudbadge")).toHaveText("Mây mới hơn");
+  expect(drive.patched).toBe(0);
+  await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-node-id="2"]')).toContainText(localNode2 ?? "");
+  await expect(page.locator('[data-node-id="2"]')).not.toContainText("Máy khác đã lưu");
+});
+
 test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only opens the panel (no direct save), in-panel button saves, 401 surfaces in panel", async ({ page }) => {
   const drive = await installFakeDrive(page);
   await page.goto("/");
