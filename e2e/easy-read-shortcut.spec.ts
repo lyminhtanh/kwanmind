@@ -1,0 +1,113 @@
+import { expect, test } from "@playwright/test";
+
+// ADR 0066: one-tap header Easy Read shortcut with word pill; screen leaf 14px / branch 16px.
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded-welcome-seen")) {
+      localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      sessionStorage.setItem("seeded-welcome-seen", "1");
+    }
+    localStorage.removeItem("kwanmind.easyRead");
+  });
+});
+
+const shortcut = (page: import("@playwright/test").Page) =>
+  page.locator("header").getByTestId("easy-read-shortcut");
+
+test("header shortcut toggles Easy Read with word pill, in Map and Outline", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const btn = shortcut(page);
+  await expect(btn).toBeVisible();
+  await expect(btn).toContainText("Dễ đọc");
+  await expect(btn).toContainText("Tắt");
+  await expect(btn).toHaveAttribute("aria-pressed", "false");
+  const box = await btn.boundingBox();
+  expect(box?.height).toBeGreaterThanOrEqual(48);
+
+  await btn.click();
+  await expect(btn).toHaveAttribute("aria-pressed", "true");
+  await expect(btn).toContainText("Bật ✓");
+  await expect(page.locator("html")).toHaveClass(/easy-read/);
+  expect(await page.evaluate(() => localStorage.getItem("kwanmind.easyRead"))).toBe("on");
+
+  // Same shortcut in Outline view.
+  await page.locator("header").getByRole("button", { name: "Dàn ý" }).click();
+  await expect(shortcut(page)).toBeVisible();
+  await expect(shortcut(page)).toContainText("Bật ✓");
+  await shortcut(page).click();
+  await expect(page.locator("html")).not.toHaveClass(/easy-read/);
+  await expect(shortcut(page)).toContainText("Tắt");
+});
+
+test("Hiển thị row carries the same word pill and stays in sync", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await expect(page.getByRole("menuitem", { name: "Hiển thị" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  const row = page.getByTestId("easy-read-display-toggle");
+  await expect(row).toContainText("Chế độ dễ đọc");
+  await expect(row).toContainText("Tắt");
+  await row.click();
+  await expect(row).toContainText("Bật ✓");
+  await expect(shortcut(page)).toContainText("Bật ✓");
+  await page.keyboard.press("Escape");
+});
+
+test("screen leaf measures 14px and branch 16px; Easy Read leaf floor ≥16px", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const leafNode = page.locator('.km-node[data-node-role="leaf"]').first();
+  await expect(leafNode).toBeVisible();
+  await expect(leafNode).toHaveCSS("font-size", "14px");
+  const branchNode = page.locator('.km-node[data-node-role="branch"]').first();
+  if ((await branchNode.count()) > 0) {
+    await expect(branchNode).toHaveCSS("font-size", "16px");
+  }
+  await shortcut(page).click();
+  await expect(leafNode).toHaveCSS("font-size", "16px");
+});
+
+test("360px: header does not overflow with the shortcut", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await expect(shortcut(page)).toBeVisible();
+  const overflow = await page.locator("header.km-top").evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("Hiển thị has no duplicated Easy Read label", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await expect(page.getByTestId("easy-read-display-toggle")).toContainText("Chế độ dễ đọc");
+  // No standalone label line repeating the row text directly above it.
+  const labels = page.locator(".km-lb", { hasText: /^Chế độ dễ đọc$/ });
+  await expect(labels).toHaveCount(0);
+});
+
+test("narrow + Easy Read: hint shows, wide/off hides it; Lock reachable from ⋯", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  const hint = page.getByTestId("easy-more-hint");
+  await expect(hint).toHaveCount(0);
+  await shortcut(page).click();
+  await expect(hint).toBeVisible();
+  await expect(hint).toContainText("Các nút khác nằm trong ⋯");
+  // Lock is reachable from the ⋯ menu at narrow width (hint truth condition).
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  const lockItem = page.getByRole("menuitem", { name: /[Kk]hóa/ });
+  await expect(lockItem).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Off again -> hint gone.
+  await shortcut(page).click();
+  await expect(hint).toHaveCount(0);
+  // Wide + Easy Read on -> no hint (nothing hidden).
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await shortcut(page).click();
+  await expect(page.locator("html")).toHaveClass(/easy-read/);
+  await expect(hint).toHaveCount(0);
+});

@@ -4233,6 +4233,17 @@ export function MindmapStudio() {
         </div>
         <div className="km-topright">
         <button
+          className={`km-easybtn${easyRead ? " on" : ""}`}
+          aria-label={t.easyShort}
+          title={t.easyRead}
+          aria-pressed={easyRead}
+          data-testid="easy-read-shortcut"
+          onClick={() => setEasyRead(!easyRead)}
+        >
+          <span className="km-easybtn-label">{t.easyShort}</span>
+          <span className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
+        </button>
+        <button
           ref={cloudBtnRef}
           className={`km-iconbtn km-cloudbtn${activeCloudStatus === "dirty" || (cloudTogglesPanel && ioOpen) ? " on" : ""}`}
           aria-label={cloudStatusLabel}
@@ -4394,13 +4405,14 @@ export function MindmapStudio() {
                   </button>
                 </div>
                 <span className="km-sep km-seph" aria-hidden="true" />
-                <div className="km-lb">{t.easyRead}</div>
                 <button
                   className={easyRead ? "on" : ""}
                   aria-pressed={easyRead}
+                  data-testid="easy-read-display-toggle"
                   onClick={() => setEasyRead(!easyRead)}
                 >
-                  {t.easyRead}
+                  <span>{t.easyRead}</span>
+                  <span className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
                 </button>
                 <div className="km-lb">{t.branchHull}</div>
                 <button
@@ -4485,6 +4497,11 @@ export function MindmapStudio() {
                     {t.fileMap}
                   </button>
                   {narrow480 ? (
+                    <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
+                      {locked ? t.unlockEditing : t.lockEditing}
+                    </button>
+                  ) : null}
+                  {narrow480 ? (
                     <button role="menuitem" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
                       {activeCloudStatus === "dirty" ? `${t.notSavedToCloud} — ${t.saveToCloud}` : cloudStatusLabel}
                     </button>
@@ -4498,6 +4515,9 @@ export function MindmapStudio() {
         </div>
       </header>
       )}
+      {easyRead && narrow480 ? (
+        <div className="km-easymorehint" data-testid="easy-more-hint" role="note">{t.easyMoreHint}</div>
+      ) : null}
 
       <section className="km-section" aria-label="Kwanmind studio">
         {focusMode ? null : (<>

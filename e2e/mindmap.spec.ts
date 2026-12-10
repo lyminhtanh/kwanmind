@@ -2221,12 +2221,12 @@ test("guide confirm is disabled while locked and applies once after unlocking", 
   await expect(page.locator(".km-node").filter({ hasText: "Chủ đề khóa" })).toHaveCount(1);
 });
 
-test("lock control is top-bar only; narrow chip is read-only (ADR 0062)", async ({ page }) => {
+test("lock control is top-bar on wide, in ⋯ at narrow; narrow chip is read-only (ADR 0060 amended by ADR 0062 d7)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.locator("header").getByRole("button", { name: "Khóa sửa" })).toBeHidden();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ })).toHaveCount(1);
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();

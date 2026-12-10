@@ -222,10 +222,14 @@ export function nodeRole(topic: Topic): NodeRole {
   if (topic.id === 1) return "root";
   return topic.parent === 1 ? "branch" : "leaf";
 }
-/** Leaf primary font in exports (ADR 0061); canvas mirrors via --text-node-leaf. */
+/** Leaf primary font in exports ONLY (ADR 0066): screen leaf is 14px via
+ *  --text-node-leaf; export keeps 12px on purpose (print density). */
 export const LEAF_FONT_SIZE = 12;
 export const NODE_FONT_SIZE = 14;
 export const AUTO_NODE_CHAR_W = 7;
+/** ADR 0066: screen branch/root are 16px, so their auto-width measure uses
+ *  a wider per-char estimate than leaf (14px screen / 12px export). */
+export const AUTO_NODE_CHAR_W_BRANCH = 8;
 export const AUTO_NODE_BASE_W = 48;
 export const AUTO_NODE_GAP_X = 48;
 export const AUTO_NODE_GAP_Y = 18;
@@ -308,11 +312,13 @@ export function nodeSizeFor(topic: Topic, opts: NodeSizeOptions = {}): NodeSize 
     Object.values(topic.text)[0] ??
     "";
   const longest = primary.split("\n").reduce((m, l) => Math.max(m, l.length), 0);
+  const charW =
+    topic.id === 1 || topic.parent === 1 ? AUTO_NODE_CHAR_W_BRANCH : AUTO_NODE_CHAR_W;
   const width = Math.min(
     topic.id === 1 ? AUTO_NODE_W_MAX_ROOT : AUTO_NODE_W_MAX,
-    Math.max(AUTO_NODE_W_MIN, AUTO_NODE_BASE_W + longest * AUTO_NODE_CHAR_W),
+    Math.max(AUTO_NODE_W_MIN, AUTO_NODE_BASE_W + longest * charW),
   );
-  const charsPerLine = Math.max(1, Math.floor((width - AUTO_NODE_BASE_W) / AUTO_NODE_CHAR_W));
+  const charsPerLine = Math.max(1, Math.floor((width - AUTO_NODE_BASE_W) / charW));
   const lines = wrapLines(primary, charsPerLine, AUTO_NODE_MAX_LINES).length;
   const subLines =
     opts.showSecond && opts.secondLang && topic.text[opts.secondLang] ? 1 : 0;
