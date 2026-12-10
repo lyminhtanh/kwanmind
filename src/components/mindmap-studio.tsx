@@ -5650,6 +5650,10 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 query={committedQuery}
                 noResultsText={t.noResults}
                 textOf={(topic) => textOf(topic)}
+                currentLang={curLang}
+                searchMatchedIn={t.searchMatchedIn}
+                searchWhereText={t.searchWhereText}
+                searchWhereDef={t.searchWhereDef}
                 onToggleDone={(id, done) => commit(setDone(map, id, done))}
                 onJump={goToTopic}
                 onResultJump={goToSearchResult}

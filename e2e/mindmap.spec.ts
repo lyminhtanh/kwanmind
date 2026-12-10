@@ -532,17 +532,20 @@ test("floating toolbar hides in outline, while editing, and in focus mode", asyn
   await expect(page.locator(".km-floatbar")).toHaveCount(0);
 });
 
-test("outline search: folded match with mark; definitions and other language do not match; Esc clears then blurs", async ({ page }) => {
+test("outline search: folded match with mark; other-language name and Định nghĩa match with a where-tag; Esc clears then blurs", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const box = page.getByRole("textbox", { name: "Tìm trong Dàn ý" });
   await box.fill("token");
   await expect(page.locator(".km-search")).toBeVisible();
   await expect(page.locator(".km-search mark").first()).toHaveText("Token");
+  // EU vòng 2 luồng 22 điểm 5: Định nghĩa in the other language now matches,
+  // showing the matched text plus a "Khớp trong …" tag naming language+field.
   await box.fill("small pieces");
-  await expect(page.locator(".km-ol")).toContainText("Không tìm thấy Chủ đề nào.");
+  await expect(page.locator(".km-search")).toContainText("small pieces");
+  await expect(page.locator(".km-search")).toContainText("Khớp trong en — Định nghĩa");
   await box.fill("bo tach");
-  await expect(page.locator(".km-ol")).toContainText("Không tìm thấy Chủ đề nào.");
+  await expect(page.locator(".km-search")).toContainText("Khớp trong vi — tên Chủ đề");
   await box.press("Escape");
   await expect(box).toHaveValue("");
   await expect(box).toBeFocused();
