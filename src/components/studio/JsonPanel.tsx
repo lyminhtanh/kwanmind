@@ -137,8 +137,8 @@ export function JsonPanel({
           <h3 className="km-iocard-t">{t.ioCardCloud}</h3>
           {cloud.fileName ? (
             <div className="km-cloudrow">
-              <span className="km-cloudname" title={cloud.fileName}>
-                {cloud.fileName} · {cloud.dirty ? t.notSavedToCloud : t.savedToCloud}
+              <span className="km-cloudname km-cloudlinked" title={cloud.fileName}>
+                {t.cloudLinked} {cloud.fileName} · {cloud.dirty ? t.notSavedToCloud : t.savedToCloud}
               </span>
               <button onClick={onSaveCloud}>{t.saveToCloud}</button>
               <button onClick={onUnlinkCloud}>{t.unlinkFile}</button>
