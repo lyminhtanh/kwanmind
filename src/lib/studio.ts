@@ -165,7 +165,7 @@ export function redoSession(s: SessionState): SessionState {
 }
 
 export type HistoryKind = "added" | "removed" | "text" | "moved" | "changed" | "initial";
-export interface HistoryEntry { index: number; at: number | undefined; kind: HistoryKind; topicText?: string; isCurrent: boolean; isFuture: boolean; }
+export interface HistoryEntry { index: number; at: number | undefined; kind: HistoryKind; topicText?: string; beforeText?: string; afterText?: string; isCurrent: boolean; isFuture: boolean; }
 
 function topicTextOf(m: MapState, id: number): string {
   const t = getTopic(m, id);
@@ -174,16 +174,16 @@ function topicTextOf(m: MapState, id: number): string {
 }
 
 /** Label a step from the diff between consecutive snapshots (ADR 0041). */
-export function diffHistoryLabel(prev: MapState, next: MapState): { kind: HistoryKind; topicText?: string } {
+export function diffHistoryLabel(prev: MapState, next: MapState): { kind: HistoryKind; topicText?: string; beforeText?: string; afterText?: string } {
   const pm = new Map(prev.nodes.map((n) => [n.id, n]));
   const nm = new Map(next.nodes.map((n) => [n.id, n]));
-  for (const n of next.nodes) if (!pm.has(n.id)) return { kind: "added", topicText: topicTextOf(next, n.id) };
-  for (const n of prev.nodes) if (!nm.has(n.id)) return { kind: "removed", topicText: topicTextOf(prev, n.id) };
+  for (const n of next.nodes) if (!pm.has(n.id)) { const tx = topicTextOf(next, n.id); return { kind: "added", topicText: tx, afterText: tx }; }
+  for (const n of prev.nodes) if (!nm.has(n.id)) { const tx = topicTextOf(prev, n.id); return { kind: "removed", topicText: tx, beforeText: tx }; }
   for (const n of next.nodes) {
     const o = pm.get(n.id)!;
     const ot = o.text.vi ?? Object.values(o.text)[0] ?? "";
     const nt = n.text.vi ?? Object.values(n.text)[0] ?? "";
-    if (ot !== nt) return { kind: "text", topicText: nt };
+    if (ot !== nt) return { kind: "text", topicText: nt, beforeText: ot, afterText: nt };
   }
   for (const n of next.nodes) if (pm.get(n.id)!.parent !== n.parent) return { kind: "moved", topicText: topicTextOf(next, n.id) };
   if (prev.nodes.length !== next.nodes.length) return { kind: "changed" };
@@ -198,7 +198,7 @@ export function historyTimeline(s: SessionState): HistoryEntry[] {
   return states.map((st, i) => {
     if (i === 0) return { index: i, at: ats[i], kind: "initial" as const, topicText: topicTextOf(st, 1) || undefined, isCurrent: i === cur, isFuture: i > cur };
     const d = diffHistoryLabel(states[i - 1], st);
-    return { index: i, at: ats[i], kind: d.kind, topicText: d.topicText, isCurrent: i === cur, isFuture: i > cur };
+    return { index: i, at: ats[i], kind: d.kind, topicText: d.topicText, beforeText: d.beforeText, afterText: d.afterText, isCurrent: i === cur, isFuture: i > cur };
   });
 }
 

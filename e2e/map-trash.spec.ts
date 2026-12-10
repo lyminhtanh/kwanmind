@@ -102,7 +102,7 @@ test("trash: row sits above the map list, visible when empty, badge only when n>
   expect(box).toBeTruthy();
   expect(listBox).toBeTruthy();
   expect(createBox).toBeTruthy();
-  expect(box!.y).toBeGreaterThan(createBox!.y + createBox!.height - 1);
+  expect(box!.y).toBeLessThan(createBox!.y); // synthesis #21: trash row at library top, above create button and map list
   if (listBox) expect(box!.y).toBeLessThan(listBox.y);
   expect(box!.height).toBeGreaterThanOrEqual(48);
   // Empty expand explains the 30-day retention.

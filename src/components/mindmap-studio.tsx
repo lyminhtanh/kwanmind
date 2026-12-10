@@ -4718,9 +4718,6 @@ export function MindmapStudio() {
                       {t.library}
                     </button>
                   ) : null}
-                  <button role="menuitem" className="km-layoutrow" aria-haspopup="dialog" aria-label={`${t.layoutGroup}: ${mode === "auto" ? t.layoutAuto : mode === "topdown" ? t.layoutTopdown : mode === "balanced" ? t.layoutBalanced : mode === "radial" ? t.layoutRadial : t.layoutFree}`} onClick={() => { setMorePage("display"); requestAnimationFrame(() => backBtnRef.current?.focus()); }}>
-                    <span className="km-layoutname">{t.layoutGroup}</span><span className="km-layoutvalue">{mode === "auto" ? t.layoutAuto : mode === "topdown" ? t.layoutTopdown : mode === "balanced" ? t.layoutBalanced : mode === "radial" ? t.layoutRadial : t.layoutFree}</span><span aria-hidden="true">{"›"}</span>
-                  </button>
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO side-panel toggle state */}
                   <button role="menuitem" aria-pressed={railOpen} onClick={() => { closeMore(); toggleRail(); }}>
                     <span>{t.railToggle}</span>
@@ -4741,6 +4738,8 @@ export function MindmapStudio() {
                   <button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
                     {t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
                   </button>
+                  <span className="km-sep km-seph" aria-hidden="true" />
+                  <div className="km-moregroup">{t.moreGroupStudy}</div>
                   <button role="menuitem" onClick={() => { setGuideOpen(true); closeMore(); }}>
                     {t.help}
                   </button>

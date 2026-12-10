@@ -94,6 +94,10 @@ export function LibraryPanel({
   const presentColors = TOPIC_COLOR_IDS.filter((c) => c !== "neutral" && liveAll.some((e) => stateHasTopicColor(e.state, c)));
   const colorCount = (c: TopicColor) => liveAll.filter((e) => stateHasTopicColor(e.state, c)).length;
   const [searchQuery, setSearchQuery] = useState("");
+  const [libSort, setLibSort] = useState<"recent" | "name">("recent");
+  const dupCount = new Map<string, number>();
+  for (const e of liveAll) { const k = foldForSearch(e.name); dupCount.set(k, (dupCount.get(k) ?? 0) + 1); }
+  const folderPathOf = (e: (typeof liveAll)[number]) => lib.folders.find((f) => f.id === e.folderId)?.name ?? t.notInFolder;
   const searchComposingRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [focusKey, setFocusKey] = useState<string>(`entry:${lib.activeId}`);
@@ -136,8 +140,12 @@ export function LibraryPanel({
     return fa < fb ? -1 : fa > fb ? 1 : a.seq - b.seq;
   });
   const folderIds = new Set(folders.map((f) => f.id));
-  const entriesOf = (folderId: string | null) =>
-    liveAll.filter((e) => (folderId === null ? !e.folderId || !folderIds.has(e.folderId) : e.folderId === folderId));
+  const entriesOf = (folderId: string | null) => {
+    const list = liveAll.filter((e) => (folderId === null ? !e.folderId || !folderIds.has(e.folderId) : e.folderId === folderId));
+    return list.sort((a, b) => libSort === "name"
+      ? (foldForSearch(a.name) < foldForSearch(b.name) ? -1 : foldForSearch(a.name) > foldForSearch(b.name) ? 1 : b.updatedAt - a.updatedAt)
+      : b.updatedAt - a.updatedAt);
+  };
   const rootEntries = entriesOf(null);
 
   const foldedQuery = foldForSearch(searchQuery.trim());
@@ -374,6 +382,9 @@ export function LibraryPanel({
                   {cloud.fileName} · {cloud.dirty ? t.notSavedToCloud : t.savedToCloud}
                 </span>
               ) : null}
+              {dupCount.get(foldForSearch(entry.name)) && (dupCount.get(foldForSearch(entry.name)) ?? 0) > 1 ? (
+                <span className="km-lb km-libduppath" data-lib-duppath="true" title={folderPathOf(entry)}>{folderPathOf(entry)}</span>
+              ) : null}
             </span>
             {dateText ? <span className="km-lb km-libdate">{dateText}</span> : null}
             {isActive ? <span className="km-lb">{t.activeMap}</span> : null}
@@ -595,8 +606,8 @@ export function LibraryPanel({
                       </div>
                     </div>
                   </>
-                ) : null}
-              </span>
+              ) : null}
+            </span>
             ) : null}
           </>
         )}
@@ -621,6 +632,44 @@ export function LibraryPanel({
         >
           <span aria-hidden="true">{"×"}</span>
         </button>
+      </div>
+      <div data-trash-section="true">
+        <button
+          type="button"
+          aria-expanded={showTrash}
+          style={{ minHeight: 48, width: "100%", opacity: trashedAll.length ? undefined : 0.65 }}
+          onClick={() => setShowTrash((v) => !v)}
+        >
+          🗑 {t.trash}
+          {trashedAll.length ? (
+            <span data-trash-badge="true" style={{ marginLeft: 8 }}>({trashedAll.length})</span>
+          ) : null}
+        </button>
+        {showTrash ? (
+          trashedAll.length ? (
+            <>
+              <p>{t.trashHint}</p>
+              <p>{t.trashExpiryNote}</p>
+              {trashedAll.map((e) => {
+                const daysLeft = Math.max(
+                  0,
+                  Math.min(30, Math.ceil(((e.trashedAt ?? 0) + TRASH_RETENTION_MS - now) / 86400000)),
+                );
+                return (
+                  <div key={e.id} data-trashed-entry={e.id}>
+                    <span>
+                      {e.name} — {t.trashRestoreUntil.replace("{date}", fmtDate(e.trashedAt ?? 0)).replace("{expiry}", fmtDate((e.trashedAt ?? 0) + TRASH_RETENTION_MS))} ·{" "}
+                      {t.trashDaysLeft.replace("{n}", String(daysLeft))}
+                    </span>
+                    <div style={{ display: "flex", flexDirection: "column" }}><button type="button" data-trash-restore="true" style={{ minHeight: 48 }} onClick={() => { setConfirmPurgeId(null); onRestore?.(e.id); }}>{t.restoreMap}</button><div style={{ borderTop: "1px solid var(--line)", marginTop: 24, paddingTop: 8 }}>{confirmPurgeId === e.id ? (<div data-trash-purge-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}><p>{t.deleteForeverConfirm.replace("{name}", e.name)}</p><button type="button" ref={keepRef} data-trash-keep="true" style={{ minHeight: 48 }} onClick={() => setConfirmPurgeId(null)}>{t.keepMap}</button><button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => { setConfirmPurgeId(null); onPurge?.(e.id); }}>🗑 {t.deleteForever}</button></div>) : (<button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => setConfirmPurgeId(e.id)}>🗑 {t.deleteForever}</button>)}<p>{t.trashNoRush}</p></div></div>
+                  </div>
+                );
+              })}
+            </>
+          ) : (
+            <p>{t.trashEmpty}</p>
+          )
+        ) : null}
       </div>
       <div className="km-libsearch">
         <input
@@ -666,6 +715,10 @@ export function LibraryPanel({
           </button>
         ) : null}
       </div>
+      <div className="km-libsort" role="group" aria-label={t.libSortLabel}>
+        <button type="button" aria-pressed={libSort === "recent"} onClick={() => setLibSort("recent")}>{t.libSortRecent}</button>
+        <button type="button" aria-pressed={libSort === "name"} onClick={() => setLibSort("name")}>{t.libSortName}</button>
+      </div>
       {presentColors.length ? (<div role="group" aria-label={t.colorFilter}><button type="button" aria-pressed={colorFilter === null} onClick={() => setColorFilter(null)}>{t.topicColorAll}</button>{presentColors.map((c) => (<button key={c} type="button" aria-pressed={colorFilter === c} onClick={() => setColorFilter(colorFilter === c ? null : c)}><span aria-hidden="true" className="km-topiccolor-dot" data-topic-color={c} /> {colorLabelsLib[c]} ({colorCount(c)})</button>))}</div>) : null}
       <div className="km-libdrawerbtns">
         <button
@@ -705,44 +758,6 @@ export function LibraryPanel({
           </button>
         ) : null}
       </div>
-      <div data-trash-section="true">
-        <button
-          type="button"
-          aria-expanded={showTrash}
-          style={{ minHeight: 48, width: "100%", opacity: trashedAll.length ? undefined : 0.65 }}
-          onClick={() => setShowTrash((v) => !v)}
-        >
-          🗑 {t.trash}
-          {trashedAll.length ? (
-            <span data-trash-badge="true" style={{ marginLeft: 8 }}>({trashedAll.length})</span>
-          ) : null}
-        </button>
-        {showTrash ? (
-          trashedAll.length ? (
-            <>
-              <p>{t.trashHint}</p>
-              <p>{t.trashExpiryNote}</p>
-              {trashedAll.map((e) => {
-                const daysLeft = Math.max(
-                  0,
-                  Math.min(30, Math.ceil(((e.trashedAt ?? 0) + TRASH_RETENTION_MS - now) / 86400000)),
-                );
-                return (
-                  <div key={e.id} data-trashed-entry={e.id}>
-                    <span>
-                      {e.name} — {t.trashRestoreUntil.replace("{date}", fmtDate(e.trashedAt ?? 0)).replace("{expiry}", fmtDate((e.trashedAt ?? 0) + TRASH_RETENTION_MS))} ·{" "}
-                      {t.trashDaysLeft.replace("{n}", String(daysLeft))}
-                    </span>
-                    <div style={{ display: "flex", flexDirection: "column" }}><button type="button" data-trash-restore="true" style={{ minHeight: 48 }} onClick={() => { setConfirmPurgeId(null); onRestore?.(e.id); }}>{t.restoreMap}</button><div style={{ borderTop: "1px solid var(--line)", marginTop: 24, paddingTop: 8 }}>{confirmPurgeId === e.id ? (<div data-trash-purge-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}><p>{t.deleteForeverConfirm.replace("{name}", e.name)}</p><button type="button" ref={keepRef} data-trash-keep="true" style={{ minHeight: 48 }} onClick={() => setConfirmPurgeId(null)}>{t.keepMap}</button><button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => { setConfirmPurgeId(null); onPurge?.(e.id); }}>🗑 {t.deleteForever}</button></div>) : (<button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => setConfirmPurgeId(e.id)}>🗑 {t.deleteForever}</button>)}<p>{t.trashNoRush}</p></div></div>
-                  </div>
-                );
-              })}
-            </>
-          ) : (
-            <p>{t.trashEmpty}</p>
-          )
-        ) : null}
-      </div>
       {showTemplates && onCreateFromTemplate ? (
         <div role="group" aria-label={t.starterMaps}>
           <span className="km-lb">{t.starterMaps}</span>
@@ -771,7 +786,13 @@ export function LibraryPanel({
                 {renderFolderRow(f)}
                 {displayOpen(f.id)
                   ? filteredEntriesOf(f.id).map((e) => renderEntry(e, 2))
-                  : null}
+                  : entriesOf(f.id).length ? (
+                      <div className="km-libclosedpreview" aria-hidden="true" style={{ opacity: 0.45, paddingLeft: 28 }}>
+                        {entriesOf(f.id).map((e) => (
+                          <div key={e.id} data-lib-closed-entry={e.id}>{e.name}</div>
+                        ))}
+                      </div>
+                    ) : null}
               </div>
             );
           })}
@@ -780,7 +801,13 @@ export function LibraryPanel({
               {renderFolderRow(null)}
               {displayOpen(ROOT_KEY)
                 ? filteredEntriesOf(null).map((e) => renderEntry(e, 2))
-                : null}
+                : rootEntries.length ? (
+                    <div className="km-libclosedpreview" aria-hidden="true" style={{ opacity: 0.45, paddingLeft: 28 }}>
+                      {entriesOf(null).map((e) => (
+                        <div key={e.id} data-lib-closed-entry={e.id}>{e.name}</div>
+                      ))}
+                    </div>
+                  ) : null}
             </div>
           ) : null}
         </div>

@@ -110,13 +110,13 @@ test("display popover groups theme, canvas style and language; layout in Hiển 
   await expect(page.getByRole("group", { name: "Phong cách canvas" })).toBeVisible();
   await page.getByRole("button", { name: "Sky" }).click();
   await expect(page.locator(".km-stage")).toHaveAttribute("data-s", "sky");
-  // ADR 0062: layout lives in the Hiển thị subpage (reached via ⋯ "Bố cục: … ›" row).
+  // ADR 0062: layout lives in the Hiển thị subpage (reached via ⋯ "Hiển thị ›" row; duplicate "Bố cục: …" row removed, synthesis #22).
   await expect(page.locator(".km-displaypop")).toContainText("Bố cục");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("group", { name: "Phong cách canvas" })).toBeHidden();
   await page.keyboard.press("Escape");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: /Bố cục:/ }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.locator(".km-displaypop").getByRole("button", { name: /Bố cục tự do/ }).click();
   await expect(page.locator(".km-displaypop").getByRole("button", { name: /Bố cục tự do/ })).toHaveClass(/on/);
   await page.keyboard.press("Escape");
@@ -3278,9 +3278,9 @@ test("layout: Horizontal → Top-down → Free-form restores stored positions; c
       return { left: e.style.left, top: e.style.top };
     });
   const autoPos = await posOf(2);
-  // ADR 0062: layout chosen via ⋯ → Bố cục row → Hiển thị subpage.
+  // ADR 0062: layout chosen via ⋯ → Hiển thị row → Hiển thị subpage (duplicate layout row removed, synthesis #22).
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: /Bố cục:/ }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.locator(".km-displaypop").getByRole("button", { name: /Bố cục từ trên xuống/ }).click();
   await expect(page.locator(".km-displaypop").getByRole("button", { name: /Bố cục từ trên xuống/ })).toHaveClass(/on/);
   await page.keyboard.press("Escape");
@@ -3310,7 +3310,7 @@ test("layout: Horizontal → Top-down → Free-form restores stored positions; c
   expect(rootBox2.y).toBeLessThan(childBox2.y);
   // Free-form restores the exact stored coordinates seen under Auto layout.
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: /Bố cục:/ }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.locator(".km-displaypop").getByRole("button", { name: /Bố cục tự do/ }).click();
   await expect(page.locator(".km-displaypop").getByRole("button", { name: /Bố cục tự do/ })).toHaveClass(/on/);
   await page.keyboard.press("Escape");
@@ -3322,7 +3322,7 @@ test("layout: Horizontal → Top-down → Free-form restores stored positions; c
   await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: /Bố cục:/ }).click();
+  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.locator(".km-displaypop").getByRole("button", { name: /Bố cục từ trên xuống/ }).click();
   await expect(page.locator(".km-displaypop").getByRole("button", { name: /Bố cục từ trên xuống/ })).toHaveClass(/on/);
   await page.keyboard.press("Escape");
