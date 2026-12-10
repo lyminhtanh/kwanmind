@@ -1096,6 +1096,8 @@ export function MindmapStudio() {
   const [themeOverride, setThemeOverride] = useState<ThemeMode | null>(null);
   const theme = themeOverride ?? storedTheme ?? "auto";
   const setTheme = (value: ThemeMode) => setThemeOverride(value);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const themeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -4536,15 +4538,40 @@ export function MindmapStudio() {
           <span className="km-easybtn-label">{t.easyShort}</span>
           <span className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
         </button>
-        <button
-          className="km-iconbtn km-themebtn"
-          aria-label={`${t.themeQuick}: ${theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}`}
-          title={`${t.themeQuick}: ${theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}`}
-          data-testid="theme-quick-toggle"
-          onClick={() => setTheme(theme === "auto" ? "light" : theme === "light" ? "dark" : theme === "dark" ? "contrast" : "auto")}
-        >
-          <span className="km-seglabel">{theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}</span>
-        </button>
+        <span className="km-popwrap">
+          <button
+            ref={themeBtnRef}
+            className="km-iconbtn km-themebtn"
+            aria-label={`${t.themeQuick}: ${theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}`}
+            title={`${t.themeQuick}: ${theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}`}
+            data-testid="theme-quick-toggle"
+            aria-haspopup="menu"
+            aria-expanded={themeMenuOpen}
+            onClick={() => setThemeMenuOpen((v) => !v)}
+          >
+            <span className="km-seglabel">{theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}</span>
+          </button>
+          {themeMenuOpen ? (
+            <>
+              <button className="km-popscrim" aria-label={t.themeQuick} onClick={() => setThemeMenuOpen(false)} />
+              <div className="km-pop km-themepop" role="menu" aria-label={t.themePick} onKeyDown={(e) => { if (e.key === "Escape") { setThemeMenuOpen(false); themeBtnRef.current?.focus(); } }}>
+                <div className="km-lb">{t.themeGroup}</div>
+                <div className="km-seg km-popseg" role="group" aria-label={t.themeGroup}>
+                  {([
+                    ["auto", t.themeAuto],
+                    ["light", t.themeLight],
+                    ["dark", t.themeDark],
+                    ["contrast", t.themeContrast],
+                  ] as [ThemeMode, string][]).map(([value, label]) => (
+                    <button key={value} className={theme === value ? "on" : ""} role="menuitemradio" aria-checked={theme === value} data-testid={`theme-pick-${value}`} onClick={() => { setTheme(value); setThemeMenuOpen(false); }}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : null}
+        </span>
         <button
           ref={cloudBtnRef}
           className={`km-iconbtn km-cloudbtn${activeCloudStatus === "dirty" || (cloudTogglesPanel && ioOpen) ? " on" : ""}`}
