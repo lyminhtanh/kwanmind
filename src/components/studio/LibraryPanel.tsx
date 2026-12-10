@@ -30,6 +30,7 @@ interface Props {
   onDelete: (id: string) => void;
   onRestore?: (id: string) => void;
   onPurge?: (id: string) => void;
+  onPurgeAll?: () => void;
   cloudSupported?: boolean;
   cloudStatus?: Record<string, { fileName: string; dirty: boolean }>;
   onOpenFromCloud?: () => void;
@@ -54,6 +55,7 @@ export function LibraryPanel({
   onDelete,
   onRestore,
   onPurge,
+  onPurgeAll,
   cloudSupported = false,
   cloudStatus,
   onOpenFromCloud,
@@ -71,14 +73,17 @@ export function LibraryPanel({
   const [now] = useState(() => Date.now());
   const [showTrash, setShowTrash] = useState(false);
   const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null);
+  const [confirmPurgeAll, setConfirmPurgeAll] = useState(false);
   const keepRef = useRef<HTMLButtonElement | null>(null);
+  const keepAllRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => { if (confirmPurgeId) keepRef.current?.focus(); }, [confirmPurgeId]);
+  useEffect(() => { if (confirmPurgeAll) keepAllRef.current?.focus(); }, [confirmPurgeAll]);
   useEffect(() => {
-    if (!confirmPurgeId) return;
-    const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); setConfirmPurgeId(null); } };
+    if (!confirmPurgeId && !confirmPurgeAll) return;
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); setConfirmPurgeId(null); setConfirmPurgeAll(false); } };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [confirmPurgeId]);
+  }, [confirmPurgeId, confirmPurgeAll]);
   const activeEntry = liveAll.find((e) => e.id === lib.activeId) ?? liveAll[0] ?? lib.entries[0];
   const activeFolderKey = activeEntry?.folderId ?? ROOT_KEY;
   const [expanded, setExpanded] = useState<string[]>(() => initialExpanded ?? [activeFolderKey]);
@@ -654,6 +659,15 @@ export function LibraryPanel({
             <>
               <p>{t.trashHint}</p>
               <p>{t.trashExpiryNote}</p>
+              {confirmPurgeAll ? (
+                <div data-trash-purge-all-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                  <p>{t.purgeTrashAllConfirm.replace("{n}", String(trashedAll.length))}</p>
+                  <button type="button" ref={keepAllRef} data-trash-purge-all-keep="true" style={{ minHeight: 48 }} onClick={() => setConfirmPurgeAll(false)}>{t.keepMap}</button>
+                  <button type="button" data-trash-purge-all="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => { setConfirmPurgeAll(false); setConfirmPurgeId(null); onPurgeAll?.(); }}>🗑 {t.purgeTrashAllAction}</button>
+                </div>
+              ) : (
+                <button type="button" data-trash-purge-all="true" style={{ minHeight: 48 }} onClick={() => { setConfirmPurgeAll(true); setConfirmPurgeId(null); }}>{t.purgeTrashAll}</button>
+              )}
               {trashedAll.map((e) => {
                 const daysLeft = Math.max(
                   0,

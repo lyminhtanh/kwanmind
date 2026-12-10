@@ -51,6 +51,7 @@ import {
   trashLibraryEntry,
   restoreLibraryEntry,
   purgeExpiredTrash,
+  purgeAllTrash,
   liveEntries,
   trashedEntries,
   TRASH_RETENTION_MS,
@@ -1292,6 +1293,20 @@ test("trash keeps entry hidden, restore undoes, purge and expiry remove (ADR 005
   let lib4 = libraryFromMap("x", 1, blankState("vi"));
   lib4 = { ...lib4, entries: [{ ...lib4.entries[0], trashedAt: 5, folderId: "gone" }] };
   assert.equal(restoreLibraryEntry(lib4, "x").entries[0].folderId, null);
+});
+
+test("purgeAllTrash empties trash now, keeps live entries (ADR 0082)", () => {
+  let lib = libraryFromMap("a", 100, blankState("vi"));
+  lib = addLibraryEntry(lib, { id: "b", name: "Hai", updatedAt: 200, state: blankState("vi"), folderId: null });
+  lib = addLibraryEntry(lib, { id: "c", name: "Ba", updatedAt: 300, state: blankState("vi"), folderId: null });
+  lib = trashLibraryEntry(lib, "b", 1000);
+  lib = trashLibraryEntry(lib, "c", 2000);
+  const { lib: next, purgedIds } = purgeAllTrash(lib);
+  assert.deepEqual(purgedIds.sort(), ["b", "c"]);
+  assert.deepEqual(liveEntries(next).map((e) => e.id), ["a"]);
+  assert.equal(next.activeId, "a");
+  assert.deepEqual(purgeAllTrash(next).purgedIds, []);
+  assert.equal(purgeAllTrash(next).lib, next);
 });
 
 test("ADR 0056 outlineMoveByStep swaps one sibling step, edges/root unchanged", () => {
