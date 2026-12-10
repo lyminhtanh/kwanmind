@@ -264,7 +264,7 @@ function nodeSvg(
     svg += `<g transform="translate(${fmt(linkX)} ${fmt(iconY)}) scale(0.6667)" fill="none" stroke="${palette.nodeText}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${segs}</g>`;
   }
   primaryLines.forEach((line, i) => {
-    svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + 13 + i * 18)}" font-size="14" fill="${palette.nodeText}">${escXml(line)}</text>`;
+    svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + 13 + i * 18)}" font-size="${n.id===1||n.parent===1?14:12}" data-role="${n.id===1?'root':n.parent===1?'branch':'leaf'}" fill="${palette.nodeText}">${escXml(line)}</text>`;
   });
   if (showSub && otherLang) {
     svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + primaryLines.length * 18 + 11)}" font-size="11" fill="${palette.nodeText}" opacity="0.7">${escXml(truncateLabel(n.text[otherLang], Math.max(8, availChars + 8)))}</text>`;
