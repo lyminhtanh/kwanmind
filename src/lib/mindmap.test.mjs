@@ -347,7 +347,7 @@ test("searchOutline: level cap, collapsed branches, only-unfinished, current tex
   assert.deepEqual(searchOutline(state, 2, "", false, vi), []);
 });
 
-test("hidden-by-detail counts (ADR 0079): hidden topics and hidden search matches", () => {
+test("hidden-by-detail counts (ADR 0083): hidden topics and hidden search matches", () => {
   let state = parseMindmap({
     langs: ["vi", "en"],
     root: { t: { vi: "Gốc", en: "Root" }, d: { vi: "đn", en: "rd" }, l: 1, c: [

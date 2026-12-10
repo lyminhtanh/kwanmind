@@ -535,13 +535,13 @@ export function visibleTopics(state: MapState, maxLevel: number): Topic[] {
 }
 
 /** Topics hidden solely because their Mức exceeds the Chi tiết tối đa cap
- *  (ADR 0079): counted regardless of collapsed ancestors, so the outline can
+ *  (ADR 0083): counted regardless of collapsed ancestors, so the outline can
  *  say how many topics are merely not shown — never deletes anything. */
 export function countTopicsHiddenByDetailLevel(state: MapState, maxLevel: number): number {
   return state.nodes.filter((n) => n.level > maxLevel).length;
 }
 
-/** Search matches hidden by the detail cap (ADR 0079): same matching rules
+/** Search matches hidden by the detail cap (ADR 0083): same matching rules
  *  as searchOutline (folded query, only-unfinished) but over topics below
  *  the cap, ignoring collapsed branches like search does. */
 export function countHiddenSearchMatches(
