@@ -10,6 +10,7 @@ import {
   outlineIndentParentId,
   outlineOutdentParentId,
   applyOutlineDrop,
+  outlineMoveByStep,
   buildPresentationSteps,
   cloneState,
   presentationVirtualState,
@@ -951,6 +952,8 @@ export function MindmapStudio() {
   const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
   const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
   const [trashToast, setTrashToast] = useState<{ id: string; name: string } | null>(null);
+  const [moveToast, setMoveToast] = useState(false);
+  const moveToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trashToastTimerRef = useRef<number | null>(null);
   const [featureLoadError, setFeatureLoadError] = useState(false);
   const featureHandlesRef = useRef<Map<string, FeatureHandle>>(new Map());
@@ -2392,9 +2395,14 @@ export function MindmapStudio() {
     dragRef.current = start;
     setDrag(start);
 
+    let dropEl: HTMLElement | null = null;
     const onMove = (ev: PointerEvent) => {
       const cur = dragRef.current;
       if (!cur) return;
+      if (Math.hypot(ev.clientX - cur.startX, ev.clientY - cur.startY) > 6) {
+        const hit = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest("[data-node-id]") as HTMLElement | null;
+        if (hit !== dropEl) { dropEl?.classList.remove("km-drop-target"); dropEl = hit && cur.ids.length === 1 && Number(hit.dataset.nodeId) !== cur.ids[0] ? hit : null; dropEl?.classList.add("km-drop-target"); }
+      }
       const dx = (ev.clientX - cur.startX) / zoomLevel;
       const dy = (ev.clientY - cur.startY) / zoomLevel;
       const moved = cur.moved || Math.hypot(dx, dy) > 6;
@@ -2408,6 +2416,7 @@ export function MindmapStudio() {
       if (dragAbortRef.current === abortDrag) dragAbortRef.current = null;
       dragRef.current = null;
       setDrag(null);
+      dropEl?.classList.remove("km-drop-target");
     };
     const onUp = (ev: PointerEvent) => {
       if (dragAbortRef.current === abortDrag) dragAbortRef.current = null;
@@ -2416,6 +2425,7 @@ export function MindmapStudio() {
       const cur = dragRef.current;
       dragRef.current = null;
       setDrag(null);
+      dropEl?.classList.remove("km-drop-target");
       if (!cur || !cur.moved) return;
       const targetEl = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
       const targetId = Number(targetEl?.closest("[data-node-id]")?.getAttribute("data-node-id"));
@@ -2440,6 +2450,9 @@ export function MindmapStudio() {
         });
         if (reparented) learnHint(mode === "free" ? "free" : "auto");
       }
+      if (moveToastTimer.current) clearTimeout(moveToastTimer.current);
+      setMoveToast(true);
+      moveToastTimer.current = setTimeout(() => setMoveToast(false), 8000);
       setSession((s) =>
         applyDrop(s, {
           ids: cur.ids,
@@ -4692,6 +4705,7 @@ export function MindmapStudio() {
                             !presentation && multi.includes(n.id) ? "sel" : "",
                             topicColorFilter && topicColorDimmedIds(map, topicColorFilter).has(n.id) ? "color-dim" : "",
                             presentation && n.id === presentTopicId ? "present-target" : "",
+                            drag && drag.moved && drag.ids.includes(n.id) ? "km-dragging" : "",
                             linkFrom !== null && n.id !== linkFrom ? "tg" : "",
                           ]
                             .filter(Boolean)
@@ -5250,6 +5264,15 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 indentShort={t.outlineIndentShort}
                 outdentShort={t.outlineOutdentShort}
                 dragShort={t.outlineDragShort}
+                moveUpShort={t.outlineMoveUpShort}
+                moveDownShort={t.outlineMoveDownShort}
+                moveUpLabel={t.outlineMoveUp}
+                moveDownLabel={t.outlineMoveDown}
+                movedToLabel={t.outlineMovedTo}
+                movedUndoLabel={t.movedUndo}
+                undoLabel={t.undone}
+                onMoveStep={(id, dir) => { if (!locked) { const next = outlineMoveByStep(map, id, dir); if (next !== map) commit(next); } }}
+                onUndoMove={() => { if (!locked) undo(); }}
                 iconLabels={iconLabels}
                 externalLinkLabel={t.openExternalLink}
                 colorFilter={topicColorFilter}
@@ -5626,6 +5649,12 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         >
           {pomodoroChip.label[ui]}
         </button>
+      ) : null}
+      {moveToast && !focusMode ? (
+        <div className="km-toast" role="status" data-move-toast="true">
+          <span>{t.movedUndo}</span>
+          <button type="button" style={{ minHeight: 48 }} onClick={() => { undo(); setMoveToast(false); }}>{t.undone}</button>
+        </div>
       ) : null}
       {pomodoroToast && !focusMode ? (
         <div className="km-toast" role="status">
