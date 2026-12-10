@@ -804,8 +804,19 @@ test("more menu signpost opens rail to study group without toggling off (ADR 006
   await page.goto("/");
   const moreBtn = page.locator("header").getByRole("button", { name: "Xem thêm" });
   await moreBtn.click();
-  const hint = page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết", exact: true });
+  const hint = page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết tới mục Học và tập trung", exact: true });
   await expect(hint).toBeVisible();
+  // ADR 0088: Trợ giúp sits in "Làm với Bản đồ này", before the Học và tập trung group heading + signpost.
+  await expect(page.getByRole("menuitem", { name: "Trợ giúp", exact: true })).toBeVisible();
+  const groupOrder = await page.evaluate(() => {
+    const items = [...document.querySelectorAll(".km-menucol > *")].map((el) => el.textContent?.trim() ?? "");
+    const helpIdx = items.findIndex((x) => x === "Trợ giúp");
+    const studyIdx = items.findIndex((x) => x === "Học và tập trung");
+    const mapIdx = items.findIndex((x) => x === "Làm với Bản đồ này");
+    return { helpIdx, studyIdx, mapIdx };
+  });
+  expect(groupOrder.mapIdx).toBeLessThan(groupOrder.helpIdx);
+  expect(groupOrder.helpIdx).toBeLessThan(groupOrder.studyIdx);
   await expect(hint).toHaveAttribute("aria-haspopup", "dialog");
   await expect(hint).not.toContainText("Bật");
   // ⋯ still has no study toggles (ADR 0062).
@@ -817,7 +828,7 @@ test("more menu signpost opens rail to study group without toggling off (ADR 006
   for (const id of ["pomodoro", "tts", "due"]) await expect(page.getByTestId(`study-toggle-${id}`)).toHaveAttribute("aria-pressed", /true|false/);
   // Rail already open: clicking signpost scrolls/focuses, does not close rail.
   await moreBtn.click();
-  await page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết tới mục Học và tập trung", exact: true }).click();
   await expect(study).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("study-focus-group");
 });
