@@ -66,7 +66,7 @@ interface Props {
   onRemoveAttachment?: (id: string) => void;
   resizeHandle?: ReactNode;
   sheetHandle?: ReactNode;
-  readAloud?: { label: string; onToggle: () => void } | null;
+  readAloud?: { label: string; speaking?: boolean; onToggle: () => void } | null;
   studyToggles?: { id: string; label: string; pressed: boolean; onToggle: () => void }[];
   studyLoadError?: string | null;
   onStudyRetry?: () => void;
@@ -220,6 +220,7 @@ export function NotePanel({
             type="button"
             className="km-railclose"
             aria-label={readAloud.label}
+            aria-pressed={readAloud.speaking ?? false}
             title={readAloud.label}
             data-testid="tts-read"
             onClick={readAloud.onToggle}
@@ -229,6 +230,7 @@ export function NotePanel({
               <path d="M16.5 8.5a5 5 0 0 1 0 7" />
               <path d="M19 6a8.5 8.5 0 0 1 0 12" />
             </svg>
+            <span>{readAloud.label}</span>
           </button>
         ) : null}
         <button

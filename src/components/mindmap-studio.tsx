@@ -1003,6 +1003,7 @@ export function MindmapStudio() {
   const [panelByFeature, setPanelByFeature] = useState<Record<string, ComponentType<{ t: StudioStrings; onClose?: () => void }>>>({});
   const [panelFeatureId, setPanelFeatureId] = useState<string | null>(null);
   const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
+  const [ttsSpeaking, setTtsSpeaking] = useState(false);
   const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
   const [trashToast, setTrashToast] = useState<{ id: string; name: string } | null>(null);
   const [moveToast, setMoveToast] = useState(false);
@@ -3794,6 +3795,7 @@ export function MindmapStudio() {
         },
       },
       chip: { set: (chip) => setPomodoroChip(chip) },
+      speaking: { set: (s) => { if (manifest.id === TTS_MANIFEST.id) setTtsSpeaking(s); } },
       openPanel: () => { setPanelFeatureId(manifest.id); setPomodoroPanelOpen(true); },
     },
   });
@@ -3830,6 +3832,7 @@ export function MindmapStudio() {
       });
       setFeatureRegisteredCommands((prev) => prev.filter((c) => c.featureId !== manifest.id));
       if (manifest.id === POMODORO_MANIFEST.id) setPomodoroChip(null);
+      if (manifest.id === TTS_MANIFEST.id) setTtsSpeaking(false);
       setPanelByFeature((prev) => { const copy = { ...prev }; delete copy[manifest.id]; return copy; });
       setPanelFeatureId((prev) => { if (prev === manifest.id) { setPomodoroPanelOpen(false); return null; } return prev; });
       setFeatureLoadError((prev) => (prev?.id === manifest.id ? null : prev));
@@ -3912,6 +3915,23 @@ export function MindmapStudio() {
           ? `Đã xuất ${map.nodes.length} chủ đề. Thiếu bản dịch (điền tạm ngôn ngữ chính): ${filledTranslations}. Mức 1-2 chưa có định nghĩa: ${missingDefinitions}.`
           : `Exported ${map.nodes.length} topics. Missing translations (filled with the primary language): ${filledTranslations}. Level 1-2 without a definition: ${missingDefinitions}.`,
       );
+    } catch (err) {
+      setIoErr(true);
+      setIoMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const exportJsonFile = () => {
+    try {
+      const text = serializeMap(map);
+      const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${slugMapName(active.name)}.json`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      setIoErr(false);
+      setIoMsg(t.exportedFile);
     } catch (err) {
       setIoErr(true);
       setIoMsg(err instanceof Error ? err.message : String(err));
@@ -4724,8 +4744,9 @@ export function MindmapStudio() {
                       onClick={() => chooseStageStyle(`gallery:${g.id}`)}
                     >
                       <span className="km-gal-sw" style={{ background: g.colors.bg, borderColor: g.colors.line }}>
-                        <span className="km-gal-node" style={{ background: g.colors.nodeBg, color: g.colors.nodeText, borderColor: g.colors.root }}>{ui === "vi" ? g.nameVi : g.nameEn}</span>
+                        <span className="km-gal-node" aria-hidden="true" style={{ background: g.colors.nodeBg, color: g.colors.nodeText, borderColor: g.colors.root }}>{ui === "vi" ? g.nameVi : g.nameEn}</span>
                       </span>
+                      <span className="km-stage-name">{ui === "vi" ? g.nameVi : g.nameEn}</span>
                     </button>
                   ))}
                 </div>
@@ -4740,7 +4761,7 @@ export function MindmapStudio() {
                         onClick={() => chooseStageStyle(`sheet:${sh.id}`)}
                       >
                         <span className="km-sheet-prev" style={{ background: sh.colors.bg }}>
-                          <span className="km-sheet-root" style={{ background: sh.colors.root, color: sh.colors.nodeText }}>{ui === "vi" ? sh.nameVi : sh.nameEn}</span>
+                          <span className="km-sheet-root" aria-hidden="true" style={{ background: sh.colors.root, color: sh.colors.nodeText }}>{ui === "vi" ? sh.nameVi : sh.nameEn}</span>
                           {sh.branchColors.slice(0, 3).map((bc, i) => (
                             <span
                               key={i}
@@ -4749,6 +4770,7 @@ export function MindmapStudio() {
                             />
                           ))}
                         </span>
+                        <span className="km-stage-name">{ui === "vi" ? sh.nameVi : sh.nameEn}</span>
                       </button>
                       <button onClick={() => openStyleEditorFromSheet(sh.id)} title={t.sheetFromSample}>{t.canvasEdit}</button>
                     </div>
@@ -4892,7 +4914,7 @@ export function MindmapStudio() {
                   <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
                     <span className="km-menuitemrow"><span>{t.moreStudyHint}</span><span aria-hidden="true">›</span></span>
                   </button>
-                  <button role="menuitem" data-testid="more-read-aloud" onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) return; if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
+                  <button role="menuitem" data-testid="more-read-aloud" onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
                     <span>{t.readAloudMenu}</span>
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
@@ -5019,6 +5041,7 @@ export function MindmapStudio() {
             onTextChange={setIoText}
             onImport={() => doImport(ioText)}
             onExport={doExport}
+            onExportFile={exportJsonFile}
             onCopy={copyIoText}
             onReset={resetSampleMap}
             onFile={onIoFile}
@@ -5825,7 +5848,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             readAloud={
               loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
                 ? {
-                    label: curLang === "en" ? "Read topic aloud" : "Đọc Chủ đề",
+                    label: ttsSpeaking ? t.ttsStop : t.ttsRead,
+                    speaking: ttsSpeaking,
                     onToggle: () => featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"),
                   }
                 : null

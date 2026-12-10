@@ -27,8 +27,8 @@ export function TtsFeaturePanel({ t, onClose }: { t: StudioStrings; onClose?: ()
   void vi;
   return (
     <div className="km-note">
-      <button type="button" className="km-railclose" aria-label="Đọc Chủ đề" onClick={() => controller?.toggle()}>
-        🔊
+      <button type="button" className="km-railclose" aria-label={t.ttsRead} aria-pressed={controller.speaking} onClick={() => controller?.toggle()}>
+        {(t as StudioStrings).ttsRead}
       </button>
       {onClose ? (
         <button type="button" className="km-railclose" aria-label={t.closeRail} onClick={onClose}>×</button>

@@ -864,9 +864,10 @@ export function LibraryPanel({
                   ? filteredEntriesOf(f.id).map((e) => renderEntry(e, 2))
                   : entriesOf(f.id).length ? (
                       <div className="km-libclosedpreview" aria-hidden="true" style={{ opacity: 0.45, paddingLeft: 28 }}>
-                        {entriesOf(f.id).map((e) => (
+                        {entriesOf(f.id).slice(0, 2).map((e) => (
                           <div key={e.id} data-lib-closed-entry={e.id}>{e.name}</div>
                         ))}
+                        {entriesOf(f.id).length > 2 ? <div>+{entriesOf(f.id).length - 2}</div> : null}
                       </div>
                     ) : null}
               </div>
@@ -879,9 +880,10 @@ export function LibraryPanel({
                 ? filteredEntriesOf(null).map((e) => renderEntry(e, 2))
                 : rootEntries.length ? (
                     <div className="km-libclosedpreview" aria-hidden="true" style={{ opacity: 0.45, paddingLeft: 28 }}>
-                      {entriesOf(null).map((e) => (
+                      {entriesOf(null).slice(0, 2).map((e) => (
                         <div key={e.id} data-lib-closed-entry={e.id}>{e.name}</div>
                       ))}
+                      {entriesOf(null).length > 2 ? <div>+{entriesOf(null).length - 2}</div> : null}
                     </div>
                   ) : null}
             </div>
