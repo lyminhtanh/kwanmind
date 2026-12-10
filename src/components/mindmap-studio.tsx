@@ -1050,6 +1050,10 @@ export function MindmapStudio() {
   const [drag, setDrag] = useState<DragState | null>(null);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [dockH, setDockH] = useState(72);
+  const dockHRef = useRef(72);
+  const [stageScrollTick, setStageScrollTick] = useState(0);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const dragAbortRef = useRef<(() => void) | null>(null);
@@ -1103,6 +1107,8 @@ export function MindmapStudio() {
     };
   };
   useEffect(() => {
+    const wrap = canvasRef.current?.parentElement;
+    if (wrap) { wrap.style.marginLeft = ""; wrap.style.marginTop = ""; }
     zoomRef.current = zoomLevel;
     const stage = stageRef.current;
     const pend = pendingScrollRef.current;
@@ -2063,7 +2069,7 @@ export function MindmapStudio() {
   // ADR 0055: the two-row narrow dock (~120px + wrapper padding) overlays the
   // stage bottom, so narrow canvases need extra bottom scroll room or the
   // lowest nodes can never be scrolled clear of the dock.
-  const canvasBottomPad = narrow480 ? 190 : 80;
+  const canvasBottomPad = dockH + 16;
   const canvasH =
     Math.max(320, ...sizedVisible.map((n) => n.y + n.height + canvasBottomPad)) +
     (editing !== null ? kbInset : 0);
@@ -2075,7 +2081,7 @@ export function MindmapStudio() {
   // unless PO-MB3 sends a large tree to the outline first.
   const applyFitToStage = (stage: HTMLDivElement) => {
     if (!treeBounds) return;
-    const fit = fitView(treeBounds, { width: stage.clientWidth, height: stage.clientHeight });
+    const fit = fitView(treeBounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: dockHRef.current + 16 });
     zoomRef.current = fit.zoom;
     pendingScrollRef.current = {
       wx: treeBounds.x + treeBounds.width / 2,
@@ -2320,17 +2326,49 @@ export function MindmapStudio() {
     const stage = stageRef.current;
     const root = getTopic(displayMap, 1);
     if (stage && root) {
+      const z = zoomRef.current;
+      const rs = sizeOf(root);
       const m = marginFor(stage.clientWidth, stage.clientHeight);
+      // Root may sit near the canvas edge: scroll alone cannot centre it.
+      // Add a temporary wrapper margin for the shortfall (cleared on zoom/fit).
+      const wrap = canvasRef.current?.parentElement;
+      const needL = stage.clientWidth / 2 - (m.x + (root.x + rs.width / 2) * z - stage.scrollLeft);
+      const needT = stage.clientHeight / 2 - (m.y + (root.y + rs.height / 2) * z - stage.scrollTop);
+      if (wrap) {
+        if (needL > 0) wrap.style.marginLeft = `${needL}px`;
+        if (needT > 0) wrap.style.marginTop = `${needT}px`;
+      }
       stage.scrollTo({
-        left: Math.max(0, m.x + root.x * zoomLevel - 20),
-        top: Math.max(
-          0,
-          m.y + (root.y + sizeOf(root).height / 2) * zoomLevel - stage.clientHeight / 2,
-        ),
+        left: Math.max(0, m.x + (root.x + rs.width / 2) * z - stage.clientWidth / 2),
+        top: Math.max(0, m.y + (root.y + rs.height / 2) * z - stage.clientHeight / 2),
         behavior: "smooth",
       });
+      window.setTimeout(() => setRootAtCenter(true), 800);
     }
   };
+  // ADR 0067: measured dock height (ResizeObserver) drives fit inset + canvas pad at every width.
+  useEffect(() => {
+    const el = document.querySelector(".km-dockw");
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      const h = el.getBoundingClientRect().height;
+      if (h > 0) { dockHRef.current = h; setDockH((prev) => (Math.abs(prev - h) > 0.5 ? h : prev)); }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [dockCollapsed]);
+  const [rootAtCenter, setRootAtCenter] = useState(false);
+  useEffect(() => {
+    void stageScrollTick;
+    const stage = stageRef.current; const root = getTopic(displayMap, 1);
+    if (!stage || !root) { setRootAtCenter(false); return; }
+    const el = stage.querySelector<HTMLElement>('[data-node-id="1"]');
+    if (!el) { setRootAtCenter(false); return; }
+    const r = el.getBoundingClientRect(); const s = stage.getBoundingClientRect();
+    setRootAtCenter(Math.abs(r.x + r.width / 2 - (s.x + s.width / 2)) < 48 && Math.abs(r.y + r.height / 2 - (s.y + s.height / 2)) < 48);
+    // Recompute on scroll/zoom/root moves by design.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stageScrollTick, zoomLevel, displayMap]);
 
   const onNodePointerDown = (e: React.PointerEvent<HTMLDivElement>, node: Topic) => {
     if (presentation) return;
@@ -4641,6 +4679,7 @@ export function MindmapStudio() {
                 data-present={presentation ? "on" : undefined}
                 data-present-anim-duration={presentation ? presentAnimMs : undefined}
                 onDoubleClick={onStageDoubleClick}
+                onScroll={() => setStageScrollTick((n) => n + 1)}
                 onContextMenu={(e) => {
                   if (presentation) return;
                   if ((e.target as HTMLElement).closest(".km-node")) return;
@@ -5863,6 +5902,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onZoomIn={() => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)))}
         onFit={fitZoom}
         onRoot={centreRoot}
+        rootDisabledReason={rootAtCenter ? t.rootCentered : undefined}
+        collapsed={dockCollapsed}
+        onCollapsedChange={setDockCollapsed}
         wide900={!narrow}
         zoomLevel={zoomLevel}
       />
