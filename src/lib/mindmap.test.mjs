@@ -13,7 +13,7 @@ import {
   RADIAL_RING_GAP,
   normalizeLayoutMode,
   setLibraryEntryLayout,
-  setTopicColor, normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS,
+  setTopicColor, setTopicColorForBranch, normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS,
   blankState,
   boundsOfSized,
   buildPresentationSteps,
@@ -27,8 +27,12 @@ import {
   listFindMatches,
   fitView,
   clampManualZoom,
+  stepManualZoom,
   isOverviewZoom,
   presentationStartIndex,
+  presentationResumeIndex,
+  presentationNextBranchIndex,
+  resolvePresentationBranchRoot,
   FIT_MIN_ZOOM,
   flattenOutline,
   expandAncestors,
@@ -53,6 +57,8 @@ import {
   restoreLibraryEntry,
   purgeExpiredTrash,
   purgeAllTrash,
+  restoreExpiringTrash,
+  expiringTrashEntries,
   liveEntries,
   trashedEntries,
   TRASH_RETENTION_MS,
@@ -758,6 +764,22 @@ test("fitView frames both axes inside the insets, centred, clamped [0.05,1.5]", 
   // Manual floor stays 0.3; overview = fit zoom below it.
   assert.equal(clampManualZoom(0.01), 0.3);
   assert.equal(clampManualZoom(99), 2);
+  // Discrete step from current zoom (EU vong5): from overview 0.05 one
+  // zoom-in lands at 0.08, never clamped up to the 0.3 manual floor.
+  assert.ok(Math.abs(stepManualZoom(0.05, 1) - 0.08) < 1e-9);
+  assert.ok(stepManualZoom(0.05, 1) < 0.3 && stepManualZoom(0.05, 1) > 0.05);
+  assert.ok(Math.abs(stepManualZoom(0.1, 1) - 0.16) < 1e-9);
+  // Normal range keeps the historic fixed 0.15 step.
+  assert.ok(Math.abs(stepManualZoom(1, 1) - 1.15) < 1e-9);
+  assert.ok(Math.abs(stepManualZoom(1, -1) - 0.85) < 1e-9);
+  // Zoom-out floor (ADR 0071): stops at 0.3 from the normal range...
+  assert.equal(stepManualZoom(0.35, -1), 0.3);
+  assert.equal(stepManualZoom(0.3, -1), 0.3);
+  // ...but inside overview it steps down gradually toward the 0.05 fit floor.
+  assert.ok(Math.abs(stepManualZoom(0.2, -1) - 0.08) < 1e-9);
+  assert.equal(stepManualZoom(0.05, -1), 0.05);
+  // Ceiling.
+  assert.equal(stepManualZoom(1.99, 1), 2);
   assert.equal(isOverviewZoom(0.1), true);
   assert.equal(isOverviewZoom(0.3), false);
   const noInsets = fitView(bounds, { width: 2000, height: 1000 }, { left: 0, top: 0, right: 0, bottom: 0 });
@@ -1125,6 +1147,57 @@ test("presentationVirtualState expands ancestors by prefix on a clone only", () 
   assert.ok(!names(presentationVirtualState(state, steps, 2)).includes("A1"));
 });
 
+test("ADR 0087 scoped presentation: confine, collapsed root, next branch, resume", () => {
+  const file = {
+    langs: ["en"],
+    root: {
+      t: { en: "Root" }, d: { en: "def" }, l: 1,
+      c: [
+        { t: { en: "A" }, d: { en: "def" }, l: 2, c: [{ t: { en: "A1" }, d: { en: "def" }, l: 3 }] },
+        { t: { en: "B" }, d: { en: "def" }, l: 2, c: [{ t: { en: "B1" }, d: { en: "def" }, l: 3 }] },
+        { t: { en: "C" }, d: { en: "def" }, l: 2 },
+      ],
+    },
+  };
+  let state = parseMindmap(file);
+  const byName = (n) => state.nodes.find((x) => x.text.en === n);
+  const [a, a1, b, c] = [byName("A"), byName("A1"), byName("B"), byName("C")];
+  state = setCollapsed(state, a.id, true);
+  // scope confinement + collapsed scope root frozen at overview
+  const scoped = buildPresentationSteps(state, 3, new Set([a.id]), a.id);
+  assert.deepEqual(scoped.map((s) => (s.kind === "overview" ? "overview" : getTopic(state, s.topicId).text.en)), ["overview", "A", "A1"]);
+  const names = (s) => visibleTopics(s, 3).map((n) => n.text.en);
+  assert.deepEqual(names(presentationVirtualState(state, scoped, 0, a.id)), ["A"]);
+  assert.deepEqual(names(presentationVirtualState(state, scoped, 2, a.id)), ["A", "A1"]);
+  assert.ok(!names(presentationVirtualState(state, scoped, 2, a.id)).includes("B"));
+  assert.equal(getTopic(state, a1.id).parent, a.id);
+  // from-topic scope
+  const fromA1 = buildPresentationSteps(state, 3, [], a1.id);
+  assert.deepEqual(fromA1.map((s) => (s.kind === "overview" ? "o" : getTopic(state, s.topicId).text.en)), ["o", "A1"]);
+  // branch resolution: focused wins, else top-level ancestor, root/none -> null
+  assert.equal(resolvePresentationBranchRoot(state, a1.id, b.id), b.id);
+  assert.equal(resolvePresentationBranchRoot(state, a1.id, null), a.id);
+  assert.equal(resolvePresentationBranchRoot(state, null, null), null);
+  assert.equal(resolvePresentationBranchRoot(state, 1, null), null);
+  // next branch whole-map: from deep in A jumps to B step; from B to C; from C ends walk
+  const whole = buildPresentationSteps(state, 3);
+  const idxOf = (steps, id) => steps.findIndex((s) => s.kind === "topic" && s.topicId === id);
+  assert.equal(presentationNextBranchIndex(state, whole, idxOf(whole, a1.id)), idxOf(whole, b.id));
+  assert.equal(presentationNextBranchIndex(state, whole, idxOf(whole, byName("B1").id)), idxOf(whole, c.id));
+  assert.equal(presentationNextBranchIndex(state, whole, idxOf(whole, c.id)), whole.length);
+  // scoped: last sibling ends walk, never widens
+  assert.equal(presentationNextBranchIndex(state, scoped, idxOf(scoped, a.id), a.id), scoped.length);
+  // resume: remembered wins; missing -> nearest ancestor in scope; else selected; else scope root
+  assert.equal(presentationResumeIndex(state, scoped, a1.id, null, a.id), idxOf(scoped, a1.id));
+  assert.equal(presentationResumeIndex(state, scoped, byName("B1").id, null, a.id), idxOf(scoped, a.id));
+  assert.equal(presentationResumeIndex(state, scoped, 999999, a1.id, a.id), idxOf(scoped, a1.id));
+  assert.equal(presentationResumeIndex(state, scoped, null, null, a.id), idxOf(scoped, a.id));
+  // maxLevel still filters inside scope; resume from filtered topic lands on nearest ancestor in scope
+  const shallow = buildPresentationSteps(state, 2, [], a.id);
+  assert.deepEqual(shallow.map((s) => (s.kind === "overview" ? "o" : getTopic(state, s.topicId).text.en)), ["o", "A"]);
+  assert.equal(presentationResumeIndex(state, shallow, a1.id, null, a.id), idxOf(shallow, a.id));
+});
+
 test("serializeMindmap never writes folder metadata", () => {
   let lib = createLibraryFolder(sampleLibrary("s", 0), "f1", "Học tập");
   lib = moveLibraryEntry(lib, "s", "f1");
@@ -1264,6 +1337,16 @@ test("topic colour soft filter + counts (ADR 0041 #6/#7)", () => {
   assert.equal(setTopicColor(s,a.id,"bogus"), s);
   assert.equal(getTopic(setTopicColor(s,a.id,null),a.id).color, null);
 });
+test("setTopicColorForBranch colours branch in one pure step, siblings untouched", () => {
+  let s = blankState("en"); const a = addTopic(s,1,"en","A"); s=a.state; const b=addTopic(s,1,"en","B"); s=b.state;
+  const a1 = addTopic(s,a.id,"en","A1"); s=a1.state; const a2 = addTopic(s,a1.id,"en","A2"); s=a2.state;
+  const br = setTopicColorForBranch(s, a.id, "lavender");
+  assert.equal(getTopic(br,a.id).color, "lavender"); assert.equal(getTopic(br,a1.id).color, "lavender"); assert.equal(getTopic(br,a2.id).color, "lavender");
+  assert.equal(getTopic(br,b.id).color ?? null, null); assert.equal(getTopic(s,a.id).color ?? null, null); // pure: input unchanged
+  assert.equal(setTopicColorForBranch(s,a.id,"bogus"), s);
+  assert.equal(getTopic(setTopicColorForBranch(br,a.id,null),a1.id).color ?? null, null);
+  assert.equal(getTopic(setTopicColorForBranch(s,a.id,"neutral"),a1.id).color ?? null, null);
+});
 
 test("ADR0048 outline indent/outdent targets", () => {
   const s = sampleState();
@@ -1334,6 +1417,25 @@ test("purgeAllTrash empties trash now, keeps live entries (ADR 0082)", () => {
   assert.equal(next.activeId, "a");
   assert.deepEqual(purgeAllTrash(next).purgedIds, []);
   assert.equal(purgeAllTrash(next).lib, next);
+});
+
+test("restoreExpiringTrash restores only <=7d-left entries in one pass (EU v5 flow 10)", () => {
+  let lib = libraryFromMap("a", 100, blankState("vi"));
+  lib = addLibraryEntry(lib, { id: "soon", name: "Sắp hết", updatedAt: 200, state: blankState("vi"), folderId: "gone" });
+  lib = addLibraryEntry(lib, { id: "later", name: "Còn lâu", updatedAt: 300, state: blankState("vi"), folderId: null });
+  const now = 30 * 86400000;
+  lib = trashLibraryEntry(lib, "soon", now - 28 * 86400000); // 2 days left
+  lib = trashLibraryEntry(lib, "later", now - 5 * 86400000); // 25 days left
+  assert.deepEqual(expiringTrashEntries(lib, now).map((e) => e.id), ["soon"]);
+  const { lib: next, restoredIds } = restoreExpiringTrash(lib, now);
+  assert.deepEqual(restoredIds, ["soon"]);
+  assert.equal(next.entries.find((e) => e.id === "soon").trashedAt, undefined);
+  assert.equal(next.entries.find((e) => e.id === "soon").folderId, null);
+  assert.equal(next.entries.find((e) => e.id === "soon").name, "Sắp hết");
+  assert.ok(next.entries.find((e) => e.id === "later").trashedAt != null);
+  assert.deepEqual(liveEntries(next).map((e) => e.id).sort(), ["a", "soon"]);
+  assert.deepEqual(restoreExpiringTrash(next, now).restoredIds, []);
+  assert.equal(restoreExpiringTrash(next, now).lib, next);
 });
 
 test("ADR 0056 outlineMoveByStep swaps one sibling step, edges/root unchanged", () => {

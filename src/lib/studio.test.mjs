@@ -450,7 +450,7 @@ test("applyLassoSelect additive unions with multi, preorder and deduped", () => 
   assert.equal(next.sel, 2);
 });
 
-import { diffHistoryLabel, historyTimeline, jumpToSession, serializeHistory, applyStoredHistory, historyCapStatus, trimHistory, HISTORY_MAX_STEPS } from "./studio.ts";
+import { diffHistoryLabel, diffHistoryCounts, historyTimeline, jumpToSession, serializeHistory, applyStoredHistory, historyCapStatus, trimHistory, HISTORY_MAX_STEPS } from "./studio.ts";
 test("ADR0041 timeline labels, jump, locked, serialize roundtrip+cap", () => {
   let s = session();
   s = commitMap(s, setText(s.map, 2, "vi", "A đổi"), 1000);
@@ -468,7 +468,39 @@ test("ADR0041 timeline labels, jump, locked, serialize roundtrip+cap", () => {
   const restored = applyStoredHistory(session(), serializeHistory(s));
   assert.equal(restored.undoStack.length, 1);
   assert.equal(jumpToSession(restored,0).map.nodes.find(n=>n.id===2).text.vi, "A");
+})
+test("diffHistoryLabel counts every change type in one step, not just the first", () => {
+  const base = session();
+  const withTopic = (m, patch) => ({ ...m, nodes: m.nodes.map((n) => patch(n) ?? n) });
+  // 2 def edits + 1 icon + 1 text in a single step
+  let next = withTopic(base.map, (n) => {
+    if (n.id === 1) return { ...n, def: { vi: "d1" } };
+    return null;
+  });
+  next = { ...next, nodes: [...next.nodes, { ...next.nodes[1], id: 99, def: { vi: "d2" }, icon: "star" }] };
+  next = withTopic(next, (n) => n.id === 2 ? { ...n, text: { vi: "B đổi" } } : null);
+  const d = diffHistoryLabel(base.map, next);
+  assert.equal(d.counts.def, 1);
+  assert.equal(d.counts.added, 1);
+  assert.equal(d.counts.text, 1);
+  assert.equal(d.counts.icon, undefined); // added node counts as added, not also icon
+  assert.equal(d.kind, "changed");
+  const tl = historyTimeline(commitMap(base, next, 2000));
+  assert.deepEqual(tl[1].counts, d.counts);
 });
+test("diffHistoryLabel single-type field changes: due/done/url/shape/color/def", () => {
+  const base = session();
+  const one = (patch) => ({ ...base.map, nodes: base.map.nodes.map((n) => n.id === 2 ? { ...n, ...patch } : n) });
+  assert.equal(diffHistoryLabel(base.map, one({ due: "2026-12-31" })).counts.due, 1);
+  assert.equal(diffHistoryLabel(base.map, one({ done: true })).counts.done, 1);
+  assert.equal(diffHistoryLabel(base.map, one({ url: "https://example.com" })).counts.url, 1);
+  assert.equal(diffHistoryLabel(base.map, one({ shape: "pill" })).counts.shape, 1);
+  assert.equal(diffHistoryLabel(base.map, one({ color: "mint" })).counts.color, 1);
+  assert.equal(diffHistoryLabel(base.map, one({ def: { vi: "x" } })).counts.def, 1);
+  assert.equal(diffHistoryLabel(base.map, one({ icon: "flag" })).counts.icon, 1);
+  assert.equal(diffHistoryLabel(base.map, one({ parent: 0 })).counts.moved, 1);
+});
+;
 
 test("ADR0041 amend cap status, trim, RAM cap 120", () => {
   let s = session();

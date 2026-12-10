@@ -157,8 +157,15 @@ export const GUIDE_PASSAGES: GuidePassage[] = [
     id: "easy-read",
     titleVi: "Chế độ dễ đọc",
     titleEn: "Easy-read mode",
-    bodyVi: "Chế độ dễ đọc (nút Dễ đọc trên thanh trên cùng, nhãn Bật ✓/Tắt) phóng to chữ và nút chạm, hiện nhãn chữ dưới nút biểu tượng và chỉ một ngôn ngữ mỗi Chủ đề. Nó chỉ đổi cách hiển thị, không đổi Bản đồ. Tắt/bật là một chạm ở thanh trên cùng hoặc ở hàng cùng tên trong Hiển thị.",
-    bodyEn: "Easy-read mode (the Easy Read button in the top bar, labelled On ✓/Off) enlarges text and touch targets, shows text labels under icon buttons, and shows one language per topic. It changes presentation only, never the map. Toggle it in one tap from the top bar or the same-labelled row in Display.",
+    bodyVi: "Chế độ dễ đọc (nút Dễ đọc trên thanh trên cùng, nhãn Bật ✓/Tắt) phóng to chữ và nút chạm và chỉ hiện một ngôn ngữ mỗi Chủ đề — ngôn ngữ thứ hai không bị xóa, chỉ tạm ẩn khỏi màn hình và hiện lại khi tắt Dễ đọc. Nhãn chữ dưới nút biểu tượng thì luôn hiện mặc định, không phải đặc quyền của Dễ đọc. Cỡ chữ 100–125% là cài đặt riêng, chỉnh độc lập với Dễ đọc. Nó chỉ đổi cách hiển thị, không đổi Bản đồ. Tắt/bật là một chạm ở thanh trên cùng hoặc ở hàng cùng tên trong Hiển thị.",
+    bodyEn: "Easy-read mode (the Easy Read button in the top bar, labelled On ✓/Off) enlarges text and touch targets and shows only one language per topic — the second language is never deleted, just hidden from view and it comes back when you turn Easy Read off. Text labels under icon buttons are shown by default, not an Easy Read exclusive. Text size 100–125% is a separate setting, adjusted independently of Easy Read. It changes presentation only, never the map. Toggle it in one tap from the top bar or the same-labelled row in Display.",
+  },
+  {
+    id: "lock-map",
+    titleVi: "Khóa và mở khóa Bản đồ",
+    titleEn: "Lock and unlock a map",
+    bodyVi: "Đang khóa là trạng thái theo Bản đồ trên máy này: bấm nút Khóa sửa (nút ổ khóa trên thanh trên cùng) để khóa — khi đó chạm và phím không sửa, thêm hay xóa Chủ đề được, nhưng vẫn xem, cuộn, phóng to và chọn Chủ đề bình thường. Muốn sửa lại thì mở khóa: bấm nút ổ khóa một lần nữa — nhãn nút lúc này là Mở khóa — không cần mật khẩu hay xác nhận. Trạng thái Đang khóa chỉ nằm trên máy này, không đi vào File bản đồ và không đồng bộ lên mây.",
+    bodyEn: "Locked (Đang khóa) is a per-map state on this device: press the Lock editing button (the lock button in the top bar) to lock — then touch and keys cannot edit, add or delete topics, but viewing, scrolling, zooming and selecting stay normal. To edit again, unlock: press the lock button once more — its label then reads Unlock editing — with no password or confirmation. The locked state lives only on this device; it never enters the map file and never syncs to the cloud.",
   },
   {
     id: "large-map-nav",

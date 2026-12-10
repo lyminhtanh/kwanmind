@@ -56,6 +56,58 @@ test("editor shows visible Done/Cancel buttons on canvas and outline", async ({ 
   await expect(page.locator(".km-ol")).toContainText("Đổi ở Dàn ý");
 });
 
+test("outline: ArrowDown/ArrowUp move focus+selection between rows when not editing, no wrap at ends (ADR 0094)", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+  const rows = page.locator("[data-outline-row]");
+  const count = await rows.count();
+  expect(count).toBeGreaterThan(1);
+  const firstId = await rows.first().getAttribute("data-outline-row");
+  const secondId = await rows.nth(1).getAttribute("data-outline-row");
+  await rows.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(1)).toBeFocused();
+  await expect(page.locator(`.km-ol li[data-outline-id="${secondId}"]`)).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("ArrowUp");
+  await expect(rows.first()).toBeFocused();
+  await expect(page.locator(`.km-ol li[data-outline-id="${firstId}"]`)).toHaveAttribute("aria-current", "true");
+  // No wrap at the start.
+  await page.keyboard.press("ArrowUp");
+  await expect(rows.first()).toBeFocused();
+  // Jump to the last row and confirm ArrowDown stays put.
+  await rows.nth(count - 1).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(count - 1)).toBeFocused();
+});
+
+test("outline: Alt+Enter splits at the caret; clearing the line and blurring keeps previous text with a notice (EU v4 flow 3)", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+  const rowBtn = page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true });
+  await rowBtn.click();
+  await rowBtn.dblclick();
+  const editor = page.locator(".km-ol-edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Token phần hai");
+  await editor.evaluate((el) => { (el as HTMLInputElement).setSelectionRange(5, 5); });
+  await editor.press("Alt+Enter");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("phần hai");
+  await expect(page.locator(".km-ol")).toContainText("Token");
+  await editor.press("Control+Enter");
+  await expect(page.locator(".km-ol")).toContainText("phần hai");
+  const row2Btn = page.locator(".km-ol").getByRole("button", { name: "phần hai", exact: true });
+  await row2Btn.click();
+  await row2Btn.dblclick();
+  await expect(editor).toBeVisible();
+  await editor.fill("");
+  await editor.evaluate((el) => { (el as HTMLInputElement).blur(); });
+  await expect(page.locator(".km-ol")).toContainText("Giữ chữ cũ vì dòng trống");
+  await expect(page.locator(".km-ol")).toContainText("phần hai");
+});
+
 test("switches to the outline view", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
@@ -830,7 +882,7 @@ test("more menu signpost opens rail to study group without toggling off (ADR 006
   await page.goto("/");
   const moreBtn = page.locator("header").getByRole("button", { name: "Xem thêm" });
   await moreBtn.click();
-  const hint = page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết tới mục Học và tập trung", exact: true });
+  const hint = page.getByRole("menuitem", { name: "Mở mục Học và tập trung trong Ngăn chi tiết", exact: true });
   await expect(hint).toBeVisible();
   // ADR 0088: Trợ giúp sits in "Làm với Bản đồ này", before the Học và tập trung group heading + signpost.
   await expect(page.getByRole("menuitem", { name: "Trợ giúp", exact: true })).toBeVisible();
@@ -843,7 +895,8 @@ test("more menu signpost opens rail to study group without toggling off (ADR 006
   });
   expect(groupOrder.mapIdx).toBeLessThan(groupOrder.helpIdx);
   expect(groupOrder.helpIdx).toBeLessThan(groupOrder.studyIdx);
-  await expect(hint).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(hint).not.toHaveAttribute("aria-haspopup", /./);
+  await expect(hint).not.toContainText("›");
   await expect(hint).not.toContainText("Bật");
   // ⋯ still has no study toggles (ADR 0062).
   for (const name of ["Hẹn giờ tập trung", "Giọng đọc Chủ đề", "Nhắc hạn Việc"]) await expect(page.getByRole("menuitem", { name })).toHaveCount(0);
@@ -854,7 +907,7 @@ test("more menu signpost opens rail to study group without toggling off (ADR 006
   for (const id of ["pomodoro", "tts", "due"]) await expect(page.getByTestId(`study-toggle-${id}`)).toHaveAttribute("aria-pressed", /true|false/);
   // Rail already open: clicking signpost scrolls/focuses, does not close rail.
   await moreBtn.click();
-  await page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết tới mục Học và tập trung", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Mở mục Học và tập trung trong Ngăn chi tiết", exact: true }).click();
   await expect(study).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("study-focus-group");
 });
@@ -1098,7 +1151,7 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   expect(bodyPx).toBeGreaterThanOrEqual(19);
   const nodePx = await page.locator('[data-node-id="1"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(nodePx).toBeGreaterThanOrEqual(20);
-  await expect(page.getByRole("button", { name: "Giảm" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thu nhỏ" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Hoàn tác" })).toBeVisible();
   await expect(page.locator(".km-node small")).toHaveCount(0);
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
@@ -1135,7 +1188,7 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByTestId("easy-read-display-toggle").click();
   await expect(page.locator("html")).not.toHaveClass(/easy-read/);
-  await expect(page.getByRole("button", { name: "Giảm", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Thu nhỏ", exact: true })).toHaveCount(0);
 });
 
 test("delete removes a topic without confirmation and undo restores it", async ({ page }) => {
@@ -1360,6 +1413,26 @@ test("command palette query folds accents, excludes nonexistent commands, and En
   await expect(page.locator(".km-node").filter({ hasText: "Con từ palette" })).toBeVisible();
 });
 
+test("command palette topic results show the ancestor path under the label; commands and roots show none", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="1"]').click();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
+  const box = page.getByRole("textbox", { name: "Tìm lệnh" });
+  // EU v5 flow 18: same-named topics under different branches need their path to tell apart.
+  await box.fill("Tokens");
+  const topicItem = palette.locator(".km-paletteitem").first();
+  await expect(topicItem).toContainText("Tokens");
+  await expect(topicItem.locator(".km-palettepath")).toContainText("Next Token Prediction");
+  // Commands never carry a path line.
+  await box.fill("dan y");
+  await expect(palette.locator(".km-paletteitem").first()).toContainText("Dàn ý");
+  await expect(palette.locator(".km-palettepath")).toHaveCount(0);
+  // A root topic has no ancestors, so no path line either.
+  await box.fill("Next Token");
+  await expect(palette.locator(".km-paletteitem").first().locator(".km-palettepath")).toHaveCount(0);
+});
+
 test("command palette while editing commits the draft instead of losing it", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="2"]').dblclick();
@@ -1378,7 +1451,7 @@ test("command palette in focus mode has only the focus commands plus present and
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   await expect(palette.locator(".km-paletteitem")).toHaveCount(8);
-  await palette.locator(".km-paletteitem", { hasText: "Giảm" }).first().click();
+  await palette.locator(".km-paletteitem", { hasText: "Thu nhỏ" }).first().click();
   await expect(palette).toHaveCount(0);
   await expect(page.locator(".km-top")).toBeHidden();
   await page.keyboard.press("Control+k");
@@ -1398,7 +1471,7 @@ test("command palette in outline view drops topic and zoom commands; ⋯ menu op
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   await expect(palette).toBeVisible();
   await expect(palette).not.toContainText("＋ Chủ đề con");
-  await expect(palette).not.toContainText("Giảm");
+  await expect(palette).not.toContainText("Thu nhỏ");
   await expect(palette).toContainText("Xuất PNG");
   await page.keyboard.press("Escape");
   await expect(palette).toHaveCount(0);
@@ -1541,11 +1614,11 @@ test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar co
   await page.keyboard.press("Escape");
   await expect(page.locator("header").getByRole("button", { name: "Xem thêm" })).toBeFocused();
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
-  await page.getByRole("button", { name: "Thu phóng", exact: true }).click();
+  await page.getByRole("button", { name: /Thu phóng/ }).click();
   await expect(page.getByRole("button", { name: /Phóng to/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Thu nhỏ/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Thu phóng", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: /Thu phóng/ })).toBeFocused();
   await page.locator('[data-node-id="3"]').click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
@@ -2094,8 +2167,15 @@ test("library folders: create inline, move by menu and drag, rename, delete retu
   const entryRow = page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" });
   await entryRow.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Chuyển vào thư mục" }).click();
+  await expect(page.getByRole("menuitem", { name: /Chưa vào thư mục/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("menuitem", { name: "Học tập", exact: true })).not.toHaveAttribute("aria-current", "true");
   await page.getByRole("menuitem", { name: "Học tập", exact: true }).click();
   await expect(folderRow).toContainText("1");
+  await entryRow.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Chuyển vào thư mục" }).click();
+  await expect(page.getByRole("menuitem", { name: /Học tập/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("menuitem", { name: /Chưa vào thư mục/ })).not.toHaveAttribute("aria-current", "true");
+  await page.locator(".km-popscrim").click();
   await expect(page.locator(".km-libtree")).toContainText("Next Token Prediction");
   // Create a second map at the root so the root group row exists, then drag back.
   await drawer.getByRole("button", { name: "＋ Bản đồ mới" }).click();
@@ -3072,6 +3152,8 @@ test("presentation: leaving fullscreen stays presenting, hidden-bar hint strip s
   // after 3s idle the bar hides but a thin hint strip remains
   await expect(page.locator(".km-present-hintstrip")).toBeVisible({ timeout: 5000 });
   await expect(page.locator(".km-present-hintstrip")).toContainText("Esc thoát");
+  await expect(page.locator(".km-present-hintstrip")).toContainText("B: nhánh tiếp theo");
+  await expect(page.locator(".km-present-hintstrip")).toContainText("N: ghi chú");
   await page.mouse.move(10, 10);
   await expect(page.locator(".km-present-bar")).toBeVisible();
   // notes button is never silently disabled; shown note auto-offs on step change

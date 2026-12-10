@@ -403,6 +403,25 @@ export function clampManualZoom(z: number): number {
   return Math.max(MANUAL_MIN_ZOOM, Math.min(MANUAL_MAX_ZOOM, z));
 }
 
+/**
+ * One discrete manual zoom step (+/- buttons, dock + palette) computed from
+ * the CURRENT zoom, never by clamping an absolute target to the manual
+ * floor. Step size = min(0.15, max(0.03, 60% of current)): at the normal
+ * range (>= 0.3) this is the historic fixed 0.15 step; down in overview
+ * (< 0.3, reached via Fit) it shrinks proportionally, so zooming in from
+ * 0.05 lands at 0.08 instead of snapping straight to the 0.3 floor.
+ * Direction floors (ADR 0071 intent preserved): zooming out stops at the
+ * 0.3 legibility floor from the normal range, and only inside overview
+ * does it step down toward the 0.05 fit floor; zooming in is never
+ * clamped UP to 0.3. Continuous wheel/pinch still use clampManualZoom.
+ */
+export function stepManualZoom(current: number, direction: 1 | -1): number {
+  const step = Math.min(0.15, Math.max(0.03, current * 0.6));
+  if (direction === 1) return Math.min(MANUAL_MAX_ZOOM, current + step);
+  const floor = current < MANUAL_MIN_ZOOM ? FIT_MIN_ZOOM : MANUAL_MIN_ZOOM;
+  return Math.max(floor, current - step);
+}
+
 /** Overview territory (ADR 0071): fit zoom below the manual floor. */
 export function isOverviewZoom(zoom: number): boolean {
   return zoom < MANUAL_MIN_ZOOM;
@@ -414,6 +433,108 @@ export function presentationStartIndex(steps: PresentationStep[], selectedId: nu
   if (selectedId === null) return 0;
   const idx = steps.findIndex((st) => st.kind === "topic" && st.topicId === selectedId);
   return idx >= 0 ? idx : 0;
+}
+
+/** Branch-scope resolution (ADR 0087 section 1, Mot Nhanh): focused branch
+ *  root when branch focus is active, else top-level ancestor of the selected
+ *  topic (child of a Ban do root on its path); null when neither exists. */
+export function resolvePresentationBranchRoot(
+  state: MapState,
+  selectedId: number | null,
+  focusedBranchId: number | null,
+): number | null {
+  if (focusedBranchId !== null && getTopic(state, focusedBranchId)) return focusedBranchId;
+  if (selectedId === null) return null;
+  let cur = getTopic(state, selectedId);
+  if (!cur || cur.parent === 0) return null;
+  while (cur.parent !== 0) {
+    const parent = getTopic(state, cur.parent);
+    if (!parent || parent.parent === 0) return cur.id;
+    cur = parent;
+  }
+  return null;
+}
+
+function presentationBranchLineId(state: MapState, topicId: number): number | null {
+  let node = getTopic(state, topicId);
+  if (!node || node.parent === 0) return null;
+  while (node.parent !== 0) {
+    const parent = getTopic(state, node.parent);
+    if (!parent || parent.parent === 0) break;
+    node = parent;
+  }
+  return node.parent !== 0 ? node.id : null;
+}
+
+/** Next-branch target (ADR 0087 section 3): first topic step of the next
+ *  sibling branch on the scope branch line; steps.length at last sibling. */
+export function presentationNextBranchIndex(
+  state: MapState,
+  steps: PresentationStep[],
+  currentIndex: number,
+  scopeRootId?: number | null,
+): number {
+  const stepIdxOf = (id: number) => steps.findIndex((st) => st.kind === "topic" && st.topicId === id);
+  let lineId: number | null = null;
+  if (scopeRootId != null && getTopic(state, scopeRootId)) {
+    lineId = scopeRootId;
+  } else {
+    const cur = steps[Math.max(0, Math.min(currentIndex, steps.length - 1))];
+    if (cur?.kind === "topic") lineId = presentationBranchLineId(state, cur.topicId);
+    else {
+      const first = steps.slice(1).find((st) => st.kind === "topic");
+      if (first?.kind === "topic") lineId = presentationBranchLineId(state, first.topicId);
+    }
+  }
+  if (lineId === null) return steps.length;
+  const line = getTopic(state, lineId);
+  if (!line) return steps.length;
+  const siblings = childrenOf(state, line.parent);
+  const at = siblings.findIndex((n) => n.id === lineId);
+  const next = siblings[at + 1];
+  if (!next) return steps.length;
+  const idx = stepIdxOf(next.id);
+  return idx >= 0 ? idx : steps.length;
+}
+
+/** Nearest-position resume (ADR 0087 section 4): remembered step if still
+ *  present, else nearest surviving ancestor step in scope, else selected
+ *  topic, else scope root, else overview. */
+export function presentationResumeIndex(
+  state: MapState,
+  steps: PresentationStep[],
+  rememberedTopicId: number | null,
+  selectedId: number | null,
+  scopeRootId?: number | null,
+): number {
+  const stepIdxOf = (id: number) => steps.findIndex((st) => st.kind === "topic" && st.topicId === id);
+  const inScope = (id: number) => {
+    if (scopeRootId == null) return true;
+    let cur: Topic | undefined = getTopic(state, id);
+    while (cur) {
+      if (cur.id === scopeRootId) return true;
+      if (cur.parent === 0) return false;
+      cur = getTopic(state, cur.parent);
+    }
+    return false;
+  };
+  if (rememberedTopicId !== null) {
+    const hit = stepIdxOf(rememberedTopicId);
+    if (hit >= 0) return hit;
+    let cur = getTopic(state, rememberedTopicId);
+    while (cur && cur.parent !== 0) {
+      const anc = stepIdxOf(cur.parent);
+      if (anc >= 0 && inScope(cur.parent)) return anc;
+      cur = getTopic(state, cur.parent);
+    }
+  }
+  const sel = presentationStartIndex(steps, selectedId);
+  if (sel > 0) return sel;
+  if (scopeRootId != null) {
+    const rootIdx = stepIdxOf(scopeRootId);
+    if (rootIdx >= 0) return rootIdx;
+  }
+  return 0;
 }
 
 export interface FitView {
@@ -693,6 +814,7 @@ export function buildPresentationSteps(
   state: MapState,
   maxLevel: number,
   collapsedAtEntry: ReadonlySet<number> | readonly number[] = [],
+  scopeRootId?: number | null,
 ): PresentationStep[] {
   void collapsedAtEntry;
   const walk = (n: Topic): number[] => [
@@ -701,9 +823,15 @@ export function buildPresentationSteps(
       .filter((c) => c.level <= maxLevel)
       .flatMap(walk),
   ];
-  const ids = rootsOf(state)
-    .filter((r) => r.level <= maxLevel)
-    .flatMap(walk);
+  let ids: number[];
+  if (scopeRootId != null) {
+    const root = getTopic(state, scopeRootId);
+    ids = root && root.level <= maxLevel ? walk(root) : [];
+  } else {
+    ids = rootsOf(state)
+      .filter((r) => r.level <= maxLevel)
+      .flatMap(walk);
+  }
   return [{ kind: "overview" }, ...ids.map((topicId): PresentationStep => ({ kind: "topic", topicId }))];
 }
 
@@ -717,6 +845,7 @@ export function presentationVirtualState(
   state: MapState,
   steps: PresentationStep[],
   index: number,
+  scopeRootId?: number | null,
 ): MapState {
   const expanded = new Set<number>();
   const last = Math.max(0, Math.min(index, steps.length - 1));
@@ -726,12 +855,25 @@ export function presentationVirtualState(
     let parentId = getTopic(state, step.topicId)?.parent ?? 0;
     while (parentId !== 0) {
       expanded.add(parentId);
+      if (scopeRootId != null && parentId === scopeRootId) break;
       parentId = getTopic(state, parentId)?.parent ?? 0;
     }
   }
-  if (expanded.size === 0) return cloneState(state);
   const clone = cloneState(state);
-  clone.nodes = clone.nodes.map((n) => (expanded.has(n.id) ? { ...n, collapsed: false } : n));
+  if (expanded.size > 0) {
+    clone.nodes = clone.nodes.map((n) => (expanded.has(n.id) ? { ...n, collapsed: false } : n));
+  }
+  if (scopeRootId != null && getTopic(clone, scopeRootId)) {
+    const keep = new Set<number>([scopeRootId]);
+    const stack = [scopeRootId];
+    while (stack.length) {
+      const id = stack.pop() as number;
+      for (const n of clone.nodes) {
+        if (n.parent === id && !keep.has(n.id)) { keep.add(n.id); stack.push(n.id); }
+      }
+    }
+    clone.nodes = clone.nodes.filter((n) => keep.has(n.id)).map((n) => (n.id === scopeRootId ? { ...n, parent: 0 } : n));
+  }
   return clone;
 }
 
@@ -1329,6 +1471,16 @@ export function setTopicColor(state: MapState, id: number, color: TopicColor | n
   if (!getTopic(state, id)) return state;
   if (color !== null && !(TOPIC_COLOR_IDS as readonly string[]).includes(color)) return state;
   return patch(state, id, { color: color === "neutral" ? null : color });
+}
+
+/** Apply one Nhãn màu to a Chủ đề and every descendant in a single returned state (one Hoàn tác step). */
+export function setTopicColorForBranch(state: MapState, id: number, color: TopicColor | null): MapState {
+  if (!getTopic(state, id)) return state;
+  if (color !== null && !(TOPIC_COLOR_IDS as readonly string[]).includes(color)) return state;
+  const value = color === "neutral" ? null : color;
+  let next = state;
+  for (const branchId of [id, ...descendantsOf(state, id)]) next = patch(next, branchId, { color: value });
+  return next;
 }
 
 export function setTopicShape(state: MapState, id: number, shape: TopicShape | null): MapState {
@@ -2367,6 +2519,9 @@ export interface LibraryEntry {
 
 export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
+/** Maps with at most this much retention left (ADR 0053 expiring-soon, EU v5 flow 10): 7 days. */
+export const TRASH_EXPIRING_SOON_MS = 7 * 24 * 60 * 60 * 1000;
+
 export function liveEntries(lib: LibraryState): LibraryEntry[] {
   return lib.entries.filter((e) => e.trashedAt == null);
 }
@@ -2498,6 +2653,31 @@ export function restoreLibraryEntry(lib: LibraryState, id: string): LibraryState
     entries: lib.entries.map((e) =>
       e.id === id ? { ...e, trashedAt: undefined, folderId: e.folderId && folderIds.has(e.folderId) ? e.folderId : null } : e,
     ),
+  };
+}
+
+/** Trashed entries expiring within TRASH_EXPIRING_SOON_MS of `now` (soonest first). */
+export function expiringTrashEntries(lib: LibraryState, now: number): LibraryEntry[] {
+  return lib.entries
+    .filter((e) => e.trashedAt != null && e.trashedAt + TRASH_RETENTION_MS - now <= TRASH_EXPIRING_SOON_MS)
+    .sort((a, b) => (a.trashedAt ?? 0) - (b.trashedAt ?? 0));
+}
+
+/** Restore every expiring-soon trashed entry in ONE LibraryState pass (one persisted commit),
+ * reusing restoreLibraryEntry's per-entry rule (folder kept if it exists, else root; id/name/history/cloud kept). */
+export function restoreExpiringTrash(lib: LibraryState, now: number): { lib: LibraryState; restoredIds: string[] } {
+  const restoredIds = expiringTrashEntries(lib, now).map((e) => e.id);
+  if (!restoredIds.length) return { lib, restoredIds };
+  const folderIds = new Set(lib.folders.map((f) => f.id));
+  const restored = new Set(restoredIds);
+  return {
+    lib: {
+      ...lib,
+      entries: lib.entries.map((e) =>
+        restored.has(e.id) ? { ...e, trashedAt: undefined, folderId: e.folderId && folderIds.has(e.folderId) ? e.folderId : null } : e,
+      ),
+    },
+    restoredIds,
   };
 }
 

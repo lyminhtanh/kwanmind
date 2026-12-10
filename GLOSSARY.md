@@ -12,6 +12,10 @@ _Avoid_: File mẫu tải về, template file
 One bundled starter-map definition (a versioned node tree) in the gallery catalogue (ADR 0046). The index loads with the app; the body loads only when the learner picks it.
 _Avoid_: Mẫu sẵn tải về
 
+**Mẫu của tôi**:
+Thư viện mẫu riêng trên máy (key `kwanmind.userTemplates.v1`, ADR 0091): lưu từ Bản đồ hiện tại, hiện ở mục "Mẫu của tôi" trong gallery Bản đồ khởi đầu, chỉ ở trên máy này (không đồng bộ mây). Áp mẫu tạo Bản đồ mới giữ text/Định nghĩa/Nhãn màu/Hình dạng/Biểu tượng/Liên kết ngoài và Liên kết chéo (remap id mới); Việc về chưa làm; bỏ Hạn, ảnh, file đính kèm, vị trí, collapsed. Tối đa 50 mẫu, mỗi mẫu 500 Chủ đề — vượt giới hạn báo rõ, không cắt âm thầm.
+_Avoid_: Thư mục (mẫu không phải Bản đồ), File bản đồ
+
 **Bản đồ**:
 One mind map: a single Chủ đề gốc with every topic under it. A Bản đồ is an ordinary saved thing, like the Bản mẫu.
 _Avoid_: Sơ đồ (for the whole thing), file
@@ -26,8 +30,16 @@ Hiển thị là trang thứ hai trong cùng một popover ⋯ (ADR 0055), khôn
 _Avoid_: Popover Hiển thị riêng, mở trong mở
 
 **Xem màn hình** / **Làm với Bản đồ này** / **Lưu và xuất file**:
-Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem (mở/thu gọn, Trình bày, Khóa sửa, Trợ giúp, rồi dòng chỉ đường `moreStudyHint` “Học và tập trung: mở Ngăn chi tiết tới mục Học và tập trung” ở cuối nhóm — hàng loại (c) mở Ngăn chi tiết, dấu › chỉ ở JSX, không phải toggle). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
+Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem (mở/thu gọn, Trình bày, Khóa sửa, Trợ giúp, rồi dòng chỉ đường `moreStudyHint` “Mở mục Học và tập trung trong Ngăn chi tiết” ở cuối nhóm — hàng loại (c) mở Ngăn chi tiết (teleport tới mục, không phải trang con nên không dấu ›/`aria-haspopup`), không phải toggle). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
 _Avoid_: Thao tác khác (tên cũ), nhóm Xuất file ở đầu menu
+
+**Phạm vi trình bày** (presentation scope, ADR 0087):
+Phạm vi chọn lúc vào Trình bày: Cả Bản đồ (mặc định), Một Nhánh, hoặc Từ Chủ đề đang chọn. Không đổi giữa chừng; thanh trình bày hiện nhãn phạm vi.
+_Avoid_: slide nhánh, chapter
+
+**Nhánh tiếp theo** (next branch, ADR 0087):
+Nút phím B trong thanh trình bày, nhảy tới Chủ đề đầu tiên của nhánh anh em tiếp theo; ở nhánh cuối nó kết thúc lượt trình bày, không mở rộng phạm vi.
+_Avoid_: slide tiếp theo
 
 **Học và tập trung** (Study & Focus):
 Mục trong Ngăn chi tiết (ADR 0062) chứa 3 toggle bật package tùy chọn theo Chủ đề/Việc đang chọn: Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc. 3 toggle không nằm trong menu ⋯ toàn cục (ADR 0062 amend ADR 0055 §4); trong ⋯ chỉ có biển chỉ đường tĩnh `moreStudyHint` cuối nhóm “Làm với Bản đồ này” trỏ tới mục này (ADR 0067).
@@ -262,7 +274,7 @@ _Avoid_: Mô tả
 The one persistent line attached to the canvas on the very first open on a device (ADR 0049): it says the open Bản đồ is the Bản mẫu they may freely edit and Hoàn tác, how to start editing/adding, and carries the word buttons "Vẽ bản đồ đầu tiên" (opens the Trợ lý first-map flow) and — only when templates are really in the build — "Bắt đầu từ mẫu"; it never auto-hides, suppresses smart hints while visible, and is remembered only on the device (`kwanmind.welcome.v1`). _Avoid_: modal chào mừng, tour hướng dẫn, banner quảng cáo
 
 **Dàn ý**:
-A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them. Since ADR 0048 it is also editable inline: tap/click selects (syncing the canvas selection), double-click/F2/second tap edits, Enter adds a sibling row, Tab/Shift+Tab indent/outdent, and the ⋮⋮ grip reorders. Editing keys are unified with the Map by ADR 0072 (Esc cancels the draft keeping previous text on both surfaces, Ctrl/⌘+Enter or blur commits, Tab/Shift+Tab indent/outdent the edited topic, Alt+Enter splits at the cursor on the Map only, and filtered-Outline Enter commits and finishes as the one named exception); Shortcuts and Guide wording is generated from / checked against the single key-contract table. Since ADR 0061 (amending ADR 0049) the selected/editing row shows full visible action labels (`⤢ Tới Bản đồ`, `＋ Thêm Chủ đề con`, `＋ Thêm dòng ngang hàng`, `↪ Thụt cấp`, `↩ Lùi cấp`, `↑ Chuyển lên`/`↓ Chuyển xuống`, grip `⋮⋮ Kéo để chuyển thứ tự`; full `title`/`aria-label` kept), wrapping to a second line inside the row when narrow instead of shrinking or clipping, and in search or only-unfinished mode rename is allowed but structural ops (add/indent/drag) stay off with a banner saying so. _Avoid_: Outline (in Vietnamese UI text)
+A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them. Since ADR 0048 it is also editable inline: tap/click selects (syncing the canvas selection), double-click/F2/second tap edits, Enter adds a sibling row, Tab/Shift+Tab indent/outdent, and the ⋮⋮ grip reorders. When a row is focused but not being edited, ArrowDown/ArrowUp move selection+focus to the next/previous row that is actually displayed (filtered-out or cap-hidden rows are skipped), stopping at the first/last row without wrapping (ADR 0094); this holds in normal, only-unfinished and search-result lists alike. Editing keys are unified with the Map by ADR 0072 (Esc cancels the draft keeping previous text on both surfaces, Ctrl/⌘+Enter or blur commits, Tab/Shift+Tab indent/outdent the edited topic, Alt+Enter splits at the cursor on both surfaces, and filtered-Outline Enter commits and finishes as the one named exception); Shortcuts and Guide wording is generated from / checked against the single key-contract table. Since ADR 0061 (amending ADR 0049) the selected/editing row shows full visible action labels (`⤢ Tới Bản đồ`, `＋ Thêm Chủ đề con`, `＋ Thêm dòng ngang hàng`, `↪ Thụt cấp`, `↩ Lùi cấp`, `↑ Chuyển lên`/`↓ Chuyển xuống`, grip `⋮⋮ Kéo để chuyển thứ tự`; full `title`/`aria-label` kept), wrapping to a second line inside the row when narrow instead of shrinking or clipping, and in search or only-unfinished mode rename is allowed but structural ops (add/indent/drag) stay off with a banner saying so. _Avoid_: Outline (in Vietnamese UI text)
 
 **Việc**:
 A Chủ đề whose checkbox exists — the thing the person ticks when done. Unfinished = unticked. _Avoid_: Task/Todo item (confuses Việc with Bài)
@@ -272,6 +284,10 @@ A Chủ đề whose checkbox exists and is unticked. The Dàn ý can show only t
 
 **Hạn**:
 The local calendar day (`YYYY-MM-DD`, File field `due`, ADR 0045) the person sets for a Việc in the Ngăn chi tiết — by one-tap quick pick (Hôm nay / Ngày mai / +7 ngày / Cuối tuần, ADR 0052) or the native date input below it. Absent = no due date. _Avoid_: Deadline (implies an absolute moment), ngày hết hạn
+
+**Việc lặp**:
+A Việc with a recurrence (`rpt` = daily/weekly/monthly, File field beside `due`, ADR 0095): ticking it done rolls its Hạn to the next period and unticks it in the same undo step — no new Chủ đề is spawned. Only meaningful with a Hạn, and only on a Việc.
+_Avoid_: Việc định kỳ (in UI text — use "lặp"), recurring task spawn/copy
 
 **Quá hạn**:
 A Việc unticked whose Hạn is before local today, shown with icon+text (never colour alone, with the day count). Due today is the separate state "Hôm nay", not yet overdue. _Avoid_: Overdue standing alone without the day count
