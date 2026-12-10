@@ -4517,7 +4517,7 @@ export function MindmapStudio() {
                       ["contrast", t.themeContrast],
                     ] as [ThemeMode, string][]
                   ).map(([value, label]) => (
-                    <button key={value} className={theme === value ? "on" : ""} onClick={() => setTheme(value)}>
+                    <button key={value} className={theme === value ? "on" : ""} aria-pressed={theme === value} onClick={() => setTheme(value)}>
                       {label}
                     </button>
                   ))}
@@ -4535,6 +4535,7 @@ export function MindmapStudio() {
                     <button
                       key={value}
                       className={stageStyle === value ? "on" : ""}
+                      aria-pressed={stageStyle === value}
                       onClick={() => chooseStageStyle(value)}
                     >
                       {label}
@@ -4587,6 +4588,7 @@ export function MindmapStudio() {
                   <div key={s.id} className="km-seg km-popseg" role="group" aria-label={s.name}>
                     <button
                       className={stageStyle === `custom:${s.id}` ? "on" : ""}
+                      aria-pressed={stageStyle === `custom:${s.id}`}
                       onClick={() => chooseStageStyle(`custom:${s.id}`)}
                     >
                       {s.name}
@@ -4609,29 +4611,29 @@ export function MindmapStudio() {
                 <span className="km-sep km-seph" aria-hidden="true" />
                 <div className="km-lb">{t.layoutGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.layoutGroup}>
-                  <button className={mode === "auto" ? "on" : ""} onClick={() => chooseMode("auto")}>
+                  <button className={mode === "auto" ? "on" : ""} aria-pressed={mode === "auto"} onClick={() => chooseMode("auto")}>
                     {t.layoutAuto}
                   </button>
-                  <button className={mode === "topdown" ? "on" : ""} onClick={() => chooseMode("topdown")}>
+                  <button className={mode === "topdown" ? "on" : ""} aria-pressed={mode === "topdown"} onClick={() => chooseMode("topdown")}>
                     {t.layoutTopdown}
                   </button>
-                  <button className={mode === "balanced" ? "on" : ""} onClick={() => chooseMode("balanced")}>
+                  <button className={mode === "balanced" ? "on" : ""} aria-pressed={mode === "balanced"} onClick={() => chooseMode("balanced")}>
                     {t.layoutBalanced}
                   </button>
-                  <button className={mode === "radial" ? "on" : ""} onClick={() => chooseMode("radial")}>
+                  <button className={mode === "radial" ? "on" : ""} aria-pressed={mode === "radial"} onClick={() => chooseMode("radial")}>
                     {t.layoutRadial}
                   </button>
-                  <button className={mode === "free" ? "on" : ""} onClick={() => chooseMode("free")}>
+                  <button className={mode === "free" ? "on" : ""} aria-pressed={mode === "free"} onClick={() => chooseMode("free")}>
                     {t.layoutFree}
                   </button>
                 </div>
                 </>
                 <div className="km-lb">{t.languageGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.languageGroup}>
-                  <button className={ui === "vi" ? "on" : ""} onClick={() => setUi("vi")}>
+                  <button className={ui === "vi" ? "on" : ""} aria-pressed={ui === "vi"} onClick={() => setUi("vi")}>
                     VI
                   </button>
-                  <button className={ui === "en" ? "on" : ""} onClick={() => setUi("en")}>
+                  <button className={ui === "en" ? "on" : ""} aria-pressed={ui === "en"} onClick={() => setUi("en")}>
                     EN
                   </button>
                 </div>
@@ -4652,7 +4654,8 @@ export function MindmapStudio() {
                   data-testid="hull-toggle"
                   onClick={() => setHullOn(!hullOn)}
                 >
-                  {t.branchHull}
+                  <span>{t.branchHull}</span>
+                  <span aria-hidden="true" className={`km-togglepill${hullOn ? " on" : ""}`}>{hullOn ? t.featureOn : t.featureOff}</span>
                 </button>
                 <div className="km-lb">{t.textSize}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.textSize}>
@@ -4694,6 +4697,7 @@ export function MindmapStudio() {
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO side-panel toggle state */}
                   <button role="menuitem" aria-pressed={railOpen} onClick={() => { closeMore(); toggleRail(); }}>
                     <span>{t.railToggle}</span>
+                    <span aria-hidden="true" className={`km-togglepill${railOpen ? " on" : ""}`}>{railOpen ? t.featureOn : t.featureOff}</span>
                   </button>
                   <button role="menuitem" onClick={() => { closeMore(); enterFocus(); }}>
                     <span className="km-menuitemrow"><span>{t.focusMode}</span><span className="km-layoutdesc">{t.focusTip}</span></span>
@@ -4803,8 +4807,9 @@ export function MindmapStudio() {
             {locked ? null : (
               <button onClick={(e) => openFindReplace(e.currentTarget)}>{t.frOpen}</button>
             )}
-            <button className={onlyUnfinished ? "on" : ""} onClick={() => setOnlyUnfinished((v) => !v)}>
-              {t.onlyUnfinished}
+            <button className={onlyUnfinished ? "on" : ""} aria-pressed={onlyUnfinished} onClick={() => setOnlyUnfinished((v) => !v)}>
+              <span>{t.onlyUnfinished}</span>
+              <span aria-hidden="true" className={`km-togglepill${onlyUnfinished ? " on" : ""}`}>{onlyUnfinished ? t.featureOn : t.featureOff}</span>
             </button>
           </div>
         ) : null}
@@ -5241,11 +5246,12 @@ export function MindmapStudio() {
                           </button>
                           {!narrow480 && selChildren.length > 0 ? (
                             <button
-                              aria-label={t.collapse}
-                              title={t.collapse}
+                              aria-label={selTopic.collapsed ? t.expandTopic : t.collapseTopic}
+                              title={selTopic.collapsed ? t.expandTopic : t.collapseTopic}
+                              aria-expanded={!selTopic.collapsed}
                               onClick={() => commit(setCollapsed(map, sel, !selTopic.collapsed))}
                             >
-                              <span aria-hidden="true">{selTopic.collapsed ? "+" : "−"}</span><span className="km-docklab">{t.floatToggle}</span>
+                              <span aria-hidden="true">{selTopic.collapsed ? "+" : "−"}</span><span className="km-docklab">{selTopic.collapsed ? t.expandTopic : t.collapseTopic}</span>
                             </button>
                           ) : null}
                           <span className="km-popwrap">
@@ -5483,6 +5489,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       >
                         <span aria-hidden="true">{"☰"}</span>
                         <span className="km-easy-label">{t.presentNotes}</span>
+                        <span aria-hidden="true" className={`km-togglepill${presentNotesOn ? " on" : ""}`}>{presentNotesOn ? t.featureOn : t.featureOff}</span>
                       </button>
                       <button
                         type="button"
@@ -5614,9 +5621,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             onClose={closeRail}
             locked={locked}
             studyToggles={[
-              { id: "pomodoro", label: `${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`, pressed: enabledFeatures.has(POMODORO_MANIFEST.id), onToggle: () => { void toggleFeature(POMODORO_MANIFEST); } },
-              { id: "tts", label: `${t.ttsTitle}: ${enabledFeatures.has(TTS_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`, pressed: enabledFeatures.has(TTS_MANIFEST.id), onToggle: () => { void toggleFeature(TTS_MANIFEST); } },
-              { id: "due", label: `${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`, pressed: enabledFeatures.has(DUE_MANIFEST.id), onToggle: () => { const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); } },
+              { id: "pomodoro", label: t.pomodoroTitle, pressed: enabledFeatures.has(POMODORO_MANIFEST.id), onToggle: () => { void toggleFeature(POMODORO_MANIFEST); } },
+              { id: "tts", label: t.ttsTitle, pressed: enabledFeatures.has(TTS_MANIFEST.id), onToggle: () => { void toggleFeature(TTS_MANIFEST); } },
+              { id: "due", label: t.dueTitle, pressed: enabledFeatures.has(DUE_MANIFEST.id), onToggle: () => { const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); } },
             ]}
             studyLoadError={featureLoadError ? t.pomodoroLoadError : null}
             readAloud={
