@@ -342,12 +342,12 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   .km-easybtn-label { font-size: var(--text-caption); }
   .km-easybtn .km-togglepill { min-width: 0; padding-inline: var(--space-xs); font-size: var(--text-caption); }
   .km-top .km-cloudbtn { padding-inline: var(--space-xs); }
-  .km-top .km-iconbtn { padding-inline: calc(var(--space-xs) * 1.25); min-width: 40px; }
-  .km-top .km-libwrap > button { min-width: 40px; }
+  .km-top .km-iconbtn { padding-inline: calc(var(--space-xs) * 1.25); min-width: calc(var(--control-min) - var(--space-xs)); min-height: var(--control-min); }
+  .km-top .km-libwrap > button { min-width: calc(var(--control-min) - var(--space-xs)); }
   .km-top .km-seg { padding: 1px; }
   .km-top { gap: var(--space-xs); }
   .km-top .km-mapname { min-width: 0; }
-  .km-top .km-seg button { padding-inline: var(--space-xs); }
+  .km-top .km-seg button { padding-inline: var(--space-xs); min-width: calc(var(--control-min) - var(--space-xs)); min-height: calc(var(--control-min) - var(--space-xs)); }
   .km-top .km-seg { padding: 2px; }
   .km-topright { gap: 2px; }
 }
