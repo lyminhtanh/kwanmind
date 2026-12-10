@@ -180,7 +180,7 @@ export function redoSession(s: SessionState): SessionState {
 }
 
 export type HistoryKind = "added" | "removed" | "text" | "moved" | "changed" | "initial";
-export type HistoryChangeKind = "added" | "removed" | "text" | "def" | "icon" | "shape" | "color" | "url" | "due" | "done" | "moved" | "media" | "links";
+export type HistoryChangeKind = "added" | "removed" | "text" | "def" | "icon" | "shape" | "color" | "url" | "due" | "done" | "recur" | "moved" | "media" | "links";
 export type HistoryCounts = Partial<Record<HistoryChangeKind, number>>;
 export interface HistoryEntry { index: number; at: number | undefined; kind: HistoryKind; counts?: HistoryCounts; topicText?: string; beforeText?: string; afterText?: string; isCurrent: boolean; isFuture: boolean; }
 
@@ -209,6 +209,8 @@ export function diffHistoryCounts(prev: MapState, next: MapState): HistoryCounts
     if ((o.color ?? null) !== (n.color ?? null)) bump("color");
     if ((o.url ?? null) !== (n.url ?? null)) bump("url");
     if ((o.due ?? null) !== (n.due ?? null)) bump("due");
+    if ((o.rpt ?? null) !== (n.rpt ?? null)) bump("recur");
+    else if (((o.due ?? null) !== (n.due ?? null)) && n.rpt) bump("recur");
     if ((o.done ?? null) !== (n.done ?? null)) bump("done");
     if (o.parent !== n.parent) bump("moved");
     if (JSON.stringify(o.image ?? null) !== JSON.stringify(n.image ?? null) || JSON.stringify(o.attachments ?? null) !== JSON.stringify(n.attachments ?? null)) bump("media");
