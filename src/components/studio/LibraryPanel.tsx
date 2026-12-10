@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   MAX_LIBRARY_FOLDERS,
   foldForSearch,
+  LIBRARY_SEARCH_MAX_RESULTS,
+  librarySearchRank,
   highlightIntervals,
   type LibraryFolder,
   stateHasTopicColor,
@@ -188,8 +190,23 @@ export function LibraryPanel({
 
   const foldedQuery = foldForSearch(searchQuery.trim());
   const filtering = foldedQuery.length > 0 || colorFilter !== null;
-  const matchesQuery = (name: string) => !filtering || foldForSearch(name).includes(foldedQuery);
-  const filteredEntriesOf = (folderId: string | null) => entriesOf(folderId).filter((e) => matchesQuery(e.name) && (!colorFilter || stateHasTopicColor(e.state, colorFilter)));
+  // Rank: name match (0) before Chủ đề text (1) before Định nghĩa (2); cap at LIBRARY_SEARCH_MAX_RESULTS.
+  const searchRanked = !foldedQuery ? [] : liveAll
+    .map((e) => ({ e, rank: librarySearchRank(e, foldedQuery) }))
+    .filter((x) => x.rank >= 0 && (!colorFilter || stateHasTopicColor(x.e.state, colorFilter)))
+    .sort((a, b) => a.rank - b.rank || (libSort === "name"
+      ? (foldForSearch(a.e.name) < foldForSearch(b.e.name) ? -1 : foldForSearch(a.e.name) > foldForSearch(b.e.name) ? 1 : b.e.updatedAt - a.e.updatedAt)
+      : b.e.updatedAt - a.e.updatedAt));
+  const searchTruncated = foldedQuery.length > 0 && searchRanked.length > LIBRARY_SEARCH_MAX_RESULTS;
+  const searchVisibleIds = new Set(searchRanked.slice(0, LIBRARY_SEARCH_MAX_RESULTS).map((x) => x.e.id));
+  const searchRankById = new Map(searchRanked.map((x) => [x.e.id, x.rank]));
+  const filteredEntriesOf = (folderId: string | null) => entriesOf(folderId)
+    .filter((e) => (!colorFilter || stateHasTopicColor(e.state, colorFilter))
+      && (foldedQuery ? searchVisibleIds.has(e.id) : true))
+    .sort((a, b) => (foldedQuery
+      ? ((searchRankById.get(a.id) ?? 9) - (searchRankById.get(b.id) ?? 9))
+        || searchRanked.findIndex((x) => x.e.id === a.id) - searchRanked.findIndex((x) => x.e.id === b.id)
+      : 0));
   const folderHasMatch = (folderId: string | null) => filteredEntriesOf(folderId).length > 0;
   const displayOpen = (key: string) => filtering || expanded.includes(key);
   const clearSearch = (focusInput = true) => {
@@ -923,6 +940,9 @@ export function LibraryPanel({
             </div>
           ) : null}
         </div>
+      ) : null}
+      {searchTruncated ? (
+        <p className="km-libempty" role="status" data-lib-search-truncated="true">{t.libSearchTruncated}</p>
       ) : null}
       {filtering && !visibleRows.some((r) => r.kind === "entry") ? (
         <p className="km-libempty">{t.noMapsFound}</p>

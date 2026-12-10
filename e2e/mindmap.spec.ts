@@ -129,7 +129,7 @@ test("theme switch sets data-theme through the theme module", async ({ page }) =
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Tối", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: "Sáng" }).click();
+  await page.getByRole("button", { name: "Sáng", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
@@ -839,7 +839,7 @@ test("meta probe is gone and status-bar meta follows the applied theme", async (
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Tối", exact: true }).click();
   await expect(statusBar).toHaveAttribute("content", "black-translucent");
-  await page.getByRole("button", { name: "Sáng" }).click();
+  await page.getByRole("button", { name: "Sáng", exact: true }).click();
   await expect(statusBar).toHaveAttribute("content", "default");
 });
 
@@ -1166,7 +1166,7 @@ test("locked map disables icon picker buttons and changing the icon is a no-op",
   await expect(page.getByRole("button", { name: "Không gắn" })).toBeDisabled();
   await page.getByRole("button", { name: "Mốc chính" }).click({ force: true });
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveAttribute("title", "Quan trọng");
-  await page.locator("header").getByRole("button", { name: "Mở khóa" }).click();
+  await page.locator("header").getByRole("button", { name: "Mở khóa", exact: true }).click();
   await expect(page.getByRole("button", { name: "Mốc chính" })).toBeEnabled();
 });
 
@@ -2423,7 +2423,7 @@ test("lock mode blocks every edit path but keeps reading open; unlocking restore
   await expect(page.locator(".km-rail textarea")).toHaveAttribute("readonly", "");
   await expect(page.locator(".km-rail select")).toBeDisabled();
   await page.keyboard.press("Escape");
-  await page.locator("header").getByRole("button", { name: "Mở khóa" }).click();
+  await page.locator("header").getByRole("button", { name: "Mở khóa", exact: true }).click();
   await expect(page.locator(".km-lockchip")).toHaveCount(0);
   await node.dblclick();
   const editor = page.locator(".km-node .edit");
@@ -2465,7 +2465,7 @@ test("guide confirm is disabled while locked and applies once after unlocking", 
   await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
   await expect(dialog).toContainText("Đang khóa — mở khóa để sửa");
   await expect(dialog.getByRole("button", { name: "Xác nhận" })).toBeDisabled();
-  await page.locator("header").getByRole("button", { name: "Mở khóa" }).click();
+  await page.locator("header").getByRole("button", { name: "Mở khóa", exact: true }).click();
   await dialog.getByRole("button", { name: "Xác nhận" }).click();
   await expect(dialog).toContainText("Đã xong");
   await expect(page.locator('[data-node-id="1"]')).toContainText("Bản đồ khóa");
@@ -2958,7 +2958,7 @@ test("study toggles in detail panel show Bật/Tắt with aria-pressed, Lock onl
   }
   await page.keyboard.press("Escape");
   await lockBtn.click();
-  await expect(page.locator("header").getByRole("button", { name: "Mở khóa" })).toBeVisible();
+  await expect(page.locator("header").getByRole("button", { name: "Mở khóa", exact: true })).toBeVisible();
 });
 
 
@@ -3006,7 +3006,7 @@ test("pomodoro: mark done is refused while locked, then works after unlocking", 
   await panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" }).click();
   await expect(page.locator(".km-toast")).toContainText("Đang khóa — bấm nút ổ khóa");
   await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toHaveCount(0);
-  await page.locator("header").getByRole("button", { name: "Mở khóa" }).click();
+  await page.locator("header").getByRole("button", { name: "Mở khóa", exact: true }).click();
   await panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" }).click();
   await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toBeChecked();
 });
@@ -3822,7 +3822,7 @@ test("library search: folded match opens its folder temporarily, marks the hit, 
   await seedLibraryForSearch(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Mở Thư viện" }).click();
-  const search = page.getByPlaceholder("Tìm Bản đồ theo tên...");
+  const search = page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...");
   await expect(search).toBeVisible();
   await expect(search).not.toBeFocused();
   await expect(page.locator('[data-entry-row="m-duong"]')).toHaveCount(0);
@@ -3861,14 +3861,14 @@ test("library search: folded match opens its folder temporarily, marks the hit, 
   await expect(page.locator(".km-libdrawer")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Mở Thư viện" })).toBeFocused();
   await page.getByRole("button", { name: "Mở Thư viện" }).click();
-  await expect(page.getByPlaceholder("Tìm Bản đồ theo tên...")).toHaveValue("");
+  await expect(page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...")).toHaveValue("");
 });
 
 test("library search: IME composition updates the box but filters only after compositionend", async ({ page }) => {
   await seedLibraryForSearch(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Mở Thư viện" }).click();
-  const search = page.getByPlaceholder("Tìm Bản đồ theo tên...");
+  const search = page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...");
   await search.click();
   await search.evaluate((el) => {
     el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
@@ -3890,7 +3890,7 @@ test("library search: creating a map while filtering clears the query first", as
   await seedLibraryForSearch(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Mở Thư viện" }).click();
-  const search = page.getByPlaceholder("Tìm Bản đồ theo tên...");
+  const search = page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...");
   await search.fill("duong");
   await expect(page.locator('[data-entry-row="m-duong"]')).toBeVisible();
   await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
@@ -3904,7 +3904,7 @@ test("library search at 390px does not overflow", async ({ page }) => {
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Thư viện" }).click();
-  const search = page.getByPlaceholder("Tìm Bản đồ theo tên...");
+  const search = page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...");
   await expect(search).toBeVisible();
   await search.fill("duong");
   await expect(page.locator('[data-entry-row="m-duong"]')).toBeVisible();

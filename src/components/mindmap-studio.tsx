@@ -138,7 +138,7 @@ import { branchFocusRoles } from "@/lib/branch-focus";
 import { minimapModel, minimapPointToMap, shouldShowMinimap } from "@/lib/minimap";
 import { hasMediaRefs, parseTopicClipboard, serializeTopicBranch } from "@/lib/topic-clipboard";
 import { basePathUrl } from "@/lib/base-path";
-import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
+import { THEME_STORAGE_KEY, applyTheme, watchSystemTheme, type ThemeMode } from "@/lib/theme";
 import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import {
@@ -834,6 +834,15 @@ export function MindmapStudio() {
     setIoMsg(t.shareSaved);
   };
   const [libOpen, setLibOpen] = useState(false);
+  // EU v5 flow6: rename the open Bản đồ straight from the topbar name,
+  // through the same renameMap path the Thư viện uses.
+  const [topRenameDraft, setTopRenameDraft] = useState<string | null>(null);
+  const topRenameCancelledRef = useRef(false);
+  const [topRenameMapId, setTopRenameMapId] = useState(active.id);
+  if (topRenameMapId !== active.id) {
+    setTopRenameMapId(active.id);
+    setTopRenameDraft(null);
+  }
   const [morePage, setMorePage] = useState<"more" | "display" | null>(null);
   const displayOpen = morePage === "display";
   const moreOpen = morePage !== null;
@@ -1163,6 +1172,10 @@ export function MindmapStudio() {
   const [themeOverride, setThemeOverride] = useState<ThemeMode | null>(null);
   const theme = themeOverride ?? storedTheme ?? "auto";
   const setTheme = (value: ThemeMode) => setThemeOverride(value);
+  const [systemDark, setSystemDark] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.matchMedia("(prefers-color-scheme: dark)").matches : false,
+  );
+  useEffect(() => watchSystemTheme(setSystemDark), []);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -1389,6 +1402,9 @@ export function MindmapStudio() {
   const finishingRef = useRef(false);
 
   const t = STR[ui];
+  const themeAutoLabel = systemDark ? t.themeAutoDark : t.themeAutoLight;
+  const themeLabel =
+    theme === "auto" ? themeAutoLabel : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast;
   const iconLabels: Record<TopicIconId, string> = {
     star: t.iconStar,
     flag: t.iconFlag,
@@ -4857,7 +4873,51 @@ export function MindmapStudio() {
             </>
           ) : null}
         </span>
-        <span className="km-mapname" title={active.name}>{active.name}</span>
+        {topRenameDraft !== null ? (
+          <input
+            className="km-mapname km-mapname-input"
+            type="text"
+            value={topRenameDraft}
+            aria-label={t.rename}
+            data-testid="topbar-rename-input"
+            autoFocus
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setTopRenameDraft(e.target.value)}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Enter") {
+                renameMap(active.id, topRenameDraft);
+                setTopRenameDraft(null);
+              } else if (e.key === "Escape") {
+                topRenameCancelledRef.current = true;
+                setTopRenameDraft(null);
+              }
+            }}
+            onBlur={() => {
+              if (topRenameCancelledRef.current) { topRenameCancelledRef.current = false; return; }
+              renameMap(active.id, topRenameDraft);
+              setTopRenameDraft(null);
+            }}
+          />
+        ) : locked ? (
+          <button
+            type="button"
+            className="km-mapname km-mapname-btn"
+            data-testid="topbar-mapname"
+            aria-disabled={true}
+            aria-label={t.blockedLockedReason.replace("{label}", t.rename)}
+            title={`${active.name} — ${t.blockedLockedReason.replace("{label}", t.rename)}`}
+          ><span className="km-mapname-text">{active.name}</span></button>
+        ) : (
+          <button
+            type="button"
+            className="km-mapname km-mapname-btn"
+            data-testid="topbar-mapname"
+            aria-label={`${t.rename}: ${active.name}`}
+            title={active.name}
+            onClick={() => { topRenameCancelledRef.current = false; setTopRenameDraft(active.name); }}
+          ><span className="km-mapname-text">{active.name}</span></button>
+        )}
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
           <button className={view === "map" ? "on" : ""} aria-label={t.map} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
             <span className="km-seglabel">{t.map}</span>
@@ -4882,14 +4942,14 @@ export function MindmapStudio() {
           <button
             ref={themeBtnRef}
             className="km-iconbtn km-themebtn"
-            aria-label={`${t.themeQuick}: ${theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}`}
-            title={`${t.themeQuick}: ${theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}`}
+            aria-label={`${t.themeQuick}: ${themeLabel}`}
+            title={`${t.themeQuick}: ${themeLabel}`}
             data-testid="theme-quick-toggle"
             aria-haspopup="menu"
             aria-expanded={themeMenuOpen}
             onClick={() => setThemeMenuOpen((v) => !v)}
           >
-            <span className="km-seglabel">{theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}</span>
+            <span className="km-seglabel">{theme === "auto" ? t.themeAuto : themeLabel}</span>
           </button>
           {themeMenuOpen ? (
             <>
@@ -4898,7 +4958,7 @@ export function MindmapStudio() {
                 <div className="km-lb">{t.themeGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.themeGroup}>
                   {([
-                    ["auto", t.themeAuto],
+                      ["auto", themeAutoLabel],
                     ["light", t.themeLight],
                     ["dark", t.themeDark],
                     ["contrast", t.themeContrast],
@@ -4975,7 +5035,7 @@ export function MindmapStudio() {
                 <div className="km-seg km-popseg" role="group" aria-label={t.themeGroup}>
                   {(
                     [
-                      ["auto", t.themeAuto],
+                    ["auto", themeAutoLabel],
                       ["light", t.themeLight],
                       ["dark", t.themeDark],
                       ["contrast", t.themeContrast],
@@ -6154,7 +6214,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onColorFilter={setTopicColorFilter}
                 colorLabels={topicColorLabels}
                 allColorLabel={t.topicColorAll}
-                dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone, recurDaily: t.rptDaily, recurWeekly: t.rptWeekly, recurMonthly: t.rptMonthly }}
+                dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone, milestone: t.dueMilestone, recurDaily: t.rptDaily, recurWeekly: t.rptWeekly, recurMonthly: t.rptMonthly }}
               />
             )}
 
@@ -6273,8 +6333,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             dueValue={selected?.due ?? null}
             rptValue={selected?.rpt ?? null}
             onRptChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setRecurrence(map, selected.id, v)); } : undefined}
-            onDueChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setDue(map, selected.id, v)); } : undefined}
-            onMakeTask={selected && selected.done === null && selected.id !== 1 ? () => { if (!locked) commit(setDone(map, selected.id, false)); } : undefined}
+            onDueChange={selected ? (v) => { if (!locked) commit(setDue(map, selected.id, v)); } : undefined}
+            dueIsMilestone={selected ? selected.done === null : undefined}
             externalUrl={selected?.url ?? null}
             onExternalUrlChange={(value) => {
               if (!selected) return;
