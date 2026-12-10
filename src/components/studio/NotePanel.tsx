@@ -22,6 +22,8 @@ interface Props {
   className?: string;
   style?: CSSProperties;
   crumbs: string[];
+  /** Topic ids aligned with `crumbs` (host-built); enables crumb jump. Last/current has no jump. */
+  crumbIds?: number[];
   selectedLevel: number;
   selectedIsRoot: boolean;
   parentLevel: number;
@@ -50,6 +52,7 @@ interface Props {
   colorLabels?: Record<TopicColor, string>;
   onPickColor?: (id: TopicColor) => void;
   onRemoveColor?: () => void;
+  onApplyColorToBranch?: () => void;
   externalUrl?: string | null;
   onExternalUrlChange?: (value: string) => void;
   dueValue?: string | null;
@@ -66,7 +69,7 @@ interface Props {
   onRemoveAttachment?: (id: string) => void;
   resizeHandle?: ReactNode;
   sheetHandle?: ReactNode;
-  readAloud?: { label: string; speaking?: boolean; onToggle: () => void } | null;
+  readAloud?: { label: string; speaking?: boolean; paused?: boolean; pauseSupported?: boolean; pauseLabel?: string; onToggle: () => void; onPauseToggle?: () => void; rate?: number; rates?: readonly number[]; onRate?: (rate: number) => void; speedLabel?: string; speedTitle?: string } | null;
   studyToggles?: { id: string; label: string; pressed: boolean; onToggle: () => void }[];
   studyLoadError?: string | null;
   onStudyRetry?: () => void;
@@ -78,6 +81,7 @@ export function NotePanel({
   className = "",
   style,
   crumbs,
+  crumbIds,
   selectedLevel,
   selectedIsRoot,
   parentLevel,
@@ -106,6 +110,7 @@ export function NotePanel({
   colorLabels,
   onPickColor,
   onRemoveColor,
+  onApplyColorToBranch,
   externalUrl = null,
   onExternalUrlChange,
   dueValue = null,
@@ -213,7 +218,20 @@ export function NotePanel({
     <aside ref={railRef} aria-label={t.outlineAside.replace("{n}", String(rows.length))} className={`km-rail-scroll ${className ?? ""}${railCanDown ? " km-rail-can-down" : ""}`} style={style} onScroll={measureRail}>
       {resizeHandle}
       <div className="km-railhead">
-        <div className="km-lb km-railcrumbs">{crumbs.join(" › ")}</div>
+        <div className="km-lb km-railcrumbs" aria-label={crumbs.join(" › ")}>{crumbs.map((c, i) => {
+          const id = crumbIds?.[i];
+          const isLast = i === crumbs.length - 1;
+          return (
+            <span key={`${i}:${id ?? c}`}>
+              {i > 0 ? <span aria-hidden="true">{" › "}</span> : null}
+              {!isLast && id !== undefined && crumbIds && crumbIds.length === crumbs.length ? (
+                <button type="button" className="km-crumb-btn" data-testid="rail-crumb" onClick={() => onJump(id)}>{c}</button>
+              ) : (
+                isLast ? <span aria-current="true">{c}</span> : c
+              )}
+            </span>
+          );
+        })}</div>
         <div className="km-gripwrap">{sheetHandle}</div>
         {readAloud ? (
           <button
@@ -232,6 +250,18 @@ export function NotePanel({
             </svg>
             <span>{readAloud.label}</span>
           </button>
+        ) : null}
+        {readAloud?.speaking && !readAloud.paused && readAloud.pauseSupported ? (
+          <button type="button" className="km-railclose" aria-label={readAloud.pauseLabel} title={readAloud.pauseLabel} data-testid="tts-pause" onClick={readAloud.onPauseToggle}>
+            <span>{readAloud.pauseLabel}</span>
+          </button>
+        ) : null}
+        {readAloud && readAloud.onRate ? (
+          <span role="group" aria-label={readAloud.speedLabel} title={readAloud.speedTitle}>
+            {(readAloud.rates ?? [0.75, 1, 1.25, 1.5]).map((r) => (
+              <button key={r} type="button" className="km-railclose" data-testid={`tts-rate-${r}`} aria-pressed={(readAloud.rate ?? 1) === r} aria-label={`${readAloud.speedLabel ?? ""} ${r}x`} onClick={() => readAloud.onRate?.(r)}>{r}x</button>
+            ))}
+          </span>
         ) : null}
         <button
           type="button"
@@ -402,7 +432,7 @@ export function NotePanel({
         {colorLabels && onPickColor && onRemoveColor ? (
           <div style={{ marginTop: 10 }}>
             <span className="km-lb">{t.topicColor}</span>
-            <Suspense fallback={null}><TopicColorPicker labels={colorLabels} value={colorValue} noneLabel={t.topicColorDefault} locked={locked} onPick={onPickColor} onRemove={onRemoveColor} /></Suspense>
+            <Suspense fallback={null}><TopicColorPicker labels={colorLabels} value={colorValue} noneLabel={t.topicColorDefault} locked={locked} onPick={onPickColor} onRemove={onRemoveColor} applyBranchLabel={onApplyColorToBranch ? t.topicColorApplyBranch : undefined} onApplyBranch={onApplyColorToBranch} /></Suspense>
           </div>
         ) : null}
                       </div>

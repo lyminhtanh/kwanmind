@@ -280,11 +280,27 @@ export function OutlineView(p: Props) {
       );
     }
     return (
-      <span className="ot" tabIndex={0} role="button" aria-label={textOf(n)}
+      <span className="ot" tabIndex={0} role="button" aria-label={textOf(n)} data-outline-row={n.id}
         onClick={(e) => { e.stopPropagation(); (onActivate ?? (() => onRowClick(n, e.timeStamp)))(); }}
         onDoubleClick={(e) => { e.stopPropagation(); startEdit(n); }}
         onKeyDown={(e) => {
           if (e.key === "F2" || e.key === "Enter") { e.preventDefault(); p.onSelect?.(n.id); startEdit(n); }
+          else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            // ADR 0094: not while editing (this span only renders when not editing);
+            // walk the rows actually displayed in DOM order (filtered/collapsed
+            // rows are absent), stop at either end (no wrap), reuse the host's
+            // select path (onSelect, or the row's own activate in search mode).
+            e.preventDefault(); e.stopPropagation();
+            const scope = e.currentTarget.closest(".km-ol") ?? document;
+            const rows = Array.from(scope.querySelectorAll<HTMLElement>("[data-outline-row]"));
+            const at = rows.indexOf(e.currentTarget as HTMLElement);
+            if (at < 0) return;
+            const next = rows[at + (e.key === "ArrowDown" ? 1 : -1)];
+            if (!next) return; // at first/last row: stay put
+            const targetId = Number(next.dataset.outlineRow);
+            p.onSelect?.(targetId);
+            next.focus();
+          }
         }}
       >{extra ?? textOf(n)}</span>
     );

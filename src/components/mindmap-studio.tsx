@@ -33,6 +33,7 @@ import {
   FIT_MIN_ZOOM,
   MANUAL_MIN_ZOOM,
   clampManualZoom,
+  stepManualZoom,
   isOverviewZoom,
   presentationStartIndex,
   presentationResumeIndex,
@@ -51,6 +52,7 @@ import {
   restoreLibraryEntry,
   purgeExpiredTrash,
   purgeAllTrash,
+  restoreExpiringTrash,
   liveEntries,
   renameLibraryEntry,
   sampleLibrary,
@@ -71,6 +73,7 @@ import {
   removeAttachment,
   setTopicShape,
   setTopicColor,
+  setTopicColorForBranch,
   normalizeTopicColor,
   topicColorDimmedIds,
   type TopicColor,
@@ -136,6 +139,14 @@ import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
 import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import {
+  buildMapStateFromUserTemplate,
+  checkUserTemplateSave,
+  loadUserTemplatesFromStorage,
+  saveUserTemplatesToStorage,
+  snapshotAsUserTemplate,
+  type UserTemplate,
+} from "@/lib/templates/user-templates";
+import {
   STAGE_EXPORT_PALETTES,
   buildMapSvg,
   type ExportPalette,
@@ -197,7 +208,8 @@ import {
   signInWithGoogle,
   storedDriveEmail,
 } from "@/lib/drive/auth";
-import { downloadDriveFileText, ensureKwanmindDriveFolder, uploadDriveFile } from "@/lib/drive/drive";
+import { downloadDriveFileText, ensureKwanmindDriveFolder, listDriveFiles, uploadDriveFile } from "@/lib/drive/drive";
+import { findUnlinkedDriveFiles, type DriveCandidate } from "@/lib/drive/discover";
 import { INITIAL_DRIVE, runDrive, type DriveEvent, type DriveServices, type DriveState } from "@/lib/guide/flow/drive-flow";
 import { DRIVE_STORAGE_KEY, loadDrive, saveDrive } from "@/lib/guide/flow/drive-storage";
 import { commandsForEnabledFeatures, getFeatureManifest, type FeatureManifest } from "@/lib/features/registry";
@@ -605,6 +617,9 @@ export function MindmapStudio() {
       return next;
     });
   };
+  const [userTemplates, setUserTemplates] = useState<UserTemplate[]>(() =>
+    typeof window === "undefined" ? [] : loadUserTemplatesFromStorage(window.localStorage),
+  );
   const [canvasStylesState, setCanvasStylesState] = useState<CanvasStylesState>(() =>
     loadCanvasStyles(),
   );
@@ -940,6 +955,8 @@ export function MindmapStudio() {
   const setRailWidth = (w: number) =>
     setRailWidthOverride(Math.max(railMin, Math.min(railMax, Math.round(w))));
   const [cloudRecords, setCloudRecords] = useState<Record<string, CloudLinkRecord>>({});
+  const [cloudDiscover, setCloudDiscover] = useState<{ candidates: DriveCandidate[]; scanned: boolean }>({ candidates: [], scanned: false });
+  const [cloudDiscoverScanning, setCloudDiscoverScanning] = useState(false);
   const [guideInit] = useState(loadFirstMap);
   const [flow, setFlow] = useState<GuideFlowState>(guideInit.state);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -966,11 +983,16 @@ export function MindmapStudio() {
       // Preference only.
     }
   };
+  // Thư viện search/filter/sort: session-only host state (unlike libFolders, no localStorage) so they survive panel unmount.
+  const [libSearchText, setLibSearchText] = useState("");
+  const [libSearchQuery, setLibSearchQuery] = useState("");
+  const [libColorFilter, setLibColorFilter] = useState<TopicColor | null>(null);
+  const [libSort, setLibSort] = useState<"recent" | "name">("recent");
   const [cloudConfirm, setCloudConfirm] = useState<{
     fileName: string;
     resolve: (ok: boolean) => void;
   } | null>(null);
-  const [importConfirm, setImportConfirm] = useState<{ next: MapState; msg: string; title: string } | null>(null);
+  const [importConfirm, setImportConfirm] = useState<{ next: MapState; msg: string; warnings: string; title: string } | null>(null);
   const [cloudSaving, setCloudSaving] = useState(false);
   const cloudSavingRef = useRef(false);
   const [cloudLastErrorKind, setCloudLastErrorKind] = useState<CloudLastErrorKind>(null);
@@ -1009,6 +1031,9 @@ export function MindmapStudio() {
   const [panelFeatureId, setPanelFeatureId] = useState<string | null>(null);
   const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
   const [ttsSpeaking, setTtsSpeaking] = useState(false);
+  const [ttsPaused, setTtsPaused] = useState(false);
+  const [ttsPauseSupported, setTtsPauseSupported] = useState(() => typeof window !== "undefined" && "speechSynthesis" in window && typeof window.speechSynthesis.pause === "function");
+  const [ttsRate, setTtsRate] = useState<number>(() => { try { const r = (JSON.parse(localStorage.getItem("kwanmind.tts.v1") ?? "{}") as { rate?: number }).rate; return r === 0.75 || r === 1.25 || r === 1.5 ? r : 1; } catch { return 1; } });
   const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
   const [trashToast, setTrashToast] = useState<{ id: string; name: string } | null>(null);
   const [moveToast, setMoveToast] = useState(false);
@@ -1204,7 +1229,7 @@ export function MindmapStudio() {
   // (shift: zoom around centre, not the top-left scroll origin).
   const zoomKeepingCenter = (next: number) => {
     const stage = stageRef.current;
-    const z1 = Math.min(2, Math.max(MANUAL_MIN_ZOOM, +next.toFixed(2)));
+    const z1 = Math.min(2, Math.max(FIT_MIN_ZOOM, +next.toFixed(2))); // step floor lives in stepManualZoom; never snap overview zoom up to 0.3
     if (stage) {
       const z0 = zoomRef.current;
       const m = marginFor(stage.clientWidth, stage.clientHeight);
@@ -1776,7 +1801,7 @@ export function MindmapStudio() {
     try {
       state = parseMindmapTextDetailed(raw).state;
     } catch (err) {
-      ioFeedback(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
+      ioFeedback(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)) + " " + t.extAiInvalidHelp, true);
       return false;
     }
     const name = mapTitle(state);
@@ -1818,6 +1843,41 @@ export function MindmapStudio() {
     }
   };
 
+  const saveCurrentAsUserTemplate = () => {
+    const name = window.prompt(t.saveTemplateNamePrompt, textOf(map.nodes.find((n) => n.parent === 0) ?? map.nodes[0]) || active.name);
+    if (name === null) return;
+    if (!name.trim()) { ioFeedback(t.templateNameRequired, true); return; }
+    const candidate = snapshotAsUserTemplate(map, name, `ut-${Date.now()}`, Date.now()); // eslint-disable-line react-hooks/purity -- event-handler timestamp/id, not render
+    const check = checkUserTemplateSave(userTemplates, candidate);
+    if (!check.ok) {
+      ioFeedback(check.reason === "topics" ? t.templateTooManyTopics : check.reason === "count" ? t.templateShelfFull : check.reason === "name" ? t.templateNameRequired : t.templateTooManyTopics, true);
+      return;
+    }
+    const next = [...userTemplates, candidate];
+    if (!saveUserTemplatesToStorage(window.localStorage, next)) { ioFeedback(t.templateNoSpace, true); return; }
+    setUserTemplates(next);
+    ioFeedback(t.templateSaved.replace("{name}", candidate.name), false);
+  };
+
+  const createMapFromUserTemplate = (templateId: string) => {
+    const tpl = userTemplates.find((x) => x.id === templateId);
+    if (!tpl) return;
+    try {
+      const flushed = withActiveState(lib, map, Date.now()); // eslint-disable-line react-hooks/purity -- event-handler timestamp, not render
+      const entry = {
+        id: newMapId(), // eslint-disable-line react-hooks/purity -- event-handler id, not render
+        name: tpl.name,
+        updatedAt: Date.now(), // eslint-disable-line react-hooks/purity -- event-handler timestamp, not render
+        state: buildMapStateFromUserTemplate(tpl, ui),
+        folderId: null,
+      };
+      setLibEdited(addLibraryEntry(flushed, entry));
+      markWelcome("acted");
+    } catch {
+      ioFeedback(t.templateCreateError, true);
+    }
+  };
+
   const renameMap = (id: string, name: string) => {
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(renameLibraryEntry(flushed, id, name));
@@ -1829,6 +1889,17 @@ export function MindmapStudio() {
     setLibEdited(restoreLibraryEntry(flushed, id));
     setTrashToast(null);
     setPomodoroToast(t.restoredToast.replace("{name}", entry?.name ?? ""));
+    if (pomodoroToastTimerRef.current !== null) window.clearTimeout(pomodoroToastTimerRef.current);
+    pomodoroToastTimerRef.current = window.setTimeout(() => setPomodoroToast(null), 6000);
+  };
+
+  const restoreExpiringMaps = () => {
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    const { lib: next, restoredIds } = restoreExpiringTrash(flushed, Date.now());
+    if (!restoredIds.length) return;
+    setLibEdited(next);
+    setTrashToast(null);
+    setPomodoroToast(t.restoreExpiringDone.replace("{n}", String(restoredIds.length)));
     if (pomodoroToastTimerRef.current !== null) window.clearTimeout(pomodoroToastTimerRef.current);
     pomodoroToastTimerRef.current = window.setTimeout(() => setPomodoroToast(null), 6000);
   };
@@ -3420,6 +3491,47 @@ export function MindmapStudio() {
       return false;
     }
   };
+  const scanCloudDiscover = async () => {
+    setCloudDiscoverScanning(true);
+    try {
+      const token = await getDriveToken();
+      const folder = await ensureKwanmindDriveFolder(token);
+      const files = await listDriveFiles(token, `'${folder.id}' in parents and trashed = false`);
+      const linked = new Set(Object.values(cloudRecords).flatMap((r) => (r.backend === "drive" ? [r.fileId] : [])));
+      setCloudDiscover({ candidates: findUnlinkedDriveFiles(files, lib.entries.map((e) => e.id), linked), scanned: true });
+    } catch (err) {
+      if (err instanceof DriveReloginError) { setDriveRelogin(true); ioFeedback(t.driveReloginMsg, true); }
+      else ioFeedback(err instanceof Error ? err.message : String(err), true);
+      setCloudDiscover((v) => ({ ...v, scanned: true }));
+    } finally { setCloudDiscoverScanning(false); }
+  };
+  // ADR 0090 slice: import ONE explicitly confirmed Drive file. The JSON has
+  // no full entryId (appProperties deferred), so the import mints a fresh
+  // entryId and links it to this Drive fileId with trace = downloaded content.
+  const importCloudDiscover = async (fileId: string) => {
+    const cand = cloudDiscover.candidates.find((c) => c.id === fileId);
+    if (!cand) return;
+    try {
+      const token = await getDriveToken();
+      const text = await downloadDriveFileText(token, fileId);
+      let parsed: ReturnType<typeof parseMindmapTextDetailed>;
+      try { parsed = parseMindmapTextDetailed(text); } catch (err) {
+        ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true); return;
+      }
+      // eslint-disable-next-line react-hooks/purity -- event-handler id/timestamp
+      const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
+      const name = cand.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
+      const flushed = withActiveState(lib, map, active.updatedAt);
+      // eslint-disable-next-line react-hooks/purity -- event-handler timestamp
+      setLibEdited(addLibraryEntry(flushed, { id: entryId, name, updatedAt: Date.now(), state: parsed.state, folderId: null }));
+      await applyCloudRecord({ backend: "drive", entryId, fileName: cand.name, content: serializeMap(parsed.state), fileId });
+      setCloudDiscover((v) => ({ ...v, candidates: v.candidates.filter((c) => c.id !== fileId) }));
+      ioFeedback(t.cloudDiscoverImported.replace("{name}", cand.name), false);
+    } catch (err) {
+      if (err instanceof DriveReloginError) { setDriveRelogin(true); ioFeedback(t.driveReloginMsg, true); }
+      else ioFeedback(err instanceof Error ? err.message : String(err), true);
+    }
+  };
   const openFromCloud = async () => {
     const w = pickerWindow();
     if (!w.showOpenFilePicker) return;
@@ -3835,7 +3947,7 @@ export function MindmapStudio() {
         },
       },
       chip: { set: (chip) => setPomodoroChip(chip) },
-      speaking: { set: (s) => { if (manifest.id === TTS_MANIFEST.id) setTtsSpeaking(s); } },
+      speaking: { set: (s, paused, pauseSupported, rate) => { if (manifest.id === TTS_MANIFEST.id) { setTtsSpeaking(s); setTtsPaused(!!paused); if (pauseSupported !== undefined) setTtsPauseSupported(pauseSupported); if (rate !== undefined) setTtsRate(rate); } } },
       openPanel: () => { setPanelFeatureId(manifest.id); setPomodoroPanelOpen(true); },
     },
   });
@@ -3984,6 +4096,7 @@ export function MindmapStudio() {
         parseMindmapTextDetailed(raw);
       setIoErr(false);
       let msg = ui === "vi" ? `Đã nhập ${next.nodes.length} chủ đề.` : `Imported ${next.nodes.length} topics.`;
+      let warnings = "";
       if (skippedIcons.length) {
         const parts = skippedIcons.map((w) =>
           w.root
@@ -3992,26 +4105,27 @@ export function MindmapStudio() {
               : `root topic (“${w.id}”)`
             : `${w.path} (“${w.id}”)`,
         );
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedIcons.length} Biểu tượng: ${parts.join(", ")}.`
             : ` Skipped ${skippedIcons.length} marks: ${parts.join(", ")}.`;
       }
       if (skippedShapes.length) {
         const parts = skippedShapes.map((w) => `${w.path} (“${w.id}”)`);
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedShapes.length} Hình dạng: ${parts.join(", ")}.`
             : ` Skipped ${skippedShapes.length} shapes: ${parts.join(", ")}.`;
       }
       if (skippedExternalLinks.length) {
         const parts = skippedExternalLinks.map((w) => `${w.path} (“${w.url}”)`);
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedExternalLinks.length} Liên kết ngoài: ${parts.join(", ")}.`
             : ` Skipped ${skippedExternalLinks.length} external links: ${parts.join(", ")}.`;
       }
-      setImportConfirm({ next, msg, title: mapTitle(next) });
+      msg += warnings;
+      setImportConfirm({ next, msg, warnings, title: mapTitle(next) });
     } catch (err) {
       setIoErr(true);
       setIoMsg(err instanceof Error ? err.message : String(err));
@@ -4029,12 +4143,12 @@ export function MindmapStudio() {
   };
   const applyImportAddNew = () => {
     if (!importConfirm) return;
-    const { next, title } = importConfirm;
+    const { next, title, warnings } = importConfirm;
     setImportConfirm(null);
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(addLibraryEntry(flushed, { id: newMapId(), name: title, updatedAt: Date.now(), state: next, folderId: null }));
     setIoErr(false);
-    setIoMsg(t.impAddedNew.replace("{title}", title));
+    setIoMsg(t.impAddedNew.replace("{title}", title) + warnings);
   };
 
   const copyIoText = () => {
@@ -4072,8 +4186,10 @@ export function MindmapStudio() {
 
   const selected = getTopic(map, sel) ?? getTopic(map, 1);
   const crumbs: string[] = [];
+  const crumbIds: number[] = [];
   for (let cur: Topic | undefined = selected; cur; cur = getTopic(map, cur.parent)) {
     crumbs.unshift(textOf(cur));
+    crumbIds.unshift(cur.id);
   }
   const asideRows: AsideRow[] = flattenOutline(displayMap, maxLevel, false).map((n) => ({
     id: n.id,
@@ -4412,8 +4528,8 @@ export function MindmapStudio() {
       disabledReason: disabledReason ? (ui === "vi" ? disabledReason.vi : disabledReason.en) : undefined,
       run,
     });
-    const zoomOut = () => zoomKeepingCenter(zoomRef.current - 0.15);
-    const zoomIn = () => zoomKeepingCenter(zoomRef.current + 0.15);
+    const zoomOut = () => zoomKeepingCenter(stepManualZoom(zoomRef.current, -1));
+    const zoomIn = () => zoomKeepingCenter(stepManualZoom(zoomRef.current, 1));
     if (focusMode) {
       return [
         cmd("zoomOut", V.zoomOut, E.zoomOut, zoomOut),
@@ -4603,12 +4719,16 @@ export function MindmapStudio() {
                 lib={lib}
                 onCreate={createMap}
                 onCreateFromTemplate={(id) => { void createMapFromTemplate(id); }}
+                userTemplates={userTemplates}
+                onCreateFromUserTemplate={createMapFromUserTemplate}
+                onSaveCurrentAsTemplate={saveCurrentAsUserTemplate}
                 onSwitch={switchToMap}
                 onRename={renameMap}
                 onDelete={deleteMap}
                 onRestore={restoreMap}
                 onPurge={purgeMapForever}
                 onPurgeAll={purgeAllTrashForever}
+                onRestoreExpiringAll={restoreExpiringMaps}
                 cloudSupported={cloudFileSupport()}
                 cloudStatus={cloudStatus}
                 onOpenFromCloud={() => void openFromCloud()}
@@ -4616,6 +4736,14 @@ export function MindmapStudio() {
                 closeOnSelect={narrow}
                 initialExpanded={libExpandedInit}
                 onExpandedChange={onLibExpandedChange}
+                libSearchText={libSearchText}
+                onLibSearchTextChange={setLibSearchText}
+                libSearchQuery={libSearchQuery}
+                onLibSearchQueryChange={setLibSearchQuery}
+                libColorFilter={libColorFilter}
+                onLibColorFilterChange={setLibColorFilter}
+                libSort={libSort}
+                onLibSortChange={setLibSort}
                 onCreateFolder={createFolder}
                 onRenameFolder={renameFolder}
                 onDeleteFolder={deleteFolder}
@@ -4951,8 +5079,8 @@ export function MindmapStudio() {
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupStudy}</div>
-                  <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
-                    <span className="km-menuitemrow"><span>{t.moreStudyHint}</span><span aria-hidden="true">›</span></span>
+                  <button role="menuitem" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
+                    <span>{t.moreStudyHint}</span>
                   </button>
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO read-aloud toggle state */}
                   <button role="menuitem" data-testid="more-read-aloud" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
@@ -4969,6 +5097,9 @@ export function MindmapStudio() {
                   </button>
                   <button role="menuitem" onClick={() => { setIoOpen((v) => !v); closeMore(); }}>
                     {t.fileMap}
+                  </button>
+                  <button role="menuitem" data-save-template-menu="true" onClick={() => { closeMore(); saveCurrentAsUserTemplate(); }}>
+                    {t.saveAsTemplate}
                   </button>
                   {narrow480 ? (
                     <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
@@ -5088,6 +5219,7 @@ export function MindmapStudio() {
             onReset={resetSampleMap}
             onFile={onIoFile}
             cloud={cloudPanelInfo}
+            cloudDiscover={isGoogleDriveConfigured() ? { candidates: cloudDiscover.candidates, scanning: cloudDiscoverScanning, scanned: cloudDiscover.scanned, onScan: () => void scanCloudDiscover(), onImport: (id) => void importCloudDiscover(id) } : undefined}
             onSaveCloud={() => void saveToCloud()}
             onSaveToDrive={() => void saveToDriveFromPanel()}
             onUnlinkCloud={unlinkCloud}
@@ -5915,9 +6047,18 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             readAloud={
               loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
                 ? {
-                    label: ttsSpeaking ? t.ttsStop : t.ttsRead,
+                    label: ttsSpeaking && !ttsPaused ? t.ttsStop : ttsPaused ? t.ttsResume : t.ttsRead,
                     speaking: ttsSpeaking,
+                    paused: ttsPaused,
+                    pauseSupported: ttsPauseSupported,
+                    pauseLabel: t.ttsPause,
                     onToggle: () => featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"),
+                    onPauseToggle: () => featureHandlesRef.current.get("tts")?.runCommand("tts.pause"),
+                    rate: ttsRate,
+                    rates: [0.75, 1, 1.25, 1.5],
+                    onRate: (r) => { setTtsRate(r); featureHandlesRef.current.get("tts")?.runCommand(`tts.rate.${r}`); },
+                    speedLabel: t.ttsSpeed,
+                    speedTitle: t.ttsSpeedNext,
                   }
                 : null
             }
@@ -5951,6 +6092,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             }
             t={t}
             crumbs={crumbs}
+            crumbIds={crumbIds}
             selectedLevel={selected?.level ?? 1}
             selectedIsRoot={!selected || selected.id === 1}
             parentLevel={getTopic(map, selected?.parent ?? 0)?.level ?? 1}
@@ -6021,6 +6163,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             colorLabels={topicColorLabels}
             onPickColor={(id) => { if (selected && !locked) commit(setTopicColor(map, selected.id, id)); }}
             onRemoveColor={() => { if (selected && !locked) commit(setTopicColor(map, selected.id, null)); }}
+            onApplyColorToBranch={() => { if (selected && !locked && selected.color) commit(setTopicColorForBranch(map, selected.id, selected.color)); }}
           />
         </div>
       </section>
@@ -6335,7 +6478,16 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               commands={paletteCommands}
               topics={session.map.nodes.flatMap((n) => {
                 const label = textOf(n);
-                return label ? [{ id: n.id, label }] : [];
+                if (!label) return [];
+                // Same ancestor walk as the Dàn ý search path (OutlineView pathOf): root-first labels.
+                const path: string[] = [];
+                const seen = new Set<number>([n.id]);
+                for (let cur = getTopic(session.map, n.parent); cur && !seen.has(cur.id); cur = getTopic(session.map, cur.parent)) {
+                  seen.add(cur.id);
+                  const ancestorLabel = textOf(cur);
+                  if (ancestorLabel) path.unshift(ancestorLabel);
+                }
+                return [{ id: n.id, label, ...(path.length ? { path } : {}) }];
               })}
               onSelectTopic={goToSearchResult}
               onClose={() => setPaletteOpen(false)}
@@ -6447,8 +6599,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onRedo={redo}
         onLevel={trackLevelChange}
         onZoomMenuOpenChange={setDockZoomOpen}
-        onZoomOut={() => zoomKeepingCenter(zoomRef.current - 0.15)}
-        onZoomIn={() => zoomKeepingCenter(zoomRef.current + 0.15)}
+        onZoomOut={() => zoomKeepingCenter(stepManualZoom(zoomRef.current, -1))}
+        onZoomIn={() => zoomKeepingCenter(stepManualZoom(zoomRef.current, 1))}
         onFit={fitZoom}
         onRoot={centreRoot}
         rootDisabledReason={rootAtCenter ? t.rootCentered : undefined}

@@ -403,6 +403,25 @@ export function clampManualZoom(z: number): number {
   return Math.max(MANUAL_MIN_ZOOM, Math.min(MANUAL_MAX_ZOOM, z));
 }
 
+/**
+ * One discrete manual zoom step (+/- buttons, dock + palette) computed from
+ * the CURRENT zoom, never by clamping an absolute target to the manual
+ * floor. Step size = min(0.15, max(0.03, 60% of current)): at the normal
+ * range (>= 0.3) this is the historic fixed 0.15 step; down in overview
+ * (< 0.3, reached via Fit) it shrinks proportionally, so zooming in from
+ * 0.05 lands at 0.08 instead of snapping straight to the 0.3 floor.
+ * Direction floors (ADR 0071 intent preserved): zooming out stops at the
+ * 0.3 legibility floor from the normal range, and only inside overview
+ * does it step down toward the 0.05 fit floor; zooming in is never
+ * clamped UP to 0.3. Continuous wheel/pinch still use clampManualZoom.
+ */
+export function stepManualZoom(current: number, direction: 1 | -1): number {
+  const step = Math.min(0.15, Math.max(0.03, current * 0.6));
+  if (direction === 1) return Math.min(MANUAL_MAX_ZOOM, current + step);
+  const floor = current < MANUAL_MIN_ZOOM ? FIT_MIN_ZOOM : MANUAL_MIN_ZOOM;
+  return Math.max(floor, current - step);
+}
+
 /** Overview territory (ADR 0071): fit zoom below the manual floor. */
 export function isOverviewZoom(zoom: number): boolean {
   return zoom < MANUAL_MIN_ZOOM;
@@ -1446,6 +1465,16 @@ export function setTopicColor(state: MapState, id: number, color: TopicColor | n
   return patch(state, id, { color: color === "neutral" ? null : color });
 }
 
+/** Apply one Nhãn màu to a Chủ đề and every descendant in a single returned state (one Hoàn tác step). */
+export function setTopicColorForBranch(state: MapState, id: number, color: TopicColor | null): MapState {
+  if (!getTopic(state, id)) return state;
+  if (color !== null && !(TOPIC_COLOR_IDS as readonly string[]).includes(color)) return state;
+  const value = color === "neutral" ? null : color;
+  let next = state;
+  for (const branchId of [id, ...descendantsOf(state, id)]) next = patch(next, branchId, { color: value });
+  return next;
+}
+
 export function setTopicShape(state: MapState, id: number, shape: TopicShape | null): MapState {
   if (!getTopic(state, id)) return state;
   if (shape !== null && !(TOPIC_SHAPE_IDS as readonly string[]).includes(shape)) return state;
@@ -2482,6 +2511,9 @@ export interface LibraryEntry {
 
 export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
+/** Maps with at most this much retention left (ADR 0053 expiring-soon, EU v5 flow 10): 7 days. */
+export const TRASH_EXPIRING_SOON_MS = 7 * 24 * 60 * 60 * 1000;
+
 export function liveEntries(lib: LibraryState): LibraryEntry[] {
   return lib.entries.filter((e) => e.trashedAt == null);
 }
@@ -2613,6 +2645,31 @@ export function restoreLibraryEntry(lib: LibraryState, id: string): LibraryState
     entries: lib.entries.map((e) =>
       e.id === id ? { ...e, trashedAt: undefined, folderId: e.folderId && folderIds.has(e.folderId) ? e.folderId : null } : e,
     ),
+  };
+}
+
+/** Trashed entries expiring within TRASH_EXPIRING_SOON_MS of `now` (soonest first). */
+export function expiringTrashEntries(lib: LibraryState, now: number): LibraryEntry[] {
+  return lib.entries
+    .filter((e) => e.trashedAt != null && e.trashedAt + TRASH_RETENTION_MS - now <= TRASH_EXPIRING_SOON_MS)
+    .sort((a, b) => (a.trashedAt ?? 0) - (b.trashedAt ?? 0));
+}
+
+/** Restore every expiring-soon trashed entry in ONE LibraryState pass (one persisted commit),
+ * reusing restoreLibraryEntry's per-entry rule (folder kept if it exists, else root; id/name/history/cloud kept). */
+export function restoreExpiringTrash(lib: LibraryState, now: number): { lib: LibraryState; restoredIds: string[] } {
+  const restoredIds = expiringTrashEntries(lib, now).map((e) => e.id);
+  if (!restoredIds.length) return { lib, restoredIds };
+  const folderIds = new Set(lib.folders.map((f) => f.id));
+  const restored = new Set(restoredIds);
+  return {
+    lib: {
+      ...lib,
+      entries: lib.entries.map((e) =>
+        restored.has(e.id) ? { ...e, trashedAt: undefined, folderId: e.folderId && folderIds.has(e.folderId) ? e.folderId : null } : e,
+      ),
+    },
+    restoredIds,
   };
 }
 

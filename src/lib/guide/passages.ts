@@ -143,8 +143,8 @@ export const GUIDE_PASSAGES: GuidePassage[] = [
     id: "read-aloud",
     titleVi: "Giọng đọc Chủ đề",
     titleEn: "Topic read-aloud",
-    bodyVi: "Giọng đọc Chủ đề là package tùy chọn (tắt mặc định, bật trong ⋯ Xem thêm): giọng đọc của trình duyệt đọc cây con của Chủ đề đang chọn theo thứ tự đọc, từ nút loa trong Ngăn chi tiết. Không có chọn giọng/không lưu âm thanh; không có giọng tiếng Việt trên máy thì trình duyệt dùng giọng mặc định nó có.",
-    bodyEn: "Topic read-aloud is an optional package (off by default, enable it in ⋯ More): your browser's system voice reads the selected topic's subtree in preorder, from the speaker button in the detail panel. There is no voice picker and no stored audio; without a Vietnamese voice on the device the browser uses whatever default voice it has.",
+    bodyVi: "Giọng đọc Chủ đề là package tùy chọn (tắt mặc định, bật trong ⋯ Xem thêm): giọng đọc của trình duyệt đọc cây con của Chủ đề đang chọn theo thứ tự đọc, từ nút loa trong Ngăn chi tiết. Đọc to có thể tạm dừng/tiếp tục (trên trình duyệt hỗ trợ — nút Tạm dừng chỉ hiện khi trình duyệt thật sự tạm dừng được, không thì vẫn dùng Dừng đọc) và chỉnh tốc độ 0.75x–1.5x lưu trên máy này; đổi tốc độ áp dụng từ câu tiếp theo. Không có chọn giọng/không lưu âm thanh; không có giọng tiếng Việt trên máy thì trình duyệt dùng giọng mặc định nó có.",
+    bodyEn: "Topic read-aloud is an optional package (off by default, enable it in ⋯ More): your browser's system voice reads the selected topic's subtree in preorder, from the speaker button in the detail panel. Reading can be paused/resumed (on browsers that support it — the Pause button only shows when the browser can really pause, otherwise Stop remains) and the speed set to 0.75x–1.5x, saved on this device only; a speed change applies from the next sentence. There is no voice picker and no stored audio; without a Vietnamese voice on the device the browser uses whatever default voice it has.",
   },
   {
     id: "due-pomodoro",
@@ -157,8 +157,8 @@ export const GUIDE_PASSAGES: GuidePassage[] = [
     id: "easy-read",
     titleVi: "Chế độ dễ đọc",
     titleEn: "Easy-read mode",
-    bodyVi: "Chế độ dễ đọc (nút Dễ đọc trên thanh trên cùng, nhãn Bật ✓/Tắt) phóng to chữ và nút chạm, và chỉ hiện một ngôn ngữ mỗi Chủ đề. Nhãn chữ dưới nút biểu tượng thì luôn hiện sẵn, không cần bật Chế độ dễ đọc. Cỡ chữ 100–125% là cài đặt riêng, chỉnh độc lập với Chế độ dễ đọc. Khi chỉ hiện một ngôn ngữ, ngôn ngữ còn lại không bị xóa — nó chỉ được thay bằng ngôn ngữ đang hiện, tắt Chế độ dễ đọc là thấy lại cả hai. Nó chỉ đổi cách hiển thị, không đổi Bản đồ. Tắt/bật là một chạm ở thanh trên cùng hoặc ở hàng cùng tên trong Hiển thị.",
-    bodyEn: "Easy-read mode (the Easy Read button in the top bar, labelled On ✓/Off) enlarges text and touch targets, and shows one language per topic. Text labels under icon buttons are always shown by default — you do not need Easy Read to see them. Font size 100–125% is a separate setting, adjusted independently of Easy Read. When only one language is shown, the other language is not deleted — it is replaced by the one on screen, and turning Easy Read off shows both again. It changes presentation only, never the map. Toggle it in one tap from the top bar or the same-labelled row in Display.",
+    bodyVi: "Chế độ dễ đọc (nút Dễ đọc trên thanh trên cùng, nhãn Bật ✓/Tắt) phóng to chữ và nút chạm và chỉ hiện một ngôn ngữ mỗi Chủ đề — ngôn ngữ thứ hai không bị xóa, chỉ tạm ẩn khỏi màn hình và hiện lại khi tắt Dễ đọc. Nhãn chữ dưới nút biểu tượng thì luôn hiện mặc định, không phải đặc quyền của Dễ đọc. Cỡ chữ 100–125% là cài đặt riêng, chỉnh độc lập với Dễ đọc. Nó chỉ đổi cách hiển thị, không đổi Bản đồ. Tắt/bật là một chạm ở thanh trên cùng hoặc ở hàng cùng tên trong Hiển thị.",
+    bodyEn: "Easy-read mode (the Easy Read button in the top bar, labelled On ✓/Off) enlarges text and touch targets and shows only one language per topic — the second language is never deleted, just hidden from view and it comes back when you turn Easy Read off. Text labels under icon buttons are shown by default, not an Easy Read exclusive. Text size 100–125% is a separate setting, adjusted independently of Easy Read. It changes presentation only, never the map. Toggle it in one tap from the top bar or the same-labelled row in Display.",
   },
   {
     id: "lock-map",

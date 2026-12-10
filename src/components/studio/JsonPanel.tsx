@@ -32,6 +32,8 @@ interface Props {
   onSaveCloud?: () => void;
   onSaveToDrive?: () => void;
   onUnlinkCloud?: () => void;
+  /** ADR 0090 slice: Drive files not yet linked on this device; import is per-file explicit. */
+  cloudDiscover?: { candidates: { id: string; name: string; modifiedTime: string }[]; scanning: boolean; scanned: boolean; onScan: () => void; onImport: (id: string) => void };
   onExportOpml?: () => void;
   onImportOpmlFile?: (file: File) => void;
   onShareLink?: () => void;
@@ -68,6 +70,7 @@ export function JsonPanel({
   onSaveCloud,
   onSaveToDrive,
   onUnlinkCloud,
+  cloudDiscover,
   onExportOpml,
   onImportOpmlFile,
   onShareLink,
@@ -87,6 +90,7 @@ export function JsonPanel({
   const [extPreview, setExtPreview] = useState<string | null>(null);
   const [extPreviewLines, setExtPreviewLines] = useState<{ lines: PreviewLine[]; total: number } | null>(null);
   const [extError, setExtError] = useState<string | null>(null);
+  const [discoverArmId, setDiscoverArmId] = useState<string | null>(null);
   const [promptLang, setPromptLang] = useState<UiLang>(ui);
   const [promptCopied, setPromptCopied] = useState(false);
   const [promptText, setPromptText] = useState("");
@@ -122,7 +126,7 @@ export function JsonPanel({
     } catch (err) {
       setExtPreview(null);
       setExtPreviewLines(null);
-      setExtError(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)));
+      setExtError(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)) + " " + t.extAiInvalidHelp);
     }
   };
   const copyPrompt = async () => {
@@ -378,6 +382,34 @@ export function JsonPanel({
                     <p className="km-hint">{t.cloudDriveNote} {cloud.supported ? t.driveDesktopHint : t.cloudUnsupported}</p>
                   </>
                 )}
+                {cloudDiscover ? (
+                  <div className="km-iorest">
+                    <span className="km-iorest-label">{t.cloudDiscoverTitle}</span>
+                    <div className="km-cloudrow">
+                      <button type="button" onClick={cloudDiscover.onScan} disabled={cloudDiscover.scanning}>
+                        {cloudDiscover.scanning ? t.cloudDiscoverScanning : t.cloudDiscoverScan}
+                      </button>
+                    </div>
+                    {cloudDiscover.scanned && !cloudDiscover.scanning && cloudDiscover.candidates.length === 0 ? (
+                      <p className="km-hint">{t.cloudDiscoverNone}</p>
+                    ) : null}
+                    {cloudDiscover.candidates.map((c) => (
+                      <div key={c.id} className="km-cloudrow">
+                        <span className="km-cloudname" title={c.name}>{c.name}{c.modifiedTime ? ` · ${c.modifiedTime.slice(0, 10)}` : ""}</span>
+                        {discoverArmId === c.id ? (
+                          <>
+                            <span className="km-hint">{t.cloudDiscoverConfirm.replace("{name}", c.name)}</span>
+                            <button type="button" onClick={() => { setDiscoverArmId(null); cloudDiscover.onImport(c.id); }}>{t.cloudDiscoverImport}</button>
+                            <button type="button" onClick={() => setDiscoverArmId(null)}>{t.cancel}</button>
+                          </>
+                        ) : (
+                          <button type="button" onClick={() => setDiscoverArmId(c.id)}>{t.cloudDiscoverImport}</button>
+                        )}
+                      </div>
+                    ))}
+                    {cloudDiscover.candidates.length ? <p className="km-hint">{t.cloudDiscoverHint}</p> : null}
+                  </div>
+                ) : null}
               </section>
             ) : null}
             {activeTab === "opml" ? (
@@ -390,6 +422,7 @@ export function JsonPanel({
                   setOpmlFileName(f.name);
                   onImportOpmlFile?.(f);
                 })}
+                <p className="km-hint">{t.xmindHint}</p>
                 <p className="km-hint">{t.opmlLossy}</p>
                 {multiLang ? <p className="km-hint">{t.exportOneLanguage}</p> : null}
               </section>
