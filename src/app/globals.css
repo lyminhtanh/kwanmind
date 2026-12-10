@@ -296,9 +296,6 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-frconfirm { margin-top: calc(var(--space-xs) * 3.5); padding-top: calc(var(--space-xs) * 3.5); border-top: 1px solid var(--line); }
 .km-menuitemrow { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); width: 100%; }
 /* ADR 0064: layout row — bold label left, muted value right-aligned, one chevron at far edge. */
-.km-layoutrow { display: flex; align-items: center; gap: var(--space-md); width: 100%; }
-.km-layoutname { font-weight: 600; }
-.km-layoutvalue { margin-left: auto; color: var(--muted); white-space: nowrap; }
 /* ADR 0064: short cloud badge text next to dot, only >=900px container; clean/unlinked render no badge. ADR 0067: functional word "Mây"/"Cloud" beside the icon at <=1100px (incl. <=480), status badge stays dot-only below 900px. */
 .km-cloudbadge { display: none; margin-left: var(--space-xs); font-size: var(--text-caption); color: var(--danger); white-space: nowrap; }
 @media (min-width: 900px) { .km-cloudbadge { display: inline; } }

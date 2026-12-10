@@ -44,8 +44,8 @@ export default function HistoryPanel({ t, session, mapName, persistFailed, onJum
           {entries.map((e) => (
             <button key={e.index} className={`km-histrow${e.isCurrent ? " on" : ""}${e.isFuture ? " future" : ""}`}
               disabled={session.locked || e.isCurrent} onClick={() => doJump(e)}>
-              <span>{e.at ? new Date(e.at).toLocaleTimeString() : "—"}</span>
-              <span>{kinds[e.kind] ?? e.kind}{e.topicText ? `: ${e.topicText}` : ""}</span>
+              <span>{e.at ? new Date(e.at).toLocaleString(undefined, { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}</span>
+              <span>{kinds[e.kind] ?? e.kind}{e.beforeText && e.afterText && e.beforeText !== e.afterText ? `: ${e.beforeText} → ${e.afterText}` : e.topicText ? `: ${e.topicText}` : ""}</span>
               {e.isCurrent ? <span>{t.histCurrent}</span> : null}
               {e.isFuture ? <span>{t.histFutureLabel}</span> : null}
             </button>

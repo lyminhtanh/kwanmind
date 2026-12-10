@@ -456,6 +456,8 @@ test("ADR0041 timeline labels, jump, locked, serialize roundtrip+cap", () => {
   s = commitMap(s, setText(s.map, 2, "vi", "A đổi"), 1000);
   assert.equal(historyTimeline(s).length, 2);
   assert.equal(historyTimeline(s)[1].kind, "text");
+  assert.equal(historyTimeline(s)[1].beforeText, "A");
+  assert.equal(historyTimeline(s)[1].afterText, "A đổi");
   assert.equal(historyTimeline(s)[1].at, 1000);
   const back = jumpToSession(s, 0);
   assert.equal(back.redoStack.length, 1);
