@@ -56,6 +56,31 @@ test("editor shows visible Done/Cancel buttons on canvas and outline", async ({ 
   await expect(page.locator(".km-ol")).toContainText("Đổi ở Dàn ý");
 });
 
+test("outline: ArrowDown/ArrowUp move focus+selection between rows when not editing, no wrap at ends (ADR 0094)", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+  const rows = page.locator("[data-outline-row]");
+  const count = await rows.count();
+  expect(count).toBeGreaterThan(1);
+  const firstId = await rows.first().getAttribute("data-outline-row");
+  const secondId = await rows.nth(1).getAttribute("data-outline-row");
+  await rows.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(1)).toBeFocused();
+  await expect(page.locator(`.km-ol li[data-outline-id="${secondId}"]`)).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("ArrowUp");
+  await expect(rows.first()).toBeFocused();
+  await expect(page.locator(`.km-ol li[data-outline-id="${firstId}"]`)).toHaveAttribute("aria-current", "true");
+  // No wrap at the start.
+  await page.keyboard.press("ArrowUp");
+  await expect(rows.first()).toBeFocused();
+  // Jump to the last row and confirm ArrowDown stays put.
+  await rows.nth(count - 1).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(count - 1)).toBeFocused();
+});
+
 test("outline: Alt+Enter splits at the caret; clearing the line and blurring keeps previous text with a notice (EU v4 flow 3)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
