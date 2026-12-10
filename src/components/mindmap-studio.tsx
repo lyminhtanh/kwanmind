@@ -3470,7 +3470,7 @@ export function MindmapStudio() {
       let copied = false;
       try { await navigator.clipboard.writeText(full); copied = true; } catch { /* show in panel text */ }
       setIoText(full);
-      ioFeedback(copied ? t.shareCopied : full, false);
+      ioFeedback(copied ? t.shareCopied : t.shareCopyFailed, !copied);
     } catch (e) {
       if (e instanceof ShareLinkError && e.code === "too-large") ioFeedback(t.shareTooLarge.replace("{max}", String(SHARE_MAX_CHARS)), true);
       else ioFeedback(e instanceof Error ? e.message : String(e), true);
