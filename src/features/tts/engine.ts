@@ -30,9 +30,16 @@ export class SpeechQueue {
 
   private synth: SynthLike;
   private makeUtterance: (text: string, lang: string) => UtteranceLike;
-  constructor(synth: SynthLike, makeUtterance: (text: string, lang: string) => UtteranceLike) {
+  private onSpeakingChange?: (speaking: boolean) => void;
+  constructor(synth: SynthLike, makeUtterance: (text: string, lang: string) => UtteranceLike, onSpeakingChange?: (speaking: boolean) => void) {
     this.synth = synth;
     this.makeUtterance = makeUtterance;
+    this.onSpeakingChange = onSpeakingChange;
+  }
+  private setSpeaking(v: boolean): void {
+    if (this.speaking === v) return;
+    this.speaking = v;
+    this.onSpeakingChange?.(v);
   }
 
   start(items: ReadItem[]): void {
@@ -40,7 +47,7 @@ export class SpeechQueue {
     this.items = items;
     this.index = 0;
     this.skipped = 0;
-    this.speaking = items.length > 0;
+    this.setSpeaking(items.length > 0);
     this.next();
   }
 
@@ -48,7 +55,7 @@ export class SpeechQueue {
     this.generation += 1;
     this.items = [];
     this.index = 0;
-    this.speaking = false;
+    this.setSpeaking(false);
     try { this.synth.cancel(); } catch { /* best effort */ }
   }
 
@@ -65,7 +72,7 @@ export class SpeechQueue {
       this.synth.speak(u);
       return;
     }
-    this.speaking = false;
+    this.setSpeaking(false);
     this.items = [];
   }
 
