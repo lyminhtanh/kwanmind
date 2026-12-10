@@ -42,3 +42,31 @@ test("ADR0052 quick picks: month/year edges, Saturday rule", () => {
   assert.deepEqual(dueQuickPicks("2026-12-31").map(x=>x.value),["2026-12-31","2027-01-01","2027-01-07","2027-01-02"]);
   assert.deepEqual(dueQuickPicks("2026-12-12").map(x=>x.key),["today","tomorrow","plus7"]); // Saturday: weekend pick hidden, duplicates today
 });
+import { nextDueDate, setRecurrence, sanitizeRecurrence } from "./mindmap.ts";
+test("ADR0094 nextDue: daily/weekly/monthly clamp, late from today", () => {
+  assert.equal(nextDueDate("2026-12-10","daily","2026-12-10"),"2026-12-11");
+  assert.equal(nextDueDate("2026-12-10","weekly","2026-12-10"),"2026-12-17");
+  assert.equal(nextDueDate("2026-01-31","monthly","2026-01-31"),"2026-02-28");
+  assert.equal(nextDueDate("2024-01-31","monthly","2024-01-31"),"2024-02-29");
+  assert.equal(nextDueDate("2026-12-01","weekly","2026-12-10"),"2026-12-17");
+  assert.equal(sanitizeRecurrence("yearly"),null); assert.equal(sanitizeRecurrence("daily"),"daily");
+});
+test("ADR0094 tick recurring rolls due + unticks in one setDone", () => {
+  let s = parseMindmapDetailed(file("2026-12-10")).state; const id = s.nodes.find(x=>x.text.vi==="Việc A").id;
+  s = setDone(s,id,false); s = setDue(s,id,"2026-12-10"); s = setRecurrence(s,id,"weekly");
+  const rolled = setDone(s,id,true,"2026-12-10"); const n = rolled.nodes.find(x=>x.id===id);
+  assert.equal(n.done,false); assert.equal(n.due,"2026-12-17"); assert.equal(n.rpt,"weekly");
+  const late = setDone(s,id,true,"2026-12-20"); assert.equal(late.nodes.find(x=>x.id===id).due,"2026-12-27");
+  const untick = setDone(rolled,id,false); // no rollback
+  assert.equal(untick.nodes.find(x=>x.id===id).due,"2026-12-17");
+  // untick of non-recurring tick still sets done true normally
+  let s2 = setDue(s,id,null); assert.equal(s2.nodes.find(x=>x.id===id).rpt,null);
+  assert.equal(setDone(s2,id,true).nodes.find(x=>x.id===id).done,true);
+  // serialize rpt only with due+task; parse drops bad rpt reported
+  const out = serializeMindmap(s,"vi").file; assert.equal(out.root.c[0].rpt,"weekly");
+  const bad = parseMindmapDetailed({langs:["vi"],root:{t:{vi:"G"},d:{vi:"đ"},c:[{t:{vi:"V"},d:{vi:"đ"},due:"2026-12-10",rpt:"yearly"}]}});
+  assert.equal(bad.state.nodes.find(x=>x.text.vi==="V").rpt,null); assert.equal(bad.skippedRecurrences.length,1);
+  // rpt requires due
+  const nodue = setDone(parseMindmapDetailed(file(undefined)).state,id,false);
+  assert.equal(setRecurrence(nodue,id,"daily").nodes.find(x=>x.id===id).rpt ?? null,null);
+});

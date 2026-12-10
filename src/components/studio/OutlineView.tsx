@@ -49,7 +49,7 @@ interface Props {
   onColorFilter?: (c: TopicColor | null) => void;
   colorLabels?: Record<TopicColor, string>;
   allColorLabel?: string;
-  dueLabels?: { today: string; overdue1: string; overdue: string; in1: string; inDays: string; done: string };
+  dueLabels?: { today: string; overdue1: string; overdue: string; in1: string; inDays: string; done: string; recurDaily?: string; recurWeekly?: string; recurMonthly?: string };
   // ADR 0048 inline editing (host wires these through commit()).
   selectedId?: number;
   locked?: boolean;
@@ -121,7 +121,9 @@ export function OutlineView(p: Props) {
     const st = dueStatus(n, today); const diff = dueDayDiff(n.due, today);
     const text = st === "overdue" ? (diff === -1 ? p.dueLabels.overdue1 : p.dueLabels.overdue.replace("{n}", String(-diff))) : st === "today" ? p.dueLabels.today : st === "upcoming" ? (diff === 1 ? p.dueLabels.in1 : p.dueLabels.inDays.replace("{n}", String(diff))) : st === "done" ? p.dueLabels.done : null;
     if (!text) return null;
-    return (<span className="km-duebadge" data-due-status={st} aria-label={`${n.due}: ${text}`}>{st === "overdue" ? "⚠ " : ""}{n.due} · {text}</span>);
+    const recur = n.rpt === "daily" ? p.dueLabels.recurDaily : n.rpt === "weekly" ? p.dueLabels.recurWeekly : n.rpt === "monthly" ? p.dueLabels.recurMonthly : undefined;
+    const prefix = recur ? `↻ ${recur} · ` : "";
+    return (<span className="km-duebadge" data-due-status={st} aria-label={`${prefix}${n.due}: ${text}`}>{st === "overdue" ? "⚠ " : ""}{prefix}{n.due} · {text}</span>);
   };
   const checkbox = (n: Topic) => n.done !== null ? (<input type="checkbox" aria-label={textOf(n)} checked={n.done} onChange={(e) => onToggleDone(n.id, e.target.checked)} />) : null;
 

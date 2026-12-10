@@ -7,7 +7,7 @@ const TopicColorPicker = lazy(() => import("./TopicColorPicker"));
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 
 const GROUPS_KEY = "kwanmind.railGroups";
-import { normalizeExternalUrl, type AttachmentRef, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/mindmap";
+import { normalizeExternalUrl, type AttachmentRef, type Recurrence, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/mindmap";
 
 export interface AsideRow {
   id: number;
@@ -57,6 +57,8 @@ interface Props {
   onExternalUrlChange?: (value: string) => void;
   dueValue?: string | null;
   onDueChange?: (value: string | null) => void;
+  rptValue?: Recurrence | null;
+  onRptChange?: (value: Recurrence | null) => void;
   /** ADR 0045 amend: non-task (non-root) topics get an explanatory due note + make-task action instead of a hidden due group. */
   onMakeTask?: () => void;
   imageUrl?: string | null;
@@ -114,6 +116,8 @@ export function NotePanel({
   externalUrl = null,
   onExternalUrlChange,
   dueValue = null,
+  rptValue = null,
+  onRptChange,
   onDueChange,
   onMakeTask,
   imageUrl = null,
@@ -355,6 +359,13 @@ export function NotePanel({
               {dueValue || dueDraft ? (<button type="button" data-testid="due-clear" onMouseDown={(e) => e.preventDefault()} onClick={() => { setDueError(false); setDueDraft(null); setDueFoldOpen(false); setDueReset((n) => n + 1); onDueChange(null); }} disabled={locked} style={{ minHeight: "var(--control-min)" }}>{t.dueClear}</button>) : null}
             </div>
             {dueError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{t.dueInvalid}</div> : null}
+            {onRptChange ? (<div style={{ marginTop: 8 }} data-testid="rpt-group">
+              <label className="km-lb" htmlFor="km-rpt">{t.rptLabel}</label>
+              <select id="km-rpt" aria-label={t.rptLabel} disabled={locked || !dueValue} value={rptValue ?? ""} onChange={(e) => onRptChange(e.currentTarget.value ? e.currentTarget.value as Recurrence : null)} style={{ display: "block", width: "100%", marginTop: 4, minHeight: "var(--control-min)" }}>
+                <option value="">{t.rptNone}</option><option value="daily">{t.rptDaily}</option><option value="weekly">{t.rptWeekly}</option><option value="monthly">{t.rptMonthly}</option>
+              </select>
+              {!dueValue ? <div className="km-lb" role="note" style={{ marginTop: 4 }}>{t.rptNeedDue}</div> : null}
+            </div>) : null}
             </>) : null}
           </div>
         ) : onMakeTask && !selectedIsRoot ? (
