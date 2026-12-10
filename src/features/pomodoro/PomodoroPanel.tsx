@@ -5,6 +5,8 @@ import type { StudioStrings } from "../../components/studio/strings";
 import type { PomodoroController } from "./controller";
 import { STEP_MIN, formatClock } from "./engine";
 
+const WORK_PRESET_MINUTES = [10, 25, 50] as const;
+
 export function PomodoroPanel({ t, controller, onClose }: { t: StudioStrings; controller: PomodoroController; onClose?: () => void }) {
   const snapshot = useSyncExternalStore(
     (onChange) => controller.subscribe(onChange),
@@ -57,6 +59,19 @@ export function PomodoroPanel({ t, controller, onClose }: { t: StudioStrings; co
               </button>
             </span>
           </div>
+          <div className="km-pomodoro-presets" role="group" aria-label={t.pomodoroWorkMinutes}>
+            {WORK_PRESET_MINUTES.map((minutes) => (
+              <button
+                key={minutes}
+                type="button"
+                aria-pressed={settings.workMin === minutes}
+                aria-label={t.pomodoroPresetWork.replace("{n}", String(minutes))}
+                onClick={() => controller.adjustWork(minutes - settings.workMin)}
+              >
+                {minutes}
+              </button>
+            ))}
+          </div>
           <div className="km-pomodoro-stepper">
             <span>{t.pomodoroBreakMinutes}</span>
             <span className="km-pomodoro-stepbtns">
@@ -104,6 +119,13 @@ export function PomodoroPanel({ t, controller, onClose }: { t: StudioStrings; co
       ) : null}
 
       <p className="km-lb">{t.pomodoroSessionsDone.replace("{n}", String(snapshot.topicSessionCount))}</p>
+      {snapshot.topicLastSession ? (
+        <p className="km-lb">
+          {t.pomodoroLastSession
+            .replace("{date}", new Date(snapshot.topicLastSession.endedAt).toLocaleDateString())
+            .replace("{minutes}", String(snapshot.topicTotalMinutes))}
+        </p>
+      ) : null}
 
       <div className="km-pomodoro-toggles">
         <label>

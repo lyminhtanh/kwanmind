@@ -32,7 +32,7 @@ test("ADR0072: guide passages match the key contract (generated, not hand-stated
   assert.ok(!byId["edit-name"].bodyVi.includes("Shift+Tab để tách"));
   assert.ok(!byId["add-child"].bodyVi.includes("không đang sửa chữ"));
   assert.match(byId["add-child"].bodyVi, /Tab: thụt cấp/);
-  assert.ok(KEY_CONTRACT.some((r) => r.id === "alt-enter-split" && r.surface === "map"));
+  assert.ok(KEY_CONTRACT.some((r) => r.id === "alt-enter-split" && r.surface === undefined));
   assert.ok(KEY_CONTRACT.some((r) => r.id === "enter-filtered" && r.surface === "outline"));
 });
 
@@ -53,6 +53,32 @@ test("ADR 0075 refreshed topics land on their passages (VI+EN)", () => {
 
 test("one-term query can return a passage (ADR 0075 retrieval rule)", () => {
   assert.ok(searchGuide("opml", "en").some((h) => h.passage.id === "opml"));
+});
+
+test("EU vòng 4: khóa/mở khóa Bản đồ lands on lock-map, before the Library passage (VI+EN)", () => {
+  assert.equal(topId("khóa bản đồ rồi mở khóa sao", "vi"), "lock-map");
+  assert.equal(topId("đang khóa mở khóa ở đâu", "vi"), "lock-map");
+  assert.equal(topId("mở khóa bản đồ", "vi"), "lock-map");
+  assert.equal(topId("khóa", "vi"), "lock-map");
+  assert.equal(topId("how do I lock and unlock a map", "en"), "lock-map");
+  assert.equal(topId("locked unlock map", "en"), "lock-map");
+  const byId = Object.fromEntries(GUIDE_PASSAGES.map((p) => [p.id, p]));
+  assert.match(byId["lock-map"].bodyVi, /Đang khóa/);
+  assert.match(byId["lock-map"].bodyVi, /Mở khóa/);
+  assert.match(byId["lock-map"].bodyVi, /vẫn xem, cuộn, phóng to và chọn/);
+  assert.match(byId["lock-map"].bodyEn, /Unlock editing/);
+});
+
+test("EU vòng 6 luồng 2: familiar tag/metadata words expand to Nhãn màu passage (query-only)", () => {
+  assert.equal(topId("tag màu cho chủ đề", "vi"), "style-sheets");
+  assert.equal(topId("metadata trên bản đồ là gì", "vi"), "style-sheets");
+  assert.equal(topId("gán nhãn cho chủ đề", "vi"), "style-sheets");
+  assert.equal(topId("lọc theo nhãn màu", "vi"), "style-sheets");
+  assert.ok(searchGuide("tag", "en").some((h) => h.passage.id === "style-sheets"));
+  // Expansion must not mutate passage content.
+  const byId = Object.fromEntries(GUIDE_PASSAGES.map((p) => [p.id, p]));
+  assert.match(byId["style-sheets"].bodyVi, /Nhãn màu/);
+  assert.ok(!/tag|metadata/i.test(byId["style-sheets"].bodyVi));
 });
 
 test("nearestGuideTitles returns 3 titles for no-match questions", () => {

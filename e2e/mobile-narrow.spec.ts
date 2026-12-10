@@ -5,6 +5,24 @@ test.use({ hasTouch: true, isMobile: true });
 // ADR 0058: at <=480px Thư viện + ⋯ stay visible/labelled/>=48px, FAB sits above
 // the dock, touch inputs compute >=16px, nodes >=44px, outline targets >=48px.
 
+test("481-899px first load: root+level-1 readable zoom, not fit-all (PO4, amend ADR 0024)", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/");
+  const root = page.locator('[data-node-id="1"]');
+  await expect(root).toBeVisible();
+  await page.waitForTimeout(400);
+  const scale = await page.evaluate(() => {
+    const inner = document.querySelector(".km-stage .km-canvas > div") as HTMLElement | null;
+    const m = /scale\(([\d.]+)\)/.exec(inner?.style.transform ?? "");
+    return m ? Number(m[1]) : -1;
+  });
+  // Root+children frame at zoom <=1 (never upscaled, never the tiny
+  // fit-all zoom the whole deep sample tree would need at 768px).
+  expect(scale).toBeGreaterThan(0.3);
+  expect(scale).toBeLessThanOrEqual(1);
+  await expect(root).toBeVisible();
+});
+
 test("narrow 360px: visible entries, FAB above dock, input font, node height (ADR 0058)", async ({ page }) => {
   await page.emulateMedia({ media: "screen" });
   await page.setViewportSize({ width: 360, height: 740 });
@@ -147,4 +165,17 @@ test("ADR 0079: mobile segmented shows words at 360+390, welcome close is square
     const doc = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(doc).toBeLessThanOrEqual(w);
   }
+});
+
+test("EU vòng4 luồng6 điểm1: map-name cap widens only on wide headers, narrow unchanged", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".km-node").first().waitFor();
+  const cap = () => page.evaluate(() => getComputedStyle(document.querySelector(".km-top .km-mapname")!).maxWidth);
+  await page.setViewportSize({ width: 1200, height: 800 });
+  expect(await cap()).toBe("200px");
+  await page.setViewportSize({ width: 1500, height: 900 });
+  expect(await cap()).toBe("320px");
+  await page.setViewportSize({ width: 360, height: 740 });
+  const doc = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(doc).toBeLessThanOrEqual(360);
 });

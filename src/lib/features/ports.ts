@@ -32,7 +32,7 @@ export interface FeaturePorts {
      * refused while the editing lock is on, no-op when the topic is gone). */
     writeDone(topicId: number, done: boolean): WriteDoneResult;
     /** Read-only Việc list for due reminders (ADR 0045); [] when host lacks it. */
-    tasks?: () => { id: number; due: string | null; done: boolean | null }[];
+    tasks?: () => { id: number; due: string | null; done: boolean | null; text?: string }[];
   };
   clock: {
     now(): number;
@@ -60,7 +60,7 @@ export interface FeaturePorts {
     openPanel(): void;
     /** Report a read-aloud session starting/stopping so the host can label
      * its toggle (short text + aria-pressed); optional for other packages. */
-    speaking?: { set(speaking: boolean): void };
+    speaking?: { set(speaking: boolean, paused?: boolean, pauseSupported?: boolean, rate?: number): void };
   };
 }
 

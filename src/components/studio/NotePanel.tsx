@@ -1,13 +1,14 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import type { StudioStrings } from "./strings";
 import { IconPicker } from "./IconPicker";
 import { ShapePicker } from "./ShapePicker";
+import { ImageViewer } from "./ImageViewer";
 import type { TopicColor, TopicShape } from "@/lib/mindmap";
 const TopicColorPicker = lazy(() => import("./TopicColorPicker"));
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 
 const GROUPS_KEY = "kwanmind.railGroups";
-import { normalizeExternalUrl, type AttachmentRef, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/mindmap";
+import { normalizeExternalUrl, type AttachmentRef, type Recurrence, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/mindmap";
 
 export interface AsideRow {
   id: number;
@@ -22,6 +23,8 @@ interface Props {
   className?: string;
   style?: CSSProperties;
   crumbs: string[];
+  /** Topic ids aligned with `crumbs` (host-built); enables crumb jump. Last/current has no jump. */
+  crumbIds?: number[];
   selectedLevel: number;
   selectedIsRoot: boolean;
   parentLevel: number;
@@ -50,10 +53,15 @@ interface Props {
   colorLabels?: Record<TopicColor, string>;
   onPickColor?: (id: TopicColor) => void;
   onRemoveColor?: () => void;
+  onApplyColorToBranch?: () => void;
   externalUrl?: string | null;
   onExternalUrlChange?: (value: string) => void;
   dueValue?: string | null;
   onDueChange?: (value: string | null) => void;
+  /** ADR 0096: plain topic due is a neutral milestone date. */
+  dueIsMilestone?: boolean;
+  rptValue?: Recurrence | null;
+  onRptChange?: (value: Recurrence | null) => void;
   /** ADR 0045 amend: non-task (non-root) topics get an explanatory due note + make-task action instead of a hidden due group. */
   onMakeTask?: () => void;
   imageUrl?: string | null;
@@ -66,7 +74,7 @@ interface Props {
   onRemoveAttachment?: (id: string) => void;
   resizeHandle?: ReactNode;
   sheetHandle?: ReactNode;
-  readAloud?: { label: string; speaking?: boolean; onToggle: () => void } | null;
+  readAloud?: { label: string; speaking?: boolean; paused?: boolean; pauseSupported?: boolean; pauseLabel?: string; onToggle: () => void; onPauseToggle?: () => void; rate?: number; rates?: readonly number[]; onRate?: (rate: number) => void; speedLabel?: string; speedTitle?: string } | null;
   studyToggles?: { id: string; label: string; pressed: boolean; onToggle: () => void }[];
   studyLoadError?: string | null;
   onStudyRetry?: () => void;
@@ -78,6 +86,7 @@ export function NotePanel({
   className = "",
   style,
   crumbs,
+  crumbIds,
   selectedLevel,
   selectedIsRoot,
   parentLevel,
@@ -106,11 +115,14 @@ export function NotePanel({
   colorLabels,
   onPickColor,
   onRemoveColor,
+  onApplyColorToBranch,
   externalUrl = null,
   onExternalUrlChange,
   dueValue = null,
+  rptValue = null,
+  onRptChange,
   onDueChange,
-  onMakeTask,
+  dueIsMilestone,
   imageUrl = null,
   imageOverBudget = false,
   onAttachImage,
@@ -129,6 +141,7 @@ export function NotePanel({
 }: Props) {
   const [urlError, setUrlError] = useState(false);
   const [pendingMediaRemove, setPendingMediaRemove] = useState<"image" | string | null>(null);
+  const [imageViewerOpen, setImageViewerOpen] = useState(false);
   const keepMediaBtnRef = useRef<HTMLButtonElement | null>(null);
   const [pendingKey, setPendingKey] = useState("");
   const crumbsKey = crumbs.join(">") + "|" + definition;
@@ -142,7 +155,14 @@ export function NotePanel({
   const [dueFoldOpen, setDueFoldOpen] = useState<boolean | null>(null);
   const dueInputRef = useRef<HTMLInputElement | null>(null);
   const dueFocusPending = useRef(false);
-  const duePicks = onDueChange ? dueQuickPicks(localTodayISO()) : [];
+  // ADR 0096 mở onDueChange cho cả Chủ đề thường (kể cả lúc SSR/prerender):
+  // không đọc new Date() trực tiếp khi render — server snapshot null, client mới có hôm nay.
+  const dueToday = useSyncExternalStore(
+    () => () => {},
+    () => localTodayISO(),
+    () => null,
+  );
+  const duePicks = onDueChange && dueToday ? dueQuickPicks(dueToday) : [];
   const dueIsCustom = Boolean(dueValue) && !duePicks.some((p) => p.value === dueValue);
   const dueOpen = dueFoldOpen ?? dueIsCustom;
   useEffect(() => {
@@ -213,7 +233,20 @@ export function NotePanel({
     <aside ref={railRef} aria-label={t.outlineAside.replace("{n}", String(rows.length))} className={`km-rail-scroll ${className ?? ""}${railCanDown ? " km-rail-can-down" : ""}`} style={style} onScroll={measureRail}>
       {resizeHandle}
       <div className="km-railhead">
-        <div className="km-lb km-railcrumbs">{crumbs.join(" › ")}</div>
+        <div className="km-lb km-railcrumbs" aria-label={crumbs.join(" › ")}>{crumbs.map((c, i) => {
+          const id = crumbIds?.[i];
+          const isLast = i === crumbs.length - 1;
+          return (
+            <span key={`${i}:${id ?? c}`}>
+              {i > 0 ? <span aria-hidden="true">{" › "}</span> : null}
+              {!isLast && id !== undefined && crumbIds && crumbIds.length === crumbs.length ? (
+                <button type="button" className="km-crumb-btn" data-testid="rail-crumb" onClick={() => onJump(id)}>{c}</button>
+              ) : (
+                isLast ? <span aria-current="true">{c}</span> : c
+              )}
+            </span>
+          );
+        })}</div>
         <div className="km-gripwrap">{sheetHandle}</div>
         {readAloud ? (
           <button
@@ -232,6 +265,18 @@ export function NotePanel({
             </svg>
             <span>{readAloud.label}</span>
           </button>
+        ) : null}
+        {readAloud?.speaking && !readAloud.paused && readAloud.pauseSupported ? (
+          <button type="button" className="km-railclose" aria-label={readAloud.pauseLabel} title={readAloud.pauseLabel} data-testid="tts-pause" onClick={readAloud.onPauseToggle}>
+            <span>{readAloud.pauseLabel}</span>
+          </button>
+        ) : null}
+        {readAloud && readAloud.onRate ? (
+          <span role="group" aria-label={readAloud.speedLabel} title={readAloud.speedTitle}>
+            {(readAloud.rates ?? [0.75, 1, 1.25, 1.5]).map((r) => (
+              <button key={r} type="button" className="km-railclose" data-testid={`tts-rate-${r}`} aria-pressed={(readAloud.rate ?? 1) === r} aria-label={`${readAloud.speedLabel ?? ""} ${r}x`} onClick={() => readAloud.onRate?.(r)}>{r}x</button>
+            ))}
+          </span>
         ) : null}
         <button
           type="button"
@@ -293,7 +338,7 @@ export function NotePanel({
         {hintOpen ? <div id="km-hint-level" className="km-lb" role="note" style={{ marginTop: 4 }}>{t.hintLevel}</div> : null}
         {onDueChange ? (
           <div style={{ marginTop: 10 }}>
-            <span className="km-lb" id="km-due-label">{t.dueLabel}</span><div className="km-lb" style={{ marginTop: 4 }}>{t.dueExplainer}</div>
+            <span className="km-lb" id="km-due-label">{t.dueLabel}</span><div className="km-lb" style={{ marginTop: 4 }}>{dueIsMilestone ? t.dueMilestoneNote : t.dueExplainer}</div>
             <div role="group" aria-labelledby="km-due-label" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
               {duePicks.map((pick) => {
                 const pressed = dueValue === pick.value;
@@ -337,15 +382,14 @@ export function NotePanel({
               {dueValue || dueDraft ? (<button type="button" data-testid="due-clear" onMouseDown={(e) => e.preventDefault()} onClick={() => { setDueError(false); setDueDraft(null); setDueFoldOpen(false); setDueReset((n) => n + 1); onDueChange(null); }} disabled={locked} style={{ minHeight: "var(--control-min)" }}>{t.dueClear}</button>) : null}
             </div>
             {dueError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{t.dueInvalid}</div> : null}
+            {onRptChange ? (<div style={{ marginTop: 8 }} data-testid="rpt-group">
+              <label className="km-lb" htmlFor="km-rpt">{t.rptLabel}</label>
+              <select id="km-rpt" aria-label={t.rptLabel} disabled={locked || !dueValue} value={rptValue ?? ""} onChange={(e) => onRptChange(e.currentTarget.value ? e.currentTarget.value as Recurrence : null)} style={{ display: "block", width: "100%", marginTop: 4, minHeight: "var(--control-min)" }}>
+                <option value="">{t.rptNone}</option><option value="daily">{t.rptDaily}</option><option value="weekly">{t.rptWeekly}</option><option value="monthly">{t.rptMonthly}</option>
+              </select>
+              {!dueValue ? <div className="km-lb" role="note" style={{ marginTop: 4 }}>{t.rptNeedDue}</div> : null}
+            </div>) : null}
             </>) : null}
-          </div>
-        ) : onMakeTask && !selectedIsRoot ? (
-          <div style={{ marginTop: 10 }} data-testid="due-note-non-task">
-            {dueValue ? <div className="km-lb" role="alert">{t.dueNonTaskHasDue.replace("{due}", dueValue)}</div> : null}
-            <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
-              <span className="km-lb" id="km-make-task-label">{t.dueNonTaskNote}</span>
-              <button type="button" className="km-task-switch" role="switch" aria-checked={false} aria-labelledby="km-make-task-label" aria-label={`${t.dueNonTaskNote}: ${t.taskSwitchOff}`} onClick={onMakeTask} disabled={locked} style={{ marginLeft: "auto" }}><span aria-hidden="true" className="km-task-switch-state">{t.taskSwitchOff}</span><span aria-hidden="true" className="km-task-switch-track"><span className="km-task-switch-knob" /></span></button>
-            </div>
           </div>
         ) : null}
         {studyToggles && studyToggles.length ? (
@@ -402,7 +446,7 @@ export function NotePanel({
         {colorLabels && onPickColor && onRemoveColor ? (
           <div style={{ marginTop: 10 }}>
             <span className="km-lb">{t.topicColor}</span>
-            <Suspense fallback={null}><TopicColorPicker labels={colorLabels} value={colorValue} noneLabel={t.topicColorDefault} locked={locked} onPick={onPickColor} onRemove={onRemoveColor} /></Suspense>
+            <Suspense fallback={null}><TopicColorPicker labels={colorLabels} value={colorValue} noneLabel={t.topicColorDefault} locked={locked} onPick={onPickColor} onRemove={onRemoveColor} applyBranchLabel={onApplyColorToBranch ? t.topicColorApplyBranch : undefined} onApplyBranch={onApplyColorToBranch} /></Suspense>
           </div>
         ) : null}
                       </div>
@@ -423,7 +467,8 @@ export function NotePanel({
             <span className="km-lb">{t.nodeImage}</span>
             {imageUrl ? (
               <div>
-                <img src={imageUrl} alt="" style={{ display: "block", width: "100%", maxHeight: 160, objectFit: "cover", borderRadius: 8, marginTop: 4 }} />
+                <button type="button" className="km-railnodeimg" aria-label={t.viewImageFull} title={t.viewImageFull} onClick={() => setImageViewerOpen(true)}><img src={imageUrl} alt="" style={{ display: "block", width: "100%", height: "100%", maxHeight: 160, objectFit: "cover" }} /></button>
+                {imageViewerOpen ? <ImageViewer src={imageUrl} alt={t.viewImageFull} closeLabel={t.closeImageViewer} onClose={() => setImageViewerOpen(false)} /> : null}
                 {onRemoveImage ? (pendingMediaRemove === "image" ? (
                   <div role="alert" style={{ marginTop: 6 }} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setPendingMediaRemove(null); } }}>
                     <div className="km-lb">{t.removeImageConfirm}</div>
@@ -550,15 +595,17 @@ export function NotePanel({
       {outlineOpen ? (
       <div id="km-rail-outline">
         {rows.map((row) => (
-          <div
+          <button
+            type="button"
             key={row.id}
-            className={`km-outline-item ${row.active ? "on" : ""}`}
+            data-testid="rail-outline-row"
+            className={`km-outline-item km-rail-outline-row ${row.active ? "on" : ""}`}
             aria-label={`${row.text} (${t.level} ${row.level})`}
             style={{ paddingLeft: 10 + row.depth * 12 }}
             onClick={() => onJump(row.id)}
           >
             <span>{row.text}</span>
-          </div>
+          </button>
         ))}
       </div>
       ) : null}
