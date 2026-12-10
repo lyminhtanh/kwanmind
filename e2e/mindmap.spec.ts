@@ -1332,11 +1332,14 @@ test("find and replace: folded palette command opens panel, live count, replace-
   await panel.getByRole("textbox", { name: "Tìm" }).fill("token");
   await expect(panel).toContainText("3 chỗ khớp trong 3 Chủ đề.");
   await expect(replaceAll).toBeEnabled();
-  // Enter in Tìm moves to Thay bằng; Enter there runs replace-all.
+  // Enter in Tìm moves to Thay bằng; Enter there must NOT replace (ADR 0073) — only the confirm dialog does.
   await panel.getByRole("textbox", { name: "Tìm" }).press("Enter");
   await expect(panel.getByRole("textbox", { name: "Thay bằng" })).toBeFocused();
   await panel.getByRole("textbox", { name: "Thay bằng" }).fill("XYZ");
   await panel.getByRole("textbox", { name: "Thay bằng" }).press("Enter");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+  await panel.getByRole("button", { name: "Thay tất cả" }).click();
+  await panel.getByRole("alertdialog").getByRole("button", { name: "Thay tất cả" }).click();
   await expect(panel).toContainText("Đã thay 3 chỗ trong 3 Chủ đề.");
   await expect(panel).toContainText("0 chỗ khớp trong 0 Chủ đề.");
   await expect(replaceAll).toBeDisabled();

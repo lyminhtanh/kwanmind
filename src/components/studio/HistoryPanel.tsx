@@ -11,6 +11,11 @@ export default function HistoryPanel({ t, session, mapName, persistFailed, onJum
   const cap = historyCapStatus(session);
   const capLine = cap.atCap ? t.histCapFull.replace("{cap}", String(cap.ramCap)) : cap.near ? t.histCapNear.replace("{n}", String(cap.steps)).replace("{cap}", String(cap.ramCap)) : null;
   const doTrim = () => { if (window.confirm(t.histTrimConfirm.replace("{keep}", String(HISTORY_TRIM_KEEP)))) onTrim(trimHistory(session)); };
+  const doClear = () => { if (window.confirm(t.histClearConfirm)) onClear(); };
+  const doJump = (e: (typeof entries)[number]) => {
+    if (!e.isFuture && session.redoStack.length > 0 && !window.confirm(t.histJumpConfirm)) return;
+    onJump(e.index);
+  };
   const doExport = () => {
     if (!window.confirm(t.histExportConfirm)) return;
     const slug = mapName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "map";
@@ -38,16 +43,18 @@ export default function HistoryPanel({ t, session, mapName, persistFailed, onJum
         <div className="km-histlist">
           {entries.map((e) => (
             <button key={e.index} className={`km-histrow${e.isCurrent ? " on" : ""}${e.isFuture ? " future" : ""}`}
-              disabled={session.locked || e.isCurrent} onClick={() => onJump(e.index)}>
+              disabled={session.locked || e.isCurrent} onClick={() => doJump(e)}>
               <span>{e.at ? new Date(e.at).toLocaleTimeString() : "—"}</span>
               <span>{kinds[e.kind] ?? e.kind}{e.topicText ? `: ${e.topicText}` : ""}</span>
               {e.isCurrent ? <span>{t.histCurrent}</span> : null}
+              {e.isFuture ? <span>{t.histFutureLabel}</span> : null}
             </button>
           ))}
           {entries.length <= 1 ? <p>{t.histEmpty}</p> : null}
         </div>
+        <p className="km-histnote">{t.histJumpNote}</p>
         <div className="km-libhead">
-          <button onClick={onClear}>{t.histClear}</button>
+          <button onClick={doClear}>{t.histClear}</button>
           <button onClick={doTrim} disabled={session.locked || cap.steps <= HISTORY_TRIM_KEEP}>{t.histTrim}</button>
           <button onClick={doExport} disabled={!cap.steps}>{t.histExport}</button>
           {session.locked ? <span>{t.lockedReviewHint}</span> : null}
