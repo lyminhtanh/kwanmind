@@ -16,6 +16,7 @@ import type { StudioStrings, UiLang } from "./strings";
 import { useLongPress } from "./useLongPress";
 import { TEMPLATE_INDEX, flattenTemplatePreview, loadTemplateBody, type TemplateBody } from "@/lib/templates/templates";
 import { TreePreview } from "./TreePreview";
+import type { UserTemplate } from "@/lib/templates/user-templates";
 
 const ROOT_KEY = "__root";
 
@@ -25,6 +26,9 @@ interface Props {
   lib: LibraryState;
   onCreate: () => void;
   onCreateFromTemplate?: (templateId: string) => void;
+  userTemplates?: UserTemplate[];
+  onCreateFromUserTemplate?: (templateId: string) => void;
+  onSaveCurrentAsTemplate?: () => void;
   onSwitch: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
@@ -50,6 +54,9 @@ export function LibraryPanel({
   lib,
   onCreate,
   onCreateFromTemplate,
+  userTemplates = [],
+  onCreateFromUserTemplate,
+  onSaveCurrentAsTemplate,
   onSwitch,
   onRename,
   onDelete,
@@ -98,6 +105,7 @@ export function LibraryPanel({
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [templatePreviewBody, setTemplatePreviewBody] = useState<TemplateBody | null>(null);
   const [templatePreviewError, setTemplatePreviewError] = useState(false);
+  const [selectedUserTemplateId, setSelectedUserTemplateId] = useState<string | null>(null);
   const previewSeqRef = useRef(0);
   const [colorFilter, setColorFilter] = useState<TopicColor | null>(null);
   const colorLabelsLib: Record<TopicColor, string> = { mint: t.topicColorMint, blush: t.topicColorBlush, lavender: t.topicColorLavender, horn: t.topicColorHorn, neutral: t.topicColorNeutral };
@@ -787,6 +795,33 @@ export function LibraryPanel({
       {showTemplates && onCreateFromTemplate ? (
         <div role="group" aria-label={t.starterMaps}>
           <span className="km-lb">{t.starterMaps}</span>
+          <span className="km-lb">{t.myTemplates}</span>
+          <span className="km-lb">{t.myTemplatesDeviceOnly}</span>
+          {userTemplates.length === 0 ? (
+            <>
+              <p>{t.myTemplatesEmpty}</p>
+              {onSaveCurrentAsTemplate ? (
+                <button type="button" data-save-template="true" style={{ minHeight: 48 }} onClick={() => onSaveCurrentAsTemplate()}>{t.saveAsTemplate}</button>
+              ) : null}
+            </>
+          ) : (
+            userTemplates.map((tpl) => {
+              const firstText = tpl.nodes[0]?.text[ui] || tpl.nodes[0]?.text.vi || tpl.nodes[0]?.text.en || tpl.name;
+              return (
+                <span key={tpl.id} style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
+                  <button type="button" aria-pressed={selectedUserTemplateId === tpl.id} onClick={() => setSelectedUserTemplateId(selectedUserTemplateId === tpl.id ? null : tpl.id)}>
+                    {tpl.name} ({tpl.nodes.length}){firstText && firstText !== tpl.name ? ` — ${firstText}` : ""}
+                  </button>
+                  {selectedUserTemplateId === tpl.id ? (
+                    <span data-user-template-preview="true" style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
+                      <TreePreview testId="user-template" lines={tpl.nodes.slice(0, 20).map((n) => ({ text: n.text[ui] || n.text.vi || n.text.en || "", depth: Math.max(0, n.level - 1) }))} moreLabel={tpl.nodes.length > 20 ? t.previewMoreTopics.replace("{n}", String(tpl.nodes.length - 20)) : undefined} />
+                      <button type="button" data-user-template-use="true" style={{ minHeight: 48 }} disabled={!onCreateFromUserTemplate} onClick={() => { onCreateFromUserTemplate?.(tpl.id); setSelectedUserTemplateId(null); if (closeOnSelect) onClose(); }}>{t.useTemplate}</button>
+                    </span>
+                  ) : null}
+                </span>
+              );
+            })
+          )}
           {TEMPLATE_INDEX.map((tmpl) => (
             <button
               key={tmpl.id}
