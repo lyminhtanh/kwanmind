@@ -1652,7 +1652,7 @@ test("map guide assistant cancel mid-flow leaves the map unchanged and how-to an
   await expect(dialog).toContainText("Chưa có hướng dẫn cho câu này.");
 });
 
-test("map guide assistant opens from the header menu and palette, closes on Esc without cancelling the flow", async ({ page }) => {
+test("map guide assistant opens from the header button and palette, closes on Esc without cancelling the flow", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="1"]').click();
   await page.keyboard.press("Control+k");
@@ -1663,8 +1663,7 @@ test("map guide assistant opens from the header menu and palette, closes on Esc 
   await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("Bước 1 trên 4");
 });
@@ -1672,8 +1671,7 @@ test("map guide assistant opens from the header menu and palette, closes on Esc 
 test("map guide assistant on mobile is a bottom sheet closable by scrim and grip, then resumes", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator(".km-guidefab").click();
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();
@@ -1683,8 +1681,7 @@ test("map guide assistant on mobile is a bottom sheet closable by scrim and grip
   await dialog.getByRole("button", { name: "Ghi ý tưởng" }).click();
   await page.mouse.click(195, 40);
   await expect(dialog).toHaveCount(0);
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator(".km-guidefab").click();
   await expect(dialog).toContainText("Bước 2 trên 4");
   const grip = dialog.getByRole("button", { name: /Kéo để thu gọn/ });
   const gbox = await grip.boundingBox();
