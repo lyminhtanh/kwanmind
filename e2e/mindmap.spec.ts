@@ -3765,6 +3765,6 @@ test("cloud panel: five flow cards (external-AI after File, ADR 0065), collapsed
   await expect(panel).toContainText("Đã nạp lại bản đồ mẫu.");
   // One short hint per card/action, no stacked privacy wall.
   await expect(panel).toContainText("OPML chỉ giữ phân cấp, chữ và Định nghĩa");
-  await expect(cards.nth(3)).toContainText("Ai có link đều xem được toàn bộ chữ. Không hết hạn, không thu hồi.");
-  await expect(cards.nth(3)).toContainText("Trang chứa toàn bộ chữ và ảnh nhúng. Ai nhận file cũng đăng lại được.");
+  await expect(cards.nth(4)).toContainText("Ai có link đều xem được toàn bộ chữ. Không hết hạn, không thu hồi.");
+  await expect(cards.nth(4)).toContainText("Trang chứa toàn bộ chữ và ảnh nhúng. Ai nhận file cũng đăng lại được.");
 });
