@@ -1950,7 +1950,7 @@ function stripTrailingCommas(s: string): string {
   return out;
 }
 
-type AnyNode = Record<string, any>;
+type AnyNode = Record<string, unknown>;
 function asLangMap(v: unknown, primary: string): LangMap | undefined {
   if (typeof v === "string" && v.trim()) return { [primary]: v };
   if (v && typeof v === "object" && !Array.isArray(v)) {
@@ -1960,33 +1960,37 @@ function asLangMap(v: unknown, primary: string): LangMap | undefined {
   }
   return undefined;
 }
-function collectLangs(node: AnyNode | undefined, acc: Set<string>): void {
+function collectLangs(node: unknown, acc: Set<string>): void {
   if (!node || typeof node !== "object") return;
-  for (const f of ["t", "d"]) { const v = node[f]; if (v && typeof v === "object") for (const k of Object.keys(v)) acc.add(k); }
-  const kids = node.c ?? node.children;
+  const n = node as AnyNode;
+  for (const f of ["t", "d"]) { const v = n[f]; if (v && typeof v === "object") for (const k of Object.keys(v)) acc.add(k); }
+  const kids = n.c ?? n.children;
   if (Array.isArray(kids)) for (const c of kids) collectLangs(c, acc);
 }
 /** Lenient shape for pasted AI output only: wrapper unwrap, string t/d/title,
  *  `children` alias, missing langs inferred. Strict file imports keep the
  *  MindmapFile contract via parseMindmapDetailed (still throws on {} etc.). */
 function normalizePastedMindmap(input: unknown): unknown {
-  let obj: any = input;
-  for (let depth = 0; depth < 3 && obj && typeof obj === "object" && !Array.isArray(obj) && !obj.root && !obj.t; depth++) {
-    const wrapped = obj.mindmap ?? obj.map ?? obj.data ?? obj.file;
+  let obj: unknown = input;
+  for (let depth = 0; depth < 3 && obj && typeof obj === "object" && !Array.isArray(obj) && !("root" in obj) && !("t" in obj); depth++) {
+    const o = obj as AnyNode;
+    const wrapped = o.mindmap ?? o.map ?? o.data ?? o.file;
     if (!wrapped || typeof wrapped !== "object") break;
     obj = wrapped;
   }
   if (Array.isArray(obj) && obj.length === 1) obj = obj[0];
-  if (!obj || typeof obj !== "object" || !obj.root) return obj;
+  if (!obj || typeof obj !== "object" || !("root" in obj)) return obj;
+  const rec = obj as AnyNode;
   const acc = new Set<string>();
-  if (obj.title && typeof obj.title === "object") for (const k of Object.keys(obj.title)) acc.add(k);
-  collectLangs(obj.root, acc);
+  if (rec.title && typeof rec.title === "object") for (const k of Object.keys(rec.title)) acc.add(k);
+  collectLangs(rec.root, acc);
   const ordered = ["vi", "en", ...[...acc].filter((l) => l !== "vi" && l !== "en").sort()];
-  const langs: string[] = Array.isArray(obj.langs) && obj.langs.length ? obj.langs.filter((l: unknown) => typeof l === "string" && l) : ordered.filter((l) => acc.has(l));
+  const langs: string[] = Array.isArray(rec.langs) && rec.langs.length ? rec.langs.filter((l: unknown) => typeof l === "string" && !!l) as string[] : ordered.filter((l) => acc.has(l));
   const primary = langs[0] ?? "vi";
   if (!langs.length) langs.push(primary);
-  const normNode = (n: any): any => {
-    if (!n || typeof n !== "object") return n;
+  const normNode = (inputNode: unknown): unknown => {
+    if (!inputNode || typeof inputNode !== "object") return inputNode;
+    const n = inputNode as AnyNode;
     const t = asLangMap(n.t ?? n.text ?? n.title ?? n.name, primary) ?? {};
     const d = asLangMap(n.d ?? n.def ?? n.definition ?? n.description, primary);
     const fill = (m: LangMap) => { const src = m[primary] ?? Object.values(m)[0]; if (!src) return m; const o = { ...m }; for (const l of langs) if (!o[l]) o[l] = src; return o; };
@@ -1995,8 +1999,8 @@ function normalizePastedMindmap(input: unknown): unknown {
     if (d) out.d = fill(d); else delete out.d;
     return out;
   };
-  const title = asLangMap(obj.title, primary);
-  return { ...obj, langs, ...(title ? { title } : {}), root: normNode(obj.root) };
+  const title = asLangMap(rec.title, primary);
+  return { ...rec, langs, ...(title ? { title } : {}), root: normNode(rec.root) };
 }
 
 export const INVALID_MAP_JSON_MESSAGE =
