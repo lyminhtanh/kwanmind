@@ -798,16 +798,17 @@ export function MindmapStudio() {
   const [ioOpen, setIoOpen] = useState(false);
   // ADR 0037: shared-map read-only view decoded from `#map=`; never touches the library until explicit save.
   const [sharedMap, setSharedMap] = useState<MapState | null>(null);
+  const [sharedCreatedAt, setSharedCreatedAt] = useState<number | undefined>(undefined);
   const [sharedError, setSharedError] = useState(false);
   useEffect(() => {
     // Lazy (ADR 0045): share-link chunk loads only when a #map= link is opened.
     if (!window.location.hash.startsWith("#map=")) return;
     let cancelled = false;
     void (async () => {
-      const { shareFragmentFromHash, decodeShareFragment } = await import("@/lib/share-link");
+      const { shareFragmentFromHash, decodeShareFragmentMeta } = await import("@/lib/share-link");
       const frag = shareFragmentFromHash(window.location.hash);
       if (!frag) return;
-      try { const s = await decodeShareFragment(frag); if (!cancelled) setSharedMap(s); }
+      try { const { state: s, createdAt } = await decodeShareFragmentMeta(frag); if (!cancelled) { setSharedMap(s); setSharedCreatedAt(createdAt); } }
       catch { if (!cancelled) setSharedError(true); }
     })();
     return () => { cancelled = true; };
@@ -5186,6 +5187,7 @@ export function MindmapStudio() {
           <div role="region" aria-label={t.shareReadonlyTitle} style={{ marginBottom: 12, border: "1px solid var(--line, #ccc)", borderRadius: 10, padding: 12, background: "var(--surface, #fff)" }}>
             <strong>{t.shareReadonlyTitle}: {mapTitle(sharedMap)}</strong>
             <p className="km-hint">{t.shareReadonlyNote}</p>
+            {sharedCreatedAt ? <p className="km-hint">{t.shareCreatedOn.replace("{date}", new Date(sharedCreatedAt).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US"))}</p> : null}
             <button onClick={saveSharedCopy}>{t.saveCopyToLibrary}</button>
             <div style={{ overflow: "auto", position: "relative", height: 360, marginTop: 10 }}>
               <svg style={{ position: "absolute", inset: 0 }} width={Math.max(...sharedMap.nodes.map((n) => n.x + 220), 640)} height={Math.max(...sharedMap.nodes.map((n) => n.y + 60), 360)} aria-hidden="true">
