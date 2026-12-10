@@ -984,14 +984,15 @@ export function MindmapStudio() {
     Array<{ featureId: string; id: string; label: { vi: string; en: string }; run: () => void }>
   >([]);
   const [pomodoroPanelOpen, setPomodoroPanelOpen] = useState(false);
-  const [pomodoroPanelComponent, setPomodoroPanelComponent] = useState<ComponentType<{ t: StudioStrings; onClose?: () => void }> | null>(null);
+  const [panelByFeature, setPanelByFeature] = useState<Record<string, ComponentType<{ t: StudioStrings; onClose?: () => void }>>>({});
+  const [panelFeatureId, setPanelFeatureId] = useState<string | null>(null);
   const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
   const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
   const [trashToast, setTrashToast] = useState<{ id: string; name: string } | null>(null);
   const [moveToast, setMoveToast] = useState(false);
   const moveToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trashToastTimerRef = useRef<number | null>(null);
-  const [featureLoadError, setFeatureLoadError] = useState(false);
+  const [featureLoadError, setFeatureLoadError] = useState<{ id: string } | null>(null);
   const featureHandlesRef = useRef<Map<string, FeatureHandle>>(new Map());
   const pomodoroToastTimerRef = useRef<number | null>(null);
   const featureAutoLoadRef = useRef(false);
@@ -1162,6 +1163,79 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
+  // Dock/palette zoom keeps the stage centre fixed in world coordinates
+  // (shift: zoom around centre, not the top-left scroll origin).
+  const zoomKeepingCenter = (next: number) => {
+    const stage = stageRef.current;
+    const z1 = Math.min(2, Math.max(MANUAL_MIN_ZOOM, +next.toFixed(2)));
+    if (stage) {
+      const z0 = zoomRef.current;
+      const m = marginFor(stage.clientWidth, stage.clientHeight);
+      // Rapid repeated zoom clicks arrive before the zoom effect applies
+      // the pending scroll; reuse its world point so the centre cannot drift.
+      const pend0 = pendingScrollRef.current;
+      pendingScrollRef.current = {
+        wx: pend0 ? pend0.wx : (stage.scrollLeft - m.x + stage.clientWidth / 2) / z0,
+        wy: pend0 ? pend0.wy : (stage.scrollTop - m.y + stage.clientHeight / 2) / z0,
+        anchorX: stage.clientWidth / 2,
+        anchorY: stage.clientHeight / 2,
+      };
+    }
+    zoomRef.current = z1;
+    setZoomLevel(z1);
+  };
+  // Per-Bản-đồ view (centre in world coords + zoom), device-local only.
+  const VIEW_KEY = (id: string) => `kwanmind.view.v1:${id}`;
+  const saveView = (id: string) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const m = marginFor(stage.clientWidth, stage.clientHeight);
+    const z = zoomRef.current;
+    try {
+      window.localStorage.setItem(VIEW_KEY(id), JSON.stringify({
+        wx: (stage.scrollLeft - m.x + stage.clientWidth / 2) / z,
+        wy: (stage.scrollTop - m.y + stage.clientHeight / 2) / z,
+        zoom: z,
+      }));
+    } catch { /* device preference only */ }
+  };
+  useEffect(() => {
+    const id = lib.activeId;
+    const t = window.setTimeout(() => saveView(id), 300);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stageView tick drives debounce via closure refs
+  }, [stageView, zoomLevel, lib.activeId]);
+  const restoredForRef = useRef<string | null>(null);
+  useEffect(() => {
+    const id = lib.activeId;
+    if (restoredForRef.current === id) return;
+    restoredForRef.current = id;
+    try {
+      const raw = window.localStorage.getItem(VIEW_KEY(id));
+      if (!raw) return;
+      const v = JSON.parse(raw) as { wx?: number; wy?: number; zoom?: number };
+      if (typeof v.wx !== "number" || typeof v.wy !== "number" || typeof v.zoom !== "number") return;
+      const raf = window.requestAnimationFrame(() => {
+        const stage = stageRef.current;
+        if (!stage) return;
+        pendingScrollRef.current = { wx: v.wx!, wy: v.wy!, anchorX: stage.clientWidth / 2, anchorY: stage.clientHeight / 2 };
+        zoomRef.current = v.zoom!;
+        setZoomLevel(v.zoom!);
+        // Same-zoom case: zoom effect never runs, apply next frame too.
+        window.requestAnimationFrame(() => {
+          const pend = pendingScrollRef.current;
+          const st = stageRef.current;
+          if (pend && st && restoredForRef.current === id) {
+            const m = marginFor(st.clientWidth, st.clientHeight);
+            st.scrollLeft = Math.max(0, m.x + pend.wx * v.zoom! - pend.anchorX);
+            st.scrollTop = Math.max(0, m.y + pend.wy * v.zoom! - pend.anchorY);
+            pendingScrollRef.current = null;
+          }
+        });
+      });
+      return () => window.cancelAnimationFrame(raf);
+    } catch { /* ignore corrupt view */ }
+  }, [lib.activeId]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing the centreRoot margin on zoom change
     setRootMargin({ l: 0, t: 0 });
@@ -1618,6 +1692,7 @@ export function MindmapStudio() {
     globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
 
   const switchToMap = (id: string) => {
+    saveView(lib.activeId);
     if (id === lib.activeId) return;
     markWelcome("acted");
     const flushed = withActiveState(lib, map, active.updatedAt);
@@ -1848,6 +1923,7 @@ export function MindmapStudio() {
     const sess = presentationRef.current;
     if (!sess) return;
     setPresentIndex(Math.max(0, Math.min(sess.steps.length, next)));
+    setPresentNotesOn(false); // notes are per-step (Ghi chú người trình bày); never leak to next step
     pokePresentChrome();
   };
 
@@ -1883,6 +1959,11 @@ export function MindmapStudio() {
     pokePresentChrome();
     if (e.key === "Escape") {
       e.preventDefault();
+      // Leaving browser fullscreen (Esc) stays in presentation in-app; a second Esc (non-fullscreen) exits.
+      if (document.fullscreenElement) {
+        try { void document.exitFullscreen().catch(() => undefined); } catch { exitPresentation(); }
+        return;
+      }
       exitPresentation();
       return;
     }
@@ -1911,7 +1992,7 @@ export function MindmapStudio() {
       if (step.kind === "topic") {
         const topic = getTopic(sess.snapshotState, step.topicId);
         const def = topic ? (topic.def[sess.lang] ?? topic.def[sess.snapshotState.langs[0]] ?? "").trim() : "";
-        if (def) setPresentNotesOn((v) => !v);
+        void def; setPresentNotesOn((v) => !v);
       }
     }
   };
@@ -2365,8 +2446,9 @@ export function MindmapStudio() {
   useEffect(() => {
     const onFs = () => {
       if (!presentationRef.current) return;
-      if (!document.fullscreenElement) exitPresentation();
-      else framePresentationStep(presentIndex);
+      // Leaving fullscreen stays in presentation in-app (silent fallback stage); only Exit/Esc-outside-fullscreen ends it.
+      framePresentationStep(presentIndex);
+      pokePresentChrome();
     };
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
@@ -2462,9 +2544,11 @@ export function MindmapStudio() {
       const needL = stage.clientWidth / 2 - (m.x + (root.x + rs.width / 2) * z - stage.scrollLeft);
       const needT = stage.clientHeight / 2 - (m.y + (root.y + rs.height / 2) * z - stage.scrollTop);
       setRootMargin({ l: Math.max(0, needL), t: Math.max(0, needT) });
+      // The margin shifts content by max(0,need), so the scroll target must
+      // include it (previously assumed scroll≈0, broken by centre-keeping zoom).
       stage.scrollTo({
-        left: Math.max(0, m.x + (root.x + rs.width / 2) * z - stage.clientWidth / 2),
-        top: Math.max(0, m.y + (root.y + rs.height / 2) * z - stage.clientHeight / 2),
+        left: Math.max(0, m.x + Math.max(0, needL) + (root.x + rs.width / 2) * z - stage.clientWidth / 2),
+        top: Math.max(0, m.y + Math.max(0, needT) + (root.y + rs.height / 2) * z - stage.clientHeight / 2),
         behavior: "smooth",
       });
       window.setTimeout(() => setRootAtCenter(true), 800);
@@ -2601,7 +2685,7 @@ export function MindmapStudio() {
       const cur = dragRef.current;
       if (!cur) return;
       if (Math.hypot(ev.clientX - cur.startX, ev.clientY - cur.startY) > 6) {
-        const hit = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest("[data-node-id]") as HTMLElement | null;
+        const hit = (document.elementsFromPoint(ev.clientX, ev.clientY) as HTMLElement[]).map((el) => el.closest("[data-node-id]") as HTMLElement | null).find((el) => el && !cur.ids.includes(Number(el.dataset.nodeId))) ?? null;
         if (hit !== dropEl) { dropEl?.classList.remove("km-drop-target"); dropEl = hit && cur.ids.length === 1 && Number(hit.dataset.nodeId) !== cur.ids[0] ? hit : null; dropEl?.classList.add("km-drop-target"); }
       }
       const dx = (ev.clientX - cur.startX) / zoomLevel;
@@ -2628,8 +2712,8 @@ export function MindmapStudio() {
       setDrag(null);
       dropEl?.classList.remove("km-drop-target");
       if (!cur || !cur.moved) return;
-      const targetEl = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
-      const targetId = Number(targetEl?.closest("[data-node-id]")?.getAttribute("data-node-id"));
+      const targetEl = (document.elementsFromPoint(ev.clientX, ev.clientY) as HTMLElement[]).map((el) => el.closest("[data-node-id]") as HTMLElement | null).find((el) => el && !cur.ids.includes(Number(el.dataset.nodeId))) ?? null;
+      const targetId = Number(targetEl?.getAttribute("data-node-id"));
       let reorderBeforeId: number | null = null;
       if (mode !== "free" && mode !== "radial" && cur.ids.length === 1 && cur.ids[0] !== 1) {
         const draggedId = cur.ids[0];
@@ -2758,6 +2842,7 @@ export function MindmapStudio() {
       e.button === 0 &&
       editing === null &&
       !(e.target as HTMLElement).closest(".km-node") &&
+      (e.shiftKey || e.ctrlKey || e.metaKey) &&
       canvasRef.current
     ) {
       const cr = canvasRef.current.getBoundingClientRect();
@@ -2773,7 +2858,7 @@ export function MindmapStudio() {
     }
     if (
       stagePointersRef.current.size === 1 &&
-      e.pointerType === "touch" &&
+      (e.pointerType === "touch" || (e.pointerType === "mouse" && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey)) &&
       !(e.target as HTMLElement).closest(".km-node") &&
       stageRef.current
     ) {
@@ -2785,7 +2870,7 @@ export function MindmapStudio() {
         startScrollTop: stageRef.current.scrollTop,
         moved: false,
       };
-      if (editing === null) {
+      if (editing === null && e.pointerType === "touch") {
         cancelEmptyLongPress();
         const lp = { id: e.pointerId, x: e.clientX, y: e.clientY, timer: undefined as unknown as ReturnType<typeof setTimeout> };
         lp.timer = setTimeout(() => { emptyLongPressRef.current = null; openEmptyCtxMenu(lp.x, lp.y); }, 500);
@@ -3649,7 +3734,7 @@ export function MindmapStudio() {
         },
       },
       chip: { set: (chip) => setPomodoroChip(chip) },
-      openPanel: () => setPomodoroPanelOpen(true),
+      openPanel: () => { setPanelFeatureId(manifest.id); setPomodoroPanelOpen(true); },
     },
   });
   const loadFeature = async (manifest: FeatureManifest): Promise<boolean> => {
@@ -3659,14 +3744,14 @@ export function MindmapStudio() {
       const mod = await manifest.loader();
       const handle = mod.create(buildFeaturePorts(manifest));
       featureHandlesRef.current.set(manifest.id, handle);
-      setPomodoroPanelComponent(
-        () => mod.Panel as ComponentType<{ t: StudioStrings; onClose?: () => void }>,
-      );
+      if (mod.Panel) {
+        setPanelByFeature((prev) => ({ ...prev, [manifest.id]: mod.Panel as ComponentType<{ t: StudioStrings; onClose?: () => void }> }));
+      }
       setLoadedFeatures((prev) => new Set(prev).add(manifest.id));
-      setFeatureLoadError(false);
+      setFeatureLoadError((prev) => (prev?.id === manifest.id ? null : prev));
       return true;
     } catch {
-      setFeatureLoadError(true);
+      setFeatureLoadError({ id: manifest.id });
       return false;
     }
   };
@@ -3684,17 +3769,20 @@ export function MindmapStudio() {
         return copy;
       });
       setFeatureRegisteredCommands((prev) => prev.filter((c) => c.featureId !== manifest.id));
-      setPomodoroChip(null);
-      setPomodoroPanelOpen(false);
-      setPomodoroPanelComponent(null);
-      setFeatureLoadError(false);
+      if (manifest.id === POMODORO_MANIFEST.id) setPomodoroChip(null);
+      setPanelByFeature((prev) => { const copy = { ...prev }; delete copy[manifest.id]; return copy; });
+      setPanelFeatureId((prev) => { if (prev === manifest.id) { setPomodoroPanelOpen(false); return null; } return prev; });
+      setFeatureLoadError((prev) => (prev?.id === manifest.id ? null : prev));
       return;
     }
     const next = new Set(enabledFeatures).add(manifest.id);
     setEnabledFeatures(next);
     persistEnabledFeatures(next);
     const ok = await loadFeature(manifest);
-    if (ok) { setClipNotice(t.featureEnabled.replace("{name}", manifest.name[ui])); setPomodoroPanelOpen(true); }
+    if (ok) {
+      setClipNotice(t.featureEnabled.replace("{name}", manifest.name[ui]));
+      if (manifest.ports.includes("ui.openPanel")) { setPanelFeatureId(manifest.id); setPomodoroPanelOpen(true); }
+    }
   };
   useEffect(() => {
     if (featureAutoLoadRef.current) return;
@@ -4234,8 +4322,8 @@ export function MindmapStudio() {
       disabledReason: disabledReason ? (ui === "vi" ? disabledReason.vi : disabledReason.en) : undefined,
       run,
     });
-    const zoomOut = () => setZoomLevel((z) => Math.max(MANUAL_MIN_ZOOM, +(z - 0.15).toFixed(2)));
-    const zoomIn = () => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)));
+    const zoomOut = () => zoomKeepingCenter(zoomRef.current - 0.15);
+    const zoomIn = () => zoomKeepingCenter(zoomRef.current + 0.15);
     if (focusMode) {
       return [
         cmd("zoomOut", V.zoomOut, E.zoomOut, zoomOut),
@@ -4469,6 +4557,15 @@ export function MindmapStudio() {
           <span className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
         </button>
         <button
+          className="km-iconbtn km-themebtn"
+          aria-label={`${t.themeQuick}: ${theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}`}
+          title={`${t.themeQuick}: ${theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}`}
+          data-testid="theme-quick-toggle"
+          onClick={() => setTheme(theme === "auto" ? "light" : theme === "light" ? "dark" : theme === "dark" ? "contrast" : "auto")}
+        >
+          <span className="km-seglabel">{theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}</span>
+        </button>
+        <button
           ref={cloudBtnRef}
           className={`km-iconbtn km-cloudbtn${activeCloudStatus === "dirty" || (cloudTogglesPanel && ioOpen) ? " on" : ""}`}
           aria-label={cloudStatusLabel}
@@ -4537,7 +4634,7 @@ export function MindmapStudio() {
                       ["contrast", t.themeContrast],
                     ] as [ThemeMode, string][]
                   ).map(([value, label]) => (
-                    <button key={value} className={theme === value ? "on" : ""} onClick={() => setTheme(value)}>
+                    <button key={value} className={theme === value ? "on" : ""} aria-pressed={theme === value} onClick={() => setTheme(value)}>
                       {label}
                     </button>
                   ))}
@@ -4555,6 +4652,7 @@ export function MindmapStudio() {
                     <button
                       key={value}
                       className={stageStyle === value ? "on" : ""}
+                      aria-pressed={stageStyle === value}
                       onClick={() => chooseStageStyle(value)}
                     >
                       {label}
@@ -4607,6 +4705,7 @@ export function MindmapStudio() {
                   <div key={s.id} className="km-seg km-popseg" role="group" aria-label={s.name}>
                     <button
                       className={stageStyle === `custom:${s.id}` ? "on" : ""}
+                      aria-pressed={stageStyle === `custom:${s.id}`}
                       onClick={() => chooseStageStyle(`custom:${s.id}`)}
                     >
                       {s.name}
@@ -4629,29 +4728,29 @@ export function MindmapStudio() {
                 <span className="km-sep km-seph" aria-hidden="true" />
                 <div className="km-lb">{t.layoutGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.layoutGroup}>
-                  <button className={mode === "auto" ? "on" : ""} onClick={() => chooseMode("auto")}>
+                  <button className={mode === "auto" ? "on" : ""} aria-pressed={mode === "auto"} onClick={() => chooseMode("auto")}>
                     {t.layoutAuto}
                   </button>
-                  <button className={mode === "topdown" ? "on" : ""} onClick={() => chooseMode("topdown")}>
+                  <button className={mode === "topdown" ? "on" : ""} aria-pressed={mode === "topdown"} onClick={() => chooseMode("topdown")}>
                     {t.layoutTopdown}
                   </button>
-                  <button className={mode === "balanced" ? "on" : ""} onClick={() => chooseMode("balanced")}>
+                  <button className={mode === "balanced" ? "on" : ""} aria-pressed={mode === "balanced"} onClick={() => chooseMode("balanced")}>
                     {t.layoutBalanced}
                   </button>
-                  <button className={mode === "radial" ? "on" : ""} onClick={() => chooseMode("radial")}>
+                  <button className={mode === "radial" ? "on" : ""} aria-pressed={mode === "radial"} onClick={() => chooseMode("radial")}>
                     {t.layoutRadial}
                   </button>
-                  <button className={mode === "free" ? "on" : ""} onClick={() => chooseMode("free")}>
+                  <button className={mode === "free" ? "on" : ""} aria-pressed={mode === "free"} onClick={() => chooseMode("free")}>
                     {t.layoutFree}
                   </button>
                 </div>
                 </>
                 <div className="km-lb">{t.languageGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.languageGroup}>
-                  <button className={ui === "vi" ? "on" : ""} onClick={() => setUi("vi")}>
+                  <button className={ui === "vi" ? "on" : ""} aria-pressed={ui === "vi"} onClick={() => setUi("vi")}>
                     VI
                   </button>
-                  <button className={ui === "en" ? "on" : ""} onClick={() => setUi("en")}>
+                  <button className={ui === "en" ? "on" : ""} aria-pressed={ui === "en"} onClick={() => setUi("en")}>
                     EN
                   </button>
                 </div>
@@ -4672,7 +4771,8 @@ export function MindmapStudio() {
                   data-testid="hull-toggle"
                   onClick={() => setHullOn(!hullOn)}
                 >
-                  {t.branchHull}
+                  <span>{t.branchHull}</span>
+                  <span aria-hidden="true" className={`km-togglepill${hullOn ? " on" : ""}`}>{hullOn ? t.featureOn : t.featureOff}</span>
                 </button>
                 <div className="km-lb">{t.textSize}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.textSize}>
@@ -4714,6 +4814,7 @@ export function MindmapStudio() {
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO side-panel toggle state */}
                   <button role="menuitem" aria-pressed={railOpen} onClick={() => { closeMore(); toggleRail(); }}>
                     <span>{t.railToggle}</span>
+                    <span aria-hidden="true" className={`km-togglepill${railOpen ? " on" : ""}`}>{railOpen ? t.featureOn : t.featureOff}</span>
                   </button>
                   <button role="menuitem" onClick={() => { closeMore(); enterFocus(); }}>
                     <span className="km-menuitemrow"><span>{t.focusMode}</span><span className="km-layoutdesc">{t.focusTip}</span></span>
@@ -4736,6 +4837,9 @@ export function MindmapStudio() {
                   </button>
                   <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
                     <span className="km-menuitemrow"><span>{t.moreStudyHint}</span><span aria-hidden="true">›</span></span>
+                  </button>
+                  <button role="menuitem" data-testid="more-read-aloud" onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) return; if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
+                    <span>{t.readAloudMenu}</span>
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupFile}</div>
@@ -4824,8 +4928,9 @@ export function MindmapStudio() {
             {locked ? null : (
               <button onClick={(e) => openFindReplace(e.currentTarget)}>{t.frOpen}</button>
             )}
-            <button className={onlyUnfinished ? "on" : ""} onClick={() => setOnlyUnfinished((v) => !v)}>
-              {t.onlyUnfinished}
+            <button className={onlyUnfinished ? "on" : ""} aria-pressed={onlyUnfinished} onClick={() => setOnlyUnfinished((v) => !v)}>
+              <span>{t.onlyUnfinished}</span>
+              <span aria-hidden="true" className={`km-togglepill${onlyUnfinished ? " on" : ""}`}>{onlyUnfinished ? t.featureOn : t.featureOff}</span>
             </button>
           </div>
         ) : null}
@@ -4879,6 +4984,7 @@ export function MindmapStudio() {
             onClose={() => { setIoOpen(false); setShareOver(null); focusCloudBtn(); }}
             onSaveExternalAi={saveExternalAi}
             onAskAssistant={(q) => openGuideWith(q)}
+            multiLang={map.langs.length > 1}
           />
         ) : null}
         </>)}
@@ -5262,11 +5368,12 @@ export function MindmapStudio() {
                           </button>
                           {!narrow480 && selChildren.length > 0 ? (
                             <button
-                              aria-label={t.collapse}
-                              title={t.collapse}
+                              aria-label={selTopic.collapsed ? t.expandTopic : t.collapseTopic}
+                              title={selTopic.collapsed ? t.expandTopic : t.collapseTopic}
+                              aria-expanded={!selTopic.collapsed}
                               onClick={() => commit(setCollapsed(map, sel, !selTopic.collapsed))}
                             >
-                              <span aria-hidden="true">{selTopic.collapsed ? "+" : "−"}</span><span className="km-docklab">{t.floatToggle}</span>
+                              <span aria-hidden="true">{selTopic.collapsed ? "+" : "−"}</span><span className="km-docklab">{selTopic.collapsed ? t.expandTopic : t.collapseTopic}</span>
                             </button>
                           ) : null}
                           <span className="km-popwrap">
@@ -5458,10 +5565,13 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                   ) : null}
                 </div>
                 </div>
-                {presentation && presentNotesOn && !presentAtEnd && presentNotesText ? (
+                {presentation && presentNotesOn && !presentAtEnd ? (
                   <div className="km-present-notes" role="note">
-                    {presentNotesText}
+                    {presentNotesText || t.presentNoNote}
                   </div>
+                ) : null}
+                {presentation && !presentAtEnd && !presentChromeShown ? (
+                  <div className="km-present-hintstrip" role="note">{t.presentHintStrip}</div>
                 ) : null}
                 {presentation && !presentAtEnd ? (
                   <div className={`km-present-bar${presentChromeShown ? "" : " km-presenting-hidden-bar"}`}>
@@ -5496,14 +5606,14 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       </button>
                       <button
                         type="button"
-                        aria-label={t.presentNotes}
-                        title={t.presentNotes}
                         aria-pressed={presentNotesOn}
-                        disabled={!presentNotesText}
+                        title={presentNotesText ? t.presentNotes : `${t.presentNotes} — ${t.presentNoNote}`}
+                        aria-label={presentNotesText ? t.presentNotes : `${t.presentNotes}. ${t.presentNoNote}`}
                         onClick={() => setPresentNotesOn((v) => !v)}
                       >
                         <span aria-hidden="true">{"☰"}</span>
                         <span className="km-easy-label">{t.presentNotes}</span>
+                        <span aria-hidden="true" className={`km-togglepill${presentNotesOn ? " on" : ""}`}>{presentNotesOn ? t.featureOn : t.featureOff}</span>
                       </button>
                       <button
                         type="button"
@@ -5635,11 +5745,13 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             onClose={closeRail}
             locked={locked}
             studyToggles={[
-              { id: "pomodoro", label: `${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`, pressed: enabledFeatures.has(POMODORO_MANIFEST.id), onToggle: () => { void toggleFeature(POMODORO_MANIFEST); } },
-              { id: "tts", label: `${t.ttsTitle}: ${enabledFeatures.has(TTS_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`, pressed: enabledFeatures.has(TTS_MANIFEST.id), onToggle: () => { void toggleFeature(TTS_MANIFEST); } },
-              { id: "due", label: `${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`, pressed: enabledFeatures.has(DUE_MANIFEST.id), onToggle: () => { const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); } },
+              { id: "pomodoro", label: t.pomodoroTitle, pressed: enabledFeatures.has(POMODORO_MANIFEST.id), onToggle: () => { void toggleFeature(POMODORO_MANIFEST); } },
+              { id: "tts", label: t.ttsTitle, pressed: enabledFeatures.has(TTS_MANIFEST.id), onToggle: () => { void toggleFeature(TTS_MANIFEST); } },
+              { id: "due", label: t.dueTitle, pressed: enabledFeatures.has(DUE_MANIFEST.id), onToggle: () => { const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); } },
             ]}
-            studyLoadError={featureLoadError ? t.pomodoroLoadError : null}
+            studyLoadError={featureLoadError ? t.packageLoadError.replace("{name}", getFeatureManifest(featureLoadError.id)?.name[ui] ?? featureLoadError.id) : null}
+            onStudyRetry={() => { const m = featureLoadError ? getFeatureManifest(featureLoadError.id) : null; if (m) void loadFeature(m).then((ok) => { if (ok && m.ports.includes("ui.openPanel")) { setPanelFeatureId(m.id); setPomodoroPanelOpen(true); } }); }}
+            definitionEmptyWarning={selected && !(selected.def[curLang] ?? "").trim() && map.langs.some((l) => l !== curLang && (selected.def[l] ?? "").trim()) ? t.defEmptyInLang.replace("{lang}", curLang.toUpperCase()) : null}
             readAloud={
               loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
                 ? {
@@ -5987,10 +6099,10 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           onShowHintsAgain={resetHints}
         />
       ) : null}
-      {pomodoroPanelOpen && !focusMode && pomodoroPanelComponent && (enabledFeatures.has(POMODORO_MANIFEST.id) || enabledFeatures.has(DUE_MANIFEST.id))
+      {pomodoroPanelOpen && !focusMode && panelFeatureId && enabledFeatures.has(panelFeatureId) && panelByFeature[panelFeatureId]
         ? (() => {
-            const PomodoroPanelComponent = pomodoroPanelComponent;
-            return <PomodoroPanelComponent t={t} onClose={() => setPomodoroPanelOpen(false)} />;
+            const PanelComponent = panelByFeature[panelFeatureId];
+            return <PanelComponent t={t} onClose={() => setPomodoroPanelOpen(false)} />;
           })()
         : null}
       {pomodoroChip && enabledFeatures.has(POMODORO_MANIFEST.id) ? (
@@ -6004,7 +6116,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           type="button"
           className="km-pomodorochip"
           aria-label={pomodoroChip.label[ui]}
-          onClick={() => setPomodoroPanelOpen(true)}
+          onClick={() => { setPanelFeatureId(POMODORO_MANIFEST.id); setPomodoroPanelOpen(true); }}
         >
           {pomodoroChip.label[ui]}
         </button>
@@ -6100,11 +6212,11 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             {t.welcomeFirstMap}
           </button>
           {TEMPLATE_INDEX.length > 0 ? (
-            <button type="button" className="km-welcome-btn" onClick={() => setLibOpen(true)}>
+            <button type="button" className="km-welcome-btn km-welcome-secondary" onClick={() => setLibOpen(true)}>
               {t.welcomeFromTemplate}
             </button>
           ) : null}
-          <button type="button" className="km-welcome-btn" onClick={() => markWelcome("dismissed")}>
+          <button type="button" className="km-welcome-btn km-welcome-secondary" onClick={() => markWelcome("dismissed")}>
             {t.welcomeGotIt}
           </button>
           <button type="button" aria-label={t.dismissHint} onClick={() => markWelcome("dismissed")}>
@@ -6171,8 +6283,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onRedo={redo}
         onLevel={trackLevelChange}
         onZoomMenuOpenChange={setDockZoomOpen}
-        onZoomOut={() => setZoomLevel((z) => Math.max(MANUAL_MIN_ZOOM, +(z - 0.15).toFixed(2)))}
-        onZoomIn={() => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)))}
+        onZoomOut={() => zoomKeepingCenter(zoomRef.current - 0.15)}
+        onZoomIn={() => zoomKeepingCenter(zoomRef.current + 0.15)}
         onFit={fitZoom}
         onRoot={centreRoot}
         rootDisabledReason={rootAtCenter ? t.rootCentered : undefined}

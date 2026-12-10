@@ -383,7 +383,7 @@ export function LibraryPanel({
             {isActive ? <span className="km-lb">{t.activeMap}</span> : null}
             <span className="km-popwrap">
               <button
-                type="button"
+                type="button" className="km-libmore"
                 aria-label={t.moreActions}
                 title={t.moreActions}
                 aria-expanded={openMenuKey === key}
@@ -556,7 +556,7 @@ export function LibraryPanel({
             {folder ? (
               <span className="km-popwrap">
                 <button
-                  type="button"
+                  type="button" className="km-libmore"
                   aria-label={t.moreActions}
                   title={t.moreActions}
                   aria-expanded={openMenuKey === rowKey}

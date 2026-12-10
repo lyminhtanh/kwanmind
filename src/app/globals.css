@@ -61,6 +61,7 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-popscrim:hover { background: transparent; }
 .km-lb { color: var(--muted); font-size: var(--text-sm); }
 
+.km-stage { cursor: grab; } .km-stage:active { cursor: grabbing; }
 .km-stage { height: 100%; min-height: 0; overflow: auto; touch-action: none; border-radius: var(--radius-stage); background: transparent; position: relative; }
 .km-center { display: flex; min-width: 100%; min-height: 100%; width: max-content; }
 .km-canvas { position: relative; transform-origin: 0 0; flex: none; margin: auto; }
@@ -406,13 +407,13 @@ html.easy-read .km-guide { font-size: calc(var(--text-easy) * var(--text-scale, 
 .km-guidehead .km-sprout { flex: none; }
 .km-drawerscrim { position: fixed; inset: 0; top: var(--km-top-h, 0px); z-index: 38; background: var(--scrim); border-radius: 0; padding: 0; min-height: 0; }
 .km-drawerscrim:hover { background: var(--scrim); }
-.km-libdrawer { position: fixed; left: 0; top: var(--km-top-h, 0px); bottom: 0; width: min(320px, 88vw); background: var(--bg); color: var(--ink); z-index: 39; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md); }
+.km-libdrawer { position: fixed; left: 0; top: var(--km-top-h, 0px); bottom: 0; width: min(92vw, 360px); background: var(--bg); color: var(--ink); z-index: 39; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md); }
 /* ADR 0076: on wide screens the Thư viện is a sidebar below the topbar that
    pushes the canvas (and re-centres the dock over it) instead of covering both. */
 @media (min-width: 901px) {
-  .km-main.lib-open .km-section { margin-left: min(320px, 88vw); }
-  .km-main.lib-open .km-drawerscrim { left: min(320px, 88vw); }
-  .km-main.lib-open .km-dockw { left: min(320px, 88vw); }
+  .km-main.lib-open .km-section { margin-left: min(92vw, 360px); }
+  .km-main.lib-open .km-drawerscrim { left: min(92vw, 360px); }
+  .km-main.lib-open .km-dockw { left: min(92vw, 360px); }
 }
 .km-libdrawerhead { display: flex; align-items: center; justify-content: space-between; }
 .km-libdrawerbtns { display: flex; gap: var(--space-sm); }
@@ -438,6 +439,7 @@ html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }
 .km-main.presenting .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr); }
 .km-main.presenting .km-rail { display: none; }
 .km-presenting-hidden-bar { opacity: 0; pointer-events: none; }
+.km-present-hintstrip { position: fixed; left: 50%; transform: translateX(-50%); bottom: env(safe-area-inset-bottom, 0px); z-index: var(--z-pop); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-bottom: none; border-radius: var(--radius-panel) var(--radius-panel) 0 0; padding: 2px var(--space-md); font-size: var(--text-sm); opacity: 0.85; pointer-events: none; }
 .km-node.present-target { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--accent); }
 .km-present-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); display: flex; flex-direction: column; gap: var(--space-xs); align-items: center; max-width: min(720px, 96vw); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-sm) var(--space-md); transition: opacity 0.2s ease; }
 .km-present-meta { display: flex; align-items: center; gap: var(--space-md); font-size: var(--text-sm); white-space: nowrap; }
@@ -554,6 +556,8 @@ html.easy-read .km-node { min-height: 48px; }
 /* Synthesis #8: at ≤380px stack the Easy-read label over its pill so both words fit the header. */
 @media (max-width: 480px) { .km-topright > button.km-easybtn { flex-direction: column; } .km-top .km-easybtn-label { font-size: var(--text-caption); line-height: var(--leading-tight); white-space: nowrap; } }
 @media (max-width: 480px) { .km-top .km-seglabel { display: none; } }
+/* ADR 0077: theme quick-toggle yields header room on narrow widths; full picker stays in ⋯ Display. */
+@media (max-width: 640px) { .km-top .km-themebtn { display: none; } }
 /* ADR 0058: fit 360px header — rail button icon-only (aria-label kept), map name truncates. */
 @media (max-width: 480px) {
   .km-top { padding-inline: var(--space-xs); }
@@ -574,3 +578,27 @@ html.easy-read .km-node { min-height: 48px; }
 .km-task-switch-state{background:var(--chip);border:1px solid var(--line);border-radius:var(--radius-pill);padding:calc(var(--space-xs)*0.5) var(--space-sm);font-size:var(--text-sm);font-weight:600;line-height:1}
 .km-task-switch-track{display:inline-flex;align-items:center;width:52px;height:28px;flex:none;border-radius:var(--radius-pill);background:var(--line);border:1px solid var(--line);padding:2px}
 .km-task-switch-knob{width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--muted);box-shadow:var(--shadow-node)}
+
+/* Audit B-mobile (<400px): icon-only header (aria/title kept), map name ellipsises,
+   welcome is a bottom card with one primary CTA, floatbar stays inside the
+   viewport above the dock, library ⋯ is a fixed 44x44 target. Tokens only. */
+@media (max-width: 399px) {
+  html, body { overflow-x: hidden; }
+  .km-top { flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow: visible; }
+  .km-top .km-easy-label, .km-top .km-easybtn-label { display: none; }
+  .km-top .km-libwrap > button .km-easy-label, .km-top .km-morebtn .km-easy-label { display: none; }
+  /* Easy Read keeps header labels (ADR 0056/0058), even <400px. */
+  html.easy-read .km-top .km-easy-label { display: block; }
+  html.easy-read .km-top .km-easybtn-label { display: inline; }
+  .km-top .km-mapname { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .km-topright { min-width: 0; flex: none; }
+  .km-topright > *, .km-top .km-libwrap, .km-top .km-seg { flex: none; }
+  .km-top .km-morebtn { min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; }
+  .km-welcome { top: auto; bottom: calc(205px + env(safe-area-inset-bottom, 0px)); left: var(--space-sm); right: var(--space-sm); transform: none; width: auto; max-width: none; max-height: 38dvh; overflow-y: auto; flex-direction: column; align-items: stretch; justify-content: flex-start; border-radius: var(--radius-panel); text-align: left; pointer-events: none; }
+  .km-welcome button { pointer-events: auto; }
+  .km-welcome .km-welcome-secondary { display: none; }
+  .km-welcome-text { overflow-wrap: anywhere; }
+  .km-floatbar { max-width: calc(100vw - var(--space-md) * 2); bottom: calc(148px + env(safe-area-inset-bottom, 0px)); }
+  .km-main:has(.km-dockw-collapsed) .km-floatbar { bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); }
+}
+.km-libdrawer .km-libmore { min-width: 44px; min-height: 44px; width: 44px; height: 44px; max-width: 44px; max-height: 44px; padding: 0; flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; }

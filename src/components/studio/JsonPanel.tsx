@@ -44,6 +44,7 @@ interface Props {
   onSaveExternalAi?: (raw: string) => boolean;
   /** ADR 0074 Phase 1: coach entry at dead ends (share too-large, disabled save). */
   onAskAssistant?: (topic: string) => void;
+  multiLang?: boolean;
 }
 
 type TabId = "file" | "cloud" | "opml" | "share" | "extai";
@@ -74,6 +75,7 @@ export function JsonPanel({
   onClose,
   onSaveExternalAi,
   onAskAssistant,
+  multiLang,
 }: Props) {
   const opmlFileRef = useRef<HTMLInputElement | null>(null);
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -365,6 +367,7 @@ export function JsonPanel({
                   onImportOpmlFile?.(f);
                 })}
                 <p className="km-hint">{t.opmlLossy}</p>
+                {multiLang ? <p className="km-hint">{t.exportOneLanguage}</p> : null}
               </section>
             ) : null}
       {activeTab === "extai" && onSaveExternalAi ? (
