@@ -108,6 +108,7 @@ import {
   undoSession,
   jumpToSession,
   serializeHistory,
+  historyCapStatus,
   applyStoredHistory,
   type StoredHistory,
   type SessionState,
@@ -490,17 +491,22 @@ export function MindmapStudio() {
     setSession(fresh);
   }
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [HistoryPanelComp, setHistoryPanelComp] = useState<React.ComponentType<{ t: StudioStrings; session: SessionState; onJump: (i:number)=>void; onClear: ()=>void; onClose: ()=>void }> | null>(null);
+  const [HistoryPanelComp, setHistoryPanelComp] = useState<React.ComponentType<{ t: StudioStrings; session: SessionState; mapName: string; persistFailed?: boolean; onJump: (i:number)=>void; onClear: ()=>void; onTrim: (s: SessionState)=>void; onClose: ()=>void }> | null>(null);
+  const [histPersistFailed, setHistPersistFailed] = useState(false);
+  const histWarnedRef = useRef<string | null>(null);
+  const histQuotaRef = useRef<string | null>(null);
   useEffect(() => {
     if (!historyOpen || HistoryPanelComp) return;
     let alive = true;
     void import("./studio/HistoryPanel").then((m) => { if (alive) setHistoryPanelComp(() => m.default); });
     return () => { alive = false; };
   }, [historyOpen, HistoryPanelComp]);
-  // Device-local history persistence (ADR 0041): silent RAM-only fallback on quota.
+  // Device-local history persistence (ADR 0041 amend): quota fail is reported (once), RAM history continues.
   useEffect(() => {
     if (!session.undoStack.length && !session.redoStack.length) return;
-    try { window.localStorage.setItem(`kwanmind.history.v1:${active.id}`, JSON.stringify(serializeHistory(session))); } catch { /* quota */ }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- quota state mirrors the failed save
+    try { window.localStorage.setItem(`kwanmind.history.v1:${active.id}`, JSON.stringify(serializeHistory(session))); setHistPersistFailed(false); }
+    catch { setHistPersistFailed(true); }
   }, [session.undoStack, session.redoStack, session.currentAt, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const { map, sel, multi, editing, editDraft: editText, editSelectAll, linkFrom } = session;
   const storedUi = useSyncExternalStore(subscribeStored, readStoredUiLang, getViSnapshot);
@@ -2920,6 +2926,22 @@ export function MindmapStudio() {
     setIoErr(err);
     setIoMsg(msg);
   };
+  // ADR 0041 amend: quota-fail toast once per map/session; near-cap toast once until below 70%.
+  useEffect(() => {
+    if (!histPersistFailed) return;
+    const key = `quota:${active.id}`;
+    if (histQuotaRef.current === key) return;
+    histQuotaRef.current = key;
+    ioFeedback(t.histPersistFailed, true);
+  }, [histPersistFailed, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const st = historyCapStatus(session);
+    const key = `cap:${active.id}`;
+    if (st.steps < Math.floor(st.ramCap * 0.7) && histWarnedRef.current === key) histWarnedRef.current = null;
+    if (!st.near || histWarnedRef.current === key) return;
+    histWarnedRef.current = key;
+    ioFeedback(t.histCapNearToast.replace("{n}", String(st.steps)).replace("{cap}", String(st.ramCap)), true);
+  }, [session.undoStack.length, session.redoStack.length, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const cloudWriteError = (err: unknown, fileName: string) => {
     const name = err instanceof Error ? err.name : "";
     setCloudLastErrorKind("error");
@@ -5856,8 +5878,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         zoomLevel={zoomLevel}
       />
       {historyOpen && HistoryPanelComp ? (
-        <HistoryPanelComp t={t} session={session} onJump={(i) => { setSession((s) => jumpToSession(s, i)); setHistoryOpen(false); }}
-          onClear={() => { try { window.localStorage.removeItem(`kwanmind.history.v1:${active.id}`); } catch {} setSession((s) => ({ ...s, undoStack: [], redoStack: [], stepAt: [], redoAt: [], currentAt: undefined })); setHistoryOpen(false); }}
+        <HistoryPanelComp t={t} session={session} mapName={active.name} persistFailed={histPersistFailed} onJump={(i) => { setSession((s) => jumpToSession(s, i)); setHistoryOpen(false); }}
+          onTrim={(ns) => setSession(ns)}
+          onClear={() => { try { window.localStorage.removeItem(`kwanmind.history.v1:${active.id}`); } catch {} setSession((s) => ({ ...s, undoStack: [], redoStack: [], stepAt: [], redoAt: [], currentAt: undefined })); setHistPersistFailed(false); setHistoryOpen(false); }}
           onClose={() => setHistoryOpen(false)} />
       ) : null}
     </main>
