@@ -148,3 +148,16 @@ test("ADR 0079: mobile segmented shows words at 360+390, welcome close is square
     expect(doc).toBeLessThanOrEqual(w);
   }
 });
+
+test("EU vòng4 luồng6 điểm1: map-name cap widens only on wide headers, narrow unchanged", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".km-node").first().waitFor();
+  const cap = () => page.evaluate(() => getComputedStyle(document.querySelector(".km-top .km-mapname")!).maxWidth);
+  await page.setViewportSize({ width: 1200, height: 800 });
+  expect(await cap()).toBe("200px");
+  await page.setViewportSize({ width: 1500, height: 900 });
+  expect(await cap()).toBe("320px");
+  await page.setViewportSize({ width: 360, height: 740 });
+  const doc = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(doc).toBeLessThanOrEqual(360);
+});
