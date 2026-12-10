@@ -3739,17 +3739,18 @@ test("ADR0060 outline row at 360px wraps full labels below the topic without ove
   }
 });
 
-test("cloud panel: four flow cards, collapsed paste box, guarded sample reset (ADR 0064)", async ({ page }) => {
+test("cloud panel: five flow cards (external-AI after File, ADR 0065), collapsed paste box, guarded sample reset (ADR 0064)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
   const panel = page.locator("#km-io");
   const cards = panel.locator(".km-iocard");
-  await expect(cards).toHaveCount(4);
+  await expect(cards).toHaveCount(5);
   await expect(cards.nth(0)).toContainText("File & dán JSON");
-  await expect(cards.nth(1)).toContainText("Cloud & Đồng bộ");
-  await expect(cards.nth(2)).toContainText("Trao đổi định dạng (OPML)");
-  await expect(cards.nth(3)).toContainText("Chia sẻ & Xuất bản");
+  await expect(cards.nth(1)).toContainText("Tạo bằng AI ngoài");
+  await expect(cards.nth(2)).toContainText("Cloud & Đồng bộ");
+  await expect(cards.nth(3)).toContainText("Trao đổi định dạng (OPML)");
+  await expect(cards.nth(4)).toContainText("Chia sẻ & Xuất bản");
   // Paste box starts collapsed; export still works and reveals it.
   await expect(panel.locator("textarea")).toHaveCount(0);
   await page.getByRole("button", { name: "Xuất ra ô" }).click();

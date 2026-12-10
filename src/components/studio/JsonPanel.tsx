@@ -66,6 +66,7 @@ export function JsonPanel({
   const [extError, setExtError] = useState<string | null>(null);
   const [promptLang, setPromptLang] = useState<UiLang>(ui);
   const [promptCopied, setPromptCopied] = useState(false);
+  const [extOpen, setExtOpen] = useState(false);
   const previewExternal = (raw: string) => {
     try {
       const { state } = parseMindmapDetailed(JSON.parse(raw) as unknown);
@@ -186,6 +187,10 @@ export function JsonPanel({
             </button>
           </div>
           {promptCopied ? <p className="km-hint ok">{t.extAiCopied}</p> : null}
+          <button type="button" aria-expanded={extOpen} onClick={() => setExtOpen((v) => !v)}>
+            {t.extAiPreview} {extOpen ? "▴" : "▾"}
+          </button>
+          {extOpen ? (
           <textarea
             rows={6}
             spellCheck={false}
@@ -198,6 +203,7 @@ export function JsonPanel({
             placeholder={t.extAiPastePh}
             aria-label={t.extAiPastePh}
           />
+          ) : null}
           <div className="km-cloudrow">
             <button type="button" onClick={() => previewExternal(extRaw)} disabled={!extRaw.trim()}>
               {t.extAiPreview}
@@ -217,6 +223,7 @@ export function JsonPanel({
                 if (!f) return;
                 const raw = await f.text();
                 setExtRaw(raw);
+                setExtOpen(true);
                 previewExternal(raw);
               }}
             />
