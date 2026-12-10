@@ -69,6 +69,8 @@ interface Props {
   readAloud?: { label: string; onToggle: () => void } | null;
   studyToggles?: { id: string; label: string; pressed: boolean; onToggle: () => void }[];
   studyLoadError?: string | null;
+  onStudyRetry?: () => void;
+  definitionEmptyWarning?: string | null;
 }
 
 export function NotePanel({
@@ -122,6 +124,8 @@ export function NotePanel({
   readAloud = null,
   studyToggles,
   studyLoadError,
+  onStudyRetry,
+  definitionEmptyWarning,
 }: Props) {
   const [urlError, setUrlError] = useState(false);
   const [dueError, setDueError] = useState(false);
@@ -228,6 +232,7 @@ export function NotePanel({
           onChange={(e) => onDefinitionChange(e.target.value)}
           onKeyDown={onDefinitionKeyDown}
         />
+        {definitionEmptyWarning ? <div className="km-lb" role="note" style={{ marginTop: 4 }}>{definitionEmptyWarning}</div> : null}
         {langs.length > 1 ? (
           <div className="km-seg" role="group" aria-label={t.languageGroup} style={{ marginTop: 10 }}>
             {langs.map((lang) => (
@@ -266,7 +271,7 @@ export function NotePanel({
             <div role="group" aria-labelledby="km-due-label" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
               {duePicks.map((pick) => {
                 const pressed = dueValue === pick.value;
-                const label = pick.key === "today" ? t.dueToday : pick.key === "tomorrow" ? t.dueTomorrow : pick.key === "plus7" ? t.duePlus7 : t.dueWeekend;
+                const label = pick.key === "today" ? t.dueToday : pick.key === "tomorrow" ? t.dueTomorrow : pick.key === "plus7" ? t.duePlus7 : t.dueWeekendSat;
                 const [, mm, dd] = pick.value.split("-");
                 const dayLabel = curLang === "en" ? `${mm}/${dd}` : `${dd}/${mm}`;
                 return (
@@ -321,7 +326,7 @@ export function NotePanel({
               {item.id === "due" ? <div className="km-lb" data-testid="due-open-only-note" style={{ marginTop: 4 }}>{t.dueOpenOnlyNote}</div> : null}
               </div>
             ))}
-            {studyLoadError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{studyLoadError}</div> : null}
+            {studyLoadError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{studyLoadError}{onStudyRetry ? <> <button type="button" onClick={onStudyRetry} style={{ minHeight: 48 }}>{t.retryLoad}</button></> : null}</div> : null}
           </div>
         ) : null}
         {showStyleGroup ? (

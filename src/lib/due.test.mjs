@@ -40,4 +40,5 @@ test("ADR0052 quick picks: month/year edges, Saturday rule", () => {
   assert.equal(nextSaturdayISO("2026-12-13"),"2026-12-19"); // Sun -> +6
   assert.equal(nextSaturdayISO("2026-12-09"),"2026-12-12"); // Wed
   assert.deepEqual(dueQuickPicks("2026-12-31").map(x=>x.value),["2026-12-31","2027-01-01","2027-01-07","2027-01-02"]);
+  assert.deepEqual(dueQuickPicks("2026-12-12").map(x=>x.key),["today","tomorrow","plus7"]); // Saturday: weekend pick hidden, duplicates today
 });
