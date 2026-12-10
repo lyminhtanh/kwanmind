@@ -942,6 +942,7 @@ export function MindmapStudio() {
     fileName: string;
     resolve: (ok: boolean) => void;
   } | null>(null);
+  const [importConfirm, setImportConfirm] = useState<{ next: MapState; msg: string; title: string } | null>(null);
   const [cloudSaving, setCloudSaving] = useState(false);
   const cloudSavingRef = useRef(false);
   const [cloudLastErrorKind, setCloudLastErrorKind] = useState<CloudLastErrorKind>(null);
@@ -3664,9 +3665,6 @@ export function MindmapStudio() {
       const { state: next, skippedIcons, skippedExternalLinks, skippedShapes } = parseMindmapDetailed(
         JSON.parse(raw) as unknown,
       );
-      commit(next);
-      setCurLang(next.langs[0]);
-      pick(1);
       setIoErr(false);
       let msg = ui === "vi" ? `Đã nhập ${next.nodes.length} chủ đề.` : `Imported ${next.nodes.length} topics.`;
       if (skippedIcons.length) {
@@ -3696,11 +3694,30 @@ export function MindmapStudio() {
             ? ` Đã bỏ ${skippedExternalLinks.length} Liên kết ngoài: ${parts.join(", ")}.`
             : ` Skipped ${skippedExternalLinks.length} external links: ${parts.join(", ")}.`;
       }
-      setIoMsg(msg);
+      setImportConfirm({ next, msg, title: mapTitle(next) });
     } catch (err) {
       setIoErr(true);
       setIoMsg(err instanceof Error ? err.message : String(err));
     }
+  };
+
+  const applyImportReplace = () => {
+    if (!importConfirm) return;
+    const { next, msg } = importConfirm;
+    setImportConfirm(null);
+    commit(next);
+    setCurLang(next.langs[0]);
+    pick(1);
+    setIoMsg(msg);
+  };
+  const applyImportAddNew = () => {
+    if (!importConfirm) return;
+    const { next, title } = importConfirm;
+    setImportConfirm(null);
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    setLibEdited(addLibraryEntry(flushed, { id: newMapId(), name: title, updatedAt: Date.now(), state: next, folderId: null }));
+    setIoErr(false);
+    setIoMsg(t.impAddedNew.replace("{title}", title));
   };
 
   const copyIoText = () => {
@@ -5784,6 +5801,19 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           </div>
         </div>
       ) : null}
+      {importConfirm ? (
+        <div className="km-helpwrap">
+          <button className="km-helpscrim" aria-label={t.cancel} onClick={() => setImportConfirm(null)} />
+          <div className="km-help km-confirm" role="alertdialog" aria-modal="true" aria-label={t.impReplace}>
+            <p>{t.impConfirm.replace("{title}", importConfirm.title).replace("{n}", String(importConfirm.next.nodes.length)).replace("{current}", active.name)}</p>
+            <div className="km-confirmrow">
+              <button autoFocus onClick={() => setImportConfirm(null)}>{t.cancel}</button>
+              <button onClick={applyImportAddNew}>{t.impAddNew}</button>
+              <button className="km-danger" onClick={applyImportReplace}>{t.impReplace}</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {!guideOpen && !focusMode ? (
         <button
           type="button"
@@ -5866,6 +5896,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               session={session}
               onClose={closeFindReplace}
               onReplaceAll={findReplaceAll}
+              onUndo={undo}
             />
           </div>
         </div>
@@ -6011,7 +6042,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         zoomLevel={zoomLevel}
       />
       {historyOpen && HistoryPanelComp ? (
-        <HistoryPanelComp t={t} session={session} mapName={active.name} persistFailed={histPersistFailed} onJump={(i) => { setSession((s) => jumpToSession(s, i)); setHistoryOpen(false); }}
+        <HistoryPanelComp t={t} session={session} mapName={active.name} persistFailed={histPersistFailed} onJump={(i) => { setSession((s) => jumpToSession(s, i)); }}
           onTrim={(ns) => setSession(ns)}
           onClear={() => { try { window.localStorage.removeItem(`kwanmind.history.v1:${active.id}`); } catch {} setSession((s) => ({ ...s, undoStack: [], redoStack: [], stepAt: [], redoAt: [], currentAt: undefined })); setHistPersistFailed(false); setHistoryOpen(false); }}
           onClose={() => setHistoryOpen(false)} />

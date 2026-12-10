@@ -11,9 +11,10 @@ interface Props {
   session: SessionState;
   onClose: () => void;
   onReplaceAll: (query: string, replacement: string, exactMatch: boolean) => FindReplaceStats;
+  onUndo?: () => void;
 }
 
-export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll }: Props) {
+export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll, onUndo }: Props) {
   const [find, setFind] = useState("");
   const [replaceWith, setReplaceWith] = useState("");
   const [exactMatch, setExactMatch] = useState(false);
@@ -21,6 +22,7 @@ export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll }: Pr
   const [committedReplace, setCommittedReplace] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [showUndo, setShowUndo] = useState(false);
   const composingRef = useRef(false);
   const findRef = useRef<HTMLInputElement | null>(null);
   const replaceRef = useRef<HTMLInputElement | null>(null);
@@ -51,14 +53,11 @@ export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll }: Pr
     ];
     if (done.skipped > 0) parts.push(t.frSkipped.replace("{k}", String(done.skipped)));
     setNotice(parts.join(" "));
+    setShowUndo(done.occurrences > 0 && !!onUndo);
   };
   const requestReplace = () => {
     if (stats.occurrences === 0) return;
-    if (stats.occurrences > 20) {
-      setConfirmOpen(true);
-      return;
-    }
-    applyNow();
+    setConfirmOpen(true);
   };
   const cancelConfirm = () => {
     setConfirmOpen(false);
@@ -96,7 +95,7 @@ export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll }: Pr
           value={find}
           onChange={(e) => {
             setFind(e.target.value);
-            setNotice("");
+            setNotice(""); setShowUndo(false);
             if (!composingRef.current) setCommittedFind(e.target.value);
           }}
           onCompositionStart={() => {
@@ -128,7 +127,7 @@ export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll }: Pr
           value={replaceWith}
           onChange={(e) => {
             setReplaceWith(e.target.value);
-            setNotice("");
+            setNotice(""); setShowUndo(false);
             if (!composingRef.current) setCommittedReplace(e.target.value);
           }}
           onCompositionStart={() => {
@@ -142,7 +141,6 @@ export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll }: Pr
             if (isImeComposing(e.nativeEvent)) return;
             if (e.key === "Enter") {
               e.preventDefault();
-              requestReplace();
             } else if (e.key === "Escape") {
               e.preventDefault();
               e.stopPropagation();
@@ -157,7 +155,7 @@ export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll }: Pr
           checked={exactMatch}
           onChange={(e) => {
             setExactMatch(e.target.checked);
-            setNotice("");
+            setNotice(""); setShowUndo(false);
           }}
         />
         <span>{t.frExact}</span>
@@ -171,6 +169,11 @@ export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll }: Pr
       <p className="km-frnotice" role="status" aria-live="polite">
         {liveText}
       </p>
+      {showUndo && onUndo ? (
+        <button type="button" onClick={() => { onUndo(); setShowUndo(false); setNotice(""); }}>
+          {t.undone} (⌘Z)
+        </button>
+      ) : null}
       <div className="km-confirmrow">
         <button
           ref={replaceAllRef}
