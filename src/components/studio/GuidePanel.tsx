@@ -10,6 +10,7 @@ import { GUIDE_PASSAGES, nearestGuideTitles, searchGuide } from "@/lib/guide/pas
 import { askGuideModel, hasGuideAiConfig } from "@/lib/guide/ai-guide";
 import { matchDriveIntent, type DriveEvent, type DriveState } from "@/lib/guide/flow/drive-flow";
 import { GuideSetupCard } from "./GuideSetupCard";
+import { Shortcuts } from "./Shortcuts";
 import { GuideDriveCard } from "./GuideDriveCard";
 import type { StudioStrings, UiLang } from "./strings";
 import { Sprout } from "./Sprout";
@@ -37,6 +38,8 @@ interface Props {
   driveState?: DriveState;
   driveBusy?: boolean;
   onDriveEvent?: (event: DriveEvent) => void;
+  /** Re-enable smart hints (was in the old static help dialog). */
+  onShowHintsAgain?: () => void;
 }
 
 interface Bubble {
@@ -71,6 +74,7 @@ export function GuidePanel({
   driveState,
   driveBusy = false,
   onDriveEvent,
+  onShowHintsAgain,
 }: Props) {
   const [messages, setMessages] = useState<Bubble[]>([{ role: "guide", text: t.guideGreeting }]);
   const [input, setInput] = useState("");
@@ -310,6 +314,13 @@ export function GuidePanel({
             </div>
           )}
           <div className="km-guidetopics">
+            <details>
+              <summary>{t.shortcutsSection}</summary>
+              <Shortcuts ui={ui} />
+              {onShowHintsAgain ? (
+                <button type="button" onClick={onShowHintsAgain}>{t.showHintsAgain}</button>
+              ) : null}
+            </details>
             {GUIDE_PASSAGES.map((p) => (
               <details key={p.id}>
                 <summary>{ui === "vi" ? p.titleVi : p.titleEn}</summary>
