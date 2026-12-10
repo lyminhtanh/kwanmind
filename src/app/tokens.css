@@ -139,6 +139,7 @@
   --tracking-title: -0.01em;
   --tracking-wide: 0.06em;
   --control-min: 48px;
+  --io-rail: calc(var(--space-xl) * 9); /* ADR 0064 amend: split-pane rail ~215px from the space scale */
   --icon-stroke: 1.8;
   --z-dock: 20;
   --z-floatbar: 25;

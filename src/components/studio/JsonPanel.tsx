@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { mapTitle, parseMindmapDetailed } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
 
@@ -33,8 +33,14 @@ interface Props {
   onShareLink?: () => void;
   onSharePage?: () => void;
   onPublishPage?: () => void;
+  /** Map name shown as a badge in the modal header (ADR 0064 amend). */
+  mapName?: string;
+  /** Close the modal: backdrop, header/footer "Đóng"; Esc is handled by the parent ioOpen handler. */
+  onClose?: () => void;
   onSaveExternalAi?: (raw: string) => boolean;
 }
+
+type TabId = "file" | "cloud" | "opml" | "share" | "extai";
 
 export function JsonPanel({
   t,
@@ -57,8 +63,11 @@ export function JsonPanel({
   onShareLink,
   onSharePage,
   onPublishPage,
+  mapName,
+  onClose,
   onSaveExternalAi,
 }: Props) {
+  const opmlFileRef = useRef<HTMLInputElement | null>(null);
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const extFileRef = useRef<HTMLInputElement | null>(null);
   const [extRaw, setExtRaw] = useState("");
@@ -70,9 +79,7 @@ export function JsonPanel({
   const previewExternal = (raw: string) => {
     try {
       const { state } = parseMindmapDetailed(JSON.parse(raw) as unknown);
-      setExtPreview(
-        t.extAiPreviewOk.replace("{name}", mapTitle(state)).replace("{n}", String(state.nodes.length)),
-      );
+      setExtPreview(t.extAiPreviewOk.replace("{name}", mapTitle(state)).replace("{n}", String(state.nodes.length)));
       setExtError(null);
     } catch (err) {
       setExtPreview(null);
@@ -85,13 +92,16 @@ export function JsonPanel({
       if (!res.ok) throw new Error(String(res.status));
       await navigator.clipboard.writeText(await res.text());
       setPromptCopied(true);
-    } catch {
-      setPromptCopied(false);
-    }
+    } catch { setPromptCopied(false); }
   };
-  const opmlFileRef = useRef<HTMLInputElement | null>(null);
+  const jsonFileRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [tab, setTab] = useState<TabId>("file");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
+  const [jsonFileName, setJsonFileName] = useState<string | null>(null);
+  const [opmlFileName, setOpmlFileName] = useState<string | null>(null);
   // External text (Export / Copy / share link / file import) opens the box so
   // the result is visible; the handlers below work from the closed state too.
   const [prevText, setPrevText] = useState(text);
@@ -103,69 +113,232 @@ export function JsonPanel({
     setPasteOpen(true);
     fn();
   };
+  // Modal a11y (ADR 0064 amend): focus lands inside on open; Tab is trapped.
+  // Esc keeps using the parent's single ioOpen handler; the parent returns
+  // focus to the trigger (focusCloudBtn) when it closes via onClose/Esc.
+  useEffect(() => {
+    closeBtnRef.current?.focus();
+  }, []);
+  const trapTab = (e: React.KeyboardEvent) => {
+    if (e.key !== "Tab" || !dialogRef.current) return;
+    const els = Array.from(
+      dialogRef.current.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+    if (!els.length) return;
+    const first = els[0];
+    const last = els[els.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
+  const tabs: { id: TabId; label: string }[] = [
+    { id: "file", label: t.ioCardFile },
+    ...(onSaveExternalAi ? [{ id: "extai" as TabId, label: t.extAiCard }] : []),
+    ...(cloud ? [{ id: "cloud" as TabId, label: t.ioCardCloud }] : []),
+    { id: "opml", label: t.ioCardOpml },
+    ...(onShareLink ? [{ id: "share" as TabId, label: t.ioCardShare }] : []),
+  ];
+  const activeTab = tabs.some((x) => x.id === tab) ? tab : "file";
+
+  // Footer primary repeats only the dominant action of the active tab; every
+  // action also stays in the detail panel (ADR 0064 amend, decision 2).
+  // Drive save from the panel can open the guide Drive card (no token yet):
+  // close the modal first so the card is not hidden behind the scrim.
+  const driveSave = () => {
+    onClose?.();
+    onSaveToDrive?.();
+  };
+  const primary: { label: string; run: () => void } | null =
+    activeTab === "file"
+      ? { label: t.exp, run: withPaste(onExport) }
+      : activeTab === "cloud" && cloud?.fileName && onSaveCloud
+        ? { label: t.saveToCloud, run: onSaveCloud }
+        : activeTab === "cloud" && onSaveToDrive
+          ? { label: t.saveToDrive, run: driveSave }
+        : activeTab === "opml" && onExportOpml
+          ? { label: t.exportOpml, run: onExportOpml }
+          : activeTab === "share" && onShareLink
+            ? { label: t.shareLink, run: onShareLink }
+            : null;
+
+  const filePicker = (
+    label: string,
+    accept: string,
+    inputRef: React.RefObject<HTMLInputElement | null>,
+    chosen: string | null,
+    onPick: (file: File) => void,
+  ) => (
+    <div className="km-cloudrow">
+      <button type="button" onClick={() => inputRef.current?.click()}>
+        {label}
+      </button>
+      <span className="km-cloudname" title={chosen ?? undefined}>
+        {chosen ?? t.ioNoFileChosen}
+      </span>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={accept}
+        hidden
+        aria-label={label}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) onPick(file);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+
   return (
-    <div id="km-io" style={{ display: "block", marginBottom: 12 }}>
-      <section className="km-iocard" aria-label={t.ioCardFile}>
-        <h3 className="km-iocard-t">{t.ioCardFile}</h3>
-        <div className="km-bar">
-          <button onClick={withPaste(onImport)}>{t.imp}</button>
-          <button onClick={withPaste(onExport)}>{t.exp}</button>
-          <button onClick={withPaste(onCopy)}>{t.cp}</button>
-        </div>
-        <label className="km-lb">
-          {t.orFile}{" "}
-          <input
-            type="file"
-            accept=".json,application/json"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) onFile(file);
-            }}
-          />
-        </label>
-        <div>
+    <div className="km-helpwrap" id="km-io">
+      <button
+        className="km-helpscrim"
+        aria-label={t.closePanel}
+        onClick={() => onClose?.()}
+      />
+      <div
+        ref={dialogRef}
+        className="km-help km-iosplit"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.ioTitle}
+        onKeyDown={trapTab}
+      >
+        <div className="km-helphead km-iohead">
+          <b>{t.ioTitle}</b>
+          {mapName ? (
+            <span className="km-iobadge" title={mapName}>
+              {mapName}
+            </span>
+          ) : null}
           <button
             type="button"
-            aria-expanded={pasteOpen}
-            onClick={() => setPasteOpen((v) => !v)}
+            ref={closeBtnRef}
+            aria-label={t.closePanel}
+            onClick={() => onClose?.()}
           >
-            {t.pasteJson} {pasteOpen ? "▴" : "▾"}
+            ✕
           </button>
-          {pasteOpen ? (
-            <textarea
-              rows={8}
-              spellCheck={false}
-              value={text}
-              onChange={(e) => onTextChange(e.target.value)}
-              placeholder={ui === "vi" ? "Dán mindmap.json vào đây" : "Paste mindmap.json here"}
-            />
-          ) : null}
         </div>
-        <div className="km-iorest">
-          <span className="km-iorest-label">{t.resetSection}</span>
-          {resetArmed ? (
-            <>
-              <p className="km-hint">{t.resetConfirm}</p>
-              <div className="km-bar">
-                <button
-                  onClick={() => {
-                    setResetArmed(false);
-                    onReset();
-                  }}
-                >
-                  {t.resetConfirmBtn}
-                </button>
-                <button onClick={() => setResetArmed(false)}>{t.cancel}</button>
-              </div>
-            </>
-          ) : (
-            <button type="button" className="km-ioreset" onClick={() => setResetArmed(true)}>
-              {t.reset}
-            </button>
-          )}
-        </div>
-      </section>
-      {onSaveExternalAi ? (
+        <div className="km-iobody">
+          <nav className="km-iorail" aria-label={t.ioTitle}>
+            {tabs.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                aria-current={activeTab === x.id ? "true" : undefined}
+                onClick={() => setTab(x.id)}
+              >
+                {x.label}
+              </button>
+            ))}
+          </nav>
+          <div className="km-iodetail">
+            {activeTab === "file" ? (
+              <section className="km-iocard" aria-label={t.ioCardFile}>
+                <h3 className="km-iocard-t">{t.ioCardFile}</h3>
+                <div className="km-bar">
+                  <button onClick={withPaste(onImport)}>{t.imp}</button>
+                  <button onClick={withPaste(onExport)}>{t.exp}</button>
+                  <button onClick={withPaste(onCopy)}>{t.cp}</button>
+                </div>
+                {filePicker(t.orFile, ".json,application/json", jsonFileRef, jsonFileName, (f) => {
+                  setJsonFileName(f.name);
+                  onFile(f);
+                })}
+                <div>
+                  <button
+                    type="button"
+                    aria-expanded={pasteOpen}
+                    onClick={() => setPasteOpen((v) => !v)}
+                  >
+                    {t.pasteJson} {pasteOpen ? "▴" : "▾"}
+                  </button>
+                  {pasteOpen ? (
+                    <textarea
+                      rows={8}
+                      spellCheck={false}
+                      value={text}
+                      onChange={(e) => onTextChange(e.target.value)}
+                      placeholder={ui === "vi" ? "Dán mindmap.json vào đây" : "Paste mindmap.json here"}
+                    />
+                  ) : null}
+                </div>
+                <div className="km-iorest">
+                  <span className="km-iorest-label">{t.resetSection}</span>
+                  {resetArmed ? (
+                    <>
+                      <p className="km-hint">{t.resetConfirm}</p>
+                      <div className="km-bar">
+                        <button
+                          onClick={() => {
+                            setResetArmed(false);
+                            onReset();
+                          }}
+                        >
+                          {t.resetConfirmBtn}
+                        </button>
+                        <button onClick={() => setResetArmed(false)}>{t.cancel}</button>
+                      </div>
+                    </>
+                  ) : (
+                    <button type="button" className="km-ioreset" onClick={() => setResetArmed(true)}>
+                      {t.reset}
+                    </button>
+                  )}
+                </div>
+              </section>
+            ) : null}
+            {activeTab === "cloud" && cloud ? (
+              <section className="km-iocard" aria-label={t.ioCardCloud}>
+                <h3 className="km-iocard-t">{t.ioCardCloud}</h3>
+                {cloud.fileName ? (
+                  <div className="km-cloudrow">
+                    <span className="km-cloudname km-cloudlinked" title={cloud.fileName}>
+                      {t.cloudLinked} {cloud.fileName} · {cloud.dirty ? t.notSavedToCloud : t.savedToCloud}
+                    </span>
+                    <button onClick={onSaveCloud}>{t.saveToCloud}</button>
+                    <button onClick={onUnlinkCloud}>{t.unlinkFile}</button>
+                  </div>
+                ) : (
+                  <>
+                    {cloud.supported ? (
+                      <div className="km-cloudrow">
+                        <button onClick={onSaveCloud}>{t.saveToCloud}</button>
+                        <button onClick={driveSave}>{t.saveToDrive}</button>
+                      </div>
+                    ) : (
+                      <div className="km-cloudrow">
+                        <button onClick={driveSave}>{t.saveToDrive}</button>
+                      </div>
+                    )}
+                    <p className="km-hint">{cloud.supported ? t.driveDesktopHint : t.cloudUnsupported}</p>
+                  </>
+                )}
+              </section>
+            ) : null}
+            {activeTab === "opml" ? (
+              <section className="km-iocard" aria-label={t.ioCardOpml}>
+                <h3 className="km-iocard-t">{t.ioCardOpml}</h3>
+                <div className="km-cloudrow">
+                  <button onClick={onExportOpml}>{t.exportOpml}</button>
+                </div>
+                {filePicker(t.importOpml, ".opml,text/x-opml,application/xml", opmlFileRef, opmlFileName, (f) => {
+                  setOpmlFileName(f.name);
+                  onImportOpmlFile?.(f);
+                })}
+                <p className="km-hint">{t.opmlLossy}</p>
+              </section>
+            ) : null}
+      {activeTab === "extai" && onSaveExternalAi ? (
         <section className="km-iocard" aria-label={t.extAiCard}>
           <h3 className="km-iocard-t">{t.extAiCard}</h3>
           <p className="km-hint">{t.extAiLead}</p>
@@ -247,77 +420,44 @@ export function JsonPanel({
           <p className="km-hint">{t.extAiPrivacy}</p>
         </section>
       ) : null}
-      {cloud ? (
-        <section className="km-iocard" aria-label={t.ioCardCloud}>
-          <h3 className="km-iocard-t">{t.ioCardCloud}</h3>
-          {cloud.fileName ? (
-            <div className="km-cloudrow">
-              <span className="km-cloudname km-cloudlinked" title={cloud.fileName}>
-                {t.cloudLinked} {cloud.fileName} · {cloud.dirty ? t.notSavedToCloud : t.savedToCloud}
-              </span>
-              <button onClick={onSaveCloud}>{t.saveToCloud}</button>
-              <button onClick={onUnlinkCloud}>{t.unlinkFile}</button>
-            </div>
-          ) : (
-            <>
-              {cloud.supported ? (
+            {activeTab === "share" && onShareLink ? (
+              <section className="km-iocard" aria-label={t.ioCardShare}>
+                <h3 className="km-iocard-t">{t.ioCardShare}</h3>
                 <div className="km-cloudrow">
-                  <button onClick={onSaveCloud}>{t.saveToCloud}</button>
-                  <button onClick={onSaveToDrive}>{t.saveToDrive}</button>
+                  <button onClick={onShareLink}>{t.shareLink}</button>
                 </div>
-              ) : (
-                <div className="km-cloudrow">
-                  <button onClick={onSaveToDrive}>{t.saveToDrive}</button>
-                </div>
-              )}
-              <p className="km-hint">{cloud.supported ? t.driveDesktopHint : t.cloudUnsupported}</p>
-            </>
-          )}
-        </section>
-      ) : null}
-      <section className="km-iocard" aria-label={t.ioCardOpml}>
-        <h3 className="km-iocard-t">{t.ioCardOpml}</h3>
-        <div className="km-cloudrow">
-          <button onClick={onExportOpml}>{t.exportOpml}</button>
-          <button onClick={() => opmlFileRef.current?.click()}>{t.importOpml}</button>
-          <input
-            ref={opmlFileRef}
-            type="file"
-            accept=".opml,text/x-opml,application/xml"
-            hidden
-            aria-label={t.importOpml}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) onImportOpmlFile?.(file);
-              e.target.value = "";
-            }}
-          />
-        </div>
-        <p className="km-hint">{t.opmlLossy}</p>
-      </section>
-      {onShareLink ? (
-        <section className="km-iocard" aria-label={t.ioCardShare}>
-          <h3 className="km-iocard-t">{t.ioCardShare}</h3>
-          <div className="km-cloudrow">
-            <button onClick={onShareLink}>{t.shareLink}</button>
+                <p className="km-hint">{t.sharePrivacy}</p>
+                {onSharePage ? (
+                  <div className="km-cloudrow">
+                    <button onClick={onSharePage}>{t.sharePage}</button>
+                  </div>
+                ) : null}
+                {onPublishPage ? (
+                  <>
+                    <div className="km-cloudrow">
+                      <button onClick={onPublishPage}>{t.publishPage}</button>
+                    </div>
+                    <p className="km-hint">{t.publishPrivacy}</p>
+                  </>
+                ) : null}
+              </section>
+            ) : null}
           </div>
-          <p className="km-hint">{t.sharePrivacy}</p>
-          {onSharePage ? (
-            <div className="km-cloudrow">
-              <button onClick={onSharePage}>{t.sharePage}</button>
-            </div>
+        </div>
+        <div className="km-iofoot">
+          <span className={`km-hint km-iofoot-status ${msg ? (err ? "err" : "ok") : ""}`} role={msg ? "status" : undefined}>
+            {msg}
+          </span>
+          <button type="button" onClick={() => onClose?.()}>
+            {t.closePanel}
+          </button>
+          {primary ? (
+            <button type="button" onClick={primary.run}>
+              {primary.label}
+            </button>
           ) : null}
-          {onPublishPage ? (
-            <>
-              <div className="km-cloudrow">
-                <button onClick={onPublishPage}>{t.publishPage}</button>
-              </div>
-              <p className="km-hint">{t.publishPrivacy}</p>
-            </>
-          ) : null}
-        </section>
-      ) : null}
-      {msg ? <p className={`km-hint ${err ? "err" : "ok"}`}>{msg}</p> : null}
+        </div>
+      </div>
     </div>
   );
 }
