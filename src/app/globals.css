@@ -258,6 +258,13 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-frnotice { min-height: 1.4em; margin-top: var(--space-xs); }
 .km-frconfirm { margin-top: calc(var(--space-xs) * 3.5); padding-top: calc(var(--space-xs) * 3.5); border-top: 1px solid var(--line); }
 .km-menuitemrow { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); width: 100%; }
+/* ADR 0064: layout row — bold label left, muted value right-aligned, one chevron at far edge. */
+.km-layoutrow { display: flex; align-items: center; gap: var(--space-md); width: 100%; }
+.km-layoutname { font-weight: 600; }
+.km-layoutvalue { margin-left: auto; color: var(--muted); white-space: nowrap; }
+/* ADR 0064: short cloud badge text next to dot, only >=900px container; clean/unlinked render no badge. */
+.km-cloudbadge { display: none; margin-left: var(--space-xs); font-size: var(--text-caption); color: var(--danger); white-space: nowrap; }
+@media (min-width: 900px) { .km-cloudbadge { display: inline; } }
 .km-togglepill { flex: none; min-width: 3.5rem; min-height: var(--control-min); display: inline-flex; align-items: center; justify-content: center; padding: var(--space-xs) var(--space-sm); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
 .km-togglepill.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .km-toggleitem { min-height: var(--control-min); }
@@ -437,12 +444,14 @@ html.easy-read .km-node { min-height: 48px; }
 .km-ol .km-ol-edit { min-height: var(--control-min); }
 /* ADR 0058: narrow header status indicators (hidden >480px). */
 .km-narrow-lockchip { display: none; }
-.km-narrow-clouddot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; margin-left: -4px; }
+.km-narrow-clouddot { display: inline-flex; align-items: center; flex: none; margin-left: -4px; }
+.km-narrow-clouddot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; }
 @media (max-width: 480px) {
   .km-top .km-libwrap > button { display: flex; min-width: var(--control-min); min-height: var(--control-min); }
   .km-narrow-lockchip { display: inline-flex; align-items: center; gap: 2px; font-size: var(--text-caption); white-space: nowrap; }
   .km-narrow-lockchip svg { width: 14px; height: 14px; }
-  .km-narrow-clouddot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; margin-left: -4px; }
+  .km-narrow-clouddot { display: inline-flex; align-items: center; flex: none; margin-left: -4px; }
+.km-narrow-clouddot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; }
   .km-guidefab { width: var(--control-min); height: var(--control-min); bottom: calc(158px + env(safe-area-inset-bottom, 0px)); }
 }
 
