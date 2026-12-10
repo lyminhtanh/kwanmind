@@ -10,8 +10,10 @@ slice 9 `outline-search.ts` ([PR #302](https://github.com/lyminhtanh/kwanmind/pu
 slice 10 `library-search.ts` ([PR #303](https://github.com/lyminhtanh/kwanmind/pull/303)),
 slice 11 library folders/trash ([PR #306](https://github.com/lyminhtanh/kwanmind/pull/306)),
 slice 12 topic-color helpers ([PR #305](https://github.com/lyminhtanh/kwanmind/pull/305)),
-slice 14 topic media setters ([PR #309](https://github.com/lyminhtanh/kwanmind/pull/309)).
-Đang mở: slice 13 layout-mode ([PR #308](https://github.com/lyminhtanh/kwanmind/pull/308)).
+slice 14 topic media setters ([PR #309](https://github.com/lyminhtanh/kwanmind/pull/309)),
+slice 13 layout-mode ([PR #308](https://github.com/lyminhtanh/kwanmind/pull/308)).
+Đang mở: slice 15 layout-mode primitives ([PR #311](https://github.com/lyminhtanh/kwanmind/pull/311)),
+slice 16 flattenOutline ([PR #312](https://github.com/lyminhtanh/kwanmind/pull/312)).
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và toàn bộ lát UI-state L5–L7 chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 

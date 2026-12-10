@@ -7,6 +7,8 @@ import { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCou
 import { foldForSearch, searchOutlineDetailed } from "./outline-search.ts";
 import { patch } from "./patch.ts";
 export { patch };
+import { flattenOutline } from "./outline-flatten.ts";
+export { flattenOutline };
 
 export { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText };
 import {
@@ -22,8 +24,8 @@ export { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank };
 // ADR 0097 slice 13: LayoutMode/normalizeLayoutMode/topicSize live in
 // ./layout-mode.ts; imported (still used below) and re-exported here
 // temporarily until the barrel-removal slice.
-import { normalizeLayoutMode, topicSize, type LayoutMode } from "./layout-mode.ts";
-export { normalizeLayoutMode, topicSize };
+import { normalizeLayoutMode, topicSize, ROOT_LAYOUT_GAP, type LayoutMode } from "./layout-mode.ts";
+export { normalizeLayoutMode, topicSize, ROOT_LAYOUT_GAP };
 export type { LayoutMode };
 import {
   ATTACHMENTS_MAX_PER_TOPIC,
@@ -181,28 +183,6 @@ export function countHiddenSearchMatches(
   // derived textOf), counted over topics below the cap.
   return searchOutlineDetailed(state, Number.MAX_SAFE_INTEGER, foldedQuery, onlyUnfinished, textOf)
     .filter((h) => h.topic.level > maxLevel).length;
-}
-
-
-/**
- * Depth-first order for the outline view. With `onlyUnfinished`, a topic
- * stays only when it is an unfinished checkbox topic or has one below it.
- */
-export function flattenOutline(
-  state: MapState,
-  maxLevel: number,
-  onlyUnfinished = false,
-): Topic[] {
-  const walk = (n: Topic): Topic[] => {
-    const kids = n.collapsed ? [] : childrenOf(state, n.id).filter((c) => c.level <= maxLevel);
-    const below = kids.flatMap(walk);
-    const selfUnfinished = n.done !== null && !n.done;
-    if (onlyUnfinished && !selfUnfinished && !below.length) return [];
-    return [n, ...below];
-  };
-  return rootsOf(state)
-    .filter((r) => r.level <= maxLevel)
-    .flatMap(walk);
 }
 
 
@@ -521,9 +501,6 @@ export interface AutoLayoutOptions extends NodeSizeOptions {
  * between the centres of its first and last visible children. Only
  * visible topics move — hidden topics keep their stored positions.
  */
-/** Gap between separate root trees in a multi-root layout (ADR 0068). */
-export const ROOT_LAYOUT_GAP = 72;
-
 type LayoutOneFn = (state: MapState, maxLevel: number, opts: AutoLayoutOptions, rootId: number) => MapState;
 
 /** Multi-root stacking (ADR 0068): lay out each root with the single-tree
