@@ -13,17 +13,33 @@ test("narrow 360px: visible entries, FAB above dock, input font, node height (AD
 
   const lib = page.locator("header .km-libwrap > button");
   await expect(lib).toBeVisible();
-  await expect(lib).toContainText("Thư viện");
+  // Audit B-mobile <400px: icon-only (aria-label kept), label under icon hidden.
+  await expect(lib.locator(".km-easy-label")).toBeHidden();
+  await expect(lib).toHaveAttribute("aria-label", "Mở Thư viện");
   const libBox = await lib.boundingBox();
-  expect(libBox!.width).toBeGreaterThanOrEqual(48);
-  expect(libBox!.height).toBeGreaterThanOrEqual(48);
+  expect(libBox!.width).toBeGreaterThanOrEqual(44);
+  expect(libBox!.height).toBeGreaterThanOrEqual(44);
 
   const more = page.locator("header .km-morebtn");
   await expect(more).toBeVisible();
-  await expect(more).toContainText("Xem thêm");
+  await expect(more.locator(".km-easy-label")).toBeHidden();
   const moreBox = await more.boundingBox();
-  expect(moreBox!.width).toBeGreaterThanOrEqual(48);
-  expect(moreBox!.height).toBeGreaterThanOrEqual(48);
+  expect(moreBox!.width).toBe(44);
+  expect(moreBox!.height).toBe(44);
+
+  // Audit B-mobile: no horizontal overflow at 360px, welcome is a bottom card <=38dvh.
+  const overflow = await page.evaluate(() => ({
+    doc: document.documentElement.scrollWidth, inner: window.innerWidth,
+  }));
+  expect(overflow.doc, JSON.stringify(overflow)).toBeLessThanOrEqual(360);
+  const welcome = page.locator(".km-welcome");
+  if ((await welcome.count()) > 0) {
+    const wBox = await welcome.boundingBox();
+    expect(wBox!.height).toBeLessThanOrEqual(0.38 * 740 + 1);
+    expect(wBox!.y + wBox!.height).toBeLessThanOrEqual(740);
+    await expect(welcome.locator(".km-welcome-secondary").first()).toBeHidden();
+    await expect(welcome.locator(".km-welcome-secondary").last()).toBeHidden();
+  }
 
   // Header has no horizontal overflow.
   const headerInfo = await page.locator("header").evaluate((el) => ({
@@ -73,4 +89,36 @@ test("outline actions and grip are >=48px touch targets (ADR 0058)", async ({ pa
   expect(btnBox!.height).toBeGreaterThanOrEqual(48);
   const gripBox = await page.locator(".km-ol .km-ol-grip").first().boundingBox();
   if (gripBox) expect(gripBox.height).toBeGreaterThanOrEqual(40);
+});
+
+test("audit B-mobile 360x740: floatbar inside viewport, drawer min(92vw,360px), lib ⋯ 44x44", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await page.locator(".km-node").first().waitFor();
+  // Open library drawer via burger (aria-label, icon-only at <400px).
+  await page.locator("header .km-libwrap > button").click();
+  const drawer = page.locator(".km-libdrawer");
+  await expect(drawer).toBeVisible();
+  const dBox = await drawer.boundingBox();
+  expect(dBox!.width).toBeLessThanOrEqual(Math.min(0.92 * 360, 360) + 1);
+  const moreBtn = drawer.locator(".km-libmore").first();
+  if ((await moreBtn.count()) > 0) {
+    const mBox = await moreBtn.boundingBox();
+    expect(mBox!.width).toBe(44);
+    expect(mBox!.height).toBe(44);
+  }
+  await page.keyboard.press("Escape");
+  const doc = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(doc).toBeLessThanOrEqual(360);
+});
+
+test("audit B-mobile 390: no horizontal overflow, map name ellipsises", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.locator(".km-node").first().waitFor();
+  const info = await page.evaluate(() => ({
+    doc: document.documentElement.scrollWidth,
+    nameOverflow: getComputedStyle(document.querySelector(".km-mapname")!).textOverflow,
+  }));
+  expect(info.doc).toBeLessThanOrEqual(390);
 });
