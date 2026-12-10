@@ -193,6 +193,24 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-helpscrim:hover { background: var(--scrim-strong); }
 .km-help { position: relative; background: var(--bg); color: var(--ink); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: calc(var(--space-xs) * 3.5) calc(var(--space-xs) * 5) calc(var(--space-xs) * 5); width: min(720px, 92vw); max-height: 88dvh; overflow: auto; }
 .km-helphead { display: flex; align-items: center; justify-content: space-between; }
+
+/* ADR 0064 amend: Cloud split-pane modal (desktop rail + detail; narrow pill strip). */
+.km-iosplit { display: flex; flex-direction: column; width: min(960px, 94vw); max-height: 88dvh; overflow: hidden; padding: var(--space-md); }
+.km-iohead { gap: var(--space-sm); padding-bottom: var(--space-sm); }
+.km-iobadge { flex: 0 1 auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-sm); }
+.km-iobody { display: flex; min-height: 0; flex: 1; gap: var(--space-md); }
+.km-iorail { display: flex; flex-direction: column; gap: var(--space-xs); width: var(--io-rail); flex: none; overflow-y: auto; }
+.km-iorail button { text-align: left; min-height: var(--control-min); }
+.km-iorail button[aria-current="true"] { background: var(--chip); color: var(--ink); }
+.km-iodetail { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.km-iofoot { display: flex; align-items: center; gap: var(--space-sm); border-top: 1px solid var(--line); padding-top: var(--space-sm); margin-top: var(--space-sm); }
+.km-iofoot-status { flex: 1; min-width: 0; margin: 0; }
+@media (max-width: 719px) {
+  .km-iobody { flex-direction: column; }
+  .km-iorail { flex-direction: row; width: auto; overflow-x: auto; overflow-y: hidden; padding-bottom: var(--space-xs); }
+  .km-iorail button { flex: none; border-radius: var(--radius-pill); }
+}
+
 .km-help .km-keys { margin-top: var(--space-xs); }
 .km-smartchip { position: fixed; left: 50%; transform: translateX(-50%); bottom: 86px; z-index: var(--z-pop); display: flex; gap: var(--space-sm); align-items: center; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-sm) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow); max-width: min(92vw, 560px); font-size: var(--text-sm); pointer-events: none; }
 .km-smartchip button { pointer-events: auto; min-width: var(--control-min); min-height: var(--control-min); padding: 2px calc(var(--space-xs) * 2.5); flex: none; }

@@ -1135,12 +1135,14 @@ test("cloud link: open creates a linked clean map, edits stay local until save, 
     await page.getByRole("menuitem", { name: "File bản đồ" }).click();
   };
   await openFilePanel();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
   await expect(page.locator(".km-cloudname")).toContainText("cloud-map.json");
-  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
   await expect(page.locator(".km-cloudname")).toContainText("Đã lưu lên mây");
   const written1 = await ev(() => (window as unknown as { __written: string[] }).__written);
   expect(written1.join("\n")).toContain("Con đã sửa");
-  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
   await page.waitForTimeout(300);
   expect(await ev(() => (window as unknown as { __written: string[] }).__written.length)).toBe(written1.length);
   await ev(() => {
@@ -1150,7 +1152,8 @@ test("cloud link: open creates a linked clean map, edits stay local until save, 
     parsed.root.c[0].t.en = "Outside child";
     w.__cloudContent = JSON.stringify(parsed);
   });
-  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("File trên mây đã thay đổi");
@@ -1159,19 +1162,22 @@ test("cloud link: open creates a linked clean map, edits stay local until save, 
   await ev(() => {
     (window as unknown as { __perm: string }).__perm = "denied";
   });
-  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
   await expect(page.locator("#km-io")).toContainText("Chưa được quyền ghi vào file");
   await ev(() => {
     const w = window as unknown as { __perm: string; __cloudContent: string };
     w.__perm = "granted";
     w.__cloudContent = "không phải json";
   });
-  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
   await expect(page.locator("#km-io")).toContainText("không phải File bản đồ hợp lệ");
   await ev(() => {
     (window as unknown as { __missing: boolean }).__missing = true;
   });
-  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
   await expect(page.locator("#km-io")).toContainText("Không còn tìm thấy file");
   await expect(page.locator(".km-cloudname")).toHaveCount(0);
 });
@@ -1187,9 +1193,11 @@ test("without File System Access there are no cloud buttons and the old panel st
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
   await expect(page.locator("#km-io")).toContainText("Trình duyệt này không giữ liên kết file");
-  await expect(page.getByRole("button", { name: "Lưu lên mây", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Xuất ra ô" }).click();
+  await expect(page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "File và dán JSON" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Xuất ra ô" }).first().click();
   await expect(page.locator("#km-io textarea")).toHaveValue(/"langs"/);
 });
 
@@ -1248,7 +1256,7 @@ test("command palette query folds accents, excludes nonexistent commands, and En
   await page.keyboard.press("Control+k");
   const box = page.getByRole("textbox", { name: "Tìm lệnh" });
   await box.fill("chu de goc");
-  await expect(page.getByRole("dialog", { name: "Tìm lệnh" }).locator(".km-paletteitem").first()).toContainText("Cuộn tới Chủ đề gốc");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" }).locator(".km-paletteitem").first()).toContainText("Cuộn tới Chủ đề gốc (giữ mức zoom hiện tại)");
   await box.fill("tạo bản đồ");
   await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).toContainText("Không có lệnh nào khớp.");
   await box.fill("Tokens");
@@ -2199,7 +2207,7 @@ test("lock state persists per map across reload and switching; export carries no
   await page.keyboard.press("Escape");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
-  await page.getByRole("button", { name: "Xuất ra ô" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Xuất ra ô" }).first().click();
   await expect(page.locator("#km-io textarea")).not.toHaveValue(/"locked"/);
 });
 
@@ -2505,11 +2513,13 @@ test("ADR 0064: dirty cloud shows dot + short 'Chưa lưu' at 900/1000px without
   await page.goto("/");
   const cloudBtn = page.locator("header .km-cloudbtn");
   await cloudBtn.click();
-  await page.getByRole("button", { name: "Lưu vào Google Drive của tôi" }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu vào Google Drive của tôi" }).first().click();
   await expect.poll(() => drive.created).toBe(1);
   await expect(page.locator(".km-cloudbadge")).toBeHidden();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await page.keyboard.press("Escape"); // Drive save closed the modal; the menu item reopened it
   await page.locator('[data-node-id="2"]').dblclick();
   await page.locator(".km-node .edit").fill("Mây bẩn 0064");
   await page.locator(".km-node .edit").press("Escape");
@@ -2535,11 +2545,13 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   await cloudBtn.click();
   await expect(page.locator("#km-io")).toBeVisible();
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
-  await page.getByRole("button", { name: "Lưu vào Google Drive của tôi" }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu vào Google Drive của tôi" }).first().click();
   await expect.poll(() => drive.created).toBe(1);
   await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await page.keyboard.press("Escape"); // reopened by the menu item; close before editing the canvas
   await page.locator('[data-node-id="2"]').dblclick();
   const editor = page.locator(".km-node .edit");
   await editor.fill("Drive đã sửa");
@@ -2550,17 +2562,18 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   await expect(page.locator("#km-io")).toBeVisible();
   await page.waitForTimeout(300);
   expect(drive.patched).toBe(0);
-  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
   await expect.poll(() => drive.patched).toBe(1);
   await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
   expect(drive.lastPatchBody).toContain("Drive đã sửa");
-  // Panel is still open from the dirty-press above: close it, then toggle cleanly.
-  await cloudBtn.click();
+  // Panel is still open from the dirty-press above: close it via the footer, then toggle cleanly.
+  await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
   await expect(page.locator("#km-io")).toHaveCount(0);
   await cloudBtn.click();
   await expect(page.locator("#km-io")).toBeVisible();
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
-  await cloudBtn.click();
+  await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
   await expect(page.locator("#km-io")).toHaveCount(0);
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
   await page.waitForTimeout(300);
@@ -2573,7 +2586,8 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   drive.unauthorized = true;
   await cloudBtn.click();
   await expect(page.locator("#km-io")).toBeVisible();
-  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
   await expect(cloudBtn).toHaveAttribute("aria-label", "Cần đăng nhập lại Google");
   // ADR 0067: relogin is handled inside the open panel, not by jumping to a card.
   await expect(page.locator("#km-io")).toBeVisible();
@@ -2590,10 +2604,12 @@ test("drive at 390px: the cloud status lives in the ⋯ menu and saving works fr
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Chưa liên kết file mây" }).click();
   await expect(page.locator("#km-io")).toBeVisible();
-  await page.getByRole("button", { name: "Lưu vào Google Drive của tôi" }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu vào Google Drive của tôi" }).first().click();
   await expect.poll(() => drive.created).toBe(1);
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await page.keyboard.press("Escape"); // reopened by the menu item; close before editing
   await page.locator('[data-node-id="2"]').click();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Escape");
@@ -2603,8 +2619,10 @@ test("drive at 390px: the cloud status lives in the ⋯ menu and saving works fr
   await expect(page.locator("#km-io")).toBeVisible();
   await page.waitForTimeout(300);
   expect(drive.patched).toBe(0);
-  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
   await expect.poll(() => drive.patched).toBe(1);
+  await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: /Đã lưu lên mây:/ })).toBeVisible();
 });
@@ -2639,7 +2657,8 @@ test("drive without OAuth env reports unconfigured and the FSA path still works"
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
-  await page.getByRole("button", { name: "Lưu vào Google Drive của tôi" }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu vào Google Drive của tôi" }).first().click();
   const card = page.getByTestId("drive-card");
   await expect(card).toBeVisible();
   await card.getByRole("button", { name: "Đăng nhập và lưu vào Drive" }).click();
@@ -2993,6 +3012,7 @@ async function openFilePanel(page: import("@playwright/test").Page) {
 }
 
 async function importOpml(page: import("@playwright/test").Page, name: string, content: string | Buffer) {
+  await page.getByRole("button", { name: "Trao đổi định dạng (OPML)" }).click();
   await page.locator('#km-io input[type="file"][accept*=".opml"]').setInputFiles({
     name,
     mimeType: "text/x-opml",
@@ -3105,7 +3125,8 @@ test("opml round-trip: Vietnamese text, multiline definition and hierarchy survi
   await expect(page.locator(".km-mapname")).toContainText("Bản đồ VI");
   await openFilePanel(page);
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Xuất OPML" }).click();
+  await page.getByRole("button", { name: "Trao đổi định dạng (OPML)" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Xuất OPML" }).first().click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toContain(".opml");
   const path = await download.path();
@@ -3293,21 +3314,19 @@ test("cloud toggle: clean press toggles the panel regardless of opener, Esc clos
   await cloudBtn.click();
   await expect(page.locator("#km-io")).toBeVisible();
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
-  await cloudBtn.click();
+  await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
   await expect(page.locator("#km-io")).toHaveCount(0);
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
   await expect(page.locator("#km-io")).toBeVisible();
-  await cloudBtn.click();
+  await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
   await expect(page.locator("#km-io")).toHaveCount(0);
   await page.keyboard.press("Control+k");
   await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("File bản đồ");
   await page.locator(".km-paletteitem", { hasText: "File bản đồ" }).first().click();
   await expect(page.locator("#km-io")).toBeVisible();
-  await page.keyboard.press("Control+k");
-  await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("File bản đồ");
-  await page.locator(".km-paletteitem", { hasText: "File bản đồ" }).first().click();
+  await page.keyboard.press("Escape");
   await expect(page.locator("#km-io")).toHaveCount(0);
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
@@ -3323,10 +3342,12 @@ test("cloud toggle (ADR 0067): a dirty press only toggles the panel — saving n
   const cloudBtn = page.locator("header .km-cloudbtn");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
-  await page.getByRole("button", { name: "Lưu vào Google Drive của tôi" }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu vào Google Drive của tôi" }).first().click();
   await expect.poll(() => drive.created).toBe(1);
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await page.keyboard.press("Escape");
   await expect(page.locator("#km-io")).toHaveCount(0);
   await page.locator('[data-node-id="2"]').dblclick();
   await page.locator(".km-node .edit").fill("Drive dirty again");
@@ -3336,18 +3357,12 @@ test("cloud toggle (ADR 0067): a dirty press only toggles the panel — saving n
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
   await expect(page.locator("#km-io")).toBeVisible();
-  await cloudBtn.click();
-  // ADR 0067: the header press closes the panel without saving.
-  await expect(page.locator("#km-io")).toHaveCount(0);
-  await page.waitForTimeout(300);
-  expect(drive.patched).toBe(0);
-  await cloudBtn.click();
-  await expect(page.locator("#km-io")).toBeVisible();
-  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
+  await page.getByRole("button", { name: "Đồng bộ mây" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
   await expect.poll(() => drive.patched).toBe(1);
   await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
   await expect(page.locator("#km-io")).toBeVisible();
-  await cloudBtn.click();
+  await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
   await expect(page.locator("#km-io")).toHaveCount(0);
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
 });
@@ -3805,15 +3820,18 @@ test("cloud panel: five flow cards (external-AI after File, ADR 0065), collapsed
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
   const panel = page.locator("#km-io");
   const cards = panel.locator(".km-iocard");
-  await expect(cards).toHaveCount(5);
+  // ADR 0064 amend + ADR 0065: split-pane modal — one detail card at a time; rail order File → External AI → Cloud → OPML → Share.
+  await expect(panel.locator(".km-iorail button")).toHaveCount(5);
+  await expect(panel.locator(".km-iorail button").nth(0)).toContainText("File và dán JSON");
+  await expect(panel.locator(".km-iorail button").nth(1)).toContainText("Tạo bằng AI ngoài");
+  await expect(panel.locator(".km-iorail button").nth(2)).toContainText("Đồng bộ mây");
+  await expect(panel.locator(".km-iorail button").nth(3)).toContainText("Trao đổi định dạng (OPML)");
+  await expect(panel.locator(".km-iorail button").nth(4)).toContainText("Chia sẻ và xuất bản");
+  await expect(cards).toHaveCount(1);
   await expect(cards.nth(0)).toContainText("File và dán JSON");
-  await expect(cards.nth(1)).toContainText("Tạo bằng AI ngoài");
-  await expect(cards.nth(2)).toContainText("Đồng bộ mây");
-  await expect(cards.nth(3)).toContainText("Trao đổi định dạng (OPML)");
-  await expect(cards.nth(4)).toContainText("Chia sẻ và xuất bản");
   // Paste box starts collapsed; export still works and reveals it.
   await expect(panel.locator("textarea")).toHaveCount(0);
-  await page.getByRole("button", { name: "Xuất ra ô" }).click();
+  await page.locator("#km-io").getByRole("button", { name: "Xuất ra ô" }).first().click();
   await expect(panel.locator("textarea")).toHaveValue(/"langs"/);
   // Sample reset sits at the end of card 1, muted, and needs confirmation.
   await panel.getByRole("button", { name: /Bắt đầu lại từ bản mẫu/ }).click();
@@ -3823,8 +3841,10 @@ test("cloud panel: five flow cards (external-AI after File, ADR 0065), collapsed
   await panel.getByRole("button", { name: /Bắt đầu lại từ bản mẫu/ }).click();
   await page.getByRole("button", { name: "Thay bằng bản mẫu" }).click();
   await expect(panel).toContainText("Đã nạp lại bản đồ mẫu.");
-  // One short hint per card/action, no stacked privacy wall.
+  // One short hint per card/action, no stacked privacy wall — each in its own tab.
+  await panel.getByRole("button", { name: "Trao đổi định dạng (OPML)" }).click();
   await expect(panel).toContainText("OPML chỉ giữ phân cấp, chữ và Định nghĩa");
-  await expect(cards.nth(4)).toContainText("Ai có link đều xem được toàn bộ chữ. Không hết hạn, không thu hồi.");
-  await expect(cards.nth(4)).toContainText("Trang chứa toàn bộ chữ và ảnh nhúng. Ai nhận file cũng đăng lại được.");
+  await panel.getByRole("button", { name: "Chia sẻ và xuất bản" }).click();
+  await expect(cards.nth(0)).toContainText("Ai có link đều xem được toàn bộ chữ. Không hết hạn, không thu hồi.");
+  await expect(cards.nth(0)).toContainText("Trang chứa toàn bộ chữ và ảnh nhúng. Ai nhận file cũng đăng lại được.");
 });

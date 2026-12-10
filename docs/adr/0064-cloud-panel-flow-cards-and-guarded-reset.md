@@ -1,6 +1,6 @@
 # ADR 0064: Panel File bản đồ chia theo card theo luồng — Paste JSON thu gọn, Reset sample có xác nhận
 
-Status: accepted (PO redesign panel Cloud/Nhập & Xuất; implemented; nhãn card + dòng liên kết amended theo PO lần 17). Nguồn: PO đối chiếu `JsonPanel.tsx` thật trên `origin/main@1fd90ac` (năm đoạn `km-hint` dài chèn giữa các hàng nút, 4 luồng trộn một khối phẳng, Reset sample ngang hàng Copy không confirm, textarea 8 dòng luôn mở, 2 cảnh báo riêng tư xếp chồng). Chỉ quyết định trình bày/thứ tự; không supersede ADR nào. File tên phân biệt với các ADR trùng số trong repo.
+Status: accepted (PO redesign panel Cloud/Nhập & Xuất; implemented; nhãn card + dòng liên kết amended theo PO lần 17; **amended split-pane modal** theo PO đối chiếu demo — demo đính kèm không chứa modal Cloud nên brief PO là nguồn yêu cầu, demo không phải bằng chứng thị giác). Nguồn: PO đối chiếu `JsonPanel.tsx` thật trên `origin/main@1fd90ac` (năm đoạn `km-hint` dài chèn giữa các hàng nút, 4 luồng trộn một khối phẳng, Reset sample ngang hàng Copy không confirm, textarea 8 dòng luôn mở, 2 cảnh báo riêng tư xếp chồng). Chỉ quyết định trình bày/thứ tự; không supersede ADR nào. File tên phân biệt với các ADR trùng số trong repo.
 
 ## Context
 
@@ -21,3 +21,10 @@ ADR 0006/0012 (explicit save, last-save-wins), 0026 (Drive backend), 0029 (OPML 
 ## Hệ quả chấp nhận
 
 Thêm một bước xác nhận cho Reset sample (hành vi mới, lý do mất dữ liệu thật); nhãn nút giữ nguyên để không phá thói quen hiện có.
+
+## Amend: split-pane modal (PO, cùng PR này)
+
+6. **Vỏ đổi từ 4 card dọc inline thành split-pane modal:** header (tiêu đề `ioTitle` + badge tên Bản đồ truncate + nút đóng) → desktop rail trái (`--io-rail` = `calc(var(--space-xl) * 9)`, token thang `--space-*`, không px/hex/Tailwind của demo) + detail cuộn độc lập → footer neo đáy (status `msg/err` trái, Đóng, primary). Hẹp <720px rail thành pill strip ngang, mỗi pill ≥ `--control-min` (48px). Một tab một lúc (mobile thua điểm "thấy nhiều luồng" — chấp nhận theo PO). Thứ tự/nhãn luồng giữ nguyên decision 1; cảnh báo giữ nguyên vị trí nguyên văn trong detail từng tab (`opmlLossy`, `driveDesktopHint`, `cloudUnsupported`, `sharePrivacy`, `publishPrivacy`), không lên footer.
+7. **Footer primary không thay detail:** footer chỉ lặp hành động trội nhất của tab (File→`exp`, Cloud→`saveToCloud`, OPML→`exportOpml`, Share→`shareLink`); đủ hành động của tab vẫn ở trong detail (một primary duy nhất không phủ 3 hành động/tab).
+8. **Modal a11y theo khuôn `.km-helpwrap` sẵn có:** `role=dialog` + `aria-modal=true`, scrim `--scrim-strong` + `--z-help` (dock bị che, không chồng dock); focus vào nút đóng khi mở, Tab trap trong dialog, backdrop/header/footer đóng qua `onClose` trả focus về nút mở panel; Esc đóng đúng một lớp qua handler `ioOpen` có sẵn ở parent. Đây là việc xây mới (trước PR này panel inline không có backdrop/trap) kèm e2e `cloud-split-pane.spec.ts`.
+9. **File picker chuẩn hoá:** JSON và OPML đều dùng nút tuỳ biến + pill tên file đã chọn (kiểu `.km-cloudname`), giữ `accept` + reset `e.target.value=""`; chưa chọn hiện `ioNoFileChosen`. Paste collapsible và Reset 2 bước inline giữ nguyên trong tab File (không modal xác nhận thứ hai, không xuống footer).
