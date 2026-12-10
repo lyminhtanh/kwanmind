@@ -467,8 +467,10 @@ export function LibraryPanel({
                           ))}
                         </>
                       ) : null}
+                      <span className="km-sep km-seph" aria-hidden="true" />
                       <button
                         role="menuitem"
+                        className="km-danger"
                         onClick={() => {
                           setOpenMenuKey(null);
                           onDelete(entry.id);
