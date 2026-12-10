@@ -2779,7 +2779,7 @@ test("pomodoro: off loads no package chunk; enabling loads it and a finished ses
   await page.waitForLoadState("networkidle");
   expect(pkgChunks).toHaveLength(0);
   await page.keyboard.press("Control+k");
-  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).not.toContainText("Bắt đầu phiên tập trung");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).not.toContainText("Bắt đầu phiên Hẹn giờ tập trung");
   await page.keyboard.press("Escape");
   await page.locator('[data-node-id="2"]').click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
@@ -2792,7 +2792,7 @@ test("pomodoro: off loads no package chunk; enabling loads it and a finished ses
   await expect(page.locator(".km-pomodorochip")).toContainText("Làm 10:00");
   await page.clock.fastForward(10 * 60 * 1000);
   await expect(panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" })).toBeVisible();
-  await expect(panel).toContainText("Phiên tập trung đã hoàn thành: 1");
+  await expect(panel).toContainText("Phiên của Hẹn giờ tập trung đã hoàn thành: 1");
   await panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" }).click();
   await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toBeChecked();
   await page.getByRole("button", { name: "Hoàn tác" }).click();
@@ -2836,7 +2836,7 @@ test("pomodoro: disabling mid-session hides chip and command; re-enabling keeps 
   await expect(page.locator(".km-pomodorochip")).toHaveCount(0);
   await expect(page.getByTestId("pomodoro-panel")).toHaveCount(0);
   await page.keyboard.press("Control+k");
-  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).not.toContainText("Bắt đầu phiên tập trung");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).not.toContainText("Bắt đầu phiên Hẹn giờ tập trung");
   await page.keyboard.press("Escape");
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("kwanmind.pomodoro.v1") ?? "null") as { sessions: unknown[]; settings: { workMin: number } });
   expect(stored.sessions).toHaveLength(1);

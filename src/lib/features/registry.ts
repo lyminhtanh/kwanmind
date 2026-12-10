@@ -43,7 +43,7 @@ export const FEATURES: FeatureManifest[] = [
         "../../features/pomodoro"
       ).then((m) => m.default),
     paletteCommands: [
-      { id: "pomodoro.open", label: { vi: "Bắt đầu phiên tập trung", en: "Start a focus session" } },
+      { id: "pomodoro.open", label: { vi: "Bắt đầu phiên Hẹn giờ tập trung", en: "Start a focus-timer session" } },
     ],
     ports: ["map.selection", "map.writeDone", "clock", "storage", "notify", "ui.palette", "ui.chip", "ui.openPanel"],
     storageNamespace: "kwanmind.pomodoro.v1",
