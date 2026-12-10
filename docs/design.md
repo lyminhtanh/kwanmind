@@ -11,8 +11,10 @@ and ADR 0004/0005 rather than as an in-app tab.
 
 - **Name**: Kwanmind — a play on *kawaii* and *mind*. Wordmark: **Kwan**mind.
 - **Tagline**: VI "Vẽ ý nghĩ, nhẹ như mây." EN "Mind maps, soft and simple."
-- **Mascot**: a small unicorn. It is the Chủ đề gốc, the logo, and the
-  empty/offline face. It never appears inside topic text.
+- **Mascot**: the Sprout (Mầm) — a root dot branching into three leaf-rounds
+  in mint. It is drawn on the first Chủ đề gốc, is the logo, and is the logo
+  of the Trợ lý vẽ bản đồ (Map guide assistant). The unicorn is retired
+  (`GLOSSARY.md` **Mầm**). It never appears inside topic text.
 - **Light kawaii**: the shell stays monochrome and quiet like a reading
   app. The cuteness is the mascot, rounded shapes (999px pills, 14–24px
   radii) and mint.
@@ -44,13 +46,28 @@ are CSS-variable sets on the stage; UI themes are `auto` (follows the OS),
 
 Deliberate v1 cuts, so the studio stays small and testable:
 
-- No lasso (rubber-band) selection, no pinch zoom, no two-finger drag.
-- No long-press multi-select on touch; Ctrl/⌘+click and Shift+click work.
+- Touch lasso: on touch, swiping empty canvas pans; multi-select on touch
+  goes through ⋯ "Chọn nhiều" instead. The mouse rubber-band (lasso) itself
+  is implemented: drag over empty canvas, Shift/Ctrl/⌘ adds to the selection,
+  Esc cancels (`Shortcuts.tsx`).
+- Pinch zoom IS implemented (two fingers on canvas); there is no separate
+  two-finger drag/pan gesture.
+- Long-press opens the context menu (topic, empty canvas, Library rows —
+  ADR 0049/0050) but does not itself start a touch multi-select; Ctrl/⌘+click
+  and Shift+click work with a mouse.
 - In Bố cục tự động, dragging vertically does not reorder siblings yet;
   dropping on a topic still re-parents, and empty drops snap back.
 - The brand and UX-research tabs of the mockup are docs here, not pages.
 
 Everything else in the mockup's Shortcuts table is implemented and shown
-under the studio: Tab child, Enter sibling, double-click edit, Esc /
-Ctrl+Enter to finish, Shift+Tab split, Ctrl/⌘+L cross-link, Del delete,
+under the studio (the live table is `Shortcuts.tsx`, generated partly from
+`KEY_CONTRACT`): Tab child, Enter sibling, double-click edit, Esc /
+Ctrl/⌘+Enter to finish, Tab/Shift+Tab indent/outdent while editing,
+Alt+Enter split at the cursor, Ctrl/⌘+L cross-link, Del delete,
 Ctrl/⌘+Z undo/redo, double-click empty space to add at that spot.
+
+Not yet built (do not document as features): share-link expiry and the local
+list of created links from ADR 0093 (Status: Proposed, ADR only — the code
+in `src/lib/share-link.ts` still has no `exp`, so read-only links still have
+no expiry and cannot be revoked, per ADR 0037), and a server-held shared
+session / live collaboration.
