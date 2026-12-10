@@ -55,6 +55,20 @@ test("one-term query can return a passage (ADR 0075 retrieval rule)", () => {
   assert.ok(searchGuide("opml", "en").some((h) => h.passage.id === "opml"));
 });
 
+test("EU vòng 4: khóa/mở khóa Bản đồ lands on lock-map, before the Library passage (VI+EN)", () => {
+  assert.equal(topId("khóa bản đồ rồi mở khóa sao", "vi"), "lock-map");
+  assert.equal(topId("đang khóa mở khóa ở đâu", "vi"), "lock-map");
+  assert.equal(topId("mở khóa bản đồ", "vi"), "lock-map");
+  assert.equal(topId("khóa", "vi"), "lock-map");
+  assert.equal(topId("how do I lock and unlock a map", "en"), "lock-map");
+  assert.equal(topId("locked unlock map", "en"), "lock-map");
+  const byId = Object.fromEntries(GUIDE_PASSAGES.map((p) => [p.id, p]));
+  assert.match(byId["lock-map"].bodyVi, /Đang khóa/);
+  assert.match(byId["lock-map"].bodyVi, /Mở khóa/);
+  assert.match(byId["lock-map"].bodyVi, /vẫn xem, cuộn, phóng to và chọn/);
+  assert.match(byId["lock-map"].bodyEn, /Unlock editing/);
+});
+
 test("nearestGuideTitles returns 3 titles for no-match questions", () => {
   const titles = nearestGuideTitles("xyzzy plover", "en", 3);
   assert.equal(titles.length, 3);
