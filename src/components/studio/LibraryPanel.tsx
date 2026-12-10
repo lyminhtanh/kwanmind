@@ -11,6 +11,7 @@ import {
   type TopicColor,
   type LibraryState,
   TRASH_RETENTION_MS,
+  TRASH_EXPIRING_SOON_MS,
 } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
 import { useLongPress } from "./useLongPress";
@@ -31,6 +32,7 @@ interface Props {
   onRestore?: (id: string) => void;
   onPurge?: (id: string) => void;
   onPurgeAll?: () => void;
+  onRestoreExpiringAll?: () => void;
   cloudSupported?: boolean;
   cloudStatus?: Record<string, { fileName: string; dirty: boolean }>;
   onOpenFromCloud?: () => void;
@@ -56,6 +58,7 @@ export function LibraryPanel({
   onRestore,
   onPurge,
   onPurgeAll,
+  onRestoreExpiringAll,
   cloudSupported = false,
   cloudStatus,
   onOpenFromCloud,
@@ -71,19 +74,23 @@ export function LibraryPanel({
   const liveAll = lib.entries.filter((e) => !e.trashedAt);
   const trashedAll = lib.entries.filter((e) => !!e.trashedAt);
   const [now] = useState(() => Date.now());
+  const expiringCount = trashedAll.filter((e) => (e.trashedAt ?? 0) + TRASH_RETENTION_MS - now <= TRASH_EXPIRING_SOON_MS).length;
   const [showTrash, setShowTrash] = useState(false);
   const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null);
   const [confirmPurgeAll, setConfirmPurgeAll] = useState(false);
+  const [confirmRestoreExpiring, setConfirmRestoreExpiring] = useState(false);
+  const keepRestoreRef = useRef<HTMLButtonElement | null>(null);
   const keepRef = useRef<HTMLButtonElement | null>(null);
   const keepAllRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => { if (confirmPurgeId) keepRef.current?.focus(); }, [confirmPurgeId]);
   useEffect(() => { if (confirmPurgeAll) keepAllRef.current?.focus(); }, [confirmPurgeAll]);
+  useEffect(() => { if (confirmRestoreExpiring) keepRestoreRef.current?.focus(); }, [confirmRestoreExpiring]);
   useEffect(() => {
-    if (!confirmPurgeId && !confirmPurgeAll) return;
-    const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); setConfirmPurgeId(null); setConfirmPurgeAll(false); } };
+    if (!confirmPurgeId && !confirmPurgeAll && !confirmRestoreExpiring) return;
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); setConfirmPurgeId(null); setConfirmPurgeAll(false); setConfirmRestoreExpiring(false); } };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [confirmPurgeId, confirmPurgeAll]);
+  }, [confirmPurgeId, confirmPurgeAll, confirmRestoreExpiring]);
   const activeEntry = liveAll.find((e) => e.id === lib.activeId) ?? liveAll[0] ?? lib.entries[0];
   const activeFolderKey = activeEntry?.folderId ?? ROOT_KEY;
   const [expanded, setExpanded] = useState<string[]>(() => initialExpanded ?? [activeFolderKey]);
@@ -664,6 +671,17 @@ export function LibraryPanel({
             <>
               <p>{t.trashHint}</p>
               <p>{t.trashExpiryNote}</p>
+              {expiringCount > 0 ? (
+                confirmRestoreExpiring ? (
+                  <div data-trash-restore-expiring-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                    <p>{t.restoreExpiringAllConfirm.replace("{n}", String(expiringCount))}</p>
+                    <button type="button" ref={keepRestoreRef} data-trash-restore-expiring-keep="true" style={{ minHeight: 48 }} onClick={() => setConfirmRestoreExpiring(false)}>{t.keepMap}</button>
+                    <button type="button" data-trash-restore-expiring="true" style={{ minHeight: 48 }} onClick={() => { setConfirmRestoreExpiring(false); setConfirmPurgeId(null); onRestoreExpiringAll?.(); }}>{t.restoreExpiringAllAction}</button>
+                  </div>
+                ) : (
+                  <button type="button" data-trash-restore-expiring="true" style={{ minHeight: 48 }} onClick={() => { setConfirmRestoreExpiring(true); setConfirmPurgeAll(false); setConfirmPurgeId(null); }}>{t.restoreExpiringAll}</button>
+                )
+              ) : null}
               {confirmPurgeAll ? (
                 <div data-trash-purge-all-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                   <p>{t.purgeTrashAllConfirm.replace("{n}", String(trashedAll.length))}</p>

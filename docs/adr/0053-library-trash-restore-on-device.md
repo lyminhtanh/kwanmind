@@ -47,3 +47,7 @@ Core decisions above (same-key soft-delete, 30 days, toast Hoàn tác as second 
 ## Amendment — expiring-soon signalling (PO vòng 4, luồng 10, điểm 4)
 
 Rows with ≤7 days left (from `trashedAt + TRASH_RETENTION_MS`) carry a `⚠ Sắp hết hạn` label in `var(--danger)` bold, and trashed rows are listed soonest-expiry first, so a map with 2 days left no longer reads like one with 29. Expiry/purge logic unchanged.
+
+## Amendment — restore expiring-soon in bulk (EU vòng 5, luồng 10, điểm 1)
+
+Thùng rác có "Dọn hết" nhưng Khôi phục chỉ từng Bản đồ, nên Bản đồ còn 2 ngày dễ bị bỏ quên tới hết hạn. Thêm nút chữ "Khôi phục tất cả Bản đồ sắp hết hạn (≤7 ngày)" ở đầu mục Thùng rác, chỉ hiện khi có ≥1 entry còn ≤7 ngày (`TRASH_EXPIRING_SOON_MS`, cùng ngưỡng nhãn "Sắp hết hạn"). Bấm mở xác nhận một bước ngắn trong khối (focus "Giữ lại", Esc hủy, không gõ tên) nêu số Bản đồ sẽ khôi phục và nói rõ các Bản đồ còn lại không đổi; xác nhận gọi `restoreExpiringTrash` — một lần biến đổi `LibraryState` duy nhất (một commit/persist), áp đúng quy tắc `restoreLibraryEntry` cho từng Bản đồ (giữ id/tên/lịch sử/liên kết mây, thư mục cũ nếu còn không thì gốc, không tự mở). Các quyết định 1–9 và amendment trước giữ nguyên.

@@ -52,6 +52,7 @@ import {
   restoreLibraryEntry,
   purgeExpiredTrash,
   purgeAllTrash,
+  restoreExpiringTrash,
   liveEntries,
   renameLibraryEntry,
   sampleLibrary,
@@ -1834,6 +1835,17 @@ export function MindmapStudio() {
     setLibEdited(restoreLibraryEntry(flushed, id));
     setTrashToast(null);
     setPomodoroToast(t.restoredToast.replace("{name}", entry?.name ?? ""));
+    if (pomodoroToastTimerRef.current !== null) window.clearTimeout(pomodoroToastTimerRef.current);
+    pomodoroToastTimerRef.current = window.setTimeout(() => setPomodoroToast(null), 6000);
+  };
+
+  const restoreExpiringMaps = () => {
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    const { lib: next, restoredIds } = restoreExpiringTrash(flushed, Date.now());
+    if (!restoredIds.length) return;
+    setLibEdited(next);
+    setTrashToast(null);
+    setPomodoroToast(t.restoreExpiringDone.replace("{n}", String(restoredIds.length)));
     if (pomodoroToastTimerRef.current !== null) window.clearTimeout(pomodoroToastTimerRef.current);
     pomodoroToastTimerRef.current = window.setTimeout(() => setPomodoroToast(null), 6000);
   };
@@ -4657,6 +4669,7 @@ export function MindmapStudio() {
                 onRestore={restoreMap}
                 onPurge={purgeMapForever}
                 onPurgeAll={purgeAllTrashForever}
+                onRestoreExpiringAll={restoreExpiringMaps}
                 cloudSupported={cloudFileSupport()}
                 cloudStatus={cloudStatus}
                 onOpenFromCloud={() => void openFromCloud()}
