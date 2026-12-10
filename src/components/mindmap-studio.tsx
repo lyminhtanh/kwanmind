@@ -3287,6 +3287,14 @@ export function MindmapStudio() {
   };
   const slugMapName = (name: string) =>
     name.replace(/[^\p{L}\p{N}+-]+/gu, "-").replace(/^-+|-+$/g, "") || "kwanmind-map";
+  // Download names carry a local YYYYMMDD-HHmm stamp so re-exporting the same
+  // Bản đồ does not overwrite the previous download (content format unchanged).
+  const exportFileName = (name: string, ext: "json" | "opml") => {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+    return `${slugMapName(name)}-${stamp}.${ext}`;
+  };
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
   const [viewerImageSrc, setViewerImageSrc] = useState<string | null>(null);
@@ -3692,7 +3700,7 @@ export function MindmapStudio() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${slugMapName(active.name)}.opml`;
+    a.download = exportFileName(active.name, "opml");
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     ioFeedback(
@@ -4092,7 +4100,7 @@ export function MindmapStudio() {
       const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${slugMapName(active.name)}.json`;
+      a.download = exportFileName(active.name, "json");
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
       setIoErr(false);

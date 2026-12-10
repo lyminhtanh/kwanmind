@@ -47,7 +47,7 @@ test("primary export downloads a .json file named after the map; box export stay
   const downloadPromise = page.waitForEvent("download");
   await dialog.locator(".km-iocard").getByRole("button", { name: "Tải file JSON" }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/\.json$/);
+  expect(download.suggestedFilename()).toMatch(/-\d{8}-\d{4}\.json$/);
   expect(download.suggestedFilename()).not.toBe("download.json");
   const path = await download.path();
   expect(path).toBeTruthy();

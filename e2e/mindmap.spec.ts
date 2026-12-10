@@ -3434,7 +3434,7 @@ test("opml round-trip: Vietnamese text, multiline definition and hierarchy survi
   await page.getByRole("button", { name: "Trao đổi định dạng (OPML)" }).click();
   await page.locator("#km-io").getByRole("button", { name: "Xuất OPML" }).first().click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toContain(".opml");
+  expect(download.suggestedFilename()).toMatch(/-\d{8}-\d{4}\.opml$/);
   const path = await download.path();
   if (!path) throw new Error("download path missing");
   const xml = readFileSync(path, "utf8");
