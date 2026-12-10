@@ -268,9 +268,12 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-layoutrow { display: flex; align-items: center; gap: var(--space-md); width: 100%; }
 .km-layoutname { font-weight: 600; }
 .km-layoutvalue { margin-left: auto; color: var(--muted); white-space: nowrap; }
-/* ADR 0064: short cloud badge text next to dot, only >=900px container; clean/unlinked render no badge. */
+/* ADR 0064: short cloud badge text next to dot, only >=900px container; clean/unlinked render no badge. ADR 0067: functional word "Mây"/"Cloud" beside the icon at <=1100px (incl. <=480), status badge stays dot-only below 900px. */
 .km-cloudbadge { display: none; margin-left: var(--space-xs); font-size: var(--text-caption); color: var(--danger); white-space: nowrap; }
 @media (min-width: 900px) { .km-cloudbadge { display: inline; } }
+.km-cloudbtn { display: inline-flex; align-items: center; gap: var(--space-xs); }
+.km-cloudword { display: none; font-weight: 600; white-space: nowrap; }
+@media (max-width: 1100px) { .km-cloudword { display: inline; } }
 .km-togglepill { flex: none; min-width: 3.5rem; min-height: var(--control-min); display: inline-flex; align-items: center; justify-content: center; padding: var(--space-xs) var(--space-sm); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
 .km-togglepill.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 /* ADR 0066: header Easy Read shortcut — always visible, word pill ≥48px, state by text not colour alone. */
@@ -311,8 +314,10 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-confirm { max-width: 480px; }
 .km-confirmrow { display: flex; gap: var(--space-sm); justify-content: flex-end; margin-top: calc(var(--space-xs) * 3.5); }
 @media (max-width: 480px) {
-  .km-top .km-focusbtn, .km-top .km-guidebtn, .km-top .km-lockbtn, .km-top .km-cloudbtn, .km-top .km-presentbtn { display: none; }
-  html.easy-read .km-top .km-focusbtn, html.easy-read .km-top .km-lockbtn, html.easy-read .km-top .km-cloudbtn, html.easy-read .km-top .km-presentbtn { display: none; }
+  .km-top .km-focusbtn, .km-top .km-guidebtn, .km-top .km-lockbtn, .km-top .km-presentbtn { display: none; }
+  /* ADR 0067: cloud button stays visible at <=480 with the word "Mây" (map name shrinks first); other header buttons hide as before. */
+  .km-top .km-cloudbtn { display: inline-flex; }
+  html.easy-read .km-top .km-focusbtn, html.easy-read .km-top .km-lockbtn, html.easy-read .km-top .km-presentbtn { display: none; }
   .km-top { gap: var(--space-xs); }
   .km-topright { gap: 0; }
   .km-top .km-seg button { padding: calc(var(--space-xs) * 0.75) var(--space-xs); font-size: var(--text-caption); }
