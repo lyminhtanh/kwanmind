@@ -21,7 +21,10 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-section { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .km-top { container-type: inline-size; display: flex; align-items: center; gap: calc(var(--space-xs) * 2.5); flex-wrap: nowrap; margin-bottom: var(--space-sm); padding-inline: var(--space-lg); }
 .km-mapname { flex: none; font-weight: 600; font-size: var(--text-control); min-width: 0; max-width: var(--mapname-w); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.km-mapname-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.km-mapname-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; position: relative; overflow: visible; }
+.km-mapname-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Keep a 44px touch target (control-min minus one step) without growing the visible box: the hit area rides on ::after. */
+.km-mapname-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: calc(var(--control-min) - var(--space-xs)); transform: translateY(-50%); }
 .km-mapname-btn[aria-disabled="true"] { cursor: not-allowed; opacity: 0.6; }
 .km-mapname-input { border: 1px solid var(--line); border-radius: var(--radius-control); padding-inline: var(--space-xs); min-height: var(--control-min); }
 /* EU vong4 luong6 diem1: wide screens get a longer map name (title tooltip still full); narrow keeps --mapname-w / flex shrink, 360px header unaffected. */
@@ -44,6 +47,9 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
   .km-brand .lg { width: 24px; height: 24px; }
   .km-topright { gap: var(--space-xs); }
   .km-top button { padding: calc(var(--space-xs) * 1.5) calc(var(--space-xs) * 1.25); font-size: var(--text-caption); min-height: var(--control-min); }
+  /* Map-name button stays a slim one-line label at narrow widths (long-name test: <40px tall);
+     token padding + line-height land just under 40px, ::after above keeps the 44px touch target. */
+  .km-top .km-mapname-btn { min-height: 0; padding-block: calc(var(--space-md) * 0.75); font-size: var(--text-control); line-height: var(--leading-normal); }
   .km-top .km-seg button { padding: calc(var(--space-xs) * 1.25) var(--space-sm); }
   .km-full { display: none; }
   .km-short { display: inline; }

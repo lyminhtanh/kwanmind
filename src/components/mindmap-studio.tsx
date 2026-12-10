@@ -4868,7 +4868,7 @@ export function MindmapStudio() {
             aria-disabled={true}
             aria-label={t.blockedLockedReason.replace("{label}", t.rename)}
             title={`${active.name} — ${t.blockedLockedReason.replace("{label}", t.rename)}`}
-          >{active.name}</button>
+          ><span className="km-mapname-text">{active.name}</span></button>
         ) : (
           <button
             type="button"
@@ -4877,7 +4877,7 @@ export function MindmapStudio() {
             aria-label={`${t.rename}: ${active.name}`}
             title={active.name}
             onClick={() => { topRenameCancelledRef.current = false; setTopRenameDraft(active.name); }}
-          >{active.name}</button>
+          ><span className="km-mapname-text">{active.name}</span></button>
         )}
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
           <button className={view === "map" ? "on" : ""} aria-label={t.map} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
