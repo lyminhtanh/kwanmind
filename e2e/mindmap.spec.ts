@@ -2515,7 +2515,7 @@ test("ADR 0064: dirty cloud shows dot + short 'Chưa lưu' at 900/1000px without
   expect(overflow900).toBeLessThanOrEqual(1);
 });
 
-test("drive backend: link creates the file, dirty icon saves it, clean icon only opens the panel, 401 goes relogin to the Drive card", async ({ page }) => {
+test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only opens the panel (no direct save), in-panel button saves, 401 surfaces in panel", async ({ page }) => {
   const drive = await installFakeDrive(page);
   await page.goto("/");
   const cloudBtn = page.locator("header .km-cloudbtn");
@@ -2535,9 +2535,17 @@ test("drive backend: link creates the file, dirty icon saves it, clean icon only
   await editor.press("Escape");
   await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa lưu lên mây:/);
   await cloudBtn.click();
+  // ADR 0067: pressing the cloud button only opens the panel — nothing saved yet.
+  await expect(page.locator("#km-io")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(drive.patched).toBe(0);
+  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
   await expect.poll(() => drive.patched).toBe(1);
   await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
   expect(drive.lastPatchBody).toContain("Drive đã sửa");
+  // Panel is still open from the dirty-press above: close it, then toggle cleanly.
+  await cloudBtn.click();
+  await expect(page.locator("#km-io")).toHaveCount(0);
   await cloudBtn.click();
   await expect(page.locator("#km-io")).toBeVisible();
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
@@ -2553,18 +2561,21 @@ test("drive backend: link creates the file, dirty icon saves it, clean icon only
   await editor2.press("Escape");
   drive.unauthorized = true;
   await cloudBtn.click();
+  await expect(page.locator("#km-io")).toBeVisible();
+  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
   await expect(cloudBtn).toHaveAttribute("aria-label", "Cần đăng nhập lại Google");
-  await cloudBtn.click();
-  const card = page.getByTestId("drive-card");
-  await expect(card).toBeVisible();
-  await expect(card).toContainText("Đồng bộ Google Drive");
+  // ADR 0067: relogin is handled inside the open panel, not by jumping to a card.
+  await expect(page.locator("#km-io")).toBeVisible();
+  await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
 });
 
 test("drive at 390px: the cloud status lives in the ⋯ menu and saving works from there", async ({ page }) => {
   const drive = await installFakeDrive(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(page.locator("header .km-cloudbtn")).toBeHidden();
+  // ADR 0067: at <=480px the cloud button stays visible with the word "Mây".
+  await expect(page.locator("header .km-cloudbtn")).toBeVisible();
+  await expect(page.locator(".km-cloudword")).toHaveText("Mây");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Chưa liên kết file mây" }).click();
   await expect(page.locator("#km-io")).toBeVisible();
@@ -2576,7 +2587,12 @@ test("drive at 390px: the cloud status lives in the ⋯ menu and saving works fr
   await page.keyboard.press("Tab");
   await page.keyboard.press("Escape");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Chưa lưu lên mây — Lưu lên mây" }).click();
+  await page.getByRole("menuitem", { name: /Chưa lưu lên mây:/ }).click();
+  // ADR 0067: the ⋯ entry also only opens the panel; saving is the in-panel button.
+  await expect(page.locator("#km-io")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(drive.patched).toBe(0);
+  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
   await expect.poll(() => drive.patched).toBe(1);
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: /Đã lưu lên mây:/ })).toBeVisible();

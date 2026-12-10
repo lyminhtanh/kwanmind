@@ -25,3 +25,7 @@ Mobile ≤480 giữ ADR 0058 (≡+nhãn, Map|Outline, ⋯+nhãn, FAB Trợ lý, 
 ## Verification criteria
 
 Ở 1280/1440/360: header một hàng không tràn; Trình bày và Lock thấy trên header desktop, Bố cục/Focus/Rail tìm thấy trong ⋯ bằng chuột; dot mây khi bẩn luôn nhìn thấy không cần hover; mobile không còn Rail trần.
+
+## Amendment (ADR 0067, 2026-12-10)
+
+"Cloud = icon + dot" amended: the cloud button shows the word "Mây"/"Cloud" at <=1100px (visible even at <=480px) and always opens the Cloud panel — pressing it never saves directly (dirty) nor jumps to the Drive card (relogin); saving is only the labelled button inside the panel. See 0067.

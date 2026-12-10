@@ -3904,21 +3904,11 @@ export function MindmapStudio() {
                 : t.cloudUnlinked;
   const cloudBadgeLabel =
     activeCloudStatus === "dirty" ? t.cloudBadgeDirty : activeCloudStatus === "failed" ? t.cloudBadgeFailed : activeCloudStatus === "relogin" ? t.cloudBadgeRelogin : null;
-  const cloudTogglesPanel =
-    activeCloudStatus === "clean" ||
-    activeCloudStatus === "unlinked" ||
-    activeCloudStatus === "failed" ||
-    activeCloudStatus === "unsupported";
+  // ADR 0067: one button = one job — always toggles the Cloud panel (except while saving).
+  // Saving happens only via the labelled button inside the panel, never directly from here.
+  const cloudTogglesPanel = true;
   const onCloudPress = () => {
     if (activeCloudStatus === "saving") return;
-    if (activeCloudStatus === "dirty") {
-      void saveToCloud();
-      return;
-    }
-    if (activeCloudStatus === "relogin") {
-      openDriveCard();
-      return;
-    }
     setIoOpen((v) => !v);
   };
   const cloudPanelInfo = {
@@ -4254,6 +4244,7 @@ export function MindmapStudio() {
           onClick={onCloudPress}
         >
           <HeaderIcon id="cloud" cloudState={activeCloudStatus} />
+          <span className="km-cloudword">{t.cloudWord}</span>
         </button>
         {locked ? (
           <span className="km-narrow-lockchip" role="status"><HeaderIcon id="lock" /><span>{t.narrowLocked}</span></span>
@@ -4503,7 +4494,7 @@ export function MindmapStudio() {
                   ) : null}
                   {narrow480 ? (
                     <button role="menuitem" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
-                      {activeCloudStatus === "dirty" ? `${t.notSavedToCloud} — ${t.saveToCloud}` : cloudStatusLabel}
+                      {cloudStatusLabel}
                     </button>
                   ) : null}
                 </div>
