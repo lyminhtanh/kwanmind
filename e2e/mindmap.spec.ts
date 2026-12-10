@@ -3144,6 +3144,25 @@ test("presentation: keyboard walk follows preorder, collapsed branches open virt
   await expect(page.locator('[data-node-id="3"]')).toBeVisible();
 });
 
+test("presentation: Nhánh tiếp theo at last branch is blocked with reason and B does not end the walk", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Trình bày", exact: true }).click();
+  const bar = page.locator(".km-present-bar");
+  await expect(bar).toBeVisible();
+  await page.keyboard.press("End");
+  const nextBranch = bar.getByRole("button", { name: /Nhánh tiếp theo — Đã ở nhánh cuối/ });
+  await expect(nextBranch).toHaveAttribute("aria-disabled", "true");
+  await expect(nextBranch).toHaveAttribute("title", /Đã ở nhánh cuối/);
+  await page.keyboard.press("b");
+  await expect(bar).toBeVisible();
+  await expect(page.locator(".km-present-end")).toHaveCount(0);
+  await nextBranch.click({ force: true }); // aria-disabled (blocked pattern): still focusable/clickable to read the reason
+  await expect(page.locator(".km-present-end")).toHaveCount(0);
+  // Only Tiếp (ArrowRight) at the final step still ends the walk.
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".km-present-end")).toBeVisible();
+});
+
 test("presentation: entering from focus and from outline restores focus mode and outline view", async ({ page }) => {
   await page.addInitScript(() => {
     Element.prototype.requestFullscreen = function () {
@@ -3432,7 +3451,7 @@ test("opml round-trip: Vietnamese text, multiline definition and hierarchy survi
   await page.getByRole("button", { name: "Trao đổi định dạng (OPML)" }).click();
   await page.locator("#km-io").getByRole("button", { name: "Xuất OPML" }).first().click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toContain(".opml");
+  expect(download.suggestedFilename()).toMatch(/-\d{8}-\d{4}\.opml$/);
   const path = await download.path();
   if (!path) throw new Error("download path missing");
   const xml = readFileSync(path, "utf8");

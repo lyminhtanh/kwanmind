@@ -107,6 +107,25 @@ test("rail crumbs: ancestor crumbs jump to that topic, current crumb is not a bu
   await expect(page.getByTestId("due-note-non-task")).toBeHidden();
 });
 
+// EU v6 flow 11: Dàn ý rows in the detail rail are real buttons — Tab-focusable,
+// Enter selects the topic, touch target >=44px (via --control-min token).
+test("rail outline rows: real buttons, keyboard Enter selects topic, >=44px tall", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  const rail = page.locator(".km-rail");
+  await expect(rail).toBeVisible();
+  await page.getByTestId("rail-outline-toggle").click();
+  const rows = page.getByTestId("rail-outline-row");
+  await expect(rows.first()).toBeVisible();
+  expect(await rows.first().evaluate((el) => el.tagName)).toBe("BUTTON");
+  expect((await rows.first().boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await rows.nth(1).focus();
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("due-note-non-task")).toBeVisible();
+});
+
 // ADR 0063: a plain topic shows one line + switch; turning it on reveals the due group.
 test("due note: plain topic shows switch line, turning on reveals the due group", async ({ page }) => {
   await page.goto("/");

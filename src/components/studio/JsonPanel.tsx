@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { childrenOf, mapTitle, parseMindmapTextDetailed, rootsOf, type MapState } from "@/lib/mindmap";
 import type { PreviewLine } from "@/lib/templates/templates";
 import { TreePreview } from "./TreePreview";
+import { forgetShareLink, isShareEntryExpired, loadShareList, type ShareListEntry } from "@/lib/share-list";
 import type { StudioStrings, UiLang } from "./strings";
 
 export interface CloudPanelInfo {
@@ -40,6 +41,8 @@ interface Props {
   onSharePage?: () => void;
   /** Pre-flight share-link estimate (ADR 0037): set only when over the cap. */
   shareOver?: { length: number; overBy: number; max: number } | null;
+  /** ADR 0093 Decision 3: bump after creating a link so the local list reloads. */
+  shareListVersion?: number;
   onPublishPage?: () => void;
   /** Map name shown as a badge in the modal header (ADR 0064 amend). */
   mapName?: string;
@@ -53,6 +56,9 @@ interface Props {
   /** ADR 0074 Phase 1: coach entry at dead ends (share too-large, disabled save). */
   onAskAssistant?: (topic: string) => void;
   multiLang?: boolean;
+  /** Tab shown on open: the Cloud header entry opens on "cloud" so the rail
+   * highlight (aria-current) always matches the visible card. */
+  initialTab?: TabId;
 }
 
 type TabId = "file" | "cloud" | "opml" | "share" | "extai";
@@ -80,6 +86,7 @@ export function JsonPanel({
   onShareLink,
   onSharePage,
   shareOver,
+  shareListVersion,
   onPublishPage,
   mapName,
   onClose,
@@ -88,11 +95,20 @@ export function JsonPanel({
   extAiEntries,
   onAskAssistant,
   multiLang,
+  initialTab,
 }: Props) {
   const opmlFileRef = useRef<HTMLInputElement | null>(null);
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const extFileRef = useRef<HTMLInputElement | null>(null);
   const [extRaw, setExtRaw] = useState("");
+  // ADR 0093 Decision 3: links created on this device (localStorage only).
+  const [shareList, setShareList] = useState<ShareListEntry[]>(() => loadShareList());
+  const [shareNow] = useState(() => Date.now());
+  const [shareListVer, setShareListVer] = useState(shareListVersion ?? 0);
+  if (shareListVer !== (shareListVersion ?? 0)) {
+    setShareListVer(shareListVersion ?? 0);
+    setShareList(loadShareList());
+  }
   const [extPreview, setExtPreview] = useState<string | null>(null);
   const [extPreviewLines, setExtPreviewLines] = useState<{ lines: PreviewLine[]; total: number } | null>(null);
   const [extError, setExtError] = useState<string | null>(null);
@@ -162,7 +178,7 @@ export function JsonPanel({
   const jsonFileRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
-  const [tab, setTab] = useState<TabId>("file");
+  const [tab, setTab] = useState<TabId>(initialTab ?? "file");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
   const [jsonFileName, setJsonFileName] = useState<string | null>(null);
@@ -223,11 +239,9 @@ export function JsonPanel({
   const primary: { label: string; run: () => void } | null =
     activeTab === "file"
       ? { label: onExportFile ? t.expFile : t.exp, run: onExportFile ?? withPaste(onExport) }
-      : activeTab === "cloud" && cloud?.fileName && onSaveCloud
-        ? { label: t.saveToCloud, run: onSaveCloud }
-        : activeTab === "cloud" && onSaveToDrive
-          ? { label: t.saveToDrive, run: driveSave }
-        : activeTab === "opml" && onExportOpml
+        : activeTab === "cloud" && cloud?.fileName && onSaveCloud
+          ? { label: t.saveToCloud, run: onSaveCloud }
+          : activeTab === "opml" && onExportOpml
           ? { label: t.exportOpml, run: onExportOpml }
           : activeTab === "share" && onShareLink
             ? { label: t.shareLink, run: onShareLink }
@@ -398,6 +412,7 @@ export function JsonPanel({
                     <p className="km-hint">{t.cloudDriveNote} {cloud.supported ? t.driveDesktopHint : t.cloudUnsupported}</p>
                   </>
                 )}
+                <p className="km-hint">{t.cloudMediaNote}</p>
                 {cloudDiscover ? (
                   <div className="km-iorest">
                     <span className="km-iorest-label">{t.cloudDiscoverTitle}</span>
@@ -575,6 +590,34 @@ export function JsonPanel({
                   <button onClick={onShareLink}>{t.shareLink}</button>
                 </div>
                 <p className="km-hint">{t.sharePrivacy}</p>
+                {shareList.length ? (
+                  <>
+                    <h4 className="km-iocard-t">{t.shareListHeading}</h4>
+                    <p className="km-hint">{t.shareListRemoveNote}</p>
+                    {shareList.map((e) => {
+                      const expired = isShareEntryExpired(e, shareNow);
+                      const fmt = (ts: number) => new Date(ts).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US");
+                      return (
+                        <div key={e.id} className="km-cloudrow">
+                          <span>
+                            {e.title} — {t.shareListCreated.replace("{date}", fmt(e.createdAt))} ·{" "}
+                            {e.expiresAt ? t.shareListExpires.replace("{date}", fmt(e.expiresAt)) : t.shareListNoExpiry}
+                            {expired ? ` · ${t.shareListExpired}` : ""}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => { try { await navigator.clipboard.writeText(e.url); } catch { onTextChange(e.url); } }}
+                          >
+                            {t.shareListCopyAgain}
+                          </button>
+                          <button type="button" onClick={() => setShareList(forgetShareLink(e.id))}>
+                            {t.shareListRemove}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </>
+                ) : null}
                 {shareOver ? (
                   <>
                     <p className="km-hint err" role="alert">

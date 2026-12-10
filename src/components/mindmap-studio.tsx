@@ -799,6 +799,7 @@ export function MindmapStudio() {
   };
   const tbBtnRef = useRef<HTMLButtonElement | null>(null);
   const [ioOpen, setIoOpen] = useState(false);
+  const [ioInitialTab, setIoInitialTab] = useState<"file" | "cloud">("file");
   // ADR 0037: shared-map read-only view decoded from `#map=`; never touches the library until explicit save.
   const [sharedMap, setSharedMap] = useState<MapState | null>(null);
   const [sharedCreatedAt, setSharedCreatedAt] = useState<number | undefined>(undefined);
@@ -1152,6 +1153,7 @@ export function MindmapStudio() {
   const gripMovedRef = useRef(false);
   const [ioText, setIoText] = useState("");
   const [shareOver, setShareOver] = useState<{ length: number; overBy: number; max: number } | null>(null);
+  const [shareListVersion, setShareListVersion] = useState(0);
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
   const storedTheme = useSyncExternalStore(subscribeStored, readStoredTheme, getNullSnapshot);
@@ -1566,6 +1568,10 @@ export function MindmapStudio() {
   const presentStepObj = presentation ? presentation.steps[Math.min(presentIndex, presentation.steps.length - 1)] : null;
   const presentTopicId = presentStepObj?.kind === "topic" ? presentStepObj.topicId : null;
   const presentAtEnd = !!presentation && presentIndex >= presentation.steps.length;
+  // ADR 0087 §3 (amended): at the last sibling branch there is no next branch —
+  // the button is blocked (aria-disabled, reason at the button) and B is a no-op;
+  // only pressing Tiếp at the final step ends the walk.
+  const presentAtLastBranch = !!presentation && !presentAtEnd && presentationNextBranchIndex(presentation.snapshotState, presentation.steps, presentIndex, presentation.scopeRootId) >= presentation.steps.length;
   const presentNotesText = (() => {
     if (!presentation || presentTopicId === null) return "";
     const topic = getTopic(presentation.snapshotState, presentTopicId);
@@ -2061,7 +2067,9 @@ export function MindmapStudio() {
   const goPresentNextBranch = () => {
     const sess = presentationRef.current;
     if (!sess) return;
-    goPresentStep(presentationNextBranchIndex(sess.snapshotState, sess.steps, presentIndex, sess.scopeRootId));
+    const idx = presentationNextBranchIndex(sess.snapshotState, sess.steps, presentIndex, sess.scopeRootId);
+    if (idx >= sess.steps.length) return; // last branch: blocked no-op, never ends the walk
+    goPresentStep(idx);
   };
 
   const exitPresentation = () => {
@@ -3280,6 +3288,14 @@ export function MindmapStudio() {
   };
   const slugMapName = (name: string) =>
     name.replace(/[^\p{L}\p{N}+-]+/gu, "-").replace(/^-+|-+$/g, "") || "kwanmind-map";
+  // Download names carry a local YYYYMMDD-HHmm stamp so re-exporting the same
+  // Bản đồ does not overwrite the previous download (content format unchanged).
+  const exportFileName = (name: string, ext: "json" | "opml") => {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+    return `${slugMapName(name)}-${stamp}.${ext}`;
+  };
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
   const [viewerImageSrc, setViewerImageSrc] = useState<string | null>(null);
@@ -3630,6 +3646,12 @@ export function MindmapStudio() {
       let copied = false;
       try { await navigator.clipboard.writeText(full); copied = true; } catch { /* show in panel text */ }
       setIoText(full);
+      // ADR 0093 Decision 3: remember this link on this device only.
+      try {
+        const { recordCreatedShareLink } = await import("@/lib/share-list");
+        recordCreatedShareLink({ title: mapTitle(map), createdAt: Date.now(), url: full });
+        setShareListVersion((v) => v + 1);
+      } catch { /* storage unavailable: link still copied/shown */ }
       ioFeedback(copied ? t.shareCopied : t.shareCopyFailed, !copied);
     } catch (e) {
       if (e instanceof ShareLinkError && e.code === "too-large") ioFeedback(t.shareTooLarge.replace("{max}", String(SHARE_MAX_CHARS)), true);
@@ -3685,7 +3707,7 @@ export function MindmapStudio() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${slugMapName(active.name)}.opml`;
+    a.download = exportFileName(active.name, "opml");
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     ioFeedback(
@@ -4085,7 +4107,7 @@ export function MindmapStudio() {
       const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${slugMapName(active.name)}.json`;
+      a.download = exportFileName(active.name, "json");
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
       setIoErr(false);
@@ -4443,6 +4465,7 @@ export function MindmapStudio() {
   const cloudTogglesPanel = true;
   const onCloudPress = () => {
     if (activeCloudStatus === "saving") return;
+    if (!ioOpen) setIoInitialTab("cloud");
     setIoOpen((v) => !v);
   };
   const cloudPanelInfo = {
@@ -4609,7 +4632,7 @@ export function MindmapStudio() {
       cmd("focus", V.focusMode, E.focusMode, enterFocus),
       cmd("history", V.historyTitle, E.historyTitle, () => setHistoryOpen(true)),
       cmd("png", V.exportPng, E.exportPng, () => void exportPng()),
-      cmd("filemap", V.fileMap, E.fileMap, () => setIoOpen((v) => !v)),
+      cmd("filemap", V.fileMap, E.fileMap, () => { setIoInitialTab("file"); setIoOpen((v) => !v); }),
       cmd("guide", V.guideAssistant, E.guideAssistant, () => setGuideOpen(true)),
       cmd("present", V.present, E.present, enterPresentation),
     );
@@ -4872,7 +4895,7 @@ export function MindmapStudio() {
                     <button ref={backBtnRef} className="km-backbtn" onClick={backToMore}>
                       {"← "}{t.backBtn}{" — "}{t.moreActions}
                     </button>
-<div className="km-lb">{t.themeGroup}</div>
+<div className="km-lb">{t.themeGroup} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.themeGroup}>
                   {(
                     [
@@ -4887,7 +4910,7 @@ export function MindmapStudio() {
                     </button>
                   ))}
                 </div>
-                <div className="km-lb">{t.canvasStyle}</div>
+                <div className="km-lb">{t.canvasStyle} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.canvasStyle}>
                   {(
                     [
@@ -4976,7 +4999,7 @@ export function MindmapStudio() {
                 </button>
                 <>
                 <span className="km-sep km-seph" aria-hidden="true" />
-                <div className="km-lb">{t.layoutGroup}</div>
+                <div className="km-lb">{t.layoutGroup} · {t.scopeThisMap}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.layoutGroup}>
                   <button className={mode === "auto" ? "on" : ""} aria-pressed={mode === "auto"} onClick={() => chooseMode("auto")}>
                     {t.layoutAuto}
@@ -4995,7 +5018,7 @@ export function MindmapStudio() {
                   </button>
                 </div>
                 </>
-                <div className="km-lb">{t.uiLanguage}</div>
+                <div className="km-lb">{t.uiLanguage} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.uiLanguage}>
                   <button className={ui === "vi" ? "on" : ""} aria-label={`${t.uiLanguage}: ${t.langVi}`} aria-pressed={ui === "vi"} onClick={() => setUi("vi")}>
                     {t.langVi}
@@ -5025,7 +5048,7 @@ export function MindmapStudio() {
                   <span>{t.branchHull}</span>
                   <span aria-hidden="true" className={`km-togglepill${hullOn ? " on" : ""}`}>{hullOn ? t.featureOn : t.featureOff}</span>
                 </button>
-                <div className="km-lb">{t.textSize}</div>
+                <div className="km-lb">{t.textSize} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.textSize}>
                   <button
                     aria-label={t.textSmaller}
@@ -5101,7 +5124,7 @@ export function MindmapStudio() {
                   <button role="menuitem" onClick={() => { closeMore(); void exportPdf(); }}>
                     {t.exportPdf}
                   </button>
-                  <button role="menuitem" onClick={() => { setIoOpen((v) => !v); closeMore(); }}>
+                  <button role="menuitem" onClick={() => { setIoInitialTab("file"); setIoOpen((v) => !v); closeMore(); }}>
                     {t.fileMap}
                   </button>
                   <button role="menuitem" data-save-template-menu="true" onClick={() => { closeMore(); saveCurrentAsUserTemplate(); }}>
@@ -5239,6 +5262,7 @@ export function MindmapStudio() {
             onShareLink={() => void createShareLink()}
             onSharePage={() => void exportSharePage()}
             shareOver={shareOver}
+            shareListVersion={shareListVersion}
             onPublishPage={() => void exportPublishPage()}
             mapName={active.name}
             onClose={() => { setIoOpen(false); setShareOver(null); focusCloudBtn(); }}
@@ -5246,6 +5270,7 @@ export function MindmapStudio() {
             extAiFolders={lib.folders}
             extAiEntries={lib.entries.filter((e) => !e.trashedAt).map((e) => ({ name: e.name, folderId: e.folderId ?? null }))}
             onAskAssistant={(q) => openGuideWith(q)}
+            initialTab={ioInitialTab}
             multiLang={map.langs.length > 1}
           />
         ) : null}
@@ -5898,8 +5923,10 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       </button>
                       <button
                         type="button"
-                        aria-label={t.presentNextBranch}
-                        title={`${t.presentNextBranch} (B)`}
+                        className={presentAtLastBranch ? "km-ol-blocked" : undefined}
+                        aria-disabled={presentAtLastBranch || undefined}
+                        aria-label={presentAtLastBranch ? `${t.presentNextBranch} — ${t.presentLastBranchReason}` : t.presentNextBranch}
+                        title={presentAtLastBranch ? `${t.presentNextBranch} — ${t.presentLastBranchReason} (B)` : `${t.presentNextBranch} (B)`}
                         onClick={() => goPresentNextBranch()}
                       >
                         <span aria-hidden="true">{"»"}</span>
