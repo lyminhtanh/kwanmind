@@ -32,7 +32,7 @@ test("ADR0072: guide passages match the key contract (generated, not hand-stated
   assert.ok(!byId["edit-name"].bodyVi.includes("Shift+Tab để tách"));
   assert.ok(!byId["add-child"].bodyVi.includes("không đang sửa chữ"));
   assert.match(byId["add-child"].bodyVi, /Tab: thụt cấp/);
-  assert.ok(KEY_CONTRACT.some((r) => r.id === "alt-enter-split" && r.surface === "map"));
+  assert.ok(KEY_CONTRACT.some((r) => r.id === "alt-enter-split" && r.surface === undefined));
   assert.ok(KEY_CONTRACT.some((r) => r.id === "enter-filtered" && r.surface === "outline"));
 });
 
