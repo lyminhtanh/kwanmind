@@ -274,8 +274,13 @@ html.easy-read .km-top .km-easy-label { display: block; }
 .km-topright .km-presentbtn { white-space: nowrap; }
 .km-topright > button, .km-top .km-libwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
-/* ADR 0060: at <=480px the floatbar is icon-only; full-text entry is the \u22ef menu. */
-@media (max-width: 480px) { .km-floatbar .km-docklab { display: none; } }
+/* ADR 0060 amended: at <=480px floatbar labels stay visible (GLOSSARY: CTA label seen immediately) - one token step smaller, bar stays one row instead of hiding text; targets keep --control-min. Easy Read keeps its larger label size. */
+@media (max-width: 480px) {
+  .km-floatbar { flex-wrap: nowrap; justify-content: center; max-width: calc(100vw - var(--space-md) * 2); }
+  .km-floatbar > button, .km-floatbar .km-popwrap > button { min-width: var(--control-min); min-height: var(--control-min); }
+  .km-floatbar .km-docklab { display: block; font-size: var(--text-node-sub); line-height: var(--leading-tight); text-align: center; overflow-wrap: anywhere; }
+  html.easy-read .km-floatbar .km-docklab { font-size: calc(var(--text-caption) * 0.875 * var(--text-scale, 1)); }
+}
 .km-dock > button, .km-dock .km-seg button, .km-floatbar > button, .km-floatbar .km-popwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-detailcol { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .km-detailnote { display: block; max-width: 260px; text-align: center; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: var(--ink); }
