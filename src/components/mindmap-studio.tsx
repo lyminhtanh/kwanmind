@@ -4602,6 +4602,8 @@ export function MindmapStudio() {
             onShareLink={() => void createShareLink()}
             onSharePage={() => void exportSharePage()}
             onPublishPage={() => void exportPublishPage()}
+            mapName={active.name}
+            onClose={() => { setIoOpen(false); focusCloudBtn(); }}
           />
         ) : null}
         </>)}
