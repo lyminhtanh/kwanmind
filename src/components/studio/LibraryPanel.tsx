@@ -671,7 +671,7 @@ export function LibraryPanel({
               ) : (
                 <button type="button" data-trash-purge-all="true" style={{ minHeight: 48 }} onClick={() => { setConfirmPurgeAll(true); setConfirmPurgeId(null); }}>{t.purgeTrashAll}</button>
               )}
-              {trashedAll.map((e) => {
+              {[...trashedAll].sort((a, b) => (a.trashedAt ?? 0) - (b.trashedAt ?? 0)).map((e) => {
                 const daysLeft = Math.max(
                   0,
                   Math.min(30, Math.ceil(((e.trashedAt ?? 0) + TRASH_RETENTION_MS - now) / 86400000)),
@@ -681,6 +681,11 @@ export function LibraryPanel({
                     <span>
                       {e.name} — {t.trashRestoreUntil.replace("{date}", fmtDate(e.trashedAt ?? 0)).replace("{expiry}", fmtDate((e.trashedAt ?? 0) + TRASH_RETENTION_MS))} ·{" "}
                       {t.trashDaysLeft.replace("{n}", String(daysLeft))}
+                      {daysLeft <= 7 ? (
+                        <span data-trash-expiring-soon="true" style={{ marginLeft: 8, color: "var(--danger)", fontWeight: 700 }}>
+                          ⚠ {t.trashExpiringSoon}
+                        </span>
+                      ) : null}
                     </span>
                     <div style={{ display: "flex", flexDirection: "column" }}><button type="button" data-trash-restore="true" style={{ minHeight: 48 }} onClick={() => { setConfirmPurgeId(null); onRestore?.(e.id); }}>{t.restoreMap}</button><div style={{ borderTop: "1px solid var(--line)", marginTop: 24, paddingTop: 8 }}>{confirmPurgeId === e.id ? (<div data-trash-purge-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}><p>{t.deleteForeverConfirm.replace("{name}", e.name)}</p><button type="button" ref={keepRef} data-trash-keep="true" style={{ minHeight: 48 }} onClick={() => setConfirmPurgeId(null)}>{t.keepMap}</button><button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => { setConfirmPurgeId(null); onPurge?.(e.id); }}>🗑 {t.deleteForever}</button></div>) : (<button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => setConfirmPurgeId(e.id)}>🗑 {t.deleteForever}</button>)}<p>{t.trashNoRush}</p></div></div>
                   </div>

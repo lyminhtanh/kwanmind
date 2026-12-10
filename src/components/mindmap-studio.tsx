@@ -1005,7 +1005,7 @@ export function MindmapStudio() {
     Array<{ featureId: string; id: string; label: { vi: string; en: string }; run: () => void }>
   >([]);
   const [pomodoroPanelOpen, setPomodoroPanelOpen] = useState(false);
-  const [panelByFeature, setPanelByFeature] = useState<Record<string, ComponentType<{ t: StudioStrings; onClose?: () => void }>>>({});
+  const [panelByFeature, setPanelByFeature] = useState<Record<string, ComponentType<{ t: StudioStrings; onClose?: () => void; tasks?: readonly { id: number; due: string | null; done: boolean | null; text?: string }[]; onJump?: (id: number) => void }>>>({});
   const [panelFeatureId, setPanelFeatureId] = useState<string | null>(null);
   const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
   const [ttsSpeaking, setTtsSpeaking] = useState(false);
@@ -3785,7 +3785,7 @@ export function MindmapStudio() {
         pomodoroCommitRef.current(setDone(current, topicId, done));
         return { ok: true };
       },
-      tasks: () => pomodoroMapRef.current.nodes.filter((n) => n.done !== null).map((n) => ({ id: n.id, due: n.due ?? null, done: n.done })),
+      tasks: () => pomodoroMapRef.current.nodes.filter((n) => n.done !== null).map((n) => ({ id: n.id, due: n.due ?? null, done: n.done, text: textOf(n) })),
     },
     clock: {
       now: () => Date.now(),
@@ -4954,8 +4954,10 @@ export function MindmapStudio() {
                   <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
                     <span className="km-menuitemrow"><span>{t.moreStudyHint}</span><span aria-hidden="true">›</span></span>
                   </button>
-                  <button role="menuitem" data-testid="more-read-aloud" onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO read-aloud toggle state */}
+                  <button role="menuitem" data-testid="more-read-aloud" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
                     <span>{t.readAloudMenu}</span>
+                    <span aria-hidden="true" className={`km-togglepill${enabledFeatures.has(TTS_MANIFEST.id) ? " on" : ""}`}>{enabledFeatures.has(TTS_MANIFEST.id) ? t.featureOn : t.featureOff}</span>
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupFile}</div>
@@ -5832,6 +5834,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onSelect={pick}
                 onRename={(id, value) => { const v = value.trim(); const cur = getTopic(map, id); if (cur && v && v !== textOf(cur)) commit(setText(map, id, curLang, v)); }}
                 onAddSibling={(id, value) => { if (locked || id === 1) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addSibling(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
+                onSplit={(id, left, right) => { if (locked || id === 1) return -1; const l = left.trim(); const r = right.trim(); const base = l ? setText(map, id, curLang, l) : map; const added = addSibling(base, id, curLang, r || "Ý mới"); if (added.id < 0) return -1; commit(added.state); return added.id; }}
+                keptPreviousLabel={t.outlineKeptPreviousText}
                 onAddChild={(id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
                 onIndent={(id, value) => { if (locked) return false; const par = outlineIndentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
                 onOutdent={(id, value) => { if (locked) return false; const par = outlineOutdentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
@@ -6260,7 +6264,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
       {pomodoroPanelOpen && !focusMode && panelFeatureId && enabledFeatures.has(panelFeatureId) && panelByFeature[panelFeatureId]
         ? (() => {
             const PanelComponent = panelByFeature[panelFeatureId];
-            return <PanelComponent t={t} onClose={() => setPomodoroPanelOpen(false)} />;
+            return <PanelComponent t={t} onClose={() => setPomodoroPanelOpen(false)} tasks={map.nodes.filter((n) => n.done !== null).map((n) => ({ id: n.id, due: n.due ?? null, done: n.done, text: textOf(n) }))} onJump={(id) => { setPomodoroPanelOpen(false); goToTopic(id); }} />;
           })()
         : null}
       {pomodoroChip && enabledFeatures.has(POMODORO_MANIFEST.id) ? (
