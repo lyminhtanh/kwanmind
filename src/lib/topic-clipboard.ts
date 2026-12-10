@@ -50,7 +50,7 @@ function toClipboardTopic(state: MapState, n: Topic): ClipboardTopic {
   out.collapsed = !!n.collapsed;
   if (n.icon) out.i = n.icon;
   if (n.url) out.u = n.url;
-  if (n.due && n.done !== null) out.due = n.due;
+  if (n.due) out.due = n.due;
   if (n.due && n.rpt && n.done !== null) out.rpt = n.rpt;
   if (n.shape && n.shape !== "rounded") out.s = n.shape;
   if (n.color && n.color !== "neutral") out.col = n.color;
@@ -117,7 +117,7 @@ function cleanTopic(raw: unknown, depth: number): ClipboardTopic | null {
   out.collapsed = o.collapsed === true;
   if (typeof o.i === "string" && (TOPIC_ICON_IDS as readonly string[]).includes(o.i)) out.i = o.i;
   const url = normalizeExternalUrl(o.u); if (url) out.u = url;
-  const due = sanitizeDueDate(o.due); if (due && out.done !== null) out.due = due;
+  const due = sanitizeDueDate(o.due); if (due) out.due = due;
   const rpt = sanitizeRecurrence(o.rpt); if (due && rpt && out.done !== null) out.rpt = rpt;
   if (typeof o.s === "string" && (TOPIC_SHAPE_IDS as readonly string[]).includes(o.s) && o.s !== "rounded") out.s = o.s;
   if (typeof o.col === "string") out.col = o.col;

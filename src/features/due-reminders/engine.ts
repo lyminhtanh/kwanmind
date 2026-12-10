@@ -6,7 +6,7 @@ export interface ListedDueTask extends DueTask { due: string; status: "overdue" 
 export function listDueTasks(tasks: readonly DueTask[], today: string = localTodayISO()): ListedDueTask[] {
   const out: ListedDueTask[] = [];
   for (const t of tasks) {
-    if (!sanitizeDueDate(t.due)) continue;
+    if (!sanitizeDueDate(t.due) || t.done === null) continue; // ADR 0096: nhắc hạn giữ Việc-only
     const st = dueStatus({ done: t.done, due: t.due }, today);
     if (st === "overdue" || st === "today") out.push({ ...t, due: t.due as string, status: st });
   }
@@ -16,7 +16,7 @@ export function listDueTasks(tasks: readonly DueTask[], today: string = localTod
 export function summariseDue(tasks: readonly DueTask[], today: string = localTodayISO()) {
   let overdue = 0, todayCount = 0;
   for (const t of tasks) {
-    if (!sanitizeDueDate(t.due)) continue;
+    if (!sanitizeDueDate(t.due) || t.done === null) continue; // ADR 0096
     const st = dueStatus({ done: t.done, due: t.due }, today);
     if (st === "overdue") overdue++; else if (st === "today") todayCount++;
   }

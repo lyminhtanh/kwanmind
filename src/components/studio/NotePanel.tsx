@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import type { StudioStrings } from "./strings";
 import { IconPicker } from "./IconPicker";
 import { ShapePicker } from "./ShapePicker";
@@ -58,6 +58,8 @@ interface Props {
   onExternalUrlChange?: (value: string) => void;
   dueValue?: string | null;
   onDueChange?: (value: string | null) => void;
+  /** ADR 0096: plain topic due is a neutral milestone date. */
+  dueIsMilestone?: boolean;
   rptValue?: Recurrence | null;
   onRptChange?: (value: Recurrence | null) => void;
   /** ADR 0045 amend: non-task (non-root) topics get an explanatory due note + make-task action instead of a hidden due group. */
@@ -120,7 +122,7 @@ export function NotePanel({
   rptValue = null,
   onRptChange,
   onDueChange,
-  onMakeTask,
+  dueIsMilestone,
   imageUrl = null,
   imageOverBudget = false,
   onAttachImage,
@@ -153,7 +155,14 @@ export function NotePanel({
   const [dueFoldOpen, setDueFoldOpen] = useState<boolean | null>(null);
   const dueInputRef = useRef<HTMLInputElement | null>(null);
   const dueFocusPending = useRef(false);
-  const duePicks = onDueChange ? dueQuickPicks(localTodayISO()) : [];
+  // ADR 0096 mở onDueChange cho cả Chủ đề thường (kể cả lúc SSR/prerender):
+  // không đọc new Date() trực tiếp khi render — server snapshot null, client mới có hôm nay.
+  const dueToday = useSyncExternalStore(
+    () => () => {},
+    () => localTodayISO(),
+    () => null,
+  );
+  const duePicks = onDueChange && dueToday ? dueQuickPicks(dueToday) : [];
   const dueIsCustom = Boolean(dueValue) && !duePicks.some((p) => p.value === dueValue);
   const dueOpen = dueFoldOpen ?? dueIsCustom;
   useEffect(() => {
@@ -329,7 +338,7 @@ export function NotePanel({
         {hintOpen ? <div id="km-hint-level" className="km-lb" role="note" style={{ marginTop: 4 }}>{t.hintLevel}</div> : null}
         {onDueChange ? (
           <div style={{ marginTop: 10 }}>
-            <span className="km-lb" id="km-due-label">{t.dueLabel}</span><div className="km-lb" style={{ marginTop: 4 }}>{t.dueExplainer}</div>
+            <span className="km-lb" id="km-due-label">{t.dueLabel}</span><div className="km-lb" style={{ marginTop: 4 }}>{dueIsMilestone ? t.dueMilestoneNote : t.dueExplainer}</div>
             <div role="group" aria-labelledby="km-due-label" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
               {duePicks.map((pick) => {
                 const pressed = dueValue === pick.value;
@@ -381,14 +390,6 @@ export function NotePanel({
               {!dueValue ? <div className="km-lb" role="note" style={{ marginTop: 4 }}>{t.rptNeedDue}</div> : null}
             </div>) : null}
             </>) : null}
-          </div>
-        ) : onMakeTask && !selectedIsRoot ? (
-          <div style={{ marginTop: 10 }} data-testid="due-note-non-task">
-            {dueValue ? <div className="km-lb" role="alert">{t.dueNonTaskHasDue.replace("{due}", dueValue)}</div> : null}
-            <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
-              <span className="km-lb" id="km-make-task-label">{t.dueNonTaskNote}</span>
-              <button type="button" className="km-task-switch" role="switch" aria-checked={false} aria-labelledby="km-make-task-label" aria-label={`${t.dueNonTaskNote}: ${t.taskSwitchOff}`} onClick={onMakeTask} disabled={locked} style={{ marginLeft: "auto" }}><span aria-hidden="true" className="km-task-switch-state">{t.taskSwitchOff}</span><span aria-hidden="true" className="km-task-switch-track"><span className="km-task-switch-knob" /></span></button>
-            </div>
           </div>
         ) : null}
         {studyToggles && studyToggles.length ? (

@@ -431,115 +431,6 @@ export function isOverviewZoom(zoom: number): boolean {
   return zoom < MANUAL_MIN_ZOOM;
 }
 
-/** Presentation start (ADR 0071): step of the selected topic when present in
- *  the frozen step list, otherwise the overview step (0). */
-export function presentationStartIndex(steps: PresentationStep[], selectedId: number | null): number {
-  if (selectedId === null) return 0;
-  const idx = steps.findIndex((st) => st.kind === "topic" && st.topicId === selectedId);
-  return idx >= 0 ? idx : 0;
-}
-
-/** Branch-scope resolution (ADR 0087 section 1, Mot Nhanh): focused branch
- *  root when branch focus is active, else top-level ancestor of the selected
- *  topic (child of a Ban do root on its path); null when neither exists. */
-export function resolvePresentationBranchRoot(
-  state: MapState,
-  selectedId: number | null,
-  focusedBranchId: number | null,
-): number | null {
-  if (focusedBranchId !== null && getTopic(state, focusedBranchId)) return focusedBranchId;
-  if (selectedId === null) return null;
-  let cur = getTopic(state, selectedId);
-  if (!cur || cur.parent === 0) return null;
-  while (cur.parent !== 0) {
-    const parent = getTopic(state, cur.parent);
-    if (!parent || parent.parent === 0) return cur.id;
-    cur = parent;
-  }
-  return null;
-}
-
-function presentationBranchLineId(state: MapState, topicId: number): number | null {
-  let node = getTopic(state, topicId);
-  if (!node || node.parent === 0) return null;
-  while (node.parent !== 0) {
-    const parent = getTopic(state, node.parent);
-    if (!parent || parent.parent === 0) break;
-    node = parent;
-  }
-  return node.parent !== 0 ? node.id : null;
-}
-
-/** Next-branch target (ADR 0087 section 3): first topic step of the next
- *  sibling branch on the scope branch line; steps.length at last sibling. */
-export function presentationNextBranchIndex(
-  state: MapState,
-  steps: PresentationStep[],
-  currentIndex: number,
-  scopeRootId?: number | null,
-): number {
-  const stepIdxOf = (id: number) => steps.findIndex((st) => st.kind === "topic" && st.topicId === id);
-  let lineId: number | null = null;
-  if (scopeRootId != null && getTopic(state, scopeRootId)) {
-    lineId = scopeRootId;
-  } else {
-    const cur = steps[Math.max(0, Math.min(currentIndex, steps.length - 1))];
-    if (cur?.kind === "topic") lineId = presentationBranchLineId(state, cur.topicId);
-    else {
-      const first = steps.slice(1).find((st) => st.kind === "topic");
-      if (first?.kind === "topic") lineId = presentationBranchLineId(state, first.topicId);
-    }
-  }
-  if (lineId === null) return steps.length;
-  const line = getTopic(state, lineId);
-  if (!line) return steps.length;
-  const siblings = childrenOf(state, line.parent);
-  const at = siblings.findIndex((n) => n.id === lineId);
-  const next = siblings[at + 1];
-  if (!next) return steps.length;
-  const idx = stepIdxOf(next.id);
-  return idx >= 0 ? idx : steps.length;
-}
-
-/** Nearest-position resume (ADR 0087 section 4): remembered step if still
- *  present, else nearest surviving ancestor step in scope, else selected
- *  topic, else scope root, else overview. */
-export function presentationResumeIndex(
-  state: MapState,
-  steps: PresentationStep[],
-  rememberedTopicId: number | null,
-  selectedId: number | null,
-  scopeRootId?: number | null,
-): number {
-  const stepIdxOf = (id: number) => steps.findIndex((st) => st.kind === "topic" && st.topicId === id);
-  const inScope = (id: number) => {
-    if (scopeRootId == null) return true;
-    let cur: Topic | undefined = getTopic(state, id);
-    while (cur) {
-      if (cur.id === scopeRootId) return true;
-      if (cur.parent === 0) return false;
-      cur = getTopic(state, cur.parent);
-    }
-    return false;
-  };
-  if (rememberedTopicId !== null) {
-    const hit = stepIdxOf(rememberedTopicId);
-    if (hit >= 0) return hit;
-    let cur = getTopic(state, rememberedTopicId);
-    while (cur && cur.parent !== 0) {
-      const anc = stepIdxOf(cur.parent);
-      if (anc >= 0 && inScope(cur.parent)) return anc;
-      cur = getTopic(state, cur.parent);
-    }
-  }
-  const sel = presentationStartIndex(steps, selectedId);
-  if (sel > 0) return sel;
-  if (scopeRootId != null) {
-    const rootIdx = stepIdxOf(scopeRootId);
-    if (rootIdx >= 0) return rootIdx;
-  }
-  return 0;
-}
 
 export interface FitView {
   zoom: number;
@@ -634,6 +525,14 @@ export function treeNavTarget(
 
 export function descendantsOf(state: MapState, id: number): number[] {
   return childrenOf(state, id).flatMap((c) => [c.id, ...descendantsOf(state, c.id)]);
+}
+
+/** How many Chủ đề sit under `id` at any depth — shown on the canvas
+ * collapse button while the branch is collapsed so a bare "+" does not
+ * hide that work exists below (round-4 EU feedback). Pure count of the
+ * subtree; 0 for a leaf or unknown id. */
+export function hiddenDescendantCount(state: MapState, id: number): number {
+  return descendantsOf(state, id).length;
 }
 
 /** Subtree text in preorder for read-aloud (ADR 0047): primary lang by
@@ -797,85 +696,39 @@ export function flattenOutline(
     .flatMap(walk);
 }
 
-export type PresentationStep = { kind: "overview" } | { kind: "topic"; topicId: number };
-
-/**
- * Presentation steps (PO-SL2, ADR 0028): an overview pseudo-step followed
- * by every topic at or below the entry detail level in preorder, exactly
- * like `flattenOutline` order but including descendants of collapsed
- * branches. `collapsedAtEntry` is part of the frozen entry snapshot; the
- * step list itself never skips collapsed topics.
- */
-export function buildPresentationSteps(
-  state: MapState,
-  maxLevel: number,
-  collapsedAtEntry: ReadonlySet<number> | readonly number[] = [],
-  scopeRootId?: number | null,
-): PresentationStep[] {
-  void collapsedAtEntry;
-  const walk = (n: Topic): number[] => [
-    n.id,
-    ...childrenOf(state, n.id)
-      .filter((c) => c.level <= maxLevel)
-      .flatMap(walk),
-  ];
-  let ids: number[];
-  if (scopeRootId != null) {
-    const root = getTopic(state, scopeRootId);
-    ids = root && root.level <= maxLevel ? walk(root) : [];
-  } else {
-    ids = rootsOf(state)
-      .filter((r) => r.level <= maxLevel)
-      .flatMap(walk);
-  }
-  return [{ kind: "overview" }, ...ids.map((topicId): PresentationStep => ({ kind: "topic", topicId }))];
-}
-
-/**
- * The visible state at a presentation step, computed from the entry
- * snapshot: ancestors of every topic step up to `index` are virtually
- * expanded on a clone, so going backwards re-collapses later branches by
- * prefix. The snapshot itself is never mutated.
- */
-export function presentationVirtualState(
-  state: MapState,
-  steps: PresentationStep[],
-  index: number,
-  scopeRootId?: number | null,
-): MapState {
-  const expanded = new Set<number>();
-  const last = Math.max(0, Math.min(index, steps.length - 1));
-  for (let i = 1; i <= last; i += 1) {
-    const step = steps[i];
-    if (step.kind !== "topic") continue;
-    let parentId = getTopic(state, step.topicId)?.parent ?? 0;
-    while (parentId !== 0) {
-      expanded.add(parentId);
-      if (scopeRootId != null && parentId === scopeRootId) break;
-      parentId = getTopic(state, parentId)?.parent ?? 0;
-    }
-  }
-  const clone = cloneState(state);
-  if (expanded.size > 0) {
-    clone.nodes = clone.nodes.map((n) => (expanded.has(n.id) ? { ...n, collapsed: false } : n));
-  }
-  if (scopeRootId != null && getTopic(clone, scopeRootId)) {
-    const keep = new Set<number>([scopeRootId]);
-    const stack = [scopeRootId];
-    while (stack.length) {
-      const id = stack.pop() as number;
-      for (const n of clone.nodes) {
-        if (n.parent === id && !keep.has(n.id)) { keep.add(n.id); stack.push(n.id); }
-      }
-    }
-    clone.nodes = clone.nodes.filter((n) => keep.has(n.id)).map((n) => (n.id === scopeRootId ? { ...n, parent: 0 } : n));
-  }
-  return clone;
-}
 
 /** Fold a string for outline search: đ→d, strip accents (NFD), lowercase. */
 export function foldForSearch(value: string): string {
   return foldWithMap(value).folded;
+}
+
+/** Max Bản đồ shown for one Thư viện search (content matches can be many). */
+export const LIBRARY_SEARCH_MAX_RESULTS = 20;
+
+/**
+ * Rank one Thư viện entry against an already-folded query:
+ * 0 = map name matches, 1 = a Chủ đề text (any language) matches,
+ * 2 = a Định nghĩa (any language) matches, -1 = no match.
+ * Name matches always rank ahead of content matches.
+ */
+export function librarySearchRank(
+  entry: Pick<LibraryEntry, "name" | "state">,
+  foldedQuery: string,
+): 0 | 1 | 2 | -1 {
+  if (!foldedQuery) return 0;
+  if (foldForSearch(entry.name).includes(foldedQuery)) return 0;
+  let defMatch = false;
+  for (const n of entry.state.nodes) {
+    for (const v of Object.values(n.text ?? {})) {
+      if (v && foldForSearch(v).includes(foldedQuery)) return 1;
+    }
+    if (!defMatch) {
+      for (const v of Object.values(n.def ?? {})) {
+        if (v && foldForSearch(v).includes(foldedQuery)) { defMatch = true; break; }
+      }
+    }
+  }
+  return defMatch ? 2 : -1;
 }
 
 function foldWithMap(value: string): { folded: string; starts: number[]; ends: number[] } {
@@ -1389,11 +1242,11 @@ export function dueDayDiff(due: string, today: string): number {
   const p=(x:string)=>{const [y,m,d]=x.split("-").map(Number); return Date.UTC(y,m-1,d);};
   return Math.round((p(due)-p(today))/86400000);
 }
-export type DueStatus = "none" | "done" | "overdue" | "today" | "upcoming";
+export type DueStatus = "none" | "done" | "overdue" | "today" | "upcoming" | "milestone";
 export function dueStatus(topic: Pick<Topic,"done"|"due">, today: string = localTodayISO()): DueStatus {
   const due = sanitizeDueDate(topic.due); if (!due) return "none";
   if (topic.done === true) return "done";
-  if (topic.done !== false) return "none"; // hạn chỉ gắn với Việc (checkbox)
+  if (topic.done === null) return "milestone"; // ADR 0096: Chủ đề thường = mốc ngày trung tính, không Quá hạn/Đã xong
   const diff = dueDayDiff(due, today);
   return diff < 0 ? "overdue" : diff === 0 ? "today" : "upcoming";
 }
@@ -1404,7 +1257,7 @@ export function setDue(state: MapState, id: number, due: string | null): MapStat
   return patch(state, id, clean ? { due: clean } : { due: null, rpt: null });
 }
 export function compareDue(a: Topic, b: Topic, today: string = localTodayISO()): number {
-  const rank=(t:Topic)=>{const s=dueStatus(t,today); return s==="overdue"?0:s==="today"?1:s==="upcoming"?2:3;};
+  const rank=(t:Topic)=>{const s=dueStatus(t,today); return s==="overdue"?0:s==="today"?1:s==="upcoming"?2:s==="milestone"?3:s==="done"?4:5;};
   const r=rank(a)-rank(b); if(r) return r;
   return (sanitizeDueDate(a.due) ?? "9999-12-31").localeCompare(sanitizeDueDate(b.due) ?? "9999-12-31");
 }
@@ -2481,6 +2334,16 @@ export function parseMindmapDetailed(input: unknown): {
 // temporarily so existing imports from "@/lib/mindmap" keep working (barrel
 // removed in L3).
 export { serializeMindmap } from "./serialize.ts";
+// ADR 0097 L1 (slice 3): presentation steps live in ./presentation.ts; re-exported here.
+export {
+  buildPresentationSteps,
+  presentationNextBranchIndex,
+  presentationResumeIndex,
+  presentationStartIndex,
+  presentationVirtualState,
+  resolvePresentationBranchRoot,
+  type PresentationStep,
+} from "./presentation.ts";
 
 /** Clone a state so it can be kept on the undo stack. */
 export function cloneState(state: MapState): MapState {

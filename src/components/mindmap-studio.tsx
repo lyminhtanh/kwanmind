@@ -28,6 +28,7 @@ import {
   blankState,
   boundsOfSized,
   childrenOf,
+  hiddenDescendantCount,
   FIT_INSETS,
   fitView,
   FIT_MIN_ZOOM,
@@ -134,6 +135,7 @@ import {
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
+import { minimapModel, minimapPointToMap, shouldShowMinimap } from "@/lib/minimap";
 import { hasMediaRefs, parseTopicClipboard, serializeTopicBranch } from "@/lib/topic-clipboard";
 import { basePathUrl } from "@/lib/base-path";
 import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
@@ -832,6 +834,15 @@ export function MindmapStudio() {
     setIoMsg(t.shareSaved);
   };
   const [libOpen, setLibOpen] = useState(false);
+  // EU v5 flow6: rename the open Bản đồ straight from the topbar name,
+  // through the same renameMap path the Thư viện uses.
+  const [topRenameDraft, setTopRenameDraft] = useState<string | null>(null);
+  const topRenameCancelledRef = useRef(false);
+  const [topRenameMapId, setTopRenameMapId] = useState(active.id);
+  if (topRenameMapId !== active.id) {
+    setTopRenameMapId(active.id);
+    setTopRenameDraft(null);
+  }
   const [morePage, setMorePage] = useState<"more" | "display" | null>(null);
   const displayOpen = morePage === "display";
   const moreOpen = morePage !== null;
@@ -2394,6 +2405,11 @@ export function MindmapStudio() {
     return { x: p.x, y: p.y, width: s.width, height: s.height };
   });
   const treeBounds = boundsOfSized(sizedVisible);
+  // PO-CV1: fit frames the whole visible tree on both axes inside the
+  // safe insets (pure fitView in lib; the browser only measures/applies).
+  // Applied on first load above 480px and by the Fit command at every
+  // width; ≤480px first load keeps PO-M5 (zoom 1.0 anchored on the root)
+  // unless PO-MB3 sends a large tree to the outline first.
   const canvasW = Math.max(320, ...sizedVisible.map((n) => n.x + n.width + 40));
   // While editing, the canvas grows by the keyboard inset (PO-MB4): the
   // fixed 80px bottom padding alone cannot scroll a bottom-edge node fully
@@ -2407,11 +2423,36 @@ export function MindmapStudio() {
     Math.max(320, ...sizedVisible.map((n) => n.y + n.height + canvasBottomPad)) +
     (editing !== null ? kbInset : 0);
 
-  // PO-CV1: fit frames the whole visible tree on both axes inside the
-  // safe insets (pure fitView in lib; the browser only measures/applies).
-  // Applied on first load above 480px and by the Fit command at every
-  // width; ≤480px first load keeps PO-M5 (zoom 1.0 anchored on the root)
-  // unless PO-MB3 sends a large tree to the outline first.
+  const [minimapHintSeen, setMinimapHintSeen] = useState(false);
+  const minimapShow = view === "map" && shouldShowMinimap({
+    treeBounds, stageW: stageView.w, stageH: stageView.h,
+    viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024,
+    zoom: zoomLevel, presenting: !!presentation, editing: editing !== null,
+  });
+  const minimap = (() => {
+    if (!minimapShow || !treeBounds) return null;
+    const z = zoomLevel;
+    const mgn = { x: Math.max(0, (stageView.w - canvasW * z) / 2), y: Math.max(0, (stageView.h - canvasH * z) / 2) };
+    const viewportMap = {
+      x: (stageView.x - mgn.x) / z, y: (stageView.y - mgn.y) / z,
+      width: stageView.w / z, height: stageView.h / z,
+    };
+    const model = minimapModel(
+      visible.map((n, i) => ({ id: n.id, ...sizedVisible[i], color: normalizeTopicColor(n.color), role: branchRoles.get(n.id) ?? "in" })),
+      treeBounds, viewportMap,
+    );
+    return { model, left: stageView.x + stageView.w - model.width - 16, top: stageView.y + 8 };
+  })();
+  const panMinimapTo = (clientX: number, clientY: number, el: Element) => {
+    const stage = stageRef.current;
+    if (!stage || !treeBounds || !minimap) return;
+    const r = el.getBoundingClientRect();
+    const pt = minimapPointToMap(clientX - r.left, clientY - r.top, treeBounds, minimap.model);
+    const mgn = marginFor(stage.clientWidth, stage.clientHeight);
+    stage.scrollLeft = Math.max(0, mgn.x + pt.x * zoomLevel - stage.clientWidth / 2);
+    stage.scrollTop = Math.max(0, mgn.y + pt.y * zoomLevel - stage.clientHeight / 2);
+    setMinimapHintSeen(true);
+  };
   const lastFitZoomRef = useRef<number | null>(null);
   const applyFitToStage = (stage: HTMLDivElement) => {
     if (!treeBounds) return;
@@ -4825,7 +4866,51 @@ export function MindmapStudio() {
             </>
           ) : null}
         </span>
-        <span className="km-mapname" title={active.name}>{active.name}</span>
+        {topRenameDraft !== null ? (
+          <input
+            className="km-mapname km-mapname-input"
+            type="text"
+            value={topRenameDraft}
+            aria-label={t.rename}
+            data-testid="topbar-rename-input"
+            autoFocus
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setTopRenameDraft(e.target.value)}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Enter") {
+                renameMap(active.id, topRenameDraft);
+                setTopRenameDraft(null);
+              } else if (e.key === "Escape") {
+                topRenameCancelledRef.current = true;
+                setTopRenameDraft(null);
+              }
+            }}
+            onBlur={() => {
+              if (topRenameCancelledRef.current) { topRenameCancelledRef.current = false; return; }
+              renameMap(active.id, topRenameDraft);
+              setTopRenameDraft(null);
+            }}
+          />
+        ) : locked ? (
+          <button
+            type="button"
+            className="km-mapname km-mapname-btn"
+            data-testid="topbar-mapname"
+            aria-disabled={true}
+            aria-label={t.blockedLockedReason.replace("{label}", t.rename)}
+            title={`${active.name} — ${t.blockedLockedReason.replace("{label}", t.rename)}`}
+          ><span className="km-mapname-text">{active.name}</span></button>
+        ) : (
+          <button
+            type="button"
+            className="km-mapname km-mapname-btn"
+            data-testid="topbar-mapname"
+            aria-label={`${t.rename}: ${active.name}`}
+            title={active.name}
+            onClick={() => { topRenameCancelledRef.current = false; setTopRenameDraft(active.name); }}
+          ><span className="km-mapname-text">{active.name}</span></button>
+        )}
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
           <button className={view === "map" ? "on" : ""} aria-label={t.map} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
             <span className="km-seglabel">{t.map}</span>
@@ -5651,8 +5736,9 @@ export function MindmapStudio() {
                           {childrenOf(map, n.id).length ? (
                             <button
                               type="button"
-                              className="cb"
-                              aria-label={t.collapse}
+                              className={n.collapsed ? "cb cb-count" : "cb"}
+                              aria-label={n.collapsed ? t.expandTopicCount.replace("{n}", String(hiddenDescendantCount(map, n.id))) : t.collapse}
+                              aria-expanded={!n.collapsed}
                               disabled={!!presentation}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -5662,7 +5748,7 @@ export function MindmapStudio() {
                               }}
                               onPointerDown={(e) => e.stopPropagation()}
                             >
-                              <span aria-hidden="true">{n.collapsed ? "+" : "−"}</span>
+                              <span aria-hidden="true">{n.collapsed ? `+ ${hiddenDescendantCount(map, n.id)}` : "−"}</span>
                             </button>
                           ) : null}
                           {progress !== null ? (
@@ -5672,6 +5758,23 @@ export function MindmapStudio() {
                       );
                     })}
                   </div>
+                  {minimap ? (
+                    <div className="km-minimap" data-km-minimap="" style={{ left: minimap.left, top: minimap.top }} aria-hidden="true">
+                      <svg
+                        width={minimap.model.width} height={minimap.model.height}
+                        onPointerDown={(e) => { e.stopPropagation(); (e.target as Element).setPointerCapture?.(e.pointerId); panMinimapTo(e.clientX, e.clientY, e.currentTarget); }}
+                        onPointerMove={(e) => { if (e.buttons) panMinimapTo(e.clientX, e.clientY, e.currentTarget); }}
+                        onDoubleClick={(e) => e.stopPropagation()}
+                        style={{ touchAction: "none", display: "block" }}
+                      >
+                        {minimap.model.rects.map((r) => (
+                          <rect key={r.id} className="km-minimap-rect" data-topic-color={r.color} data-branch-role={r.role} x={r.x} y={r.y} width={r.width} height={r.height} />
+                        ))}
+                        <rect className="km-minimap-viewport" x={minimap.model.viewport.x} y={minimap.model.viewport.y} width={minimap.model.viewport.width} height={minimap.model.viewport.height} />
+                      </svg>
+                      {!minimapHintSeen ? <div className="km-minimap-hint">{t.minimapHint}</div> : null}
+                    </div>
+                  ) : null}
                   {showFloatbar && selTopic && selPos ? (
                     <div
                       ref={fbRef}
@@ -5712,12 +5815,12 @@ export function MindmapStudio() {
                           </button>
                           {!narrow480 && selChildren.length > 0 ? (
                             <button
-                              aria-label={selTopic.collapsed ? t.expandTopic : t.collapseTopic}
-                              title={selTopic.collapsed ? t.expandTopic : t.collapseTopic}
+                              aria-label={selTopic.collapsed ? t.expandTopicCount.replace("{n}", String(hiddenDescendantCount(map, sel))) : t.collapseTopic}
+                              title={selTopic.collapsed ? t.expandTopicCount.replace("{n}", String(hiddenDescendantCount(map, sel))) : t.collapseTopic}
                               aria-expanded={!selTopic.collapsed}
                               onClick={() => commit(setCollapsed(map, sel, !selTopic.collapsed))}
                             >
-                              <span aria-hidden="true">{selTopic.collapsed ? "+" : "−"}</span><span className="km-docklab">{selTopic.collapsed ? t.expandTopic : t.collapseTopic}</span>
+                              <span aria-hidden="true">{selTopic.collapsed ? `+ ${hiddenDescendantCount(map, sel)}` : "−"}</span><span className="km-docklab">{selTopic.collapsed ? t.expandTopic : t.collapseTopic}</span>
                             </button>
                           ) : null}
                           <span className="km-popwrap">
@@ -6104,7 +6207,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onColorFilter={setTopicColorFilter}
                 colorLabels={topicColorLabels}
                 allColorLabel={t.topicColorAll}
-                dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone, recurDaily: t.rptDaily, recurWeekly: t.rptWeekly, recurMonthly: t.rptMonthly }}
+                dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone, milestone: t.dueMilestone, recurDaily: t.rptDaily, recurWeekly: t.rptWeekly, recurMonthly: t.rptMonthly }}
               />
             )}
 
@@ -6223,8 +6326,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             dueValue={selected?.due ?? null}
             rptValue={selected?.rpt ?? null}
             onRptChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setRecurrence(map, selected.id, v)); } : undefined}
-            onDueChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setDue(map, selected.id, v)); } : undefined}
-            onMakeTask={selected && selected.done === null && selected.id !== 1 ? () => { if (!locked) commit(setDone(map, selected.id, false)); } : undefined}
+            onDueChange={selected ? (v) => { if (!locked) commit(setDue(map, selected.id, v)); } : undefined}
+            dueIsMilestone={selected ? selected.done === null : undefined}
             externalUrl={selected?.url ?? null}
             onExternalUrlChange={(value) => {
               if (!selected) return;

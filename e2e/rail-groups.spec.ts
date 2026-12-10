@@ -100,11 +100,9 @@ test("rail crumbs: ancestor crumbs jump to that topic, current crumb is not a bu
   await expect(crumbs).toContainText("›");
   await expect(page.getByTestId("rail-crumb")).toHaveCount(1);
   await expect(crumbs.locator('[aria-current="true"]')).toBeVisible();
-  await expect(page.getByTestId("due-note-non-task")).toBeVisible();
   await page.getByTestId("rail-crumb").first().click();
   await expect(page.getByTestId("rail-crumb")).toHaveCount(0);
   await expect(crumbs.locator('[aria-current="true"]')).toBeVisible();
-  await expect(page.getByTestId("due-note-non-task")).toBeHidden();
 });
 
 // EU v6 flow 11: Dàn ý rows in the detail rail are real buttons — Tab-focusable,
@@ -123,31 +121,20 @@ test("rail outline rows: real buttons, keyboard Enter selects topic, >=44px tall
   await rows.nth(1).focus();
   await expect(rows.nth(1)).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("due-note-non-task")).toBeVisible();
+  await expect(page.locator(".km-rail")).toContainText("Mốc ngày của Chủ đề này");
 });
 
-// ADR 0063: a plain topic shows one line + switch; turning it on reveals the due group.
-test("due note: plain topic shows switch line, turning on reveals the due group", async ({ page }) => {
+// ADR 0096: plain topics (and root) show the same due group as a Việc, with a neutral milestone note.
+test("due note: plain topic shows due group with milestone note (ADR 0096)", async ({ page }) => {
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
   const rail = page.locator(".km-rail");
   await expect(rail).toBeVisible();
-  await expect(page.getByTestId("due-note-non-task")).toBeHidden(); // root: no note
   await page.getByTestId("rail-outline-toggle").click();
   await rail.locator(".km-outline-item").nth(1).click();
-  await expect(page.getByTestId("due-note-non-task")).toBeVisible();
-  await expect(page.getByTestId("due-note-non-task")).toContainText("Chuyển thành Việc để đặt hạn");
-  const sw = page.getByTestId("due-note-non-task").getByRole("switch");
-  await expect(sw).toHaveAttribute("aria-checked", "false");
-  await expect(sw).toContainText("Tắt");
-  await expect(sw.locator(".km-task-switch-track")).toBeVisible();
-  await expect(sw.locator(".km-task-switch-knob")).toBeVisible();
-  expect((await sw.locator(".km-task-switch-track").boundingBox())?.width ?? 0).toBeGreaterThan(40);
-  expect((await sw.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
-  await sw.click();
-  await expect(page.getByTestId("due-note-non-task")).toBeHidden();
-  // ADR 0052 amend (#99): the date input folds behind "Chọn ngày khác…".
+  await expect(rail).toContainText("Mốc ngày của Chủ đề này");
+  await expect(rail.getByRole("button", { name: /Hôm nay/ })).toBeVisible();
   await rail.getByRole("button", { name: /Chọn ngày khác/ }).click();
   await expect(rail.locator("#km-due")).toBeVisible();
 });
