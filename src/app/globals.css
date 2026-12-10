@@ -287,6 +287,9 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-frrow input { flex: 1; min-width: 0; }
 .km-frcheck { display: flex; align-items: center; gap: var(--space-xs); margin-top: calc(var(--space-xs) * 2.5); cursor: pointer; }
 .km-frcount { margin-top: calc(var(--space-xs) * 2.5); }
+.km-frmatch { margin-top: calc(var(--space-xs) * 2.5); overflow-wrap: anywhere; }
+.km-frmark { background: var(--line); color: inherit; }
+.km-frmark.on { background: var(--ink); color: var(--bg); }
 .km-frscope { color: var(--muted); font-size: var(--text-sm); margin-top: var(--space-xs); }
 .km-frnotice { min-height: 1.4em; margin-top: var(--space-xs); }
 .km-frconfirm { margin-top: calc(var(--space-xs) * 3.5); padding-top: calc(var(--space-xs) * 3.5); border-top: 1px solid var(--line); }
