@@ -4007,17 +4007,22 @@ export function MindmapStudio() {
   // placement; at <=480px labels are hidden, leaving the icon-only bar.
   const fbRef = useRef<HTMLDivElement | null>(null);
   const [fbMeasW, setFbMeasW] = useState(0);
+  const [fbMeasH, setFbMeasH] = useState(0);
   useEffect(() => {
     const el = fbRef.current;
     if (!showFloatbar || !el) return;
-    const measure = () => setFbMeasW(el.getBoundingClientRect().width);
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setFbMeasW(r.width);
+      setFbMeasH(r.height);
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, [showFloatbar, floatCount, selTopic?.id, ui]);
   const fbEstW = fbMeasW > 0 ? fbMeasW : floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
-  const fbEstH = fbButton + 26;
+  const fbEstH = fbMeasH > 0 ? fbMeasH : fbButton + 26;
   const selPos = selTopic ? posOf(selTopic) : null;
   let fbLeft = 0;
   let fbTop = 0;
@@ -4053,6 +4058,15 @@ export function MindmapStudio() {
     } else {
       fbLeft = Math.max(0, fbLeft);
       fbTop = Math.max(0, fbTop);
+    }
+    // The clamp above can push the bar back over the selected topic (near a
+    // stage edge), swallowing the second click of a double-click edit.
+    // Keep the bar off the topic itself whenever a free side exists.
+    const overlapsSel =
+      fbLeft < selRight && fbLeft + fbEstW > selLeft && fbTop < selTop + selH && fbTop + fbEstH > selTop;
+    if (overlapsSel) {
+      const below = selTop + selH + 8;
+      fbTop = !hasViewport || below + fbEstH <= visBottom ? below : Math.max(0, selTop - fbEstH - 8);
     }
   }
   const cloudStatus: Record<string, { fileName: string; dirty: boolean }> = {};
