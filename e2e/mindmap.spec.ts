@@ -129,7 +129,7 @@ test("theme switch sets data-theme through the theme module", async ({ page }) =
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Tối", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: "Sáng" }).click();
+  await page.getByRole("button", { name: "Sáng", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
@@ -839,7 +839,7 @@ test("meta probe is gone and status-bar meta follows the applied theme", async (
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Tối", exact: true }).click();
   await expect(statusBar).toHaveAttribute("content", "black-translucent");
-  await page.getByRole("button", { name: "Sáng" }).click();
+  await page.getByRole("button", { name: "Sáng", exact: true }).click();
   await expect(statusBar).toHaveAttribute("content", "default");
 });
 

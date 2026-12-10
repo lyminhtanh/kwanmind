@@ -4949,7 +4949,7 @@ export function MindmapStudio() {
             aria-expanded={themeMenuOpen}
             onClick={() => setThemeMenuOpen((v) => !v)}
           >
-            <span className="km-seglabel">{themeLabel}</span>
+            <span className="km-seglabel">{theme === "auto" ? t.themeAuto : themeLabel}</span>
           </button>
           {themeMenuOpen ? (
             <>
