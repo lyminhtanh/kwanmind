@@ -334,6 +334,7 @@ export function NotePanel({
             <button type="button" data-testid="rail-style-toggle" aria-expanded={groupsOpen.style} aria-controls="km-rail-style" onClick={() => toggleGroup("style")} style={{ minHeight: 48, width: "100%", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
               {t.styleGroup}{styleHasParts.length ? ` · ${t.moreHas.replace("{parts}", styleHasParts.join(", "))}` : ""}
             </button>
+            <div className="km-lb" data-testid="rail-style-desc" style={{ marginTop: 4 }}>{t.styleGroupDesc}</div>
             {groupsOpen.style ? (<>
               <div className="km-lb" style={{ marginTop: 4 }}>{t.moreHint}</div>
               <div id="km-rail-style">
@@ -376,6 +377,7 @@ export function NotePanel({
             <button type="button" data-testid="rail-media-toggle" aria-expanded={groupsOpen.media} aria-controls="km-rail-media" onClick={() => toggleGroup("media")} style={{ minHeight: 48, width: "100%", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
               {t.mediaGroup}{mediaHasParts.length ? ` · ${t.moreHas.replace("{parts}", mediaHasParts.join(", "))}` : ""}
             </button>
+            <div className="km-lb" data-testid="rail-media-desc" style={{ marginTop: 4 }}>{t.mediaGroupDesc}</div>
             {groupsOpen.media ? (<>
               <div className="km-lb" style={{ marginTop: 4 }}>{t.moreHint}</div>
               <div id="km-rail-media">

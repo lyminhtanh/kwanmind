@@ -556,6 +556,8 @@ html.easy-read .km-node { min-height: 48px; }
 /* Synthesis #8: at ≤380px stack the Easy-read label over its pill so both words fit the header. */
 @media (max-width: 480px) { .km-topright > button.km-easybtn { flex-direction: column; } .km-top .km-easybtn-label { font-size: var(--text-caption); line-height: var(--leading-tight); white-space: nowrap; } }
 @media (max-width: 480px) { .km-top .km-seglabel { display: none; } }
+/* ADR 0077: theme quick-toggle yields header room on narrow widths; full picker stays in ⋯ Display. */
+@media (max-width: 640px) { .km-top .km-themebtn { display: none; } }
 /* ADR 0058: fit 360px header — rail button icon-only (aria-label kept), map name truncates. */
 @media (max-width: 480px) {
   .km-top { padding-inline: var(--space-xs); }
