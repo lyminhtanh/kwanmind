@@ -218,6 +218,7 @@ levelDetailNote: "Ẩn bớt Chủ đề ở cấp sâu hơn. Không xóa gì �
     pdfError: "Không xuất được PDF. Hãy thử lại hoặc dùng File bản đồ.",
     display: "Hiển thị", focusMode: "Chế độ tập trung", focusTip: "Chế độ tập trung — ẩn giao diện, vẫn sửa được", exitFocus: "Thoát chế độ tập trung",
     themeGroup: "Gam màu", canvasStyle: "Phong cách canvas", layoutGroup: "Bố cục", languageGroup: "Ngôn ngữ",
+    scopeThisMap: "Áp cho Bản đồ này", scopeThisDevice: "Áp cho máy này",
   },
   en: {
     h1: "Mind maps, soft and simple",
@@ -436,6 +437,7 @@ levelDetailNote: "Hides deeper-level topics. Nothing is deleted — it only chan
     pdfError: "Couldn't export PDF. Try again or use the map file.",
     display: "Display", focusMode: "Focus mode", focusTip: "Focus mode — hides the UI, you can still edit", exitFocus: "Exit focus mode",
     themeGroup: "Theme", canvasStyle: "Canvas style", layoutGroup: "Layout", languageGroup: "Language",
+    scopeThisMap: "Applies to this map", scopeThisDevice: "Applies to this device",
   },
 } as const;
 

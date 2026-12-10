@@ -29,6 +29,10 @@ Hiển thị và Hẹn giờ • Nghe đọc • Nhắc hạn › là các trang
 Hiển thị là trang thứ hai trong cùng một popover ⋯ (ADR 0055), không phải popover riêng mở-chồng-lên. Mở ⋯ là trang danh sách; chạm “Hiển thị” chuyển trang trong cùng popover, nút ⋯ giữ trạng thái đang chọn; đầu trang Hiển thị có nút “← Quay lại — Xem thêm” (≥48px). Esc hoặc bấm scrim ở trang Hiển thị lùi về trang ⋯ (focus về hàng Hiển thị) thay vì đóng thẳng ra canvas; Esc/scrim ở trang ⋯ mới đóng hẳn.
 _Avoid_: Popover Hiển thị riêng, mở trong mở
 
+**Phạm vi áp dụng trong Hiển thị**:
+Mỗi nhóm trong trang Hiển thị (⋯) hiện nhãn phạm vi ngay trên tiêu đề nhóm: “Áp cho Bản đồ này” (`scopeThisMap`, EN “Applies to this map”) chỉ cho Bố cục — `chooseMode` ghi layout vào entry Bản đồ trong Thư viện (`setLibraryEntryLayout`), nên mỗi Bản đồ giữ bố cục riêng; “Áp cho máy này” (`scopeThisDevice`, EN “Applies to this device”) cho Gam màu (`kwanmind.theme`), Phong cách canvas (`kwanmind.canvasStyles.v1`), Ngôn ngữ giao diện (`kwanmind.uiLang`) và Cỡ chữ (`kwanmind.textScale`) — đều lưu `localStorage` trên thiết bị, không đi theo File bản đồ/Bản đồ mở ở máy khác.
+_Avoid_: Áp cho mọi Bản đồ (cho Bố cục), lưu theo Bản đồ (cho các tuỳ chọn máy)
+
 **Xem màn hình** / **Làm với Bản đồ này** / **Lưu và xuất file**:
 Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem (mở/thu gọn, Trình bày, Khóa sửa, Trợ giúp, rồi dòng chỉ đường `moreStudyHint` “Mở mục Học và tập trung trong Ngăn chi tiết” ở cuối nhóm — hàng loại (c) mở Ngăn chi tiết (teleport tới mục, không phải trang con nên không dấu ›/`aria-haspopup`), không phải toggle). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
 _Avoid_: Thao tác khác (tên cũ), nhóm Xuất file ở đầu menu

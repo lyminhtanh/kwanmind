@@ -4872,7 +4872,7 @@ export function MindmapStudio() {
                     <button ref={backBtnRef} className="km-backbtn" onClick={backToMore}>
                       {"← "}{t.backBtn}{" — "}{t.moreActions}
                     </button>
-<div className="km-lb">{t.themeGroup}</div>
+<div className="km-lb">{t.themeGroup} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.themeGroup}>
                   {(
                     [
@@ -4887,7 +4887,7 @@ export function MindmapStudio() {
                     </button>
                   ))}
                 </div>
-                <div className="km-lb">{t.canvasStyle}</div>
+                <div className="km-lb">{t.canvasStyle} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.canvasStyle}>
                   {(
                     [
@@ -4976,7 +4976,7 @@ export function MindmapStudio() {
                 </button>
                 <>
                 <span className="km-sep km-seph" aria-hidden="true" />
-                <div className="km-lb">{t.layoutGroup}</div>
+                <div className="km-lb">{t.layoutGroup} · {t.scopeThisMap}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.layoutGroup}>
                   <button className={mode === "auto" ? "on" : ""} aria-pressed={mode === "auto"} onClick={() => chooseMode("auto")}>
                     {t.layoutAuto}
@@ -4995,7 +4995,7 @@ export function MindmapStudio() {
                   </button>
                 </div>
                 </>
-                <div className="km-lb">{t.uiLanguage}</div>
+                <div className="km-lb">{t.uiLanguage} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.uiLanguage}>
                   <button className={ui === "vi" ? "on" : ""} aria-label={`${t.uiLanguage}: ${t.langVi}`} aria-pressed={ui === "vi"} onClick={() => setUi("vi")}>
                     {t.langVi}
@@ -5025,7 +5025,7 @@ export function MindmapStudio() {
                   <span>{t.branchHull}</span>
                   <span aria-hidden="true" className={`km-togglepill${hullOn ? " on" : ""}`}>{hullOn ? t.featureOn : t.featureOff}</span>
                 </button>
-                <div className="km-lb">{t.textSize}</div>
+                <div className="km-lb">{t.textSize} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.textSize}>
                   <button
                     aria-label={t.textSmaller}
