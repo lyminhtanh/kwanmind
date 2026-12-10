@@ -426,6 +426,11 @@ function cloudFileSupport(): boolean {
   const w = pickerWindow();
   return typeof w.showOpenFilePicker === "function" && typeof w.showSaveFilePicker === "function";
 }
+// ADR 0083: header cloud status must not branch on window during render —
+// server snapshot is false, hydration swaps in the real support verdict.
+function readCloudHeaderSupported(): boolean {
+  return cloudFileSupport() || (isGoogleDriveConfigured() && isDriveOriginSupported());
+}
 
 function readStoredRailWidth(): number | null {
   try {
@@ -736,9 +741,13 @@ export function MindmapStudio() {
       for (const [varName] of CANVAS_VARS) el.style.removeProperty(varName);
     }
   }, [styleEditor, activeRuntime, view]);
-  const [maxLevel, setMaxLevel] = useState(() =>
-    typeof window !== "undefined" && window.matchMedia("(max-width: 480px)").matches ? 2 : 3,
-  );
+  // ADR 0083: server-default 3 (not a matchMedia branch) so SSR and the
+  // first client render lay out the same levels; synced on mount below.
+  const [maxLevel, setMaxLevel] = useState(3);
+  useEffect(() => {
+    const sync = () => setMaxLevel(window.matchMedia("(max-width: 480px)").matches ? 2 : 3);
+    sync();
+  }, []);
   const [zoomLevel, setZoomLevel] = useState(1);
   // Stage viewport in scroll-content pixels; synced (rAF-throttled) from
   // scroll/resize so the floatbar can flip/clamp against what is visible.
@@ -911,9 +920,12 @@ export function MindmapStudio() {
   const storedRailWidth = useSyncExternalStore(subscribeStored, readStoredRailWidth, getNullSnapshot);
   const [railWidthOverride, setRailWidthOverride] = useState<number | null>(null);
   const railWidth = railWidthOverride ?? storedRailWidth ?? 300;
-  const [vw, setVw] = useState(() => (typeof window !== "undefined" ? window.innerWidth : 1280));
+  // ADR 0083: start from the server snapshot (1280) and sync on mount/resize,
+  // so the first client render matches SSR instead of branching on window.
+  const [vw, setVw] = useState(1280);
   useEffect(() => {
     const onResize = () => setVw(window.innerWidth);
+    onResize();
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -1023,25 +1035,29 @@ export function MindmapStudio() {
       alive = false;
     };
   }, []);
-  const [narrow, setNarrow] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(max-width: 899px)").matches,
-  );
+  // ADR 0083: server-default initial values, synced in effects below.
+  const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 899px)");
     const onChange = () => setNarrow(mq.matches);
+    onChange();
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-  const [narrow480, setNarrow480] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(max-width: 480px)").matches,
-  );
+  const [narrow480, setNarrow480] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 480px)");
     const onChange = () => setNarrow480(mq.matches);
+    onChange();
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-  const firstNarrowRef = useRef(narrow480);
+  // ADR 0083: read the breakpoint straight into the ref (refs render no
+  // HTML, so this cannot mismatch SSR) — the stage callback runs at commit,
+  // before the narrow480 mount sync, and must branch on the real width.
+  const firstNarrowRef = useRef(
+    typeof window !== "undefined" && window.matchMedia("(max-width: 480px)").matches,
+  );
   const [stopState, setStopState] = useState<{ narrow: boolean; stop: "expanded" | "collapsed" }>({
     narrow: false,
     stop: "expanded",
@@ -1050,8 +1066,8 @@ export function MindmapStudio() {
   const setSheetStop = (stop: "expanded" | "collapsed") => setStopState({ narrow, stop });
   const [dragSheetH, setDragSheetH] = useState<number | null>(null);
   const [kbInset, setKbInset] = useState(0);
-  const [vvHeight, setVvHeight] = useState(() => (typeof window !== "undefined" ? window.innerHeight : 800));
-  const [vvBottom, setVvBottom] = useState(() => (typeof window !== "undefined" ? window.innerHeight : 800));
+  const [vvHeight, setVvHeight] = useState(800);
+  const [vvBottom, setVvBottom] = useState(800);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
@@ -1096,9 +1112,12 @@ export function MindmapStudio() {
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
   const storedTheme = useSyncExternalStore(subscribeStored, readStoredTheme, getNullSnapshot);
+  const cloudHeaderSupported = useSyncExternalStore(subscribeStored, readCloudHeaderSupported, getFalseSnapshot);
   const [themeOverride, setThemeOverride] = useState<ThemeMode | null>(null);
   const theme = themeOverride ?? storedTheme ?? "auto";
   const setTheme = (value: ThemeMode) => setThemeOverride(value);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const themeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -4208,10 +4227,8 @@ export function MindmapStudio() {
   const activeCloudRec = cloudRecords[active.id] ?? null;
   const activeSerialized = serializeMap(session.map);
   const fsaSupported = cloudFileSupport();
-  const driveOriginOk = typeof window !== "undefined" ? isDriveOriginSupported(window.location.hostname) : false;
-  const driveConfiguredNow = isGoogleDriveConfigured() && driveOriginOk;
   const activeCloudStatus = deriveCloudStatus({
-    supported: activeCloudRec?.backend === "drive" ? true : fsaSupported || driveConfiguredNow,
+    supported: activeCloudRec?.backend === "drive" ? true : cloudHeaderSupported,
     rec: activeCloudRec,
     serialized: activeSerialized,
     saving: cloudSaving,
@@ -4338,8 +4355,8 @@ export function MindmapStudio() {
         cmd("zoomIn", V.zoomIn, E.zoomIn, zoomIn),
         cmd("fit", V.fit, E.fit, fitZoom),
         cmd("root", V.rootTip, E.rootTip, centreRoot),
-        cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length),
-        cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length),
+        cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length, !session.undoStack.length ? { vi: V.undoNoneReason, en: E.undoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
+        cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length, !session.redoStack.length ? { vi: V.redoNoneReason, en: E.redoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
         cmd("exitFocus", V.exitFocus, E.exitFocus, () => setFocusMode(false)),
         cmd("present", V.present, E.present, enterPresentation),
       ];
@@ -4402,8 +4419,8 @@ export function MindmapStudio() {
     out.push(
       cmd("expandAll", V.expandAll, E.expandAll, expandAll, undefined, expandAllDisabled, expandAllDisabled ? { vi: V.alreadyExpanded, en: E.alreadyExpanded } : undefined),
       cmd("collapseAll", V.collapseAll, E.collapseAll, collapseAll, undefined, collapseAllDisabled, collapseAllDisabled ? { vi: childrenOf(map, 1).length === 0 ? V.noBranchesYet : V.alreadyCollapsed, en: childrenOf(map, 1).length === 0 ? E.noBranchesYet : E.alreadyCollapsed } : undefined),
-      cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length),
-      cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length),
+      cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length, !session.undoStack.length ? { vi: V.undoNoneReason, en: E.undoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
+      cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length, !session.redoStack.length ? { vi: V.redoNoneReason, en: E.redoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
       cmd("focus", V.focusMode, E.focusMode, enterFocus),
       cmd("history", V.historyTitle, E.historyTitle, () => setHistoryOpen(true)),
       cmd("png", V.exportPng, E.exportPng, () => void exportPng()),
@@ -4565,15 +4582,40 @@ export function MindmapStudio() {
           <span className="km-easybtn-label">{t.easyShort}</span>
           <span className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
         </button>
-        <button
-          className="km-iconbtn km-themebtn"
-          aria-label={`${t.themeQuick}: ${theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}`}
-          title={`${t.themeQuick}: ${theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}`}
-          data-testid="theme-quick-toggle"
-          onClick={() => setTheme(theme === "auto" ? "light" : theme === "light" ? "dark" : theme === "dark" ? "contrast" : "auto")}
-        >
-          <span className="km-seglabel">{theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}</span>
-        </button>
+        <span className="km-popwrap">
+          <button
+            ref={themeBtnRef}
+            className="km-iconbtn km-themebtn"
+            aria-label={`${t.themeQuick}: ${theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}`}
+            title={`${t.themeQuick}: ${theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}`}
+            data-testid="theme-quick-toggle"
+            aria-haspopup="menu"
+            aria-expanded={themeMenuOpen}
+            onClick={() => setThemeMenuOpen((v) => !v)}
+          >
+            <span className="km-seglabel">{theme === "auto" ? t.themeAuto : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast}</span>
+          </button>
+          {themeMenuOpen ? (
+            <>
+              <button className="km-popscrim" aria-label={t.themeQuick} onClick={() => setThemeMenuOpen(false)} />
+              <div className="km-pop km-themepop" role="menu" aria-label={t.themePick} onKeyDown={(e) => { if (e.key === "Escape") { setThemeMenuOpen(false); themeBtnRef.current?.focus(); } }}>
+                <div className="km-lb">{t.themeGroup}</div>
+                <div className="km-seg km-popseg" role="group" aria-label={t.themeGroup}>
+                  {([
+                    ["auto", t.themeAuto],
+                    ["light", t.themeLight],
+                    ["dark", t.themeDark],
+                    ["contrast", t.themeContrast],
+                  ] as [ThemeMode, string][]).map(([value, label]) => (
+                    <button key={value} className={theme === value ? "on" : ""} role="menuitemradio" aria-checked={theme === value} data-testid={`theme-pick-${value}`} onClick={() => { setTheme(value); setThemeMenuOpen(false); }}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : null}
+        </span>
         <button
           ref={cloudBtnRef}
           className={`km-iconbtn km-cloudbtn${activeCloudStatus === "dirty" || (cloudTogglesPanel && ioOpen) ? " on" : ""}`}
@@ -5687,6 +5729,10 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onToggleDone={(id, done) => commit(setDone(map, id, done))}
                 onJump={goToTopic}
                 onResultJump={goToSearchResult}
+                hiddenByDetailLabel={t.hiddenByDetail}
+                hiddenSearchLabel={t.hiddenSearchMatches}
+                expandDetailLabel={t.expandDetailOne}
+                onExpandDetail={() => trackLevelChange(Math.min(3, maxLevel + 1))}
                 selectedId={sel}
                 locked={locked}
                 onSelect={pick}
@@ -6037,6 +6083,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           <div className="km-help km-confirm" role="alertdialog" aria-modal="true" aria-label={t.cloudChangedTitle}>
             <b>{t.cloudChangedTitle}</b>
             <p>{t.cloudChangedBody.replace("{name}", cloudConfirm.fileName)}</p>
+            <p>{t.cloudChangedReassure}</p>
             <div className="km-confirmrow">
               <button type="button" onClick={() => { cloudConfirm.resolve(false); setCloudConfirm(null); openGuideWith(ui === "vi" ? "lưu bản đồ lên mây khi file đã đổi" : "save map to cloud when the file changed"); }}>
                 {t.askAssistant}
@@ -6223,6 +6270,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
       {showWelcome ? (
         <div className="km-welcome" role="status">
           <span className="km-welcome-text">{t.welcomeLine}</span>
+          <span className="km-welcome-autosave">{t.welcomeAutosave}</span>
           <button type="button" className="km-welcome-btn" onClick={() => { markWelcome("acted"); setGuideOpen(true); }}>
             {t.welcomeFirstMap}
           </button>

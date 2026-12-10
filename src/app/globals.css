@@ -56,6 +56,7 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-popwrap { position: relative; display: inline-flex; }
 .km-pop { position: absolute; top: calc(100% + 8px); left: 0; width: min(320px, 90vw); max-height: min(calc(100dvh - 120px), 640px); overflow-y: auto; overscroll-behavior: contain; background: var(--bg); border-radius: var(--radius-pop); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-md); z-index: var(--z-pop); margin-bottom: 0; }
 .km-displaypop { left: auto; right: 0; width: min(300px, 90vw); }
+.km-themepop { left: auto; right: 0; width: min(260px, 90vw); }
 .km-popseg { display: flex; flex-wrap: wrap; margin: 2px 0 calc(var(--space-xs) * 2.5); }
 .km-popscrim { position: fixed; inset: 0; z-index: 29; background: transparent; border-radius: 0; padding: 0; }
 .km-popscrim:hover { background: transparent; }
@@ -70,7 +71,7 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-line.x { stroke-dasharray: 5 4; stroke: var(--root); opacity: 1; }
 .km-hull { fill: var(--hull-fill); stroke: var(--hull-line); stroke-width: 1.5; stroke-dasharray: 6 4; pointer-events: none; }
 
-.km-node { position: absolute; width: 200px; min-height: 38px; display: flex; align-items: center; gap: calc(var(--space-xs) * 1.5); padding: calc(var(--space-xs) * 1.5) var(--space-md); background: var(--node-bg); color: var(--node-text); border: 1.5px solid var(--edge); border-radius: var(--radius-node); cursor: pointer; user-select: none; touch-action: none; font-size: var(--text-control); box-shadow: var(--shadow-node); transition: opacity 150ms ease; }
+.km-node { position: absolute; width: 200px; min-height: 44px; display: flex; align-items: center; gap: calc(var(--space-xs) * 1.5); padding: calc(var(--space-xs) * 1.5) var(--space-md); background: var(--node-bg); color: var(--node-text); border: 1.5px solid var(--edge); border-radius: var(--radius-node); cursor: pointer; user-select: none; touch-action: none; font-size: var(--text-control); box-shadow: var(--shadow-node); transition: opacity 150ms ease; }
 .km-node[data-topic-color="mint"] { background: var(--topic-mint-bg); color: var(--topic-mint-fg); border-color: var(--topic-mint-border); }
 .km-node[data-topic-color="blush"] { background: var(--topic-blush-bg); color: var(--topic-blush-fg); border-color: var(--topic-blush-border); }
 .km-node[data-topic-color="lavender"] { background: var(--topic-lavender-bg); color: var(--topic-lavender-fg); border-color: var(--topic-lavender-border); }
@@ -110,7 +111,14 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-node.dt { outline: 3px dashed var(--root); outline-offset: 3px; }
 @keyframes km-pulse { to { box-shadow: 0 0 0 3px var(--edge); } }
 @media (prefers-reduced-motion: reduce) { .km-node.tg { animation: none; box-shadow: 0 0 0 3px var(--edge); } }
-.km-node input[type="checkbox"] { margin: 0; accent-color: var(--root); flex: none; }
+.km-node input[type="checkbox"] { margin: 0; accent-color: var(--root); flex: none; position: relative; }
+.km-node input[type="checkbox"]::after { content: ""; position: absolute; inset: calc((100% - 44px) / 2) calc((100% - 44px) / 2); min-width: 44px; min-height: 44px; transform: translate(-50%, -50%); left: 50%; top: 50%; }
+.km-node a.km-nodeicon { position: relative; }
+.km-node a.km-nodeicon::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+.km-ol a.km-nodeicon { position: relative; }
+.km-ol a.km-nodeicon::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+.km-ol input[type="checkbox"] { position: relative; }
+.km-ol input[type="checkbox"]::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 .km-node--with-image { }
 .km-nodeimg { flex: 0 0 100%; width: 100%; height: 64px; object-fit: cover; border-radius: calc(var(--radius-node) - 2px); }
 .km-node .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: var(--leading-node); }
@@ -177,6 +185,9 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 #km-io textarea { font-size: var(--text-caption); line-height: 1.5; font-family: ui-monospace, Menlo, monospace; }
 
 .km-dockw { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 0 var(--space-md) calc(var(--space-xs) * 3.5 + env(safe-area-inset-bottom, 0px)); pointer-events: none; z-index: var(--z-dock); }
+.km-dockw { flex-wrap: wrap; align-items: flex-end; }
+.km-dock-blocked { pointer-events: auto; flex-basis: 100%; text-align: center; color: var(--ink-soft); font-size: var(--text-sm); margin-bottom: var(--space-xs); }
+.km-dock button[aria-disabled="true"] { opacity: 0.45; }
 .km-dock { pointer-events: auto; display: flex; align-items: center; gap: var(--space-sm); max-width: 100%; overflow-x: auto; padding: var(--space-sm) calc(var(--space-xs) * 2.5); border-radius: var(--radius-pill); background: var(--bg); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
 .km-dock > * { flex: none; }
 .km-dock-collapse,.km-dock-expand{min-width:48px;min-height:48px}
@@ -226,9 +237,10 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-help .km-keys { margin-top: var(--space-xs); }
 .km-smartchip { position: fixed; left: 50%; transform: translateX(-50%); bottom: 86px; z-index: var(--z-pop); display: flex; gap: var(--space-sm); align-items: center; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-sm) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow); max-width: min(92vw, 560px); font-size: var(--text-sm); pointer-events: none; }
 .km-smartchip button { pointer-events: auto; min-width: var(--control-min); min-height: var(--control-min); padding: 2px calc(var(--space-xs) * 2.5); flex: none; }
-.km-welcome { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--space-lg) * 3); z-index: var(--z-pop); display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; justify-content: center; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) calc(var(--control-min) + var(--space-sm)) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow); max-width: min(94vw, 820px); font-size: var(--text-easy); }
-.km-welcome button { min-width: var(--control-min); min-height: var(--control-min); padding: 2px calc(var(--space-xs) * 2.5); flex: none; font-size: var(--text-easy); }
+.km-welcome { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--space-lg) * 3); z-index: var(--z-pop); display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; justify-content: center; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) calc(var(--control-min) + var(--space-sm)) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow); max-width: min(94vw, 820px); font-size: var(--text-easy); pointer-events: none; }
+.km-welcome button { pointer-events: auto; min-width: var(--control-min); min-height: var(--control-min); padding: 2px calc(var(--space-xs) * 2.5); flex: none; font-size: var(--text-easy); }
 .km-welcome-btn { border-radius: var(--radius-pill); }
+.km-welcome-autosave { font-size: var(--text-sm); opacity: .85; flex-basis: 100%; text-align: center; }
 /* ADR 0079: dismiss is a square corner button, never a full-width pill row. */
 .km-welcome-close { position: absolute; top: var(--space-xs); right: var(--space-xs); width: var(--control-min); height: var(--control-min); min-width: var(--control-min); padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-control); background: transparent; color: var(--bg); font-size: var(--text-lg); line-height: 1; flex: none; }
 .km-welcome-close:hover { background: var(--line); }
@@ -265,8 +277,13 @@ html.easy-read .km-top .km-easy-label { display: block; }
 .km-topright .km-presentbtn { white-space: nowrap; }
 .km-topright > button, .km-top .km-libwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
-/* ADR 0060: at <=480px the floatbar is icon-only; full-text entry is the \u22ef menu. */
-@media (max-width: 480px) { .km-floatbar .km-docklab { display: none; } }
+/* ADR 0060 amended: at <=480px floatbar labels stay visible (GLOSSARY: CTA label seen immediately) - one token step smaller, bar stays one row instead of hiding text; targets keep --control-min. Easy Read keeps its larger label size. */
+@media (max-width: 480px) {
+  .km-floatbar { flex-wrap: nowrap; justify-content: center; max-width: calc(100vw - var(--space-md) * 2); }
+  .km-floatbar > button, .km-floatbar .km-popwrap > button { min-width: var(--control-min); min-height: var(--control-min); }
+  .km-floatbar .km-docklab { display: block; font-size: var(--text-node-sub); line-height: var(--leading-tight); text-align: center; overflow-wrap: anywhere; }
+  html.easy-read .km-floatbar .km-docklab { font-size: calc(var(--text-caption) * 0.875 * var(--text-scale, 1)); }
+}
 .km-dock > button, .km-dock .km-seg button, .km-floatbar > button, .km-floatbar .km-popwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-detailcol { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .km-detailnote { display: block; max-width: 260px; text-align: center; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: var(--ink); }
@@ -535,6 +552,8 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 .km-ol .km-ol-edit { min-height: 40px; min-width: 12rem; }
 .km-ol .km-ol-hint { font-size: var(--text-sm); color: var(--ink-soft); }
 .km-ol .km-ol-filtered { color: var(--ink-soft); font-size: var(--text-sm); }
+.km-hidden-count { display: flex; align-items: center; gap: var(--space-sm); color: var(--muted); font-size: var(--text-sm); padding: var(--space-xs) var(--space-sm); }
+.km-hidden-count button { min-height: 48px; min-width: 48px; }
 .km-ol li[aria-current="true"] > .ot { font-weight: 600; }
 
 /* ADR 0058: touch inputs >=16px (no iOS auto-zoom); Easy Read keeps larger. */
@@ -545,6 +564,7 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 /* ADR 0058: node touch height 44px on narrow/coarse; Easy Read 48px. */
 @media (max-width: 899px) { .km-node { min-height: 44px; } }
 html.easy-read .km-node { min-height: 48px; }
+html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a.km-nodeicon::after, html.easy-read .km-ol a.km-nodeicon::after, html.easy-read .km-ol input[type="checkbox"]::after { width: 48px; height: 48px; }
 /* ADR 0058: outline actions + grip touch targets. */
 .km-ol .km-ol-edit { min-height: var(--control-min); }
 /* ADR 0058: narrow header status indicators (hidden >480px). */
@@ -594,7 +614,7 @@ html.easy-read .km-node { min-height: 48px; }
 .km-task-switch-knob{width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--muted);box-shadow:var(--shadow-node)}
 
 /* Audit B-mobile (<400px): icon-only header (aria/title kept), map name ellipsises,
-   welcome is a bottom card with one primary CTA, floatbar stays inside the
+   welcome is a bottom card, floatbar stays inside the
    viewport above the dock, library ⋯ is a fixed 44x44 target. Tokens only. */
 @media (max-width: 399px) {
   html, body { overflow-x: hidden; }
@@ -610,8 +630,12 @@ html.easy-read .km-node { min-height: 48px; }
   .km-top .km-morebtn { min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; }
   .km-welcome { top: auto; bottom: calc(205px + env(safe-area-inset-bottom, 0px)); left: var(--space-sm); right: var(--space-sm); transform: none; width: auto; max-width: none; max-height: 38dvh; overflow-y: auto; flex-direction: column; align-items: stretch; justify-content: flex-start; border-radius: var(--radius-panel); text-align: left; pointer-events: none; }
   .km-welcome button { pointer-events: auto; }
-  .km-welcome .km-welcome-secondary { display: none; }
-  .km-welcome-text { overflow-wrap: anywhere; padding-right: calc(var(--control-min) + var(--space-xs)); }
+  /* Stack secondary actions (template / got-it) below the primary instead of hiding them:
+     they are distinct from × (close). Full-width ≥48px, token spacing only. */
+  .km-welcome .km-welcome-secondary { order: 2; align-self: stretch; min-height: var(--control-min); }
+  .km-welcome .km-welcome-btn:not(.km-welcome-secondary):not(.km-welcome-close) { order: 1; align-self: stretch; }
+  .km-welcome-autosave { order: 3; }
+  .km-welcome-text { order: 0; overflow-wrap: anywhere; padding-right: calc(var(--control-min) + var(--space-xs)); }
   .km-floatbar { max-width: calc(100vw - var(--space-md) * 2); bottom: calc(148px + env(safe-area-inset-bottom, 0px)); }
   .km-main:has(.km-dockw-collapsed) .km-floatbar { bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); }
 }

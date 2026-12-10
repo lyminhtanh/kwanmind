@@ -52,8 +52,8 @@ export const GUIDE_PASSAGES: GuidePassage[] = [
     id: "shortcuts",
     titleVi: "Phím tắt",
     titleEn: "Shortcuts",
-    bodyVi: "Nhấn ? để mở Trợ giúp này. Thêm Chủ đề con: Tab (kể cả khi đang sửa) hoặc chạm đúp vùng trống. Thêm dòng cùng cấp: Enter. Sửa chữ: nhấp đúp hoặc F2; xong: Esc hoặc Ctrl/⌘+Enter. Tách Chủ đề tại con trỏ: Shift+Tab khi đang sửa. Hoàn tác/làm lại: Ctrl/⌘+Z (thêm Shift để làm lại). Dán Chủ đề: Ctrl/⌘+V dán cùng cấp, Ctrl/⌘+Shift+V dán làm con. Bảng lệnh: Ctrl/⌘+K. Trong Dàn ý, Enter thêm dòng cùng cấp còn Tab/Shift+Tab thụt/lùi cấp khi đang sửa.",
-    bodyEn: "Press ? to open this help. Add a child topic: Tab (even while editing) or double-tap empty space. Add a sibling: Enter. Edit text: double-click or F2; finish with Esc or Ctrl/⌘+Enter. Split the topic at the cursor: Shift+Tab while editing. Undo/redo: Ctrl/⌘+Z (add Shift to redo). Paste topic: Ctrl/⌘+V as sibling, Ctrl/⌘+Shift+V as child. Command palette: Ctrl/⌘+K. In the Outline, Enter adds a sibling row and Tab/Shift+Tab indent/outdent while editing.",
+    bodyVi: "Nhấn ? để mở Trợ giúp này. Thêm Chủ đề con: Tab (kể cả khi đang sửa) hoặc chạm đúp vùng trống. Thêm dòng cùng cấp: Enter. Sửa chữ: nhấp đúp hoặc F2; lưu chữ đã gõ: Ctrl/⌘+Enter hoặc bấm ra ngoài; Esc hủy chữ đang sửa và giữ chữ cũ. Tách Chủ đề tại con trỏ: Shift+Tab khi đang sửa. Hoàn tác/làm lại: Ctrl/⌘+Z (thêm Shift để làm lại). Dán Chủ đề: Ctrl/⌘+V dán cùng cấp, Ctrl/⌘+Shift+V dán làm con. Bảng lệnh: Ctrl/⌘+K. Trong Dàn ý, Enter thêm dòng cùng cấp còn Tab/Shift+Tab thụt/lùi cấp khi đang sửa.",
+    bodyEn: "Press ? to open this help. Add a child topic: Tab (even while editing) or double-tap empty space. Add a sibling: Enter. Edit text: double-click or F2; keep the typed text with Ctrl/⌘+Enter or clicking away; Esc cancels the draft and keeps the previous text. Split the topic at the cursor: Shift+Tab while editing. Undo/redo: Ctrl/⌘+Z (add Shift to redo). Paste topic: Ctrl/⌘+V as sibling, Ctrl/⌘+Shift+V as child. Command palette: Ctrl/⌘+K. In the Outline, Enter adds a sibling row and Tab/Shift+Tab indent/outdent while editing.",
   },
   {
     id: "trash-restore",

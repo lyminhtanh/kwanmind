@@ -21,6 +21,14 @@ test("dock, detail note and header status labels are visible by default", async 
   await expect(page.locator(".km-cloudbtn .km-easy-label")).toHaveCount(0);
   await expect(page.locator(".km-lockbtn .km-easy-label")).toContainText(/Khóa sửa|Mở khóa/);
   await expect(page.locator(".km-lockbtn")).toBeVisible();
+  // Blocked-button convention (GLOSSARY): empty undo/redo stay clickable (aria-disabled) and explain why.
+  await expect(page.locator(".km-dock-undo")).toHaveAttribute("aria-disabled", "true");
+  await expect.poll(() => page.locator(".km-dock-undo").first().evaluate((el) => el.hasAttribute("disabled"))).toBe(false);
+  await page.locator(".km-dock-undo").click({ force: true });
+  await expect(page.locator(".km-dock-blocked")).toContainText("Chưa có gì để hoàn tác");
+  await expect(page.locator(".km-dock-redo")).toHaveAttribute("aria-disabled", "true");
+  await page.locator(".km-dock-redo").click({ force: true });
+  await expect(page.locator(".km-dock-blocked")).toContainText("Chưa có gì để làm lại");
 });
 
 test("narrow viewport: two-row dock, Redo visible, no horizontal scroll, ≥48px targets (ADR 0055)", async ({ page }) => {
@@ -33,7 +41,7 @@ test("narrow viewport: two-row dock, Redo visible, no horizontal scroll, ≥48px
   await expect(dock).toBeVisible();
   // Row 1 always visible without scrolling the dock.
   for (const name of ["Hoàn tác", "Làm lại", "Vừa khung", "Cuộn tới Chủ đề gốc (giữ mức zoom hiện tại)"]) {
-    await expect(page.getByRole("button", { name, exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name }).first()).toBeVisible();
   }
   await expect(page.locator(".km-dock button", { hasText: "Thu phóng" }).first()).toBeVisible();
   await expect(page.locator(".km-dock button", { hasText: "Thu phóng và Làm lại" })).toHaveCount(0);

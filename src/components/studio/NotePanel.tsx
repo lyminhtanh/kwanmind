@@ -128,8 +128,17 @@ export function NotePanel({
   definitionEmptyWarning,
 }: Props) {
   const [urlError, setUrlError] = useState(false);
+  const [pendingMediaRemove, setPendingMediaRemove] = useState<"image" | string | null>(null);
+  const keepMediaBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [pendingKey, setPendingKey] = useState("");
+  const crumbsKey = crumbs.join(">") + "|" + definition;
+  if (pendingKey !== crumbsKey) { setPendingKey(crumbsKey); if (pendingMediaRemove !== null) setPendingMediaRemove(null); }
+  useEffect(() => { if (pendingMediaRemove !== null) keepMediaBtnRef.current?.focus(); }, [pendingMediaRemove]);
   const [dueError, setDueError] = useState(false);
   const [dueReset, setDueReset] = useState(0);
+  const [dueDraft, setDueDraft] = useState<string | null>(null);
+  const [prevDueValue, setPrevDueValue] = useState(dueValue);
+  if (prevDueValue !== dueValue) { setPrevDueValue(dueValue); setDueDraft(null); }
   const [dueFoldOpen, setDueFoldOpen] = useState<boolean | null>(null);
   const dueInputRef = useRef<HTMLInputElement | null>(null);
   const dueFocusPending = useRef(false);
@@ -291,7 +300,7 @@ export function NotePanel({
                 const dayLabel = curLang === "en" ? `${mm}/${dd}` : `${dd}/${mm}`;
                 return (
                   <button key={pick.key} type="button" aria-pressed={pressed} disabled={locked}
-                    onClick={() => { setDueError(false); setDueFoldOpen(false); onDueChange(pick.value); }}
+                    onClick={() => { setDueError(false); setDueDraft(null); setDueFoldOpen(false); onDueChange(pick.value); }}
                     style={{ minHeight: "var(--control-min)", whiteSpace: "normal", overflowWrap: "break-word" }}>
                     {label} ({dayLabel}){pressed ? ` ${t.dueSelected}` : ""}
                   </button>
@@ -304,16 +313,26 @@ export function NotePanel({
               {dueOpen ? t.dueHideDate : dueIsCustom && dueValue ? t.dueOtherChosen.replace("{date}", curLang === "en" ? `${dueValue.slice(5,7)}/${dueValue.slice(8,10)}` : `${dueValue.slice(8,10)}/${dueValue.slice(5,7)}`) : t.dueOther}
             </button>
             {dueOpen ? (<>
-            <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center" }}>
-              <input ref={dueInputRef} id="km-due" key={`${dueValue ?? ""}:${dueReset}`} type="date" defaultValue={dueValue ?? ""} aria-label={t.dueLabel} disabled={locked}
+            <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <input ref={dueInputRef} id="km-due" key={`${dueValue ?? ""}:${dueReset}`} type="date" value={dueDraft ?? dueValue ?? ""} aria-label={t.dueLabel} disabled={locked}
+                onChange={(e) => { setDueDraft(e.currentTarget.value); setDueError(false); }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  const v = e.currentTarget.value;
+                  if (!v || v === (dueValue ?? "")) { setDueDraft(null); setDueReset((n) => n + 1); return; }
+                  if (!isValidDueDate(v)) { setDueError(true); setDueDraft(null); setDueReset((n) => n + 1); return; }
+                  setDueError(false); setDueDraft(null); onDueChange(v);
+                }}
                 onBlur={(e) => {
                   const v = e.currentTarget.value;
-                  if (!v || v === (dueValue ?? "")) { if (!v) setDueReset((n) => n + 1); return; }
-                  if (!isValidDueDate(v)) { setDueError(true); setDueReset((n) => n + 1); return; }
-                  setDueError(false); onDueChange(v);
+                  if (!v || v === (dueValue ?? "")) { setDueDraft(null); if (!v) setDueReset((n) => n + 1); return; }
+                  if (!isValidDueDate(v)) { setDueError(true); setDueDraft(null); setDueReset((n) => n + 1); return; }
+                  setDueError(false); setDueDraft(null); onDueChange(v);
                 }}
                 style={{ flex: 1, minWidth: 0, minHeight: "var(--control-min)" }} />
-              {dueValue ? (<button type="button" onClick={() => { setDueError(false); setDueFoldOpen(false); onDueChange(null); }} disabled={locked} style={{ minHeight: "var(--control-min)" }}>{t.dueClear}</button>) : null}
+              {dueDraft && dueDraft !== (dueValue ?? "") ? (<button type="button" data-testid="due-save" onMouseDown={(e) => e.preventDefault()} onClick={() => { const v = dueDraft; if (!isValidDueDate(v)) { setDueError(true); setDueDraft(null); setDueReset((n) => n + 1); return; } setDueError(false); setDueDraft(null); onDueChange(v); }} disabled={locked} style={{ minHeight: "var(--control-min)" }}>{t.dueSave}</button>) : null}
+              {dueValue || dueDraft ? (<button type="button" data-testid="due-clear" onMouseDown={(e) => e.preventDefault()} onClick={() => { setDueError(false); setDueDraft(null); setDueFoldOpen(false); setDueReset((n) => n + 1); onDueChange(null); }} disabled={locked} style={{ minHeight: "var(--control-min)" }}>{t.dueClear}</button>) : null}
             </div>
             {dueError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{t.dueInvalid}</div> : null}
             </>) : null}
@@ -402,11 +421,19 @@ export function NotePanel({
             {imageUrl ? (
               <div>
                 <img src={imageUrl} alt="" style={{ display: "block", width: "100%", maxHeight: 160, objectFit: "cover", borderRadius: 8, marginTop: 4 }} />
-                {onRemoveImage ? (
-                  <button type="button" style={{ marginTop: 4 }} onClick={onRemoveImage} disabled={locked}>
+                {onRemoveImage ? (pendingMediaRemove === "image" ? (
+                  <div role="alert" style={{ marginTop: 6 }} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setPendingMediaRemove(null); } }}>
+                    <div className="km-lb">{t.removeImageConfirm}</div>
+                    <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
+                      <button type="button" ref={keepMediaBtnRef} onClick={() => setPendingMediaRemove(null)}>{t.keepMap}</button>
+                      <button type="button" disabled={locked} onClick={() => { setPendingMediaRemove(null); onRemoveImage(); }}>{t.deleteForever}</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" style={{ marginTop: 4 }} onClick={() => setPendingMediaRemove("image")} disabled={locked}>
                     {t.removeImage}
                   </button>
-                ) : null}
+                )) : null}
               </div>
             ) : (
               <div className="km-cloudrow">
@@ -440,9 +467,15 @@ export function NotePanel({
                 ) : (
                   <span>{a.name} ({t.attachmentMissing})</span>
                 )}
-                {onRemoveAttachment ? (
-                  <button type="button" onClick={() => onRemoveAttachment(a.id)} disabled={locked} aria-label={`${t.removeAttachment}: ${a.name}`}>{t.removeAttachment}</button>
-                ) : null}
+                {onRemoveAttachment ? (pendingMediaRemove === a.id ? (
+                  <span role="alert" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setPendingMediaRemove(null); } }}>
+                    <span className="km-lb">{t.removeAttachmentConfirm.replace("{name}", a.name)}</span>{" "}
+                    <button type="button" ref={keepMediaBtnRef} onClick={() => setPendingMediaRemove(null)}>{t.keepMap}</button>{" "}
+                    <button type="button" disabled={locked} onClick={() => { setPendingMediaRemove(null); onRemoveAttachment(a.id); }}>{t.deleteForever}</button>
+                  </span>
+                ) : (
+                  <button type="button" onClick={() => setPendingMediaRemove(a.id)} disabled={locked} aria-label={`${t.removeAttachment}: ${a.name}`}>{t.removeAttachment}</button>
+                )) : null}
               </div>
             ))}
             <div className="km-cloudrow">

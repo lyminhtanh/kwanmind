@@ -26,6 +26,9 @@ test("ADR0072: guide passages match the key contract (generated, not hand-stated
   assert.ok(byId["edit-name"].bodyVi.includes(MAP_EDIT_HINT_VI));
   assert.match(byId["edit-name"].bodyVi, /Esc hủy/);
   assert.match(byId["edit-name"].bodyEn, /Esc discards/);
+  assert.match(byId["shortcuts"].bodyVi, /Esc hủy chữ đang sửa và giữ chữ cũ/);
+  assert.match(byId["shortcuts"].bodyEn, /Esc cancels the draft and keeps the previous text/);
+  assert.ok(!/xong: Esc|Esc or Ctrl/i.test(byId["shortcuts"].bodyVi + byId["shortcuts"].bodyEn));
   assert.ok(!byId["edit-name"].bodyVi.includes("Shift+Tab để tách"));
   assert.ok(!byId["add-child"].bodyVi.includes("không đang sửa chữ"));
   assert.match(byId["add-child"].bodyVi, /Tab: thụt cấp/);
