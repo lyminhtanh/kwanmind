@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { mapTitle, parseMindmapDetailed } from "@/lib/mindmap";
+import { mapTitle, parseMindmapTextDetailed } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
 
 export interface CloudPanelInfo {
@@ -32,6 +32,8 @@ interface Props {
   onImportOpmlFile?: (file: File) => void;
   onShareLink?: () => void;
   onSharePage?: () => void;
+  /** Pre-flight share-link estimate (ADR 0037): set only when over the cap. */
+  shareOver?: { length: number; overBy: number; max: number } | null;
   onPublishPage?: () => void;
   /** Map name shown as a badge in the modal header (ADR 0064 amend). */
   mapName?: string;
@@ -62,6 +64,7 @@ export function JsonPanel({
   onImportOpmlFile,
   onShareLink,
   onSharePage,
+  shareOver,
   onPublishPage,
   mapName,
   onClose,
@@ -78,7 +81,7 @@ export function JsonPanel({
   const [extOpen, setExtOpen] = useState(false);
   const previewExternal = (raw: string) => {
     try {
-      const { state } = parseMindmapDetailed(JSON.parse(raw) as unknown);
+      const { state } = parseMindmapTextDetailed(raw);
       setExtPreview(t.extAiPreviewOk.replace("{name}", mapTitle(state)).replace("{n}", String(state.nodes.length)));
       setExtError(null);
     } catch (err) {
@@ -427,6 +430,21 @@ export function JsonPanel({
                   <button onClick={onShareLink}>{t.shareLink}</button>
                 </div>
                 <p className="km-hint">{t.sharePrivacy}</p>
+                {shareOver ? (
+                  <>
+                    <p className="km-hint err" role="alert">
+                      {t.shareTooLargePrecheck
+                        .replace("{len}", String(shareOver.length))
+                        .replace("{over}", String(shareOver.overBy))
+                        .replace("{max}", String(shareOver.max))}
+                    </p>
+                    {onSharePage ? (
+                      <div className="km-cloudrow">
+                        <button onClick={onSharePage}>{t.shareExportPageNow}</button>
+                      </div>
+                    ) : null}
+                  </>
+                ) : null}
                 {onSharePage ? (
                   <div className="km-cloudrow">
                     <button onClick={onSharePage}>{t.sharePage}</button>

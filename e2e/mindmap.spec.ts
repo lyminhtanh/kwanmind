@@ -1332,11 +1332,14 @@ test("find and replace: folded palette command opens panel, live count, replace-
   await panel.getByRole("textbox", { name: "Tìm" }).fill("token");
   await expect(panel).toContainText("3 chỗ khớp trong 3 Chủ đề.");
   await expect(replaceAll).toBeEnabled();
-  // Enter in Tìm moves to Thay bằng; Enter there runs replace-all.
+  // Enter in Tìm moves to Thay bằng; Enter there must NOT replace (ADR 0073) — only the confirm dialog does.
   await panel.getByRole("textbox", { name: "Tìm" }).press("Enter");
   await expect(panel.getByRole("textbox", { name: "Thay bằng" })).toBeFocused();
   await panel.getByRole("textbox", { name: "Thay bằng" }).fill("XYZ");
   await panel.getByRole("textbox", { name: "Thay bằng" }).press("Enter");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+  await panel.getByRole("button", { name: "Thay tất cả" }).click();
+  await panel.getByRole("alertdialog").getByRole("button", { name: "Thay tất cả" }).click();
   await expect(panel).toContainText("Đã thay 3 chỗ trong 3 Chủ đề.");
   await expect(panel).toContainText("0 chỗ khớp trong 0 Chủ đề.");
   await expect(replaceAll).toBeDisabled();
@@ -2843,6 +2846,9 @@ test("presentation: keyboard walk follows preorder, collapsed branches open virt
   const barText = (await bar.textContent()) ?? "";
   const total = Number(/Bước \d+ \/ (\d+)/.exec(barText)?.[1]);
   expect(total).toBeGreaterThan(4);
+  // ADR 0071: presentation starts at the selected topic (node 2 above), so walk back to overview first.
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
   await expect(bar).toContainText(`Bước 1 / ${total}`);
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
@@ -2931,7 +2937,8 @@ test("presentation: fullscreen rejection falls back in-app and reduced motion an
   await expect(page.locator(".km-present-bar")).toBeVisible();
   await expect(page.locator(".km-stage")).toHaveAttribute("data-present-anim-duration", "0");
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".km-present-bar")).toContainText("Bước 2");
+  // ADR 0071: default selection starts presentation at its step; ArrowRight advances one.
+  await expect(page.locator(".km-present-bar")).toContainText("Bước 3");
   await expect(page.locator(".km-stage")).toHaveAttribute("data-present-anim-duration", "0");
   await page.keyboard.press("Escape");
   await expect(page.locator(".km-top")).toBeVisible();
@@ -2944,7 +2951,8 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Trình bày" }).click();
   const bar = page.locator(".km-present-bar");
-  await expect(bar).toContainText("Bước 1");
+  // ADR 0071: starts at the default-selected topic's step, not the overview.
+  await expect(bar).toContainText("Bước 2");
   const fireTouch = (x: number, y: number, type: string) =>
     page.evaluate(
       ([tx, ty, tt]) => {
@@ -2958,13 +2966,13 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
     await fireTouch(x, y, "pointerup");
   };
   await tap(350, 400);
-  await expect(bar).toContainText("Bước 2");
+  await expect(bar).toContainText("Bước 3");
   await fireTouch(300, 400, "pointerdown");
   await fireTouch(200, 405, "pointermove");
   await fireTouch(200, 405, "pointerup");
-  await expect(bar).toContainText("Bước 3");
+  await expect(bar).toContainText("Bước 4");
   await tap(40, 400);
-  await expect(bar).toContainText("Bước 2");
+  await expect(bar).toContainText("Bước 3");
   const nextBtn = page.getByRole("button", { name: "Sau" });
   const nextBox = await nextBtn.boundingBox();
   if (!nextBox) throw new Error("next button missing");

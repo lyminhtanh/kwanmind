@@ -30,6 +30,11 @@ import {
   childrenOf,
   FIT_INSETS,
   fitView,
+  FIT_MIN_ZOOM,
+  MANUAL_MIN_ZOOM,
+  clampManualZoom,
+  isOverviewZoom,
+  presentationStartIndex,
   flattenOutline,
   foldForSearch,
   getTopic,
@@ -73,7 +78,7 @@ import {
   moveLibraryEntry,
   removeLibraryFolder,
   renameLibraryFolder,
-  parseMindmapDetailed,
+  parseMindmapDetailed, parseMindmapTextDetailed,
   visibleTopics,
   withActiveState,
   type LibraryState,
@@ -942,6 +947,7 @@ export function MindmapStudio() {
     fileName: string;
     resolve: (ok: boolean) => void;
   } | null>(null);
+  const [importConfirm, setImportConfirm] = useState<{ next: MapState; msg: string; title: string } | null>(null);
   const [cloudSaving, setCloudSaving] = useState(false);
   const cloudSavingRef = useRef(false);
   const [cloudLastErrorKind, setCloudLastErrorKind] = useState<CloudLastErrorKind>(null);
@@ -1043,13 +1049,31 @@ export function MindmapStudio() {
     const vv = window.visualViewport;
     if (!vv) return;
     const onResize = () => {
-      setKbInset(Math.max(0, window.innerHeight - vv.height));
+      const inset = Math.max(0, window.innerHeight - vv.height);
+      setKbInset(inset);
       setVvHeight(vv.height);
       setVvBottom(vv.offsetTop + vv.height);
+      document.documentElement.style.setProperty("--keyboard-inset", `${inset}px`);
     };
+    onResize();
     vv.addEventListener("resize", onResize);
-    return () => vv.removeEventListener("resize", onResize);
+    vv.addEventListener("scroll", onResize);
+    return () => {
+      vv.removeEventListener("resize", onResize);
+      vv.removeEventListener("scroll", onResize);
+      document.documentElement.style.removeProperty("--keyboard-inset");
+    };
   }, []);
+  // Keep the focused field in the bottom sheet above the keyboard: when the
+  // keyboard opens/changes, scroll the active element inside the rail into view.
+  useEffect(() => {
+    if (kbInset <= 0) return;
+    const rail = document.querySelector(".km-rail");
+    const active = document.activeElement;
+    if (rail && active instanceof HTMLElement && rail.contains(active)) {
+      active.scrollIntoView({ block: "nearest" });
+    }
+  }, [kbInset, vvHeight]);
   const openRail = () => {
     setStopState({ narrow, stop: "expanded" });
     setRailOpen(true);
@@ -1061,6 +1085,7 @@ export function MindmapStudio() {
   const toggleRail = () => (railOpen ? closeRail() : openRail());
   const gripMovedRef = useRef(false);
   const [ioText, setIoText] = useState("");
+  const [shareOver, setShareOver] = useState<{ length: number; overBy: number; max: number } | null>(null);
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
   const storedTheme = useSyncExternalStore(subscribeStored, readStoredTheme, getNullSnapshot);
@@ -1070,14 +1095,15 @@ export function MindmapStudio() {
   const [drag, setDrag] = useState<DragState | null>(null);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
-  // ADR 0070: narrow (≤480px) first load / entry auto-compacts the dock to the pill; tap expands.
-  const [dockCollapsed, setDockCollapsed] = useState(() => narrow480);
-  const prevNarrow480Ref = useRef(narrow480);
+  // ADR 0070: single mobile breakpoint (899px, same as the bottom sheet):
+  // first load / entry auto-compacts the dock to the pill; tap expands.
+  const [dockCollapsed, setDockCollapsed] = useState(() => narrow);
+  const prevNarrowRef = useRef(narrow);
   useEffect(() => {
-    if (prevNarrow480Ref.current === narrow480) return;
-    prevNarrow480Ref.current = narrow480;
-    setDockCollapsed(narrow480);
-  }, [narrow480]);
+    if (prevNarrowRef.current === narrow) return;
+    prevNarrowRef.current = narrow;
+    setDockCollapsed(narrow);
+  }, [narrow]);
   const [dockH, setDockH] = useState(72);
   const dockHRef = useRef(72);
   const [stageScrollTick, setStageScrollTick] = useState(0);
@@ -1635,7 +1661,7 @@ export function MindmapStudio() {
   const saveExternalAi = (raw: string): boolean => {
     let state: ReturnType<typeof parseMindmapDetailed>["state"];
     try {
-      state = parseMindmapDetailed(JSON.parse(raw) as unknown).state;
+      state = parseMindmapTextDetailed(raw).state;
     } catch (err) {
       ioFeedback(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
       return false;
@@ -2227,7 +2253,7 @@ export function MindmapStudio() {
       bottom: FIT_INSETS.bottom + 48,
     };
     const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, insets);
-    const zoom = Math.min(2, Math.max(0.3, fit.zoom));
+    const zoom = Math.min(2, Math.max(FIT_MIN_ZOOM, fit.zoom)); // ADR 0071: fit floor, not manual 0.3
     const m = marginFor(stage.clientWidth, stage.clientHeight);
     animatePresentationTo(
       zoom,
@@ -2235,6 +2261,28 @@ export function MindmapStudio() {
       m.y + (bounds.y + bounds.height / 2) * zoom - fit.centerY,
     );
   };
+
+  const frameBranch = (id: number) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const roles = branchFocusRoles(map, id);
+    const ids = new Set<number>([id]);
+    for (const [nid, role] of roles) if (role !== "out") ids.add(nid);
+    const bounds = boundsOfSized(sizedVisible.filter((_, i) => ids.has(visible[i].id)));
+    if (!bounds) return;
+    const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, {
+      left: FIT_INSETS.left + 48, top: FIT_INSETS.top + 48, right: FIT_INSETS.right + 48, bottom: FIT_INSETS.bottom + 48,
+    });
+    const zoom = Math.min(2, Math.max(FIT_MIN_ZOOM, fit.zoom));
+    const m = marginFor(stage.clientWidth, stage.clientHeight);
+    animatePresentationTo(zoom, m.x + (bounds.x + bounds.width / 2) * zoom - fit.centerX, m.y + (bounds.y + bounds.height / 2) * zoom - fit.centerY);
+  };
+
+  // ADR 0071: activating branch focus also moves the camera to frame the branch.
+  useEffect(() => {
+    if (focusedBranchId !== null && !presentation) frameBranch(focusedBranchId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusedBranchId]);
 
   const enterPresentation = () => {
     if (presentationRef.current) return;
@@ -2270,7 +2318,7 @@ export function MindmapStudio() {
     setRailOverride(false);
     presentationRef.current = sess;
     setPresentation(sess);
-    setPresentIndex(0);
+    setPresentIndex(presentationStartIndex(sess.steps, sel ?? null)); // ADR 0071: start where the user is
     setPresentNotesOn(false);
     setPresentChromeVisible(true);
     setView("map");
@@ -2434,7 +2482,11 @@ export function MindmapStudio() {
   }, [stageScrollTick, zoomLevel, displayMap]);
 
   const onNodePointerDown = (e: React.PointerEvent<HTMLDivElement>, node: Topic) => {
-    if (presentation) return;
+    if (presentation) {
+      const idx = presentation.steps.findIndex((st) => st.kind === "topic" && st.topicId === node.id);
+      if (idx >= 0) goPresentStep(idx); // ADR 0071: clickable nodes during presentation
+      return;
+    }
     if (stagePointersRef.current.size >= 1 && !stagePointersRef.current.has(e.pointerId)) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if ((e.target as HTMLElement).closest("input, textarea, button")) return;
@@ -2481,6 +2533,12 @@ export function MindmapStudio() {
     // Branch focus (PO-BF): clicking a dimmed outside node moves focus to
     // that branch instead of selecting/editing it.
     if (focusedBranchId !== null && branchFocusRoles(map, focusedBranchId).get(node.id) === "out") {
+      setFocusedBranchId(node.id);
+      pick(node.id);
+      return;
+    }
+    // ADR 0071: at overview zoom (< manual floor) a tap is jump-to-branch, not edit.
+    if (isOverviewZoom(zoomLevel) && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       setFocusedBranchId(node.id);
       pick(node.id);
       return;
@@ -2603,7 +2661,7 @@ export function MindmapStudio() {
       const rect = stage.getBoundingClientRect();
       const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * rect.height : e.deltaY;
       const z0 = zoomRef.current;
-      const z1 = Math.max(0.3, Math.min(2, z0 * Math.exp(-dy * 0.0015)));
+      const z1 = clampManualZoom(z0 * Math.exp(-dy * 0.0015));
       if (z1 === z0) return;
       const anchorX = e.clientX - rect.left;
       const anchorY = e.clientY - rect.top;
@@ -2626,7 +2684,7 @@ export function MindmapStudio() {
     };
   }, [editing, anyPopoverOpen, ctxMenuOpen, emptyCtxOpen, presentation]);
 
-  const clampZoom = (z: number) => Math.max(0.3, Math.min(2, z));
+  const clampZoom = clampManualZoom;
   const onStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (presentation) {
       pokePresentChrome();
@@ -2894,6 +2952,11 @@ export function MindmapStudio() {
   const goToTopic = (id: number) => {
     if (view === "outline") learnHint("outline");
     pick(id);
+    if (view === "map") {
+      window.setTimeout(() => {
+        document.querySelector(`[data-node-id="${id}"]`)?.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+      }, 60); // ADR 0071: outline select in map view centres the node
+    }
     if (view !== "map") {
       clearOutlineSearch();
       setView("map");
@@ -2998,7 +3061,7 @@ export function MindmapStudio() {
   const serializeMap = (m: MapState) =>
     JSON.stringify(serializeMindmap(m, m.langs[0]).file, null, 2);
   const normalizeCloudText = (text: string) =>
-    serializeMap(parseMindmapDetailed(JSON.parse(text) as unknown).state);
+    serializeMap(parseMindmapTextDetailed(text).state);
   const applyCloudRecord = async (rec: CloudLinkRecord) => {
     await putCloudLink(rec);
     setCloudRecords((prev) => ({ ...prev, [rec.entryId]: rec }));
@@ -3180,7 +3243,7 @@ export function MindmapStudio() {
     let parsed: ReturnType<typeof parseMindmapDetailed>;
     try {
       const text = await (await handle.getFile()).text();
-      parsed = parseMindmapDetailed(JSON.parse(text) as unknown);
+      parsed = parseMindmapTextDetailed(text);
     } catch (err) {
       setLibOpen(false);
       setIoOpen(true);
@@ -3205,9 +3268,31 @@ export function MindmapStudio() {
     setCloudLastErrorKind(null);
     setLibOpen(false);
   };
+  // Estimate in the Share tab as soon as the panel opens (item #6), so an
+  // oversized map shows the overage + export button before any confirm.
+  useEffect(() => {
+    if (!ioOpen) return;
+    let cancelled = false;
+    void import("@/lib/share-link")
+      .then(({ estimateShareLength }) => estimateShareLength(map))
+      .then((est) => { if (!cancelled) setShareOver(est.fits ? null : { length: est.length, overBy: est.overBy, max: est.max }); })
+      .catch(() => { if (!cancelled) setShareOver(null); });
+    return () => { cancelled = true; };
+  }, [ioOpen, map]);
   const createShareLink = async () => {
+    const { encodeShareFragment, estimateShareLength, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, ShareLinkError } = await import("@/lib/share-link");
+    // Pre-flight (item #6): warn with the overage BEFORE the privacy confirm,
+    // so an oversized map never dead-ends after the user already confirmed.
+    try {
+      const est = await estimateShareLength(map);
+      if (!est.fits) {
+        setShareOver({ length: est.length, overBy: est.overBy, max: est.max });
+        ioFeedback(t.shareTooLargePrecheck.replace("{len}", String(est.length)).replace("{over}", String(est.overBy)).replace("{max}", String(est.max)), true);
+        return;
+      }
+      setShareOver(null);
+    } catch { /* unsupported browser: fall through to the confirm + encode path */ }
     if (!window.confirm(t.sharePrivacy)) return;
-    const { encodeShareFragment, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, ShareLinkError } = await import("@/lib/share-link");
     try {
       const frag = await encodeShareFragment(map);
       const url = `${window.location.pathname}${window.location.search}${SHARE_HASH_PREFIX}${frag}`;
@@ -3661,12 +3746,8 @@ export function MindmapStudio() {
 
   const doImport = (raw: string) => {
     try {
-      const { state: next, skippedIcons, skippedExternalLinks, skippedShapes } = parseMindmapDetailed(
-        JSON.parse(raw) as unknown,
-      );
-      commit(next);
-      setCurLang(next.langs[0]);
-      pick(1);
+      const { state: next, skippedIcons, skippedExternalLinks, skippedShapes } =
+        parseMindmapTextDetailed(raw);
       setIoErr(false);
       let msg = ui === "vi" ? `Đã nhập ${next.nodes.length} chủ đề.` : `Imported ${next.nodes.length} topics.`;
       if (skippedIcons.length) {
@@ -3696,11 +3777,30 @@ export function MindmapStudio() {
             ? ` Đã bỏ ${skippedExternalLinks.length} Liên kết ngoài: ${parts.join(", ")}.`
             : ` Skipped ${skippedExternalLinks.length} external links: ${parts.join(", ")}.`;
       }
-      setIoMsg(msg);
+      setImportConfirm({ next, msg, title: mapTitle(next) });
     } catch (err) {
       setIoErr(true);
       setIoMsg(err instanceof Error ? err.message : String(err));
     }
+  };
+
+  const applyImportReplace = () => {
+    if (!importConfirm) return;
+    const { next, msg } = importConfirm;
+    setImportConfirm(null);
+    commit(next);
+    setCurLang(next.langs[0]);
+    pick(1);
+    setIoMsg(msg);
+  };
+  const applyImportAddNew = () => {
+    if (!importConfirm) return;
+    const { next, title } = importConfirm;
+    setImportConfirm(null);
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    setLibEdited(addLibraryEntry(flushed, { id: newMapId(), name: title, updatedAt: Date.now(), state: next, folderId: null }));
+    setIoErr(false);
+    setIoMsg(t.impAddedNew.replace("{title}", title));
   };
 
   const copyIoText = () => {
@@ -4109,7 +4209,7 @@ export function MindmapStudio() {
       disabledReason: disabledReason ? (ui === "vi" ? disabledReason.vi : disabledReason.en) : undefined,
       run,
     });
-    const zoomOut = () => setZoomLevel((z) => Math.max(0.3, +(z - 0.15).toFixed(2)));
+    const zoomOut = () => setZoomLevel((z) => Math.max(MANUAL_MIN_ZOOM, +(z - 0.15).toFixed(2)));
     const zoomIn = () => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)));
     if (focusMode) {
       return [
@@ -4264,9 +4364,11 @@ export function MindmapStudio() {
       ? `${dragSheetH}px`
       : kbInset > 0 && sheetStop === "expanded"
         ? `${vvHeight}px`
-        : sheetStop === "expanded"
-          ? "85dvh"
-          : "30dvh";
+        : kbInset > 0
+          ? `${Math.round(vvHeight * 0.45)}px`
+          : sheetStop === "expanded"
+            ? "85dvh"
+            : "30dvh";
 
 
   return (
@@ -4322,11 +4424,11 @@ export function MindmapStudio() {
         </span>
         <span className="km-mapname" title={active.name}>{active.name}</span>
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
-          <button className={view === "map" ? "on" : ""} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
-            {t.map}
+          <button className={view === "map" ? "on" : ""} aria-label={t.map} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
+            <span className="km-seglabel">{t.map}</span>
           </button>
-          <button className={view === "outline" ? "on" : ""} aria-pressed={view === "outline"} onClick={() => setView("outline")}>
-            {t.outline}
+          <button className={view === "outline" ? "on" : ""} aria-label={t.outline} aria-pressed={view === "outline"} onClick={() => setView("outline")}>
+            <span className="km-seglabel">{t.outline}</span>
           </button>
         </div>
         <div className="km-topright">
@@ -4745,9 +4847,10 @@ export function MindmapStudio() {
             onImportOpmlFile={(file) => void importOpmlFile(file)}
             onShareLink={() => void createShareLink()}
             onSharePage={() => void exportSharePage()}
+            shareOver={shareOver}
             onPublishPage={() => void exportPublishPage()}
             mapName={active.name}
-            onClose={() => { setIoOpen(false); focusCloudBtn(); }}
+            onClose={() => { setIoOpen(false); setShareOver(null); focusCloudBtn(); }}
             onSaveExternalAi={saveExternalAi}
           />
         ) : null}
@@ -5481,6 +5584,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               narrow
                 ? {
                     height: sheetHeightCss,
+                    ["--keyboard-inset" as string]: `${kbInset}px`,
                     bottom: kbInset > 0 ? kbInset : undefined,
                     transition: dragSheetH !== null ? "none" : undefined,
                   }
@@ -5788,6 +5892,19 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           </div>
         </div>
       ) : null}
+      {importConfirm ? (
+        <div className="km-helpwrap">
+          <button className="km-helpscrim" aria-label={t.cancel} onClick={() => setImportConfirm(null)} />
+          <div className="km-help km-confirm" role="alertdialog" aria-modal="true" aria-label={t.impReplace}>
+            <p>{t.impConfirm.replace("{title}", importConfirm.title).replace("{n}", String(importConfirm.next.nodes.length)).replace("{current}", active.name)}</p>
+            <div className="km-confirmrow">
+              <button autoFocus onClick={() => setImportConfirm(null)}>{t.cancel}</button>
+              <button onClick={applyImportAddNew}>{t.impAddNew}</button>
+              <button className="km-danger" onClick={applyImportReplace}>{t.impReplace}</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {!guideOpen && !focusMode ? (
         <button
           type="button"
@@ -5870,6 +5987,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               session={session}
               onClose={closeFindReplace}
               onReplaceAll={findReplaceAll}
+              onUndo={undo}
             />
           </div>
         </div>
@@ -6012,7 +6130,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onRedo={redo}
         onLevel={trackLevelChange}
         onZoomMenuOpenChange={setDockZoomOpen}
-        onZoomOut={() => setZoomLevel((z) => Math.max(0.3, +(z - 0.15).toFixed(2)))}
+        onZoomOut={() => setZoomLevel((z) => Math.max(MANUAL_MIN_ZOOM, +(z - 0.15).toFixed(2)))}
         onZoomIn={() => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)))}
         onFit={fitZoom}
         onRoot={centreRoot}
@@ -6023,7 +6141,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         zoomLevel={zoomLevel}
       />
       {historyOpen && HistoryPanelComp ? (
-        <HistoryPanelComp t={t} session={session} mapName={active.name} persistFailed={histPersistFailed} onJump={(i) => { setSession((s) => jumpToSession(s, i)); setHistoryOpen(false); }}
+        <HistoryPanelComp t={t} session={session} mapName={active.name} persistFailed={histPersistFailed} onJump={(i) => { setSession((s) => jumpToSession(s, i)); }}
           onTrim={(ns) => setSession(ns)}
           onClear={() => { try { window.localStorage.removeItem(`kwanmind.history.v1:${active.id}`); } catch {} setSession((s) => ({ ...s, undoStack: [], redoStack: [], stepAt: [], redoAt: [], currentAt: undefined })); setHistPersistFailed(false); setHistoryOpen(false); }}
           onClose={() => setHistoryOpen(false)} />
