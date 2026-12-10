@@ -33,6 +33,7 @@ import {
   FIT_MIN_ZOOM,
   MANUAL_MIN_ZOOM,
   clampManualZoom,
+  stepManualZoom,
   isOverviewZoom,
   presentationStartIndex,
   presentationResumeIndex,
@@ -1207,7 +1208,7 @@ export function MindmapStudio() {
   // (shift: zoom around centre, not the top-left scroll origin).
   const zoomKeepingCenter = (next: number) => {
     const stage = stageRef.current;
-    const z1 = Math.min(2, Math.max(MANUAL_MIN_ZOOM, +next.toFixed(2)));
+    const z1 = Math.min(2, Math.max(FIT_MIN_ZOOM, +next.toFixed(2))); // step floor lives in stepManualZoom; never snap overview zoom up to 0.3
     if (stage) {
       const z0 = zoomRef.current;
       const m = marginFor(stage.clientWidth, stage.clientHeight);
@@ -4456,8 +4457,8 @@ export function MindmapStudio() {
       disabledReason: disabledReason ? (ui === "vi" ? disabledReason.vi : disabledReason.en) : undefined,
       run,
     });
-    const zoomOut = () => zoomKeepingCenter(zoomRef.current - 0.15);
-    const zoomIn = () => zoomKeepingCenter(zoomRef.current + 0.15);
+    const zoomOut = () => zoomKeepingCenter(stepManualZoom(zoomRef.current, -1));
+    const zoomIn = () => zoomKeepingCenter(stepManualZoom(zoomRef.current, 1));
     if (focusMode) {
       return [
         cmd("zoomOut", V.zoomOut, E.zoomOut, zoomOut),
@@ -6492,8 +6493,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onRedo={redo}
         onLevel={trackLevelChange}
         onZoomMenuOpenChange={setDockZoomOpen}
-        onZoomOut={() => zoomKeepingCenter(zoomRef.current - 0.15)}
-        onZoomIn={() => zoomKeepingCenter(zoomRef.current + 0.15)}
+        onZoomOut={() => zoomKeepingCenter(stepManualZoom(zoomRef.current, -1))}
+        onZoomIn={() => zoomKeepingCenter(stepManualZoom(zoomRef.current, 1))}
         onFit={fitZoom}
         onRoot={centreRoot}
         rootDisabledReason={rootAtCenter ? t.rootCentered : undefined}
