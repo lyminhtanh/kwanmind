@@ -6122,11 +6122,11 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             {t.welcomeFirstMap}
           </button>
           {TEMPLATE_INDEX.length > 0 ? (
-            <button type="button" className="km-welcome-btn" onClick={() => setLibOpen(true)}>
+            <button type="button" className="km-welcome-btn km-welcome-secondary" onClick={() => setLibOpen(true)}>
               {t.welcomeFromTemplate}
             </button>
           ) : null}
-          <button type="button" className="km-welcome-btn" onClick={() => markWelcome("dismissed")}>
+          <button type="button" className="km-welcome-btn km-welcome-secondary" onClick={() => markWelcome("dismissed")}>
             {t.welcomeGotIt}
           </button>
           <button type="button" aria-label={t.dismissHint} onClick={() => markWelcome("dismissed")}>
