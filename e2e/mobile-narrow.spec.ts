@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 
 test.use({ hasTouch: true, isMobile: true });
 
-// ADR 0056: at <=480px Thư viện + ⋯ stay visible/labelled/>=48px, FAB sits above
+// ADR 0058: at <=480px Thư viện + ⋯ stay visible/labelled/>=48px, FAB sits above
 // the dock, touch inputs compute >=16px, nodes >=44px, outline targets >=48px.
 
-test("narrow 360px: visible entries, FAB above dock, input font, node height (ADR 0056)", async ({ page }) => {
+test("narrow 360px: visible entries, FAB above dock, input font, node height (ADR 0058)", async ({ page }) => {
   await page.emulateMedia({ media: "screen" });
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
@@ -60,7 +60,7 @@ test("narrow 360px: visible entries, FAB above dock, input font, node height (AD
   await expect(page.locator(".km-narrow-lockchip")).toContainText("Đang khóa");
 });
 
-test("outline actions and grip are >=48px touch targets (ADR 0056)", async ({ page }) => {
+test("outline actions and grip are >=48px touch targets (ADR 0058)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   await page.locator(".km-node").first().waitFor();

@@ -65,6 +65,10 @@ interface Props {
   outdentLabel?: string;
   dragLabel?: string;
   jumpShort?: string; addChildShort?: string; addSiblingShort?: string; indentShort?: string; outdentShort?: string; dragShort?: string;
+  moveUpShort?: string; moveDownShort?: string; moveUpLabel?: string; moveDownLabel?: string;
+  movedToLabel?: string; movedUndoLabel?: string; undoLabel?: string;
+  onMoveStep?: (id: number, dir: -1 | 1) => void;
+  onUndoMove?: () => void;
 }
 
 export function OutlineView(p: Props) {
@@ -75,6 +79,11 @@ export function OutlineView(p: Props) {
   const finishingRef = useRef(false);
   const lastTapRef = useRef<{ id: number; t: number }>({ id: -1, t: 0 });
   const [blockedNote, setBlockedNote] = useState<{ id: number; text: string } | null>(null);
+  const [moveNotice, setMoveNotice] = useState<{ text: string; undo: boolean } | null>(null);
+  const noteMoved = (text: string) => {
+    setMoveNotice({ text, undo: !!p.onUndoMove });
+    window.setTimeout(() => setMoveNotice((cur) => (cur && cur.text === text ? null : cur)), 8000);
+  };
   const filtered = !!foldForSearch(query.trim()) || onlyUnfinished;
   const canEdit = !!p.onRename && !p.locked && !filtered; // structural ops
   const canRename = !!p.onRename && !p.locked; // ADR 0049: rename allowed while filtered
@@ -115,7 +124,18 @@ export function OutlineView(p: Props) {
     }
   };
 
-  const doDrop = (dragId: number, targetId: number) => { if (canEdit && dragId !== targetId) p.onMove?.(dragId, targetId); };
+  const doDrop = (dragId: number, targetId: number) => {
+    if (canEdit && dragId !== targetId) { p.onMove?.(dragId, targetId); noteMoved(p.movedUndoLabel ?? ""); }
+  };
+  const moveStep = (n: Topic, dir: -1 | 1) => {
+    if (!canEdit || n.id === 1 || !p.onMoveStep) return;
+    const sibs = childrenOf(displayMap, n.parent);
+    const at = sibs.findIndex((c) => c.id === n.id);
+    if (at < 0 || at + dir < 0 || at + dir >= sibs.length) return;
+    p.onMoveStep(n.id, dir);
+    const pos = at + dir + 1;
+    noteMoved((p.movedToLabel ?? "Vị trí {n}").replace("{n}", String(pos)));
+  };
 
   const blockedReasonFor = (label: string) =>
     p.locked ? (p.blockedLockedReason ?? "{label}").replace("{label}", label)
@@ -178,6 +198,8 @@ export function OutlineView(p: Props) {
         {n.id !== 1 ? btn(`＋ ${p.addSiblingShort ?? "Cùng cấp"}`, p.addSiblingLabel, () => { const id = p.onAddSibling?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }, blocked) : null}
         {n.id !== 1 ? btn(`↪ ${p.indentShort ?? "Thụt"}`, p.indentLabel, () => { p.onIndent?.(n.id, val); }, blocked) : null}
         {n.id !== 1 ? btn(`↩ ${p.outdentShort ?? "Lùi"}`, p.outdentLabel, () => { p.onOutdent?.(n.id, val); }, blocked) : null}
+        {n.id !== 1 && p.onMoveStep ? btn(`↑ ${p.moveUpShort ?? "Lên"}`, p.moveUpLabel, () => moveStep(n, -1), blocked) : null}
+        {n.id !== 1 && p.onMoveStep ? btn(`↓ ${p.moveDownShort ?? "Xuống"}`, p.moveDownLabel, () => moveStep(n, 1), blocked) : null}
         {blockedNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{blockedNote.text}</span> : null}
       </span>
     );
@@ -252,7 +274,7 @@ export function OutlineView(p: Props) {
       return out;
     };
     return (
-      <div className="km-ol">{filterBar}
+      <div className="km-ol">{filterBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
         {p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
         {results.length ? (
           <ul className="km-search">{results.map((n) => { const path = pathOf(n); return (
@@ -288,7 +310,7 @@ export function OutlineView(p: Props) {
     );
   };
   return (
-    <div className="km-ol">{filterBar}
+    <div className="km-ol">{filterBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
       {onlyUnfinished && p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
       <ul>{onlyUnfinished ? renderFiltered(root) : (renderNode(root) ?? <li>{emptyText}</li>)}</ul>
     </div>

@@ -1,4 +1,4 @@
-# Spec — mobile ≤480px: visible entries, input font, touch targets (ADR 0056)
+# Spec — mobile ≤480px: visible entries, input font, touch targets (ADR 0058)
 
 ## Acceptance (measured at 360px, touch emulation)
 

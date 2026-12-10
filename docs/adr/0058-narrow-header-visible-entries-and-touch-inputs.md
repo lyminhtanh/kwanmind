@@ -1,4 +1,4 @@
-# 0056 — Narrow (≤480px) header keeps visible entries; touch inputs ≥16px; 48px touch targets
+# 0058 — Narrow (≤480px) header keeps visible entries; touch inputs ≥16px; 48px touch targets
 
 Status: accepted (PO chốt mobile ≤480px, implemented with this ADR). Amends ADR 0048-dock-header-status-labels for narrow widths (see §3); extends ADR 0044-cta-labels-default-48px to nodes/outline rows. Evidence: PO review on `origin/main@618b334` — `globals.css` hid Thư viện/Focus/Trợ lý/Khoá/Cloud at ≤480px, inputs used `--text-control` 14px, nodes were 38px high, outline actions 40px, FAB fixed at 84px over the dock.
 

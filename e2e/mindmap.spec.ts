@@ -102,17 +102,22 @@ test("library: create a map, then switch back to the sample", async ({ page }) =
   await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
 });
 
-test("display popover groups theme, canvas style, layout and language", async ({ page }) => {
+test("display popover groups theme, canvas style and language; layout lives in header Bố cục menu (ADR 0056)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await expect(page.getByRole("group", { name: "Phong cách canvas" })).toBeVisible();
   await page.getByRole("button", { name: "Sky" }).click();
   await expect(page.locator(".km-stage")).toHaveAttribute("data-s", "sky");
-  await page.getByRole("button", { name: "Free-form" }).click();
-  await expect(page.getByRole("button", { name: "Free-form" })).toHaveClass(/on/);
+  // ADR 0056: layout left the Hiển thị subpage on desktop — it lives in the header "Bố cục" menu.
+  await expect(page.locator(".km-displaypop")).not.toContainText("Free-form");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("group", { name: "Phong cách canvas" })).toBeHidden();
+  await page.keyboard.press("Escape");
+  await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
+  await page.getByRole("menuitemradio", { name: /Free-form/ }).click();
+  await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
+  await expect(page.getByRole("menuitemradio", { name: /Free-form/ })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
@@ -2608,8 +2613,7 @@ test("presentation: keyboard walk follows preorder, collapsed branches open virt
       transform: inner?.style.transform ?? "",
     };
   });
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Trình bày" }).click();
+  await page.locator("header").getByRole("button", { name: "Trình bày", exact: true }).click();
   const bar = page.locator(".km-present-bar");
   await expect(bar).toBeVisible();
   await expect(page.locator(".km-stage")).toHaveAttribute("data-present-anim-duration", "450");
@@ -2676,8 +2680,7 @@ test("presentation: entering from focus and from outline restores focus mode and
   await expect(page.locator(".km-top")).toBeVisible();
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator(".km-ol")).toBeVisible();
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Trình bày" }).click();
+  await page.locator("header").getByRole("button", { name: "Trình bày", exact: true }).click();
   await expect(page.locator(".km-present-bar")).toBeVisible();
   await expect(page.locator(".km-stage")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -2700,8 +2703,7 @@ test("presentation: fullscreen rejection falls back in-app and reduced motion an
     };
   });
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Trình bày" }).click();
+  await page.locator("header").getByRole("button", { name: "Trình bày", exact: true }).click();
   await expect(page.locator(".km-present-bar")).toBeVisible();
   await expect(page.locator(".km-stage")).toHaveAttribute("data-present-anim-duration", "0");
   await page.keyboard.press("ArrowRight");
@@ -2714,6 +2716,7 @@ test("presentation: fullscreen rejection falls back in-app and reduced motion an
 test("presentation at 390px: taps and swipes navigate and buttons meet size minimums in easy mode", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  // ≤480px: Trình bày lives in ⋯ (header text button hidden, ADR 0056 narrow rule).
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Trình bày" }).click();
   const bar = page.locator(".km-present-bar");
@@ -3011,10 +3014,12 @@ test("layout: Horizontal → Top-down → Free-form restores stored positions; c
       return { left: e.style.left, top: e.style.top };
     });
   const autoPos = await posOf(2);
-  await page.getByRole("button", { name: "Thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "Top-down" }).click();
-  await expect(page.getByRole("button", { name: "Top-down" })).toHaveClass(/on/);
+  // ADR 0056: layout chosen from the header "Bố cục" menu on desktop.
+  await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
+  await page.getByRole("menuitemradio", { name: /Top-down/ }).click();
+  await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
+  await expect(page.getByRole("menuitemradio", { name: /Top-down/ })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
   // Root sits above every child depth in Top-down.
   const rootBox = await page.locator('[data-node-id="1"]').boundingBox();
   const childBox = await page.locator('[data-node-id="2"]').boundingBox();
@@ -3039,20 +3044,21 @@ test("layout: Horizontal → Top-down → Free-form restores stored positions; c
   if (!rootBox2 || !childBox2) throw new Error("node boxes missing after reload");
   expect(rootBox2.y).toBeLessThan(childBox2.y);
   // Free-form restores the exact stored coordinates seen under Auto layout.
-  await page.getByRole("button", { name: "Thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "Free-form" }).click();
-  await expect(page.getByRole("button", { name: "Free-form" })).toHaveClass(/on/);
+  await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
+  await page.getByRole("menuitemradio", { name: /Free-form/ }).click();
+  await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
+  await expect(page.getByRole("menuitemradio", { name: /Free-form/ })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
   expect(await posOf(2)).toEqual(autoPos);
   // Locked maps still allow switching layout (a view operation).
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.locator(".km-lockbtn").click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
-  await page.getByRole("button", { name: "Thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "Top-down" }).click();
-  await expect(page.getByRole("button", { name: "Top-down" })).toHaveClass(/on/);
+  await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
+  await page.getByRole("menuitemradio", { name: /Top-down/ }).click();
+  await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
+  await expect(page.getByRole("menuitemradio", { name: /Top-down/ })).toHaveAttribute("aria-checked", "true");
 });
 
 test("layout: 390px Top-down after Fit shows root above children without cut nodes", async ({ page }) => {
@@ -3476,6 +3482,8 @@ test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc 
   await page.locator(".km-ol-edit").fill("Dòng cùng cấp mới");
   await expect(page.locator(".km-ol-edit")).toHaveValue("Dòng cùng cấp mới");
   await page.locator(".km-ol-edit").press("Control+Enter");
+  // Commit lands async: wait for the editor to close before asserting the outline text.
+  await expect(page.locator(".km-ol-edit")).toBeHidden();
   await expect(page.locator(".km-ol")).toContainText("Tokenizer đã sửa");
   await expect(page.locator(".km-ol")).toContainText("Dòng cùng cấp mới");
   // Tab indents the new row under its previous sibling.

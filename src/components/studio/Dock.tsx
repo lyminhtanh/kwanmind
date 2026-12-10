@@ -19,6 +19,8 @@ interface Props {
   onZoomIn: () => void;
   onFit: () => void;
   onRoot: () => void;
+  wide900?: boolean;
+  zoomLevel?: number;
 }
 
 function FitIcon() {
@@ -53,6 +55,8 @@ export function Dock({
   onZoomIn,
   onFit,
   onRoot,
+  wide900 = false,
+  zoomLevel = 1,
 }: Props) {
   const [zoomOpen, setZoomOpen] = useState(false);
   const zoomBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -113,9 +117,21 @@ export function Dock({
           </div>
         ) : (
           <>
+            {wide900 ? (
+              <div className="km-seg" role="group" aria-label={t.zoomGroup}>
+                <button aria-label={t.zoomOut} title={t.zoomOut} onClick={onZoomOut}>
+                  <span aria-hidden="true">{"−"}</span><span className="km-docklab">{t.zoomOut}</span>
+                </button>
+                <span className="km-scaleval" aria-label={t.zoomGroup}>{Math.round(zoomLevel * 100)}%</span>
+                <button aria-label={t.zoomIn} title={t.zoomIn} onClick={onZoomIn}>
+                  <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.zoomIn}</span>
+                </button>
+              </div>
+            ) : null}
             <button className="km-dock-fit" aria-label={t.fit} title={t.fit} onClick={onFit}>
               <FitIcon /><span className="km-docklab">{t.fit}</span>
             </button>
+            {wide900 ? null : (
             <span className="km-popwrap km-dock-more">
               <button
                 ref={zoomBtnRef}
@@ -143,6 +159,7 @@ export function Dock({
                 </>
               ) : null}
             </span>
+            )}
           </>
         )}
         <button className="km-dock-root" aria-label={t.rootTip} title={t.rootTip} onClick={onRoot}>

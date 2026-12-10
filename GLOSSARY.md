@@ -352,9 +352,9 @@ Permanently removing a trashed map: entry, on-device history key and cloud link 
 _Avoid_: Delete (reserved for move-to-Trash)
 
 **Lối vào hẹp (narrow header)**:
-Ở ≤480px Thư viện và ⋯ Thêm luôn hiện trên header kèm nhãn chữ (≥48px); Trợ lý vào bằng FAB neo trên dock 2 hàng; trạng thái Khoá hiện chip chữ ngắn, Cloud cần chú ý hiện chấm — chữ đầy đủ nằm trong menu ⋯ (ADR 0056, amend ADR 0048).
+Ở ≤480px Thư viện và ⋯ Thêm luôn hiện trên header kèm nhãn chữ (≥48px); Trợ lý vào bằng FAB neo trên dock 2 hàng; trạng thái Khoá hiện chip chữ ngắn, Cloud cần chú ý hiện chấm — chữ đầy đủ nằm trong menu ⋯ (ADR 0058, amend ADR 0048).
 _Avoid_: ẩn hẳn Thư viện/Trợ lý khi hẹp, mất dấu trạng thái Khoá/Cloud
 
 **Narrow header entry**:
-At ≤480px Thư viện and ⋯ Thêm always show on the header with text labels (≥48px); Trợ lý is entered via the FAB anchored above the two-row dock; lock state shows as a short text chip and cloud attention as a dot — full wording lives in the ⋯ menu (ADR 0056, amends ADR 0048).
+At ≤480px Thư viện and ⋯ Thêm always show on the header with text labels (≥48px); Trợ lý is entered via the FAB anchored above the two-row dock; lock state shows as a short text chip and cloud attention as a dot — full wording lives in the ⋯ menu (ADR 0058, amends ADR 0048).
 _Avoid_: hiding Thư viện/Trợ lý entirely when narrow, dropping lock/cloud status signals

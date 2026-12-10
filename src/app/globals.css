@@ -209,6 +209,9 @@ html.easy-read .km-node .tx small { font-size: calc(13px * var(--text-scale, 1))
 html.easy-read .km-node .cb { min-width: 48px; min-height: 48px; }
 /* ADR 0044: text labels visible by default (not gated on Easy Read); Easy Read only enlarges targets/text. */
 .km-easy-label { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
+/* ADR 0056: header icon labels only on wide desktop >=1100px; Easy Read always shows them. */
+@media (max-width: 1099px) { .km-top .km-easy-label { display: none; } html.easy-read .km-top .km-easy-label { display: block; } }
+.km-topright .km-presentbtn { white-space: nowrap; }
 .km-topright > button, .km-top .km-libwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
 .km-dock > button, .km-dock .km-seg button, .km-floatbar > button, .km-floatbar .km-popwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
@@ -252,8 +255,8 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-confirm { max-width: 480px; }
 .km-confirmrow { display: flex; gap: var(--space-sm); justify-content: flex-end; margin-top: calc(var(--space-xs) * 3.5); }
 @media (max-width: 480px) {
-  .km-top .km-focusbtn, .km-top .km-guidebtn, .km-top .km-lockbtn, .km-top .km-cloudbtn { display: none; }
-  html.easy-read .km-top .km-focusbtn, html.easy-read .km-top .km-lockbtn, html.easy-read .km-top .km-cloudbtn { display: none; }
+  .km-top .km-focusbtn, .km-top .km-guidebtn, .km-top .km-lockbtn, .km-top .km-cloudbtn, .km-top .km-presentbtn { display: none; }
+  html.easy-read .km-top .km-focusbtn, html.easy-read .km-top .km-lockbtn, html.easy-read .km-top .km-cloudbtn, html.easy-read .km-top .km-presentbtn { display: none; }
   .km-top { gap: var(--space-xs); }
   .km-topright { gap: 0; }
   .km-top .km-seg button { padding: calc(var(--space-xs) * 0.75) var(--space-xs); font-size: var(--text-caption); }
@@ -381,8 +384,14 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 .km-gal-sw { display: block; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-xs); }
 .km-gal-node { display: block; border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 1px var(--space-xs); font-size: var(--text-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.km-ol .km-ol-grip { cursor: grab; touch-action: none; padding: 0 var(--space-xs); color: var(--ink-soft); }
-.km-ol .km-ol-btn { min-width: 40px; min-height: 40px; margin-left: var(--space-xs); }
+.km-ol li { position: relative; }
+.km-ol-actions { position: absolute; right: var(--space-xs); top: 0; display: inline-flex; }
+.km-ol .km-ol-grip { cursor: grab; touch-action: none; padding: 0 var(--space-xs); color: var(--ink-soft); min-width: 48px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; }
+.km-ol .km-ol-btn { min-width: 48px; min-height: 48px; margin-left: var(--space-xs); }
+.km-moveundo { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-sm); }
+.km-moveundo button { min-width: 48px; min-height: 48px; }
+.km-node.km-dragging { box-shadow: 0 0 0 3px var(--accent); opacity: 0.92; z-index: 6; }
+.km-node.km-drop-target { box-shadow: 0 0 0 3px var(--accent); outline: 2px dashed var(--accent); outline-offset: 2px; }
 .km-ol-blocked { opacity: 0.45; }
 .km-ol-blockednote, .km-menu-blockednote { color: var(--ink-soft); font-size: var(--text-sm); margin-left: var(--space-xs); }
 @keyframes km-lp-pending { from { box-shadow: 0 0 0 0 transparent; } to { box-shadow: 0 0 0 2px var(--ink-soft); } }
@@ -393,19 +402,19 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 .km-ol .km-ol-filtered { color: var(--ink-soft); font-size: var(--text-sm); }
 .km-ol li[aria-current="true"] > .ot { font-weight: 600; }
 
-/* ADR 0056: touch inputs >=16px (no iOS auto-zoom); Easy Read keeps larger. */
+/* ADR 0058: touch inputs >=16px (no iOS auto-zoom); Easy Read keeps larger. */
 @media (pointer: coarse) {
   textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="hidden"]) { font-size: 1rem; }
   html.easy-read textarea, html.easy-read select, html.easy-read input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="hidden"]) { font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
 }
-/* ADR 0056: node touch height 44px on narrow/coarse; Easy Read 48px. */
+/* ADR 0058: node touch height 44px on narrow/coarse; Easy Read 48px. */
 @media (max-width: 899px) { .km-node { min-height: 44px; } }
 html.easy-read .km-node { min-height: 48px; }
-/* ADR 0056: outline actions + grip touch targets. */
+/* ADR 0058: outline actions + grip touch targets. */
 .km-ol .km-ol-btn { min-width: var(--control-min); min-height: var(--control-min); }
 .km-ol .km-ol-grip { position: relative; display: inline-flex; align-items: center; align-self: stretch; padding: 0 var(--space-xs); }
 .km-ol .km-ol-edit { min-height: var(--control-min); }
-/* ADR 0056: narrow header status indicators (hidden >480px). */
+/* ADR 0058: narrow header status indicators (hidden >480px). */
 .km-narrow-lockchip, .km-narrow-clouddot { display: none; }
 @media (max-width: 480px) {
   .km-top .km-libwrap > button { display: flex; min-width: var(--control-min); min-height: var(--control-min); }
@@ -415,11 +424,11 @@ html.easy-read .km-node { min-height: 48px; }
   .km-guidefab { width: var(--control-min); height: var(--control-min); bottom: calc(158px + env(safe-area-inset-bottom, 0px)); }
 }
 
-/* ADR 0056: fit 360px header — rail button icon-only (aria-label kept), map name truncates. */
+/* ADR 0058: fit 360px header — rail button icon-only (aria-label kept), map name truncates. */
 @media (max-width: 480px) {
   .km-top { padding-inline: var(--space-xs); }
   .km-top .km-brand { display: none; }
   .km-top .km-railbtn > span { display: none; }
   .km-top .km-mapname { min-width: 0; }
-  .km-top .km-libwrap > button .km-easy-label, .km-top .km-morebtn .km-easy-label { font-size: var(--text-caption); white-space: nowrap; }
+  .km-top .km-libwrap > button .km-easy-label, .km-top .km-morebtn .km-easy-label { display: block; font-size: var(--text-caption); white-space: nowrap; }
 }

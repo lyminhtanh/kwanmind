@@ -80,7 +80,10 @@ test("topic colour tokens (ADR 0041): 5 colours x every theme, fg/bg contrast >=
 test("CTA labels visible by default + 48px control token (ADR 0044)", () => {
   assert.match(css, /--control-min:\s*48px;/);
   const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.doesNotMatch(globals, /\.km-easy-label\s*\{[^}]*display:\s*none/);
+  // ADR 0056 narrows ADR 0044 at <1100px viewport: header labels hide, Easy Read keeps them.
+  assert.match(globals, /\.km-easy-label\s*\{[^}]*display:\s*block/);
+  assert.match(globals, /@media \(max-width: 1099px\) \{\s*\.km-top \.km-easy-label \{ display: none; \}\s*html\.easy-read \.km-top \.km-easy-label \{ display: block; \}/);
+  assert.doesNotMatch(globals, /^\.km-easy-label\s*\{[^}]*display:\s*none/m);
   assert.doesNotMatch(globals, /\.km-docklab\s*\{[^}]*display:\s*none/);
   assert.match(globals, /\.km-node \.cb::after/);
 });

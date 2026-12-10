@@ -10,6 +10,7 @@ import {
   outlineIndentParentId,
   outlineOutdentParentId,
   applyOutlineDrop,
+  outlineMoveByStep,
   buildPresentationSteps,
   cloneState,
   presentationVirtualState,
@@ -768,6 +769,7 @@ export function MindmapStudio() {
   const closeMore = () => setMorePage(null);
   const backToMore = () => { setMorePage("more"); requestAnimationFrame(() => displayRowRef.current?.focus()); };
   const [focusMode, setFocusMode] = useState(false);
+  const [layoutOpen, setLayoutOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [frOpen, setFrOpen] = useState(false);
   const frReturnRef = useRef<HTMLElement | null>(null);
@@ -951,6 +953,8 @@ export function MindmapStudio() {
   const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
   const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
   const [trashToast, setTrashToast] = useState<{ id: string; name: string } | null>(null);
+  const [moveToast, setMoveToast] = useState(false);
+  const moveToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trashToastTimerRef = useRef<number | null>(null);
   const [featureLoadError, setFeatureLoadError] = useState(false);
   const featureHandlesRef = useRef<Map<string, FeatureHandle>>(new Map());
@@ -1902,6 +1906,10 @@ export function MindmapStudio() {
         focusLibOpener();
         return;
       }
+      if (e.key === "Escape" && layoutOpen) {
+        setLayoutOpen(false);
+        return;
+      }
       if (e.key === "Escape" && displayOpen) {
         setMorePage("more");
         requestAnimationFrame(() => displayRowRef.current?.focus());
@@ -2021,7 +2029,7 @@ export function MindmapStudio() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, helpOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId, layoutOpen]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -2392,9 +2400,14 @@ export function MindmapStudio() {
     dragRef.current = start;
     setDrag(start);
 
+    let dropEl: HTMLElement | null = null;
     const onMove = (ev: PointerEvent) => {
       const cur = dragRef.current;
       if (!cur) return;
+      if (Math.hypot(ev.clientX - cur.startX, ev.clientY - cur.startY) > 6) {
+        const hit = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest("[data-node-id]") as HTMLElement | null;
+        if (hit !== dropEl) { dropEl?.classList.remove("km-drop-target"); dropEl = hit && cur.ids.length === 1 && Number(hit.dataset.nodeId) !== cur.ids[0] ? hit : null; dropEl?.classList.add("km-drop-target"); }
+      }
       const dx = (ev.clientX - cur.startX) / zoomLevel;
       const dy = (ev.clientY - cur.startY) / zoomLevel;
       const moved = cur.moved || Math.hypot(dx, dy) > 6;
@@ -2408,6 +2421,7 @@ export function MindmapStudio() {
       if (dragAbortRef.current === abortDrag) dragAbortRef.current = null;
       dragRef.current = null;
       setDrag(null);
+      dropEl?.classList.remove("km-drop-target");
     };
     const onUp = (ev: PointerEvent) => {
       if (dragAbortRef.current === abortDrag) dragAbortRef.current = null;
@@ -2416,6 +2430,7 @@ export function MindmapStudio() {
       const cur = dragRef.current;
       dragRef.current = null;
       setDrag(null);
+      dropEl?.classList.remove("km-drop-target");
       if (!cur || !cur.moved) return;
       const targetEl = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
       const targetId = Number(targetEl?.closest("[data-node-id]")?.getAttribute("data-node-id"));
@@ -2440,6 +2455,9 @@ export function MindmapStudio() {
         });
         if (reparented) learnHint(mode === "free" ? "free" : "auto");
       }
+      if (moveToastTimer.current) clearTimeout(moveToastTimer.current);
+      setMoveToast(true);
+      moveToastTimer.current = setTimeout(() => setMoveToast(false), 8000);
       setSession((s) =>
         applyDrop(s, {
           ids: cur.ids,
@@ -3680,7 +3698,7 @@ export function MindmapStudio() {
       candidate = { id: "outline", sig: `outline:${outlineSeq}`, text: t.hintOutline };
     } else if (levelHintPending !== null && hintAvail("level", `level:${levelHintPending}`)) {
       candidate = { id: "level", sig: `level:${levelHintPending}`, text: t.hintLevel };
-    } else if (view === "map" && sel !== 1 && hintAvail("longpress", `longpress:${active.id}`)) {
+    } else if (view === "map" && isTouchCoarse && sel !== 1 && hintAvail("longpress", `longpress:${active.id}`)) {
       candidate = { id: "longpress", sig: `longpress:${active.id}`, text: t.hintLongPress };
     } else if (view === "outline" && isTouchCoarse && sel !== 1 && hintAvail("doubletap", `doubletap:${outlineSeq}:${active.id}`)) {
       candidate = { id: "doubletap", sig: `doubletap:${outlineSeq}:${active.id}`, text: t.hintDoubleTap };
@@ -4185,6 +4203,23 @@ export function MindmapStudio() {
             {t.outline}
           </button>
         </div>
+        {!narrow ? (
+        <span className="km-popwrap">
+          <button aria-label={t.layoutGroup} title={t.layoutGroup} aria-expanded={layoutOpen} onClick={() => { setLayoutOpen((v) => !v); setMorePage(null); }}>
+            {t.layoutGroup}<span aria-hidden="true">{" ▾"}</span>
+          </button>
+          {layoutOpen ? (
+            <>
+              <button className="km-popscrim" aria-label={t.layoutGroup} onClick={() => setLayoutOpen(false)} />
+              <div className="km-pop km-menucol" role="menu" aria-label={t.layoutGroup}>
+                {([["auto", t.layoutAuto], ["topdown", t.layoutTopdown], ["balanced", t.layoutBalanced], ["radial", t.layoutRadial], ["free", t.layoutFree]] as [LayoutMode, string][]).map(([value, label]) => (
+                  <button key={value} role="menuitemradio" aria-checked={mode === value} className={mode === value ? "on" : ""} onClick={() => { chooseMode(value); setLayoutOpen(false); }}>{label}</button>
+                ))}
+              </div>
+            </>
+          ) : null}
+        </span>
+        ) : null}
         <div className="km-topright">
         <button
           ref={cloudBtnRef}
@@ -4236,10 +4271,11 @@ export function MindmapStudio() {
           <HeaderIcon id="guide" />
           <span className="km-easy-label">{t.guideShort}</span>
         </button>
-        <button className="km-iconbtn km-focusbtn" aria-label={t.focusMode} title={t.focusMode} aria-pressed={focusMode} onClick={enterFocus}>
+        <button className="km-iconbtn km-focusbtn" aria-label={t.focusMode} title={t.focusTip} aria-pressed={focusMode} onClick={enterFocus}>
           <HeaderIcon id="focus" />
           <span className="km-easy-label">{t.focusShort}</span>
         </button>
+        <button className="km-iconbtn km-presentbtn" aria-label={t.present} title={t.present} onClick={() => enterPresentation()}>{t.present}</button>
         <span className="km-popwrap">
           <button ref={moreBtnRef} className="km-iconbtn km-morebtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { const open = morePage === null; setMorePage(open ? "more" : null); setLibOpen(false); if (open) requestAnimationFrame(() => displayRowRef.current?.focus()); }}>
             <HeaderIcon id="more" />
@@ -4331,6 +4367,7 @@ export function MindmapStudio() {
                 >
                   {t.canvasNew}
                 </button>
+                {narrow ? (<>
                 <span className="km-sep km-seph" aria-hidden="true" />
                 <div className="km-lb">{t.layoutGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.layoutGroup}>
@@ -4350,6 +4387,7 @@ export function MindmapStudio() {
                     Free-form
                   </button>
                 </div>
+                </>) : null}
                 <div className="km-lb">{t.languageGroup}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.languageGroup}>
                   <button className={ui === "vi" ? "on" : ""} onClick={() => setUi("vi")}>
@@ -4417,14 +4455,16 @@ export function MindmapStudio() {
                     </button>
                   ) : null}
                   <div className="km-moregroup">{t.moreGroupMap}</div>
+                  {narrow480 ? (
+                    <button role="menuitem" onClick={() => { closeMore(); enterPresentation(); }}>
+                      {t.present}
+                    </button>
+                  ) : null}
                   <button role="menuitem" disabled={expandAllDisabled} onClick={() => { closeMore(); expandAll(); }}>
                     {t.expandAll}
                   </button>
                   <button role="menuitem" disabled={collapseAllDisabled} onClick={() => { closeMore(); collapseAll(); }}>
                     {t.collapseAll}
-                  </button>
-                  <button role="menuitem" onClick={() => { closeMore(); enterPresentation(); }}>
-                    {t.present}
                   </button>
                   <button role="menuitem" onClick={() => { closeMore(); toggleLock(); }}>
                     {locked ? t.unlockEditing : t.lockEditing}
@@ -4698,6 +4738,7 @@ export function MindmapStudio() {
                             !presentation && multi.includes(n.id) ? "sel" : "",
                             topicColorFilter && topicColorDimmedIds(map, topicColorFilter).has(n.id) ? "color-dim" : "",
                             presentation && n.id === presentTopicId ? "present-target" : "",
+                            drag && drag.moved && drag.ids.includes(n.id) ? "km-dragging" : "",
                             linkFrom !== null && n.id !== linkFrom ? "tg" : "",
                           ]
                             .filter(Boolean)
@@ -5256,6 +5297,15 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 indentShort={t.outlineIndentShort}
                 outdentShort={t.outlineOutdentShort}
                 dragShort={t.outlineDragShort}
+                moveUpShort={t.outlineMoveUpShort}
+                moveDownShort={t.outlineMoveDownShort}
+                moveUpLabel={t.outlineMoveUp}
+                moveDownLabel={t.outlineMoveDown}
+                movedToLabel={t.outlineMovedTo}
+                movedUndoLabel={t.movedUndo}
+                undoLabel={t.undone}
+                onMoveStep={(id, dir) => { if (!locked) { const next = outlineMoveByStep(map, id, dir); if (next !== map) commit(next); } }}
+                onUndoMove={() => { if (!locked) undo(); }}
                 iconLabels={iconLabels}
                 externalLinkLabel={t.openExternalLink}
                 colorFilter={topicColorFilter}
@@ -5633,6 +5683,12 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           {pomodoroChip.label[ui]}
         </button>
       ) : null}
+      {moveToast && !focusMode ? (
+        <div className="km-toast" role="status" data-move-toast="true">
+          <span>{t.movedUndo}</span>
+          <button type="button" style={{ minHeight: 48 }} onClick={() => { undo(); setMoveToast(false); }}>{t.undone}</button>
+        </div>
+      ) : null}
       {pomodoroToast && !focusMode ? (
         <div className="km-toast" role="status">
           {pomodoroToast}
@@ -5796,6 +5852,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onZoomIn={() => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)))}
         onFit={fitZoom}
         onRoot={centreRoot}
+        wide900={!narrow}
+        zoomLevel={zoomLevel}
       />
       {historyOpen && HistoryPanelComp ? (
         <HistoryPanelComp t={t} session={session} onJump={(i) => { setSession((s) => jumpToSession(s, i)); setHistoryOpen(false); }}
