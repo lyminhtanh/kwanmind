@@ -263,6 +263,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-danger { color: var(--danger); }
 .km-danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .km-nodeicon { flex: none; display: flex; align-items: center; color: inherit; }
+.km-attachbadge { flex: none; display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--accent); font-size: var(--text-caption); font-weight: 600; line-height: 1; }
 .km-iconpicker { display: flex; flex-direction: column; gap: calc(var(--space-xs) * 1.5); }
 .km-iconrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--space-xs) * 1.5); }
 .km-iconrow button { min-width: var(--control-min); min-height: var(--control-min); padding: calc(var(--space-xs) * 1.5); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
