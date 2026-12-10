@@ -50,6 +50,11 @@ test("Hiển thị row carries the same word pill and stays in sync", async ({ p
   const row = page.getByTestId("easy-read-display-toggle");
   await expect(row).toContainText("Chế độ dễ đọc");
   await expect(row).toContainText("Tắt");
+  // Description line under the toggle says what the mode does (EU round 2).
+  await expect(page.getByTestId("easy-read-desc")).toContainText("Chữ lớn hơn, nút to hơn, mỗi lúc một ngôn ngữ");
+  // Interface-language switch uses full names, not VI/EN codes.
+  await expect(page.getByRole("button", { name: "Ngôn ngữ giao diện: Tiếng Việt" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ngôn ngữ giao diện: English" })).toBeVisible();
   await row.click();
   await expect(row).toContainText("Bật ✓");
   await expect(shortcut(page)).toContainText("Bật ✓");

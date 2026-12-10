@@ -739,7 +739,7 @@ test("glyph buttons carry UI-language aria-labels in VI and EN", async ({ page }
   await expect(page.getByRole("group", { name: "Chi tiết tối đa" })).toBeVisible();
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await page.getByRole("button", { name: "Ngôn ngữ giao diện: English" }).click();
   await expect(page.getByRole("toolbar", { name: "Mind map controls" })).toBeVisible();
   await expect(page.getByRole("group", { name: "Maximum detail" })).toBeVisible();
   await expect(page.locator('button.km-iconbtn[aria-label="More options"]')).toBeVisible();
@@ -1035,11 +1035,11 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await page.goto("/");
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
+  await page.getByTestId("easy-read-display-toggle").click();
   await page.getByRole("button", { name: "Tăng cỡ chữ" }).click();
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/easy-read/);
-  await expect(page.getByRole("button", { name: "Chế độ dễ đọc" })).toHaveCount(0);
+  await expect(page.getByTestId("easy-read-display-toggle")).toHaveCount(0);
   const bodyPx = await page.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize));
   expect(bodyPx).toBeGreaterThanOrEqual(19);
   const nodePx = await page.locator('[data-node-id="1"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
@@ -1079,7 +1079,7 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await page.waitForTimeout(300);
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
+  await page.getByTestId("easy-read-display-toggle").click();
   await expect(page.locator("html")).not.toHaveClass(/easy-read/);
   await expect(page.getByRole("button", { name: "Giảm", exact: true })).toHaveCount(0);
 });
@@ -1828,7 +1828,7 @@ test("map guide assistant respects Easy targets and closes when entering focus m
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
+  await page.getByTestId("easy-read-display-toggle").click();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   const entry = page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" });
@@ -2684,7 +2684,7 @@ test("drive cloud button in easy mode: aria-label carries the status (ADR 0060),
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
+  await page.getByTestId("easy-read-display-toggle").click();
   const cloudBtn = page.locator("header .km-cloudbtn");
   await expect(cloudBtn).toBeVisible();
   await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa liên kết/);
@@ -3065,7 +3065,7 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
   await page.keyboard.press("Escape"); // second Esc (non-fullscreen) exits presentation
   await page.locator('button.km-iconbtn[aria-label="Xem thêm"]').click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
+  await page.getByTestId("easy-read-display-toggle").click();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.locator('button.km-iconbtn[aria-label="Xem thêm"]').click();
@@ -3521,7 +3521,7 @@ test("burger in easy mode shows its dynamic label at at least 48px and hides wit
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
+  await page.getByTestId("easy-read-display-toggle").click();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   const burger = page.getByRole("button", { name: "Mở Thư viện" });
