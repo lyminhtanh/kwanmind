@@ -38,7 +38,7 @@ Phạm vi chọn lúc vào Trình bày: Cả Bản đồ (mặc định), Một 
 _Avoid_: slide nhánh, chapter
 
 **Nhánh tiếp theo** (next branch, ADR 0087):
-Nút phím B trong thanh trình bày, nhảy tới Chủ đề đầu tiên của nhánh anh em tiếp theo; ở nhánh cuối nó kết thúc lượt trình bày, không mở rộng phạm vi.
+Nút phím B trong thanh trình bày, nhảy tới Chủ đề đầu tiên của nhánh anh em tiếp theo. Ở nhánh anh em cuối nút hiện mờ kèm lý do "Đã ở nhánh cuối" (theo **Nút bị chặn** — `aria-disabled`, vẫn focus/bấm để đọc lý do) và phím B không làm gì; chỉ bấm Tiếp ở bước cuối mới kết thúc lượt trình bày, không mở rộng phạm vi.
 _Avoid_: slide tiếp theo
 
 **Học và tập trung** (Study & Focus):
