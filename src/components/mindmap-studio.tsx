@@ -47,6 +47,7 @@ import {
   trashLibraryEntry,
   restoreLibraryEntry,
   purgeExpiredTrash,
+  purgeAllTrash,
   liveEntries,
   renameLibraryEntry,
   sampleLibrary,
@@ -1802,6 +1803,19 @@ export function MindmapStudio() {
     try { window.localStorage.removeItem(`kwanmind.history.v1:${id}`); } catch { /* ignore */ }
     setCloudRecords((prev) => { const next = { ...prev }; delete next[id]; return next; });
     if (trashToast?.id === id) setTrashToast(null);
+  };
+
+  const purgeAllTrashForever = () => {
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    const { lib: next, purgedIds } = purgeAllTrash(flushed);
+    if (!purgedIds.length) return;
+    setLibEdited(next);
+    for (const pid of purgedIds) {
+      void deleteCloudLink(pid);
+      try { window.localStorage.removeItem(`kwanmind.history.v1:${pid}`); } catch { /* ignore */ }
+    }
+    setCloudRecords((prev) => { const copy = { ...prev }; for (const pid of purgedIds) delete copy[pid]; return copy; });
+    if (trashToast && purgedIds.includes(trashToast.id)) setTrashToast(null);
   };
 
   const deleteMap = (id: string) => {
@@ -4500,6 +4514,7 @@ export function MindmapStudio() {
                 onDelete={deleteMap}
                 onRestore={restoreMap}
                 onPurge={purgeMapForever}
+                onPurgeAll={purgeAllTrashForever}
                 cloudSupported={cloudFileSupport()}
                 cloudStatus={cloudStatus}
                 onOpenFromCloud={() => void openFromCloud()}
