@@ -220,6 +220,7 @@ otherwise frozen from Layout v2. Decisions Q1–Q4, Q11 of the grill.
   follows the applied theme like theme-color (dark/contrast →
   `black-translucent`, light → `default`) in both the pre-paint init script
   and `applyTheme`.
+- Menu ⋯ chỉ giữ lệnh màn hình/Bản đồ/file (ADR 0060 amend 0055): 3 toggle tính năng tùy chọn (Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc) nằm ở mục “Học và tập trung” trong Ngăn chi tiết; hàng “Trợ lý vẽ bản đồ” trùng nút header bị bỏ khỏi ⋯.
 - Glyph-only buttons carry UI-language aria-labels everywhere (Top Bar, dock,
   floating toolbar, detail panel): ⋯ reads "Xem thêm"/"More options" to
   screen readers (glyph unchanged in normal mode), dock group labels are

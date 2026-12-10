@@ -67,6 +67,8 @@ interface Props {
   resizeHandle?: ReactNode;
   sheetHandle?: ReactNode;
   readAloud?: { label: string; onToggle: () => void } | null;
+  studyToggles?: { id: string; label: string; pressed: boolean; onToggle: () => void }[];
+  studyLoadError?: string | null;
 }
 
 export function NotePanel({
@@ -118,6 +120,8 @@ export function NotePanel({
   resizeHandle,
   sheetHandle,
   readAloud = null,
+  studyToggles,
+  studyLoadError,
 }: Props) {
   const [urlError, setUrlError] = useState(false);
   const [dueError, setDueError] = useState(false);
@@ -300,6 +304,19 @@ export function NotePanel({
             <button type="button" onClick={onMakeTask} disabled={locked} style={{ marginTop: 4, minHeight: "var(--control-min)", whiteSpace: "normal", overflowWrap: "break-word" }}>
               {t.dueMakeTask}
             </button>
+          </div>
+        ) : null}
+        {studyToggles && studyToggles.length ? (
+          <div style={{ marginTop: 10 }} data-testid="study-focus-group">
+            <div className="km-lb">{t.moreGroupStudy}</div>
+            {studyToggles.map((item) => (
+              <button key={item.id} type="button" data-testid={`study-toggle-${item.id}`} aria-pressed={item.pressed}
+                onClick={item.onToggle}
+                style={{ display: "block", width: "100%", marginTop: 4, minHeight: "var(--control-min)", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
+                {item.label}
+              </button>
+            ))}
+            {studyLoadError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{studyLoadError}</div> : null}
           </div>
         ) : null}
         {showMoreGroup ? (

@@ -4469,25 +4469,8 @@ export function MindmapStudio() {
                   <button role="menuitem" onClick={() => { closeMore(); toggleLock(); }}>
                     {locked ? t.unlockEditing : t.lockEditing}
                   </button>
-                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-PM toggle state */}
-                  <button role="menuitem" aria-pressed={enabledFeatures.has(POMODORO_MANIFEST.id)} onClick={() => { closeMore(); void toggleFeature(POMODORO_MANIFEST); }}>
-                    {`${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
-                  </button>
-                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- ADR 0047 toggle state */}
-                  <button role="menuitem" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void toggleFeature(TTS_MANIFEST); }}>
-                    {`${t.ttsTitle}: ${enabledFeatures.has(TTS_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
-                  </button>
-                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO due toggle state */}
-                  <button role="menuitem" aria-pressed={enabledFeatures.has(DUE_MANIFEST.id)}
-                    onClick={() => { closeMore(); const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); }}>
-                    {`${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
-                  </button>
-                  {featureLoadError ? <div className="km-lb">{t.pomodoroLoadError}</div> : null}
                   <button role="menuitem" onClick={() => { setHelpOpen(true); closeMore(); }}>
                     {t.help}
-                  </button>
-                  <button role="menuitem" onClick={() => { closeMore(); setGuideOpen(true); }}>
-                    {t.guideAssistant}
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupFile}</div>
@@ -5338,6 +5321,12 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             }
             onClose={closeRail}
             locked={locked}
+            studyToggles={[
+              { id: "pomodoro", label: `${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`, pressed: enabledFeatures.has(POMODORO_MANIFEST.id), onToggle: () => { void toggleFeature(POMODORO_MANIFEST); } },
+              { id: "tts", label: `${t.ttsTitle}: ${enabledFeatures.has(TTS_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`, pressed: enabledFeatures.has(TTS_MANIFEST.id), onToggle: () => { void toggleFeature(TTS_MANIFEST); } },
+              { id: "due", label: `${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`, pressed: enabledFeatures.has(DUE_MANIFEST.id), onToggle: () => { const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); } },
+            ]}
+            studyLoadError={featureLoadError ? t.pomodoroLoadError : null}
             readAloud={
               loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
                 ? {

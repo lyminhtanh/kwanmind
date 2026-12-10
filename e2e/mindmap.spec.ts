@@ -686,6 +686,12 @@ test("more menu groups commands, Display is a sub-page with back step (ADR 0055)
   const menuText = await menu.innerText();
   expect(menuText.indexOf("Xuất PDF")).toBeGreaterThan(menuText.indexOf("Lưu và xuất file"));
   expect(menuText.indexOf("Xuất PDF")).toBeGreaterThan(menuText.indexOf("Hiển thị"));
+  // ADR 0060: optional-feature toggles moved out of ⋯; duplicate assistant row dropped.
+  await expect(menu.getByRole("menuitem", { name: /Hẹn giờ tập trung/ })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: /Giọng đọc Chủ đề/ })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: /Nhắc hạn Việc/ })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "Trợ lý vẽ bản đồ" })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "Trợ giúp" })).toBeVisible();
   // Display opens as a sub-page in the same popover: ⋯ stays expanded, back button first.
   await menu.getByRole("menuitem", { name: "Hiển thị" }).click();
   await expect(moreBtn).toHaveAttribute("aria-expanded", "true");
@@ -707,6 +713,18 @@ test("more menu groups commands, Display is a sub-page with back step (ADR 0055)
   await page.keyboard.press("Escape");
   await expect(moreBtn).toHaveAttribute("aria-expanded", "false");
   await expect(moreBtn).toBeFocused();
+});
+
+test("detail panel has Học và tập trung with 3 feature toggles (ADR 0060)", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  const study = page.getByTestId("study-focus-group");
+  await expect(study).toContainText("Học và tập trung");
+  for (const [id, label] of [["pomodoro", "Hẹn giờ tập trung"], ["tts", "Giọng đọc Chủ đề"], ["due", "Nhắc hạn Việc"]] as const) {
+    const btn = page.getByTestId(`study-toggle-${id}`);
+    await expect(btn).toContainText(label);
+    await expect(btn).toHaveAttribute("aria-pressed", /true|false/);
+  }
 });
 
 test("note panel jump rows hide the L chip but keep Mức in aria-label", async ({ page }) => {

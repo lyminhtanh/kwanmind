@@ -1,6 +1,6 @@
 # Menu ⋯ chia 3 nhóm + Hiển thị là trang con trong cùng popover, Esc/scrim lùi một bước
 
-Status: accepted (PO decision; implemented in `feat/more-menu-groups`). Nguồn: feedback người dùng cuối ảo lần 14, mục 5 (chốt PO trong `result.txt` vòng 14 trên `origin/main@3cd911d`). Không supersede ADR nào; bổ sung glossary.
+Status: accepted (PO decision; implemented in `feat/more-menu-groups`). Nguồn: feedback người dùng cuối ảo lần 14, mục 5 (chốt PO trong `result.txt` vòng 14 trên `origin/main@3cd911d`). Không supersede ADR nào; bổ sung glossary. **Amended by ADR 0060** (§4/Rationale đảo quyết định 3 toggle, thêm §11–12 tương đương): toggle chuyển sang Ngăn chi tiết “Học và tập trung”, bỏ hàng Trợ lý trùng trong ⋯.
 
 ## Context
 
