@@ -126,7 +126,7 @@ export function JsonPanel({
     } catch (err) {
       setExtPreview(null);
       setExtPreviewLines(null);
-      setExtError(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)));
+      setExtError(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)) + " " + t.extAiInvalidHelp);
     }
   };
   const copyPrompt = async () => {
