@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { mapTitle, parseMindmapDetailed } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
 
 export interface CloudPanelInfo {
@@ -32,6 +33,7 @@ interface Props {
   onShareLink?: () => void;
   onSharePage?: () => void;
   onPublishPage?: () => void;
+  onSaveExternalAi?: (raw: string) => boolean;
 }
 
 export function JsonPanel({
@@ -55,7 +57,37 @@ export function JsonPanel({
   onShareLink,
   onSharePage,
   onPublishPage,
+  onSaveExternalAi,
 }: Props) {
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  const extFileRef = useRef<HTMLInputElement | null>(null);
+  const [extRaw, setExtRaw] = useState("");
+  const [extPreview, setExtPreview] = useState<string | null>(null);
+  const [extError, setExtError] = useState<string | null>(null);
+  const [promptLang, setPromptLang] = useState<UiLang>(ui);
+  const [promptCopied, setPromptCopied] = useState(false);
+  const previewExternal = (raw: string) => {
+    try {
+      const { state } = parseMindmapDetailed(JSON.parse(raw) as unknown);
+      setExtPreview(
+        t.extAiPreviewOk.replace("{name}", mapTitle(state)).replace("{n}", String(state.nodes.length)),
+      );
+      setExtError(null);
+    } catch (err) {
+      setExtPreview(null);
+      setExtError(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)));
+    }
+  };
+  const copyPrompt = async () => {
+    try {
+      const res = await fetch(`${base}/prompts/prompt-${promptLang}.txt`);
+      if (!res.ok) throw new Error(String(res.status));
+      await navigator.clipboard.writeText(await res.text());
+      setPromptCopied(true);
+    } catch {
+      setPromptCopied(false);
+    }
+  };
   const opmlFileRef = useRef<HTMLInputElement | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
@@ -132,6 +164,81 @@ export function JsonPanel({
           )}
         </div>
       </section>
+      {onSaveExternalAi ? (
+        <section className="km-iocard" aria-label={t.extAiCard}>
+          <h3 className="km-iocard-t">{t.extAiCard}</h3>
+          <p className="km-hint">{t.extAiHint}</p>
+          <div className="km-cloudrow">
+            <a href={`${base}/prompts/kwanmind-map/SKILL.md`} download>
+              <button type="button">{t.extAiSkill}</button>
+            </a>
+            <button type="button" onClick={() => void copyPrompt()}>
+              {t.extAiCopyPrompt} ({promptLang.toUpperCase()})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPromptLang(promptLang === "vi" ? "en" : "vi");
+                setPromptCopied(false);
+              }}
+            >
+              {t.extAiOtherLang}
+            </button>
+          </div>
+          {promptCopied ? <p className="km-hint ok">{t.extAiCopied}</p> : null}
+          <textarea
+            rows={6}
+            spellCheck={false}
+            value={extRaw}
+            onChange={(e) => {
+              setExtRaw(e.target.value);
+              setExtPreview(null);
+              setExtError(null);
+            }}
+            placeholder={t.extAiPastePh}
+            aria-label={t.extAiPastePh}
+          />
+          <div className="km-cloudrow">
+            <button type="button" onClick={() => previewExternal(extRaw)} disabled={!extRaw.trim()}>
+              {t.extAiPreview}
+            </button>
+            <button type="button" onClick={() => extFileRef.current?.click()}>
+              {t.orFile} (.json)
+            </button>
+            <input
+              ref={extFileRef}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              aria-label={t.orFile}
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (!f) return;
+                const raw = await f.text();
+                setExtRaw(raw);
+                previewExternal(raw);
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (onSaveExternalAi(extRaw)) setExtPreview(null);
+              }}
+              disabled={!extPreview}
+            >
+              {t.extAiSaveLib}
+            </button>
+          </div>
+          {extPreview ? <p className="km-hint ok">{extPreview}</p> : null}
+          {extError ? (
+            <p className="km-hint err" role="alert">
+              {extError}
+            </p>
+          ) : null}
+          <p className="km-hint">{t.extAiPrivacy}</p>
+        </section>
+      ) : null}
       {cloud ? (
         <section className="km-iocard" aria-label={t.ioCardCloud}>
           <h3 className="km-iocard-t">{t.ioCardCloud}</h3>

@@ -318,6 +318,10 @@ _Avoid_: Link chia sẻ công khai (implies a server holds it), link hết hạn
 Một file `.html` tự chứa xuất từ một Bản đồ (ADR 0044, gói lazy `feature-publish-web`, tải khi mở Publish): trang đầy đủ tương tác — hiện Định nghĩa, ô kiểm tra chỉ trong phiên, nghe phát âm bằng `speechSynthesis` của trình duyệt, ảnh nhúng base64 khi có — mở offline và đăng lên host tĩnh bất kỳ. Khác **Trang chia sẻ chỉ-đọc** (ADR 0043): bản tối giản không script, chỉ để xem/xem thay cho liên kết quá dài. Không gồm Tiến độ, khoá, cấu hình mây; không tự đẩy lên repo nào.
 _Avoid_: Trang web của ứng dụng (published page là file đứng riêng, không phải route), link công khai (no server holds it)
 
+**AI ngoài (external AI)**:
+Một nền tảng AI do người dùng tự chọn (chat/agent ngoài Kwanmind) tạo Bản đồ từ PDF/URL/ghi chú qua bộ `SKILL.md` + prompt dán chat (ADR 0065, `public/prompts/`): đầu ra đúng một khối JSON `MindmapFile`, import bằng dán/chọn file → xem trước → lưu vào Thư viện. Nội dung dán cho AI ngoài nằm trên máy chủ của nền tảng đó; Kwanmind không thấy, không giữ, không gửi gì đi. `#map=` không phải đầu ra của AI ngoài.
+_Avoid_: AI tích hợp (guide Worker ADR 0017 chỉ trả lời cách dùng app), đồng bộ mây
+
 **Lịch sử thay đổi**:
 Các Bước thay đổi của một Bản đồ trên máy này, xem và khôi phục được; không nằm trong File bản đồ (ADR 0041). UI dùng “lần sửa” thay “bước” trong câu phụ chú/nút/toast; “Bước thay đổi” giữ nguyên làm term nội bộ/glossary.
 _Avoid_: History, log
