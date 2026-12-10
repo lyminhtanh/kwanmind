@@ -9,7 +9,7 @@ test("pomodoro manifest names its ports, namespace and palette command", () => {
   assert.equal(manifest.apiVersion, "1");
   assert.equal(manifest.storageNamespace, "kwanmind.pomodoro.v1");
   assert.deepEqual(manifest.paletteCommands, [
-    { id: "pomodoro.open", label: { vi: "Bắt đầu phiên tập trung", en: "Start a focus session" } },
+    { id: "pomodoro.open", label: { vi: "Bắt đầu phiên Hẹn giờ tập trung", en: "Start a focus-timer session" } },
   ]);
   for (const port of ["map.selection", "map.writeDone", "clock", "storage", "notify", "ui.palette", "ui.chip"]) {
     assert.ok(manifest.ports.includes(port), port);
