@@ -14,6 +14,8 @@ import {
   applyFindReplace,
   countFindReplace,
   type FindReplaceStats,
+  listFindMatches,
+  type FindMatchTopic,
   childrenOf,
   cloneState,
   descendantsOf,
@@ -108,6 +110,19 @@ export function countFindReplaceSession(
 ): FindReplaceStats {
   if (s.locked) return { occurrences: 0, topics: 0, skipped: 0 };
   return countFindReplace(s.map, lang, query, replacement, exactMatch, findReplaceExcludeIds(s));
+}
+
+/** Navigable matches for find-and-replace next/prev: the topics
+ *  `replaceAllSession` would change, in preorder. Locked sessions none. */
+export function findMatchesSession(
+  s: SessionState,
+  lang: string,
+  query: string,
+  replacement: string,
+  exactMatch: boolean,
+): FindMatchTopic[] {
+  if (s.locked) return [];
+  return listFindMatches(s.map, lang, query, replacement, exactMatch, findReplaceExcludeIds(s));
 }
 
 /**
