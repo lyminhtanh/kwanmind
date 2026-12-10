@@ -6,7 +6,8 @@
 // ./mindmap.ts re-exports them temporarily until the barrel-removal slice.
 
 import { getTopic } from "./tree.ts";
-import type { MapState, Topic } from "./mindmap.ts";
+import type { MapState } from "./mindmap.ts";
+import { patch as patchTopic } from "./patch.ts";
 
 export interface TopicInputImage {
   r: string; h: string; b: number; w: number; ht: number; m: string;
@@ -86,12 +87,6 @@ export function sanitizeAttachments(raw: unknown): { ok: AttachmentRef[]; skippe
 }
 
 
-function patchTopic(state: MapState, id: number, changes: Partial<Topic>): MapState {
-  return {
-    ...state,
-    nodes: state.nodes.map((n) => (n.id === id ? { ...n, ...changes } : n)),
-  };
-}
 
 /** Set (or clear) a topic's Hình dạng. Unknown shapes are a no-op; root allowed. */
 export function setTopicImage(state: MapState, id: number, image: NodeImageRef | null): MapState {
