@@ -2165,9 +2165,11 @@ export function MindmapStudio() {
   // Applied on first load above 480px and by the Fit command at every
   // width; ≤480px first load keeps PO-M5 (zoom 1.0 anchored on the root)
   // unless PO-MB3 sends a large tree to the outline first.
+  const lastFitZoomRef = useRef<number | null>(null);
   const applyFitToStage = (stage: HTMLDivElement) => {
     if (!treeBounds) return;
     const fit = fitView(treeBounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: dockHRef.current + 16 });
+    lastFitZoomRef.current = fit.zoom;
     zoomRef.current = fit.zoom;
     pendingScrollRef.current = {
       wx: treeBounds.x + treeBounds.width / 2,
@@ -2202,6 +2204,23 @@ export function MindmapStudio() {
     // only changes via chooseMode, which flips mode in the same commit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, modeHintPending]);
+
+  // ADR 0076: toggling the Thư viện sidebar on wide screens changes the stage
+  // width (push layout), so a view still sitting at the last Fit zoom re-fits
+  // with the 24px FIT_INSETS. A manually zoomed/panned view is left alone, and
+  // plain viewport resizes keep the PO-CV4 centre-preserve behaviour above.
+  const prevLibOpenRef = useRef(libOpen);
+  useEffect(() => {
+    const was = prevLibOpenRef.current;
+    prevLibOpenRef.current = libOpen;
+    if (was === libOpen || typeof window === "undefined" || !window.matchMedia("(min-width: 901px)").matches) return;
+    if (view !== "map" || presentation) return;
+    const lastFit = lastFitZoomRef.current;
+    if (lastFit === null || Math.abs(zoomRef.current - lastFit) > 1e-6) return;
+    const stage = stageRef.current;
+    if (stage) applyFitToStage(stage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [libOpen]);
 
   const animatePresentationTo = (targetZoom: number, targetX: number, targetY: number) => {
     const stage = stageRef.current;
@@ -2473,6 +2492,19 @@ export function MindmapStudio() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [dockCollapsed]);
+  // ADR 0076: measured topbar height (--km-top-h) keeps the Thư viện drawer
+  // and its scrim below the topbar at every width / Easy Read size.
+  useEffect(() => {
+    const el = document.querySelector(".km-top");
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const ro = new ResizeObserver(() => {
+      const h = el.getBoundingClientRect().height;
+      if (h > 0) root.style.setProperty("--km-top-h", `${h}px`);
+    });
+    ro.observe(el);
+    return () => { ro.disconnect(); root.style.removeProperty("--km-top-h"); };
+  }, []);
   const [rootAtCenter, setRootAtCenter] = useState(false);
   useEffect(() => {
     void stageScrollTick;
@@ -4378,7 +4410,7 @@ export function MindmapStudio() {
 
   return (
     <main
-      className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}`}
+      className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}`}
       style={{
         background: activeRuntime
           ? activeRuntime.colors.bg
@@ -4698,6 +4730,7 @@ export function MindmapStudio() {
                   <button role="menuitem" onClick={() => { closeMore(); enterFocus(); }}>
                     <span className="km-menuitemrow"><span>{t.focusMode}</span><span className="km-layoutdesc">{t.focusTip}</span></span>
                   </button>
+                  <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupMap}</div>
                   {narrow480 ? (
                     <button role="menuitem" onClick={() => { closeMore(); enterPresentation(); }}>

@@ -188,8 +188,8 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-iconbtn { min-width: var(--control-min); padding: calc(var(--space-xs) * 1.75) calc(var(--space-xs) * 2.5); }
 .km-menucol { display: flex; flex-direction: column; gap: 2px; min-width: 180px; }
 .km-menucol button { text-align: left; }
-.km-disabledreason { color: var(--muted); font-size: var(--text-sm); }
-.km-menucol button[aria-disabled="true"], .km-paletteitem[aria-disabled="true"] { opacity: .6; }
+.km-disabledreason { color: var(--ink); font-size: var(--text-sm); }
+.km-menucol button[aria-disabled="true"], .km-paletteitem[aria-disabled="true"] { opacity: .75; }
 .km-layoutdesc { display:block; font-size: var(--text-xs, 0.75rem); opacity: 0.75; margin-top: 2px; white-space: normal; }
 .km-moregroup { color: var(--muted); font-size: var(--text-sm); padding: var(--space-sm) 0 var(--space-xs); }
 .km-backbtn { min-height: var(--control-min); width: 100%; text-align: left; margin-bottom: var(--space-sm); }
@@ -401,9 +401,16 @@ html.easy-read .km-guide { font-size: calc(var(--text-easy) * var(--text-scale, 
 }
 .km-guidefab { position: fixed; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; padding: 0; z-index: 24; box-shadow: var(--shadow), 0 0 0 1px var(--line); }
 .km-guidehead .km-sprout { flex: none; }
-.km-drawerscrim { position: fixed; inset: 0; z-index: 38; background: var(--scrim); border-radius: 0; padding: 0; min-height: 0; }
+.km-drawerscrim { position: fixed; inset: 0; top: var(--km-top-h, 0px); z-index: 38; background: var(--scrim); border-radius: 0; padding: 0; min-height: 0; }
 .km-drawerscrim:hover { background: var(--scrim); }
-.km-libdrawer { position: fixed; left: 0; top: 0; bottom: 0; width: min(320px, 88vw); background: var(--bg); color: var(--ink); z-index: 39; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md); }
+.km-libdrawer { position: fixed; left: 0; top: var(--km-top-h, 0px); bottom: 0; width: min(320px, 88vw); background: var(--bg); color: var(--ink); z-index: 39; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md); }
+/* ADR 0076: on wide screens the Thư viện is a sidebar below the topbar that
+   pushes the canvas (and re-centres the dock over it) instead of covering both. */
+@media (min-width: 901px) {
+  .km-main.lib-open .km-section { margin-left: min(320px, 88vw); }
+  .km-main.lib-open .km-drawerscrim { left: min(320px, 88vw); }
+  .km-main.lib-open .km-dockw { left: min(320px, 88vw); }
+}
 .km-libdrawerhead { display: flex; align-items: center; justify-content: space-between; }
 .km-libdrawerbtns { display: flex; gap: var(--space-sm); }
 .km-libsearch { display: flex; gap: var(--space-xs); align-items: center; }
@@ -418,7 +425,8 @@ html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }
 .km-libfoldername { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .km-libcount { margin-left: auto; flex: none; }
 .km-libentrymain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.km-libentryname, .km-libcloud { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.km-libentryname { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; white-space: normal; }
+.km-libcloud { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .km-libdate { flex: none; }
 @media (max-width: 480px) { .km-libdate { display: none; } }
 .km-libpop { top: 100%; left: auto; right: 0; width: max-content; min-width: 190px; z-index: 41; }

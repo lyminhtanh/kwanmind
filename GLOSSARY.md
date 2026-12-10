@@ -50,7 +50,7 @@ Copy takes a whole Nhánh (Chủ đề + descendants, all fields except id/paren
 _Avoid_: Cut (no Ctrl+X in v1), clipboard node id reuse
 
 **Thư viện**:
-Every Bản đồ the person has made, listed in one place to reopen, rename or delete. The Bản mẫu lives there as an ordinary Bản đồ.
+Every Bản đồ the person has made, listed in one place to reopen, rename or delete. The Bản mẫu lives there as an ordinary Bản đồ. Ở màn rộng ≥901px Thư viện là sidebar dưới topbar (top = `--km-top-h` đo từ DOM) đẩy canvas thay vì phủ topbar/canvas; màn hẹp vẫn phủ canvas nhưng không phủ topbar (ADR 0076). Tên Bản đồ tối đa 2 dòng kèm tooltip tên đầy đủ.
 _Avoid_: Danh sách bản đồ (when the place itself is meant)
 
 **Thư mục**:
