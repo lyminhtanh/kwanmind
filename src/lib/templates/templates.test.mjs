@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TEMPLATE_INDEX, countTemplateNodes, loadTemplateBody, templateIndexEntry } from "./templates.ts";
+import { TEMPLATE_INDEX, countTemplateNodes, flattenTemplatePreview, loadTemplateBody, templateIndexEntry } from "./templates.ts";
 import { buildMapStateFromTemplate } from "./build.ts";
 import { blankState } from "../mindmap.ts";
 
@@ -40,4 +40,18 @@ test("blank từ mẫu = đúng một node gốc như blankState", async () => {
   const body = await loadTemplateBody("blank");
   const s = buildMapStateFromTemplate(body, "vi");
   assert.equal(s.nodes.length, blankState("vi").nodes.length);
+});
+
+test("flattenTemplatePreview: depth-first, đúng ngôn ngữ + fallback, cap 20, total đủ", async () => {
+  const body = await loadTemplateBody("weekly-plan");
+  const full = flattenTemplatePreview(body.root, "vi", 100);
+  assert.equal(full.total, countTemplateNodes(body.root));
+  assert.equal(full.lines.length, full.total);
+  assert.equal(full.lines[0].depth, 0);
+  assert.equal(full.lines[0].text, body.root.title.vi);
+  assert.ok(full.lines.some((l) => l.depth >= 1));
+  const capped = flattenTemplatePreview(body.root, "en");
+  assert.equal(capped.lines.length, Math.min(20, full.total));
+  assert.equal(capped.total, full.total);
+  assert.equal(capped.lines[0].text, body.root.title.en);
 });
