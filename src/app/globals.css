@@ -140,6 +140,8 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
   .km-railresize { display: none; }
   .km-scrim { display: block; position: fixed; inset: 0; z-index: 39; background: var(--scrim); border-radius: 0; padding: 0; min-height: 0; }
   .km-scrim:hover { background: var(--scrim); }
+  /* Mobile keyboard: keep focused fields above the keyboard inside the sheet. */
+  .km-rail input:not([type="hidden"]), .km-rail textarea, .km-rail select { scroll-margin-bottom: calc(var(--keyboard-inset, 0px) + var(--space-lg)); }
 }
 @media (max-width: 560px) { .km-dock button { padding: calc(var(--space-xs) * 1.5) calc(var(--space-xs) * 2.25); } }
 .km-outline-item { display: flex; justify-content: space-between; gap: calc(var(--space-xs) * 1.5); padding: calc(var(--space-xs) * 1.5) calc(var(--space-xs) * 2.5); border-radius: var(--radius-control); cursor: pointer; font-size: var(--text-sm); }
@@ -309,17 +311,19 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   .km-easybtn .km-togglepill { min-width: 2.75rem; padding-inline: var(--space-xs); }
 }
 @media (max-width: 1099px) {
-  .km-easybtn-label { display: none; }
   .km-easybtn .km-togglepill { min-width: 2.75rem; }
   .km-top { gap: 2px; padding-inline: var(--space-sm); }
   .km-top .km-seg button { padding-inline: var(--space-xs); }
 }
 .km-mapname { flex: 1 1 0; min-width: 0; }
 @media (max-width: 480px) {
-  /* ADR 0066/0058: keep the 360px header overflow-free — pill word stays, name label drops (aria-label keeps the full name). */
-  .km-easybtn-label { display: none; }
-  .km-easybtn { min-width: 40px; padding: 2px; }
-  .km-easybtn .km-togglepill { min-width: 1.75rem; min-height: var(--control-min); padding: 2px; font-size: var(--text-caption); }
+  /* Synthesis #8: Easy-read pill always carries its text label; the map name shrinks instead. */
+  .km-easybtn { padding-inline: var(--space-xs); gap: calc(var(--space-xs) * 0.5); }
+  .km-easybtn-label { font-size: var(--text-caption); }
+  .km-easybtn .km-togglepill { min-width: 0; padding-inline: var(--space-xs); font-size: var(--text-caption); }
+  .km-top .km-cloudbtn { padding-inline: var(--space-xs); }
+  .km-top .km-iconbtn { padding-inline: calc(var(--space-xs) * 1.25); min-width: 40px; }
+  .km-top .km-libwrap > button { min-width: 40px; }
   .km-top .km-seg { padding: 1px; }
   .km-top { gap: var(--space-xs); }
   .km-top .km-mapname { min-width: 0; }
@@ -530,6 +534,9 @@ html.easy-read .km-node { min-height: 48px; }
   .km-guidefab { width: var(--control-min); height: var(--control-min); bottom: calc(210px + env(safe-area-inset-bottom, 0px)); }
 }
 
+/* Synthesis #8: at ≤380px stack the Easy-read label over its pill so both words fit the header. */
+@media (max-width: 480px) { .km-topright > button.km-easybtn { flex-direction: column; } .km-top .km-easybtn-label { font-size: var(--text-caption); line-height: var(--leading-tight); white-space: nowrap; } }
+@media (max-width: 480px) { .km-top .km-seglabel { display: none; } }
 /* ADR 0058: fit 360px header — rail button icon-only (aria-label kept), map name truncates. */
 @media (max-width: 480px) {
   .km-top { padding-inline: var(--space-xs); }
