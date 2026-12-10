@@ -1,6 +1,6 @@
 # ⋯ chỉ giữ lệnh màn hình/Bản đồ/file; 3 toggle tính năng chuyển sang Ngăn chi tiết “Học và tập trung”
 
-Status: accepted (PO decision ⋯-1; implemented in `feat/more-menu-purpose`). Amend ADR 0055 §4 + Rationale; bổ sung §11–12 cho ADR 0055. Nguồn: `result.txt` PO đối chiếu `origin/main@b24d6d8` sau PR102 (ADR 0055).
+Status: accepted (PO decision ⋯-1; implemented in `feat/more-menu-purpose`). Amend ADR 0055 §4 + Rationale; bổ sung §11–12 cho ADR 0055; thay phần trang con công cụ của ADR 0060 (mật độ menu) và vị trí toggle của ADR 0061 (toggle pill trong ⋯). Nguồn: `result.txt` PO đối chiếu `origin/main@b24d6d8` sau PR102 (ADR 0055).
 
 ## Context
 
@@ -11,7 +11,7 @@ Status: accepted (PO decision ⋯-1; implemented in `feat/more-menu-purpose`). A
 
 | # | Quyết định | Chốt |
 |---|---|---|
-| 11 | Ba toggle rời ⋯ | Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc chuyển sang mục mới **“Học và tập trung”** (EN *Study & Focus*, khóa `moreGroupStudy`) trong Ngăn chi tiết. Không giữ bản sao trong ⋯, không thêm nút header. |
+| 11 | Ba toggle rời ⋯ | Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc chuyển sang mục mới **“Học và tập trung”** (EN *Study & Focus*, khóa `moreGroupStudy`) trong Ngăn chi tiết. Không giữ bản sao trong ⋯ (kể cả trang con “Hẹn giờ • Nghe đọc • Nhắc hạn ›” của ADR 0060), không thêm nút header. |
 | 12 | Hành vi toggle không đổi | Mẫu `<tên glossary>: Bật/Tắt` + `aria-pressed`; khóa/tên giữ nguyên; `featureLoadError`/`pomodoroLoadError` chuyển theo mục mới. Nhắc hạn Việc giữ cả hai bước: ghi localStorage `DUE_MANIFEST.storageNamespace` rồi `toggleFeature(DUE_MANIFEST)`. |
 | 13 | “Trợ lý vẽ bản đồ” trong ⋯ | Bỏ hàng trùng; đường chính thức là nút header `Trợ lý` (mọi breakpoint) + lệnh palette. |
 | 14 | Phần còn lại của ⋯ không đổi | Giữ nguyên 3 nhóm + khóa tên cũ (`moreGroupView`/`moreGroupMap`/`moreGroupFile`), state `morePage`, trang con Hiển thị, thứ tự và điều kiện `narrow480`. “Trợ giúp” ở cuối nhóm “Làm với Bản đồ này”. Mục file giữ đầu nhóm, cuối menu, sau đường kẻ. |

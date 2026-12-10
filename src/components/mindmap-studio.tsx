@@ -66,6 +66,7 @@ import {
   type TopicColor,
   setTopicUrl,
   topicSize,
+  nodeRole,
   MAX_LIBRARY_FOLDERS,
   createLibraryFolder,
   moveLibraryEntry,
@@ -108,6 +109,7 @@ import {
   undoSession,
   jumpToSession,
   serializeHistory,
+  historyCapStatus,
   applyStoredHistory,
   type StoredHistory,
   type SessionState,
@@ -490,17 +492,22 @@ export function MindmapStudio() {
     setSession(fresh);
   }
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [HistoryPanelComp, setHistoryPanelComp] = useState<React.ComponentType<{ t: StudioStrings; session: SessionState; onJump: (i:number)=>void; onClear: ()=>void; onClose: ()=>void }> | null>(null);
+  const [HistoryPanelComp, setHistoryPanelComp] = useState<React.ComponentType<{ t: StudioStrings; session: SessionState; mapName: string; persistFailed?: boolean; onJump: (i:number)=>void; onClear: ()=>void; onTrim: (s: SessionState)=>void; onClose: ()=>void }> | null>(null);
+  const [histPersistFailed, setHistPersistFailed] = useState(false);
+  const histWarnedRef = useRef<string | null>(null);
+  const histQuotaRef = useRef<string | null>(null);
   useEffect(() => {
     if (!historyOpen || HistoryPanelComp) return;
     let alive = true;
     void import("./studio/HistoryPanel").then((m) => { if (alive) setHistoryPanelComp(() => m.default); });
     return () => { alive = false; };
   }, [historyOpen, HistoryPanelComp]);
-  // Device-local history persistence (ADR 0041): silent RAM-only fallback on quota.
+  // Device-local history persistence (ADR 0041 amend): quota fail is reported (once), RAM history continues.
   useEffect(() => {
     if (!session.undoStack.length && !session.redoStack.length) return;
-    try { window.localStorage.setItem(`kwanmind.history.v1:${active.id}`, JSON.stringify(serializeHistory(session))); } catch { /* quota */ }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- quota state mirrors the failed save
+    try { window.localStorage.setItem(`kwanmind.history.v1:${active.id}`, JSON.stringify(serializeHistory(session))); setHistPersistFailed(false); }
+    catch { setHistPersistFailed(true); }
   }, [session.undoStack, session.redoStack, session.currentAt, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const { map, sel, multi, editing, editDraft: editText, editSelectAll, linkFrom } = session;
   const storedUi = useSyncExternalStore(subscribeStored, readStoredUiLang, getViSnapshot);
@@ -563,7 +570,7 @@ export function MindmapStudio() {
   const setCurLang = (lang: string) => setCurSel(lang);
   const mode: LayoutMode = normalizeLayoutMode(active.layout);
   const [hullPrefs, setHullPrefs] = useState<Record<string, boolean>>(() => readHullPrefs());
-  const hullOn = hullPrefs[active.id] !== false;
+  const hullOn = hullPrefs[active.id] === true; // ADR 0061: hulls off by default, toggle kept
   const setHullOn = (on: boolean) => {
     setHullPrefs((prev) => {
       const next = { ...prev, [active.id]: on };
@@ -1233,6 +1240,10 @@ export function MindmapStudio() {
   const expandAllDisabled = !map.nodes.some((n) => n.collapsed && n.level <= maxLevel);
   const collapseAllDisabled =
     getTopic(map, 1)?.collapsed === true || childrenOf(map, 1).length === 0;
+  const expandAllReason = expandAllDisabled ? t.alreadyExpanded : null;
+  const collapseAllReason = collapseAllDisabled
+    ? childrenOf(map, 1).length === 0 ? t.noBranchesYet : t.alreadyCollapsed
+    : null;
   const noteLockAttempt = () => {
     if (!locked || lockAttemptedRef.current) return;
     lockAttemptedRef.current = true;
@@ -2920,6 +2931,22 @@ export function MindmapStudio() {
     setIoErr(err);
     setIoMsg(msg);
   };
+  // ADR 0041 amend: quota-fail toast once per map/session; near-cap toast once until below 70%.
+  useEffect(() => {
+    if (!histPersistFailed) return;
+    const key = `quota:${active.id}`;
+    if (histQuotaRef.current === key) return;
+    histQuotaRef.current = key;
+    ioFeedback(t.histPersistFailed, true);
+  }, [histPersistFailed, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const st = historyCapStatus(session);
+    const key = `cap:${active.id}`;
+    if (st.steps < Math.floor(st.ramCap * 0.7) && histWarnedRef.current === key) histWarnedRef.current = null;
+    if (!st.near || histWarnedRef.current === key) return;
+    histWarnedRef.current = key;
+    ioFeedback(t.histCapNearToast.replace("{n}", String(st.steps)).replace("{cap}", String(st.ramCap)), true);
+  }, [session.undoStack.length, session.redoStack.length, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const cloudWriteError = (err: unknown, fileName: string) => {
     const name = err instanceof Error ? err.name : "";
     setCloudLastErrorKind("error");
@@ -3741,7 +3768,21 @@ export function MindmapStudio() {
   // the scaled world; it does not, so the bar drifted off the selected
   // topic as soon as zoom differed from 1.
   const fbButton = 48; // --control-min (ADR 0044); label row adds ~26px height / wider buttons
-  const fbEstW = floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
+  // ADR 0061: floatbar text labels are full-length on wide screens (wider than
+  // the old per-button estimate), so measure the real bar width and use it for
+  // placement; at <=480px labels are hidden, leaving the icon-only bar.
+  const fbRef = useRef<HTMLDivElement | null>(null);
+  const [fbMeasW, setFbMeasW] = useState(0);
+  useEffect(() => {
+    const el = fbRef.current;
+    if (!showFloatbar || !el) return;
+    const measure = () => setFbMeasW(el.getBoundingClientRect().width);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [showFloatbar, floatCount, selTopic?.id, ui]);
+  const fbEstW = fbMeasW > 0 ? fbMeasW : floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
   const fbEstH = fbButton + 26;
   const selPos = selTopic ? posOf(selTopic) : null;
   let fbLeft = 0;
@@ -3971,6 +4012,7 @@ export function MindmapStudio() {
       run: () => void,
       shortcut?: string,
       disabled?: boolean,
+      disabledReason?: { vi: string; en: string },
     ): PaletteCommand => ({
       id,
       label: ui === "vi" ? vi : en,
@@ -3978,6 +4020,7 @@ export function MindmapStudio() {
       labelEn: en,
       shortcut,
       disabled,
+      disabledReason: disabledReason ? (ui === "vi" ? disabledReason.vi : disabledReason.en) : undefined,
       run,
     });
     const zoomOut = () => setZoomLevel((z) => Math.max(0.3, +(z - 0.15).toFixed(2)));
@@ -4050,8 +4093,8 @@ export function MindmapStudio() {
       );
     }
     out.push(
-      cmd("expandAll", V.expandAll, E.expandAll, expandAll, undefined, expandAllDisabled),
-      cmd("collapseAll", V.collapseAll, E.collapseAll, collapseAll, undefined, collapseAllDisabled),
+      cmd("expandAll", V.expandAll, E.expandAll, expandAll, undefined, expandAllDisabled, expandAllDisabled ? { vi: V.alreadyExpanded, en: E.alreadyExpanded } : undefined),
+      cmd("collapseAll", V.collapseAll, E.collapseAll, collapseAll, undefined, collapseAllDisabled, collapseAllDisabled ? { vi: childrenOf(map, 1).length === 0 ? V.noBranchesYet : V.alreadyCollapsed, en: childrenOf(map, 1).length === 0 ? E.noBranchesYet : E.alreadyCollapsed } : undefined),
       cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length),
       cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length),
       cmd("focus", V.focusMode, E.focusMode, enterFocus),
@@ -4258,7 +4301,7 @@ export function MindmapStudio() {
           onClick={toggleLock}
         >
           <HeaderIcon id={locked ? "lock" : "unlock"} />
-          <span className="km-easy-label">{locked ? t.locked : t.lockEditing}</span>
+          <span className="km-easy-label">{locked ? t.unlockEditing : t.lockEditing}</span>
         </button>
         <button
           ref={guideBtnRef}
@@ -4460,14 +4503,11 @@ export function MindmapStudio() {
                       {t.present}
                     </button>
                   ) : null}
-                  <button role="menuitem" disabled={expandAllDisabled} onClick={() => { closeMore(); expandAll(); }}>
-                    {t.expandAll}
+                  <button role="menuitem" aria-disabled={expandAllDisabled || undefined} title={expandAllReason ?? undefined} aria-label={expandAllReason ? `${t.expandAll} — ${expandAllReason}` : undefined} onClick={() => { if (expandAllDisabled) return; closeMore(); expandAll(); }}>
+                    {t.expandAll}{expandAllReason ? <span className="km-disabledreason">{" — "}{expandAllReason}</span> : null}
                   </button>
-                  <button role="menuitem" disabled={collapseAllDisabled} onClick={() => { closeMore(); collapseAll(); }}>
-                    {t.collapseAll}
-                  </button>
-                  <button role="menuitem" onClick={() => { closeMore(); toggleLock(); }}>
-                    {locked ? t.unlockEditing : t.lockEditing}
+                  <button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
+                    {t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
                   </button>
                   <button role="menuitem" onClick={() => { setHelpOpen(true); closeMore(); }}>
                     {t.help}
@@ -4706,6 +4746,7 @@ export function MindmapStudio() {
                           data-node-id={n.id}
                           data-branch-role={branchRoles.get(n.id) ?? "in"}
                           data-topic-color={normalizeTopicColor(n.color)}
+                          data-node-role={nodeRole(n)}
                           tabIndex={branchRoles.get(n.id) === "out" ? -1 : 0}
                           aria-hidden={branchRoles.get(n.id) === "out" || undefined}
                           role="button"
@@ -4913,6 +4954,7 @@ export function MindmapStudio() {
                   </div>
                   {showFloatbar && selTopic && selPos ? (
                     <div
+                      ref={fbRef}
                       className="km-floatbar"
                       style={{ left: fbLeft, top: fbTop }}
                       onDoubleClick={(e) => e.stopPropagation()}
@@ -5845,8 +5887,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         zoomLevel={zoomLevel}
       />
       {historyOpen && HistoryPanelComp ? (
-        <HistoryPanelComp t={t} session={session} onJump={(i) => { setSession((s) => jumpToSession(s, i)); setHistoryOpen(false); }}
-          onClear={() => { try { window.localStorage.removeItem(`kwanmind.history.v1:${active.id}`); } catch {} setSession((s) => ({ ...s, undoStack: [], redoStack: [], stepAt: [], redoAt: [], currentAt: undefined })); setHistoryOpen(false); }}
+        <HistoryPanelComp t={t} session={session} mapName={active.name} persistFailed={histPersistFailed} onJump={(i) => { setSession((s) => jumpToSession(s, i)); setHistoryOpen(false); }}
+          onTrim={(ns) => setSession(ns)}
+          onClear={() => { try { window.localStorage.removeItem(`kwanmind.history.v1:${active.id}`); } catch {} setSession((s) => ({ ...s, undoStack: [], redoStack: [], stepAt: [], redoAt: [], currentAt: undefined })); setHistPersistFailed(false); setHistoryOpen(false); }}
           onClose={() => setHistoryOpen(false)} />
       ) : null}
     </main>

@@ -85,6 +85,9 @@ test("CTA labels visible by default + 48px control token (ADR 0044)", () => {
   assert.match(globals, /@media \(max-width: 899px\) \{ \.km-top \.km-easy-label \{ display: none; \} \}/);
   assert.match(globals, /@container \(min-width: 1100px\)/);
   assert.doesNotMatch(globals, /^\.km-easy-label\s*\{[^}]*display:\s*none/m);
-  assert.doesNotMatch(globals, /\.km-docklab\s*\{[^}]*display:\s*none/);
+  // Bare dock labels stay visible (ADR 0044); ADR 0060 hides only the
+  // floatbar's labels at <=480px, where the full text lives in the menu.
+  assert.doesNotMatch(globals, /(?<!\.km-floatbar\s)\.km-docklab\s*\{[^}]*display:\s*none/);
+  assert.match(globals, /@media \(max-width: 480px\) \{ \.km-floatbar \.km-docklab \{ display: none; \} \}/);
   assert.match(globals, /\.km-node \.cb::after/);
 });

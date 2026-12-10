@@ -21,6 +21,7 @@ Danh sách lệnh của một Chủ đề (canvas) hoặc một hàng Thư việ
 _Avoid_: Menu chuột phải (when the trigger is long-press or keyboard)
 
 **Trang con trong ⋯**:
+Hiển thị và Hẹn giờ • Nghe đọc • Nhắc hạn › là các trang con (ADR 0055, ADR 0061) trong cùng một popover ⋯ có trần chiều cao `min(100dvh-120px, 640px)` và cuộn nội bộ. Hàng lệnh bị tắt (Mở rộng/Thu gọn tất cả) hiện lý do ngay trên hàng bằng `aria-disabled` (vẫn focus được), không dùng `disabled` thuần.
 Hiển thị là trang thứ hai trong cùng một popover ⋯ (ADR 0055), không phải popover riêng mở-chồng-lên. Mở ⋯ là trang danh sách; chạm “Hiển thị” chuyển trang trong cùng popover, nút ⋯ giữ trạng thái đang chọn; đầu trang Hiển thị có nút “← Quay lại — Xem thêm” (≥48px). Esc hoặc bấm scrim ở trang Hiển thị lùi về trang ⋯ (focus về hàng Hiển thị) thay vì đóng thẳng ra canvas; Esc/scrim ở trang ⋯ mới đóng hẳn.
 _Avoid_: Popover Hiển thị riêng, mở trong mở
 
@@ -29,7 +30,7 @@ Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xu�
 _Avoid_: Thao tác khác (tên cũ), nhóm Xuất file ở đầu menu
 
 **Học và tập trung** (Study & Focus):
-Mục trong Ngăn chi tiết (ADR 0060) chứa 3 toggle bật package tùy chọn theo Chủ đề/Việc đang chọn: Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc. Không nằm trong menu ⋯ toàn cục (ADR 0060 amend ADR 0055 §4).
+Mục trong Ngăn chi tiết (ADR 0062) chứa 3 toggle bật package tùy chọn theo Chủ đề/Việc đang chọn: Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc. Không nằm trong menu ⋯ toàn cục (ADR 0062 amend ADR 0055 §4).
 _Avoid_: Pomodoro, Zen
 
 **Gợi ý tại chỗ** (smart hint):
@@ -241,7 +242,7 @@ _Avoid_: Mô tả
 The one persistent line attached to the canvas on the very first open on a device (ADR 0049): it says the open Bản đồ is the Bản mẫu they may freely edit and Hoàn tác, how to start editing/adding, and carries the word buttons "Vẽ bản đồ đầu tiên" (opens the Trợ lý first-map flow) and — only when templates are really in the build — "Bắt đầu từ mẫu"; it never auto-hides, suppresses smart hints while visible, and is remembered only on the device (`kwanmind.welcome.v1`). _Avoid_: modal chào mừng, tour hướng dẫn, banner quảng cáo
 
 **Dàn ý**:
-A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them. Since ADR 0048 it is also editable inline: tap/click selects (syncing the canvas selection), double-click/F2/second tap edits, Enter adds a sibling row, Tab/Shift+Tab indent/outdent, and the ⋮⋮ grip reorders. Since ADR 0049 the selected/editing row shows short visible action labels (`⤢ Bản đồ`, `＋ Con`, `＋ Ngang hàng`, `↪ Thụt`, `↩ Lùi`; full `title`/`aria-label` kept), and in search or only-unfinished mode rename is allowed but structural ops (add/indent/drag) stay off with a banner saying so. _Avoid_: Outline (in Vietnamese UI text)
+A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them. Since ADR 0048 it is also editable inline: tap/click selects (syncing the canvas selection), double-click/F2/second tap edits, Enter adds a sibling row, Tab/Shift+Tab indent/outdent, and the ⋮⋮ grip reorders. Since ADR 0061 (amending ADR 0049) the selected/editing row shows full visible action labels (`⤢ Tới Bản đồ`, `＋ Thêm Chủ đề con`, `＋ Thêm dòng ngang hàng`, `↪ Thụt cấp`, `↩ Lùi cấp`, `↑ Chuyển lên`/`↓ Chuyển xuống`, grip `⋮⋮ Kéo để chuyển thứ tự`; full `title`/`aria-label` kept), wrapping to a second line inside the row when narrow instead of shrinking or clipping, and in search or only-unfinished mode rename is allowed but structural ops (add/indent/drag) stay off with a banner saying so. _Avoid_: Outline (in Vietnamese UI text)
 
 **Việc**:
 A Chủ đề whose checkbox exists — the thing the person ticks when done. Unfinished = unticked. _Avoid_: Task/Todo item (confuses Việc with Bài)
@@ -316,7 +317,7 @@ Một file `.html` tự chứa xuất từ một Bản đồ (ADR 0044, gói laz
 _Avoid_: Trang web của ứng dụng (published page là file đứng riêng, không phải route), link công khai (no server holds it)
 
 **Lịch sử thay đổi**:
-Các Bước thay đổi của một Bản đồ trên máy này, xem và khôi phục được; không nằm trong File bản đồ (ADR 0041).
+Các Bước thay đổi của một Bản đồ trên máy này, xem và khôi phục được; không nằm trong File bản đồ (ADR 0041). UI dùng “lần sửa” thay “bước” trong câu phụ chú/nút/toast; “Bước thay đổi” giữ nguyên làm term nội bộ/glossary.
 _Avoid_: History, log
 
 **Bước thay đổi**:
@@ -362,3 +363,11 @@ _Avoid_: ẩn hẳn Thư viện/Trợ lý khi hẹp, mất dấu trạng thái K
 **Narrow header entry**:
 At ≤480px Thư viện and ⋯ Thêm always show on the header with text labels (≥48px); Trợ lý is entered via the FAB anchored above the two-row dock; lock state shows as a short text chip and cloud attention as a dot — full wording lives in the ⋯ menu (ADR 0058, amends ADR 0048).
 _Avoid_: hiding Thư viện/Trợ lý entirely when narrow, dropping lock/cloud status signals
+
+**Vai trò node (Root / Branch / Leaf)**:
+Root là Chủ đề gốc (id 1); Branch là con trực tiếp của Root; Leaf là mọi node còn lại — suy từ vị trí cây, không từ trường level bài học. Leaf chữ nhỏ hơn một bậc (sàn easy-read 16px), hull mặc định tắt (ADR 0061).
+_Avoid_: gọi node theo level 1/2/3 là Branch/Leaf
+
+**Node role (Root / Branch / Leaf)**:
+Root is the root topic (id 1); Branch is a direct child of Root; Leaf is every other node — derived from tree position, not the lesson level field. Leaf primary text is one step smaller (easy-read floor 16px) and branch hulls default off (ADR 0061).
+_Avoid_: calling level 1/2/3 nodes Branch/Leaf

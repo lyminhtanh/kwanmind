@@ -1,13 +1,24 @@
 "use client";
 import type { SessionState } from "../../lib/studio";
-import { historyTimeline } from "../../lib/studio";
+import { historyTimeline, historyCapStatus, serializeHistory, trimHistory, HISTORY_TRIM_KEEP } from "../../lib/studio";
 import type { StudioStrings } from "./strings";
 
-interface Props { t: StudioStrings; session: SessionState; onJump: (index: number) => void; onClear: () => void; onClose: () => void; }
+interface Props { t: StudioStrings; session: SessionState; mapName: string; persistFailed?: boolean; onJump: (index: number) => void; onClear: () => void; onTrim: (s: SessionState) => void; onClose: () => void; }
 
-export default function HistoryPanel({ t, session, onJump, onClear, onClose }: Props) {
+export default function HistoryPanel({ t, session, mapName, persistFailed, onJump, onClear, onTrim, onClose }: Props) {
   const entries = [...historyTimeline(session)].reverse();
   const kinds: Record<string, string> = { initial: t.histInitial, added: t.histAdded, removed: t.histRemoved, text: t.histText, moved: t.histMoved, changed: t.histChanged };
+  const cap = historyCapStatus(session);
+  const capLine = cap.atCap ? t.histCapFull.replace("{cap}", String(cap.ramCap)) : cap.near ? t.histCapNear.replace("{n}", String(cap.steps)).replace("{cap}", String(cap.ramCap)) : null;
+  const doTrim = () => { if (window.confirm(t.histTrimConfirm.replace("{keep}", String(HISTORY_TRIM_KEEP)))) onTrim(trimHistory(session)); };
+  const doExport = () => {
+    if (!window.confirm(t.histExportConfirm)) return;
+    const slug = mapName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "map";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(serializeHistory(session))], { type: "application/json" }));
+    a.download = `kwanmind-history-${slug}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click(); URL.revokeObjectURL(a.href);
+  };
   return (
     <div className="km-libscrim" role="dialog" aria-modal="true" aria-label={t.historyTitle}>
       <div className="km-lib km-hist">
@@ -16,6 +27,14 @@ export default function HistoryPanel({ t, session, onJump, onClear, onClose }: P
           <button aria-label={t.closePanel} onClick={onClose}>×</button>
         </div>
         <p className="km-histnote">{t.historyLocalNote}</p>
+        {capLine ? <p className="km-histnote" role="status" aria-label={`${cap.steps}/${cap.ramCap}`}>{capLine}</p> : null}
+        {persistFailed ? <p className="km-histnote" role="alert">{t.histPersistFailed}</p> : null}
+        <label>{t.histRamCap}:{" "}
+          <select aria-label={t.histRamCap} value={cap.ramCap} disabled={session.locked}
+            onChange={(e) => onTrim({ ...session, historyRamCap: Number(e.target.value) })}>
+            <option value={60}>{t.histEdits60}</option><option value={120}>{t.histEdits120}</option>
+          </select>{" "}{cap.ramCap > 60 ? t.histRamCapWarn : null}
+        </label>
         <div className="km-histlist">
           {entries.map((e) => (
             <button key={e.index} className={`km-histrow${e.isCurrent ? " on" : ""}${e.isFuture ? " future" : ""}`}
@@ -29,6 +48,8 @@ export default function HistoryPanel({ t, session, onJump, onClear, onClose }: P
         </div>
         <div className="km-libhead">
           <button onClick={onClear}>{t.histClear}</button>
+          <button onClick={doTrim} disabled={session.locked || cap.steps <= HISTORY_TRIM_KEEP}>{t.histTrim}</button>
+          <button onClick={doExport} disabled={!cap.steps}>{t.histExport}</button>
           {session.locked ? <span>{t.lockedReviewHint}</span> : null}
         </div>
       </div>

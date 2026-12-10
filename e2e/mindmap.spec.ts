@@ -431,7 +431,7 @@ test("floating toolbar: root has only the child action; regular topic has no dea
   await page.locator('[data-node-id="2"]').click();
   await expect(bar.getByRole("button")).toHaveCount(6);
   await expect(bar.locator("button:disabled")).toHaveCount(0);
-  await bar.getByRole("button", { name: "Thêm" }).click();
+  await bar.getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "▣ Chọn nhiều" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "↔ Liên kết chéo" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Mở Ngăn chi tiết" })).toBeVisible();
@@ -458,7 +458,7 @@ test("floating toolbar hides in outline, while editing, and in focus mode", asyn
   await expect(page.locator(".km-floatbar")).toBeVisible();
   await page.getByRole("button", { name: "Dàn ý" }).click();
   await expect(page.locator(".km-floatbar")).toHaveCount(0);
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await page.getByRole("button", { name: "Tới Bản đồ", exact: true }).click();
   await expect(page.locator(".km-floatbar")).toBeVisible();
   await page.locator('[data-node-id="2"]').dblclick();
   await expect(page.locator(".km-node .edit")).toBeVisible();
@@ -509,7 +509,7 @@ test("outline search respects level cap, collapsed branches, unfinished filter a
   const rowCheckbox = page.locator(".km-search li").first().locator('input[type="checkbox"]');
   await expect(rowCheckbox).toBeVisible();
   await rowCheckbox.check();
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await page.getByRole("button", { name: "Tới Bản đồ", exact: true }).click();
   await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toBeChecked();
 });
 
@@ -686,7 +686,7 @@ test("more menu groups commands, Display is a sub-page with back step (ADR 0055)
   const menuText = await menu.innerText();
   expect(menuText.indexOf("Xuất PDF")).toBeGreaterThan(menuText.indexOf("Lưu và xuất file"));
   expect(menuText.indexOf("Xuất PDF")).toBeGreaterThan(menuText.indexOf("Hiển thị"));
-  // ADR 0060: optional-feature toggles moved out of ⋯; duplicate assistant row dropped.
+  // ADR 0062: optional-feature toggles moved out of ⋯; duplicate assistant row dropped.
   await expect(menu.getByRole("menuitem", { name: /Hẹn giờ tập trung/ })).toHaveCount(0);
   await expect(menu.getByRole("menuitem", { name: /Giọng đọc Chủ đề/ })).toHaveCount(0);
   await expect(menu.getByRole("menuitem", { name: /Nhắc hạn Việc/ })).toHaveCount(0);
@@ -715,7 +715,7 @@ test("more menu groups commands, Display is a sub-page with back step (ADR 0055)
   await expect(moreBtn).toBeFocused();
 });
 
-test("detail panel has Học và tập trung with 3 feature toggles (ADR 0060)", async ({ page }) => {
+test("detail panel has Học và tập trung with 3 feature toggles (ADR 0062)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
   const study = page.getByTestId("study-focus-group");
@@ -1385,6 +1385,27 @@ test("expand all and collapse all are single undo steps; palette redo reapplies"
   await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("làm lại");
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-node-id="2"]')).toHaveCount(0);
+});
+
+test("ADR 0060: disabled expand/collapse rows show reason, stay focusable, click keeps menu open; popover capped at short viewport; no extra-tools submenu in ⋯ (ADR 0062)", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 600 });
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  const expandRow = page.getByRole("menuitem", { name: /Mở rộng tất cả — đã mở hết/ });
+  await expect(expandRow).toBeVisible();
+  await expect(expandRow).toHaveAttribute("aria-disabled", "true");
+  expandRow.focus();
+  await expect(expandRow).toBeFocused();
+  await expandRow.click({ force: true });
+  await expect(page.getByRole("menuitem", { name: /Mở rộng tất cả/ })).toBeVisible();
+  const pop = page.locator(".km-displaypop");
+  const box = await pop.boundingBox();
+  if (!box) throw new Error("more popover box missing");
+  expect(box.y + box.height).toBeLessThanOrEqual(600);
+  await expect(page.getByRole("menuitem", { name: /Hẹn giờ • Nghe đọc • Nhắc hạn/ })).toHaveCount(0);
+  await page.keyboard.press("Control+k");
+  await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("mở rộng");
+  await expect(page.getByRole("option", { name: /đã mở hết/ })).toHaveAttribute("aria-disabled", "true");
 });
 
 test("mobile floatbar at a deep right-edge topic stays clear of its parent and its buttons hit-test on top", async ({
@@ -2124,13 +2145,17 @@ test("guide confirm is disabled while locked and applies once after unlocking", 
   await expect(page.locator(".km-node").filter({ hasText: "Chủ đề khóa" })).toHaveCount(1);
 });
 
-test("lock toggle lives in the header menu at 390px", async ({ page }) => {
+test("lock control is top-bar only; narrow chip is read-only (ADR 0062)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.locator("header").getByRole("button", { name: "Khóa sửa" })).toBeHidden();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
-  await expect(page.locator(".km-lockchip")).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".km-narrow-lockchip")).toBeVisible();
 });
 
 // PO-MB3/PO-MB4: seed a map directly in library storage (root + N level-2
@@ -2184,7 +2209,7 @@ test("PO-MB3 tall tree opens in the outline at 390px; first Bản đồ switch a
   await page.screenshot({ path: "/tmp/km19-mobile-outline.png" });
   // Manual switch to Bản đồ: PO-M5 applies now (zoom 1.0, root anchored).
   // Poll: the anchor scroll lands on the next frame after the stage mounts.
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await page.getByRole("button", { name: "Tới Bản đồ", exact: true }).click();
   await expect(page.locator(".km-stage")).toBeVisible();
   await expect
     .poll(
@@ -2254,7 +2279,7 @@ test("PO-MB4 tall tree at 360x740 opens in the outline with no horizontal overfl
     innerW: window.innerWidth,
   }));
   expect(overflow.scrollW).toBeLessThanOrEqual(overflow.innerW);
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await page.getByRole("button", { name: "Tới Bản đồ", exact: true }).click();
   await expect(page.locator(".km-stage")).toBeVisible();
   const stageOverflow = await page.evaluate(() => {
     const stage = document.querySelector(".km-stage") as HTMLElement;
@@ -2520,6 +2545,28 @@ async function seedPomodoroStorage(page: import("@playwright/test").Page, sessio
   }, sessions);
 }
 
+test("study toggles in detail panel show Bật/Tắt with aria-pressed, Lock only in top bar (ADR 0062)", async ({ page }) => {
+  await page.goto("/");
+  const lockBtn = page.locator("header").getByRole("button", { name: "Khóa sửa" });
+  await expect(lockBtn).toBeVisible();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: /Hiển thị/ })).toHaveAttribute("aria-haspopup", "menu");
+  await expect(page.getByRole("menuitem", { name: /Hẹn giờ • Nghe đọc • Nhắc hạn/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  for (const id of ["pomodoro", "tts", "due"]) {
+    const btn = page.getByTestId(`study-toggle-${id}`);
+    await expect(btn).toBeVisible();
+    await expect(btn).toHaveAttribute("aria-pressed", "false");
+    await expect(btn).toContainText("Tắt");
+  }
+  await page.keyboard.press("Escape");
+  await lockBtn.click();
+  await expect(page.locator("header").getByRole("button", { name: "Mở khóa" })).toBeVisible();
+});
+
+
 test("pomodoro: off loads no package chunk; enabling loads it and a finished session marks done in one undo step", async ({ page }) => {
   const pkgChunks = await trackPomodoroPackage(page);
   await page.clock.install();
@@ -2531,8 +2578,8 @@ test("pomodoro: off loads no package chunk; enabling loads it and a finished ses
   await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).not.toContainText("Bắt đầu phiên tập trung");
   await page.keyboard.press("Escape");
   await page.locator('[data-node-id="2"]').click();
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   await expect.poll(() => pkgChunks.length).toBeGreaterThan(0);
@@ -2552,8 +2599,8 @@ test("pomodoro: mark done is refused while locked, then works after unlocking", 
   await seedPomodoroStorage(page);
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
@@ -2572,14 +2619,14 @@ test("pomodoro: disabling mid-session hides chip and command; re-enabling keeps 
   await seedPomodoroStorage(page, [{ topicId: 2, endedAt: 123, workMin: 10 }]);
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Bắt đầu" }).click();
   await expect(page.locator(".km-pomodorochip")).toBeVisible();
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Bật" }).click();
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
   await expect(page.locator(".km-pomodorochip")).toHaveCount(0);
   await expect(page.getByTestId("pomodoro-panel")).toHaveCount(0);
   await page.keyboard.press("Control+k");
@@ -2588,8 +2635,8 @@ test("pomodoro: disabling mid-session hides chip and command; re-enabling keeps 
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("kwanmind.pomodoro.v1") ?? "null") as { sessions: unknown[]; settings: { workMin: number } });
   expect(stored.sessions).toHaveLength(1);
   expect(stored.settings.workMin).toBe(10);
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
   await expect(page.getByTestId("pomodoro-panel")).toBeVisible();
 });
 
@@ -2597,8 +2644,8 @@ test("pomodoro panel at 390px is a bottom sheet without horizontal overflow", as
   await seedPomodoroStorage(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   const box = await panel.boundingBox();
@@ -3471,8 +3518,8 @@ test("tts: off loads no chunk; enabling shows speaker button, click speaks subtr
   await page.waitForLoadState("networkidle");
   expect(chunks).toHaveLength(0);
   await page.locator('[data-node-id="1"]').click();
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Giọng đọc Chủ đề: Tắt" }).click();
+  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.getByTestId("study-toggle-tts").click();
   await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
   await expect(page.locator(".km-rail")).toBeVisible();
   const btn = page.getByTestId("tts-read");
@@ -3489,6 +3536,10 @@ test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc 
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý" }).click();
   await expect(page.locator(".km-ol")).toContainText("Tokenizer");
+  // ADR 0060: selecting the row expands it (full-label actions wrap below the
+  // topic), so a raw double-click's second hit lands after the layout shift.
+  // Click to select first, then double-click the settled row.
+  await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).click();
   await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).dblclick();
   const input = page.locator(".km-ol-edit");
   await expect(input).toBeVisible();
@@ -3523,6 +3574,10 @@ test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc 
 test("ADR0048 outline: IME composing guard keeps Enter/Tab from firing mid-composition", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý" }).click();
+  // ADR 0060: selecting the row expands it (full-label actions wrap below the
+  // topic), so a raw double-click's second hit lands after the layout shift.
+  // Click to select first, then double-click the settled row.
+  await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).click();
   await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).dblclick();
   const input = page.locator(".km-ol-edit");
   await expect(input).toBeVisible();
@@ -3562,13 +3617,35 @@ test("ADR0048/0049 outline: search allows rename, banner says structural ops nee
   }
 });
 
-test("ADR0049 outline row: visible short labels, full aria kept", async ({ page }) => {
+test("ADR0060 outline row: full visible labels, full aria kept", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý" }).click();
   await page.locator(".km-ol .ot").nth(1).click();
   const actions = page.locator(".km-ol-actions").first();
-  await expect(actions).toContainText("Bản đồ");
-  await expect(actions).toContainText("Con");
+  for (const label of ["⤢ Tới Bản đồ", "＋ Thêm Chủ đề con", "＋ Thêm dòng ngang hàng", "↪ Thụt cấp", "↩ Lùi cấp", "↑ Chuyển lên", "↓ Chuyển xuống"]) {
+    await expect(actions).toContainText(label);
+  }
   await expect(actions.getByRole("button", { name: "Thêm Chủ đề con" })).toBeVisible();
   await expect(actions.getByRole("button", { name: "Thụt cấp" })).toBeVisible();
+  await expect(actions.getByRole("button", { name: "Chuyển lên" })).toBeVisible();
+});
+
+test("ADR0060 outline row at 360px wraps full labels below the topic without overlap", async ({ page }) => {
+  await page.goto("/");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.getByRole("button", { name: "Dàn ý" }).click();
+  await page.locator(".km-ol .ot").nth(1).click();
+  const actions = page.locator(".km-ol-actions").first();
+  await expect(actions.getByRole("button")).toHaveCount(7);
+  const boxes = await page.evaluate(() => {
+    const rowEl = document.querySelector('.km-ol li[aria-current="true"]') as HTMLElement;
+    const ot = rowEl.querySelector(".ot") as HTMLElement;
+    const btns = [...rowEl.querySelectorAll(".km-ol-actions button")] as HTMLElement[];
+    const r = (el: HTMLElement) => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right }; };
+    return { ot: r(ot), btns: btns.map(r), rowRight: rowEl.getBoundingClientRect().right };
+  });
+  for (const b of boxes.btns) {
+    expect(b.right).toBeLessThanOrEqual(boxes.rowRight + 1);
+    expect(b.top).toBeGreaterThanOrEqual(boxes.ot.bottom - 1);
+  }
 });

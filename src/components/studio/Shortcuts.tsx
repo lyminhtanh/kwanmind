@@ -6,7 +6,7 @@ const ROWS: {
   touch: [string, string];
 }[] = [
   { op: ["Thêm Chủ đề con", "Add a child topic"], keys: ["Tab, kể cả khi đang sửa", "Tab, including while editing"], touch: ["Chạm đúp vùng trống", "Double-tap empty space"] },
-  { op: ["Thêm dòng ngang hàng", "Add a sibling"], keys: ["Enter, kể cả khi đang sửa", "Enter, including while editing"], touch: ["Nút ＋ Ngang hàng", "＋ Sibling button"] },
+  { op: ["Thêm dòng ngang hàng", "Add a sibling"], keys: ["Enter, kể cả khi đang sửa", "Enter, including while editing"], touch: ["Nút ＋ Thêm dòng ngang hàng", "＋ Add same-level topic button"] },
   { op: ["Sửa chữ", "Edit text"], keys: ["Nhấp đúp hoặc F2 khi không sửa", "Double-click or F2 when not editing"], touch: ["Chạm đúp", "Double-tap"] },
   { op: ["Thoát sửa", "Finish editing"], keys: ["Esc, ⌘/Ctrl+Enter", "Esc, ⌘/Ctrl+Enter"], touch: ["Chạm ra ngoài", "Tap outside"] },
   { op: ["Tách Chủ đề tại con trỏ", "Split topic at cursor"], keys: ["Shift+Tab khi đang sửa", "Shift+Tab while editing"], touch: ["–", "–"] },
@@ -27,7 +27,7 @@ const ROWS: {
 
 const OUTLINE_ROWS: typeof ROWS = [
   { op: ["Dàn ý: sửa chữ", "Outline: edit text"], keys: ["Chạm đúp / chạm lần 2, hoặc F2/Enter khi hàng chọn", "Double-click / second tap, or F2/Enter on the selected row"], touch: ["Chạm đúp vào chữ", "Double-tap the text"] },
-  { op: ["Dàn ý: dòng mới ngang hàng", "Outline: new sibling row"], keys: ["Enter khi đang sửa", "Enter while editing"], touch: ["Nút ＋ Ngang hàng", "＋ Sibling button"] },
+  { op: ["Dàn ý: dòng mới ngang hàng", "Outline: new sibling row"], keys: ["Enter khi đang sửa", "Enter while editing"], touch: ["Nút ＋ Thêm dòng ngang hàng", "＋ Add same-level topic button"] },
   { op: ["Dàn ý: thụt / lùi cấp", "Outline: indent / outdent"], keys: ["Tab / Shift+Tab khi đang sửa (khác canvas: Shift+Tab ở canvas tách chủ đề)", "Tab / Shift+Tab while editing (canvas Shift+Tab splits the topic)"], touch: ["Nút ↪ Thụt / ↩ Lùi, ＋ Con", "↪ Indent / ↩ Outdent buttons, ＋ Child"] },
   { op: ["Dàn ý: sắp xếp", "Outline: reorder"], keys: ["Kéo tay cầm ⋮⋮ thả lên hàng khác", "Drag the ⋮⋮ grip onto another row"], touch: ["Kéo tay cầm ⋮⋮ (chạm)", "Drag the ⋮⋮ grip (touch)"] },
   { op: ["Dàn ý: tới Bản đồ", "Outline: jump to Map"], keys: ["Nút ⤢ Bản đồ trên hàng", "⤢ Map button on the row"], touch: ["Nút ⤢ Bản đồ", "⤢ Map button"] },
