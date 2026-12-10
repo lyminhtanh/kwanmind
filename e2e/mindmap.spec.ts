@@ -56,6 +56,33 @@ test("editor shows visible Done/Cancel buttons on canvas and outline", async ({ 
   await expect(page.locator(".km-ol")).toContainText("Đổi ở Dàn ý");
 });
 
+test("outline: Alt+Enter splits at the caret; clearing the line and blurring keeps previous text with a notice (EU v4 flow 3)", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+  const rowBtn = page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true });
+  await rowBtn.click();
+  await rowBtn.dblclick();
+  const editor = page.locator(".km-ol-edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Token phần hai");
+  await editor.evaluate((el) => { (el as HTMLInputElement).setSelectionRange(5, 5); });
+  await editor.press("Alt+Enter");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("phần hai");
+  await expect(page.locator(".km-ol")).toContainText("Token");
+  await editor.press("Control+Enter");
+  await expect(page.locator(".km-ol")).toContainText("phần hai");
+  const row2Btn = page.locator(".km-ol").getByRole("button", { name: "phần hai", exact: true });
+  await row2Btn.click();
+  await row2Btn.dblclick();
+  await expect(editor).toBeVisible();
+  await editor.fill("");
+  await editor.evaluate((el) => { (el as HTMLInputElement).blur(); });
+  await expect(page.locator(".km-ol")).toContainText("Giữ chữ cũ vì dòng trống");
+  await expect(page.locator(".km-ol")).toContainText("phần hai");
+});
+
 test("switches to the outline view", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();

@@ -5834,6 +5834,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onSelect={pick}
                 onRename={(id, value) => { const v = value.trim(); const cur = getTopic(map, id); if (cur && v && v !== textOf(cur)) commit(setText(map, id, curLang, v)); }}
                 onAddSibling={(id, value) => { if (locked || id === 1) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addSibling(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
+                onSplit={(id, left, right) => { if (locked || id === 1) return -1; const l = left.trim(); const r = right.trim(); const base = l ? setText(map, id, curLang, l) : map; const added = addSibling(base, id, curLang, r || "Ý mới"); if (added.id < 0) return -1; commit(added.state); return added.id; }}
+                keptPreviousLabel={t.outlineKeptPreviousText}
                 onAddChild={(id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
                 onIndent={(id, value) => { if (locked) return false; const par = outlineIndentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
                 onOutdent={(id, value) => { if (locked) return false; const par = outlineOutdentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
