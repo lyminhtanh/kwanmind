@@ -1,4 +1,4 @@
-# ADR 0089 — Máy mới tự phát hiện liên kết mây qua thư mục Drive của chính người dùng, không cần tài khoản Kwanmind
+# ADR 0090 — Máy mới tự phát hiện liên kết mây qua thư mục Drive của chính người dùng, không cần tài khoản Kwanmind
 
 Status: proposed (PO vòng EU 4, luồng 15, điểm 1+4). Amends ADR 0012 (per-browser/device
 IndexedDB links) and ADR 0026 (Drive backend); reaffirms ADR 0038 (media refs), ADR 0064/0067
