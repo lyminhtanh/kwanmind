@@ -1,5 +1,5 @@
-// ADR 0097 slice 13: layout-mode + topicSize extracted verbatim from
-// ./mindmap.ts (LayoutMode/normalizeLayoutMode/topicSize). Behaviour
+// ADR 0097 slices 13+15: layout-mode + topicSize + ROOT_LAYOUT_GAP
+// extracted verbatim from ./mindmap.ts. Behaviour
 // unchanged; ./mindmap.ts imports and re-exports them temporarily until
 // the barrel-removal slice. Avoids the topic-color (#305) and library
 // (#306) regions being edited in open PRs.
@@ -32,3 +32,6 @@ export function topicSize(
   if (mode === "free") { const ih = topic.image ? NODE_IMAGE_H : 0; return ih ? { width: NODE_W, height: NODE_H + ih, lines: 1, subLines: 0, imageHeight: ih } : { width: NODE_W, height: NODE_H, lines: 1, subLines: 0 }; }
   return nodeSizeFor(topic, opts);
 }
+
+/** Gap between separate root trees in a multi-root layout (ADR 0068). */
+export const ROOT_LAYOUT_GAP = 72;

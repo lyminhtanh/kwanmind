@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { normalizeLayoutMode, topicSize } from "./layout-mode.ts";
+import { normalizeLayoutMode, topicSize, ROOT_LAYOUT_GAP } from "./layout-mode.ts";
+import {
+  normalizeLayoutMode as viaBarrelNormalize,
+  topicSize as viaBarrelTopicSize,
+  ROOT_LAYOUT_GAP as viaBarrelGap,
+} from "./mindmap.ts";
 import { NODE_IMAGE_H } from "./node-media.ts";
 import { nodeSizeFor } from "./node-size.ts";
 
@@ -37,4 +42,14 @@ test("topicSize: non-free modes delegate to nodeSizeFor", () => {
   for (const mode of ["auto", "topdown", "balanced", "radial"]) {
     assert.deepEqual(topicSize(topic(), mode), nodeSizeFor(topic()));
   }
+});
+
+test("layout-mode.ts: direct and barrel imports are identical", () => {
+  assert.equal(normalizeLayoutMode, viaBarrelNormalize);
+  assert.equal(topicSize, viaBarrelTopicSize);
+  assert.equal(ROOT_LAYOUT_GAP, viaBarrelGap);
+});
+
+test("layout-mode.ts: ROOT_LAYOUT_GAP is 72", () => {
+  assert.equal(ROOT_LAYOUT_GAP, 72);
 });
