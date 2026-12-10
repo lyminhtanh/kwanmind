@@ -541,6 +541,18 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 
 /* Style gallery swatches (ADR 0039): layout from tokens; swatch colors are
    shipped palette data applied inline per style, never hex in CSS. */
+/* ADR 0094 minimap: read-only gated overview, top-end corner, tokens only. */
+.km-minimap { position: absolute; z-index: var(--z-floatbar); pointer-events: auto; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md, 8px); box-shadow: var(--shadow); padding: var(--space-xs); cursor: pointer; animation: km-minimap-fade .15s ease-out; }
+@keyframes km-minimap-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .km-minimap { animation: none; } }
+.km-minimap-hint { color: var(--ink); font-size: var(--text-sm); max-width: 180px; padding-top: var(--space-xs); }
+.km-minimap-rect { fill: var(--topic-neutral-border); }
+.km-minimap-rect[data-topic-color="mint"] { fill: var(--topic-mint-border); }
+.km-minimap-rect[data-topic-color="blush"] { fill: var(--topic-blush-border); }
+.km-minimap-rect[data-topic-color="lavender"] { fill: var(--topic-lavender-border); }
+.km-minimap-rect[data-topic-color="horn"] { fill: var(--topic-horn-border); }
+.km-minimap-rect[data-branch-role="out"] { opacity: .25; }
+.km-minimap-viewport { fill: none; stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
 .km-stage-name { display: block; margin-top: calc(var(--space-xs) * 0.75); color: var(--ink); font-size: var(--text-sm); line-height: var(--leading-tight); text-align: center; overflow-wrap: anywhere; }
 .km-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--space-xs) * 0.75); }
 .km-gallery > button { padding: calc(var(--space-xs) * 0.75); }
