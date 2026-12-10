@@ -603,7 +603,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
    Theme quick-toggle is already hidden ≤640px, so its seglabel is unaffected. */
 @media (max-width: 480px) {
   .km-top .km-seglabel { display: inline; white-space: nowrap; }
-  .km-top .km-seg button { min-width: 0; padding: calc(var(--space-xs) * 0.75) var(--space-xs); font-size: var(--text-caption); }
+  .km-top .km-seg button { min-width: calc(var(--control-min) - var(--space-xs)); min-height: calc(var(--control-min) - var(--space-xs)); padding: calc(var(--space-xs) * 0.75) var(--space-xs); font-size: var(--text-caption); }
   .km-top .km-mapname { min-width: 0; }
 }
 /* ADR 0077: theme quick-toggle yields header room on narrow widths; full picker stays in ⋯ Display. */
@@ -616,7 +616,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-top .km-mapname { min-width: 0; }
   .km-top .km-libwrap > button .km-easy-label, .km-top .km-morebtn .km-easy-label { display: block; font-size: var(--text-caption); white-space: nowrap; }
   .km-top .km-libwrap > button { padding: 2px; }
-  .km-top .km-seg button { min-width: 40px; padding-inline: 1px; }
+  .km-top .km-seg button { min-width: calc(var(--control-min) - var(--space-xs)); min-height: calc(var(--control-min) - var(--space-xs)); padding-inline: 1px; }
   .km-top .km-seg { padding: 0; }
   html.easy-read .km-top .km-seg button { font-size: var(--text-control); }
   .km-top { gap: 2px; padding-inline: 2px; }
