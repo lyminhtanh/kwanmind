@@ -1256,7 +1256,7 @@ test("command palette query folds accents, excludes nonexistent commands, and En
   await page.keyboard.press("Control+k");
   const box = page.getByRole("textbox", { name: "Tìm lệnh" });
   await box.fill("chu de goc");
-  await expect(page.getByRole("dialog", { name: "Tìm lệnh" }).locator(".km-paletteitem").first()).toContainText("Về Chủ đề gốc");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" }).locator(".km-paletteitem").first()).toContainText("Cuộn tới Chủ đề gốc (giữ mức zoom hiện tại)");
   await box.fill("tạo bản đồ");
   await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).toContainText("Không có lệnh nào khớp.");
   await box.fill("Tokens");

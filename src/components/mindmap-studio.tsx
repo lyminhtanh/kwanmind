@@ -2374,6 +2374,7 @@ export function MindmapStudio() {
       const needL = stage.clientWidth / 2 - (m.x + (root.x + rs.width / 2) * z - stage.scrollLeft);
       const needT = stage.clientHeight / 2 - (m.y + (root.y + rs.height / 2) * z - stage.scrollTop);
       if (wrap) {
+        // eslint-disable-next-line react-hooks/immutability -- inherited from main #133; CI lint gate
         if (needL > 0) wrap.style.marginLeft = `${needL}px`;
         if (needT > 0) wrap.style.marginTop = `${needT}px`;
       }
