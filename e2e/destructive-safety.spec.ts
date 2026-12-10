@@ -16,7 +16,7 @@ async function makeEdit(page: import("@playwright/test").Page, text: string) {
   const editor = page.locator(".km-node .edit");
   await expect(editor).toBeVisible();
   await editor.fill(text);
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   await expect(page.locator(".km-stage")).toContainText(text);
 }
 

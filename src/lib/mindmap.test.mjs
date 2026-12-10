@@ -23,6 +23,7 @@ import {
   shouldOpenOutlineFirst,
   childrenOf,
   countFindReplace,
+  listFindMatches,
   fitView,
   clampManualZoom,
   isOverviewZoom,
@@ -424,6 +425,18 @@ test("findReplace empty replacement deletes the cluster but skips topics that wo
   );
   assert.equal(getTopic(result.state, 2).text.vi, "ana");
   assert.equal(getTopic(result.state, 3).text.vi, "bna");
+  // Navigable matches mirror the preview: only topics that would change.
+  assert.deepEqual(
+    listFindMatches(state, "vi", "ana", "", false).map((m) => m.id),
+    [3],
+  );
+  assert.deepEqual(
+    listFindMatches(state, "vi", "ana", "X", false, [3]).map((m) => m.id),
+    [2],
+  );
+  const banana = listFindMatches(state, "vi", "ana", "X", false).find((m) => m.id === 3);
+  assert.deepEqual(banana.intervals, [[1, 4]]);
+  assert.equal(banana.text.slice(banana.intervals[0][0], banana.intervals[0][1]), "ana");
   // A whitespace-only replacement empties "Đường" the same way.
   const spaced = applyFindReplace(state, "vi", "duong", " ", false);
   assert.equal(spaced.skipped, 1);
