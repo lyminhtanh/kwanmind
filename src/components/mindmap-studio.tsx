@@ -4470,6 +4470,9 @@ export function MindmapStudio() {
                   <button role="menuitem" onClick={() => { setHelpOpen(true); closeMore(); }}>
                     {t.help}
                   </button>
+                  <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
+                    <span className="km-menuitemrow"><span>{t.moreStudyHint}</span><span aria-hidden="true">›</span></span>
+                  </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupFile}</div>
                   <button role="menuitem" onClick={() => { closeMore(); void exportPng(); }}>

@@ -757,7 +757,7 @@ test("more menu groups commands, Display is a sub-page with back step (ADR 0055)
 test("detail panel has Học và tập trung with 3 feature toggles (ADR 0062)", async ({ page }) => {
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
   const study = page.getByTestId("study-focus-group");
   await expect(study).toContainText("Học và tập trung");
   for (const [id, label] of [["pomodoro", "Hẹn giờ tập trung"], ["tts", "Giọng đọc Chủ đề"], ["due", "Nhắc hạn Việc"]] as const) {
@@ -765,6 +765,28 @@ test("detail panel has Học và tập trung with 3 feature toggles (ADR 0062)",
     await expect(btn).toContainText(label);
     await expect(btn).toHaveAttribute("aria-pressed", /true|false/);
   }
+});
+
+test("more menu signpost opens rail to study group without toggling off (ADR 0065)", async ({ page }) => {
+  await page.goto("/");
+  const moreBtn = page.locator("header").getByRole("button", { name: "Xem thêm" });
+  await moreBtn.click();
+  const hint = page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết", exact: true });
+  await expect(hint).toBeVisible();
+  await expect(hint).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(hint).not.toContainText("Bật");
+  // ⋯ still has no study toggles (ADR 0062).
+  for (const name of ["Hẹn giờ tập trung", "Giọng đọc Chủ đề", "Nhắc hạn Việc"]) await expect(page.getByRole("menuitem", { name })).toHaveCount(0);
+  await hint.click();
+  const study = page.getByTestId("study-focus-group");
+  await expect(study).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("study-focus-group");
+  for (const id of ["pomodoro", "tts", "due"]) await expect(page.getByTestId(`study-toggle-${id}`)).toHaveAttribute("aria-pressed", /true|false/);
+  // Rail already open: clicking signpost scrolls/focuses, does not close rail.
+  await moreBtn.click();
+  await page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết", exact: true }).click();
+  await expect(study).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("study-focus-group");
 });
 
 test("note panel jump rows hide the L chip but keep Mức in aria-label", async ({ page }) => {
