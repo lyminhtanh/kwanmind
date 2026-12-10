@@ -65,7 +65,7 @@ The side panel holding the selected topic's Định nghĩa first, then Mức and
 _Avoid_: Cột phải, thanh bên
 
 **Chủ đề gốc**:
-The one topic at the root of a Bản đồ. The Sprout (Mầm) appears only here, and as the logo of the Trợ lý vẽ bản đồ (Map guide assistant).
+A topic at the root of a Bản đồ (`parent === 0`); a Bản đồ holds one or more Chủ đề gốc, each heading its own tree (ADR 0067). The Sprout (Mầm) appears only on the first Chủ đề gốc, and as the logo of the Trợ lý vẽ bản đồ (Map guide assistant).
 _Avoid_: Node gốc, nút gốc (outside the brand rules)
 
 **Mầm**:
@@ -375,9 +375,9 @@ At ≤480px Thư viện and ⋯ Thêm always show on the header with text labels
 _Avoid_: hiding Thư viện/Trợ lý entirely when narrow, dropping lock/cloud status signals
 
 **Vai trò node (Root / Branch / Leaf)**:
-Root là Chủ đề gốc (id 1); Branch là con trực tiếp của Root; Leaf là mọi node còn lại — suy từ vị trí cây, không từ trường level bài học. Leaf chữ nhỏ hơn một bậc (sàn easy-read 16px), hull mặc định tắt (ADR 0061).
+Root là Chủ đề gốc (`parent === 0`, có thể nhiều gốc — ADR 0067); Branch là con trực tiếp của một Root; Leaf là mọi node còn lại — suy từ vị trí cây, không từ trường level bài học. Leaf chữ nhỏ hơn một bậc (sàn easy-read 16px), hull mặc định tắt (ADR 0061).
 _Avoid_: gọi node theo level 1/2/3 là Branch/Leaf
 
 **Node role (Root / Branch / Leaf)**:
-Root is the root topic (id 1); Branch is a direct child of Root; Leaf is every other node — derived from tree position, not the lesson level field. Leaf primary text is one step smaller (easy-read floor 16px) and branch hulls default off (ADR 0061).
+Root is a root topic (`parent === 0`; a Bản đồ may have several — ADR 0067); Branch is a direct child of a Root; Leaf is every other node — derived from tree position, not the lesson level field. Leaf primary text is one step smaller (easy-read floor 16px) and branch hulls default off (ADR 0061).
 _Avoid_: calling level 1/2/3 nodes Branch/Leaf

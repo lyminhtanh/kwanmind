@@ -7,6 +7,7 @@ import {
   branchHulls,
   childrenOf,
   getTopic,
+  nodeRole,
   progressOf,
   topicSize,
   topicShapeInset,
@@ -70,6 +71,7 @@ export function exportNodeSizes(
       topicSize(n, opts.layout ?? "free", {
         primaryLang: opts.lang,
         secondLang,
+        parentIsRoot: getTopic(state, n.parent)?.parent === 0,
         showSecond: opts.showSecond ?? opts.maxLevel > 1,
       }),
     );
@@ -214,7 +216,8 @@ function nodeSvg(
   const { lang, maxLevel, palette } = opts;
   const x = X(n.x);
   const y = Y(n.y);
-  const root = n.id === 1;
+  const role = nodeRole(n, state);
+  const root = role === "root";
   const primary = n.text[lang] ?? Object.values(n.text)[0] ?? "";
   const otherLang = state.langs.find((c) => c !== lang && n.text[c]);
   const autoLike = opts.layout === "auto" || opts.layout === "topdown" || opts.layout === "balanced" || opts.layout === "radial";
@@ -264,7 +267,7 @@ function nodeSvg(
     svg += `<g transform="translate(${fmt(linkX)} ${fmt(iconY)}) scale(0.6667)" fill="none" stroke="${palette.nodeText}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${segs}</g>`;
   }
   primaryLines.forEach((line, i) => {
-    svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + 13 + i * 18)}" font-size="${n.id===1||n.parent===1?14:12}" data-role="${n.id===1?'root':n.parent===1?'branch':'leaf'}" fill="${palette.nodeText}">${escXml(line)}</text>`;
+    svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + 13 + i * 18)}" font-size="${role !== "leaf" ? 14 : 12}" data-role="${role}" fill="${palette.nodeText}">${escXml(line)}</text>`;
   });
   if (showSub && otherLang) {
     svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + primaryLines.length * 18 + 11)}" font-size="11" fill="${palette.nodeText}" opacity="0.7">${escXml(truncateLabel(n.text[otherLang], Math.max(8, availChars + 8)))}</text>`;

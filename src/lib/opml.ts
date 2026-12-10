@@ -8,7 +8,7 @@
 // Attachments (ADR 0042): only attachmentRefs (relative names) likewise;
 // import leaves attachments empty, bytes never travel in OPML.
 
-import { autoLayout, childrenOf, cloneState, getTopic, mapTitle, MAX_LEVEL, type MapState, type Topic } from "./mindmap.ts";
+import { autoLayout, childrenOf, cloneState, mapTitle, MAX_LEVEL, rootsOf, type MapState, type Topic } from "./mindmap.ts";
 
 export const OPML_MAX_BYTES = 2 * 1024 * 1024;
 export const OPML_MAX_OUTLINES = 5000;
@@ -52,8 +52,8 @@ export interface OpmlExportResult {
 }
 
 export function buildOpml(state: MapState, opts: { uiLang: string; title: string }): OpmlExportResult {
-  const root = getTopic(state, 1);
-  if (!root) throw new OpmlError("invalid", "map has no root topic");
+  const roots = rootsOf(state);
+  if (!roots.length) throw new OpmlError("invalid", "map has no root topic");
   const primary = state.langs[0] ?? opts.uiLang;
   let filled = 0;
   const pick = (map: Record<string, string>): string => {
@@ -79,7 +79,9 @@ export function buildOpml(state: MapState, opts: { uiLang: string; title: string
     for (const kid of kids) walk(kid, depth + 1);
     lines.push(`${indent}</outline>`);
   };
-  walk(root, 1);
+  // ADR 0067: one top-level <outline> per root topic; a single-root map
+  // exports exactly the pre-forest shape (one outline).
+  for (const root of roots) walk(root, 1);
   const xml =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<opml version="2.0">\n` +
