@@ -2454,6 +2454,33 @@ async function installFakeDrive(page: import("@playwright/test").Page) {
   return state;
 }
 
+test("ADR 0064: dirty cloud shows dot + short 'Chưa lưu' at 900/1000px without hover; clean shows no badge text", async ({ page }) => {
+  const drive = await installFakeDrive(page);
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.goto("/");
+  const cloudBtn = page.locator("header .km-cloudbtn");
+  await cloudBtn.click();
+  await page.getByRole("button", { name: "Lưu vào Google Drive của tôi" }).click();
+  await expect.poll(() => drive.created).toBe(1);
+  await expect(page.locator(".km-cloudbadge")).toBeHidden();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await page.locator('[data-node-id="2"]').dblclick();
+  await page.locator(".km-node .edit").fill("Mây bẩn 0064");
+  await page.locator(".km-node .edit").press("Escape");
+  await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa lưu lên mây:/);
+  await expect(page.locator(".km-narrow-clouddot")).toBeVisible();
+  await expect(page.locator(".km-cloudbadge")).toBeVisible();
+  await expect(page.locator(".km-cloudbadge")).toHaveText("Chưa lưu");
+  const overflow1000 = await page.locator("header.km-top").evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow1000).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(page.locator(".km-cloudbadge")).toBeVisible();
+  await expect(page.locator(".km-cloudbadge")).toHaveText("Chưa lưu");
+  const overflow900 = await page.locator("header.km-top").evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow900).toBeLessThanOrEqual(1);
+});
+
 test("drive backend: link creates the file, dirty icon saves it, clean icon only opens the panel, 401 goes relogin to the Drive card", async ({ page }) => {
   const drive = await installFakeDrive(page);
   await page.goto("/");

@@ -28,7 +28,18 @@ test("wide desktop (ADR 0062): Trình bày on header, Bố cục in ⋯→Hiển
   // Bố cục via ⋯ row → Hiển thị subpage; choosing a layout marks it on.
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "Trình bày" })).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: /Bố cục:/ })).toBeVisible();
+  const layoutRow = page.getByRole("menuitem", { name: /Bố cục:/ });
+  await expect(layoutRow).toBeVisible();
+  // ADR 0064: bold label left, muted value right-aligned, exactly one chevron.
+  await expect(layoutRow.locator(".km-layoutname")).toHaveText("Bố cục");
+  await expect(layoutRow.locator(".km-layoutvalue")).toBeVisible();
+  await expect(layoutRow).toContainText("›");
+  expect((await layoutRow.innerText()).split("›")).toHaveLength(2);
+  const layoutBox = await layoutRow.boundingBox();
+  const valueBox = await layoutRow.locator(".km-layoutvalue").boundingBox();
+  if (!layoutBox || !valueBox) throw new Error("layout row boxes missing");
+  expect(valueBox.x).toBeGreaterThan(layoutBox.x + layoutBox.width / 2);
+  await expect(page.locator(".km-cloudbadge")).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Ngăn chi tiết" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /Chế độ tập trung/ })).toBeVisible();
   await page.getByRole("menuitem", { name: /Bố cục:/ }).click();
@@ -47,6 +58,8 @@ test("1000px (ADR 0062): compact header — lock stays (ADR 0061), no focus/rail
   await expect(page.locator(".km-railbtn")).toHaveCount(0);
   await expect(page.locator(".km-guidebtn .km-easy-label")).toBeHidden();
   await expect(page.locator("header .km-presentbtn")).toBeVisible();
+  // ADR 0064: clean/unlinked cloud shows no short badge text at 1000px.
+  await expect(page.locator(".km-cloudbadge")).toBeHidden();
 });
 
 test("900px (ADR 0062): compact header, Zoom in dock, no header overflow", async ({ page }) => {
@@ -56,6 +69,12 @@ test("900px (ADR 0062): compact header, Zoom in dock, no header overflow", async
   await expect(page.locator("header").getByRole("button", { name: "Bố cục" })).toHaveCount(0);
   await expect(page.locator(".km-dock .km-scaleval")).toContainText("%");
   await expect(page.locator(".km-dock-more")).toHaveCount(0);
+  await expect(page.locator(".km-cloudbadge")).toBeHidden();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  const layoutRow900 = page.getByRole("menuitem", { name: /Bố cục:/ });
+  await expect(layoutRow900.locator(".km-layoutname")).toHaveText("Bố cục");
+  await expect(layoutRow900.locator(".km-layoutvalue")).toBeVisible();
+  await page.keyboard.press("Escape");
   const overflow = await page.locator("header.km-top").evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });

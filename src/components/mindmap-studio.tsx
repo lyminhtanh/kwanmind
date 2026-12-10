@@ -3904,6 +3904,8 @@ export function MindmapStudio() {
               : activeCloudStatus === "unsupported"
                 ? t.cloudUnsupportedLabel
                 : t.cloudUnlinked;
+  const cloudBadgeLabel =
+    activeCloudStatus === "dirty" ? t.cloudBadgeDirty : activeCloudStatus === "failed" ? t.cloudBadgeFailed : activeCloudStatus === "relogin" ? t.cloudBadgeRelogin : null;
   const cloudTogglesPanel =
     activeCloudStatus === "clean" ||
     activeCloudStatus === "unlinked" ||
@@ -4248,7 +4250,7 @@ export function MindmapStudio() {
           <span className="km-narrow-lockchip" role="status"><HeaderIcon id="lock" /><span>{t.narrowLocked}</span></span>
         ) : null}
         {activeCloudStatus === "dirty" || activeCloudStatus === "saving" || activeCloudStatus === "failed" || activeCloudStatus === "relogin" ? (
-          <span className="km-narrow-clouddot" role="status" aria-label={`${t.cloudAttention}: ${cloudStatusLabel}`} title={cloudStatusLabel} data-cloud-attention={activeCloudStatus} />
+          <span className="km-narrow-clouddot" role="status" aria-label={`${t.cloudAttention}: ${cloudStatusLabel}`} title={cloudStatusLabel} data-cloud-attention={activeCloudStatus}>{cloudBadgeLabel ? <span className="km-cloudbadge">{cloudBadgeLabel}</span> : null}</span>
         ) : null}
         <button
           className={`km-iconbtn km-lockbtn${locked ? " on" : ""}`}
@@ -4474,8 +4476,8 @@ export function MindmapStudio() {
                       {t.library}
                     </button>
                   ) : null}
-                  <button role="menuitem" aria-haspopup="dialog" onClick={() => { setMorePage("display"); requestAnimationFrame(() => backBtnRef.current?.focus()); }}>
-                    <span>{`${t.layoutGroup}: ${mode === "auto" ? t.layoutAuto : mode === "topdown" ? t.layoutTopdown : mode === "balanced" ? t.layoutBalanced : mode === "radial" ? t.layoutRadial : t.layoutFree}`}</span> <span aria-hidden="true">{"›"}</span>
+                  <button role="menuitem" className="km-layoutrow" aria-haspopup="dialog" aria-label={`${t.layoutGroup}: ${mode === "auto" ? t.layoutAuto : mode === "topdown" ? t.layoutTopdown : mode === "balanced" ? t.layoutBalanced : mode === "radial" ? t.layoutRadial : t.layoutFree}`} onClick={() => { setMorePage("display"); requestAnimationFrame(() => backBtnRef.current?.focus()); }}>
+                    <span className="km-layoutname">{t.layoutGroup}</span><span className="km-layoutvalue">{mode === "auto" ? t.layoutAuto : mode === "topdown" ? t.layoutTopdown : mode === "balanced" ? t.layoutBalanced : mode === "radial" ? t.layoutRadial : t.layoutFree}</span><span aria-hidden="true">{"›"}</span>
                   </button>
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO side-panel toggle state */}
                   <button role="menuitem" aria-pressed={railOpen} onClick={() => { closeMore(); toggleRail(); }}>
