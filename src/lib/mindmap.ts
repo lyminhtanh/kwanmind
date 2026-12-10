@@ -69,7 +69,7 @@ export interface TopicInput {
   col?: string;
   /** Hạn của Việc (ADR 0045): ngày local YYYY-MM-DD, vắng = không hạn. */
   due?: string;
-  /** Lặp của Việc (ADR 0094): vắng = không lặp. Chỉ serialize khi có due + là Việc. */
+  /** Lặp của Việc (ADR 0095): vắng = không lặp. Chỉ serialize khi có due + là Việc. */
   rpt?: string;
 }
 
@@ -185,7 +185,7 @@ export interface Topic {
   color?: TopicColor | null;
   /** Hạn (ADR 0045): local YYYY-MM-DD or null/absent = no due date. Only meaningful on a Việc (done!==null). */
   due?: string | null;
-  /** Lặp (ADR 0094): daily/weekly/monthly or null/absent. Chỉ có nghĩa trên Việc có hạn. */
+  /** Lặp (ADR 0095): daily/weekly/monthly or null/absent. Chỉ có nghĩa trên Việc có hạn. */
   rpt?: Recurrence | null;
   x: number;
   y: number;
@@ -1338,7 +1338,7 @@ export const RECURRENCES: readonly Recurrence[] = ["daily", "weekly", "monthly"]
 export function sanitizeRecurrence(v: unknown): Recurrence | null {
   return typeof v === "string" && (RECURRENCES as readonly string[]).includes(v) ? v as Recurrence : null;
 }
-/** ADR 0094: next due from current due if on/early, else today+period; monthly clamps to month-end. */
+/** ADR 0095: next due from current due if on/early, else today+period; monthly clamps to month-end. */
 export function nextDueDate(due: string, rpt: Recurrence, todayISO: string): string {
   const base = due < todayISO ? todayISO : due;
   if (rpt === "daily") return addDueDays(base, 1);

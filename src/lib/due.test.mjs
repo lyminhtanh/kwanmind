@@ -43,7 +43,7 @@ test("ADR0052 quick picks: month/year edges, Saturday rule", () => {
   assert.deepEqual(dueQuickPicks("2026-12-12").map(x=>x.key),["today","tomorrow","plus7"]); // Saturday: weekend pick hidden, duplicates today
 });
 import { nextDueDate, setRecurrence, sanitizeRecurrence } from "./mindmap.ts";
-test("ADR0094 nextDue: daily/weekly/monthly clamp, late from today", () => {
+test("ADR0095 nextDue: daily/weekly/monthly clamp, late from today", () => {
   assert.equal(nextDueDate("2026-12-10","daily","2026-12-10"),"2026-12-11");
   assert.equal(nextDueDate("2026-12-10","weekly","2026-12-10"),"2026-12-17");
   assert.equal(nextDueDate("2026-01-31","monthly","2026-01-31"),"2026-02-28");
@@ -51,7 +51,7 @@ test("ADR0094 nextDue: daily/weekly/monthly clamp, late from today", () => {
   assert.equal(nextDueDate("2026-12-01","weekly","2026-12-10"),"2026-12-17");
   assert.equal(sanitizeRecurrence("yearly"),null); assert.equal(sanitizeRecurrence("daily"),"daily");
 });
-test("ADR0094 tick recurring rolls due + unticks in one setDone", () => {
+test("ADR0095 tick recurring rolls due + unticks in one setDone", () => {
   let s = parseMindmapDetailed(file("2026-12-10")).state; const id = s.nodes.find(x=>x.text.vi==="Việc A").id;
   s = setDone(s,id,false); s = setDue(s,id,"2026-12-10"); s = setRecurrence(s,id,"weekly");
   const rolled = setDone(s,id,true,"2026-12-10"); const n = rolled.nodes.find(x=>x.id===id);
