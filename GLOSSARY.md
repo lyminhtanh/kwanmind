@@ -26,8 +26,12 @@ Hiển thị là trang thứ hai trong cùng một popover ⋯ (ADR 0055), khôn
 _Avoid_: Popover Hiển thị riêng, mở trong mở
 
 **Xem màn hình** / **Làm với Bản đồ này** / **Lưu và xuất file**:
-Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem và cài đặt trong app (mở/thu gọn, Trình bày, Khóa sửa, 3 toggle tính năng, Trợ giúp, Trợ lý vẽ bản đồ). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
+Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem (mở/thu gọn, Trình bày, Khóa sửa, Trợ giúp, rồi dòng chỉ đường `moreStudyHint` “Học và tập trung: mở Ngăn chi tiết” ở cuối nhóm — hàng loại (c) mở Ngăn chi tiết, dấu › chỉ ở JSX, không phải toggle). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
 _Avoid_: Thao tác khác (tên cũ), nhóm Xuất file ở đầu menu
+
+**Học và tập trung** (Study & Focus):
+Mục trong Ngăn chi tiết (ADR 0062) chứa 3 toggle bật package tùy chọn theo Chủ đề/Việc đang chọn: Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc. 3 toggle không nằm trong menu ⋯ toàn cục (ADR 0062 amend ADR 0055 §4); trong ⋯ chỉ có biển chỉ đường tĩnh `moreStudyHint` cuối nhóm “Làm với Bản đồ này” trỏ tới mục này (ADR 0067).
+_Avoid_: Pomodoro, Zen
 
 **Gợi ý tại chỗ** (smart hint):
 Một gợi ý ngắn hiện đúng lúc bên đối tượng cần, tự ẩn sau 6 giây, tối đa một gợi ý tại một thời điểm (ADR 0008, mở rộng ADR 0053 cho giữ lâu, chạm hai lần và tay kéo `⋮⋮`). Làm đúng hành động được gợi ý hoặc bấm `×` thì tắt vĩnh viễn trên máy; Trợ giúp có mục “Hiện lại gợi ý”.
@@ -165,7 +169,11 @@ How much of a Bản đồ the view shows: Gọn, Chi tiết or Đầy đủ. It 
 **Chế độ dễ đọc**:
 An opt-in display mode, off by default, with larger touch targets and text,
 text labels under icon buttons, and one language at a time on topics. It
-changes presentation only.
+changes presentation only. Toggled in one tap from the always-visible header
+shortcut “Dễ đọc” with a word pill “Bật ✓/Tắt” (≥48px), or from the Hiển thị
+page row carrying the same pill — both call the same handler and persisted
+key (ADR 0066). Screen leaf text floor is 14px with Easy Read off (16px ×
+text-scale when on); PNG/PDF export keeps leaf at 12px on purpose.
 
 **Mã trợ lý**:
 The per-device assistant key generated on this device for the person's own
@@ -290,7 +298,7 @@ _Avoid_: File JSON (when the map format is meant)
 The first language of a File bản đồ. Missing translations are filled from it on export.
 
 **Panel File bản đồ**:
-The import/export panel (`JsonPanel`, ADR 0064) as four flow cards in working order: "File & dán JSON" (import/export/copy, file picker, collapsed manual-paste box, and the muted guarded sample reset at its foot) → "Cloud & Đồng bộ" → "Trao đổi định dạng (OPML)" → "Chia sẻ & Xuất bản" (each share action carries only its own one-line privacy warning). EN: "File & paste JSON" / "Cloud & Sync" / "Exchange format (OPML)" / "Share & Publish".
+The import/export panel (`JsonPanel`, ADR 0064) as four flow cards in working order: "File và dán JSON" (import/export/copy, file picker, collapsed manual-paste box, and the muted guarded sample reset at its foot) → "Đồng bộ mây" → "Trao đổi định dạng (OPML)" → "Chia sẻ và xuất bản" (each share action carries only its own one-line privacy warning). EN: "File & paste JSON" / "Cloud sync" / "Exchange format (OPML)" / "Share & Publish". When a cloud file is linked, the card shows an explicit emphasised status line "Đang liên kết: {file} · Đã lưu lên mây" / "Linked: {file} · Saved to cloud" (dirty state kept in the same line); no last-saved time is promised until a savedAt timestamp exists.
 _Avoid_: một khối phẳng, wall of text, ô dán luôn mở
 
 **Bản mẫu**:
@@ -319,7 +327,7 @@ Một file `.html` tự chứa xuất từ một Bản đồ (ADR 0044, gói laz
 _Avoid_: Trang web của ứng dụng (published page là file đứng riêng, không phải route), link công khai (no server holds it)
 
 **AI ngoài (external AI)**:
-Một nền tảng AI do người dùng tự chọn (chat/agent ngoài Kwanmind) tạo Bản đồ từ PDF/URL/ghi chú qua bộ `SKILL.md` + prompt dán chat (ADR 0065, `public/prompts/`): đầu ra đúng một khối JSON `MindmapFile`, import bằng dán/chọn file → xem trước → lưu vào Thư viện. Nội dung dán cho AI ngoài nằm trên máy chủ của nền tảng đó; Kwanmind không thấy, không giữ, không gửi gì đi. `#map=` không phải đầu ra của AI ngoài.
+Một nền tảng AI do người dùng tự chọn (chat/agent ngoài Kwanmind) tạo Bản đồ từ PDF/URL/ghi chú qua bộ `SKILL.md` + prompt dán chat (ADR 0067, `public/prompts/`): đầu ra đúng một khối JSON `MindmapFile`, import bằng dán/chọn file → xem trước → lưu vào Thư viện. Nội dung dán cho AI ngoài nằm trên máy chủ của nền tảng đó; Kwanmind không thấy, không giữ, không gửi gì đi. `#map=` không phải đầu ra của AI ngoài.
 _Avoid_: AI tích hợp (guide Worker ADR 0017 chỉ trả lời cách dùng app), đồng bộ mây
 
 **Lịch sử thay đổi**:

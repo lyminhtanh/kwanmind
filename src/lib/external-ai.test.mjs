@@ -6,7 +6,7 @@ import { SAMPLE_FILE, parseMindmapDetailed } from "./mindmap.ts";
 const root = new URL("../../", import.meta.url).pathname;
 const read = (p) => readFileSync(root + p, "utf8");
 
-test("external-AI artifacts exist and pin the PO rules (ADR 0065)", () => {
+test("external-AI artifacts exist and pin the PO rules (ADR 0067)", () => {
   const skill = read("public/prompts/kwanmind-map/SKILL.md");
   assert.match(skill, /^---\nname: kwanmind-map\ndescription: .+\n---/s);
   for (const banned of ["`im`", "`at`"]) assert.ok(skill.includes(banned), `SKILL must forbid ${banned}`);
@@ -33,10 +33,10 @@ test("the sample the prompts point at parses as a MindmapFile", () => {
   assert.ok(state.langs.includes("vi") && state.langs.includes("en"));
 });
 
-test("ADR 0065 is present and rejects #map= output for external AI", () => {
-  assert.ok(existsSync(root + "docs/adr/0065-external-ai-prompt-and-skill-import.md"));
-  const adr = read("docs/adr/0065-external-ai-prompt-and-skill-import.md");
-  assert.match(adr, /0065/);
+test("ADR 0067 is present and rejects #map= output for external AI", () => {
+  assert.ok(existsSync(root + "docs/adr/0067-external-ai-prompt-and-skill-import.md"));
+  const adr = read("docs/adr/0067-external-ai-prompt-and-skill-import.md");
+  assert.match(adr, /0067/);
   assert.match(adr, /#map=/);
   assert.match(adr, /OPML.*dự phòng|dự phòng.*OPML/s);
 });

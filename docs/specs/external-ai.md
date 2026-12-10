@@ -1,4 +1,4 @@
-# External AI prompt + skill import (ADR 0065)
+# External AI prompt + skill import (ADR 0067)
 
 ## Goal
 Let users make a Kwanmind map with an outside AI chat/agent and import it in one click, without Kwanmind sending anything anywhere.

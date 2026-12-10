@@ -1,4 +1,4 @@
-# ADR 0065: AI ngoài xuất đúng một khối JSON MindmapFile; bộ SKILL.md + prompt dán chat; import xem trước rồi lưu
+# ADR 0067: AI ngoài xuất đúng một khối JSON MindmapFile; bộ SKILL.md + prompt dán chat; import xem trước rồi lưu
 
 Status: accepted (PO external-AI; implemented). Nguồn: PO đối chiếu File/`#map=`/OPML/Trợ lý trên `origin/main@5b3c2d7`. Không sửa ADR 0017/0029/0037 — chỉ tham chiếu.
 
