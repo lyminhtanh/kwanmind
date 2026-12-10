@@ -129,6 +129,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-node .tx small { font-size: var(--text-node-sub); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .km-node.auto .tx span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; text-overflow: ellipsis; }
 .km-node .cb { font-style: normal; font-size: var(--text-caption); border: 1px solid currentColor; border-radius: 50%; width: 16px; height: 16px; line-height: 14px; text-align: center; flex: none; background: transparent; padding: 0; }
+.km-node .cb.cb-count { width: auto; min-width: 16px; border-radius: 999px; padding-inline: 4px; white-space: nowrap; font-size: calc(var(--text-caption) * 0.85); }
 .km-node .pg { position: absolute; left: 12px; bottom: 3px; height: 4px; border-radius: calc(var(--space-xs) * 0.75); background: var(--progress); max-width: calc(100% - 24px); }
 .km-node .edit { flex: none; min-width: 0; width: 100%; background: transparent; padding: 2px var(--space-xs); border-radius: var(--space-xs); resize: none; overflow-x: hidden; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; line-height: var(--leading-node); max-height: calc(var(--leading-node) * 4 * var(--text-control) + 8px); }
 

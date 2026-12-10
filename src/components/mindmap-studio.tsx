@@ -28,6 +28,7 @@ import {
   blankState,
   boundsOfSized,
   childrenOf,
+  hiddenDescendantCount,
   FIT_INSETS,
   fitView,
   FIT_MIN_ZOOM,
@@ -5363,8 +5364,9 @@ export function MindmapStudio() {
                           {childrenOf(map, n.id).length ? (
                             <button
                               type="button"
-                              className="cb"
-                              aria-label={t.collapse}
+                              className={n.collapsed ? "cb cb-count" : "cb"}
+                              aria-label={n.collapsed ? t.expandTopicCount.replace("{n}", String(hiddenDescendantCount(map, n.id))) : t.collapse}
+                              aria-expanded={!n.collapsed}
                               disabled={!!presentation}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -5374,7 +5376,7 @@ export function MindmapStudio() {
                               }}
                               onPointerDown={(e) => e.stopPropagation()}
                             >
-                              <span aria-hidden="true">{n.collapsed ? "+" : "−"}</span>
+                              <span aria-hidden="true">{n.collapsed ? `+ ${hiddenDescendantCount(map, n.id)}` : "−"}</span>
                             </button>
                           ) : null}
                           {progress !== null ? (
@@ -5424,12 +5426,12 @@ export function MindmapStudio() {
                           </button>
                           {!narrow480 && selChildren.length > 0 ? (
                             <button
-                              aria-label={selTopic.collapsed ? t.expandTopic : t.collapseTopic}
-                              title={selTopic.collapsed ? t.expandTopic : t.collapseTopic}
+                              aria-label={selTopic.collapsed ? t.expandTopicCount.replace("{n}", String(hiddenDescendantCount(map, sel))) : t.collapseTopic}
+                              title={selTopic.collapsed ? t.expandTopicCount.replace("{n}", String(hiddenDescendantCount(map, sel))) : t.collapseTopic}
                               aria-expanded={!selTopic.collapsed}
                               onClick={() => commit(setCollapsed(map, sel, !selTopic.collapsed))}
                             >
-                              <span aria-hidden="true">{selTopic.collapsed ? "+" : "−"}</span><span className="km-docklab">{selTopic.collapsed ? t.expandTopic : t.collapseTopic}</span>
+                              <span aria-hidden="true">{selTopic.collapsed ? `+ ${hiddenDescendantCount(map, sel)}` : "−"}</span><span className="km-docklab">{selTopic.collapsed ? t.expandTopic : t.collapseTopic}</span>
                             </button>
                           ) : null}
                           <span className="km-popwrap">

@@ -511,6 +511,14 @@ export function descendantsOf(state: MapState, id: number): number[] {
   return childrenOf(state, id).flatMap((c) => [c.id, ...descendantsOf(state, c.id)]);
 }
 
+/** How many Chủ đề sit under `id` at any depth — shown on the canvas
+ * collapse button while the branch is collapsed so a bare "+" does not
+ * hide that work exists below (round-4 EU feedback). Pure count of the
+ * subtree; 0 for a leaf or unknown id. */
+export function hiddenDescendantCount(state: MapState, id: number): number {
+  return descendantsOf(state, id).length;
+}
+
 /** Subtree text in preorder for read-aloud (ADR 0047): primary lang by
  * default, empty topics skipped. */
 export function topicSubtreeText(
