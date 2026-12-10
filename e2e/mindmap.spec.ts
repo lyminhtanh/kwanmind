@@ -1419,7 +1419,7 @@ test("find and replace: folded palette command opens panel, live count, replace-
 test("find and replace via Dàn ý button: Esc closes panel returning focus to the opener", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
-  const opener = page.getByRole("button", { name: "Thay thế…" });
+  const opener = page.getByRole("button", { name: "Tìm và thay thế…" });
   await opener.click();
   const panel = page.getByRole("dialog", { name: "Tìm và thay thế…" });
   await expect(panel).toBeVisible();
@@ -1445,7 +1445,7 @@ test("find and replace over 20 spots asks first; Esc cancels the confirm before 
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
-  await page.getByRole("button", { name: "Thay thế…" }).click();
+  await page.getByRole("button", { name: "Tìm và thay thế…" }).click();
   const panel = page.getByRole("dialog", { name: "Tìm và thay thế…" });
   await panel.getByRole("textbox", { name: "Tìm" }).fill("token");
   await expect(panel).toContainText("23 chỗ khớp trong 23 Chủ đề.");
@@ -1465,18 +1465,24 @@ test("find and replace over 20 spots asks first; Esc cancels the confirm before 
   await expect(page.locator(".km-ol")).not.toContainText("token con 1");
 });
 
-test("find and replace is absent while locked: no Dàn ý button, no palette command, no panel", async ({ page }) => {
+test("find and replace while locked: dimmed blocked button, palette shows reason, no panel", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Thay thế…" })).toHaveCount(0);
+  const opener = page.getByRole("button", { name: /Tìm và thay thế… — đang khóa/ });
+  await expect(opener).toBeVisible();
+  await expect(opener).toHaveAttribute("aria-disabled", "true");
+  await opener.click({ force: true });
+  await expect(page.getByRole("dialog", { name: "Tìm và thay thế…" })).toHaveCount(0);
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   await palette.getByRole("textbox", { name: "Tìm lệnh" }).fill("tim va thay the");
-  await expect(palette).toContainText("Không có lệnh hay Chủ đề nào khớp.");
-  await page.keyboard.press("Escape");
+  await expect(palette).toContainText("Tìm và thay thế…");
+  await expect(palette).toContainText("Đang khóa");
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Tìm và thay thế…" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 });
 
 test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar consolidate into the ⋯ menus", async ({ page }) => {
