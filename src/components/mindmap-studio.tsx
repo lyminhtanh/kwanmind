@@ -219,7 +219,7 @@ import { findUnlinkedDriveFiles, type DriveCandidate } from "@/lib/drive/discove
 import { INITIAL_DRIVE, runDrive, type DriveEvent, type DriveServices, type DriveState } from "@/lib/guide/flow/drive-flow";
 import { DRIVE_STORAGE_KEY, loadDrive, saveDrive } from "@/lib/guide/flow/drive-storage";
 import { commandsForEnabledFeatures, getFeatureManifest, type FeatureManifest } from "@/lib/features/registry";
-import type { FeatureChip, FeatureHandle, FeaturePorts } from "@/lib/features/ports";
+import type { FeaturePorts } from "@/lib/features/ports";
 import { CommandPalette, type PaletteCommand } from "./studio/CommandPalette";
 import { FindReplacePanel } from "./studio/FindReplacePanel";
 import { IconPicker } from "./studio/IconPicker";
@@ -258,6 +258,7 @@ import {
   subscribeStored,
 } from "./studio/storage";
 import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
+import { useFeaturePanels, FEATURES_ENABLED_KEY } from "./studio/useFeaturePanels";
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
 const TTS_MANIFEST = getFeatureManifest("tts") as FeatureManifest;
@@ -284,7 +285,6 @@ interface PresentationSession {
     curSel: string | null;
   };
 }
-const FEATURES_ENABLED_KEY = "kwanmind.features.v1";
 /** Per-Bản-đồ branch-hull toggle on this device only (ADR 0036): mapId → on.
  *  Absent = on (default). Never in the File bản đồ, undo, or cloud. */
 const HULL_KEY = "kwanmind.hull.v1";
@@ -683,22 +683,18 @@ export function MindmapStudio() {
       // Preference only.
     }
   }, [driveFlow]);
-  const [enabledFeatures, setEnabledFeatures] = useState<Set<string>>(() => {
-    try {
-      const parsed = JSON.parse(window.localStorage.getItem(FEATURES_ENABLED_KEY) ?? "{}") as Record<string, unknown>;
-      return new Set(Object.entries(parsed).filter(([, v]) => v === true).map(([k]) => k));
-    } catch {
-      return new Set();
-    }
-  });
-  const [loadedFeatures, setLoadedFeatures] = useState<Set<string>>(new Set());
-  const [featureRegisteredCommands, setFeatureRegisteredCommands] = useState<
-    Array<{ featureId: string; id: string; label: { vi: string; en: string }; run: () => void }>
-  >([]);
-  const [pomodoroPanelOpen, setPomodoroPanelOpen] = useState(false);
-  const [panelByFeature, setPanelByFeature] = useState<Record<string, ComponentType<{ t: StudioStrings; onClose?: () => void; tasks?: readonly { id: number; due: string | null; done: boolean | null; text?: string }[]; onJump?: (id: number) => void }>>>({});
-  const [panelFeatureId, setPanelFeatureId] = useState<string | null>(null);
-  const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
+  const {
+    enabledFeatures, setEnabledFeatures,
+    loadedFeatures, setLoadedFeatures,
+    featureRegisteredCommands, setFeatureRegisteredCommands,
+    pomodoroPanelOpen, setPomodoroPanelOpen,
+    panelByFeature, setPanelByFeature,
+    panelFeatureId, setPanelFeatureId,
+    pomodoroChip, setPomodoroChip,
+    featureLoadError, setFeatureLoadError,
+    featureHandlesRef,
+    featureAutoLoadRef,
+  } = useFeaturePanels();
   const [ttsSpeaking, setTtsSpeaking] = useState(false);
   const [ttsPaused, setTtsPaused] = useState(false);
   const [ttsPauseSupported, setTtsPauseSupported] = useState(() => typeof window !== "undefined" && "speechSynthesis" in window && typeof window.speechSynthesis.pause === "function");
@@ -708,10 +704,7 @@ export function MindmapStudio() {
   const [moveToast, setMoveToast] = useState(false);
   const moveToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trashToastTimerRef = useRef<number | null>(null);
-  const [featureLoadError, setFeatureLoadError] = useState<{ id: string } | null>(null);
-  const featureHandlesRef = useRef<Map<string, FeatureHandle>>(new Map());
   const pomodoroToastTimerRef = useRef<number | null>(null);
-  const featureAutoLoadRef = useRef(false);
   const [presentation, setPresentation] = useState<PresentationSession | null>(null);
   // Branch focus (PO-BF, ADR 0040): session-only view state, never stored.
   const [focusedBranchId, setFocusedBranchId] = useState<number | null>(null);
