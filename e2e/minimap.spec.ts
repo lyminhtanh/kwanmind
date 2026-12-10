@@ -35,6 +35,47 @@ test("minimap gate + click pan (ADR 0094)", async ({ page }) => {
   expect(after.left).not.toBe(before.left);
 });
 
+// ADR 0094 gate clauses not covered above: shouldShowMinimap returns false
+// while editing a node and while presenting, and true again on exit.
+async function zoomUntilMinimap(page: import("@playwright/test").Page) {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto("/");
+  await expect(page.locator("[data-km-stage]")).toBeVisible();
+  await page.waitForTimeout(600);
+  const zoomIn = page.locator(".km-dock button", { hasText: "Phóng to" }).first();
+  for (let i = 0; i < 12; i++) {
+    if (await page.locator("[data-km-minimap]").count()) break;
+    await zoomIn.click();
+    await page.waitForTimeout(250);
+  }
+  await expect(page.locator("[data-km-minimap]")).toBeVisible();
+}
+
+test("minimap hidden while editing a node, back after edit ends (ADR 0094)", async ({ page }) => {
+  await zoomUntilMinimap(page);
+  await page.locator('[data-node-id="2"]').dblclick();
+  await expect(page.locator('[data-node-id="2"] textarea.edit')).toBeVisible();
+  await expect(page.locator("[data-km-minimap]")).toHaveCount(0);
+  await page.keyboard.press("Control+Enter"); // plain Enter would start a sibling edit
+  await expect(page.locator('[data-node-id="2"] textarea.edit')).toHaveCount(0);
+  await expect(page.locator("[data-km-minimap]")).toBeVisible();
+});
+
+test("minimap hidden while presenting, back after exit (ADR 0094)", async ({ page }) => {
+  await zoomUntilMinimap(page);
+  await page.locator("header").getByRole("button", { name: "Trình bày", exact: true }).click();
+  await expect(page.locator(".km-present-bar")).toBeVisible();
+  await expect(page.locator("[data-km-minimap]")).toHaveCount(0);
+  // First Esc may only leave fullscreen; press until presentation actually exits.
+  for (let i = 0; i < 3; i++) {
+    if ((await page.locator(".km-present-bar").count()) === 0) break;
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+  }
+  await expect(page.locator(".km-present-bar")).toHaveCount(0);
+  await expect(page.locator("[data-km-minimap]")).toBeVisible();
+});
+
 test("minimap absent at <=480px (ADR 0094)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
