@@ -197,7 +197,8 @@ import {
   signInWithGoogle,
   storedDriveEmail,
 } from "@/lib/drive/auth";
-import { downloadDriveFileText, ensureKwanmindDriveFolder, uploadDriveFile } from "@/lib/drive/drive";
+import { downloadDriveFileText, ensureKwanmindDriveFolder, listDriveFiles, uploadDriveFile } from "@/lib/drive/drive";
+import { findUnlinkedDriveFiles, type DriveCandidate } from "@/lib/drive/discover";
 import { INITIAL_DRIVE, runDrive, type DriveEvent, type DriveServices, type DriveState } from "@/lib/guide/flow/drive-flow";
 import { DRIVE_STORAGE_KEY, loadDrive, saveDrive } from "@/lib/guide/flow/drive-storage";
 import { commandsForEnabledFeatures, getFeatureManifest, type FeatureManifest } from "@/lib/features/registry";
@@ -940,6 +941,8 @@ export function MindmapStudio() {
   const setRailWidth = (w: number) =>
     setRailWidthOverride(Math.max(railMin, Math.min(railMax, Math.round(w))));
   const [cloudRecords, setCloudRecords] = useState<Record<string, CloudLinkRecord>>({});
+  const [cloudDiscover, setCloudDiscover] = useState<{ candidates: DriveCandidate[]; scanned: boolean }>({ candidates: [], scanned: false });
+  const [cloudDiscoverScanning, setCloudDiscoverScanning] = useState(false);
   const [guideInit] = useState(loadFirstMap);
   const [flow, setFlow] = useState<GuideFlowState>(guideInit.state);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -3420,6 +3423,47 @@ export function MindmapStudio() {
       return false;
     }
   };
+  const scanCloudDiscover = async () => {
+    setCloudDiscoverScanning(true);
+    try {
+      const token = await getDriveToken();
+      const folder = await ensureKwanmindDriveFolder(token);
+      const files = await listDriveFiles(token, `'${folder.id}' in parents and trashed = false`);
+      const linked = new Set(Object.values(cloudRecords).flatMap((r) => (r.backend === "drive" ? [r.fileId] : [])));
+      setCloudDiscover({ candidates: findUnlinkedDriveFiles(files, lib.entries.map((e) => e.id), linked), scanned: true });
+    } catch (err) {
+      if (err instanceof DriveReloginError) { setDriveRelogin(true); ioFeedback(t.driveReloginMsg, true); }
+      else ioFeedback(err instanceof Error ? err.message : String(err), true);
+      setCloudDiscover((v) => ({ ...v, scanned: true }));
+    } finally { setCloudDiscoverScanning(false); }
+  };
+  // ADR 0090 slice: import ONE explicitly confirmed Drive file. The JSON has
+  // no full entryId (appProperties deferred), so the import mints a fresh
+  // entryId and links it to this Drive fileId with trace = downloaded content.
+  const importCloudDiscover = async (fileId: string) => {
+    const cand = cloudDiscover.candidates.find((c) => c.id === fileId);
+    if (!cand) return;
+    try {
+      const token = await getDriveToken();
+      const text = await downloadDriveFileText(token, fileId);
+      let parsed: ReturnType<typeof parseMindmapTextDetailed>;
+      try { parsed = parseMindmapTextDetailed(text); } catch (err) {
+        ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true); return;
+      }
+      // eslint-disable-next-line react-hooks/purity -- event-handler id/timestamp
+      const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
+      const name = cand.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
+      const flushed = withActiveState(lib, map, active.updatedAt);
+      // eslint-disable-next-line react-hooks/purity -- event-handler timestamp
+      setLibEdited(addLibraryEntry(flushed, { id: entryId, name, updatedAt: Date.now(), state: parsed.state, folderId: null }));
+      await applyCloudRecord({ backend: "drive", entryId, fileName: cand.name, content: serializeMap(parsed.state), fileId });
+      setCloudDiscover((v) => ({ ...v, candidates: v.candidates.filter((c) => c.id !== fileId) }));
+      ioFeedback(t.cloudDiscoverImported.replace("{name}", cand.name), false);
+    } catch (err) {
+      if (err instanceof DriveReloginError) { setDriveRelogin(true); ioFeedback(t.driveReloginMsg, true); }
+      else ioFeedback(err instanceof Error ? err.message : String(err), true);
+    }
+  };
   const openFromCloud = async () => {
     const w = pickerWindow();
     if (!w.showOpenFilePicker) return;
@@ -5088,6 +5132,7 @@ export function MindmapStudio() {
             onReset={resetSampleMap}
             onFile={onIoFile}
             cloud={cloudPanelInfo}
+            cloudDiscover={isGoogleDriveConfigured() ? { candidates: cloudDiscover.candidates, scanning: cloudDiscoverScanning, scanned: cloudDiscover.scanned, onScan: () => void scanCloudDiscover(), onImport: (id) => void importCloudDiscover(id) } : undefined}
             onSaveCloud={() => void saveToCloud()}
             onSaveToDrive={() => void saveToDriveFromPanel()}
             onUnlinkCloud={unlinkCloud}
