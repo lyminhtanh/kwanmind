@@ -11,7 +11,10 @@ import {
   beginEditSession,
   clearLinkFrom,
   commitAndAddChildSession,
+  cancelEditSession,
   commitAndAddSiblingSession,
+  commitAndIndentSession,
+  commitAndOutdentSession,
   commitMap,
   countFindReplaceSession,
   createSession,
@@ -195,6 +198,39 @@ test("splitTopicSession keeps the left text and edits the new sibling", () => {
   assert.equal(getTopic(s.map, 5).parent, 1);
   assert.equal(getTopic(s.map, 5).text.vi, "phần hai");
   assert.equal(s.undoStack.length, 1);
+});
+
+test("ADR0072: cancelEditSession discards draft (Esc), no undo entry", () => {
+  let s = { ...session(), editing: 2, editDraft: "A đổi" };
+  s = cancelEditSession(s);
+  assert.equal(s.editing, null);
+  assert.equal(getTopic(s.map, 2).text.vi, "A");
+  assert.equal(s.undoStack.length, 0);
+});
+
+test("ADR0072: Tab while editing indents under preceding sibling; no preceding sibling = commit only", () => {
+  let s = { ...session(), editing: 4, editDraft: "B mới", sel: 4, multi: [4] };
+  s = commitAndIndentSession(s, "vi");
+  assert.equal(getTopic(s.map, 4).text.vi, "B mới");
+  assert.equal(getTopic(s.map, 4).parent, 2);
+  assert.equal(s.editing, 4);
+  let first = { ...session(), editing: 2, editDraft: "A mới", sel: 2, multi: [2] };
+  first = commitAndIndentSession(first, "vi");
+  assert.equal(getTopic(first.map, 2).text.vi, "A mới");
+  assert.equal(getTopic(first.map, 2).parent, 1);
+  assert.equal(first.editing, 2);
+});
+
+test("ADR0072: Shift+Tab while editing outdents; at root level is commit-only no-op", () => {
+  let s = { ...session(), editing: 3, editDraft: "A1 mới", sel: 3, multi: [3] };
+  s = commitAndOutdentSession(s, "vi");
+  assert.equal(getTopic(s.map, 3).text.vi, "A1 mới");
+  assert.equal(getTopic(s.map, 3).parent, 1);
+  assert.equal(s.editing, 3);
+  let top = { ...session(), editing: 2, editDraft: "A mới", sel: 2, multi: [2] };
+  top = commitAndOutdentSession(top, "vi");
+  assert.equal(getTopic(top.map, 2).parent, 1);
+  assert.equal(top.editing, 2);
 });
 
 test("definition editing snapshots once on focus, however long the typing", () => {

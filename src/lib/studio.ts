@@ -20,6 +20,8 @@ import {
   getTopic,
   isCollapsedOnlyChange,
   moveTopic,
+  outlineIndentParentId,
+  outlineOutdentParentId,
   removeTopics,
   reorderTopic,
   setCollapsed,
@@ -463,6 +465,27 @@ export function commitAndAddSiblingSession(s: SessionState, lang: string): Sessi
   return openedNewTopic(committed, added.id, lang);
 }
 
+/** ADR 0072: Esc while editing discards the draft, keeping previous text. */
+export function cancelEditSession(s: SessionState): SessionState {
+  if (s.editing === null) return s;
+  return { ...s, editing: null, editSelectAll: false };
+}
+
+function commitAndRestructureSession(s: SessionState, lang: string, dir: 1 | -1): SessionState {
+  if (s.locked || s.editing === null) return s;
+  const id = s.editing;
+  const baseMap = draftCommittedMap(s, lang);
+  const par = dir === 1 ? outlineIndentParentId(baseMap, id) : outlineOutdentParentId(baseMap, id);
+  const moved = par === null ? baseMap : moveTopic(baseMap, id, par);
+  const committed = moved === s.map && baseMap === s.map ? s : commitMap({ ...s, editing: null, editSelectAll: false }, moved);
+  if (committed === s) return { ...s, editing: id, editDraft: textIn(s, id, lang), editSelectAll: false };
+  return { ...committed, sel: id, multi: [id], editing: id, editDraft: textIn(committed, id, lang), editSelectAll: false };
+}
+/** ADR 0072: Tab while editing commits then indents the edited topic (stay editing). */
+export function commitAndIndentSession(s: SessionState, lang: string): SessionState { return commitAndRestructureSession(s, lang, 1); }
+/** ADR 0072: Shift+Tab while editing commits then outdents the edited topic (stay editing). */
+export function commitAndOutdentSession(s: SessionState, lang: string): SessionState { return commitAndRestructureSession(s, lang, -1); }
+
 /** End inline editing, committing the trimmed draft as one undoable step. */
 export function finishEditSession(s: SessionState, lang: string): SessionState {
   if (s.editing === null) return s;
@@ -473,7 +496,7 @@ export function finishEditSession(s: SessionState, lang: string): SessionState {
 }
 
 /**
- * Shift+Tab while editing: keep the text before the cursor on this topic,
+ * Alt+Enter while editing (ADR 0072, Map only): keep text before the cursor on this topic,
  * move the rest to a new sibling and edit that. One undoable step.
  */
 export function splitTopicSession(
