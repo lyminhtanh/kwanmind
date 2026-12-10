@@ -83,3 +83,11 @@ test("radial parity: exported SVG carries the displayed radial positions (incl. 
   assert.ok(svg.includes("Next Token Prediction"));
   assert.ok(svg.includes("<path "));
 });
+
+test("ADR 0060 SVG export leaf font 12, branch/root 14 (PDF parity counterpart)", () => {
+  const state = autoLayout(sampleState(), 3);
+  const svg = buildMapSvg(state, { lang: "en", maxLevel: 3, palette });
+  assert.ok(svg.includes('font-size="12"'), "leaf nodes use 12px");
+  assert.ok(svg.includes('font-size="14"'), "root/branch use 14px");
+  assert.ok(svg.includes('data-role="root"') && svg.includes('data-role="leaf"'));
+});

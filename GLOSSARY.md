@@ -359,3 +359,11 @@ _Avoid_: ẩn hẳn Thư viện/Trợ lý khi hẹp, mất dấu trạng thái K
 **Narrow header entry**:
 At ≤480px Thư viện and ⋯ Thêm always show on the header with text labels (≥48px); Trợ lý is entered via the FAB anchored above the two-row dock; lock state shows as a short text chip and cloud attention as a dot — full wording lives in the ⋯ menu (ADR 0058, amends ADR 0048).
 _Avoid_: hiding Thư viện/Trợ lý entirely when narrow, dropping lock/cloud status signals
+
+**Vai trò node (Root / Branch / Leaf)**:
+Root là Chủ đề gốc (id 1); Branch là con trực tiếp của Root; Leaf là mọi node còn lại — suy từ vị trí cây, không từ trường level bài học. Leaf chữ nhỏ hơn một bậc (sàn easy-read 16px), hull mặc định tắt (ADR 0060).
+_Avoid_: gọi node theo level 1/2/3 là Branch/Leaf
+
+**Node role (Root / Branch / Leaf)**:
+Root is the root topic (id 1); Branch is a direct child of Root; Leaf is every other node — derived from tree position, not the lesson level field. Leaf primary text is one step smaller (easy-read floor 16px) and branch hulls default off (ADR 0060).
+_Avoid_: calling level 1/2/3 nodes Branch/Leaf
