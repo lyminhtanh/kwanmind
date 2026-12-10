@@ -866,6 +866,47 @@ export function countFindReplace(
   return planFindReplace(state, lang, query, replacement, exactMatch, excludeIds).stats;
 }
 
+export interface FindMatchTopic {
+  id: number;
+  text: string;
+  intervals: [number, number][];
+}
+
+/** Topics (preorder) a find-and-replace with `replacement` would change,
+ *  with their match intervals, for next/prev navigation and highlighting.
+ *  Same participation rules as `planFindReplace`: excluded ids and matches
+ *  whose result would trim to empty (or change nothing) are left out. */
+export function listFindMatches(
+  state: MapState,
+  lang: string,
+  query: string,
+  replacement: string,
+  exactMatch: boolean,
+  excludeIds: Iterable<number> = [],
+): FindMatchTopic[] {
+  const needle = exactMatch ? query.trim() : foldForSearch(query.trim());
+  if (!needle) return [];
+  const excluded = new Set(excludeIds);
+  const out: FindMatchTopic[] = [];
+  const walk = (topic: Topic): void => {
+    const text = topic.text[lang];
+    if (typeof text === "string" && !excluded.has(topic.id)) {
+      const intervals = findReplaceIntervals(text, needle, exactMatch);
+      if (intervals.length) {
+        let replaced = "";
+        let pos = 0;
+        for (const [a, b] of intervals) { replaced += text.slice(pos, a) + replacement; pos = b; }
+        replaced += text.slice(pos);
+        const trimmed = replaced.trim();
+        if (trimmed && trimmed !== text) out.push({ id: topic.id, text, intervals });
+      }
+    }
+    for (const child of childrenOf(state, topic.id)) walk(child);
+  };
+  for (const root of rootsOf(state)) walk(root);
+  return out;
+}
+
 /** Replace every non-overlapping match in the single language `lang`
  *  (PO-FR1..FR4). The trimmed query is matched as plain text — folded
  *  (đ→d, accents stripped, case-insensitive) by default, verbatim when
@@ -1065,7 +1106,10 @@ export function nextSaturdayISO(iso: string): string {
   return addDueDays(iso, dow===0 ? 6 : 6-dow);
 }
 export function dueQuickPicks(todayISO: string): {key:"today"|"tomorrow"|"plus7"|"weekend"; value:string}[] {
-  return [{key:"today",value:todayISO},{key:"tomorrow",value:addDueDays(todayISO,1)},{key:"plus7",value:addDueDays(todayISO,7)},{key:"weekend",value:nextSaturdayISO(todayISO)}];
+  const weekend = nextSaturdayISO(todayISO);
+  const picks: {key:"today"|"tomorrow"|"plus7"|"weekend"; value:string}[] = [{key:"today",value:todayISO},{key:"tomorrow",value:addDueDays(todayISO,1)},{key:"plus7",value:addDueDays(todayISO,7)}];
+  if (weekend !== todayISO) picks.push({key:"weekend",value:weekend});
+  return picks;
 }
 export function localTodayISO(now: Date = new Date()): string {
   const pad=(n:number)=>String(n).padStart(2,"0");

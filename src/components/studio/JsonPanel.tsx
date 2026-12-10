@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { mapTitle, parseMindmapTextDetailed } from "@/lib/mindmap";
+import { childrenOf, mapTitle, parseMindmapTextDetailed, rootsOf, type MapState } from "@/lib/mindmap";
+import type { PreviewLine } from "@/lib/templates/templates";
+import { TreePreview } from "./TreePreview";
 import type { StudioStrings, UiLang } from "./strings";
 
 export interface CloudPanelInfo {
@@ -42,6 +44,7 @@ interface Props {
   onSaveExternalAi?: (raw: string) => boolean;
   /** ADR 0074 Phase 1: coach entry at dead ends (share too-large, disabled save). */
   onAskAssistant?: (topic: string) => void;
+  multiLang?: boolean;
 }
 
 type TabId = "file" | "cloud" | "opml" | "share" | "extai";
@@ -72,23 +75,41 @@ export function JsonPanel({
   onClose,
   onSaveExternalAi,
   onAskAssistant,
+  multiLang,
 }: Props) {
   const opmlFileRef = useRef<HTMLInputElement | null>(null);
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const extFileRef = useRef<HTMLInputElement | null>(null);
   const [extRaw, setExtRaw] = useState("");
   const [extPreview, setExtPreview] = useState<string | null>(null);
+  const [extPreviewLines, setExtPreviewLines] = useState<{ lines: PreviewLine[]; total: number } | null>(null);
   const [extError, setExtError] = useState<string | null>(null);
   const [promptLang, setPromptLang] = useState<UiLang>(ui);
   const [promptCopied, setPromptCopied] = useState(false);
   const [extOpen, setExtOpen] = useState(false);
+  const flattenStatePreview = (state: MapState, cap = 20) => {
+    const lines: PreviewLine[] = [];
+    const walk = (id: number, depth: number) => {
+      const node = state.nodes.find((n) => n.id === id);
+      if (!node) return;
+      if (lines.length < cap) {
+        const text = node.text[ui] || node.text.vi || node.text.en || Object.values(node.text)[0] || "";
+        lines.push({ text, depth });
+      }
+      for (const c of childrenOf(state, id)) walk(c.id, depth + 1);
+    };
+    for (const r of rootsOf(state)) walk(r.id, 0);
+    return { lines, total: state.nodes.length };
+  };
   const previewExternal = (raw: string) => {
     try {
       const { state } = parseMindmapTextDetailed(raw);
-      setExtPreview(t.extAiPreviewOk.replace("{name}", mapTitle(state)).replace("{n}", String(state.nodes.length)));
+      setExtPreview(t.extAiPreviewOk.replace("{name}", mapTitle(state)));
+      setExtPreviewLines(flattenStatePreview(state));
       setExtError(null);
     } catch (err) {
       setExtPreview(null);
+      setExtPreviewLines(null);
       setExtError(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)));
     }
   };
@@ -342,6 +363,7 @@ export function JsonPanel({
                   onImportOpmlFile?.(f);
                 })}
                 <p className="km-hint">{t.opmlLossy}</p>
+                {multiLang ? <p className="km-hint">{t.exportOneLanguage}</p> : null}
               </section>
             ) : null}
       {activeTab === "extai" && onSaveExternalAi ? (
@@ -378,6 +400,7 @@ export function JsonPanel({
             onChange={(e) => {
               setExtRaw(e.target.value);
               setExtPreview(null);
+              setExtPreviewLines(null);
               setExtError(null);
             }}
             placeholder={t.extAiPastePh}
@@ -410,7 +433,7 @@ export function JsonPanel({
             <button
               type="button"
               onClick={() => {
-                if (onSaveExternalAi(extRaw)) setExtPreview(null);
+                if (onSaveExternalAi(extRaw)) { setExtPreview(null); setExtPreviewLines(null); }
               }}
               disabled={!extPreview}
             >
@@ -418,6 +441,17 @@ export function JsonPanel({
             </button>
           </div>
           {extPreview ? <p className="km-hint ok">{extPreview}</p> : null}
+          {extPreview && extPreviewLines ? (
+            <TreePreview
+              testId="external-ai"
+              lines={extPreviewLines.lines}
+              moreLabel={
+                extPreviewLines.total > extPreviewLines.lines.length
+                  ? t.previewMoreTopics.replace("{n}", String(extPreviewLines.total - extPreviewLines.lines.length))
+                  : undefined
+              }
+            />
+          ) : null}
           {extError ? (
             <p className="km-hint err" role="alert">
               {extError}

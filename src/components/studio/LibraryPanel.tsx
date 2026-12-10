@@ -14,7 +14,8 @@ import {
 } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
 import { useLongPress } from "./useLongPress";
-import { TEMPLATE_INDEX } from "@/lib/templates/templates";
+import { TEMPLATE_INDEX, flattenTemplatePreview, loadTemplateBody, type TemplateBody } from "@/lib/templates/templates";
+import { TreePreview } from "./TreePreview";
 
 const ROOT_KEY = "__root";
 
@@ -89,6 +90,9 @@ export function LibraryPanel({
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [searchText, setSearchText] = useState("");
   const [showTemplates, setShowTemplates] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const [templatePreviewBody, setTemplatePreviewBody] = useState<TemplateBody | null>(null);
+  const previewSeqRef = useRef(0);
   const [colorFilter, setColorFilter] = useState<TopicColor | null>(null);
   const colorLabelsLib: Record<TopicColor, string> = { mint: t.topicColorMint, blush: t.topicColorBlush, lavender: t.topicColorLavender, horn: t.topicColorHorn, neutral: t.topicColorNeutral };
   const presentColors = TOPIC_COLOR_IDS.filter((c) => c !== "neutral" && liveAll.some((e) => stateHasTopicColor(e.state, c)));
@@ -765,14 +769,50 @@ export function LibraryPanel({
             <button
               key={tmpl.id}
               type="button"
+              aria-pressed={selectedTemplateId === tmpl.id}
               onClick={() => {
-                onCreateFromTemplate(tmpl.id);
-                if (closeOnSelect) onClose();
+                const seq = ++previewSeqRef.current;
+                setSelectedTemplateId(tmpl.id);
+                setTemplatePreviewBody(null);
+                void loadTemplateBody(tmpl.id)
+                  .then((body) => { if (previewSeqRef.current === seq) setTemplatePreviewBody(body); })
+                  .catch(() => { if (previewSeqRef.current === seq) setTemplatePreviewBody(null); });
               }}
             >
               {tmpl.name[ui]} ({t.templateNodes.replace("{n}", String(tmpl.nodeCount))})
             </button>
           ))}
+          {selectedTemplateId ? (
+            <div data-template-preview-confirm="true" style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
+              {templatePreviewBody ? (
+                (() => {
+                  const { lines, total } = flattenTemplatePreview(templatePreviewBody.root, ui);
+                  return (
+                    <TreePreview
+                      testId="template"
+                      lines={lines}
+                      moreLabel={total > lines.length ? t.previewMoreTopics.replace("{n}", String(total - lines.length)) : undefined}
+                    />
+                  );
+                })()
+              ) : (
+                <p>{t.templatePreviewLoading}</p>
+              )}
+              <button
+                type="button"
+                data-template-use="true"
+                disabled={!templatePreviewBody}
+                onClick={() => {
+                  onCreateFromTemplate(selectedTemplateId);
+                  setSelectedTemplateId(null);
+                  setTemplatePreviewBody(null);
+                  if (closeOnSelect) onClose();
+                }}
+              >
+                {t.useTemplate}
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null}
       {filtering && !visibleRows.some((r) => r.kind === "entry") ? (

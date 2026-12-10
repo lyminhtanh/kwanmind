@@ -47,3 +47,24 @@ export async function loadTemplateBody(id: string): Promise<TemplateBody> {
 export function countTemplateNodes(node: TemplateNodeInput): number {
   return 1 + (node.children ?? []).reduce((s, c) => s + countTemplateNodes(c), 0);
 }
+
+export interface PreviewLine { text: string; depth: number }
+
+/** Flatten a template body depth-first for a read-only preview capped at
+ *  `cap` lines; `total` stays the full node count so callers can say "+N more". */
+export function flattenTemplatePreview(
+  root: TemplateNodeInput,
+  lang: string,
+  cap = 20,
+): { lines: PreviewLine[]; total: number } {
+  const lines: PreviewLine[] = [];
+  const walk = (n: TemplateNodeInput, depth: number) => {
+    if (lines.length < cap) {
+      const t = n.title as Record<string, string>;
+      lines.push({ text: t[lang] || t.vi || t.en || "", depth });
+    }
+    for (const c of n.children ?? []) walk(c, depth + 1);
+  };
+  walk(root, 0);
+  return { lines, total: countTemplateNodes(root) };
+}
