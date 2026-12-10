@@ -2914,6 +2914,8 @@ test("presentation: keyboard walk follows preorder, collapsed branches open virt
   await expect(bar).toContainText("Bước 1");
   await expect(page.locator('[data-node-id="3"]')).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Escape"); // second Esc (now non-fullscreen) exits presentation
   await expect(page.locator(".km-present-bar")).toHaveCount(0);
   const restored = await page.evaluate(() => {
     const stage = document.querySelector(".km-stage") as HTMLElement;
@@ -2947,7 +2949,7 @@ test("presentation: entering from focus and from outline restores focus mode and
   await expect(page.locator(".km-top")).toBeHidden();
   await page.getByRole("button", { name: "Trình bày" }).click();
   await expect(page.locator(".km-present-bar")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape"); // fullscreen rejected at entry: single Esc exits presentation
   await expect(page.locator(".km-present-bar")).toHaveCount(0);
   await expect(page.locator(".km-top")).toBeHidden();
   await expect(page.locator(".km-exfocus").first()).toBeVisible();
@@ -2989,6 +2991,38 @@ test("presentation: fullscreen rejection falls back in-app and reduced motion an
   await expect(page.locator(".km-top")).toBeVisible();
 });
 
+test("presentation: leaving fullscreen stays presenting, hidden-bar hint strip shows, notes auto-off and empty step explains", async ({ page }) => {
+  await page.addInitScript(() => {
+    const holder: { el: Element | null } = { el: null };
+    Object.defineProperty(document, "fullscreenElement", { get: () => holder.el, configurable: true });
+    Element.prototype.requestFullscreen = function () { holder.el = this; document.dispatchEvent(new Event("fullscreenchange")); return Promise.resolve(); };
+    document.exitFullscreen = async () => { holder.el = null; document.dispatchEvent(new Event("fullscreenchange")); };
+  });
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Trình bày", exact: true }).click();
+  await expect(page.locator(".km-present-bar")).toBeVisible();
+  await page.keyboard.press("Escape"); // leaves fullscreen only, stays presenting in-app
+  await expect(page.locator(".km-present-bar")).toBeVisible();
+  await expect(page.locator(".km-top")).toBeHidden();
+  // after 3s idle the bar hides but a thin hint strip remains
+  await expect(page.locator(".km-present-hintstrip")).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(".km-present-hintstrip")).toContainText("Esc thoát");
+  await page.mouse.move(10, 10);
+  await expect(page.locator(".km-present-bar")).toBeVisible();
+  // notes button is never silently disabled; shown note auto-offs on step change
+  const notesBtn = page.locator(".km-present-bar").getByRole("button", { name: /Ghi chú/ });
+  await expect(notesBtn).toBeEnabled();
+  await notesBtn.click();
+  await expect(page.locator(".km-present-notes")).toBeVisible();
+  await page.keyboard.press("ArrowRight"); // notes auto-off on step change
+  await expect(page.locator(".km-present-notes")).toHaveCount(0);
+  await page.keyboard.press("Home"); // overview step has no note: button explains instead of silent disabled
+  await page.locator(".km-present-bar").getByRole("button", { name: /Ghi chú/ }).click();
+  await expect(page.locator(".km-present-notes")).toContainText("Chưa có ghi chú cho bước này");
+  await page.keyboard.press("Escape"); // now not fullscreen -> exits presentation
+  await expect(page.locator(".km-present-bar")).toHaveCount(0);
+});
+
 test("presentation at 390px: taps and swipes navigate and buttons meet size minimums in easy mode", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
@@ -3023,7 +3057,9 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
   if (!nextBox) throw new Error("next button missing");
   expect(nextBox.height).toBeGreaterThanOrEqual(40);
   expect(nextBox.width).toBeGreaterThanOrEqual(40);
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape"); // first Esc leaves fullscreen only (stays presenting)
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Escape"); // second Esc (non-fullscreen) exits presentation
   await page.locator('button.km-iconbtn[aria-label="Xem thêm"]').click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
@@ -3032,6 +3068,7 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
   await page.locator('button.km-iconbtn[aria-label="Xem thêm"]').click();
   await page.getByRole("menuitem", { name: "Trình bày" }).click();
   await expect(bar).toBeVisible();
+  await page.mouse.move(195, 400); // poke chrome back if the 3s auto-hide already fired
   const easyBox = await nextBtn.boundingBox();
   if (!easyBox) throw new Error("next button missing in easy mode");
   expect(easyBox.height).toBeGreaterThanOrEqual(48);
@@ -3055,6 +3092,8 @@ test("presentation: a locked map still presents and nothing edits while presenti
   await page.keyboard.press("Control+z");
   expect(await page.locator(".km-node").count()).toBe(before);
   await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Escape"); // second Esc (now non-fullscreen) exits presentation
   await expect(page.locator(".km-present-bar")).toHaveCount(0);
   await expect(page.locator(".km-lockchip")).toBeVisible();
 });
