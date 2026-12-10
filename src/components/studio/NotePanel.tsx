@@ -372,6 +372,7 @@ export function NotePanel({
               labels={iconLabels}
               value={iconValue}
               noneLabel={t.clearIcon}
+              locked={locked}
               onPick={onPickIcon}
               onRemove={onRemoveIcon}
             />

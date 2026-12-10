@@ -1031,6 +1031,23 @@ test("topic icon picker in the detail panel and floating toolbar sets, changes a
   await expect(page.getByRole("button", { name: "Không gắn" })).toBeDisabled();
 });
 
+test("locked map disables icon picker buttons and changing the icon is a no-op", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.locator('[data-node-id="2"]').click();
+  await page.getByTestId("rail-style-toggle").click();
+  await page.getByRole("button", { name: "Quan trọng" }).click();
+  await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toBeVisible();
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await expect(page.getByRole("button", { name: "Mốc chính" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Không gắn" })).toBeDisabled();
+  await page.getByRole("button", { name: "Mốc chính" }).click({ force: true });
+  await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveAttribute("title", "Quan trọng");
+  await page.locator("header").getByRole("button", { name: "Mở khóa" }).click();
+  await expect(page.getByRole("button", { name: "Mốc chính" })).toBeEnabled();
+});
+
 test("easy-to-read mode persists with text step, labels dock, single language, saved chip, and off restores icon chrome", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Xem thêm" }).click();
