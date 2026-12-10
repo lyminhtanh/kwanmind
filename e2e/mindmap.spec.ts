@@ -1718,8 +1718,10 @@ test("map guide assistant respects Easy targets and closes when entering focus m
   await expect(dialog).toBeVisible();
   const panelPx = await dialog.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(panelPx).toBeGreaterThanOrEqual(17);
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: /Chế độ tập trung/ }).click();
+  // ADR 0060: Focus lives in ⋯, but the open guide dialog covers the ⋯ popover — enter Focus via the palette instead.
+  await page.keyboard.press("Control+k");
+  await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("tập trung");
+  await page.locator(".km-paletteitem", { hasText: "Chế độ tập trung" }).first().click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" })).toBeHidden();
 });
