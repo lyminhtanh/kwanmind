@@ -4725,8 +4725,9 @@ export function MindmapStudio() {
                       onClick={() => chooseStageStyle(`gallery:${g.id}`)}
                     >
                       <span className="km-gal-sw" style={{ background: g.colors.bg, borderColor: g.colors.line }}>
-                        <span className="km-gal-node" style={{ background: g.colors.nodeBg, color: g.colors.nodeText, borderColor: g.colors.root }}>{ui === "vi" ? g.nameVi : g.nameEn}</span>
+                        <span className="km-gal-node" aria-hidden="true" style={{ background: g.colors.nodeBg, color: g.colors.nodeText, borderColor: g.colors.root }}>{ui === "vi" ? g.nameVi : g.nameEn}</span>
                       </span>
+                      <span className="km-stage-name">{ui === "vi" ? g.nameVi : g.nameEn}</span>
                     </button>
                   ))}
                 </div>
@@ -4741,7 +4742,7 @@ export function MindmapStudio() {
                         onClick={() => chooseStageStyle(`sheet:${sh.id}`)}
                       >
                         <span className="km-sheet-prev" style={{ background: sh.colors.bg }}>
-                          <span className="km-sheet-root" style={{ background: sh.colors.root, color: sh.colors.nodeText }}>{ui === "vi" ? sh.nameVi : sh.nameEn}</span>
+                          <span className="km-sheet-root" aria-hidden="true" style={{ background: sh.colors.root, color: sh.colors.nodeText }}>{ui === "vi" ? sh.nameVi : sh.nameEn}</span>
                           {sh.branchColors.slice(0, 3).map((bc, i) => (
                             <span
                               key={i}
@@ -4750,6 +4751,7 @@ export function MindmapStudio() {
                             />
                           ))}
                         </span>
+                        <span className="km-stage-name">{ui === "vi" ? sh.nameVi : sh.nameEn}</span>
                       </button>
                       <button onClick={() => openStyleEditorFromSheet(sh.id)} title={t.sheetFromSample}>{t.canvasEdit}</button>
                     </div>
