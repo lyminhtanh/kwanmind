@@ -6191,7 +6191,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           <button type="button" className="km-welcome-btn km-welcome-secondary" onClick={() => markWelcome("dismissed")}>
             {t.welcomeGotIt}
           </button>
-          <button type="button" aria-label={t.dismissHint} onClick={() => markWelcome("dismissed")}>
+          <button type="button" className="km-welcome-close" aria-label={t.dismissHint} onClick={() => markWelcome("dismissed")}>
             {"×"}
           </button>
         </div>
