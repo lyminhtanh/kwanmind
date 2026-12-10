@@ -3055,7 +3055,9 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
   if (!nextBox) throw new Error("next button missing");
   expect(nextBox.height).toBeGreaterThanOrEqual(40);
   expect(nextBox.width).toBeGreaterThanOrEqual(40);
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape"); // first Esc leaves fullscreen only (stays presenting)
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Escape"); // second Esc (non-fullscreen) exits presentation
   await page.locator('button.km-iconbtn[aria-label="Xem thêm"]').click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Chế độ dễ đọc" }).click();
@@ -3064,6 +3066,7 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
   await page.locator('button.km-iconbtn[aria-label="Xem thêm"]').click();
   await page.getByRole("menuitem", { name: "Trình bày" }).click();
   await expect(bar).toBeVisible();
+  await page.mouse.move(195, 400); // poke chrome back if the 3s auto-hide already fired
   const easyBox = await nextBtn.boundingBox();
   if (!easyBox) throw new Error("next button missing in easy mode");
   expect(easyBox.height).toBeGreaterThanOrEqual(48);
