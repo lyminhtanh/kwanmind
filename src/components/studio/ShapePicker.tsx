@@ -25,7 +25,7 @@ export function ShapePicker({ labels, value, noneLabel, locked = false, onPick, 
             disabled={locked}
             onClick={() => onPick(id)}
           >
-            <span aria-hidden="true" className={`km-shapesample km-shapesample--${id}`} />
+            <span aria-hidden="true" className={`km-shapesample km-shapesample--${id}`} /><span className="km-pickerlab">{labels[id]}</span>
           </button>
         ))}
       </div>

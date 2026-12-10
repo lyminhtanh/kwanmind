@@ -4095,17 +4095,22 @@ export function MindmapStudio() {
   // placement; at <=480px labels are hidden, leaving the icon-only bar.
   const fbRef = useRef<HTMLDivElement | null>(null);
   const [fbMeasW, setFbMeasW] = useState(0);
+  const [fbMeasH, setFbMeasH] = useState(0);
   useEffect(() => {
     const el = fbRef.current;
     if (!showFloatbar || !el) return;
-    const measure = () => setFbMeasW(el.getBoundingClientRect().width);
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setFbMeasW(r.width);
+      setFbMeasH(r.height);
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, [showFloatbar, floatCount, selTopic?.id, ui]);
   const fbEstW = fbMeasW > 0 ? fbMeasW : floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
-  const fbEstH = fbButton + 26;
+  const fbEstH = fbMeasH > 0 ? fbMeasH : fbButton + 26;
   const selPos = selTopic ? posOf(selTopic) : null;
   let fbLeft = 0;
   let fbTop = 0;
@@ -4125,64 +4130,31 @@ export function MindmapStudio() {
     const visTop = stageView.y - Math.max(0, (stageView.h - canvasOuterH) / 2);
     const visRight = visLeft + stageView.w;
     const visBottom = visTop + stageView.h;
-    const rightX = selRight + 8;
-    const rawLeft = selLeft - 8 - fbEstW;
-    const fitsRightCanvas = canvasOuterW - selRight - 8 >= fbEstW + 8;
-    const fitsRightViewport = !hasViewport || rightX + fbEstW <= visRight - 8;
-    const fitsLeftViewport = !hasViewport || rawLeft >= Math.max(0, visLeft);
-    fbLeft =
-      fitsRightCanvas && fitsRightViewport
-        ? rightX
-        : fitsLeftViewport
-          ? Math.max(0, rawLeft)
-          : fitsRightViewport
-            ? rightX
-            : Math.max(0, rawLeft);
-    const centeredTop = Math.max(0, selTop + (selH - fbEstH) / 2);
-    fbTop = centeredTop;
-    const coversNeighbour = (top: number) =>
-      sizedVisible.some(
-        (r, i) =>
-          visible[i].id !== selTopic.id &&
-          fbLeft < (r.x + r.width) * z &&
-          fbLeft + fbEstW > r.x * z &&
-          top < (r.y + r.height) * z &&
-          top + fbEstH > r.y * z,
-      );
-    if (coversNeighbour(fbTop)) {
-      // Flipped-left at a deep right-edge topic, the bar lands on the parent
-      // beside it. Nudge it vertically into the nearest free band that still
-      // sits within the selected topic's frame (just above to just below),
-      // preferring a band inside the visible stage rect.
-      const candidates = new Set<number>([centeredTop, selTop - fbEstH - 8, selTop + selH + 8]);
-      for (const r of sizedVisible) {
-        candidates.add(r.y * z - fbEstH - 8);
-        candidates.add((r.y + r.height) * z + 8);
-      }
-      let best: number | null = null;
-      let bestInView: number | null = null;
-      for (const top of candidates) {
-        if (top < selTop - fbEstH - 8 || top > selTop + selH + 8 || top < 0) continue;
-        if (coversNeighbour(top)) continue;
-        if (best === null || Math.abs(top - centeredTop) < Math.abs(best - centeredTop)) best = top;
-        const inView = !hasViewport || (top >= visTop && top + fbEstH <= visBottom);
-        if (inView && (bestInView === null || Math.abs(top - centeredTop) < Math.abs(bestInView - centeredTop))) {
-          bestInView = top;
-        }
-      }
-      const chosen = bestInView ?? best;
-      if (chosen !== null) fbTop = chosen;
-    }
+    // Audit C2: anchor the bar directly beside the SELECTED topic, centred
+    // on it just above (fallback just below), clamped into the visible stage.
+    const selCenterX = (selLeft + selRight) / 2;
+    fbLeft = selCenterX - fbEstW / 2;
+    const aboveTop = selTop - fbEstH - 8;
+    fbTop = hasViewport && aboveTop < visTop ? selTop + selH + 8 : aboveTop;
     if (hasViewport) {
-      // Keep the bar clickable when the selected topic is only partially
-      // visible: clamp it into the visible rect without detaching it from
-      // the topic when it already fits.
       const loX = Math.max(0, visLeft);
       const hiX = visRight - fbEstW;
-      if (hiX >= loX) fbLeft = Math.min(Math.max(fbLeft, loX), hiX);
+      fbLeft = hiX >= loX ? Math.min(Math.max(fbLeft, loX), hiX) : Math.max(0, fbLeft);
       const loY = Math.max(0, visTop);
       const hiY = visBottom - fbEstH;
-      if (hiY >= loY) fbTop = Math.min(Math.max(fbTop, loY), hiY);
+      fbTop = hiY >= loY ? Math.min(Math.max(fbTop, loY), hiY) : Math.max(0, fbTop);
+    } else {
+      fbLeft = Math.max(0, fbLeft);
+      fbTop = Math.max(0, fbTop);
+    }
+    // The clamp above can push the bar back over the selected topic (near a
+    // stage edge), swallowing the second click of a double-click edit.
+    // Keep the bar off the topic itself whenever a free side exists.
+    const overlapsSel =
+      fbLeft < selRight && fbLeft + fbEstW > selLeft && fbTop < selTop + selH && fbTop + fbEstH > selTop;
+    if (overlapsSel) {
+      const below = selTop + selH + 8;
+      fbTop = !hasViewport || below + fbEstH <= visBottom ? below : Math.max(0, selTop - fbEstH - 8);
     }
   }
   const cloudStatus: Record<string, { fileName: string; dirty: boolean }> = {};
@@ -5112,6 +5084,7 @@ export function MindmapStudio() {
                             !presentation && multi.includes(n.id) ? "sel" : "",
                             topicColorFilter && topicColorDimmedIds(map, topicColorFilter).has(n.id) ? "color-dim" : "",
                             presentation && n.id === presentTopicId ? "present-target" : "",
+                            presentation && presentTopicId !== null && !presentAtEnd && n.id !== presentTopicId ? "present-dim" : "",
                             drag && drag.moved && drag.ids.includes(n.id) ? "km-dragging" : "",
                             linkFrom !== null && n.id !== linkFrom ? "tg" : "",
                           ]

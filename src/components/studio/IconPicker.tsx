@@ -26,6 +26,7 @@ export function IconPicker({ labels, value, noneLabel, onPick, onRemove }: Props
             <span aria-hidden="true">
               <TopicIcon id={id} size={20} />
             </span>
+            <span className="km-pickerlab">{labels[id]}</span>
           </button>
         ))}
       </div>
