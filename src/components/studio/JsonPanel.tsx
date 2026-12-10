@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { mapTitle, parseMindmapDetailed } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
 
 export interface CloudPanelInfo {
@@ -36,9 +37,10 @@ interface Props {
   mapName?: string;
   /** Close the modal: backdrop, header/footer "Đóng"; Esc is handled by the parent ioOpen handler. */
   onClose?: () => void;
+  onSaveExternalAi?: (raw: string) => boolean;
 }
 
-type TabId = "file" | "cloud" | "opml" | "share";
+type TabId = "file" | "cloud" | "opml" | "share" | "extai";
 
 export function JsonPanel({
   t,
@@ -63,8 +65,35 @@ export function JsonPanel({
   onPublishPage,
   mapName,
   onClose,
+  onSaveExternalAi,
 }: Props) {
   const opmlFileRef = useRef<HTMLInputElement | null>(null);
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  const extFileRef = useRef<HTMLInputElement | null>(null);
+  const [extRaw, setExtRaw] = useState("");
+  const [extPreview, setExtPreview] = useState<string | null>(null);
+  const [extError, setExtError] = useState<string | null>(null);
+  const [promptLang, setPromptLang] = useState<UiLang>(ui);
+  const [promptCopied, setPromptCopied] = useState(false);
+  const [extOpen, setExtOpen] = useState(false);
+  const previewExternal = (raw: string) => {
+    try {
+      const { state } = parseMindmapDetailed(JSON.parse(raw) as unknown);
+      setExtPreview(t.extAiPreviewOk.replace("{name}", mapTitle(state)).replace("{n}", String(state.nodes.length)));
+      setExtError(null);
+    } catch (err) {
+      setExtPreview(null);
+      setExtError(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)));
+    }
+  };
+  const copyPrompt = async () => {
+    try {
+      const res = await fetch(`${base}/prompts/prompt-${promptLang}.txt`);
+      if (!res.ok) throw new Error(String(res.status));
+      await navigator.clipboard.writeText(await res.text());
+      setPromptCopied(true);
+    } catch { setPromptCopied(false); }
+  };
   const jsonFileRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -113,6 +142,7 @@ export function JsonPanel({
     { id: "file", label: t.ioCardFile },
     ...(cloud ? [{ id: "cloud" as TabId, label: t.ioCardCloud }] : []),
     { id: "opml", label: t.ioCardOpml },
+    ...(onSaveExternalAi ? [{ id: "extai" as TabId, label: t.extAiCard }] : []),
     ...(onShareLink ? [{ id: "share" as TabId, label: t.ioCardShare }] : []),
   ];
   const activeTab = tabs.some((x) => x.id === tab) ? tab : "file";
@@ -308,6 +338,87 @@ export function JsonPanel({
                 <p className="km-hint">{t.opmlLossy}</p>
               </section>
             ) : null}
+      {activeTab === "extai" && onSaveExternalAi ? (
+        <section className="km-iocard" aria-label={t.extAiCard}>
+          <h3 className="km-iocard-t">{t.extAiCard}</h3>
+          <p className="km-hint">{t.extAiHint}</p>
+          <div className="km-cloudrow">
+            <a href={`${base}/prompts/kwanmind-map/SKILL.md`} download>
+              <button type="button">{t.extAiSkill}</button>
+            </a>
+            <button type="button" onClick={() => void copyPrompt()}>
+              {t.extAiCopyPrompt} ({promptLang.toUpperCase()})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPromptLang(promptLang === "vi" ? "en" : "vi");
+                setPromptCopied(false);
+              }}
+            >
+              {t.extAiOtherLang}
+            </button>
+          </div>
+          {promptCopied ? <p className="km-hint ok">{t.extAiCopied}</p> : null}
+          <button type="button" aria-expanded={extOpen} onClick={() => setExtOpen((v) => !v)}>
+            {t.extAiPreview} {extOpen ? "▴" : "▾"}
+          </button>
+          {extOpen ? (
+          <textarea
+            rows={6}
+            spellCheck={false}
+            value={extRaw}
+            onChange={(e) => {
+              setExtRaw(e.target.value);
+              setExtPreview(null);
+              setExtError(null);
+            }}
+            placeholder={t.extAiPastePh}
+            aria-label={t.extAiPastePh}
+          />
+          ) : null}
+          <div className="km-cloudrow">
+            <button type="button" onClick={() => previewExternal(extRaw)} disabled={!extRaw.trim()}>
+              {t.extAiPreview}
+            </button>
+            <button type="button" onClick={() => extFileRef.current?.click()}>
+              {t.orFile} (.json)
+            </button>
+            <input
+              ref={extFileRef}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              aria-label={t.orFile}
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (!f) return;
+                const raw = await f.text();
+                setExtRaw(raw);
+                setExtOpen(true);
+                previewExternal(raw);
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (onSaveExternalAi(extRaw)) setExtPreview(null);
+              }}
+              disabled={!extPreview}
+            >
+              {t.extAiSaveLib}
+            </button>
+          </div>
+          {extPreview ? <p className="km-hint ok">{extPreview}</p> : null}
+          {extError ? (
+            <p className="km-hint err" role="alert">
+              {extError}
+            </p>
+          ) : null}
+          <p className="km-hint">{t.extAiPrivacy}</p>
+        </section>
+      ) : null}
             {activeTab === "share" && onShareLink ? (
               <section className="km-iocard" aria-label={t.ioCardShare}>
                 <h3 className="km-iocard-t">{t.ioCardShare}</h3>

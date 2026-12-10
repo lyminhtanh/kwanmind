@@ -1595,6 +1595,31 @@ export function MindmapStudio() {
     setLibEdited(addLibraryEntry(flushed, entry));
   };
 
+  // External-AI import (ADR 0067): preview already validated in JsonPanel;
+  // saving creates a NEW library map — current map untouched, never auto-saved.
+  const saveExternalAi = (raw: string): boolean => {
+    let state: ReturnType<typeof parseMindmapDetailed>["state"];
+    try {
+      state = parseMindmapDetailed(JSON.parse(raw) as unknown).state;
+    } catch (err) {
+      ioFeedback(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
+      return false;
+    }
+    const name = mapTitle(state);
+    const entry = {
+      id: newMapId(),
+      name,
+      // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
+      updatedAt: Date.now(),
+      state,
+      folderId: null,
+    };
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    setLibEdited(addLibraryEntry(flushed, entry));
+    ioFeedback(t.extAiSaved.replace("{name}", name), false);
+    return true;
+  };
+
   const createMapFromTemplate = async (templateId: string) => {
     const { loadTemplateBody, templateIndexEntry } = await import("@/lib/templates/templates");
     const entry_meta = templateIndexEntry(templateId);
@@ -3904,21 +3929,11 @@ export function MindmapStudio() {
                 : t.cloudUnlinked;
   const cloudBadgeLabel =
     activeCloudStatus === "dirty" ? t.cloudBadgeDirty : activeCloudStatus === "failed" ? t.cloudBadgeFailed : activeCloudStatus === "relogin" ? t.cloudBadgeRelogin : null;
-  const cloudTogglesPanel =
-    activeCloudStatus === "clean" ||
-    activeCloudStatus === "unlinked" ||
-    activeCloudStatus === "failed" ||
-    activeCloudStatus === "unsupported";
+  // ADR 0067: one button = one job — always toggles the Cloud panel (except while saving).
+  // Saving happens only via the labelled button inside the panel, never directly from here.
+  const cloudTogglesPanel = true;
   const onCloudPress = () => {
     if (activeCloudStatus === "saving") return;
-    if (activeCloudStatus === "dirty") {
-      void saveToCloud();
-      return;
-    }
-    if (activeCloudStatus === "relogin") {
-      openDriveCard();
-      return;
-    }
     setIoOpen((v) => !v);
   };
   const cloudPanelInfo = {
@@ -4233,6 +4248,17 @@ export function MindmapStudio() {
         </div>
         <div className="km-topright">
         <button
+          className={`km-easybtn${easyRead ? " on" : ""}`}
+          aria-label={t.easyShort}
+          title={t.easyRead}
+          aria-pressed={easyRead}
+          data-testid="easy-read-shortcut"
+          onClick={() => setEasyRead(!easyRead)}
+        >
+          <span className="km-easybtn-label">{t.easyShort}</span>
+          <span className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
+        </button>
+        <button
           ref={cloudBtnRef}
           className={`km-iconbtn km-cloudbtn${activeCloudStatus === "dirty" || (cloudTogglesPanel && ioOpen) ? " on" : ""}`}
           aria-label={cloudStatusLabel}
@@ -4243,6 +4269,7 @@ export function MindmapStudio() {
           onClick={onCloudPress}
         >
           <HeaderIcon id="cloud" cloudState={activeCloudStatus} />
+          <span className="km-cloudword">{t.cloudWord}</span>
         </button>
         {locked ? (
           <span className="km-narrow-lockchip" role="status"><HeaderIcon id="lock" /><span>{t.narrowLocked}</span></span>
@@ -4394,13 +4421,14 @@ export function MindmapStudio() {
                   </button>
                 </div>
                 <span className="km-sep km-seph" aria-hidden="true" />
-                <div className="km-lb">{t.easyRead}</div>
                 <button
                   className={easyRead ? "on" : ""}
                   aria-pressed={easyRead}
+                  data-testid="easy-read-display-toggle"
                   onClick={() => setEasyRead(!easyRead)}
                 >
-                  {t.easyRead}
+                  <span>{t.easyRead}</span>
+                  <span className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
                 </button>
                 <div className="km-lb">{t.branchHull}</div>
                 <button
@@ -4485,8 +4513,13 @@ export function MindmapStudio() {
                     {t.fileMap}
                   </button>
                   {narrow480 ? (
+                    <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
+                      {locked ? t.unlockEditing : t.lockEditing}
+                    </button>
+                  ) : null}
+                  {narrow480 ? (
                     <button role="menuitem" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
-                      {activeCloudStatus === "dirty" ? `${t.notSavedToCloud} — ${t.saveToCloud}` : cloudStatusLabel}
+                      {cloudStatusLabel}
                     </button>
                   ) : null}
                 </div>
@@ -4498,6 +4531,9 @@ export function MindmapStudio() {
         </div>
       </header>
       )}
+      {easyRead && narrow480 ? (
+        <div className="km-easymorehint" data-testid="easy-more-hint" role="note">{t.easyMoreHint}</div>
+      ) : null}
 
       <section className="km-section" aria-label="Kwanmind studio">
         {focusMode ? null : (<>
@@ -4604,6 +4640,7 @@ export function MindmapStudio() {
             onPublishPage={() => void exportPublishPage()}
             mapName={active.name}
             onClose={() => { setIoOpen(false); focusCloudBtn(); }}
+            onSaveExternalAi={saveExternalAi}
           />
         ) : null}
         </>)}

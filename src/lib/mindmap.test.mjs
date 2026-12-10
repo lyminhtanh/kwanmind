@@ -1275,3 +1275,13 @@ test("ADR 0061 root auto width ceiling 420, others 320, free unchanged", async (
   assert.equal(nodeSizeFor(other).width, AUTO_NODE_W_MAX);
   assert.equal(topicSize(root, "free").width, 200);
 });
+test("ADR 0062 export fonts stay 12/14; auto width measures branch at 8px/char, leaf at 7px/char", async () => {
+  const { nodeSizeFor, LEAF_FONT_SIZE, NODE_FONT_SIZE, AUTO_NODE_CHAR_W_BRANCH } = await import("./mindmap.ts");
+  assert.equal(LEAF_FONT_SIZE, 12);
+  assert.equal(NODE_FONT_SIZE, 14);
+  assert.equal(AUTO_NODE_CHAR_W_BRANCH, 8);
+  const long = "x".repeat(30);
+  assert.equal(nodeSizeFor({ id: 5, parent: 9, text: { en: long } }).width, 48 + 30 * 7);
+  assert.equal(nodeSizeFor({ id: 5, parent: 1, text: { en: long } }).width, 48 + 30 * 8);
+  assert.equal(nodeSizeFor({ id: 1, parent: 0, text: { en: long } }).width, 48 + 30 * 8);
+});

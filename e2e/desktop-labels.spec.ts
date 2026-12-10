@@ -40,6 +40,8 @@ test("wide desktop (ADR 0062): Trình bày on header, Bố cục in ⋯→Hiển
   if (!layoutBox || !valueBox) throw new Error("layout row boxes missing");
   expect(valueBox.x).toBeGreaterThan(layoutBox.x + layoutBox.width / 2);
   await expect(page.locator(".km-cloudbadge")).toHaveCount(0);
+  // ADR 0067: above 1100px the functional cloud word is hidden again.
+  await expect(page.locator(".km-cloudword")).toBeHidden();
   await expect(page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /Chế độ tập trung/ })).toBeVisible();
   await page.getByRole("menuitem", { name: /Bố cục:/ }).click();
@@ -58,8 +60,10 @@ test("1000px (ADR 0062): compact header — lock stays (ADR 0061), no focus/rail
   await expect(page.locator(".km-railbtn")).toHaveCount(0);
   await expect(page.locator(".km-guidebtn .km-easy-label")).toBeHidden();
   await expect(page.locator("header .km-presentbtn")).toBeVisible();
-  // ADR 0064: clean/unlinked cloud shows no short badge text at 1000px.
+  // ADR 0064/0067: clean cloud shows the word "Mây" but no short status badge at 1000px.
   await expect(page.locator(".km-cloudbadge")).toBeHidden();
+  await expect(page.locator(".km-cloudword")).toBeVisible();
+  await expect(page.locator(".km-cloudword")).toHaveText("Mây");
 });
 
 test("900px (ADR 0062): compact header, Zoom in dock, no header overflow", async ({ page }) => {
@@ -70,6 +74,7 @@ test("900px (ADR 0062): compact header, Zoom in dock, no header overflow", async
   await expect(page.locator(".km-dock .km-scaleval")).toContainText("%");
   await expect(page.locator(".km-dock-more")).toHaveCount(0);
   await expect(page.locator(".km-cloudbadge")).toBeHidden();
+  await expect(page.locator(".km-cloudword")).toBeVisible();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   const layoutRow900 = page.getByRole("menuitem", { name: /Bố cục:/ });
   await expect(layoutRow900.locator(".km-layoutname")).toHaveText("Bố cục");

@@ -30,7 +30,7 @@ Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xu�
 _Avoid_: Thao tác khác (tên cũ), nhóm Xuất file ở đầu menu
 
 **Học và tập trung** (Study & Focus):
-Mục trong Ngăn chi tiết (ADR 0062) chứa 3 toggle bật package tùy chọn theo Chủ đề/Việc đang chọn: Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc. 3 toggle không nằm trong menu ⋯ toàn cục (ADR 0062 amend ADR 0055 §4); trong ⋯ chỉ có biển chỉ đường tĩnh `moreStudyHint` cuối nhóm “Làm với Bản đồ này” trỏ tới mục này (ADR 0065).
+Mục trong Ngăn chi tiết (ADR 0062) chứa 3 toggle bật package tùy chọn theo Chủ đề/Việc đang chọn: Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc. 3 toggle không nằm trong menu ⋯ toàn cục (ADR 0062 amend ADR 0055 §4); trong ⋯ chỉ có biển chỉ đường tĩnh `moreStudyHint` cuối nhóm “Làm với Bản đồ này” trỏ tới mục này (ADR 0067).
 _Avoid_: Pomodoro, Zen
 
 **Gợi ý tại chỗ** (smart hint):
@@ -169,7 +169,11 @@ How much of a Bản đồ the view shows: Gọn, Chi tiết or Đầy đủ. It 
 **Chế độ dễ đọc**:
 An opt-in display mode, off by default, with larger touch targets and text,
 text labels under icon buttons, and one language at a time on topics. It
-changes presentation only.
+changes presentation only. Toggled in one tap from the always-visible header
+shortcut “Dễ đọc” with a word pill “Bật ✓/Tắt” (≥48px), or from the Hiển thị
+page row carrying the same pill — both call the same handler and persisted
+key (ADR 0066). Screen leaf text floor is 14px with Easy Read off (16px ×
+text-scale when on); PNG/PDF export keeps leaf at 12px on purpose.
 
 **Mã trợ lý**:
 The per-device assistant key generated on this device for the person's own
@@ -321,6 +325,10 @@ _Avoid_: Link chia sẻ công khai (implies a server holds it), link hết hạn
 **Trang xuất bản tĩnh (published page)**
 Một file `.html` tự chứa xuất từ một Bản đồ (ADR 0044, gói lazy `feature-publish-web`, tải khi mở Publish): trang đầy đủ tương tác — hiện Định nghĩa, ô kiểm tra chỉ trong phiên, nghe phát âm bằng `speechSynthesis` của trình duyệt, ảnh nhúng base64 khi có — mở offline và đăng lên host tĩnh bất kỳ. Khác **Trang chia sẻ chỉ-đọc** (ADR 0043): bản tối giản không script, chỉ để xem/xem thay cho liên kết quá dài. Không gồm Tiến độ, khoá, cấu hình mây; không tự đẩy lên repo nào.
 _Avoid_: Trang web của ứng dụng (published page là file đứng riêng, không phải route), link công khai (no server holds it)
+
+**AI ngoài (external AI)**:
+Một nền tảng AI do người dùng tự chọn (chat/agent ngoài Kwanmind) tạo Bản đồ từ PDF/URL/ghi chú qua bộ `SKILL.md` + prompt dán chat (ADR 0067, `public/prompts/`): đầu ra đúng một khối JSON `MindmapFile`, import bằng dán/chọn file → xem trước → lưu vào Thư viện. Nội dung dán cho AI ngoài nằm trên máy chủ của nền tảng đó; Kwanmind không thấy, không giữ, không gửi gì đi. `#map=` không phải đầu ra của AI ngoài.
+_Avoid_: AI tích hợp (guide Worker ADR 0017 chỉ trả lời cách dùng app), đồng bộ mây
 
 **Lịch sử thay đổi**:
 Các Bước thay đổi của một Bản đồ trên máy này, xem và khôi phục được; không nằm trong File bản đồ (ADR 0041). UI dùng “lần sửa” thay “bước” trong câu phụ chú/nút/toast; “Bước thay đổi” giữ nguyên làm term nội bộ/glossary.
