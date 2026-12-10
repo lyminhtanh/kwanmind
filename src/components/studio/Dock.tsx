@@ -60,7 +60,9 @@ export function Dock({
 }: Props) {
   const [zoomOpen, setZoomOpen] = useState(false);
   const zoomBtnRef = useRef<HTMLButtonElement | null>(null);
-  const bottomMore = narrow480 && !mini && !easy;
+  // ADR 0060: narrow dock always uses the two-row layout; Undo/Redo are
+  // never folded (the former `bottomMore` fold is deleted, not relabelled).
+  const narrowDock = narrow480;
   useEffect(() => {
     onZoomMenuOpenChange?.(zoomOpen);
   }, [zoomOpen, onZoomMenuOpenChange]);
@@ -77,7 +79,7 @@ export function Dock({
   }, [zoomOpen]);
   return (
     <div className="km-dockw">
-      <div className={bottomMore ? "km-dock km-dock-narrow" : "km-dock"} role="toolbar" aria-label={t.dockControls}>
+      <div className={narrowDock ? "km-dock km-dock-narrow" : "km-dock"} role="toolbar" aria-label={t.dockControls}>
         <button className="km-dock-undo" aria-label={t.undone} title={`${t.undone} (Ctrl/⌘+Z)`} disabled={undoDisabled} onClick={onUndo}>
           <span aria-hidden="true">{"↶"}</span>
           <span className="km-docklab">{t.undone}</span>
@@ -153,7 +155,7 @@ export function Dock({
                     <div className="km-lb">{t.zoomGroup}</div>
                     <div className="km-menucol">
                       <button onClick={() => { onZoomIn(); setZoomOpen(false); }}>{"＋ "}{t.zoomIn}</button>
-                      <button onClick={() => { onZoomOut(); setZoomOpen(false); }}>{"− "}{bottomMore ? t.zoomOutNarrow : t.zoomOut}</button>
+                      <button onClick={() => { onZoomOut(); setZoomOpen(false); }}>{"− "}{t.zoomOut}</button>
                     </div>
                   </div>
                 </>

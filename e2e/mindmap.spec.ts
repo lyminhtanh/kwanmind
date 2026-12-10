@@ -431,11 +431,39 @@ test("floating toolbar: root has only the child action; regular topic has no dea
   await page.locator('[data-node-id="2"]').click();
   await expect(bar.getByRole("button")).toHaveCount(6);
   await expect(bar.locator("button:disabled")).toHaveCount(0);
-  await bar.getByRole("button", { name: "Thêm" }).click();
+  await bar.getByRole("button", { name: "Xem thêm", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "▣ Chọn nhiều" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "↔ Liên kết chéo" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Mở Ngăn chi tiết" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Xóa" })).toBeVisible();
+});
+
+test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Nhánh/Ô việc/⋯; Ô việc never completes", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Làm lại", exact: true })).toBeVisible();
+  await page.locator('[data-node-id="2"]').click();
+  const bar = page.locator(".km-floatbar");
+  await expect(bar).toBeVisible();
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(4);
+  await expect(bar.getByText("Ô việc", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Làm lại", exact: true })).toBeVisible();
+  const dock = page.locator(".km-dock");
+  const scrollW = await dock.evaluate((el) => el.scrollWidth);
+  const clientW = await dock.evaluate((el) => el.clientWidth);
+  expect(scrollW).toBeLessThanOrEqual(clientW + 1);
+  const cbBtn = bar.getByRole("button", { name: "☑ Checkbox" });
+  await expect(cbBtn).toHaveAttribute("aria-pressed", "false");
+  await cbBtn.click();
+  const nodeCb = page.locator('[data-node-id="2"] input[type="checkbox"]');
+  await expect(nodeCb).toBeVisible();
+  await expect(nodeCb).not.toBeChecked(); // Ô việc adds the checkbox; it never sets done=true
+  await expect(cbBtn).toHaveAttribute("aria-pressed", "true");
+  // App always keeps a selection (root by default): returning to root shrinks
+  // the contextual bar to its root form (Con only), dock unchanged.
+  await page.locator('[data-node-id="1"]').click();
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Làm lại", exact: true })).toBeVisible();
 });
 
 test("Gọn hides the second-language line except on the selected topic; nodes carry a full-text tooltip", async ({ page }) => {
@@ -1342,7 +1370,7 @@ test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar co
   await page.locator('[data-node-id="3"]').click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
-  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(2);
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(4); // ADR 0060: Con/Nhánh/Ô việc/⋯ on mobile
   await bar.getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "＋ Thêm dòng ngang hàng" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "☑ Checkbox" })).toBeVisible();
