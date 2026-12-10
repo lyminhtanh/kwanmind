@@ -1402,6 +1402,7 @@ export function MindmapStudio() {
 
   const restoreExpiringMaps = () => {
     const flushed = withActiveState(lib, map, active.updatedAt);
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const { lib: next, restoredIds } = restoreExpiringTrash(flushed, Date.now());
     if (!restoredIds.length) return;
     setLibEdited(next);
@@ -1438,6 +1439,7 @@ export function MindmapStudio() {
   const deleteMap = (id: string) => {
     const entry = lib.entries.find((e) => e.id === id);
     if (!entry || entry.trashedAt) return;
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     if (!window.confirm(t.deleteMapConfirm.replace("{name}", entry.name).replace("{expiry}", new Date(Date.now() + TRASH_RETENTION_MS).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US")))) return;
     // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const now = Date.now();
@@ -3226,6 +3228,7 @@ export function MindmapStudio() {
   }, [ioOpen, map]);
   const createShareLink = async () => {
     const { encodeShareFragment, estimateShareLength, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, ShareLinkError } = await import("@/lib/share-link");
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const shareOpts = { expiryDays: shareExpiryDays, createdAt: Date.now() } as const;
     // Pre-flight (item #6): warn with the overage BEFORE the privacy confirm,
     // so an oversized map never dead-ends after the user already confirmed.
@@ -3776,6 +3779,7 @@ export function MindmapStudio() {
     const { next, title, warnings } = importConfirm;
     setImportConfirm(null);
     const flushed = withActiveState(lib, map, active.updatedAt);
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     setLibEdited(addLibraryEntry(flushed, { id: newMapId(), name: title, updatedAt: Date.now(), state: next, folderId: null }));
     setIoErr(false);
     setIoMsg(t.impAddedNew.replace("{title}", title) + warnings);
