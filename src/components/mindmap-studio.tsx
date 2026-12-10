@@ -6012,6 +6012,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               session={session}
               onClose={closeFindReplace}
               onReplaceAll={findReplaceAll}
+              onJumpToTopic={goToSearchResult}
               onUndo={undo}
             />
           </div>
@@ -6028,6 +6029,11 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             <CommandPalette
               t={t}
               commands={paletteCommands}
+              topics={session.map.nodes.flatMap((n) => {
+                const label = textOf(n);
+                return label ? [{ id: n.id, label }] : [];
+              })}
+              onSelectTopic={goToSearchResult}
               onClose={() => setPaletteOpen(false)}
             />
           </div>
