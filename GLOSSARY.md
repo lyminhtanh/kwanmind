@@ -29,6 +29,14 @@ _Avoid_: Popover Hiển thị riêng, mở trong mở
 Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem (mở/thu gọn, Trình bày, Khóa sửa, Trợ giúp, rồi dòng chỉ đường `moreStudyHint` “Học và tập trung: mở Ngăn chi tiết tới mục Học và tập trung” ở cuối nhóm — hàng loại (c) mở Ngăn chi tiết, dấu › chỉ ở JSX, không phải toggle). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
 _Avoid_: Thao tác khác (tên cũ), nhóm Xuất file ở đầu menu
 
+**Phạm vi trình bày** (presentation scope, ADR 0087):
+Phạm vi chọn lúc vào Trình bày: Cả Bản đồ (mặc định), Một Nhánh, hoặc Từ Chủ đề đang chọn. Không đổi giữa chừng; thanh trình bày hiện nhãn phạm vi.
+_Avoid_: slide nhánh, chapter
+
+**Nhánh tiếp theo** (next branch, ADR 0087):
+Nút phím B trong thanh trình bày, nhảy tới Chủ đề đầu tiên của nhánh anh em tiếp theo; ở nhánh cuối nó kết thúc lượt trình bày, không mở rộng phạm vi.
+_Avoid_: slide tiếp theo
+
 **Học và tập trung** (Study & Focus):
 Mục trong Ngăn chi tiết (ADR 0062) chứa 3 toggle bật package tùy chọn theo Chủ đề/Việc đang chọn: Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc. 3 toggle không nằm trong menu ⋯ toàn cục (ADR 0062 amend ADR 0055 §4); trong ⋯ chỉ có biển chỉ đường tĩnh `moreStudyHint` cuối nhóm “Làm với Bản đồ này” trỏ tới mục này (ADR 0067).
 _Avoid_: Pomodoro, Zen

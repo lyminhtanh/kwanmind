@@ -28,6 +28,9 @@ import {
   clampManualZoom,
   isOverviewZoom,
   presentationStartIndex,
+  presentationResumeIndex,
+  presentationNextBranchIndex,
+  resolvePresentationBranchRoot,
   FIT_MIN_ZOOM,
   flattenOutline,
   expandAncestors,
@@ -1122,6 +1125,57 @@ test("presentationVirtualState expands ancestors by prefix on a clone only", () 
   // Snapshot untouched, and going back to A's step re-collapses by prefix.
   assert.equal(getTopic(state, a.id).collapsed, true);
   assert.ok(!names(presentationVirtualState(state, steps, 2)).includes("A1"));
+});
+
+test("ADR 0087 scoped presentation: confine, collapsed root, next branch, resume", () => {
+  const file = {
+    langs: ["en"],
+    root: {
+      t: { en: "Root" }, d: { en: "def" }, l: 1,
+      c: [
+        { t: { en: "A" }, d: { en: "def" }, l: 2, c: [{ t: { en: "A1" }, d: { en: "def" }, l: 3 }] },
+        { t: { en: "B" }, d: { en: "def" }, l: 2, c: [{ t: { en: "B1" }, d: { en: "def" }, l: 3 }] },
+        { t: { en: "C" }, d: { en: "def" }, l: 2 },
+      ],
+    },
+  };
+  let state = parseMindmap(file);
+  const byName = (n) => state.nodes.find((x) => x.text.en === n);
+  const [a, a1, b, c] = [byName("A"), byName("A1"), byName("B"), byName("C")];
+  state = setCollapsed(state, a.id, true);
+  // scope confinement + collapsed scope root frozen at overview
+  const scoped = buildPresentationSteps(state, 3, new Set([a.id]), a.id);
+  assert.deepEqual(scoped.map((s) => (s.kind === "overview" ? "overview" : getTopic(state, s.topicId).text.en)), ["overview", "A", "A1"]);
+  const names = (s) => visibleTopics(s, 3).map((n) => n.text.en);
+  assert.deepEqual(names(presentationVirtualState(state, scoped, 0, a.id)), ["A"]);
+  assert.deepEqual(names(presentationVirtualState(state, scoped, 2, a.id)), ["A", "A1"]);
+  assert.ok(!names(presentationVirtualState(state, scoped, 2, a.id)).includes("B"));
+  assert.equal(getTopic(state, a1.id).parent, a.id);
+  // from-topic scope
+  const fromA1 = buildPresentationSteps(state, 3, [], a1.id);
+  assert.deepEqual(fromA1.map((s) => (s.kind === "overview" ? "o" : getTopic(state, s.topicId).text.en)), ["o", "A1"]);
+  // branch resolution: focused wins, else top-level ancestor, root/none -> null
+  assert.equal(resolvePresentationBranchRoot(state, a1.id, b.id), b.id);
+  assert.equal(resolvePresentationBranchRoot(state, a1.id, null), a.id);
+  assert.equal(resolvePresentationBranchRoot(state, null, null), null);
+  assert.equal(resolvePresentationBranchRoot(state, 1, null), null);
+  // next branch whole-map: from deep in A jumps to B step; from B to C; from C ends walk
+  const whole = buildPresentationSteps(state, 3);
+  const idxOf = (steps, id) => steps.findIndex((s) => s.kind === "topic" && s.topicId === id);
+  assert.equal(presentationNextBranchIndex(state, whole, idxOf(whole, a1.id)), idxOf(whole, b.id));
+  assert.equal(presentationNextBranchIndex(state, whole, idxOf(whole, byName("B1").id)), idxOf(whole, c.id));
+  assert.equal(presentationNextBranchIndex(state, whole, idxOf(whole, c.id)), whole.length);
+  // scoped: last sibling ends walk, never widens
+  assert.equal(presentationNextBranchIndex(state, scoped, idxOf(scoped, a.id), a.id), scoped.length);
+  // resume: remembered wins; missing -> nearest ancestor in scope; else selected; else scope root
+  assert.equal(presentationResumeIndex(state, scoped, a1.id, null, a.id), idxOf(scoped, a1.id));
+  assert.equal(presentationResumeIndex(state, scoped, byName("B1").id, null, a.id), idxOf(scoped, a.id));
+  assert.equal(presentationResumeIndex(state, scoped, 999999, a1.id, a.id), idxOf(scoped, a1.id));
+  assert.equal(presentationResumeIndex(state, scoped, null, null, a.id), idxOf(scoped, a.id));
+  // maxLevel still filters inside scope; resume from filtered topic lands on nearest ancestor in scope
+  const shallow = buildPresentationSteps(state, 2, [], a.id);
+  assert.deepEqual(shallow.map((s) => (s.kind === "overview" ? "o" : getTopic(state, s.topicId).text.en)), ["o", "A"]);
+  assert.equal(presentationResumeIndex(state, shallow, a1.id, null, a.id), idxOf(shallow, a.id));
 });
 
 test("serializeMindmap never writes folder metadata", () => {
