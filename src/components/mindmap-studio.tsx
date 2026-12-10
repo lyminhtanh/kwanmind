@@ -905,7 +905,6 @@ export function MindmapStudio() {
   const pomodoroSelRef = useRef(sel);
   const pomodoroLangRef = useRef(curLang);
   const pomodoroUiRef = useRef(ui);
-  const pomodoroFocusRef = useRef(focusMode);
   const pomodoroLockedRef = useRef(locked);
   const storedRailWidth = useSyncExternalStore(subscribeStored, readStoredRailWidth, getNullSnapshot);
   const [railWidthOverride, setRailWidthOverride] = useState<number | null>(null);
@@ -1489,7 +1488,6 @@ export function MindmapStudio() {
     pomodoroSelRef.current = sel;
     pomodoroLangRef.current = curLang;
     pomodoroUiRef.current = ui;
-    pomodoroFocusRef.current = focusMode;
     pomodoroLockedRef.current = locked;
     pomodoroCommitRef.current = commit;
     presentationRef.current = presentation;
@@ -3644,7 +3642,7 @@ export function MindmapStudio() {
       },
     },
     notify: (message) => {
-      if (pomodoroFocusRef.current) return;
+      // Time-up breaks focus silence: show even in Focus mode.
       setPomodoroToast(pomodoroUiRef.current === "en" ? message.en : message.vi);
       if (pomodoroToastTimerRef.current !== null) window.clearTimeout(pomodoroToastTimerRef.current);
       pomodoroToastTimerRef.current = window.setTimeout(() => setPomodoroToast(null), 6000);
@@ -6004,7 +6002,13 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             return <PomodoroPanelComponent t={t} onClose={() => setPomodoroPanelOpen(false)} />;
           })()
         : null}
-      {pomodoroChip && enabledFeatures.has(POMODORO_MANIFEST.id) && !focusMode ? (
+      {pomodoroChip && enabledFeatures.has(POMODORO_MANIFEST.id) ? (
+        focusMode ? (
+          <span className="km-pomodorochip km-pomodorochip-focus" role="status" aria-label={pomodoroChip.label[ui]} data-focus-timer-chip="true">
+            <span>{pomodoroChip.label[ui]}</span>
+            <button type="button" onClick={() => setFocusMode(false)}>{t.exitFocus}</button>
+          </span>
+        ) : (
         <button
           type="button"
           className="km-pomodorochip"
@@ -6013,6 +6017,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         >
           {pomodoroChip.label[ui]}
         </button>
+        )
       ) : null}
       {moveToast && !focusMode ? (
         <div className="km-toast" role="status" data-move-toast="true">
@@ -6020,7 +6025,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           <button type="button" style={{ minHeight: 48 }} onClick={() => { undo(); setMoveToast(false); }}>{t.undone}</button>
         </div>
       ) : null}
-      {pomodoroToast && !focusMode ? (
+      {pomodoroToast ? (
         <div className="km-toast" role="status">
           {pomodoroToast}
         </div>
