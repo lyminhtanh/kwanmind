@@ -3913,7 +3913,7 @@ export function MindmapStudio() {
     commit(next);
     setCurLang(next.langs[0]);
     pick(1);
-    setIoMsg(msg);
+    setIoMsg(msg + t.impReplacedUndo);
   };
   const applyImportAddNew = () => {
     if (!importConfirm) return;
