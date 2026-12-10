@@ -289,6 +289,10 @@ _Avoid_: File JSON (when the map format is meant)
 **Ngôn ngữ chính**:
 The first language of a File bản đồ. Missing translations are filled from it on export.
 
+**Panel File bản đồ**:
+The import/export panel (`JsonPanel`, ADR 0064) as four flow cards in working order: "File & dán JSON" (import/export/copy, file picker, collapsed manual-paste box, and the muted guarded sample reset at its foot) → "Cloud & Đồng bộ" → "Trao đổi định dạng (OPML)" → "Chia sẻ & Xuất bản" (each share action carries only its own one-line privacy warning). EN: "File & paste JSON" / "Cloud & Sync" / "Exchange format (OPML)" / "Share & Publish".
+_Avoid_: một khối phẳng, wall of text, ô dán luôn mở
+
 **Bản mẫu**:
 The built-in Bản đồ a newcomer opens first. It is an ordinary Bản đồ, and resetting brings it back.
 _Avoid_: Bản demo, dữ liệu mẫu
