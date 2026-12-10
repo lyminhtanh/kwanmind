@@ -4954,8 +4954,10 @@ export function MindmapStudio() {
                   <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
                     <span className="km-menuitemrow"><span>{t.moreStudyHint}</span><span aria-hidden="true">›</span></span>
                   </button>
-                  <button role="menuitem" data-testid="more-read-aloud" onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO read-aloud toggle state */}
+                  <button role="menuitem" data-testid="more-read-aloud" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
                     <span>{t.readAloudMenu}</span>
+                    <span aria-hidden="true" className={`km-togglepill${enabledFeatures.has(TTS_MANIFEST.id) ? " on" : ""}`}>{enabledFeatures.has(TTS_MANIFEST.id) ? t.featureOn : t.featureOff}</span>
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupFile}</div>
