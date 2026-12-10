@@ -1,4 +1,4 @@
-# ADR 0062: Ngăn chi tiết — hai nhóm Style/Media & Links, tooltip Mức, switch Việc, Outline tách section
+# ADR 0063: Ngăn chi tiết — hai nhóm Style/Media & Links, tooltip Mức, switch Việc, Outline tách section
 
 Status: accepted (PO redesign panel; implemented). Nguồn: PO redesign Ngăn chi tiết đối chiếu `NotePanel.tsx` thật trên `origin/main@4a08960`. Amend ADR 0050 (gom nhóm theo tần suất) + ADR 0051 (nhãn liệt kê mục bên trong); không supersede. File tên phân biệt với `0050-canvas-empty-context-menu.md` trùng số.
 

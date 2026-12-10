@@ -57,7 +57,7 @@ it returns its Bản đồ to the root and never deletes a Bản đồ.
 The root group of Bản đồ that are in no Thư mục.
 
 **Ngăn chi tiết**:
-The side panel holding the selected topic's Định nghĩa first, then Mức and Hạn, with the Dàn ý jump list below. Display-only decoration sits in two named groups behind ≥48px disclosures (ADR 0062 amending ADR 0050/0051): **Kiểu hiện** (Biểu tượng, Hình dạng, Nhãn màu) and **Ảnh & liên kết** (Ảnh trong node, File đính kèm, Liên kết ngoài), each collapsed by default, remembered per device under `kwanmind.railGroups`; a collapsed group label names only its group and summarises what is already set in that group (`Đã có: …`) without auto-expanding, and opening a group shows one short reassurance line. The Mức hint lives behind an (i) tap beside the Mức label, not as an always-visible line. A non-Việc topic shows one line plus a switch ("Chuyển thành Việc để đặt hạn") instead of a paragraph and a button. The Dàn ý jump list is its own collapsed section at the panel bottom ("Dàn ý · {n} chủ đề con") and closes itself when the Định nghĩa field gains focus. On wide screens it docks beside the canvas, resizable by its edge, and can collapse; under 900px it becomes a two-stop bottom sheet, and the group expands inline inside the sheet.
+The side panel holding the selected topic's Định nghĩa first, then Mức and Hạn, with the Dàn ý jump list below. Display-only decoration sits in two named groups behind ≥48px disclosures (ADR 0063 amending ADR 0050/0051): **Kiểu hiện** (Biểu tượng, Hình dạng, Nhãn màu) and **Ảnh & liên kết** (Ảnh trong node, File đính kèm, Liên kết ngoài), each collapsed by default, remembered per device under `kwanmind.railGroups`; a collapsed group label names only its group and summarises what is already set in that group (`Đã có: …`) without auto-expanding, and opening a group shows one short reassurance line. The Mức hint lives behind an (i) tap beside the Mức label, not as an always-visible line. A non-Việc topic shows one line plus a switch ("Chuyển thành Việc để đặt hạn") instead of a paragraph and a button. The Dàn ý jump list is its own collapsed section at the panel bottom ("Dàn ý · {n} chủ đề con") and closes itself when the Định nghĩa field gains focus. On wide screens it docks beside the canvas, resizable by its edge, and can collapse; under 900px it becomes a two-stop bottom sheet, and the group expands inline inside the sheet.
 _Avoid_: Cột phải, thanh bên
 
 **Chủ đề gốc**:
@@ -257,6 +257,8 @@ The share of done checkbox children under a Chủ đề. It appears only when at
 _Avoid_: Phần trăm hoàn thành (for anything else)
 
 ## Arranging a map
+
+**Hàng Bố cục trong ⋯** (ADR 0060): hàng "Bố cục: {bố cục hiện tại} ›" trong nhóm Xem màn hình của ⋯, mở trang Hiển thị để chọn Bố cục. Bố cục không còn là nút trên header desktop.
 
 **Bố cục tự động**:
 The app places every Chủ đề by its Nhánh. Dragging a topic onto another makes it a Chủ đề con there.

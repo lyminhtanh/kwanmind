@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// ADR 0062 (amends 0050/0051): everyday content first; decoration in two named
+// ADR 0063 (amends 0050/0051): everyday content first; decoration in two named
 // groups (Style / Media & links) collapsed by default, state remembered per
 // device; hintLevel behind an (i) tap; Outline is its own collapsed section
 // that closes when the Định nghĩa field gains focus.
@@ -9,7 +9,8 @@ test("rail groups: definition first, two named groups collapsed, outline collaps
   await page.goto("/");
   await page.evaluate(() => { localStorage.removeItem("kwanmind.railGroups"); localStorage.removeItem("kwanmind.railMore"); });
   await page.reload();
-  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
   const rail = page.locator(".km-rail");
   await expect(rail).toBeVisible();
 
@@ -54,7 +55,8 @@ test("rail groups: definition first, two named groups collapsed, outline collaps
 
   // Remembered on this device across reload (new key kwanmind.railGroups).
   await page.reload();
-  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
   await expect(page.getByTestId("rail-style-toggle")).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#km-rail-style")).toBeAttached();
 });
@@ -63,7 +65,8 @@ test("rail groups: existing decoration is summarised per group without auto-expa
   await page.goto("/");
   await page.evaluate(() => localStorage.setItem("kwanmind.railGroups", JSON.stringify({ style: false, media: false })));
   await page.reload();
-  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
   await expect(page.locator(".km-rail")).toBeVisible();
   for (const testId of ["rail-style-toggle", "rail-media-toggle"]) {
     const toggle = page.getByTestId(testId);
@@ -76,10 +79,11 @@ test("rail groups: existing decoration is summarised per group without auto-expa
   }
 });
 
-// ADR 0062: a plain topic shows one line + switch; turning it on reveals the due group.
+// ADR 0063: a plain topic shows one line + switch; turning it on reveals the due group.
 test("due note: plain topic shows switch line, turning on reveals the due group", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
   const rail = page.locator(".km-rail");
   await expect(rail).toBeVisible();
   await expect(page.getByTestId("due-note-non-task")).toBeHidden(); // root: no note
