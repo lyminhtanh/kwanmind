@@ -53,6 +53,9 @@ interface Props {
   /** ADR 0074 Phase 1: coach entry at dead ends (share too-large, disabled save). */
   onAskAssistant?: (topic: string) => void;
   multiLang?: boolean;
+  /** Tab shown on open: the Cloud header entry opens on "cloud" so the rail
+   * highlight (aria-current) always matches the visible card. */
+  initialTab?: TabId;
 }
 
 type TabId = "file" | "cloud" | "opml" | "share" | "extai";
@@ -88,6 +91,7 @@ export function JsonPanel({
   extAiEntries,
   onAskAssistant,
   multiLang,
+  initialTab,
 }: Props) {
   const opmlFileRef = useRef<HTMLInputElement | null>(null);
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -162,7 +166,7 @@ export function JsonPanel({
   const jsonFileRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
-  const [tab, setTab] = useState<TabId>("file");
+  const [tab, setTab] = useState<TabId>(initialTab ?? "file");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
   const [jsonFileName, setJsonFileName] = useState<string | null>(null);
@@ -223,11 +227,9 @@ export function JsonPanel({
   const primary: { label: string; run: () => void } | null =
     activeTab === "file"
       ? { label: onExportFile ? t.expFile : t.exp, run: onExportFile ?? withPaste(onExport) }
-      : activeTab === "cloud" && cloud?.fileName && onSaveCloud
-        ? { label: t.saveToCloud, run: onSaveCloud }
-        : activeTab === "cloud" && onSaveToDrive
-          ? { label: t.saveToDrive, run: driveSave }
-        : activeTab === "opml" && onExportOpml
+        : activeTab === "cloud" && cloud?.fileName && onSaveCloud
+          ? { label: t.saveToCloud, run: onSaveCloud }
+          : activeTab === "opml" && onExportOpml
           ? { label: t.exportOpml, run: onExportOpml }
           : activeTab === "share" && onShareLink
             ? { label: t.shareLink, run: onShareLink }
@@ -398,6 +400,7 @@ export function JsonPanel({
                     <p className="km-hint">{t.cloudDriveNote} {cloud.supported ? t.driveDesktopHint : t.cloudUnsupported}</p>
                   </>
                 )}
+                <p className="km-hint">{t.cloudMediaNote}</p>
                 {cloudDiscover ? (
                   <div className="km-iorest">
                     <span className="km-iorest-label">{t.cloudDiscoverTitle}</span>
