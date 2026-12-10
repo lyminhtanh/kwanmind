@@ -1,4 +1,4 @@
-# ADR 0088 — Trường tuỳ ý theo Chủ đề: chưa làm bản đầy đủ; chỉ duyệt lát cắt Text hẹp nếu sau này làm (PO: người quen Notion/Obsidian, EU vòng 4 luồng 11)
+# ADR 0089 — Trường tuỳ ý theo Chủ đề: chưa làm bản đầy đủ; chỉ duyệt lát cắt Text hẹp nếu sau này làm (PO: người quen Notion/Obsidian, EU vòng 4 luồng 11)
 
 ## Bối cảnh
 
