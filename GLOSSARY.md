@@ -258,6 +258,8 @@ _Avoid_: Phần trăm hoàn thành (for anything else)
 
 ## Arranging a map
 
+**Hàng Bố cục trong ⋯** (ADR 0060): hàng "Bố cục: {bố cục hiện tại} ›" trong nhóm Xem màn hình của ⋯, mở trang Hiển thị để chọn Bố cục. Bố cục không còn là nút trên header desktop.
+
 **Bố cục tự động**:
 The app places every Chủ đề by its Nhánh. Dragging a topic onto another makes it a Chủ đề con there.
 _Avoid_: Auto layout (in Vietnamese prose)
