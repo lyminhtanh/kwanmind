@@ -13,7 +13,7 @@ import {
   RADIAL_RING_GAP,
   normalizeLayoutMode,
   setLibraryEntryLayout,
-  setTopicColor, normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS,
+  setTopicColor, setTopicColorForBranch, normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS,
   blankState,
   boundsOfSized,
   buildPresentationSteps,
@@ -1333,6 +1333,16 @@ test("topic colour soft filter + counts (ADR 0041 #6/#7)", () => {
   assert.equal(topicColorDimmedIds(s,null).size, 0);
   assert.equal(setTopicColor(s,a.id,"bogus"), s);
   assert.equal(getTopic(setTopicColor(s,a.id,null),a.id).color, null);
+});
+test("setTopicColorForBranch colours branch in one pure step, siblings untouched", () => {
+  let s = blankState("en"); const a = addTopic(s,1,"en","A"); s=a.state; const b=addTopic(s,1,"en","B"); s=b.state;
+  const a1 = addTopic(s,a.id,"en","A1"); s=a1.state; const a2 = addTopic(s,a1.id,"en","A2"); s=a2.state;
+  const br = setTopicColorForBranch(s, a.id, "lavender");
+  assert.equal(getTopic(br,a.id).color, "lavender"); assert.equal(getTopic(br,a1.id).color, "lavender"); assert.equal(getTopic(br,a2.id).color, "lavender");
+  assert.equal(getTopic(br,b.id).color ?? null, null); assert.equal(getTopic(s,a.id).color ?? null, null); // pure: input unchanged
+  assert.equal(setTopicColorForBranch(s,a.id,"bogus"), s);
+  assert.equal(getTopic(setTopicColorForBranch(br,a.id,null),a1.id).color ?? null, null);
+  assert.equal(getTopic(setTopicColorForBranch(s,a.id,"neutral"),a1.id).color ?? null, null);
 });
 
 test("ADR0048 outline indent/outdent targets", () => {

@@ -72,6 +72,7 @@ import {
   removeAttachment,
   setTopicShape,
   setTopicColor,
+  setTopicColorForBranch,
   normalizeTopicColor,
   topicColorDimmedIds,
   type TopicColor,
@@ -6067,6 +6068,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             colorLabels={topicColorLabels}
             onPickColor={(id) => { if (selected && !locked) commit(setTopicColor(map, selected.id, id)); }}
             onRemoveColor={() => { if (selected && !locked) commit(setTopicColor(map, selected.id, null)); }}
+            onApplyColorToBranch={() => { if (selected && !locked && selected.color) commit(setTopicColorForBranch(map, selected.id, selected.color)); }}
           />
         </div>
       </section>
