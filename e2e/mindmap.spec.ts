@@ -140,6 +140,31 @@ test("focus mode hides chrome and exits on Escape", async ({ page }) => {
   await expect(page.getByRole("button", { name: "＋ Chủ đề con" })).toBeVisible();
 });
 
+test("pomodoro: timer chip stays visible in focus mode with exit, time-up toast breaks focus silence", async ({ page }) => {
+  await page.clock.install();
+  await seedPomodoroStorage(page);
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.locator('[data-node-id="2"]').click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
+  const panel = page.getByTestId("pomodoro-panel");
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "Bắt đầu" }).click();
+  await expect(page.locator(".km-pomodorochip")).toContainText("Làm 10:00");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: /Chế độ tập trung/ }).click();
+  const focusChip = page.locator("[data-focus-timer-chip]");
+  await expect(focusChip).toBeVisible();
+  await expect(focusChip).toContainText("Làm 10:00");
+  await page.clock.fastForward(10 * 60 * 1000);
+  await expect(page.locator(".km-toast")).toBeVisible();
+  await focusChip.getByRole("button", { name: "Thoát chế độ tập trung" }).click();
+  await expect(page.locator(".km-top")).toBeVisible();
+  await expect(page.locator(".km-pomodorochip")).toBeVisible();
+});
+
 test("no permanent hints or shortcuts table on the main screen", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".km-keys")).toHaveCount(0);
