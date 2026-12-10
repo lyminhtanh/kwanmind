@@ -7,9 +7,11 @@ slice 2 `due.ts` (#284), slice 3 `presentation.ts` (#285), slice 4 `node-media.t
 slice 5 `tree.ts` (#288), slice 6 `fit.ts` (#292), slice 7 `node-size.ts` (#296),
 slice 8 `visibility.ts` ([PR #298](https://github.com/lyminhtanh/kwanmind/pull/298)),
 slice 9 `outline-search.ts` ([PR #302](https://github.com/lyminhtanh/kwanmind/pull/302)),
-slice 10 `library-search.ts` ([PR #303](https://github.com/lyminhtanh/kwanmind/pull/303)).
-Đang mở: slice 11 library folders/trash ([PR #306](https://github.com/lyminhtanh/kwanmind/pull/306)),
-slice 12 topic-color helpers ([PR #305](https://github.com/lyminhtanh/kwanmind/pull/305)); cả hai đang conflicting với `main` tại thời điểm cập nhật.
+slice 10 `library-search.ts` ([PR #303](https://github.com/lyminhtanh/kwanmind/pull/303)),
+slice 11 library folders/trash ([PR #306](https://github.com/lyminhtanh/kwanmind/pull/306)),
+slice 12 topic-color helpers ([PR #305](https://github.com/lyminhtanh/kwanmind/pull/305)),
+slice 14 topic media setters ([PR #309](https://github.com/lyminhtanh/kwanmind/pull/309)).
+Đang mở: slice 13 layout-mode ([PR #308](https://github.com/lyminhtanh/kwanmind/pull/308)).
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và toàn bộ lát UI-state L5–L7 chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 
