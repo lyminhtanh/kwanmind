@@ -73,7 +73,7 @@ import {
   moveLibraryEntry,
   removeLibraryFolder,
   renameLibraryFolder,
-  parseMindmapDetailed,
+  parseMindmapDetailed, parseMindmapTextDetailed,
   visibleTopics,
   withActiveState,
   type LibraryState,
@@ -1636,7 +1636,7 @@ export function MindmapStudio() {
   const saveExternalAi = (raw: string): boolean => {
     let state: ReturnType<typeof parseMindmapDetailed>["state"];
     try {
-      state = parseMindmapDetailed(JSON.parse(raw) as unknown).state;
+      state = parseMindmapTextDetailed(raw).state;
     } catch (err) {
       ioFeedback(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
       return false;
@@ -2999,7 +2999,7 @@ export function MindmapStudio() {
   const serializeMap = (m: MapState) =>
     JSON.stringify(serializeMindmap(m, m.langs[0]).file, null, 2);
   const normalizeCloudText = (text: string) =>
-    serializeMap(parseMindmapDetailed(JSON.parse(text) as unknown).state);
+    serializeMap(parseMindmapTextDetailed(text).state);
   const applyCloudRecord = async (rec: CloudLinkRecord) => {
     await putCloudLink(rec);
     setCloudRecords((prev) => ({ ...prev, [rec.entryId]: rec }));
@@ -3181,7 +3181,7 @@ export function MindmapStudio() {
     let parsed: ReturnType<typeof parseMindmapDetailed>;
     try {
       const text = await (await handle.getFile()).text();
-      parsed = parseMindmapDetailed(JSON.parse(text) as unknown);
+      parsed = parseMindmapTextDetailed(text);
     } catch (err) {
       setLibOpen(false);
       setIoOpen(true);
@@ -3662,9 +3662,8 @@ export function MindmapStudio() {
 
   const doImport = (raw: string) => {
     try {
-      const { state: next, skippedIcons, skippedExternalLinks, skippedShapes } = parseMindmapDetailed(
-        JSON.parse(raw) as unknown,
-      );
+      const { state: next, skippedIcons, skippedExternalLinks, skippedShapes } =
+        parseMindmapTextDetailed(raw);
       setIoErr(false);
       let msg = ui === "vi" ? `Đã nhập ${next.nodes.length} chủ đề.` : `Imported ${next.nodes.length} topics.`;
       if (skippedIcons.length) {
