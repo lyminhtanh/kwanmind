@@ -174,6 +174,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-outline-item { display: flex; justify-content: space-between; gap: calc(var(--space-xs) * 1.5); padding: calc(var(--space-xs) * 1.5) calc(var(--space-xs) * 2.5); border-radius: var(--radius-control); cursor: pointer; font-size: var(--text-sm); }
 .km-outline-item:hover { background: var(--chip); }
 .km-outline-item.on { background: var(--accent-soft); color: var(--on-accent-soft); font-weight: 600; }
+.km-rail-outline-row { min-height: var(--control-min); width: 100%; text-align: left; background: transparent; }
 .km-ol { border-radius: var(--radius-sheet); padding: calc(var(--space-xs) * 4.5) calc(var(--space-xs) * 5.5); height: 100%; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--surface); }
 .km-ol ul { list-style: none; margin: 0; padding-left: calc(var(--space-xs) * 5.5); }
 .km-ol > ul { padding: 0; }
