@@ -6500,7 +6500,24 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                   const ancestorLabel = textOf(cur);
                   if (ancestorLabel) path.unshift(ancestorLabel);
                 }
-                return [{ id: n.id, label, ...(path.length ? { path } : {}) }];
+                // EU v6 luồng 18 điểm 1: search every language's text + Định nghĩa,
+                // like the Dàn ý (searchOutlineDetailed), not only the current label.
+                const langs = [...new Set([...session.map.langs, ...Object.keys(n.text), ...Object.keys(n.def)])];
+                const searchParts: string[] = [];
+                const searchVariants: { field: "text" | "def"; lang: string | null; text: string }[] = [];
+                const seenVariant = new Set<string>();
+                for (const lang of langs) {
+                  for (const field of ["text", "def"] as const) {
+                    const value = field === "text" ? n.text[lang] : n.def[lang];
+                    if (!value) continue;
+                    searchParts.push(value);
+                    if (field === "def" || lang !== curLang) {
+                      const key = `${field}\0${lang}\0${value}`;
+                      if (!seenVariant.has(key)) { seenVariant.add(key); searchVariants.push({ field, lang, text: value }); }
+                    }
+                  }
+                }
+                return [{ id: n.id, label, ...(path.length ? { path } : {}), searchText: searchParts.join("\n"), ...(searchVariants.length ? { searchVariants } : {}) }];
               })}
               onSelectTopic={goToSearchResult}
               onClose={() => setPaletteOpen(false)}

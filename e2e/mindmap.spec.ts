@@ -1448,6 +1448,20 @@ test("command palette topic results show the ancestor path under the label; comm
   await expect(palette.locator(".km-paletteitem").first().locator(".km-palettepath")).toHaveCount(0);
 });
 
+test("command palette topic search matches a word only in a Định nghĩa and names where it matched", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="1"]').click();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
+  const box = page.getByRole("textbox", { name: "Tìm lệnh" });
+  // EU v6 luồng 18 điểm 1: "predicts" occurs only in the root's en Định nghĩa,
+  // never in a topic name — the palette must still find the Chủ đề (like Dàn ý).
+  await box.fill("predicts");
+  const topicItem = palette.locator(".km-paletteitem").first();
+  await expect(topicItem).toContainText("Next Token Prediction");
+  await expect(topicItem.locator(".km-palettepath").filter({ hasText: "Khớp trong en — Định nghĩa" })).toHaveCount(1);
+});
+
 test("command palette while editing commits the draft instead of losing it", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="2"]').dblclick();
