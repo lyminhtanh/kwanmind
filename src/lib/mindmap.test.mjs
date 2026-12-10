@@ -22,6 +22,7 @@ import {
   OUTLINE_FIRST_WIDTH_RATIO,
   shouldOpenOutlineFirst,
   childrenOf,
+  hiddenDescendantCount,
   countFindReplace,
   listFindMatches,
   fitView,
@@ -1529,4 +1530,20 @@ test("library search: name match ranks before topic text and definition (any lan
   assert.equal(librarySearchRank(byDef, "photosynthesis"), 2);
   assert.equal(librarySearchRank(no, "cay xanh"), -1);
   assert.equal(LIBRARY_SEARCH_MAX_RESULTS, 20);
+});
+
+test("hiddenDescendantCount counts every topic under a branch; leaf/unknown are 0", () => {
+  const st = parseMindmap({ langs: ["en"], root: { t: { en: "Root" }, d: { en: "def" }, l: 1, c: [
+    { t: { en: "A" }, d: { en: "def" }, l: 2, collapsed: true, c: [
+      { t: { en: "A1" }, d: { en: "def" }, l: 3, c: [{ t: { en: "A1a" }, d: { en: "def" }, l: 3 }] },
+      { t: { en: "A2" }, d: { en: "def" }, l: 3 },
+    ] },
+    { t: { en: "B" }, d: { en: "def" }, l: 2 },
+  ] } });
+  const byText = (t) => st.nodes.find((n) => n.text.en === t).id;
+  assert.equal(hiddenDescendantCount(st, byText("A")), 3);
+  assert.equal(hiddenDescendantCount(st, byText("A1")), 1);
+  assert.equal(hiddenDescendantCount(st, byText("A2")), 0);
+  assert.equal(hiddenDescendantCount(st, byText("Root")), 5);
+  assert.equal(hiddenDescendantCount(st, 999999), 0);
 });

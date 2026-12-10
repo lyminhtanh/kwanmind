@@ -2,12 +2,13 @@ import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type R
 import type { StudioStrings } from "./strings";
 import { IconPicker } from "./IconPicker";
 import { ShapePicker } from "./ShapePicker";
+import { ImageViewer } from "./ImageViewer";
 import type { TopicColor, TopicShape } from "@/lib/mindmap";
 const TopicColorPicker = lazy(() => import("./TopicColorPicker"));
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 
 const GROUPS_KEY = "kwanmind.railGroups";
-import { normalizeExternalUrl, type AttachmentRef, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/mindmap";
+import { normalizeExternalUrl, type AttachmentRef, type Recurrence, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/mindmap";
 
 export interface AsideRow {
   id: number;
@@ -57,6 +58,8 @@ interface Props {
   onExternalUrlChange?: (value: string) => void;
   dueValue?: string | null;
   onDueChange?: (value: string | null) => void;
+  rptValue?: Recurrence | null;
+  onRptChange?: (value: Recurrence | null) => void;
   /** ADR 0045 amend: non-task (non-root) topics get an explanatory due note + make-task action instead of a hidden due group. */
   onMakeTask?: () => void;
   imageUrl?: string | null;
@@ -114,6 +117,8 @@ export function NotePanel({
   externalUrl = null,
   onExternalUrlChange,
   dueValue = null,
+  rptValue = null,
+  onRptChange,
   onDueChange,
   onMakeTask,
   imageUrl = null,
@@ -134,6 +139,7 @@ export function NotePanel({
 }: Props) {
   const [urlError, setUrlError] = useState(false);
   const [pendingMediaRemove, setPendingMediaRemove] = useState<"image" | string | null>(null);
+  const [imageViewerOpen, setImageViewerOpen] = useState(false);
   const keepMediaBtnRef = useRef<HTMLButtonElement | null>(null);
   const [pendingKey, setPendingKey] = useState("");
   const crumbsKey = crumbs.join(">") + "|" + definition;
@@ -367,6 +373,13 @@ export function NotePanel({
               {dueValue || dueDraft ? (<button type="button" data-testid="due-clear" onMouseDown={(e) => e.preventDefault()} onClick={() => { setDueError(false); setDueDraft(null); setDueFoldOpen(false); setDueReset((n) => n + 1); onDueChange(null); }} disabled={locked} style={{ minHeight: "var(--control-min)" }}>{t.dueClear}</button>) : null}
             </div>
             {dueError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{t.dueInvalid}</div> : null}
+            {onRptChange ? (<div style={{ marginTop: 8 }} data-testid="rpt-group">
+              <label className="km-lb" htmlFor="km-rpt">{t.rptLabel}</label>
+              <select id="km-rpt" aria-label={t.rptLabel} disabled={locked || !dueValue} value={rptValue ?? ""} onChange={(e) => onRptChange(e.currentTarget.value ? e.currentTarget.value as Recurrence : null)} style={{ display: "block", width: "100%", marginTop: 4, minHeight: "var(--control-min)" }}>
+                <option value="">{t.rptNone}</option><option value="daily">{t.rptDaily}</option><option value="weekly">{t.rptWeekly}</option><option value="monthly">{t.rptMonthly}</option>
+              </select>
+              {!dueValue ? <div className="km-lb" role="note" style={{ marginTop: 4 }}>{t.rptNeedDue}</div> : null}
+            </div>) : null}
             </>) : null}
           </div>
         ) : onMakeTask && !selectedIsRoot ? (
@@ -453,7 +466,8 @@ export function NotePanel({
             <span className="km-lb">{t.nodeImage}</span>
             {imageUrl ? (
               <div>
-                <img src={imageUrl} alt="" style={{ display: "block", width: "100%", maxHeight: 160, objectFit: "cover", borderRadius: 8, marginTop: 4 }} />
+                <button type="button" className="km-railnodeimg" aria-label={t.viewImageFull} title={t.viewImageFull} onClick={() => setImageViewerOpen(true)}><img src={imageUrl} alt="" style={{ display: "block", width: "100%", height: "100%", maxHeight: 160, objectFit: "cover" }} /></button>
+                {imageViewerOpen ? <ImageViewer src={imageUrl} alt={t.viewImageFull} closeLabel={t.closeImageViewer} onClose={() => setImageViewerOpen(false)} /> : null}
                 {onRemoveImage ? (pendingMediaRemove === "image" ? (
                   <div role="alert" style={{ marginTop: 6 }} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setPendingMediaRemove(null); } }}>
                     <div className="km-lb">{t.removeImageConfirm}</div>
@@ -580,15 +594,17 @@ export function NotePanel({
       {outlineOpen ? (
       <div id="km-rail-outline">
         {rows.map((row) => (
-          <div
+          <button
+            type="button"
             key={row.id}
-            className={`km-outline-item ${row.active ? "on" : ""}`}
+            data-testid="rail-outline-row"
+            className={`km-outline-item km-rail-outline-row ${row.active ? "on" : ""}`}
             aria-label={`${row.text} (${t.level} ${row.level})`}
             style={{ paddingLeft: 10 + row.depth * 12 }}
             onClick={() => onJump(row.id)}
           >
             <span>{row.text}</span>
-          </div>
+          </button>
         ))}
       </div>
       ) : null}

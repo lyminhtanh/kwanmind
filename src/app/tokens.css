@@ -139,6 +139,7 @@
   --tracking-title: -0.01em;
   --tracking-wide: 0.06em;
   --control-min: 48px;
+  --km-toast-clear: calc(var(--space-xl) * 3 + var(--space-md) + env(safe-area-inset-bottom, 0px)); /* toast bottom offset shared by .km-toast and outline scroll clearance */
   --io-rail: calc(var(--space-xl) * 9); /* ADR 0064 amend: split-pane rail ~215px from the space scale */
   --mapname-w: calc(var(--space-xl) * 8 + var(--space-sm)); /* 200px header map-name cap (default) */
   --mapname-w-wide: calc(var(--space-xl) * 13 + var(--space-sm)); /* 320px at >=1400px header container */
