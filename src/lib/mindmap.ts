@@ -213,16 +213,16 @@ export const MAX_LEVEL = 3;
  *  previous column. Bố cục tự do keeps NODE_W/NODE_H exactly. */
 export const AUTO_NODE_W_MIN = 200;
 export const AUTO_NODE_W_MAX = 320;
-/** ADR 0060: root (id 1) may stretch wider in auto-like layouts so its
+/** ADR 0061: root (id 1) may stretch wider in auto-like layouts so its
  *  label is less often truncated; still clamped + ellipsised, never unbounded. */
 export const AUTO_NODE_W_MAX_ROOT = 420;
 export type NodeRole = "root" | "branch" | "leaf";
-/** Role from tree structure, not the lesson-depth `level` field (ADR 0060). */
+/** Role from tree structure, not the lesson-depth `level` field (ADR 0061). */
 export function nodeRole(topic: Topic): NodeRole {
   if (topic.id === 1) return "root";
   return topic.parent === 1 ? "branch" : "leaf";
 }
-/** Leaf primary font in exports (ADR 0060); canvas mirrors via --text-node-leaf. */
+/** Leaf primary font in exports (ADR 0061); canvas mirrors via --text-node-leaf. */
 export const LEAF_FONT_SIZE = 12;
 export const NODE_FONT_SIZE = 14;
 export const AUTO_NODE_CHAR_W = 7;

@@ -1256,7 +1256,7 @@ test("ADR 0056 outlineMoveByStep swaps one sibling step, edges/root unchanged", 
   assert.equal(outlineMoveByStep(s0, 1, 1), s0);
 });
 
-test("ADR 0060 nodeRole from tree position, not level field", async () => {
+test("ADR 0061 nodeRole from tree position, not level field", async () => {
   const { nodeRole } = await import("./mindmap.ts");
   const s = sampleState();
   assert.equal(nodeRole(s.nodes.find((n) => n.id === 1)), "root");
@@ -1265,7 +1265,7 @@ test("ADR 0060 nodeRole from tree position, not level field", async () => {
     assert.equal(nodeRole(n), n.parent === 1 ? "branch" : "leaf", `node ${n.id}`);
   }
 });
-test("ADR 0060 root auto width ceiling 420, others 320, free unchanged", async () => {
+test("ADR 0061 root auto width ceiling 420, others 320, free unchanged", async () => {
   const { nodeSizeFor, topicSize, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT } = await import("./mindmap.ts");
   const s = sampleState();
   const long = "x".repeat(80);

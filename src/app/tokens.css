@@ -128,7 +128,7 @@
   --text-control: 0.875rem;
   --text-base: 0.9375rem;
   --text-node-sub: 0.6875rem;
-  --text-node-leaf: 0.75rem; /* ADR 0060: leaf primary smaller; easy-read floor in globals.css */
+  --text-node-leaf: 0.75rem; /* ADR 0061: leaf primary smaller; easy-read floor in globals.css */
   --text-lg: 1.25rem;
   --text-easy: 17px;
   --leading-tight: 1.15;

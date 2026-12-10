@@ -374,7 +374,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       page.drawText(line, {
         x: textX,
         y: H - (blockTop + 13 + i * 18),
-        size: n.id === 1 || n.parent === 1 ? 14 : 12, // ADR 0060 leaf parity with SVG/canvas
+        size: n.id === 1 || n.parent === 1 ? 14 : 12, // ADR 0061 leaf parity with SVG/canvas
         font,
         color: textC,
       });

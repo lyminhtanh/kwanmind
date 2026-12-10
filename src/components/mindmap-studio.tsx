@@ -564,7 +564,7 @@ export function MindmapStudio() {
   const setCurLang = (lang: string) => setCurSel(lang);
   const mode: LayoutMode = normalizeLayoutMode(active.layout);
   const [hullPrefs, setHullPrefs] = useState<Record<string, boolean>>(() => readHullPrefs());
-  const hullOn = hullPrefs[active.id] === true; // ADR 0060: hulls off by default, toggle kept
+  const hullOn = hullPrefs[active.id] === true; // ADR 0061: hulls off by default, toggle kept
   const setHullOn = (on: boolean) => {
     setHullPrefs((prev) => {
       const next = { ...prev, [active.id]: on };
@@ -3748,7 +3748,7 @@ export function MindmapStudio() {
   // the scaled world; it does not, so the bar drifted off the selected
   // topic as soon as zoom differed from 1.
   const fbButton = 48; // --control-min (ADR 0044); label row adds ~26px height / wider buttons
-  // ADR 0060: floatbar text labels are full-length on wide screens (wider than
+  // ADR 0061: floatbar text labels are full-length on wide screens (wider than
   // the old per-button estimate), so measure the real bar width and use it for
   // placement; at <=480px labels are hidden, leaving the icon-only bar.
   const fbRef = useRef<HTMLDivElement | null>(null);

@@ -21,7 +21,7 @@ Danh sách lệnh của một Chủ đề (canvas) hoặc một hàng Thư việ
 _Avoid_: Menu chuột phải (when the trigger is long-press or keyboard)
 
 **Trang con trong ⋯**:
-Hiển thị và Công cụ phụ trợ là các trang con (ADR 0055, ADR 0060) trong cùng một popover ⋯ có trần chiều cao `min(100dvh-120px, 640px)` và cuộn nội bộ. Hàng lệnh bị tắt (Mở rộng/Thu gọn tất cả) hiện lý do ngay trên hàng bằng `aria-disabled` (vẫn focus được), không dùng `disabled` thuần.
+Hiển thị và Công cụ phụ trợ là các trang con (ADR 0055, ADR 0061) trong cùng một popover ⋯ có trần chiều cao `min(100dvh-120px, 640px)` và cuộn nội bộ. Hàng lệnh bị tắt (Mở rộng/Thu gọn tất cả) hiện lý do ngay trên hàng bằng `aria-disabled` (vẫn focus được), không dùng `disabled` thuần.
 Hiển thị là trang thứ hai trong cùng một popover ⋯ (ADR 0055), không phải popover riêng mở-chồng-lên. Mở ⋯ là trang danh sách; chạm “Hiển thị” chuyển trang trong cùng popover, nút ⋯ giữ trạng thái đang chọn; đầu trang Hiển thị có nút “← Quay lại — Xem thêm” (≥48px). Esc hoặc bấm scrim ở trang Hiển thị lùi về trang ⋯ (focus về hàng Hiển thị) thay vì đóng thẳng ra canvas; Esc/scrim ở trang ⋯ mới đóng hẳn.
 _Avoid_: Popover Hiển thị riêng, mở trong mở
 
@@ -238,7 +238,7 @@ _Avoid_: Mô tả
 The one persistent line attached to the canvas on the very first open on a device (ADR 0049): it says the open Bản đồ is the Bản mẫu they may freely edit and Hoàn tác, how to start editing/adding, and carries the word buttons "Vẽ bản đồ đầu tiên" (opens the Trợ lý first-map flow) and — only when templates are really in the build — "Bắt đầu từ mẫu"; it never auto-hides, suppresses smart hints while visible, and is remembered only on the device (`kwanmind.welcome.v1`). _Avoid_: modal chào mừng, tour hướng dẫn, banner quảng cáo
 
 **Dàn ý**:
-A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them. Since ADR 0048 it is also editable inline: tap/click selects (syncing the canvas selection), double-click/F2/second tap edits, Enter adds a sibling row, Tab/Shift+Tab indent/outdent, and the ⋮⋮ grip reorders. Since ADR 0060 (amending ADR 0049) the selected/editing row shows full visible action labels (`⤢ Tới Bản đồ`, `＋ Thêm Chủ đề con`, `＋ Thêm dòng ngang hàng`, `↪ Thụt cấp`, `↩ Lùi cấp`, `↑ Chuyển lên`/`↓ Chuyển xuống`, grip `⋮⋮ Kéo để chuyển thứ tự`; full `title`/`aria-label` kept), wrapping to a second line inside the row when narrow instead of shrinking or clipping, and in search or only-unfinished mode rename is allowed but structural ops (add/indent/drag) stay off with a banner saying so. _Avoid_: Outline (in Vietnamese UI text)
+A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them. Since ADR 0048 it is also editable inline: tap/click selects (syncing the canvas selection), double-click/F2/second tap edits, Enter adds a sibling row, Tab/Shift+Tab indent/outdent, and the ⋮⋮ grip reorders. Since ADR 0061 (amending ADR 0049) the selected/editing row shows full visible action labels (`⤢ Tới Bản đồ`, `＋ Thêm Chủ đề con`, `＋ Thêm dòng ngang hàng`, `↪ Thụt cấp`, `↩ Lùi cấp`, `↑ Chuyển lên`/`↓ Chuyển xuống`, grip `⋮⋮ Kéo để chuyển thứ tự`; full `title`/`aria-label` kept), wrapping to a second line inside the row when narrow instead of shrinking or clipping, and in search or only-unfinished mode rename is allowed but structural ops (add/indent/drag) stay off with a banner saying so. _Avoid_: Outline (in Vietnamese UI text)
 
 **Việc**:
 A Chủ đề whose checkbox exists — the thing the person ticks when done. Unfinished = unticked. _Avoid_: Task/Todo item (confuses Việc with Bài)
@@ -361,9 +361,9 @@ At ≤480px Thư viện and ⋯ Thêm always show on the header with text labels
 _Avoid_: hiding Thư viện/Trợ lý entirely when narrow, dropping lock/cloud status signals
 
 **Vai trò node (Root / Branch / Leaf)**:
-Root là Chủ đề gốc (id 1); Branch là con trực tiếp của Root; Leaf là mọi node còn lại — suy từ vị trí cây, không từ trường level bài học. Leaf chữ nhỏ hơn một bậc (sàn easy-read 16px), hull mặc định tắt (ADR 0060).
+Root là Chủ đề gốc (id 1); Branch là con trực tiếp của Root; Leaf là mọi node còn lại — suy từ vị trí cây, không từ trường level bài học. Leaf chữ nhỏ hơn một bậc (sàn easy-read 16px), hull mặc định tắt (ADR 0061).
 _Avoid_: gọi node theo level 1/2/3 là Branch/Leaf
 
 **Node role (Root / Branch / Leaf)**:
-Root is the root topic (id 1); Branch is a direct child of Root; Leaf is every other node — derived from tree position, not the lesson level field. Leaf primary text is one step smaller (easy-read floor 16px) and branch hulls default off (ADR 0060).
+Root is the root topic (id 1); Branch is a direct child of Root; Leaf is every other node — derived from tree position, not the lesson level field. Leaf primary text is one step smaller (easy-read floor 16px) and branch hulls default off (ADR 0061).
 _Avoid_: calling level 1/2/3 nodes Branch/Leaf
