@@ -2398,6 +2398,16 @@ export function restoreLibraryEntry(lib: LibraryState, id: string): LibraryState
   };
 }
 
+/** Empty the whole Trash now (ADR 0082 #4): hard-purge every trashed entry. */
+export function purgeAllTrash(lib: LibraryState): { lib: LibraryState; purgedIds: string[] } {
+  const purgedIds = lib.entries.filter((e) => e.trashedAt != null).map((e) => e.id);
+  if (!purgedIds.length) return { lib, purgedIds };
+  const entries = lib.entries.filter((e) => e.trashedAt == null);
+  if (!entries.length) return { lib, purgedIds: [] };
+  const activeId = entries.some((e) => e.id === lib.activeId) ? lib.activeId : entries[0].id;
+  return { lib: { ...lib, entries, activeId }, purgedIds };
+}
+
 /** Purge every trashed entry older than the retention window (ADR 0053). */
 export function purgeExpiredTrash(lib: LibraryState, now: number): { lib: LibraryState; purgedIds: string[] } {
   const purgedIds = lib.entries.filter((e) => e.trashedAt != null && now - e.trashedAt >= TRASH_RETENTION_MS).map((e) => e.id);
