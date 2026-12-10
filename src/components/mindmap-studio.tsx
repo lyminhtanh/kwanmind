@@ -3741,10 +3741,21 @@ export function MindmapStudio() {
   // the scaled world; it does not, so the bar drifted off the selected
   // topic as soon as zoom differed from 1.
   const fbButton = 48; // --control-min (ADR 0044); label row adds ~26px height / wider buttons
-  // ADR 0060: floatbar text labels are full-length on wide screens; at
-  // <=480px they are hidden (icon-only bar, full text in the \u22ef menu), so
-  // the narrow estimate stays the original one.
-  const fbEstW = floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
+  // ADR 0060: floatbar text labels are full-length on wide screens (wider than
+  // the old per-button estimate), so measure the real bar width and use it for
+  // placement; at <=480px labels are hidden, leaving the icon-only bar.
+  const fbRef = useRef<HTMLDivElement | null>(null);
+  const [fbMeasW, setFbMeasW] = useState(0);
+  useEffect(() => {
+    const el = fbRef.current;
+    if (!showFloatbar || !el) return;
+    const measure = () => setFbMeasW(el.getBoundingClientRect().width);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [showFloatbar, floatCount, selTopic?.id, ui]);
+  const fbEstW = fbMeasW > 0 ? fbMeasW : floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
   const fbEstH = fbButton + 26;
   const selPos = selTopic ? posOf(selTopic) : null;
   let fbLeft = 0;
@@ -4933,6 +4944,7 @@ export function MindmapStudio() {
                   </div>
                   {showFloatbar && selTopic && selPos ? (
                     <div
+                      ref={fbRef}
                       className="km-floatbar"
                       style={{ left: fbLeft, top: fbTop }}
                       onDoubleClick={(e) => e.stopPropagation()}
