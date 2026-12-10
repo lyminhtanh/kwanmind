@@ -158,14 +158,7 @@ import { Dock } from "./studio/Dock";
 import { HeaderIcon } from "./studio/HeaderIcon";
 import { NodeActionsMenu } from "./studio/NodeActionsMenu";
 import { EmptyCanvasMenu } from "./studio/EmptyCanvasMenu";
-import {
-  loadFirstMap,
-  saveFirstMap,
-  type FirstMapEvent,
-  type FirstMapServices,
-  type FirstMapState as GuideFlowState,
-  type GoalId,
-} from "@/lib/guide/first-map";
+import type { GoalId } from "@/lib/guide/first-map";
 
 const GuidePanel = dynamic(
   () => import("./studio/GuidePanel").then((m) => m.GuidePanel),
@@ -255,6 +248,7 @@ import {
   subscribeStored,
 } from "./studio/storage";
 import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
+import { useGuideFlow } from "./studio/useGuideFlow";
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
 const TTS_MANIFEST = getFeatureManifest("tts") as FeatureManifest;
@@ -687,17 +681,6 @@ export function MindmapStudio() {
   const [cloudRecords, setCloudRecords] = useState<Record<string, CloudLinkRecord>>({});
   const [cloudDiscover, setCloudDiscover] = useState<{ candidates: DriveCandidate[]; scanned: boolean }>({ candidates: [], scanned: false });
   const [cloudDiscoverScanning, setCloudDiscoverScanning] = useState(false);
-  const [guideInit] = useState(loadFirstMap);
-  const [flow, setFlow] = useState<GuideFlowState>(guideInit.state);
-  const [guideOpen, setGuideOpen] = useState(false);
-  const [guideSeed, setGuideSeed] = useState<string | null>(null);
-  const openGuideWith = (q: string) => { setGuideSeed(q); setGuideOpen(true); };
-  const [flowBusy, setFlowBusy] = useState(false);
-  const flowBusyRef = useRef(false);
-  const guideBtnRef = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    saveFirstMap(flow);
-  }, [flow]);
   const [libExpandedInit] = useState<string[] | null>(() => {
     try {
       const v = JSON.parse(window.localStorage.getItem("kwanmind.libFolders") ?? "null") as unknown;
@@ -1361,6 +1344,19 @@ export function MindmapStudio() {
     if (!isCollapsedOnlyChange(map, next)) setCloudLastErrorKind((k) => (k === "relogin" ? k : null));
     setSession((s) => commitMap(s, next));
   };
+  const {
+    guideInit, flow, guideOpen, setGuideOpen, guideSeed, openGuideWith,
+    flowBusy, guideBtnRef, runFlow, guideReviewLines,
+  } = useGuideFlow({
+    map,
+    curLang,
+    locked,
+    lockedReviewHint: t.lockedReviewHint,
+    reviewRename: t.reviewRename,
+    reviewAdd: t.reviewAdd,
+    reviewNothing: t.reviewNothing,
+    commit,
+  });
   const pomodoroCommitRef = useRef(commit);
   useEffect(() => {
     pomodoroMapRef.current = map;
@@ -4323,54 +4319,6 @@ export function MindmapStudio() {
     driveConfigured: isGoogleDriveConfigured(),
     newerOnCloud: cloudNewerOnCloud,
   };
-
-  const guideServices: FirstMapServices = {
-    apply: async (payload, signal) => {
-      if (locked) throw new Error(t.lockedReviewHint);
-      if (signal.aborted) throw new Error("aborted");
-      let next = map;
-      const name = payload.centerName.trim();
-      const rootNow = getTopic(map, 1);
-      if (name && rootNow && name !== (rootNow.text[curLang] ?? "")) {
-        next = setText(next, 1, curLang, name);
-      }
-      for (const b of payload.branches) {
-        const nm = b.trim();
-        if (!nm) continue;
-        if (childrenOf(next, 1).some((c) => (c.text[curLang] ?? "").trim().toLowerCase() === nm.toLowerCase())) continue;
-        next = addTopic(next, 1, curLang, nm).state;
-      }
-      if (next !== map) commit(next);
-    },
-  };
-  const runFlow = (ev: FirstMapEvent) => {
-    if (flowBusyRef.current) return;
-    flowBusyRef.current = true;
-    setFlowBusy(true);
-    void (async () => {
-      const { runFirstMap } = await import("@/lib/guide/first-map-machine");
-      return runFirstMap(flow, ev, guideServices);
-    })()
-      .then((next) => setFlow(next))
-      .finally(() => {
-        flowBusyRef.current = false;
-        setFlowBusy(false);
-      });
-  };
-  const guideReviewLines: string[] = [];
-  if (flow.step === "review") {
-    const rootNow = getTopic(map, 1);
-    const nm = (flow.centerName ?? "").trim();
-    if (rootNow && nm && nm !== (rootNow.text[curLang] ?? "")) {
-      guideReviewLines.push(`${t.reviewRename}: ${rootNow.text[curLang] ?? ""} → ${nm}`);
-    }
-    for (const b of flow.branches) {
-      if (!childrenOf(map, 1).some((c) => (c.text[curLang] ?? "").trim().toLowerCase() === b.toLowerCase())) {
-        guideReviewLines.push(`${t.reviewAdd}: ${b}`);
-      }
-    }
-    if (!guideReviewLines.length) guideReviewLines.push(t.reviewNothing);
-  }
 
   const enterFocus = () => {
     setLibOpen(false);
