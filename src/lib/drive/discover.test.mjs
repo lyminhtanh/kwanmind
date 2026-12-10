@@ -11,10 +11,26 @@ test("id8 helpers mirror driveFileNameFor", () => {
   assert.equal(id8FromDriveFileName("plain.json"), null);
 });
 
-test("candidates exclude linked fileIds and files matching a local entry id8", () => {
+test("candidates exclude linked fileIds; id8 matching one local entry is a manual-link candidate (ADR 0090 Dec.3)", () => {
   const files = [f("1", "a-abcd1234.json"), f("2", "b-wxyz9876.json"), f("3", "c.json"), f("4", "notes.txt")];
   const out = findUnlinkedDriveFiles(files, ["abcd1234-xxxx"], new Set(["2"]));
-  assert.deepEqual(out.map((c) => c.id), ["3"]);
+  assert.deepEqual(out.map((c) => c.id), ["1", "3"]);
+  const manual = out.find((c) => c.id === "1");
+  assert.equal(manual.match, "id8-local");
+  assert.equal(manual.localEntryId, "abcd1234-xxxx");
+});
+
+test("appProperties full entryId wins: local excluded, unknown preserved, ambiguous id8 never auto-links", () => {
+  const withProps = (id, name, entryId) => ({ ...f(id, name), appProperties: { kwanmindEntryId: entryId } });
+  const files = [
+    withProps("1", "a-xxxx0001.json", "local-full-id"),
+    withProps("2", "b-yyyy0002.json", "brand-new-full-id"),
+    f("3", "c-shared99.json"),
+  ];
+  const out = findUnlinkedDriveFiles(files, ["local-full-id", "shared99-one", "shared99-two"], new Set());
+  assert.deepEqual(out.map((c) => [c.id, c.match]), [["2", "entryId"], ["3", "id8-ambiguous"]]);
+  assert.equal(out[0].entryId, "brand-new-full-id");
+  assert.equal(out[1].localEntryId, undefined);
 });
 
 test("newest first; duplicate fileIds collapsed", () => {

@@ -1,0 +1,121 @@
+# ADR 0097 — Tách `mindmap-studio.tsx` và `mindmap.ts` theo tính năng bằng các lát nhỏ an toàn
+
+## Quyết định
+
+Hai file lõi đã vượt ngưỡng một module điều hướng được, nhưng **không refactor hàng loạt**:
+tách theo từng lát dọc theo ranh giới tính năng đã có (canvas, outline, library,
+panel/node, cloud), mỗi lát là một PR riêng, giữ nguyên hành vi, có kiểm chứng riêng.
+Thứ tự: **pure-lib trước, UI-state sau** — vì các hàm thuân (`src/lib/studio.ts`,
+`branch-focus.ts`, `cloud-link.ts`, ...) đã chứng minh mẫu tách được, và test `.test.mjs`
+đi kèm từng lib cho phép xác minh không cần render.
+
+Số dòng thực đo tại `origin/main` (`cabd7a3`, 2026-12-10) bằng `wc -l` — khớp ước lượng ban đầu:
+
+- `src/components/mindmap-studio.tsx`: **6653 dòng**, một component `MindmapStudio`
+  (`:514`–`:6653`), import ~90 symbol từ `@/lib/mindmap` (`:5-98`), JSX trả về từ `:4696`.
+- `src/lib/mindmap.ts`: **2893 dòng**,
+  chứa cả model, layout, outline/search, due/task, library/trash và serialize.
+
+## Bằng chứng trong code hiện tại (file:dòng tại origin/main `cabd7a3`)
+
+### Seam đã có — không phát minh mới
+
+- `src/components/studio/` đã tách sẵn component con thuần trình bày: `LibraryPanel.tsx`
+  (968 dòng), `JsonPanel.tsx` (637), `NotePanel.tsx` (611), `OutlineView.tsx` (391),
+  `FindReplacePanel.tsx` (270), `Dock.tsx` (211), `HistoryPanel.tsx` (70), `strings.ts` (438).
+  Lát tách UI chỉ di chuyển **state + handler** vào hook, không viết lại các component này.
+- `src/lib/features/ports.ts` + `registry.ts` và `src/features/{pomodoro,tts,due-reminders,publish-web}/`
+  (mỗi feature: `engine.ts`/`controller.ts` + `index.tsx` + test) là mẫu ranh giới cho panel:
+  wiring pomodoro/TTS hiện còn nằm trong studio (`:938-1047` refs/state) — chuyển nguyên khối đó.
+- Lib thuần đã tách thành công: `src/lib/studio.ts` (session ops, import ở studio `:99+`),
+  `branch-focus.ts` (ADR 0040), `cloud-link.ts`/`cloud-status.ts` (ADR 0090), `share-link.ts`
+  (ADR 0093), `export-image.ts`/`export-pdf.ts`, `node-image.ts` (ADR 0045 lazy chunk).
+
+### Cụm trong `src/lib/mindmap.ts` (theo thứ tự xuất hiện)
+
+| Cụm | File:dòng | Điểm đến |
+|---|---|---|
+| Kiểu + màu/icon/shape của topic | `:7-58` | giữ làm lõi kiểu (`mindmap-types`) hoặc ở lại đầu `mindmap.ts` |
+| Ảnh node + attachment (sanitize, hằng số) | `:59-162`, `:1468-1492` | `node-media.ts` (đã có `node-image.ts` — gộp theo ADR 0045) |
+| Model `Topic/MapState`, hằng kích thước | `:164-256` | lõi |
+| Đo chữ + `nodeSizeFor` | `:255-356` | `layout/node-size.ts` |
+| Layout mode + fit/zoom | `:357-608` | `layout/fit.ts` |
+| Tra cứu cây (`getTopic/childrenOf/treeNav/descendants`) | `:610-664` | lõi/ `tree.ts` |
+| Hiển thị theo level, branch hull, progress | `:666-798` | `layout/visibility.ts` (giữ `branch-hull.test.mjs` xanh) |
+| Presentation steps | `:436-543`, `:800-876` | `presentation.ts` |
+| Outline flatten + search + find/replace | `:783-1182` | `outline.ts` |
+| Mutate cây (add/move/reorder/drop) | `:1183-1315` | lõi (điểm nóng adapter, tách sau cùng) |
+| Setters đơn topic (text/done/collapsed/image/color/shape/icon/url/level) | `:1316-1567` | lõi, trừ due → dưới |
+| Due/recurrence | `:1336-1415` | `due.ts` (đã có `due.test.mjs`; khớp ADR 0045/0085/0095/0096) |
+| Layout engine (auto/topdown/balanced/radial/free) | `:1568-2480` | `layout/engine.ts` |
+| Serialize/parse | `:2481-2535` | `serialize.ts` |
+| Library + folders + trash | `:2536-2787` | `library.ts` |
+| Sample/blank | `:2582-2607`, `:2788-2891` | `library.ts`/`templates` |
+
+### Cụm trong `src/components/mindmap-studio.tsx` (một component `:514-6653`)
+
+| Cụm | File:dòng | Điểm đến |
+|---|---|---|
+| Đọc lưu trữ cục bộ + snapshot hook (`readStored*`, `subscribeStored`) | `:281-513` | `studio/storage.ts` (thuần tương đối, rủi ro thấp nhất — lát UI đầu tiên) |
+| State library/session/history | `:516-550` | `useLibrarySession` hook |
+|Prefs UI (ngôn ngữ/easy/text-scale/rail/theme), saved chip | `:551-604`, `:929-959` | `useUiPrefs` hook |
+| Canvas styles/templates người dùng | `:605-738` | `useCanvasStyles` hook |
+| View/zoom/outline-filter state | `:739-802` | `useViewState` hook |
+| Shared-map load | `:803-831` | `useSharedMap` hook (ADR 0093) |
+| Menus/context-menu/long-press/popover | `:832-914` | `useMenus` hook |
+| Hint system | `:897-927` (+ effects rải) | `useHints` hook (rủi ro vòng lặp effect cao — tách muộn) |
+| Feature registry wiring pomodoro/TTS/feature panels | `:938-1048` | `useFeaturePanels` (theo mẫu `src/features/*`, ADR 0027) |
+| Presentation state | `:1049-1080` | `usePresentation` hook |
+| Responsive/kb-inset | `:1081-1151+` | `useViewport` hook |
+| Cloud/Drive state + discover | `:960-1019` (khai báo) + handlers cloud phía sau | `useCloudLink` hook (ADR 0090; logic thuần đã ở `lib/drive/`, `cloud-link.ts`) |
+| Guide first-map | `:963-973` + handlers | `useGuideFlow` hook (máy trạng thái đã ở `lib/guide/`) |
+| Library search/filter/sort state | `:974-998` | chuyển vào `useLibrarySession` |
+| Toàn bộ callback nghiệp vụ giữa component | `:1151-4695` | chia theo hook ở trên; **không** đổi chữ ký quan sát được |
+| JSX | `:4696-6653` | giữ nguyên trong `MindmapStudio` sau khi hooks xong |
+
+## Lộ trình lát (mỗi lát = 1 PR, không gộp)
+
+- **L0 — Chốt đường biên (PR này):** ADR 0097. Không đổi code.
+- **L1 — `due.ts` + `presentation.ts` + `serialize.ts` khỏi `mindmap.ts`:** thuần nhất,
+  đã có `due.test.mjs`. `mindmap.ts` re-export tạm để không vỡ import (xóa ở L3).
+- **L2 — `library.ts` (gồm trash/folders/sample) khỏi `mindmap.ts`:** khớp ranh giới
+  `LibraryPanel/LibraryState`; kiểm chứng bằng test thư mục/thùng rác hiện có.
+- **L3 — Layout: `node-size.ts`, `fit.ts`, `visibility.ts`, `layout/engine.ts`:**
+  `branch-hull.test.mjs` + canvas e2e là lưới an toàn; xóa re-export tạm của L1–L2.
+- **L4 — `outline.ts` (flatten/search/find-replace) + `node-media.ts`:** khớp
+  `OutlineView.tsx` và ADR 0043/0044/0080; giữ nguyên lazy-chunk ADR 0045.
+- **L5 — UI hooks lớp 1:** `storage.ts` → `useUiPrefs` → `useViewState` → `useViewport`.
+  Rủi ro thấp, không đổi JSX.
+- **L6 — UI hooks lớp 2:** `useLibrarySession` → `useCloudLink` → `useGuideFlow` →
+  `useFeaturePanels` → `usePresentation`. Mỗi hook một PR con nếu state phình.
+- **L7 — `useHints` + `useMenus` (cuối cùng):** dính effect/sequence nhất
+  (`:897-927`, các `*Seq` state); chỉ tách khi L5–L6 ổn định, kèm e2e hint/menu.
+
+Sau L7, `mindmap-studio.tsx` chỉ còn lắp ráp + JSX (mục tiêu < 1200 dòng) và
+`mindmap.ts` còn lõi model + mutate cây (mục tiêu < 1200 dòng).
+
+## Rủi ro và cách giảm
+
+- **Vòng re-export:** giữ barrel tạm tối đa 2 lát, có lát xóa tường minh; CI cấm import vòng.
+- **Đổi hành vi ngầm qua thứ tự effect:** lát UI chỉ di chuyển, không sửa logic; diff mỗi PR
+  phải cho thấy khối được cắt/dán nguyên vẹn.
+- **Test mỏng ở tầng UI:** mỗi lát L5+ phải chạy e2e liên quan (canvas/outline/library panel)
+  trước khi merge; lát nào không có e2e phủ thì thêm test trước, tách sau.
+- **Xung đột với phiên song song trên cùng repo:** mỗi lát một worktree/branch riêng từ
+  `origin/main` mới nhất; lát chạm cùng cụm phải nối tiếp, không song song.
+
+## Kiểm chứng mỗi lát
+
+1. `npm run typecheck` (hoặc script tương đương trong `package.json`) xanh.
+2. Test đơn vị liên quan: `src/lib/*.test.mjs`, `src/features/**/*.test.mjs` của cụm được tách.
+3. E2E Playwright cho đúng bề mặt (L3: canvas; L4: outline; L6: library/cloud/guide).
+4. `npm run build` xanh; kiểm tra bundle lazy-chunk (ADR 0045) không bị kéo vào gói chính.
+5. Không thay đổi chuỗi UI, `localStorage` key, hay định dạng serialize — diff phải thuần di chuyển.
+
+## Hệ quả
+
+- Mở đường cho nhiều phiên sửa song song theo tính năng mà không va chạm một file 6,6k dòng.
+- Chi phí: thêm import/barrel và kỷ luật "một lát một PR" cho các lát L1–L7.
+- ADR liên quan: 0027 (lazy feature packages), 0040 (branch-focus), 0043/0044 (outline menu),
+  0045 (lazy chunk + due reminders), 0080 (tree navigation), 0090 (cloud link), 0093 (share link),
+  0094 (minimap/outline nav), 0095/0096 (due).

@@ -34,7 +34,7 @@ interface Props {
   onSaveToDrive?: () => void;
   onUnlinkCloud?: () => void;
   /** ADR 0090 slice: Drive files not yet linked on this device; import is per-file explicit. */
-  cloudDiscover?: { candidates: { id: string; name: string; modifiedTime: string }[]; scanning: boolean; scanned: boolean; onScan: () => void; onImport: (id: string) => void };
+  cloudDiscover?: { candidates: { id: string; name: string; modifiedTime: string; match?: string }[]; scanning: boolean; scanned: boolean; onScan: () => void; onImport: (id: string) => void };
   onExportOpml?: () => void;
   onImportOpmlFile?: (file: File) => void;
   onShareLink?: () => void;
@@ -429,12 +429,12 @@ export function JsonPanel({
                         <span className="km-cloudname" title={c.name}>{c.name}{c.modifiedTime ? ` · ${c.modifiedTime.slice(0, 10)}` : ""}</span>
                         {discoverArmId === c.id ? (
                           <>
-                            <span className="km-hint">{t.cloudDiscoverConfirm.replace("{name}", c.name)}</span>
-                            <button type="button" onClick={() => { setDiscoverArmId(null); cloudDiscover.onImport(c.id); }}>{t.cloudDiscoverImport}</button>
+                            <span className="km-hint">{(c.match === "id8-local" ? t.cloudDiscoverManualConfirm : c.match === "id8-ambiguous" ? t.cloudDiscoverAmbiguousConfirm : t.cloudDiscoverConfirm).replace("{name}", c.name)}</span>
+                            <button type="button" onClick={() => { setDiscoverArmId(null); cloudDiscover.onImport(c.id); }}>{c.match === "id8-local" ? t.cloudDiscoverManualLink : t.cloudDiscoverImport}</button>
                             <button type="button" onClick={() => setDiscoverArmId(null)}>{t.cancel}</button>
                           </>
                         ) : (
-                          <button type="button" onClick={() => setDiscoverArmId(c.id)}>{t.cloudDiscoverImport}</button>
+                          <button type="button" onClick={() => setDiscoverArmId(c.id)}>{c.match === "id8-local" ? t.cloudDiscoverManualLink : t.cloudDiscoverImport}</button>
                         )}
                       </div>
                     ))}

@@ -1101,7 +1101,7 @@ export function MindmapStudio() {
   // HTML, so this cannot mismatch SSR) — the stage callback runs at commit,
   // before the narrow480 mount sync, and must branch on the real width.
   const firstNarrowRef = useRef(
-    typeof window !== "undefined" && window.matchMedia("(max-width: 480px)").matches,
+    typeof window !== "undefined" && window.matchMedia("(max-width: 899px)").matches,
   );
   const [stopState, setStopState] = useState<{ narrow: boolean; stop: "expanded" | "collapsed" }>({
     narrow: false,
@@ -2469,6 +2469,37 @@ export function MindmapStudio() {
     });
   };
 
+  // PO4 mobile default: on narrow-but-not-phone widths (481–899px) the
+  // first load frames only Chủ đề gốc + its direct children (cấp 1) at a
+  // readable zoom (capped 1.0), never the whole tree tiny; "Vừa khung"
+  // stays the explicit fit-all command. ≤480px keeps PO-M5 exactly.
+  const applyRootLevelFit = (stage: HTMLDivElement) => {
+    const rootIds = new Set(visible.filter((n) => n.parent === 0).map((n) => n.id));
+    if (!rootIds.size) return false;
+    const subset = sizedVisible.filter((_, i) => {
+      const n = visible[i];
+      return n.parent === 0 || (n.parent !== undefined && rootIds.has(n.parent));
+    });
+    const bounds = boundsOfSized(subset);
+    if (!bounds) return false;
+    const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: dockHRef.current + 16 });
+    const zoom = Math.min(1, Math.max(FIT_MIN_ZOOM, fit.zoom));
+    lastFitZoomRef.current = null;
+    zoomRef.current = zoom;
+    setZoomLevel(zoom);
+    pendingScrollRef.current = { wx: bounds.x + bounds.width / 2, wy: bounds.y + bounds.height / 2, anchorX: fit.centerX, anchorY: fit.centerY };
+    window.requestAnimationFrame(() => {
+      const pend = pendingScrollRef.current;
+      if (pend && stageRef.current === stage) {
+        const m = marginFor(stage.clientWidth, stage.clientHeight);
+        stage.scrollLeft = Math.max(0, m.x + pend.wx * zoom - pend.anchorX);
+        stage.scrollTop = Math.max(0, m.y + pend.wy * zoom - pend.anchorY);
+        pendingScrollRef.current = null;
+      }
+    });
+    return true;
+  };
+
   // Switching to Balanced frames the tree once (ADR 0034): the new
   // arrangement has never been seen, so fit it like a first load.
   const balancedFitSeqRef = useRef(0);
@@ -2704,6 +2735,7 @@ export function MindmapStudio() {
           setView("outline");
           return;
         }
+        if (el.clientWidth > 480 && applyRootLevelFit(el)) return;
         const root = getTopic(displayMap, 1);
         if (root) {
           // ADR 0067: a forest anchors on the bounds centre; a single-root
@@ -2730,6 +2762,7 @@ export function MindmapStudio() {
       // frame, and the flag must survive so the remount can re-apply.
       outlineFirstPendingRef.current = false;
       const stage = stageRef.current;
+      if (stage && stage.clientWidth > 480 && applyRootLevelFit(stage)) return;
       const root = getTopic(displayMap, 1);
       if (stage && root) {
         if (rootsOf(displayMap).length > 1 && treeBounds) {
@@ -3517,14 +3550,14 @@ export function MindmapStudio() {
             return false;
           }
         }
-        const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: rec.fileName, content: blob, mimeType: "application/json", existingId: rec.fileId });
+        const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: rec.fileName, content: blob, mimeType: "application/json", existingId: rec.fileId, appProperties: { kwanmindEntryId: entryId, kwanmindSavedAt: new Date().toISOString() } });
         await applyCloudRecord({ ...rec, fileName: uploaded.name || rec.fileName, content });
         setCloudLastErrorKind(null);
         ioFeedback(t.savedToCloud, false);
         return true;
       }
       const fileName = driveFileNameFor(entryId, active.name);
-      const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: fileName, content: blob, mimeType: "application/json" });
+      const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: fileName, content: blob, mimeType: "application/json", appProperties: { kwanmindEntryId: entryId, kwanmindSavedAt: new Date().toISOString() } });
       await applyCloudRecord({ backend: "drive", entryId, fileName: uploaded.name || fileName, content, fileId: uploaded.id });
       setCloudLastErrorKind(null);
       ioFeedback(t.savedToCloud, false);
@@ -3558,9 +3591,9 @@ export function MindmapStudio() {
       setCloudDiscover((v) => ({ ...v, scanned: true }));
     } finally { setCloudDiscoverScanning(false); }
   };
-  // ADR 0090 slice: import ONE explicitly confirmed Drive file. The JSON has
-  // no full entryId (appProperties deferred), so the import mints a fresh
-  // entryId and links it to this Drive fileId with trace = downloaded content.
+  // ADR 0090: import ONE explicitly confirmed Drive file, or manually link it
+  // to the single local entry its id8 matched. Full entryId comes from
+  // appProperties when present; otherwise a fresh entryId is minted.
   const importCloudDiscover = async (fileId: string) => {
     const cand = cloudDiscover.candidates.find((c) => c.id === fileId);
     if (!cand) return;
@@ -3571,8 +3604,19 @@ export function MindmapStudio() {
       try { parsed = parseMindmapTextDetailed(text); } catch (err) {
         ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true); return;
       }
+      // ADR 0090 Dec.3 manual link: id8 matched exactly one local entry and
+      // the person chose this file for it — link that entry (trace = cloud
+      // content) without overwriting its local state; never guess otherwise.
+      if (cand.match === "id8-local" && cand.localEntryId) {
+        await applyCloudRecord({ backend: "drive", entryId: cand.localEntryId, fileName: cand.name, content: serializeMap(parsed.state), fileId });
+        setCloudDiscover((v) => ({ ...v, candidates: v.candidates.filter((c) => c.id !== fileId) }));
+        ioFeedback(t.cloudDiscoverLinked.replace("{name}", cand.name), false);
+        return;
+      }
       // eslint-disable-next-line react-hooks/purity -- event-handler id/timestamp
-      const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
+      const entryId = cand.entryId && !lib.entries.some((e) => e.id === cand.entryId)
+        ? cand.entryId
+        : (globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`);
       const name = cand.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
       const flushed = withActiveState(lib, map, active.updatedAt);
       // eslint-disable-next-line react-hooks/purity -- event-handler timestamp
@@ -6047,6 +6091,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 query={committedQuery}
                 noResultsText={t.noResults}
                 textOf={(topic) => textOf(topic)}
+                secondTextOf={(topic) => (showSecondLine(topic) ? topic.text[secondLangCode as string] : null)}
+                secondLangCode={secondLangCode}
                 currentLang={curLang}
                 searchMatchedIn={t.searchMatchedIn}
                 searchWhereText={t.searchWhereText}
