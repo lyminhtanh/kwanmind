@@ -172,7 +172,7 @@ text labels under icon buttons, and one language at a time on topics. It
 changes presentation only. Toggled in one tap from the always-visible header
 shortcut “Dễ đọc” with a word pill “Bật ✓/Tắt” (≥48px), or from the Hiển thị
 page row carrying the same pill — both call the same handler and persisted
-key (ADR 0062). Screen leaf text floor is 14px with Easy Read off (16px ×
+key (ADR 0066). Screen leaf text floor is 14px with Easy Read off (16px ×
 text-scale when on); PNG/PDF export keeps leaf at 12px on purpose.
 
 **Mã trợ lý**:

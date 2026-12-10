@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// ADR 0062: one-tap header Easy Read shortcut with word pill; screen leaf 14px / branch 16px.
+// ADR 0066: one-tap header Easy Read shortcut with word pill; screen leaf 14px / branch 16px.
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {

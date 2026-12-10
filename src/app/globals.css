@@ -273,7 +273,7 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 @media (min-width: 900px) { .km-cloudbadge { display: inline; } }
 .km-togglepill { flex: none; min-width: 3.5rem; min-height: var(--control-min); display: inline-flex; align-items: center; justify-content: center; padding: var(--space-xs) var(--space-sm); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
 .km-togglepill.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-/* ADR 0062: header Easy Read shortcut — always visible, word pill ≥48px, state by text not colour alone. */
+/* ADR 0066: header Easy Read shortcut — always visible, word pill ≥48px, state by text not colour alone. */
 .km-easybtn { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: var(--control-min); white-space: nowrap; box-sizing: border-box; padding-block: 2px; padding-inline: var(--space-xs); }
 .km-easybtn .km-togglepill { min-height: var(--control-min); box-sizing: border-box; }
 .km-topright > button.km-easybtn { flex-direction: row; }
@@ -290,7 +290,7 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 }
 .km-mapname { flex: 1 1 0; min-width: 0; }
 @media (max-width: 480px) {
-  /* ADR 0062/0058: keep the 360px header overflow-free — pill word stays, name label drops (aria-label keeps the full name). */
+  /* ADR 0066/0058: keep the 360px header overflow-free — pill word stays, name label drops (aria-label keeps the full name). */
   .km-easybtn-label { display: none; }
   .km-easybtn { min-width: 40px; padding: 2px; }
   .km-easybtn .km-togglepill { min-width: 1.75rem; min-height: var(--control-min); padding: 2px; font-size: var(--text-caption); }

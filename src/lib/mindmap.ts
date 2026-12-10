@@ -222,12 +222,12 @@ export function nodeRole(topic: Topic): NodeRole {
   if (topic.id === 1) return "root";
   return topic.parent === 1 ? "branch" : "leaf";
 }
-/** Leaf primary font in exports ONLY (ADR 0062): screen leaf is 14px via
+/** Leaf primary font in exports ONLY (ADR 0066): screen leaf is 14px via
  *  --text-node-leaf; export keeps 12px on purpose (print density). */
 export const LEAF_FONT_SIZE = 12;
 export const NODE_FONT_SIZE = 14;
 export const AUTO_NODE_CHAR_W = 7;
-/** ADR 0062: screen branch/root are 16px, so their auto-width measure uses
+/** ADR 0066: screen branch/root are 16px, so their auto-width measure uses
  *  a wider per-char estimate than leaf (14px screen / 12px export). */
 export const AUTO_NODE_CHAR_W_BRANCH = 8;
 export const AUTO_NODE_BASE_W = 48;
