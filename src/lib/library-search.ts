@@ -1,14 +1,16 @@
-// ADR 0097 slice 10: library-search / search-scoring extracted verbatim from ./mindmap.ts
-// (foldForSearch, LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank, foldWithMap,
-// highlightIntervals). Behaviour unchanged; ./mindmap.ts imports and re-exports
-// them temporarily until the barrel-removal slice.
+// ADR 0097 slice 10: library-search / search-scoring extracted from ./mindmap.ts
+// (LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank). Behaviour unchanged;
+// ./mindmap.ts imports and re-exports them temporarily until the barrel-removal slice.
+//
+// foldForSearch / foldWithMap / highlightIntervals are NOT defined here: their
+// single definition lives in ./outline-search.ts (ADR 0097 slice 9, PR #302).
+// They are re-exported below so existing direct imports from this module keep
+// resolving to that same binding.
 
 import type { LibraryEntry } from "./mindmap.ts";
+import { foldForSearch } from "./outline-search.ts";
 
-/** Fold a string for outline search: đ→d, strip accents (NFD), lowercase. */
-export function foldForSearch(value: string): string {
-  return foldWithMap(value).folded;
-}
+export { foldForSearch, highlightIntervals } from "./outline-search.ts";
 
 /** Max Bản đồ shown for one Thư viện search (content matches can be many). */
 export const LIBRARY_SEARCH_MAX_RESULTS = 20;
@@ -37,49 +39,4 @@ export function librarySearchRank(
     }
   }
   return defMatch ? 2 : -1;
-}
-
-export function foldWithMap(value: string): { folded: string; starts: number[]; ends: number[] } {
-  let folded = "";
-  const starts: number[] = [];
-  const ends: number[] = [];
-  let i = 0;
-  for (const cp of value) {
-    const base = cp
-      .replace(/đ/g, "d")
-      .replace(/Đ/g, "D")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "");
-    for (const ch of base.toLowerCase()) {
-      folded += ch;
-      starts.push(i);
-      ends.push(i + cp.length);
-    }
-    i += cp.length;
-  }
-  return { folded, starts, ends };
-}
-
-/**
- * Intervals [start, end) in the original string covered by every occurrence
- * of the folded query in the folded text, merged when overlapping.
- */
-export function highlightIntervals(text: string, foldedQuery: string): [number, number][] {
-  if (!foldedQuery) return [];
-  const { folded, starts, ends } = foldWithMap(text);
-  const raw: [number, number][] = [];
-  let from = 0;
-  for (;;) {
-    const at = folded.indexOf(foldedQuery, from);
-    if (at < 0) break;
-    raw.push([starts[at], ends[at + foldedQuery.length - 1]]);
-    from = at + 1;
-  }
-  const merged: [number, number][] = [];
-  for (const iv of raw) {
-    const last = merged[merged.length - 1];
-    if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1]);
-    else merged.push([...iv]);
-  }
-  return merged;
 }

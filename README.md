@@ -62,7 +62,11 @@ npm run dev        # http://localhost:3000
   (two fingers), long-press and right-click context menus, and copy/paste
   of whole Nhánh. The
   outline is editable inline (Enter for a sibling, Tab/Shift+Tab to
-  indent, ⋮⋮ grip to reorder) and can filter to Việc chưa xong.
+  indent, ⋮⋮ grip to reorder) and can filter to Việc chưa xong. On a map
+  larger than the view, a gated read-only Bản đồ thu nhỏ (minimap, ADR 0094)
+  appears in a stage corner — tap or drag it to pan; it never shows while
+  editing or presenting, at ≤480px, or at overview zoom, and it changes
+  nothing in the File bản đồ.
 - **Thư viện** — every map in one place, grouped in flat Thư mục, with a
   starter-map gallery (Mẫu bản đồ) whose picks mint a fresh Bản đồ.
 - **Lịch sử thay đổi** — one Bước thay đổi per edit, kept on this device
@@ -76,9 +80,13 @@ npm run dev        # http://localhost:3000
   Hạn, Biểu tượng, Hình dạng, Nhãn màu, Ảnh trong node, File đính kèm and
   Liên kết ngoài; a docked panel on wide screens, a bottom sheet under
   900px.
+- **Hạn on every Chủ đề** — any topic (including the root) can carry a due
+  date (ADR 0096): on a Việc it keeps its task meaning (overdue/today/done);
+  on a plain Chủ đề it is a neutral milestone date — no "Quá hạn" wording, no
+  reminder banner, and it survives turning a Việc back into a plain topic.
 - **Optional packages, off by default** — Hẹn giờ tập trung (focus timer),
   Giọng đọc Chủ đề (browser-voice read-aloud), and Nhắc hạn Việc
-  (due-date reminders), enabled per Chủ đề/Việc from Ngăn chi tiết under
+  (due-date reminders, Việc only), enabled per Chủ đề/Việc from Ngăn chi tiết under
   Học và tập trung.
 - **Trợ lý vẽ bản đồ (Map guide assistant)** — the in-app help panel
   (`GuidePanel`): bundled guide passages answer locally; an optional
@@ -96,16 +104,22 @@ File & paste JSON → Cloud sync → Exchange format (OPML) → Share & Publish.
 - **Cloud sync (Google Drive)** — optional sign-in to your own Google
   account; each linked Bản đồ keeps one file in a visible `Kwanmind/`
   folder in your Drive. Saving stays manual; the app never deletes the
-  real Drive file.
+  real Drive file. Opening the cloud panel (or saving) checks the Drive
+  file against this device's trace: if another device saved since, the
+  panel says "Có bản mới hơn trên mây" / "A newer version is on the cloud"
+  before you overwrite it (ADR 0090 Decision 5; no merge, no auto-pull).
 - **OPML** — export/import outlines (lossy: node images and attachments
   travel as refs only, never as file contents).
 - **Read-only link** — `#map=` + base64url(deflate(JSON)) in the URL
-  fragment (ADR 0037): text, positions and Liên kết chéo only, no expiry
-  and no revocation **in the current code**; opening it is view-only and
-  "Lưu bản vào Thư viện" makes your own copy. ADR 0093 proposes adding an
-  in-payload expiry + a local list of created links, but it is Status:
-  Proposed with no code yet (`src/lib/share-link.ts` has no `exp`), so do
-  not rely on links expiring today.
+  fragment (ADR 0037): text, positions and Liên kết chéo only; opening it is
+  view-only and "Lưu bản vào Thư viện" makes your own copy. The sender may
+  bake an in-payload expiry (`exp`, never / 1 / 7 / 30 days, ADR 0093;
+  old links without `exp` never expire) which the receiving app honours —
+  an expired link opens to an "link hết hạn" state instead of the map.
+  Expiry is app-honoured, not server-enforced: there is still no
+  revocation, and anyone holding the link keeps its contents. Links you
+  create are listed locally on this device (re-copy, see expiry, remove
+  the local entry — removing it does not invalidate copies already sent).
 - **HTML export, two kinds** — a minimal, script-free share page for when
   a link is too long (ADR 0043), and a fuller published page with
   definitions, in-session checkboxes, browser read-aloud and embedded
@@ -173,9 +187,9 @@ preview. Full rules in `docs/devops.md`; decisions in `docs/adr/`.
   browser (`localStorage` + on-device media store) until you link a map
   to Google Drive or export a file. Node images and attachments never
   sync to the cloud — they travel as references only (ADR 0038, ADR 0042).
-- Read-only links and HTML exports have no expiry, no revocation and no
-  server copy (ADR 0093's proposed link expiry is not built yet); anyone
-  with the link/file can read the map.
+- Read-only links have no server-side revocation and HTML exports have no
+  expiry or server copy, so anyone with the link/file can read the map
+  (before any sender-chosen, app-honoured link expiry, ADR 0093).
 - Live collaboration (several people editing one map at once) is not
   built — the share page is a static file, not a shared session.
   See `docs/design.md` for the full list.

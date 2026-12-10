@@ -3,8 +3,8 @@
 // The file format is the lesson-mindmap JSON shape (ADR 0003).
 
 import { TOPIC_ICON_IDS, type TopicIconId } from "./topic-icon-paths.ts";
-import { boundsOfSized } from "./fit.ts";
 import { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText } from "./tree.ts";
+import { foldForSearch, searchOutlineDetailed } from "./outline-search.ts";
 
 export { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText };
 import {
@@ -15,8 +15,8 @@ import {
 import type { NodeSize, NodeSizeOptions } from "./node-size.ts";
 export { NODE_H, AUTO_NODE_W_MIN, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT, LEAF_FONT_SIZE, NODE_FONT_SIZE, AUTO_NODE_CHAR_W, AUTO_NODE_CHAR_W_BRANCH, AUTO_NODE_BASE_W, AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, AUTO_NODE_LINE_H, AUTO_NODE_SUB_H, AUTO_NODE_MAX_LINES, wrapLines, nodeSizeFor };
 export type { NodeSizeOptions, NodeSize } from "./node-size.ts";
-import { foldForSearch, foldWithMap, LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank, highlightIntervals } from "./library-search.ts";
-export { foldForSearch, LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank, highlightIntervals };
+import { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank } from "./library-search.ts";
+export { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank };
 import {
   ATTACHMENTS_MAX_PER_TOPIC,
   NODE_IMAGE_H,
@@ -210,27 +210,6 @@ function patch(state: MapState, id: number, changes: Partial<Topic>): MapState {
   };
 }
 
-/** Topics the canvas may show: at or above the detail level, with no collapsed ancestor. */
-export function visibleTopics(state: MapState, maxLevel: number): Topic[] {
-  const hidden = (n: Topic): boolean => {
-    if (n.level > maxLevel) return true;
-    let p = getTopic(state, n.parent);
-    while (p) {
-      if (p.collapsed || p.level > maxLevel) return true;
-      p = getTopic(state, p.parent);
-    }
-    return false;
-  };
-  return state.nodes.filter((n) => !hidden(n));
-}
-
-/** Topics hidden solely because their Mức exceeds the Chi tiết tối đa cap
- *  (ADR 0083): counted regardless of collapsed ancestors, so the outline can
- *  say how many topics are merely not shown — never deletes anything. */
-export function countTopicsHiddenByDetailLevel(state: MapState, maxLevel: number): number {
-  return state.nodes.filter((n) => n.level > maxLevel).length;
-}
-
 /** Search matches hidden by the detail cap (ADR 0083): same matching rules
  *  as searchOutline (folded query, only-unfinished) but over topics below
  *  the cap, ignoring collapsed branches like search does. */
@@ -248,81 +227,6 @@ export function countHiddenSearchMatches(
     .filter((h) => h.topic.level > maxLevel).length;
 }
 
-/** Padding (world px) around a branch hull (ADR 0036): inside the
- *  stage/export padding, so hulls never clip. */
-export const HULL_PADDING = 12;
-
-export interface BranchHull {
-  /** Id of the level-1 branch topic (direct child of the root). */
-  branchId: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** Derived branch hulls (PO-HULL, ADR 0036): for each level-1 Nhánh
- *  (direct child of Chủ đề gốc id 1) with ≥2 currently visible nodes
- *  (branch + visible descendants only), the padded bounds of its
- *  visible topics. Pure function of state + maxLevel + mode + sizes;
- *  only "auto"/"topdown" — never "free"/"balanced"/"radial" (ADR 0036
- *  scope; balanced/radial share `visibleTopics` but get no hull by
- *  default and need their own decision). Collapsed/leaf branches and
- *  branches hidden by detail level get none; no nested hulls below
- *  level 1. Never stored in the File bản đồ. */
-export function branchHulls(
-  state: MapState,
-  maxLevel: number,
-  mode: LayoutMode,
-  sizeOf: (n: Topic) => NodeSize,
-): BranchHull[] {
-  if (mode !== "auto" && mode !== "topdown") return [];
-  if (!rootsOf(state).length) return [];
-  const visible = visibleTopics(state, maxLevel);
-  const visibleIds = new Set(visible.map((n) => n.id));
-  const branchOf = (n: Topic): Topic | null => {
-    let cur: Topic | undefined = n;
-    while (cur && cur.level > 1) cur = getTopic(state, cur.parent);
-    const parent = cur ? getTopic(state, cur.parent) : undefined;
-    return cur && parent && parent.parent === 0 && cur.level === 1 ? cur : null;
-  };
-  const groups = new Map<number, Topic[]>();
-  for (const n of visible) {
-    if (n.parent === 0) continue;
-    const b = branchOf(n);
-    if (!b || !visibleIds.has(b.id)) continue;
-    const arr = groups.get(b.id) ?? [];
-    arr.push(n);
-    groups.set(b.id, arr);
-  }
-  const hulls: BranchHull[] = [];
-  for (const [branchId, nodes] of groups) {
-    if (nodes.length < 2) continue;
-    const b = boundsOfSized(
-      nodes.map((n) => {
-        const s = sizeOf(n);
-        return { x: n.x, y: n.y, width: s.width, height: s.height };
-      }),
-    );
-    if (!b) continue;
-    hulls.push({
-      branchId,
-      x: b.x - HULL_PADDING,
-      y: b.y - HULL_PADDING,
-      width: b.width + HULL_PADDING * 2,
-      height: b.height + HULL_PADDING * 2,
-    });
-  }
-  hulls.sort((a, b2) => a.branchId - b2.branchId);
-  return hulls;
-}
-
-/** Done share of a topic's visible checkbox children; null when fewer than two. */
-export function progressOf(state: MapState, id: number, maxLevel: number): number | null {
-  const kids = childrenOf(state, id).filter((c) => c.done !== null && c.level <= maxLevel);
-  if (kids.length < 2) return null;
-  return kids.filter((c) => c.done).length / kids.length;
-}
 
 /**
  * Depth-first order for the outline view. With `onlyUnfinished`, a topic
@@ -347,262 +251,6 @@ export function flattenOutline(
 
 
 
-/** One place a topic matched an outline search: its name (`text`) or its
- *  Định nghĩa (`def`), in one language. `lang` is null only for a legacy
- *  `textOf` candidate that is not stored in either map. */
-export interface OutlineSearchMatch {
-  field: "text" | "def";
-  lang: string | null;
-  text: string;
-}
-
-export interface OutlineSearchHit {
-  topic: Topic;
-  matches: OutlineSearchMatch[];
-}
-
-/**
- * Outline search over topics at or above maxLevel, ignoring collapsed
- * branches. Preorder, no result cap. `query` must already be folded+trimmed.
- * Multi-language (EU vòng 2 luồng 22 điểm 5): a topic matches when the query
- * appears in ANY language of its `text` or `def` — not only the current
- * language — and every matching place is reported in `matches` so the UI can
- * say where it matched. An optional `textOf` adds its (derived) string as an
- * extra text candidate for callers that display a computed name.
- */
-export function searchOutlineDetailed(
-  state: MapState,
-  maxLevel: number,
-  foldedQuery: string,
-  onlyUnfinished: boolean,
-  textOf?: (topic: Topic) => string,
-): OutlineSearchHit[] {
-  if (!rootsOf(state).length || !foldedQuery) return [];
-  const matchesOf = (n: Topic): OutlineSearchMatch[] => {
-    const out: OutlineSearchMatch[] = [];
-    const seen = new Set<string>();
-    const push = (field: OutlineSearchMatch["field"], lang: string | null, text: string) => {
-      if (!text || !foldForSearch(text).includes(foldedQuery)) return;
-      const key = `${field} ${lang ?? ""} ${text}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      out.push({ field, lang, text });
-    };
-    const langs = [...state.langs, ...Object.keys(n.text).filter((l) => !state.langs.includes(l)), ...Object.keys(n.def).filter((l) => !state.langs.includes(l) && !(n.text[l]))];
-    for (const lang of langs) {
-      if (n.text[lang]) push("text", lang, n.text[lang]);
-      if (n.def[lang]) push("def", lang, n.def[lang]);
-    }
-    if (textOf) {
-      const derived = textOf(n);
-      if (derived && !out.some((m) => m.text === derived)) push("text", null, derived);
-    }
-    return out;
-  };
-  const walk = (n: Topic): OutlineSearchHit[] => {
-    const matches = matchesOf(n);
-    const self =
-      matches.length > 0 &&
-      (!onlyUnfinished || (n.done !== null && !n.done));
-    const below = childrenOf(state, n.id)
-      .filter((c) => c.level <= maxLevel)
-      .flatMap(walk);
-    return [...(self ? [{ topic: n, matches }] : []), ...below];
-  };
-  return rootsOf(state)
-    .filter((r) => r.level <= maxLevel)
-    .flatMap(walk);
-}
-
-/**
- * Outline search over topics at or above maxLevel, ignoring collapsed
- * branches. Preorder, no result cap. `query` must already be folded+trimmed.
- * Multi-language: matches any language in `text`/`def` (see
- * searchOutlineDetailed for the matching places).
- */
-export function searchOutline(
-  state: MapState,
-  maxLevel: number,
-  foldedQuery: string,
-  onlyUnfinished: boolean,
-  textOf: (topic: Topic) => string,
-): Topic[] {
-  return searchOutlineDetailed(state, maxLevel, foldedQuery, onlyUnfinished, textOf).map((h) => h.topic);
-}
-
-/** Occurrences a find-and-replace would really change, per PO-FR7/FR10. */
-export interface FindReplaceStats {
-  occurrences: number;
-  topics: number;
-  /** Topics with matches left unchanged: excluded ids, or a result that
-   *  trims to empty (a topic name may never be empty). */
-  skipped: number;
-}
-
-export interface FindReplaceResult extends FindReplaceStats {
-  state: MapState;
-}
-
-/** Non-overlapping match intervals of `needle` in `text`, left to right.
- *  Folded mode searches the folded text and maps each span back onto the
- *  original; exact mode searches the original verbatim. Never a regex. */
-function findReplaceIntervals(text: string, needle: string, exactMatch: boolean): [number, number][] {
-  if (!needle) return [];
-  const intervals: [number, number][] = [];
-  if (exactMatch) {
-    let from = 0;
-    for (;;) {
-      const at = text.indexOf(needle, from);
-      if (at < 0) break;
-      intervals.push([at, at + needle.length]);
-      from = at + needle.length;
-    }
-    return intervals;
-  }
-  const { folded, starts, ends } = foldWithMap(text);
-  let from = 0;
-  for (;;) {
-    const at = folded.indexOf(needle, from);
-    if (at < 0) break;
-    intervals.push([starts[at], ends[at + needle.length - 1]]);
-    from = at + needle.length;
-  }
-  return intervals;
-}
-
-interface FindReplacePlan {
-  stats: FindReplaceStats;
-  nextTextById: Map<number, string>;
-}
-
-/** One scan shared by count and apply so the preview always equals the
- *  real change (PO-FR10): every topic in `state.nodes` (root included,
- *  any level, collapsed or not) in the single language `lang`. Topics
- *  without that language key never participate. */
-function planFindReplace(
-  state: MapState,
-  lang: string,
-  query: string,
-  replacement: string,
-  exactMatch: boolean,
-  excludeIds: Iterable<number>,
-): FindReplacePlan {
-  const stats: FindReplaceStats = { occurrences: 0, topics: 0, skipped: 0 };
-  const nextTextById = new Map<number, string>();
-  const needle = exactMatch ? query.trim() : foldForSearch(query.trim());
-  if (!needle) return { stats, nextTextById };
-  const excluded = new Set(excludeIds);
-  for (const topic of state.nodes) {
-    const text = topic.text[lang];
-    if (typeof text !== "string") continue;
-    const intervals = findReplaceIntervals(text, needle, exactMatch);
-    if (!intervals.length) continue;
-    if (excluded.has(topic.id)) {
-      stats.skipped += 1;
-      continue;
-    }
-    let replaced = "";
-    let pos = 0;
-    for (const [a, b] of intervals) {
-      replaced += text.slice(pos, a) + replacement;
-      pos = b;
-    }
-    replaced += text.slice(pos);
-    const trimmed = replaced.trim();
-    if (!trimmed) {
-      stats.skipped += 1;
-      continue;
-    }
-    if (trimmed === text) continue;
-    stats.occurrences += intervals.length;
-    stats.topics += 1;
-    nextTextById.set(topic.id, trimmed);
-  }
-  return { stats, nextTextById };
-}
-
-/** Preview a find-and-replace (PO-FR6/FR10): the exact statistics
- *  `applyFindReplace` with the same inputs would report. */
-export function countFindReplace(
-  state: MapState,
-  lang: string,
-  query: string,
-  replacement: string,
-  exactMatch: boolean,
-  excludeIds: Iterable<number> = [],
-): FindReplaceStats {
-  return planFindReplace(state, lang, query, replacement, exactMatch, excludeIds).stats;
-}
-
-export interface FindMatchTopic {
-  id: number;
-  text: string;
-  intervals: [number, number][];
-}
-
-/** Topics (preorder) a find-and-replace with `replacement` would change,
- *  with their match intervals, for next/prev navigation and highlighting.
- *  Same participation rules as `planFindReplace`: excluded ids and matches
- *  whose result would trim to empty (or change nothing) are left out. */
-export function listFindMatches(
-  state: MapState,
-  lang: string,
-  query: string,
-  replacement: string,
-  exactMatch: boolean,
-  excludeIds: Iterable<number> = [],
-): FindMatchTopic[] {
-  const needle = exactMatch ? query.trim() : foldForSearch(query.trim());
-  if (!needle) return [];
-  const excluded = new Set(excludeIds);
-  const out: FindMatchTopic[] = [];
-  const walk = (topic: Topic): void => {
-    const text = topic.text[lang];
-    if (typeof text === "string" && !excluded.has(topic.id)) {
-      const intervals = findReplaceIntervals(text, needle, exactMatch);
-      if (intervals.length) {
-        let replaced = "";
-        let pos = 0;
-        for (const [a, b] of intervals) { replaced += text.slice(pos, a) + replacement; pos = b; }
-        replaced += text.slice(pos);
-        const trimmed = replaced.trim();
-        if (trimmed && trimmed !== text) out.push({ id: topic.id, text, intervals });
-      }
-    }
-    for (const child of childrenOf(state, topic.id)) walk(child);
-  };
-  for (const root of rootsOf(state)) walk(root);
-  return out;
-}
-
-/** Replace every non-overlapping match in the single language `lang`
- *  (PO-FR1..FR4). The trimmed query is matched as plain text — folded
- *  (đ→d, accents stripped, case-insensitive) by default, verbatim when
- *  `exactMatch`. The replacement is inserted verbatim and the result
- *  trimmed at both ends; a topic whose result would trim to empty is
- *  skipped unchanged, as is any id in `excludeIds`. With nothing to
- *  change the input state is returned by reference. */
-export function applyFindReplace(
-  state: MapState,
-  lang: string,
-  query: string,
-  replacement: string,
-  exactMatch: boolean,
-  excludeIds: Iterable<number> = [],
-): FindReplaceResult {
-  const { stats, nextTextById } = planFindReplace(state, lang, query, replacement, exactMatch, excludeIds);
-  if (!nextTextById.size) return { ...stats, state };
-  return {
-    ...stats,
-    state: {
-      ...state,
-      nodes: state.nodes.map((n) => {
-        const next = nextTextById.get(n.id);
-        return next === undefined ? n : { ...n, text: { ...n.text, [lang]: next } };
-      }),
-    },
-  };
-}
 
 export function addTopic(
   state: MapState,
@@ -1894,6 +1542,34 @@ export {
   resolvePresentationBranchRoot,
   type PresentationStep,
 } from "./presentation.ts";
+// ADR 0097 slice 9: outline-search + find/replace live in ./outline-search.ts; re-exported here temporarily (barrel removed in L3).
+export {
+  applyFindReplace,
+  countFindReplace,
+  foldForSearch,
+  highlightIntervals,
+  listFindMatches,
+  searchOutline,
+  searchOutlineDetailed,
+} from "./outline-search.ts";
+export type {
+  FindMatchTopic,
+  FindReplaceResult,
+  FindReplaceStats,
+  OutlineSearchHit,
+  OutlineSearchMatch,
+} from "./outline-search.ts";
+
+// ADR 0097 L3 (slice 8): visibility helpers live in ./visibility.ts;
+// re-exported here temporarily (barrel removed in a later slice).
+export {
+  HULL_PADDING,
+  branchHulls,
+  countTopicsHiddenByDetailLevel,
+  progressOf,
+  visibleTopics,
+  type BranchHull,
+} from "./visibility.ts";
 
 /** Clone a state so it can be kept on the undo stack. */
 export function cloneState(state: MapState): MapState {
