@@ -5469,24 +5469,6 @@ export function MindmapStudio() {
                           >
                             <span aria-hidden="true">{"◎"}</span><span className="km-docklab">{t.branchFocus}</span>
                           </button>
-                          <button
-                            aria-label={t.presentBranch}
-                            title={resolvePresentationBranchRoot(map, sel, focusedBranchId) === null ? t.presentBranchUnavailable : t.presentBranch}
-                            disabled={resolvePresentationBranchRoot(map, sel, focusedBranchId) === null}
-                            onClick={() => {
-                              const rootId = resolvePresentationBranchRoot(map, sel, focusedBranchId);
-                              if (rootId !== null) enterPresentation({ rootId, kind: "branch" });
-                            }}
-                          >
-                            <span aria-hidden="true">{"▶"}</span><span className="km-docklab">{t.presentBranch}</span>
-                          </button>
-                          <button
-                            aria-label={t.presentFromTopic}
-                            title={t.presentFromTopic}
-                            onClick={() => enterPresentation({ rootId: sel, kind: "topic" })}
-                          >
-                            <span aria-hidden="true">{"▷"}</span><span className="km-docklab">{t.presentFromTopic}</span>
-                          </button>
                           {!narrow480 ? (
                           <button aria-label={t.sibling} title={t.sibling} disabled={locked} onClick={() => addSiblingAndEdit(sel)}>
                             <span aria-hidden="true">{"⊕"}</span><span className="km-docklab">{t.floatSibling}</span>
@@ -5549,6 +5531,8 @@ export function MindmapStudio() {
                                     toggleCollapse: () => commit(setCollapsed(map, sel, !selTopic.collapsed)),
                                     toggleMulti: () => pick(sel),
                                     toggleBranchFocus: () => toggleBranchFocus(sel),
+                                    presentBranch: resolvePresentationBranchRoot(map, sel, focusedBranchId) === null ? undefined : () => enterPresentation({ rootId: resolvePresentationBranchRoot(map, sel, focusedBranchId) as number, kind: "branch" }),
+                                    presentFromTopic: () => enterPresentation({ rootId: sel, kind: "topic" }),
                                     openIcon: () => setIconPopSel(sel),
                                     openShape: () => setShapePopSel(sel),
                                     toggleCrosslink: () => toggleCrosslink(),
@@ -5652,6 +5636,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                             toggleCollapse: () => commit(setCollapsed(map, ctxMenu.id, !ctxTopic.collapsed)),
                             toggleMulti: () => pick(ctxMenu.id),
                             toggleBranchFocus: () => toggleBranchFocus(ctxMenu.id),
+                            presentBranch: resolvePresentationBranchRoot(map, ctxMenu.id, focusedBranchId) === null ? undefined : () => enterPresentation({ rootId: resolvePresentationBranchRoot(map, ctxMenu.id, focusedBranchId) as number, kind: "branch" }),
+                            presentFromTopic: () => enterPresentation({ rootId: ctxMenu.id, kind: "topic" }),
                             openIcon: () => setIconPopSel(ctxMenu.id),
                             openShape: () => setShapePopSel(ctxMenu.id),
                             toggleCrosslink: () => toggleCrosslink(),

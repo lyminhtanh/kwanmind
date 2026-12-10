@@ -23,6 +23,9 @@ export interface NodeMenuLabels {
   pasteTopic?: string;
   pasteTopicSibling?: string;
   pasteChildTopic?: string;
+  presentBranch?: string;
+  presentFromTopic?: string;
+  presentBranchUnavailable?: string;
 }
 
 export interface NodeMenuActions {
@@ -40,6 +43,8 @@ export interface NodeMenuActions {
   copyTopic?: () => void;
   pasteAsChild?: () => void;
   pasteAsSibling?: () => void;
+  presentBranch?: () => void;
+  presentFromTopic?: () => void;
 }
 
 interface Props {
@@ -201,6 +206,20 @@ export function NodeActionsMenu({
           <button role="menuitem" onClick={run(actions.openRail)}>
             {t.openRail}
           </button>
+          {t.presentBranch && actions.presentBranch ? (
+            <button role="menuitem" onClick={run(actions.presentBranch)}>
+              {t.presentBranch}
+            </button>
+          ) : t.presentBranch && t.presentBranchUnavailable ? (
+            <button role="menuitem" aria-disabled="true" title={t.presentBranchUnavailable}>
+              {t.presentBranch}
+            </button>
+          ) : null}
+          {t.presentFromTopic && actions.presentFromTopic ? (
+            <button role="menuitem" onClick={run(actions.presentFromTopic)}>
+              {t.presentFromTopic}
+            </button>
+          ) : null}
           <span className="km-sep km-seph" aria-hidden="true" />
           <button role="menuitem" {...lockedItem(t.del, actions.delete)} className="km-danger">
             {t.del}
