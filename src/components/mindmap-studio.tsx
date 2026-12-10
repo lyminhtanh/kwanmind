@@ -6207,6 +6207,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
       {showWelcome ? (
         <div className="km-welcome" role="status">
           <span className="km-welcome-text">{t.welcomeLine}</span>
+          <span className="km-welcome-autosave">{t.welcomeAutosave}</span>
           <button type="button" className="km-welcome-btn" onClick={() => { markWelcome("acted"); setGuideOpen(true); }}>
             {t.welcomeFirstMap}
           </button>
