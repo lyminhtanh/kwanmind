@@ -177,6 +177,7 @@ import {
   putCloudLink,
   type CloudHandleLike,
   type CloudLinkRecord,
+  type DriveCloudLinkRecord,
 } from "@/lib/cloud-link";
 import { deriveCloudStatus, type CloudLastErrorKind } from "@/lib/cloud-status";
 import {
@@ -1021,6 +1022,9 @@ export function MindmapStudio() {
   const cloudSavingRef = useRef(false);
   const [cloudLastErrorKind, setCloudLastErrorKind] = useState<CloudLastErrorKind>(null);
   const [driveRelogin, setDriveRelogin] = useState(() => driveReloginNeeded());
+  // ADR 0090 Dec.5: panel-open Drive check result, keyed by entry/file/trace
+  // so switching maps or re-saving never applies a stale verdict.
+  const [cloudNewerCheck, setCloudNewerCheck] = useState<{ key: string; value: boolean } | null>(null);
   const [driveFlowInit] = useState(() => {
     try {
       return loadDrive(window.localStorage.getItem(DRIVE_STORAGE_KEY));
@@ -3458,6 +3462,7 @@ export function MindmapStudio() {
     serializeMap(parseMindmapTextDetailed(text).state);
   const applyCloudRecord = async (rec: CloudLinkRecord) => {
     await putCloudLink(rec);
+    setCloudNewerCheck(null);
     setCloudRecords((prev) => ({ ...prev, [rec.entryId]: rec }));
   };
   const removeCloudRecord = async (entryId: string) => {
@@ -3468,6 +3473,33 @@ export function MindmapStudio() {
       return next;
     });
   };
+  // ADR 0090 Dec.5 (panel-open half; the before-save half already runs in
+  // persistDriveMap): when the Cloud panel opens on a Drive-linked map with
+  // a stored token, compare the cloud file with this device's trace. A
+  // difference means another device saved — never assert "clean" then. No
+  // token or a failed download keeps the old status (a 401 surfaces the
+  // existing relogin state); nothing is pulled or merged here.
+  const activeDriveRec = cloudRecords[active.id]?.backend === "drive" ? (cloudRecords[active.id] as DriveCloudLinkRecord) : null;
+  const activeDriveTrace = activeDriveRec?.content ?? "";
+  const activeDriveFileId = activeDriveRec?.fileId ?? "";
+  useEffect(() => {
+    if (!ioOpen || !activeDriveFileId || !hasStoredDriveToken()) return;
+    let cancelled = false;
+    const checkKey = `${active.id}:${activeDriveFileId}:${activeDriveTrace}`;
+    void (async () => {
+      try {
+        const token = await getDriveToken();
+        const remoteText = await downloadDriveFileText(token, activeDriveFileId);
+        if (cancelled) return;
+        setCloudNewerCheck({ key: checkKey, value: normalizeCloudText(remoteText) !== activeDriveTrace });
+      } catch (err) {
+        if (!cancelled && err instanceof DriveReloginError) setDriveRelogin(true);
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- panel-open check keyed on map/file/trace, not every edit
+  }, [ioOpen, active.id, activeDriveFileId, activeDriveTrace]);
+
   const ensureWritePermission = async (handle: CloudHandleLike): Promise<boolean> => {
     if (!handle.queryPermission && !handle.requestPermission) return true;
     try {
@@ -4537,6 +4569,10 @@ export function MindmapStudio() {
     }
   }
   const activeCloudRec = cloudRecords[active.id] ?? null;
+  const cloudNewerOnCloud =
+    activeCloudRec?.backend === "drive" &&
+    cloudNewerCheck?.key === `${active.id}:${activeCloudRec.fileId}:${activeCloudRec.content}` &&
+    cloudNewerCheck.value;
   const activeSerialized = serializeMap(session.map);
   const fsaSupported = cloudFileSupport();
   const activeCloudStatus = deriveCloudStatus({
@@ -4546,6 +4582,7 @@ export function MindmapStudio() {
     saving: cloudSaving,
     lastErrorKind: cloudLastErrorKind,
     relogin: driveRelogin && activeCloudRec?.backend === "drive",
+    newerOnCloud: cloudNewerOnCloud,
   });
   const cloudStatusLabel =
     activeCloudStatus === "clean"
@@ -4560,9 +4597,11 @@ export function MindmapStudio() {
               ? t.cloudReloginLabel
               : activeCloudStatus === "unsupported"
                 ? t.cloudUnsupportedLabel
-                : t.cloudUnlinked;
+                : activeCloudStatus === "newer"
+                  ? t.cloudNewerLabel
+                  : t.cloudUnlinked;
   const cloudBadgeLabel =
-    activeCloudStatus === "dirty" ? t.cloudBadgeDirty : activeCloudStatus === "failed" ? t.cloudBadgeFailed : activeCloudStatus === "relogin" ? t.cloudBadgeRelogin : null;
+    activeCloudStatus === "dirty" ? t.cloudBadgeDirty : activeCloudStatus === "failed" ? t.cloudBadgeFailed : activeCloudStatus === "relogin" ? t.cloudBadgeRelogin : activeCloudStatus === "newer" ? t.cloudBadgeNewer : null;
   // ADR 0067: one button = one job — always toggles the Cloud panel (except while saving).
   // Saving happens only via the labelled button inside the panel, never directly from here.
   const cloudTogglesPanel = true;
@@ -4577,6 +4616,7 @@ export function MindmapStudio() {
     dirty: activeCloudRec ? activeSerialized !== activeCloudRec.content : false,
     backend: activeCloudRec?.backend ?? null,
     driveConfigured: isGoogleDriveConfigured(),
+    newerOnCloud: cloudNewerOnCloud,
   };
 
   const guideServices: FirstMapServices = {
@@ -4999,7 +5039,7 @@ export function MindmapStudio() {
         {locked ? (
           <span className="km-narrow-lockchip" role="status"><HeaderIcon id="lock" /><span>{t.narrowLocked}</span></span>
         ) : null}
-        {activeCloudStatus === "dirty" || activeCloudStatus === "saving" || activeCloudStatus === "failed" || activeCloudStatus === "relogin" ? (
+        {activeCloudStatus === "dirty" || activeCloudStatus === "saving" || activeCloudStatus === "failed" || activeCloudStatus === "relogin" || activeCloudStatus === "newer" ? (
           <span className="km-narrow-clouddot" role="status" aria-label={`${t.cloudAttention}: ${cloudStatusLabel}`} title={cloudStatusLabel} data-cloud-attention={activeCloudStatus}>{cloudBadgeLabel ? <span className="km-cloudbadge">{cloudBadgeLabel}</span> : null}</span>
         ) : null}
         <button
