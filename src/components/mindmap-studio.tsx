@@ -425,7 +425,7 @@ function cloudFileSupport(): boolean {
   const w = pickerWindow();
   return typeof w.showOpenFilePicker === "function" && typeof w.showSaveFilePicker === "function";
 }
-// ADR 0079: header cloud status must not branch on window during render —
+// ADR 0083: header cloud status must not branch on window during render —
 // server snapshot is false, hydration swaps in the real support verdict.
 function readCloudHeaderSupported(): boolean {
   return cloudFileSupport() || (isGoogleDriveConfigured() && isDriveOriginSupported());
@@ -740,7 +740,7 @@ export function MindmapStudio() {
       for (const [varName] of CANVAS_VARS) el.style.removeProperty(varName);
     }
   }, [styleEditor, activeRuntime, view]);
-  // ADR 0079: server-default 3 (not a matchMedia branch) so SSR and the
+  // ADR 0083: server-default 3 (not a matchMedia branch) so SSR and the
   // first client render lay out the same levels; synced on mount below.
   const [maxLevel, setMaxLevel] = useState(3);
   useEffect(() => {
@@ -918,7 +918,7 @@ export function MindmapStudio() {
   const storedRailWidth = useSyncExternalStore(subscribeStored, readStoredRailWidth, getNullSnapshot);
   const [railWidthOverride, setRailWidthOverride] = useState<number | null>(null);
   const railWidth = railWidthOverride ?? storedRailWidth ?? 300;
-  // ADR 0079: start from the server snapshot (1280) and sync on mount/resize,
+  // ADR 0083: start from the server snapshot (1280) and sync on mount/resize,
   // so the first client render matches SSR instead of branching on window.
   const [vw, setVw] = useState(1280);
   useEffect(() => {
@@ -1033,7 +1033,7 @@ export function MindmapStudio() {
       alive = false;
     };
   }, []);
-  // ADR 0079: server-default initial values, synced in effects below.
+  // ADR 0083: server-default initial values, synced in effects below.
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 899px)");
@@ -1050,7 +1050,12 @@ export function MindmapStudio() {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-  const firstNarrowRef = useRef(narrow480);
+  // ADR 0083: read the breakpoint straight into the ref (refs render no
+  // HTML, so this cannot mismatch SSR) — the stage callback runs at commit,
+  // before the narrow480 mount sync, and must branch on the real width.
+  const firstNarrowRef = useRef(
+    typeof window !== "undefined" && window.matchMedia("(max-width: 480px)").matches,
+  );
   const [stopState, setStopState] = useState<{ narrow: boolean; stop: "expanded" | "collapsed" }>({
     narrow: false,
     stop: "expanded",

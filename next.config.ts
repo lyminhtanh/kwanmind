@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: !isGithubPages,
   basePath: basePath || undefined,
   images: { unoptimized: isGithubPages },
-  // ADR 0079: hide the Next dev indicator — at its default bottom-left corner
+  // ADR 0083: hide the Next dev indicator — at its default bottom-left corner
   // the "N Issue" pill covers the Undo/Redo buttons of the collapsed mobile
   // dock (measured overlap at 360px and 390px). Dev diagnostics still surface
   // in the terminal and browser console; production builds never show it.
