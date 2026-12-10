@@ -535,6 +535,8 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 .km-ol .km-ol-edit { min-height: 40px; min-width: 12rem; }
 .km-ol .km-ol-hint { font-size: var(--text-sm); color: var(--ink-soft); }
 .km-ol .km-ol-filtered { color: var(--ink-soft); font-size: var(--text-sm); }
+.km-hidden-count { display: flex; align-items: center; gap: var(--space-sm); color: var(--muted); font-size: var(--text-sm); padding: var(--space-xs) var(--space-sm); }
+.km-hidden-count button { min-height: 48px; min-width: 48px; }
 .km-ol li[aria-current="true"] > .ot { font-weight: 600; }
 
 /* ADR 0058: touch inputs >=16px (no iOS auto-zoom); Easy Read keeps larger. */
