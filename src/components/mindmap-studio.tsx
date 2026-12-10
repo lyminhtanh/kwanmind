@@ -35,6 +35,9 @@ import {
   clampManualZoom,
   isOverviewZoom,
   presentationStartIndex,
+  presentationResumeIndex,
+  presentationNextBranchIndex,
+  resolvePresentationBranchRoot,
   flattenOutline,
   foldForSearch,
   getTopic,
@@ -241,6 +244,8 @@ interface PresentationSession {
   collapsedAtEntry: number[];
   lang: string;
   steps: PresentationStep[];
+  scopeRootId: number | null;
+  scopeKind: "whole" | "branch" | "topic";
   mode: LayoutMode;
   restore: {
     zoom: number;
@@ -1023,6 +1028,14 @@ export function MindmapStudio() {
   const [presentChromeVisible, setPresentChromeVisible] = useState(true);
   const [presentAnimMs, setPresentAnimMs] = useState(0);
   const presentationRef = useRef<PresentationSession | null>(null);
+  const presentResumeEntryRef = useRef(active.id);
+  const presentResumeRef = useRef<Map<string, number | null>>(new Map());
+  useEffect(() => {
+    if (presentResumeEntryRef.current !== active.id) {
+      presentResumeEntryRef.current = active.id;
+      presentResumeRef.current.clear();
+    }
+  }, [active.id]);
   const presentChromeTimerRef = useRef<number | null>(null);
   const presentAnimTokenRef = useRef(0);
   const presentTouchRef = useRef<{ x: number; y: number; id: number; onNode: boolean } | null>(null);
@@ -1478,7 +1491,7 @@ export function MindmapStudio() {
   const presentLayoutMap = presentation
     ? (() => {
         const idx = Math.min(presentIndex, presentation.steps.length - 1);
-        const virtual = presentationVirtualState(presentation.snapshotState, presentation.steps, idx);
+        const virtual = presentationVirtualState(presentation.snapshotState, presentation.steps, idx, presentation.scopeRootId);
         const layoutOpts = {
           primaryLang: presentation.lang,
           secondLang: presentation.snapshotState.langs.find((c) => c !== presentation.lang) ?? null,
@@ -1970,9 +1983,21 @@ export function MindmapStudio() {
     pokePresentChrome();
   };
 
+  const goPresentNextBranch = () => {
+    const sess = presentationRef.current;
+    if (!sess) return;
+    goPresentStep(presentationNextBranchIndex(sess.snapshotState, sess.steps, presentIndex, sess.scopeRootId));
+  };
+
   const exitPresentation = () => {
     const sess = presentationRef.current;
     if (!sess) return;
+    // ADR 0087 section 4: remember last topic step per map+scope, session-only.
+    const lastStep = sess.steps[Math.min(presentIndex, sess.steps.length - 1)];
+    presentResumeRef.current.set(
+      `${active.id}:${sess.scopeRootId ?? "all"}`,
+      lastStep?.kind === "topic" ? lastStep.topicId : null,
+    );
     presentationRef.current = null;
     presentAnimTokenRef.current += 1;
     setPresentation(null);
@@ -2030,6 +2055,9 @@ export function MindmapStudio() {
     } else if (e.key === "End") {
       e.preventDefault();
       goPresentStep(sess.steps.length - 1);
+    } else if ((e.key === "b" || e.key === "B") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      goPresentNextBranch();
     } else if ((e.key === "n" || e.key === "N") && !e.metaKey && !e.ctrlKey && !e.altKey) {
       const step = sess.steps[Math.min(presentIndex, sess.steps.length - 1)];
       if (step.kind === "topic") {
@@ -2444,8 +2472,10 @@ export function MindmapStudio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusedBranchId]);
 
-  const enterPresentation = () => {
+  const enterPresentation = (scope?: { rootId: number | null; kind: PresentationSession["scopeKind"] }) => {
     if (presentationRef.current) return;
+    const scopeRootId = scope?.rootId ?? null;
+    const scopeKind = scope?.kind ?? "whole";
     const stage = stageRef.current;
     const collapsedAtEntry = map.nodes.filter((n) => n.collapsed).map((n) => n.id);
     const sess: PresentationSession = {
@@ -2453,7 +2483,9 @@ export function MindmapStudio() {
       maxLevel,
       collapsedAtEntry,
       lang: curLang,
-      steps: buildPresentationSteps(map, maxLevel, new Set(collapsedAtEntry)),
+      steps: buildPresentationSteps(map, maxLevel, new Set(collapsedAtEntry), scopeRootId),
+      scopeRootId,
+      scopeKind,
       mode,
       restore: {
         zoom: zoomLevel,
@@ -2477,7 +2509,15 @@ export function MindmapStudio() {
     setRailOverride(false);
     presentationRef.current = sess;
     setPresentation(sess);
-    setPresentIndex(presentationStartIndex(sess.steps, sel ?? null)); // ADR 0071: start where the user is
+    setPresentIndex(
+      presentationResumeIndex(
+        sess.snapshotState,
+        sess.steps,
+        presentResumeRef.current.get(`${active.id}:${scopeRootId ?? "all"}`) ?? null,
+        sel ?? null,
+        scopeRootId,
+      ),
+    ); // ADR 0087 section 4 resume, then ADR 0071 selected topic
     setPresentNotesOn(false);
     setPresentChromeVisible(true);
     setView("map");
@@ -5491,6 +5531,8 @@ export function MindmapStudio() {
                                     toggleCollapse: () => commit(setCollapsed(map, sel, !selTopic.collapsed)),
                                     toggleMulti: () => pick(sel),
                                     toggleBranchFocus: () => toggleBranchFocus(sel),
+                                    presentBranch: resolvePresentationBranchRoot(map, sel, focusedBranchId) === null ? undefined : () => enterPresentation({ rootId: resolvePresentationBranchRoot(map, sel, focusedBranchId) as number, kind: "branch" }),
+                                    presentFromTopic: () => enterPresentation({ rootId: sel, kind: "topic" }),
                                     openIcon: () => setIconPopSel(sel),
                                     openShape: () => setShapePopSel(sel),
                                     toggleCrosslink: () => toggleCrosslink(),
@@ -5594,6 +5636,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                             toggleCollapse: () => commit(setCollapsed(map, ctxMenu.id, !ctxTopic.collapsed)),
                             toggleMulti: () => pick(ctxMenu.id),
                             toggleBranchFocus: () => toggleBranchFocus(ctxMenu.id),
+                            presentBranch: resolvePresentationBranchRoot(map, ctxMenu.id, focusedBranchId) === null ? undefined : () => enterPresentation({ rootId: resolvePresentationBranchRoot(map, ctxMenu.id, focusedBranchId) as number, kind: "branch" }),
+                            presentFromTopic: () => enterPresentation({ rootId: ctxMenu.id, kind: "topic" }),
                             openIcon: () => setIconPopSel(ctxMenu.id),
                             openShape: () => setShapePopSel(ctxMenu.id),
                             toggleCrosslink: () => toggleCrosslink(),
@@ -5665,6 +5709,16 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                           .replace("{n}", String(Math.min(presentIndex + 1, presentation.steps.length)))
                           .replace("{total}", String(presentation.steps.length))}
                       </span>
+                      <span>
+                        {presentation.scopeKind === "whole" || presentation.scopeRootId === null
+                          ? t.presentScopeWhole
+                          : (presentation.scopeKind === "branch" ? t.presentScopeBranch : t.presentScopeTopic).replace(
+                              "{name}",
+                              getTopic(presentation.snapshotState, presentation.scopeRootId)?.text[presentation.lang]
+                                ?? getTopic(presentation.snapshotState, presentation.scopeRootId)?.text[presentation.snapshotState.langs[0]]
+                                ?? "",
+                            )}
+                      </span>
                     </div>
                     <div
                       className="km-present-progress"
@@ -5686,6 +5740,15 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       >
                         <span aria-hidden="true">{"‹"}</span>
                         <span className="km-easy-label">{t.presentPrev}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t.presentNextBranch}
+                        title={`${t.presentNextBranch} (B)`}
+                        onClick={() => goPresentNextBranch()}
+                      >
+                        <span aria-hidden="true">{"»"}</span>
+                        <span className="km-easy-label">{t.presentNextBranch}</span>
                       </button>
                       <button
                         type="button"
