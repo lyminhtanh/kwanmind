@@ -66,8 +66,7 @@ Ctrl/⌘+Enter to finish, Tab/Shift+Tab indent/outdent while editing,
 Alt+Enter split at the cursor, Ctrl/⌘+L cross-link, Del delete,
 Ctrl/⌘+Z undo/redo, double-click empty space to add at that spot.
 
-Not yet built (do not document as features): share-link expiry and the local
-list of created links from ADR 0093 (Status: Proposed, ADR only — the code
-in `src/lib/share-link.ts` still has no `exp`, so read-only links still have
-no expiry and cannot be revoked, per ADR 0037), and a server-held shared
-session / live collaboration.
+Not yet built (do not document as features): a server-held shared
+session / live collaboration. (Share-link expiry and the local list of
+created links from ADR 0093 are built — `exp` in `src/lib/share-link.ts`,
+honoured by the receiving app, never a server-side revocation.)
