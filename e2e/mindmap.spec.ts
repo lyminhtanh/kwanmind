@@ -2737,7 +2737,7 @@ async function installFakeDrive(page: import("@playwright/test").Page) {
     const body = route.request().postData() ?? "";
     const nameMatch = body.match(/"name":"([^"]+)"/);
     state.fileName = nameMatch?.[1] ?? "map.json";
-    const metaEnd = body.indexOf('"mimeType":"application/json"}');
+    const metaEnd = body.indexOf('"mimeType":"application/json"');
     const contentStart = body.indexOf("\r\n\r\n", metaEnd) + 4;
     const contentEnd = body.lastIndexOf("\r\n--");
     state.remoteText = contentStart > 3 && contentEnd > contentStart ? body.slice(contentStart, contentEnd) : body;
