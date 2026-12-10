@@ -69,6 +69,18 @@ test("EU vòng 4: khóa/mở khóa Bản đồ lands on lock-map, before the Lib
   assert.match(byId["lock-map"].bodyEn, /Unlock editing/);
 });
 
+test("EU vòng 6 luồng 2: familiar tag/metadata words expand to Nhãn màu passage (query-only)", () => {
+  assert.equal(topId("tag màu cho chủ đề", "vi"), "style-sheets");
+  assert.equal(topId("metadata trên bản đồ là gì", "vi"), "style-sheets");
+  assert.equal(topId("gán nhãn cho chủ đề", "vi"), "style-sheets");
+  assert.equal(topId("lọc theo nhãn màu", "vi"), "style-sheets");
+  assert.ok(searchGuide("tag", "en").some((h) => h.passage.id === "style-sheets"));
+  // Expansion must not mutate passage content.
+  const byId = Object.fromEntries(GUIDE_PASSAGES.map((p) => [p.id, p]));
+  assert.match(byId["style-sheets"].bodyVi, /Nhãn màu/);
+  assert.ok(!/tag|metadata/i.test(byId["style-sheets"].bodyVi));
+});
+
 test("nearestGuideTitles returns 3 titles for no-match questions", () => {
   const titles = nearestGuideTitles("xyzzy plover", "en", 3);
   assert.equal(titles.length, 3);

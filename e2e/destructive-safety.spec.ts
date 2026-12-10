@@ -135,6 +135,7 @@ test("media remove: two-step confirm, Giữ lại focused, blob deleted only aft
   await page.getByTestId("rail-media-toggle").click();
   await rail.locator("#km-node-attach-input").setInputFiles({ name: "x.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 minimal") });
   await expect(rail.getByRole("button", { name: /Gỡ file đính kèm: x\.pdf/ })).toBeVisible();
+  await expect(page.locator('.km-attachbadge[aria-label="1 file đính kèm"]')).toBeVisible();
   await rail.getByRole("button", { name: /Gỡ file đính kèm: x\.pdf/ }).click();
   await expect(rail).toContainText("Gỡ file đính kèm “x.pdf”? File sẽ bị xóa hẳn khỏi máy này");
   await expect(rail.getByRole("button", { name: "Giữ lại" })).toBeFocused();

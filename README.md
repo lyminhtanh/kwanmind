@@ -56,8 +56,11 @@ npm run dev        # http://localhost:3000
 
 - **Canvas and Dàn ý (outline)** — one Bản đồ, two views. The canvas
   supports auto / top-down / balanced / radial / free layouts, collapse,
-  check off Việc, Liên kết chéo, lasso selection, pinch zoom, long-press
-  and right-click context menus, and copy/paste of whole Nhánh. The
+  check off Việc, Liên kết chéo, mouse lasso (rubber-band) selection
+  (drag over empty canvas; Shift/Ctrl/⌘ adds, Esc cancels — on touch a
+  swipe pans and multi-select goes through ⋯ "Chọn nhiều"), pinch zoom
+  (two fingers), long-press and right-click context menus, and copy/paste
+  of whole Nhánh. The
   outline is editable inline (Enter for a sibling, Tab/Shift+Tab to
   indent, ⋮⋮ grip to reorder) and can filter to Việc chưa xong.
 - **Thư viện** — every map in one place, grouped in flat Thư mục, with a
@@ -77,6 +80,11 @@ npm run dev        # http://localhost:3000
   Giọng đọc Chủ đề (browser-voice read-aloud), and Nhắc hạn Việc
   (due-date reminders), enabled per Chủ đề/Việc from Ngăn chi tiết under
   Học và tập trung.
+- **Trợ lý vẽ bản đồ (Map guide assistant)** — the in-app help panel
+  (`GuidePanel`): bundled guide passages answer locally; an optional
+  answer rewritten by your own Cloudflare Worker (`Trả lời AI`, ADR 0017)
+  needs that Worker's URL plus a per-device Mã trợ lý. It explains how to
+  use the app; it does not draw maps for you (that is External AI below).
 
 ## Files, cloud and sharing
 
@@ -93,8 +101,11 @@ File & paste JSON → Cloud sync → Exchange format (OPML) → Share & Publish.
   travel as refs only, never as file contents).
 - **Read-only link** — `#map=` + base64url(deflate(JSON)) in the URL
   fragment (ADR 0037): text, positions and Liên kết chéo only, no expiry
-  and no revocation; opening it is view-only and "Lưu bản vào Thư viện"
-  makes your own copy.
+  and no revocation **in the current code**; opening it is view-only and
+  "Lưu bản vào Thư viện" makes your own copy. ADR 0093 proposes adding an
+  in-payload expiry + a local list of created links, but it is Status:
+  Proposed with no code yet (`src/lib/share-link.ts` has no `exp`), so do
+  not rely on links expiring today.
 - **HTML export, two kinds** — a minimal, script-free share page for when
   a link is too long (ADR 0043), and a fuller published page with
   definitions, in-session checkboxes, browser read-aloud and embedded
@@ -148,8 +159,8 @@ Import and export use the lesson-mindmap JSON shape (ADR 0003):
 `t` is topic text per language, `d` the definition, `l` the level (1–3),
 `c` the child topics. A Bản đồ holds one or more Chủ đề gốc
 (`parent === 0`, ADR 0068); optional fields (icon, shape `s`, colour
-`col`, image ref `im`, attachments `at`, link `u`, due date `due`) are
-sanitised on import.
+`col`, image ref `im`, attachments `at`, link `u`, due date `due`,
+recurrence `rpt` per ADR 0095) are sanitised on import.
 
 ## How it ships
 
@@ -163,7 +174,8 @@ preview. Full rules in `docs/devops.md`; decisions in `docs/adr/`.
   to Google Drive or export a file. Node images and attachments never
   sync to the cloud — they travel as references only (ADR 0038, ADR 0042).
 - Read-only links and HTML exports have no expiry, no revocation and no
-  server copy; anyone with the link/file can read the map.
+  server copy (ADR 0093's proposed link expiry is not built yet); anyone
+  with the link/file can read the map.
 - Live collaboration (several people editing one map at once) is not
   built — the share page is a static file, not a shared session.
   See `docs/design.md` for the full list.

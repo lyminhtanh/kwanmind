@@ -18,7 +18,7 @@ import {
   type PomodoroSettings,
   type PomodoroTimer,
 } from "./engine.ts";
-import { appendSession, countSessionsFor, defaultStored, parseStoredPomodoro, type PomodoroStored } from "./storage.ts";
+import { appendSession, countSessionsFor, defaultStored, lastSessionFor, parseStoredPomodoro, totalMinutesFor, type PomodoroStored } from "./storage.ts";
 
 export interface PomodoroSnapshot {
   settings: PomodoroSettings;
@@ -28,6 +28,10 @@ export interface PomodoroSnapshot {
   progress: number;
   /** Completed sessions on the topic this timer is (or was) attached to. */
   topicSessionCount: number;
+  /** Most recent completed session on that topic, or null when none yet. */
+  topicLastSession: PomodoroStored["sessions"][number] | null;
+  /** Total work minutes across that topic's completed sessions. */
+  topicTotalMinutes: number;
 }
 
 export interface PomodoroController {
@@ -53,6 +57,7 @@ const MSG = {
   markedDone: { vi: "Đã ghi đã xong cho Chủ đề.", en: "Marked the topic done." },
   locked: { vi: "Đang khóa — bấm nút ổ khóa để mở khóa mà sửa", en: "Locked — press the lock button to unlock and edit" },
   topicGone: { vi: "Chủ đề không còn trên Bản đồ.", en: "That topic is no longer on the map." },
+  pickTopicFirst: { vi: "Chọn một Chủ đề trước", en: "Choose a topic first" },
 } as const;
 
 export function createPomodoroController(ports: FeaturePorts): PomodoroController {
@@ -74,6 +79,8 @@ export function createPomodoroController(ports: FeaturePorts): PomodoroControlle
       remainingMs: remainingMs(timer, now),
       progress: progress(timer, stored.settings, now),
       topicSessionCount: countSessionsFor(stored.sessions, timer.topicId ?? timer.pendingDoneTopicId),
+      topicLastSession: lastSessionFor(stored.sessions, timer.topicId ?? timer.pendingDoneTopicId),
+      topicTotalMinutes: totalMinutesFor(stored.sessions, timer.topicId ?? timer.pendingDoneTopicId),
     };
   };
 
@@ -160,7 +167,10 @@ export function createPomodoroController(ports: FeaturePorts): PomodoroControlle
     start() {
       if (timer.phase !== "idle") return;
       const selection = ports.map.selection();
-      if (!selection) return;
+      if (!selection) {
+        ports.notify(MSG.pickTopicFirst);
+        return;
+      }
       ensureAudioFromGesture();
       timer = startWork(timer, stored.settings, ports.clock.now(), selection);
       emit();
