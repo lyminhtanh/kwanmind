@@ -16,6 +16,10 @@ _Avoid_: Mẫu sẵn tải về
 Thư viện mẫu riêng trên máy (key `kwanmind.userTemplates.v1`, ADR 0091): lưu từ Bản đồ hiện tại, hiện ở mục "Mẫu của tôi" trong gallery Bản đồ khởi đầu, chỉ ở trên máy này (không đồng bộ mây). Áp mẫu tạo Bản đồ mới giữ text/Định nghĩa/Nhãn màu/Hình dạng/Biểu tượng/Liên kết ngoài và Liên kết chéo (remap id mới); Việc về chưa làm; bỏ Hạn, ảnh, file đính kèm, vị trí, collapsed. Tối đa 50 mẫu, mỗi mẫu 500 Chủ đề — vượt giới hạn báo rõ, không cắt âm thầm.
 _Avoid_: Thư mục (mẫu không phải Bản đồ), File bản đồ
 
+**Bản đồ thu nhỏ** / Minimap:
+ADR 0094 read-only thumbnail overview of the whole Bản đồ: plain rects (no text/editing), shown only when the map is larger than the view, hidden ≤480px, in presentation, while editing, and at overview zoom. Tap/drag pans; never changes zoom or the File bản đồ.
+_Avoid_: bản đồ nhỏ để sửa, mini canvas
+
 **Bản đồ**:
 One mind map: a single Chủ đề gốc with every topic under it. A Bản đồ is an ordinary saved thing, like the Bản mẫu.
 _Avoid_: Sơ đồ (for the whole thing), file
@@ -77,7 +81,7 @@ it returns its Bản đồ to the root and never deletes a Bản đồ.
 The root group of Bản đồ that are in no Thư mục.
 
 **Ngăn chi tiết**:
-The side panel holding the selected topic's Định nghĩa first, then Mức and Hạn, with the Dàn ý jump list below. Display-only decoration sits in two named groups behind ≥48px disclosures (ADR 0063 amending ADR 0050/0051): **Kiểu hiện** (Biểu tượng, Hình dạng, Nhãn màu) and **Ảnh & liên kết** (Ảnh trong node, File đính kèm, Liên kết ngoài), each collapsed by default, remembered per device under `kwanmind.railGroups`; a collapsed group label names only its group and summarises what is already set in that group (`Đã có: …`) without auto-expanding, and opening a group shows one short reassurance line. The Mức hint lives behind an (i) tap beside the Mức label, not as an always-visible line. A non-Việc topic shows one line plus a switch ("Chuyển thành Việc để đặt hạn") instead of a paragraph and a button. The Dàn ý jump list is its own collapsed section at the panel bottom ("Dàn ý · {n} chủ đề con") and closes itself when the Định nghĩa field gains focus. On wide screens it docks beside the canvas, resizable by its edge, and can collapse; under 900px it becomes a two-stop bottom sheet, and the group expands inline inside the sheet.
+The side panel holding the selected topic's Định nghĩa first, then Mức and Hạn, with the Dàn ý jump list below. Display-only decoration sits in two named groups behind ≥48px disclosures (ADR 0063 amending ADR 0050/0051): **Kiểu hiện** (Biểu tượng, Hình dạng, Nhãn màu) and **Ảnh & liên kết** (Ảnh trong node, File đính kèm, Liên kết ngoài), each collapsed by default, remembered per device under `kwanmind.railGroups`; a collapsed group label names only its group and summarises what is already set in that group (`Đã có: …`) without auto-expanding, and opening a group shows one short reassurance line. The Mức hint lives behind an (i) tap beside the Mức label, not as an always-visible line. Mọi Chủ đề (kể cả Chủ đề thường/gốc) đều thấy cùng nhóm Hạn; Chủ đề thường hiện dòng phụ chú mốc trung tính (ADR 0096). The Dàn ý jump list is its own collapsed section at the panel bottom ("Dàn ý · {n} chủ đề con") and closes itself when the Định nghĩa field gains focus. On wide screens it docks beside the canvas, resizable by its edge, and can collapse; under 900px it becomes a two-stop bottom sheet, and the group expands inline inside the sheet.
 _Avoid_: Cột phải, thanh bên
 
 **Chủ đề gốc**:
@@ -294,14 +298,14 @@ A Chủ đề whose checkbox exists — the thing the person ticks when done. Un
 A Chủ đề whose checkbox exists and is unticked. The Dàn ý can show only these, with the path to them; with a Hạn it sorts overdue first, then Hôm nay, then upcoming.
 
 **Hạn**:
-The local calendar day (`YYYY-MM-DD`, File field `due`, ADR 0045) the person sets for a Việc in the Ngăn chi tiết — by one-tap quick pick (Hôm nay / Ngày mai / +7 ngày / Cuối tuần, ADR 0052) or the native date input below it. Absent = no due date. _Avoid_: Deadline (implies an absolute moment), ngày hết hạn
+The local calendar day (`YYYY-MM-DD`, File field `due`, ADR 0045/0096) the person sets in the Ngăn chi tiết — by one-tap quick pick (Hôm nay / Ngày mai / +7 ngày / Cuối tuần, ADR 0052) or the native date input below it. On a Việc it is its deadline; on a plain Chủ đề it is a neutral milestone date (no "Quá hạn", no tick-to-clear). Absent = no date. _Avoid_: Deadline (implies an absolute moment), ngày hết hạn
 
 **Việc lặp**:
 A Việc with a recurrence (`rpt` = daily/weekly/monthly, File field beside `due`, ADR 0095): ticking it done rolls its Hạn to the next period and unticks it in the same undo step — no new Chủ đề is spawned. Only meaningful with a Hạn, and only on a Việc.
 _Avoid_: Việc định kỳ (in UI text — use "lặp"), recurring task spawn/copy
 
 **Quá hạn**:
-A Việc unticked whose Hạn is before local today, shown with icon+text (never colour alone, with the day count). Due today is the separate state "Hôm nay", not yet overdue. _Avoid_: Overdue standing alone without the day count
+A Việc unticked whose Hạn is before local today, shown with icon+text (never colour alone, with the day count); Việc-only — a plain Chủ đề past its milestone date shows only the neutral "Mốc" badge (ADR 0096), never Quá hạn. Due today is the separate state "Hôm nay", not yet overdue. _Avoid_: Overdue standing alone without the day count
 
 **Tiến độ**:
 The share of done checkbox children under a Chủ đề. It appears only when at least two children have checkboxes.

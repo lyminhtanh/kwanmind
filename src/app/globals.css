@@ -21,6 +21,12 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-section { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .km-top { container-type: inline-size; display: flex; align-items: center; gap: calc(var(--space-xs) * 2.5); flex-wrap: nowrap; margin-bottom: var(--space-sm); padding-inline: var(--space-lg); }
 .km-mapname { flex: none; font-weight: 600; font-size: var(--text-control); min-width: 0; max-width: var(--mapname-w); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.km-mapname-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; position: relative; overflow: visible; }
+.km-mapname-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Keep a 44px touch target (control-min minus one step) without growing the visible box: the hit area rides on ::after. */
+.km-mapname-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: calc(var(--control-min) - var(--space-xs)); transform: translateY(-50%); }
+.km-mapname-btn[aria-disabled="true"] { cursor: not-allowed; opacity: 0.6; }
+.km-mapname-input { border: 1px solid var(--line); border-radius: var(--radius-control); padding-inline: var(--space-xs); min-height: var(--control-min); }
 /* EU vong4 luong6 diem1: wide screens get a longer map name (title tooltip still full); narrow keeps --mapname-w / flex shrink, 360px header unaffected. */
 @container (min-width: 1400px) { .km-mapname { max-width: var(--mapname-w-wide); } }
 @container (min-width: 1900px) { .km-mapname { max-width: var(--mapname-w-xwide); } }
@@ -41,6 +47,9 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
   .km-brand .lg { width: 24px; height: 24px; }
   .km-topright { gap: var(--space-xs); }
   .km-top button { padding: calc(var(--space-xs) * 1.5) calc(var(--space-xs) * 1.25); font-size: var(--text-caption); min-height: var(--control-min); }
+  /* Map-name button stays a slim one-line label at narrow widths (long-name test: <40px tall);
+     token padding + line-height land just under 40px, ::after above keeps the 44px touch target. */
+  .km-top .km-mapname-btn { min-height: 0; padding-block: calc(var(--space-md) * 0.75); font-size: var(--text-control); line-height: var(--leading-normal); }
   .km-top .km-seg button { padding: calc(var(--space-xs) * 1.25) var(--space-sm); }
   .km-full { display: none; }
   .km-short { display: inline; }
@@ -139,6 +148,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-node .tx small { font-size: var(--text-node-sub); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .km-node.auto .tx span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; text-overflow: ellipsis; }
 .km-node .cb { font-style: normal; font-size: var(--text-caption); border: 1px solid currentColor; border-radius: 50%; width: 16px; height: 16px; line-height: 14px; text-align: center; flex: none; background: transparent; padding: 0; }
+.km-node .cb.cb-count { width: auto; min-width: 16px; border-radius: 999px; padding-inline: 4px; white-space: nowrap; font-size: calc(var(--text-caption) * 0.85); }
 .km-node .pg { position: absolute; left: 12px; bottom: 3px; height: 4px; border-radius: calc(var(--space-xs) * 0.75); background: var(--progress); max-width: calc(100% - 24px); }
 .km-node .edit { flex: none; min-width: 0; width: 100%; background: transparent; padding: 2px var(--space-xs); border-radius: var(--space-xs); resize: none; overflow-x: hidden; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; line-height: var(--leading-node); max-height: calc(var(--leading-node) * 4 * var(--text-control) + 8px); }
 
@@ -541,6 +551,18 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 
 /* Style gallery swatches (ADR 0039): layout from tokens; swatch colors are
    shipped palette data applied inline per style, never hex in CSS. */
+/* ADR 0094 minimap: read-only gated overview, top-end corner, tokens only. */
+.km-minimap { position: absolute; z-index: var(--z-floatbar); pointer-events: auto; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md, 8px); box-shadow: var(--shadow); padding: var(--space-xs); cursor: pointer; animation: km-minimap-fade .15s ease-out; }
+@keyframes km-minimap-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .km-minimap { animation: none; } }
+.km-minimap-hint { color: var(--ink); font-size: var(--text-sm); max-width: 180px; padding-top: var(--space-xs); }
+.km-minimap-rect { fill: var(--topic-neutral-border); }
+.km-minimap-rect[data-topic-color="mint"] { fill: var(--topic-mint-border); }
+.km-minimap-rect[data-topic-color="blush"] { fill: var(--topic-blush-border); }
+.km-minimap-rect[data-topic-color="lavender"] { fill: var(--topic-lavender-border); }
+.km-minimap-rect[data-topic-color="horn"] { fill: var(--topic-horn-border); }
+.km-minimap-rect[data-branch-role="out"] { opacity: .25; }
+.km-minimap-viewport { fill: none; stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
 .km-stage-name { display: block; margin-top: calc(var(--space-xs) * 0.75); color: var(--ink); font-size: var(--text-sm); line-height: var(--leading-tight); text-align: center; overflow-wrap: anywhere; }
 .km-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--space-xs) * 0.75); }
 .km-gallery > button { padding: calc(var(--space-xs) * 0.75); }

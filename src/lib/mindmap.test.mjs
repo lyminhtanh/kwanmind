@@ -22,6 +22,7 @@ import {
   OUTLINE_FIRST_WIDTH_RATIO,
   shouldOpenOutlineFirst,
   childrenOf,
+  hiddenDescendantCount,
   countFindReplace,
   listFindMatches,
   fitView,
@@ -35,7 +36,7 @@ import {
   FIT_MIN_ZOOM,
   flattenOutline,
   expandAncestors,
-  foldForSearch,
+  foldForSearch, librarySearchRank, LIBRARY_SEARCH_MAX_RESULTS,
   highlightIntervals,
   getTopic,
   libraryFromMap,
@@ -1514,4 +1515,35 @@ test("expandAncestors opens collapsed ancestors only, keeps target state (ADR 00
   assert.equal(expandAncestors(out, target.id), out);
   assert.equal(expandAncestors(st, 999999), st);
   assert.ok(flattenOutline(out, 3).some((n) => n.id === target.id));
+});
+
+test("library search: name match ranks before topic text and definition (any language)", () => {
+  const s = blankState("vi");
+  s.nodes[0].text = { vi: "Gốc", en: "Root" };
+  s.nodes[0].def = { en: "photosynthesis: cây xanh" };
+  const byName = { name: "Cây xanh", state: s };
+  const byText = { name: "Khác", state: { ...s, nodes: [{ ...s.nodes[0], text: { en: "Green tree" }, def: {} }] } };
+  const byDef = { name: "Khác hai", state: s };
+  const no = { name: "Không", state: { ...s, nodes: [{ ...s.nodes[0], text: { vi: "X" }, def: { vi: "Y" } }] } };
+  assert.equal(librarySearchRank(byName, "cay xanh"), 0);
+  assert.equal(librarySearchRank(byText, "green tree"), 1);
+  assert.equal(librarySearchRank(byDef, "photosynthesis"), 2);
+  assert.equal(librarySearchRank(no, "cay xanh"), -1);
+  assert.equal(LIBRARY_SEARCH_MAX_RESULTS, 20);
+});
+
+test("hiddenDescendantCount counts every topic under a branch; leaf/unknown are 0", () => {
+  const st = parseMindmap({ langs: ["en"], root: { t: { en: "Root" }, d: { en: "def" }, l: 1, c: [
+    { t: { en: "A" }, d: { en: "def" }, l: 2, collapsed: true, c: [
+      { t: { en: "A1" }, d: { en: "def" }, l: 3, c: [{ t: { en: "A1a" }, d: { en: "def" }, l: 3 }] },
+      { t: { en: "A2" }, d: { en: "def" }, l: 3 },
+    ] },
+    { t: { en: "B" }, d: { en: "def" }, l: 2 },
+  ] } });
+  const byText = (t) => st.nodes.find((n) => n.text.en === t).id;
+  assert.equal(hiddenDescendantCount(st, byText("A")), 3);
+  assert.equal(hiddenDescendantCount(st, byText("A1")), 1);
+  assert.equal(hiddenDescendantCount(st, byText("A2")), 0);
+  assert.equal(hiddenDescendantCount(st, byText("Root")), 5);
+  assert.equal(hiddenDescendantCount(st, 999999), 0);
 });
