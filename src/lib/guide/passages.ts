@@ -157,8 +157,8 @@ export const GUIDE_PASSAGES: GuidePassage[] = [
     id: "easy-read",
     titleVi: "Chế độ dễ đọc",
     titleEn: "Easy-read mode",
-    bodyVi: "Chế độ dễ đọc (nút Dễ đọc trên thanh trên cùng, nhãn Bật ✓/Tắt) phóng to chữ và nút chạm, hiện nhãn chữ dưới nút biểu tượng và chỉ một ngôn ngữ mỗi Chủ đề. Nó chỉ đổi cách hiển thị, không đổi Bản đồ. Tắt/bật là một chạm ở thanh trên cùng hoặc ở hàng cùng tên trong Hiển thị.",
-    bodyEn: "Easy-read mode (the Easy Read button in the top bar, labelled On ✓/Off) enlarges text and touch targets, shows text labels under icon buttons, and shows one language per topic. It changes presentation only, never the map. Toggle it in one tap from the top bar or the same-labelled row in Display.",
+    bodyVi: "Chế độ dễ đọc (nút Dễ đọc trên thanh trên cùng, nhãn Bật ✓/Tắt) phóng to chữ và nút chạm, và chỉ hiện một ngôn ngữ mỗi Chủ đề. Nhãn chữ dưới nút biểu tượng thì luôn hiện sẵn, không cần bật Chế độ dễ đọc. Cỡ chữ 100–125% là cài đặt riêng, chỉnh độc lập với Chế độ dễ đọc. Khi chỉ hiện một ngôn ngữ, ngôn ngữ còn lại không bị xóa — nó chỉ được thay bằng ngôn ngữ đang hiện, tắt Chế độ dễ đọc là thấy lại cả hai. Nó chỉ đổi cách hiển thị, không đổi Bản đồ. Tắt/bật là một chạm ở thanh trên cùng hoặc ở hàng cùng tên trong Hiển thị.",
+    bodyEn: "Easy-read mode (the Easy Read button in the top bar, labelled On ✓/Off) enlarges text and touch targets, and shows one language per topic. Text labels under icon buttons are always shown by default — you do not need Easy Read to see them. Font size 100–125% is a separate setting, adjusted independently of Easy Read. When only one language is shown, the other language is not deleted — it is replaced by the one on screen, and turning Easy Read off shows both again. It changes presentation only, never the map. Toggle it in one tap from the top bar or the same-labelled row in Display.",
   },
   {
     id: "lock-map",
