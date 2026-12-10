@@ -3762,7 +3762,7 @@ export function MindmapStudio() {
   const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
   const showFloatbar =
     view === "map" && !presentation && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id);
-  const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : narrow480 ? 2 : selChildren.length > 0 ? 6 : 5;
+  const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : narrow480 ? 4 : selChildren.length > 0 ? 6 : 5;
   // The floatbar is a child of .km-canvas but OUTSIDE the scale(zoomLevel)
   // world div, so its left/top are outer-canvas pixels (world coords times
   // zoom), while the buttons keep their screen size (48px, ADR 0044) at
@@ -5001,8 +5001,6 @@ export function MindmapStudio() {
                       </button>
                       {selTopic.id !== 1 ? (
                         <>
-                          {!narrow480 ? (
-                          <>
                           <button
                             className={focusedBranchId === sel ? "on" : ""}
                             aria-pressed={focusedBranchId === sel}
@@ -5012,11 +5010,14 @@ export function MindmapStudio() {
                           >
                             <span aria-hidden="true">{"◎"}</span><span className="km-docklab">{t.floatBranch}</span>
                           </button>
+                          {!narrow480 ? (
                           <button aria-label={t.sibling} title={t.sibling} disabled={locked} onClick={() => addSiblingAndEdit(sel)}>
                             <span aria-hidden="true">{"⊕"}</span><span className="km-docklab">{t.floatSibling}</span>
                           </button>
+                          ) : null}
                           <button
                             className={selTopic.done !== null ? "on" : ""}
+                            aria-pressed={selTopic.done !== null}
                             disabled={locked}
                             aria-label={t.checkbox}
                             title={t.checkbox}
@@ -5026,7 +5027,7 @@ export function MindmapStudio() {
                           >
                             <span aria-hidden="true">{"☑"}</span><span className="km-docklab">{t.floatDone}</span>
                           </button>
-                          {selChildren.length > 0 ? (
+                          {!narrow480 && selChildren.length > 0 ? (
                             <button
                               aria-label={t.collapse}
                               title={t.collapse}
@@ -5034,8 +5035,6 @@ export function MindmapStudio() {
                             >
                               <span aria-hidden="true">{selTopic.collapsed ? "+" : "−"}</span><span className="km-docklab">{t.floatToggle}</span>
                             </button>
-                          ) : null}
-                          </>
                           ) : null}
                           <span className="km-popwrap">
                             <button

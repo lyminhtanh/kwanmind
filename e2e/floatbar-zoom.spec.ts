@@ -1,30 +1,29 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// KM25: the floatbar (+/⋯) of the selected topic must stay anchored to the
-// topic's visible edge through zoom and pan at mobile width. It renders
-// outside the scale(zoom) world, so its left/top are outer-canvas pixels
-// (world coords * zoom); PR #48's unscaled coords detached it at zoom != 1.
+// ADR 0060: at ≤480px the contextual bar is NOT anchored to the node — it is
+// docked directly above the bottom dock (thumb zone) showing Con/Nhánh/
+// Ô việc/⋯, and stays put through zoom and pan. Desktop anchoring/flipping
+// is covered by the desktop floatbar tests in mindmap.spec.ts.
 
-type AnchorMeasure = {
-  side: "right" | "left" | "detached";
-  gap: number;
-  verticalOverlap: boolean;
+type BarMeasure = {
   buttons: number;
   allHit: boolean;
-  barInStage: boolean;
+  barBottom: number;
+  dockTop: number;
+  barCenterX: number;
+  stageCenterX: number;
   zoom: number;
 };
 
-const measureAnchor = (page: Page): Promise<AnchorMeasure> =>
+const measureBar = (page: Page): Promise<BarMeasure> =>
   page.evaluate(() => {
     const nodeEl = document.querySelector('[data-node-id="11"]') as HTMLElement;
     const barEl = document.querySelector(".km-floatbar") as HTMLElement;
+    const dockEl = document.querySelector(".km-dock") as HTMLElement;
     const stageEl = document.querySelector(".km-stage") as HTMLElement;
-    const node = nodeEl.getBoundingClientRect();
     const bar = barEl.getBoundingClientRect();
+    const dock = dockEl.getBoundingClientRect();
     const stage = stageEl.getBoundingClientRect();
-    const rightGap = bar.left - node.right;
-    const leftGap = node.left - bar.right;
     const buttons = [...barEl.querySelectorAll<HTMLElement>(":scope > button, :scope .km-popwrap > button")];
     const allHit = buttons.every((b) => {
       const r = b.getBoundingClientRect();
@@ -32,24 +31,22 @@ const measureAnchor = (page: Page): Promise<AnchorMeasure> =>
       return hit?.closest("button") === b;
     });
     return {
-      side: rightGap >= leftGap ? "right" : "left",
-      gap: Math.max(rightGap, leftGap),
-      verticalOverlap: bar.top < node.bottom && bar.bottom > node.top,
       buttons: buttons.length,
       allHit,
-      barInStage:
-        bar.left >= stage.left - 1 && bar.right <= stage.right + 1 && bar.top >= stage.top - 1 && bar.bottom <= stage.bottom + 1,
-      zoom: node.width / parseFloat(nodeEl.style.width || "1"),
+      barBottom: bar.bottom,
+      dockTop: dock.top,
+      barCenterX: bar.left + bar.width / 2,
+      stageCenterX: stage.left + stage.width / 2,
+      zoom: nodeEl.getBoundingClientRect().width / parseFloat(nodeEl.style.width || "1"),
     };
   });
 
-const expectAnchored = (m: AnchorMeasure, label: string) => {
-  expect(m.buttons, `${label}: ≤480px floatbar keeps exactly + and ⋯`).toBe(2);
-  expect(m.side, `${label}: bar detached from both edges (gap ${m.gap})`).not.toBe("detached");
-  expect(m.gap, `${label}: gap to anchored edge must stay within 20px`).toBeGreaterThanOrEqual(-2);
-  expect(m.gap, `${label}: gap to anchored edge must stay within 20px`).toBeLessThanOrEqual(20);
-  expect(m.verticalOverlap, `${label}: bar must overlap the topic vertically`).toBe(true);
+const expectDocked = (m: BarMeasure, label: string) => {
+  expect(m.buttons, `${label}: ADR 0060 mobile bar = Con/Nhánh/Ô việc/⋯`).toBe(4);
   expect(m.allHit, `${label}: button centres must hit-test on the buttons`).toBe(true);
+  expect(m.barBottom, `${label}: bar sits directly above the dock`).toBeLessThanOrEqual(m.dockTop + 1);
+  expect(m.barBottom, `${label}: bar hugs the dock (gap <= 24px)`).toBeGreaterThanOrEqual(m.dockTop - 24);
+  expect(Math.abs(m.barCenterX - m.stageCenterX), `${label}: bar centred horizontally`).toBeLessThanOrEqual(2);
 };
 
 const wheelZoomAtNode = async (page: Page, dy: number) => {
@@ -78,33 +75,30 @@ const firePointer = (page: Page, type: string, id: number, x: number, y: number)
     { t: type, pid: id, x, y },
   );
 
-test("floatbar adheres to the selected topic through zoom-out, zoom-in and pan at 390px", async ({ page }) => {
+test("ADR 0060: mobile contextual bar stays docked above the dock through zoom-out, zoom-in and pan at 390px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.locator('[data-node-id="11"]').click();
   await expect(page.locator(".km-floatbar")).toBeVisible();
   await page.waitForTimeout(300);
 
-  const initial = await measureAnchor(page);
+  const initial = await measureBar(page);
   expect(Math.abs(initial.zoom - 1)).toBeLessThan(0.02);
-  expectAnchored(initial, "initial zoom 1.0");
+  expectDocked(initial, "initial zoom 1.0");
+  const dockedBottom = initial.barBottom;
 
-  // Zoom out anchored on the topic: the bar must follow the topic's edge,
-  // not stay at its unscaled world position.
   await wheelZoomAtNode(page, 600);
-  const zoomedOut = await measureAnchor(page);
+  const zoomedOut = await measureBar(page);
   expect(zoomedOut.zoom).toBeLessThan(0.6);
-  expectAnchored(zoomedOut, "zoomed out");
+  expectDocked(zoomedOut, "zoomed out");
+  expect(Math.abs(zoomedOut.barBottom - dockedBottom), "bar does not follow the zoomed node").toBeLessThanOrEqual(2);
 
-  // Zoom back in past 1.0.
   await wheelZoomAtNode(page, -600);
   await wheelZoomAtNode(page, -300);
-  const zoomedIn = await measureAnchor(page);
+  const zoomedIn = await measureBar(page);
   expect(zoomedIn.zoom).toBeGreaterThan(1.2);
-  expectAnchored(zoomedIn, "zoomed in");
+  expectDocked(zoomedIn, "zoomed in");
 
-  // Pan (drag empty stage right/down): the topic moves on screen and the
-  // bar must stay glued to it, hit-testable, inside the stage viewport.
   const stage = await page.locator(".km-stage").boundingBox();
   if (!stage) throw new Error("stage missing");
   const scrollBefore = await page.locator(".km-stage").evaluate((el) => (el as HTMLElement).scrollLeft);
@@ -118,35 +112,32 @@ test("floatbar adheres to the selected topic through zoom-out, zoom-in and pan a
   const scrollAfter = await page.locator(".km-stage").evaluate((el) => (el as HTMLElement).scrollLeft);
   expect(Math.abs(scrollAfter - scrollBefore)).toBeGreaterThan(20);
 
-  const panned = await measureAnchor(page);
-  expectAnchored(panned, "after pan");
-  expect(panned.barInStage, "after pan: bar stays inside the stage viewport").toBe(true);
-  await page.screenshot({ path: "/tmp/km25-floatbar-zoom-after.png" });
+  const panned = await measureBar(page);
+  expectDocked(panned, "after pan");
+  expect(Math.abs(panned.barBottom - dockedBottom), "bar stays docked after pan").toBeLessThanOrEqual(2);
 });
 
-test("floatbar flips left of a right-edge topic at zoom 1.0 and at other zooms", async ({ page }) => {
+test("ADR 0060: mobile bar has no node anchoring to flip — docked position is identical for a right-edge topic at every zoom", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  // Node 11 (Greedy decoding) is the deep right-edge leaf of the sample map.
   await page.locator('[data-node-id="11"]').click();
   await expect(page.locator(".km-floatbar")).toBeVisible();
   await page.waitForTimeout(300);
 
-  const atOne = await measureAnchor(page);
+  const atOne = await measureBar(page);
   expect(Math.abs(atOne.zoom - 1)).toBeLessThan(0.02);
-  expect(atOne.side, "zoom 1.0: bar flips left of the right-edge topic").toBe("left");
-  expectAnchored(atOne, "right-edge zoom 1.0");
+  expectDocked(atOne, "right-edge zoom 1.0");
 
   await wheelZoomAtNode(page, 600);
-  const zoomedOut = await measureAnchor(page);
+  const zoomedOut = await measureBar(page);
   expect(zoomedOut.zoom).toBeLessThan(0.6);
-  expect(zoomedOut.side, "zoomed out: bar still flips left").toBe("left");
-  expectAnchored(zoomedOut, "right-edge zoomed out");
+  expectDocked(zoomedOut, "right-edge zoomed out");
+  expect(Math.abs(zoomedOut.barBottom - atOne.barBottom)).toBeLessThanOrEqual(2);
 
   await wheelZoomAtNode(page, -600);
   await wheelZoomAtNode(page, -300);
-  const zoomedIn = await measureAnchor(page);
+  const zoomedIn = await measureBar(page);
   expect(zoomedIn.zoom).toBeGreaterThan(1.2);
-  expect(zoomedIn.side, "zoomed in: bar still flips left").toBe("left");
-  expectAnchored(zoomedIn, "right-edge zoomed in");
+  expectDocked(zoomedIn, "right-edge zoomed in");
+  expect(Math.abs(zoomedIn.barBottom - atOne.barBottom)).toBeLessThanOrEqual(2);
 });
