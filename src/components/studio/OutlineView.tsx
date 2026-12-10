@@ -195,7 +195,7 @@ export function OutlineView(p: Props) {
       <span className="km-ol-actions">
         {btn(`⤢ ${p.jumpShort ?? "Bản đồ"}`, p.jumpLabel, () => onJump(n.id))}
         {btn(`＋ ${p.addChildShort ?? "Con"}`, p.addChildLabel, () => { const id = p.onAddChild?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }, blocked)}
-        {n.id !== 1 ? btn(`＋ ${p.addSiblingShort ?? "Cùng cấp"}`, p.addSiblingLabel, () => { const id = p.onAddSibling?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }, blocked) : null}
+        {n.id !== 1 ? btn(`＋ ${p.addSiblingShort ?? "Ngang hàng"}`, p.addSiblingLabel, () => { const id = p.onAddSibling?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }, blocked) : null}
         {n.id !== 1 ? btn(`↪ ${p.indentShort ?? "Thụt"}`, p.indentLabel, () => { p.onIndent?.(n.id, val); }, blocked) : null}
         {n.id !== 1 ? btn(`↩ ${p.outdentShort ?? "Lùi"}`, p.outdentLabel, () => { p.onOutdent?.(n.id, val); }, blocked) : null}
         {n.id !== 1 && p.onMoveStep ? btn(`↑ ${p.moveUpShort ?? "Lên"}`, p.moveUpLabel, () => moveStep(n, -1), blocked) : null}

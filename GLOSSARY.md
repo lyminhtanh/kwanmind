@@ -85,7 +85,7 @@ _Avoid_: Hull, vùng bao (trong văn xuôi tiếng Việt)
 
 **Liên kết chéo**:
 A dashed link between two topics that are not parent and child. A pair of topics may have many.
-_Avoid_: Cross-link (in Vietnamese UI text; the button keeps the English word)
+_Avoid_: Cross-link (in Vietnamese UI text)
 
 **Liên kết ngoài**:
 A URL (http/https only) attached to one Chủ đề, opened from its link chip,
@@ -237,7 +237,7 @@ _Avoid_: Mô tả
 The one persistent line attached to the canvas on the very first open on a device (ADR 0049): it says the open Bản đồ is the Bản mẫu they may freely edit and Hoàn tác, how to start editing/adding, and carries the word buttons "Vẽ bản đồ đầu tiên" (opens the Trợ lý first-map flow) and — only when templates are really in the build — "Bắt đầu từ mẫu"; it never auto-hides, suppresses smart hints while visible, and is remembered only on the device (`kwanmind.welcome.v1`). _Avoid_: modal chào mừng, tour hướng dẫn, banner quảng cáo
 
 **Dàn ý**:
-A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them. Since ADR 0048 it is also editable inline: tap/click selects (syncing the canvas selection), double-click/F2/second tap edits, Enter adds a sibling row, Tab/Shift+Tab indent/outdent, and the ⋮⋮ grip reorders. Since ADR 0049 the selected/editing row shows short visible action labels (`⤢ Bản đồ`, `＋ Con`, `＋ Cùng cấp`, `↪ Thụt`, `↩ Lùi`; full `title`/`aria-label` kept), and in search or only-unfinished mode rename is allowed but structural ops (add/indent/drag) stay off with a banner saying so. _Avoid_: Outline (in Vietnamese UI text)
+A Bản đồ read as a nested list instead of a drawing, with checkboxes where topics have them. Since ADR 0048 it is also editable inline: tap/click selects (syncing the canvas selection), double-click/F2/second tap edits, Enter adds a sibling row, Tab/Shift+Tab indent/outdent, and the ⋮⋮ grip reorders. Since ADR 0049 the selected/editing row shows short visible action labels (`⤢ Bản đồ`, `＋ Con`, `＋ Ngang hàng`, `↪ Thụt`, `↩ Lùi`; full `title`/`aria-label` kept), and in search or only-unfinished mode rename is allowed but structural ops (add/indent/drag) stay off with a banner saying so. _Avoid_: Outline (in Vietnamese UI text)
 
 **Việc**:
 A Chủ đề whose checkbox exists — the thing the person ticks when done. Unfinished = unticked. _Avoid_: Task/Todo item (confuses Việc with Bài)
@@ -259,23 +259,23 @@ _Avoid_: Phần trăm hoàn thành (for anything else)
 
 **Bố cục tự động**:
 The app places every Chủ đề by its Nhánh. Dragging a topic onto another makes it a Chủ đề con there.
-_Avoid_: Auto layout (in Vietnamese prose; the control keeps the English label)
+_Avoid_: Auto layout (in Vietnamese prose)
 
 **Bố cục tự do**:
 Each Chủ đề stays where the person put it. Dragging moves it anywhere; dropping it on another topic re-parents it.
-_Avoid_: Free-form (in Vietnamese prose; the control keeps the English label)
+_Avoid_: Free-form (in Vietnamese prose)
 
 **Bố cục từ trên xuống**:
 Bố cục tự động dạng chuyển vị: Chủ đề gốc ở trên cùng, mỗi cấp là một hàng bên dưới, các Nhánh xếp trái sang phải.
-_Avoid_: Top-down (in Vietnamese prose; the control keeps the English label)
+_Avoid_: Top-down (in Vietnamese prose)
 
 **Bố cục tỏa tròn**:
 Bố cục tự động dạng tỏa tròn: Chủ đề gốc ở tâm, mỗi Nhánh chiếm một cung tỉ lệ theo số lá nhìn thấy, bắt đầu từ đỉnh quét theo chiều kim đồng hồ; chữ luôn nằm ngang. Va chạm xuyên cung ở vòng sâu là giới hạn đã biết của v1 (ADR 0035).
-_Avoid_: Radial (in Vietnamese prose; the control keeps the English label)
+_Avoid_: Radial (in Vietnamese prose)
 
-**Bố cục cân bằng trái-phải**:
+**Bố cục cân bằng trái–phải**:
 Bố cục tự động dạng cân bằng: Chủ đề gốc ở giữa, các Nhánh con của Chủ đề gốc chia thành một tiền tố liên tục đi sang trái và phần còn lại sang phải sao cho chênh chiều cao hai bên là nhỏ nhất (đo bằng chiều cao cây con), giữ nguyên thứ tự đọc.
-_Avoid_: Balanced, cân bằng hai phía (in Vietnamese prose; the control keeps the English label)
+_Avoid_: Balanced, cân bằng hai phía (in Vietnamese prose)
 
 ## Files and languages
 

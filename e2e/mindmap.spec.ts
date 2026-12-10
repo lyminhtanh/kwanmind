@@ -115,9 +115,9 @@ test("display popover groups theme, canvas style and language; layout lives in h
   await expect(page.getByRole("group", { name: "Phong cách canvas" })).toBeHidden();
   await page.keyboard.press("Escape");
   await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
-  await page.getByRole("menuitemradio", { name: /Free-form/ }).click();
+  await page.getByRole("menuitemradio", { name: /tự do/ }).click();
   await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
-  await expect(page.getByRole("menuitemradio", { name: /Free-form/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("menuitemradio", { name: /tự do/ })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
@@ -433,7 +433,7 @@ test("floating toolbar: root has only the child action; regular topic has no dea
   await expect(bar.locator("button:disabled")).toHaveCount(0);
   await bar.getByRole("button", { name: "Thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "▣ Chọn nhiều" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "↔ Cross-link" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "↔ Liên kết chéo" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Mở Ngăn chi tiết" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Xóa" })).toBeVisible();
 });
@@ -1141,7 +1141,7 @@ test("command palette at a regular topic follows floating-toolbar rules and shor
   await page.locator('[data-node-id="3"]').click();
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
-  await expect(palette).toContainText("＋ Cùng cấp");
+  await expect(palette).toContainText("＋ Thêm dòng ngang hàng");
   await expect(palette).not.toContainText("Thu gọn / Mở");
   await expect(palette.locator(".km-paletteitem", { hasText: "＋ Chủ đề con" })).toContainText("Tab");
   await expect(palette.locator(".km-paletteitem", { hasText: "Xóa" })).toContainText("Del");
@@ -1344,7 +1344,7 @@ test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar co
   await expect(bar).toBeVisible();
   await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(2);
   await bar.getByRole("button", { name: "Xem thêm" }).click();
-  await expect(page.getByRole("menuitem", { name: "＋ Cùng cấp" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "＋ Thêm dòng ngang hàng" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "☑ Checkbox" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Thu gọn / Mở" })).toHaveCount(0);
 });
@@ -1543,7 +1543,7 @@ test("pinch is ignored while editing, keeps cross-link arming without linking, a
   await page.keyboard.press("Escape");
   await page.locator('[data-node-id="2"]').click();
   await page.locator(".km-floatbar").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "↔ Cross-link" }).click();
+  await page.getByRole("menuitem", { name: "↔ Liên kết chéo" }).click();
   await firePointer(page, "pointerdown", 41, cx - 40, cy);
   await firePointer(page, "pointerdown", 42, cx + 40, cy);
   await firePointer(page, "pointermove", 41, cx - 110, cy);
@@ -3016,9 +3016,9 @@ test("layout: Horizontal → Top-down → Free-form restores stored positions; c
   const autoPos = await posOf(2);
   // ADR 0056: layout chosen from the header "Bố cục" menu on desktop.
   await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
-  await page.getByRole("menuitemradio", { name: /Top-down/ }).click();
+  await page.getByRole("menuitemradio", { name: /từ trên xuống/ }).click();
   await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
-  await expect(page.getByRole("menuitemradio", { name: /Top-down/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("menuitemradio", { name: /từ trên xuống/ })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   // Root sits above every child depth in Top-down.
   const rootBox = await page.locator('[data-node-id="1"]').boundingBox();
@@ -3045,9 +3045,9 @@ test("layout: Horizontal → Top-down → Free-form restores stored positions; c
   expect(rootBox2.y).toBeLessThan(childBox2.y);
   // Free-form restores the exact stored coordinates seen under Auto layout.
   await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
-  await page.getByRole("menuitemradio", { name: /Free-form/ }).click();
+  await page.getByRole("menuitemradio", { name: /tự do/ }).click();
   await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
-  await expect(page.getByRole("menuitemradio", { name: /Free-form/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("menuitemradio", { name: /tự do/ })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   expect(await posOf(2)).toEqual(autoPos);
   // Locked maps still allow switching layout (a view operation).
@@ -3056,9 +3056,9 @@ test("layout: Horizontal → Top-down → Free-form restores stored positions; c
   await page.locator(".km-lockbtn").click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
-  await page.getByRole("menuitemradio", { name: /Top-down/ }).click();
+  await page.getByRole("menuitemradio", { name: /từ trên xuống/ }).click();
   await page.locator("header").getByRole("button", { name: "Bố cục" }).click();
-  await expect(page.getByRole("menuitemradio", { name: /Top-down/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("menuitemradio", { name: /từ trên xuống/ })).toHaveAttribute("aria-checked", "true");
 });
 
 test("layout: 390px Top-down after Fit shows root above children without cut nodes", async ({ page }) => {
@@ -3066,7 +3066,7 @@ test("layout: 390px Top-down after Fit shows root above children without cut nod
   await page.goto("/");
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "Top-down" }).click();
+  await page.getByRole("button", { name: "Bố cục từ trên xuống" }).click();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Vừa khung" }).first().click();
