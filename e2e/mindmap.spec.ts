@@ -725,6 +725,12 @@ test("more menu groups commands, Display is a sub-page with back step (ADR 0055)
   const menuText = await menu.innerText();
   expect(menuText.indexOf("Xuất PDF")).toBeGreaterThan(menuText.indexOf("Lưu và xuất file"));
   expect(menuText.indexOf("Xuất PDF")).toBeGreaterThan(menuText.indexOf("Hiển thị"));
+  // ADR 0062: optional-feature toggles moved out of ⋯; duplicate assistant row dropped.
+  await expect(menu.getByRole("menuitem", { name: /Hẹn giờ tập trung/ })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: /Giọng đọc Chủ đề/ })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: /Nhắc hạn Việc/ })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "Trợ lý vẽ bản đồ" })).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "Trợ giúp" })).toBeVisible();
   // Display opens as a sub-page in the same popover: ⋯ stays expanded, back button first.
   await menu.getByRole("menuitem", { name: "Hiển thị" }).click();
   await expect(moreBtn).toHaveAttribute("aria-expanded", "true");
@@ -746,6 +752,19 @@ test("more menu groups commands, Display is a sub-page with back step (ADR 0055)
   await page.keyboard.press("Escape");
   await expect(moreBtn).toHaveAttribute("aria-expanded", "false");
   await expect(moreBtn).toBeFocused();
+});
+
+test("detail panel has Học và tập trung with 3 feature toggles (ADR 0062)", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
+  const study = page.getByTestId("study-focus-group");
+  await expect(study).toContainText("Học và tập trung");
+  for (const [id, label] of [["pomodoro", "Hẹn giờ tập trung"], ["tts", "Giọng đọc Chủ đề"], ["due", "Nhắc hạn Việc"]] as const) {
+    const btn = page.getByTestId(`study-toggle-${id}`);
+    await expect(btn).toContainText(label);
+    await expect(btn).toHaveAttribute("aria-pressed", /true|false/);
+  }
 });
 
 test("note panel jump rows hide the L chip but keep Mức in aria-label", async ({ page }) => {
@@ -1416,7 +1435,7 @@ test("expand all and collapse all are single undo steps; palette redo reapplies"
   await expect(page.locator('[data-node-id="2"]')).toHaveCount(0);
 });
 
-test("ADR 0060: disabled expand/collapse rows show reason, stay focusable, click keeps menu open; popover capped at short viewport; extra tools submenu back/Esc", async ({ page }) => {
+test("ADR 0060: disabled expand/collapse rows show reason, stay focusable, click keeps menu open; popover capped at short viewport; no extra-tools submenu in ⋯ (ADR 0062)", async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 600 });
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
@@ -1431,14 +1450,7 @@ test("ADR 0060: disabled expand/collapse rows show reason, stay focusable, click
   const box = await pop.boundingBox();
   if (!box) throw new Error("more popover box missing");
   expect(box.y + box.height).toBeLessThanOrEqual(600);
-  await page.getByRole("menuitem", { name: "Hẹn giờ • Nghe đọc • Nhắc hạn" }).click();
-  await expect(page.getByRole("switch", { name: "Hẹn giờ tập trung" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menuitem", { name: "Hẹn giờ • Nghe đọc • Nhắc hạn" })).toBeFocused();
-  await page.getByRole("menuitem", { name: "Hẹn giờ • Nghe đọc • Nhắc hạn" }).click();
-  await page.getByRole("button", { name: /Quay lại/ }).click();
-  await expect(page.getByRole("menuitem", { name: "Hẹn giờ • Nghe đọc • Nhắc hạn" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitem", { name: /Hẹn giờ • Nghe đọc • Nhắc hạn/ })).toHaveCount(0);
   await page.keyboard.press("Control+k");
   await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("mở rộng");
   await expect(page.getByRole("option", { name: /đã mở hết/ })).toHaveAttribute("aria-disabled", "true");
@@ -1688,7 +1700,7 @@ test("map guide assistant cancel mid-flow leaves the map unchanged and how-to an
   await expect(dialog).toContainText("Chưa có hướng dẫn cho câu này.");
 });
 
-test("map guide assistant opens from the header menu and palette, closes on Esc without cancelling the flow", async ({ page }) => {
+test("map guide assistant opens from the header button and palette, closes on Esc without cancelling the flow", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="1"]').click();
   await page.keyboard.press("Control+k");
@@ -1699,8 +1711,7 @@ test("map guide assistant opens from the header menu and palette, closes on Esc 
   await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("Bước 1 trên 4");
 });
@@ -1708,8 +1719,7 @@ test("map guide assistant opens from the header menu and palette, closes on Esc 
 test("map guide assistant on mobile is a bottom sheet closable by scrim and grip, then resumes", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator(".km-guidefab").click();
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();
@@ -1719,8 +1729,7 @@ test("map guide assistant on mobile is a bottom sheet closable by scrim and grip
   await dialog.getByRole("button", { name: "Ghi ý tưởng" }).click();
   await page.mouse.click(195, 40);
   await expect(dialog).toHaveCount(0);
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator(".km-guidefab").click();
   await expect(dialog).toContainText("Bước 2 trên 4");
   const grip = dialog.getByRole("button", { name: /Kéo để thu gọn/ });
   const gbox = await grip.boundingBox();
@@ -2190,7 +2199,7 @@ test("guide confirm is disabled while locked and applies once after unlocking", 
   await expect(page.locator(".km-node").filter({ hasText: "Chủ đề khóa" })).toHaveCount(1);
 });
 
-test("lock control is top-bar only; narrow chip is read-only (ADR 0060)", async ({ page }) => {
+test("lock control is top-bar only; narrow chip is read-only (ADR 0062)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.locator("header").getByRole("button", { name: "Khóa sửa" })).toBeHidden();
@@ -2621,26 +2630,28 @@ async function seedPomodoroStorage(page: import("@playwright/test").Page, sessio
   }, sessions);
 }
 
-test("more menu: feature toggles show On/Off pill switch, Lock only in top bar (ADR 0061)", async ({ page }) => {
+test("study toggles in detail panel show Bật/Tắt with aria-pressed, Lock only in top bar (ADR 0062)", async ({ page }) => {
   await page.goto("/");
   const lockBtn = page.locator("header").getByRole("button", { name: "Khóa sửa" });
   await expect(lockBtn).toBeVisible();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: /Hiển thị/ })).toHaveAttribute("aria-haspopup", "menu");
-  await page.getByRole("menuitem", { name: "Hẹn giờ • Nghe đọc • Nhắc hạn" }).click();
-  for (const title of ["Hẹn giờ tập trung", "Giọng đọc Chủ đề", "Nhắc hạn Việc"]) {
-    const sw = page.getByRole("switch", { name: title });
-    await expect(sw).toBeVisible();
-    await expect(sw).toHaveAttribute("aria-checked", "false");
-    await expect(sw).toContainText("Tắt");
-  }
+  await expect(page.getByRole("menuitem", { name: /Hẹn giờ • Nghe đọc • Nhắc hạn/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
+  for (const id of ["pomodoro", "tts", "due"]) {
+    const btn = page.getByTestId(`study-toggle-${id}`);
+    await expect(btn).toBeVisible();
+    await expect(btn).toHaveAttribute("aria-pressed", "false");
+    await expect(btn).toContainText("Tắt");
+  }
   await page.keyboard.press("Escape");
   await lockBtn.click();
   await expect(page.locator("header").getByRole("button", { name: "Mở khóa" })).toBeVisible();
-  await expect(page.locator("header").getByRole("button", { name: "Mở khóa" })).toContainText("Mở khóa");
 });
+
 
 test("pomodoro: off loads no package chunk; enabling loads it and a finished session marks done in one undo step", async ({ page }) => {
   const pkgChunks = await trackPomodoroPackage(page);
@@ -2654,8 +2665,8 @@ test("pomodoro: off loads no package chunk; enabling loads it and a finished ses
   await page.keyboard.press("Escape");
   await page.locator('[data-node-id="2"]').click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ • Nghe đọc • Nhắc hạn" }).click();
-  await page.getByRole("switch", { name: "Hẹn giờ tập trung" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   await expect.poll(() => pkgChunks.length).toBeGreaterThan(0);
@@ -2676,8 +2687,8 @@ test("pomodoro: mark done is refused while locked, then works after unlocking", 
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ • Nghe đọc • Nhắc hạn" }).click();
-  await page.getByRole("switch", { name: "Hẹn giờ tập trung" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
@@ -2697,15 +2708,13 @@ test("pomodoro: disabling mid-session hides chip and command; re-enabling keeps 
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ • Nghe đọc • Nhắc hạn" }).click();
-  await page.getByRole("switch", { name: "Hẹn giờ tập trung" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Bắt đầu" }).click();
   await expect(page.locator(".km-pomodorochip")).toBeVisible();
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ • Nghe đọc • Nhắc hạn" }).click();
-  await page.getByRole("switch", { name: "Hẹn giờ tập trung" }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
   await expect(page.locator(".km-pomodorochip")).toHaveCount(0);
   await expect(page.getByTestId("pomodoro-panel")).toHaveCount(0);
   await page.keyboard.press("Control+k");
@@ -2714,9 +2723,7 @@ test("pomodoro: disabling mid-session hides chip and command; re-enabling keeps 
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("kwanmind.pomodoro.v1") ?? "null") as { sessions: unknown[]; settings: { workMin: number } });
   expect(stored.sessions).toHaveLength(1);
   expect(stored.settings.workMin).toBe(10);
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ • Nghe đọc • Nhắc hạn" }).click();
-  await page.getByRole("switch", { name: "Hẹn giờ tập trung" }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
   await expect(page.getByTestId("pomodoro-panel")).toBeVisible();
 });
 
@@ -2725,8 +2732,8 @@ test("pomodoro panel at 390px is a bottom sheet without horizontal overflow", as
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ • Nghe đọc • Nhắc hạn" }).click();
-  await page.getByRole("switch", { name: "Hẹn giờ tập trung" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
+  await page.getByTestId("study-toggle-pomodoro").click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   const box = await panel.boundingBox();
@@ -3605,11 +3612,8 @@ test("tts: off loads no chunk; enabling shows speaker button, click speaks subtr
   expect(chunks).toHaveLength(0);
   await page.locator('[data-node-id="1"]').click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ • Nghe đọc • Nhắc hạn" }).click();
-  await page.getByRole("switch", { name: "Giọng đọc Chủ đề" }).click();
-  await page.keyboard.press("Escape");
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Ngăn chi tiết" }).click();
+  await page.getByTestId("study-toggle-tts").click();
   await expect(page.locator(".km-rail")).toBeVisible();
   const btn = page.getByTestId("tts-read");
   await expect(btn).toBeVisible();

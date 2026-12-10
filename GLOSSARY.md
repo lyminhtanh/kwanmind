@@ -26,8 +26,12 @@ Hiển thị là trang thứ hai trong cùng một popover ⋯ (ADR 0055), khôn
 _Avoid_: Popover Hiển thị riêng, mở trong mở
 
 **Xem màn hình** / **Làm với Bản đồ này** / **Lưu và xuất file**:
-Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem và cài đặt trong app (mở/thu gọn, Trình bày, Khóa sửa, 3 toggle tính năng, Trợ giúp, Trợ lý vẽ bản đồ). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
+Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem (mở/thu gọn, Trình bày, Khóa sửa, Trợ giúp ở cuối nhóm). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
 _Avoid_: Thao tác khác (tên cũ), nhóm Xuất file ở đầu menu
+
+**Học và tập trung** (Study & Focus):
+Mục trong Ngăn chi tiết (ADR 0062) chứa 3 toggle bật package tùy chọn theo Chủ đề/Việc đang chọn: Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc. Không nằm trong menu ⋯ toàn cục (ADR 0062 amend ADR 0055 §4).
+_Avoid_: Pomodoro, Zen
 
 **Gợi ý tại chỗ** (smart hint):
 Một gợi ý ngắn hiện đúng lúc bên đối tượng cần, tự ẩn sau 6 giây, tối đa một gợi ý tại một thời điểm (ADR 0008, mở rộng ADR 0053 cho giữ lâu, chạm hai lần và tay kéo `⋮⋮`). Làm đúng hành động được gợi ý hoặc bấm `×` thì tắt vĩnh viễn trên máy; Trợ giúp có mục “Hiện lại gợi ý”.
