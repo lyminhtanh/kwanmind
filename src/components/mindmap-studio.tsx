@@ -2097,7 +2097,8 @@ export function MindmapStudio() {
   // ADR 0055: the two-row narrow dock (~120px + wrapper padding) overlays the
   // stage bottom, so narrow canvases need extra bottom scroll room or the
   // lowest nodes can never be scrolled clear of the dock.
-  const canvasBottomPad = dockH + 16;
+  // Narrow: the mobile floatbar docks above the dock (ADR 0060), so scroll room must clear both overlays.
+  const canvasBottomPad = dockH + 16 + (narrow480 ? 64 : 0);
   const canvasH =
     Math.max(320, ...sizedVisible.map((n) => n.y + n.height + canvasBottomPad)) +
     (editing !== null ? kbInset : 0);
