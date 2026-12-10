@@ -33,6 +33,7 @@ import {
   FIT_MIN_ZOOM,
   MANUAL_MIN_ZOOM,
   clampManualZoom,
+  stepManualZoom,
   isOverviewZoom,
   presentationStartIndex,
   presentationResumeIndex,
@@ -51,6 +52,7 @@ import {
   restoreLibraryEntry,
   purgeExpiredTrash,
   purgeAllTrash,
+  restoreExpiringTrash,
   liveEntries,
   renameLibraryEntry,
   sampleLibrary,
@@ -62,6 +64,7 @@ import {
   expandAncestors,
   setDone,
   setDue,
+  setRecurrence,
   shouldOpenOutlineFirst,
   setLevel,
   setText,
@@ -71,6 +74,7 @@ import {
   removeAttachment,
   setTopicShape,
   setTopicColor,
+  setTopicColorForBranch,
   normalizeTopicColor,
   topicColorDimmedIds,
   type TopicColor,
@@ -136,6 +140,14 @@ import { THEME_STORAGE_KEY, applyTheme, type ThemeMode } from "@/lib/theme";
 import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import {
+  buildMapStateFromUserTemplate,
+  checkUserTemplateSave,
+  loadUserTemplatesFromStorage,
+  saveUserTemplatesToStorage,
+  snapshotAsUserTemplate,
+  type UserTemplate,
+} from "@/lib/templates/user-templates";
+import {
   STAGE_EXPORT_PALETTES,
   buildMapSvg,
   type ExportPalette,
@@ -197,7 +209,8 @@ import {
   signInWithGoogle,
   storedDriveEmail,
 } from "@/lib/drive/auth";
-import { downloadDriveFileText, ensureKwanmindDriveFolder, uploadDriveFile } from "@/lib/drive/drive";
+import { downloadDriveFileText, ensureKwanmindDriveFolder, listDriveFiles, uploadDriveFile } from "@/lib/drive/drive";
+import { findUnlinkedDriveFiles, type DriveCandidate } from "@/lib/drive/discover";
 import { INITIAL_DRIVE, runDrive, type DriveEvent, type DriveServices, type DriveState } from "@/lib/guide/flow/drive-flow";
 import { DRIVE_STORAGE_KEY, loadDrive, saveDrive } from "@/lib/guide/flow/drive-storage";
 import { commandsForEnabledFeatures, getFeatureManifest, type FeatureManifest } from "@/lib/features/registry";
@@ -206,11 +219,12 @@ import { CommandPalette, type PaletteCommand } from "./studio/CommandPalette";
 import { FindReplacePanel } from "./studio/FindReplacePanel";
 import { IconPicker } from "./studio/IconPicker";
 import { ShapePicker } from "./studio/ShapePicker";
-import { LinkIcon, TopicIcon } from "./studio/TopicIcon";
+import { AttachmentIcon, LinkIcon, TopicIcon } from "./studio/TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 import { JsonPanel } from "./studio/JsonPanel";
 import { LibraryPanel } from "./studio/LibraryPanel";
 import { NotePanel, type AsideRow } from "./studio/NotePanel";
+import { ImageViewer } from "./studio/ImageViewer";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { Sprout } from "./studio/Sprout";
@@ -605,6 +619,9 @@ export function MindmapStudio() {
       return next;
     });
   };
+  const [userTemplates, setUserTemplates] = useState<UserTemplate[]>(() =>
+    typeof window === "undefined" ? [] : loadUserTemplatesFromStorage(window.localStorage),
+  );
   const [canvasStylesState, setCanvasStylesState] = useState<CanvasStylesState>(() =>
     loadCanvasStyles(),
   );
@@ -758,6 +775,7 @@ export function MindmapStudio() {
   // scroll/resize so the floatbar can flip/clamp against what is visible.
   const [stageView, setStageView] = useState({ x: 0, y: 0, w: 0, h: 0 });
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
+  const [outlineSort, setOutlineSort] = useState<"tree" | "due">("tree");
   const [topicColorFilter, setTopicColorFilter] = useState<TopicColor | null>(null);
   const [outlineQuery, setOutlineQuery] = useState("");
   const [committedQuery, setCommittedQuery] = useState("");
@@ -781,8 +799,10 @@ export function MindmapStudio() {
   };
   const tbBtnRef = useRef<HTMLButtonElement | null>(null);
   const [ioOpen, setIoOpen] = useState(false);
+  const [ioInitialTab, setIoInitialTab] = useState<"file" | "cloud">("file");
   // ADR 0037: shared-map read-only view decoded from `#map=`; never touches the library until explicit save.
   const [sharedMap, setSharedMap] = useState<MapState | null>(null);
+  const [sharedCreatedAt, setSharedCreatedAt] = useState<number | undefined>(undefined);
   const [sharedError, setSharedError] = useState(false);
   const [sharedExpired, setSharedExpired] = useState(false);
   // ADR 0093 Decision 1: sender-chosen share-link expiry; 0 = never (default,
@@ -793,13 +813,12 @@ export function MindmapStudio() {
     if (!window.location.hash.startsWith("#map=")) return;
     let cancelled = false;
     void (async () => {
-      const { shareFragmentFromHash, decodeShareFragment } = await import("@/lib/share-link");
+      const { shareFragmentFromHash, decodeShareFragmentMeta } = await import("@/lib/share-link");
       const frag = shareFragmentFromHash(window.location.hash);
       if (!frag) return;
-      try { const s = await decodeShareFragment(frag); if (!cancelled) setSharedMap(s); }
+      try { const { state: s, createdAt } = await decodeShareFragmentMeta(frag); if (!cancelled) { setSharedMap(s); setSharedCreatedAt(createdAt); } }
       catch (e) {
         if (cancelled) return;
-        // ADR 0093: expired links get their own notice instead of opening / generic error.
         if (e && typeof e === "object" && "code" in e && e.code === "expired") setSharedExpired(true);
         else setSharedError(true);
       }
@@ -949,6 +968,8 @@ export function MindmapStudio() {
   const setRailWidth = (w: number) =>
     setRailWidthOverride(Math.max(railMin, Math.min(railMax, Math.round(w))));
   const [cloudRecords, setCloudRecords] = useState<Record<string, CloudLinkRecord>>({});
+  const [cloudDiscover, setCloudDiscover] = useState<{ candidates: DriveCandidate[]; scanned: boolean }>({ candidates: [], scanned: false });
+  const [cloudDiscoverScanning, setCloudDiscoverScanning] = useState(false);
   const [guideInit] = useState(loadFirstMap);
   const [flow, setFlow] = useState<GuideFlowState>(guideInit.state);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -975,11 +996,16 @@ export function MindmapStudio() {
       // Preference only.
     }
   };
+  // Thư viện search/filter/sort: session-only host state (unlike libFolders, no localStorage) so they survive panel unmount.
+  const [libSearchText, setLibSearchText] = useState("");
+  const [libSearchQuery, setLibSearchQuery] = useState("");
+  const [libColorFilter, setLibColorFilter] = useState<TopicColor | null>(null);
+  const [libSort, setLibSort] = useState<"recent" | "name">("recent");
   const [cloudConfirm, setCloudConfirm] = useState<{
     fileName: string;
     resolve: (ok: boolean) => void;
   } | null>(null);
-  const [importConfirm, setImportConfirm] = useState<{ next: MapState; msg: string; title: string } | null>(null);
+  const [importConfirm, setImportConfirm] = useState<{ next: MapState; msg: string; warnings: string; title: string } | null>(null);
   const [cloudSaving, setCloudSaving] = useState(false);
   const cloudSavingRef = useRef(false);
   const [cloudLastErrorKind, setCloudLastErrorKind] = useState<CloudLastErrorKind>(null);
@@ -1018,6 +1044,9 @@ export function MindmapStudio() {
   const [panelFeatureId, setPanelFeatureId] = useState<string | null>(null);
   const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
   const [ttsSpeaking, setTtsSpeaking] = useState(false);
+  const [ttsPaused, setTtsPaused] = useState(false);
+  const [ttsPauseSupported, setTtsPauseSupported] = useState(() => typeof window !== "undefined" && "speechSynthesis" in window && typeof window.speechSynthesis.pause === "function");
+  const [ttsRate, setTtsRate] = useState<number>(() => { try { const r = (JSON.parse(localStorage.getItem("kwanmind.tts.v1") ?? "{}") as { rate?: number }).rate; return r === 0.75 || r === 1.25 || r === 1.5 ? r : 1; } catch { return 1; } });
   const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
   const [trashToast, setTrashToast] = useState<{ id: string; name: string } | null>(null);
   const [moveToast, setMoveToast] = useState(false);
@@ -1079,7 +1108,7 @@ export function MindmapStudio() {
   // HTML, so this cannot mismatch SSR) — the stage callback runs at commit,
   // before the narrow480 mount sync, and must branch on the real width.
   const firstNarrowRef = useRef(
-    typeof window !== "undefined" && window.matchMedia("(max-width: 480px)").matches,
+    typeof window !== "undefined" && window.matchMedia("(max-width: 899px)").matches,
   );
   const [stopState, setStopState] = useState<{ narrow: boolean; stop: "expanded" | "collapsed" }>({
     narrow: false,
@@ -1132,6 +1161,7 @@ export function MindmapStudio() {
   const gripMovedRef = useRef(false);
   const [ioText, setIoText] = useState("");
   const [shareOver, setShareOver] = useState<{ length: number; overBy: number; max: number } | null>(null);
+  const [shareListVersion, setShareListVersion] = useState(0);
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
   const storedTheme = useSyncExternalStore(subscribeStored, readStoredTheme, getNullSnapshot);
@@ -1213,7 +1243,7 @@ export function MindmapStudio() {
   // (shift: zoom around centre, not the top-left scroll origin).
   const zoomKeepingCenter = (next: number) => {
     const stage = stageRef.current;
-    const z1 = Math.min(2, Math.max(MANUAL_MIN_ZOOM, +next.toFixed(2)));
+    const z1 = Math.min(2, Math.max(FIT_MIN_ZOOM, +next.toFixed(2))); // step floor lives in stepManualZoom; never snap overview zoom up to 0.3
     if (stage) {
       const z0 = zoomRef.current;
       const m = marginFor(stage.clientWidth, stage.clientHeight);
@@ -1546,6 +1576,10 @@ export function MindmapStudio() {
   const presentStepObj = presentation ? presentation.steps[Math.min(presentIndex, presentation.steps.length - 1)] : null;
   const presentTopicId = presentStepObj?.kind === "topic" ? presentStepObj.topicId : null;
   const presentAtEnd = !!presentation && presentIndex >= presentation.steps.length;
+  // ADR 0087 §3 (amended): at the last sibling branch there is no next branch —
+  // the button is blocked (aria-disabled, reason at the button) and B is a no-op;
+  // only pressing Tiếp at the final step ends the walk.
+  const presentAtLastBranch = !!presentation && !presentAtEnd && presentationNextBranchIndex(presentation.snapshotState, presentation.steps, presentIndex, presentation.scopeRootId) >= presentation.steps.length;
   const presentNotesText = (() => {
     if (!presentation || presentTopicId === null) return "";
     const topic = getTopic(presentation.snapshotState, presentTopicId);
@@ -1780,12 +1814,12 @@ export function MindmapStudio() {
 
   // External-AI import (ADR 0067): preview already validated in JsonPanel;
   // saving creates a NEW library map — current map untouched, never auto-saved.
-  const saveExternalAi = (raw: string): boolean => {
+  const saveExternalAi = (raw: string, folderId: string | null = null): boolean => {
     let state: ReturnType<typeof parseMindmapDetailed>["state"];
     try {
       state = parseMindmapTextDetailed(raw).state;
     } catch (err) {
-      ioFeedback(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
+      ioFeedback(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)) + " " + t.extAiInvalidHelp, true);
       return false;
     }
     const name = mapTitle(state);
@@ -1795,7 +1829,7 @@ export function MindmapStudio() {
       // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
       updatedAt: Date.now(),
       state,
-      folderId: null,
+      folderId,
     };
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(addLibraryEntry(flushed, entry));
@@ -1827,6 +1861,41 @@ export function MindmapStudio() {
     }
   };
 
+  const saveCurrentAsUserTemplate = () => {
+    const name = window.prompt(t.saveTemplateNamePrompt, textOf(map.nodes.find((n) => n.parent === 0) ?? map.nodes[0]) || active.name);
+    if (name === null) return;
+    if (!name.trim()) { ioFeedback(t.templateNameRequired, true); return; }
+    const candidate = snapshotAsUserTemplate(map, name, `ut-${Date.now()}`, Date.now()); // eslint-disable-line react-hooks/purity -- event-handler timestamp/id, not render
+    const check = checkUserTemplateSave(userTemplates, candidate);
+    if (!check.ok) {
+      ioFeedback(check.reason === "topics" ? t.templateTooManyTopics : check.reason === "count" ? t.templateShelfFull : check.reason === "name" ? t.templateNameRequired : t.templateTooManyTopics, true);
+      return;
+    }
+    const next = [...userTemplates, candidate];
+    if (!saveUserTemplatesToStorage(window.localStorage, next)) { ioFeedback(t.templateNoSpace, true); return; }
+    setUserTemplates(next);
+    ioFeedback(t.templateSaved.replace("{name}", candidate.name), false);
+  };
+
+  const createMapFromUserTemplate = (templateId: string) => {
+    const tpl = userTemplates.find((x) => x.id === templateId);
+    if (!tpl) return;
+    try {
+      const flushed = withActiveState(lib, map, Date.now()); // eslint-disable-line react-hooks/purity -- event-handler timestamp, not render
+      const entry = {
+        id: newMapId(), // eslint-disable-line react-hooks/purity -- event-handler id, not render
+        name: tpl.name,
+        updatedAt: Date.now(), // eslint-disable-line react-hooks/purity -- event-handler timestamp, not render
+        state: buildMapStateFromUserTemplate(tpl, ui),
+        folderId: null,
+      };
+      setLibEdited(addLibraryEntry(flushed, entry));
+      markWelcome("acted");
+    } catch {
+      ioFeedback(t.templateCreateError, true);
+    }
+  };
+
   const renameMap = (id: string, name: string) => {
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(renameLibraryEntry(flushed, id, name));
@@ -1838,6 +1907,17 @@ export function MindmapStudio() {
     setLibEdited(restoreLibraryEntry(flushed, id));
     setTrashToast(null);
     setPomodoroToast(t.restoredToast.replace("{name}", entry?.name ?? ""));
+    if (pomodoroToastTimerRef.current !== null) window.clearTimeout(pomodoroToastTimerRef.current);
+    pomodoroToastTimerRef.current = window.setTimeout(() => setPomodoroToast(null), 6000);
+  };
+
+  const restoreExpiringMaps = () => {
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    const { lib: next, restoredIds } = restoreExpiringTrash(flushed, Date.now());
+    if (!restoredIds.length) return;
+    setLibEdited(next);
+    setTrashToast(null);
+    setPomodoroToast(t.restoreExpiringDone.replace("{n}", String(restoredIds.length)));
     if (pomodoroToastTimerRef.current !== null) window.clearTimeout(pomodoroToastTimerRef.current);
     pomodoroToastTimerRef.current = window.setTimeout(() => setPomodoroToast(null), 6000);
   };
@@ -1995,7 +2075,9 @@ export function MindmapStudio() {
   const goPresentNextBranch = () => {
     const sess = presentationRef.current;
     if (!sess) return;
-    goPresentStep(presentationNextBranchIndex(sess.snapshotState, sess.steps, presentIndex, sess.scopeRootId));
+    const idx = presentationNextBranchIndex(sess.snapshotState, sess.steps, presentIndex, sess.scopeRootId);
+    if (idx >= sess.steps.length) return; // last branch: blocked no-op, never ends the walk
+    goPresentStep(idx);
   };
 
   const exitPresentation = () => {
@@ -2364,6 +2446,37 @@ export function MindmapStudio() {
     });
   };
 
+  // PO4 mobile default: on narrow-but-not-phone widths (481–899px) the
+  // first load frames only Chủ đề gốc + its direct children (cấp 1) at a
+  // readable zoom (capped 1.0), never the whole tree tiny; "Vừa khung"
+  // stays the explicit fit-all command. ≤480px keeps PO-M5 exactly.
+  const applyRootLevelFit = (stage: HTMLDivElement) => {
+    const rootIds = new Set(visible.filter((n) => n.parent === 0).map((n) => n.id));
+    if (!rootIds.size) return false;
+    const subset = sizedVisible.filter((_, i) => {
+      const n = visible[i];
+      return n.parent === 0 || (n.parent !== undefined && rootIds.has(n.parent));
+    });
+    const bounds = boundsOfSized(subset);
+    if (!bounds) return false;
+    const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: dockHRef.current + 16 });
+    const zoom = Math.min(1, Math.max(FIT_MIN_ZOOM, fit.zoom));
+    lastFitZoomRef.current = null;
+    zoomRef.current = zoom;
+    setZoomLevel(zoom);
+    pendingScrollRef.current = { wx: bounds.x + bounds.width / 2, wy: bounds.y + bounds.height / 2, anchorX: fit.centerX, anchorY: fit.centerY };
+    window.requestAnimationFrame(() => {
+      const pend = pendingScrollRef.current;
+      if (pend && stageRef.current === stage) {
+        const m = marginFor(stage.clientWidth, stage.clientHeight);
+        stage.scrollLeft = Math.max(0, m.x + pend.wx * zoom - pend.anchorX);
+        stage.scrollTop = Math.max(0, m.y + pend.wy * zoom - pend.anchorY);
+        pendingScrollRef.current = null;
+      }
+    });
+    return true;
+  };
+
   // Switching to Balanced frames the tree once (ADR 0034): the new
   // arrangement has never been seen, so fit it like a first load.
   const balancedFitSeqRef = useRef(0);
@@ -2599,6 +2712,7 @@ export function MindmapStudio() {
           setView("outline");
           return;
         }
+        if (el.clientWidth > 480 && applyRootLevelFit(el)) return;
         const root = getTopic(displayMap, 1);
         if (root) {
           // ADR 0067: a forest anchors on the bounds centre; a single-root
@@ -2625,6 +2739,7 @@ export function MindmapStudio() {
       // frame, and the flag must survive so the remount can re-apply.
       outlineFirstPendingRef.current = false;
       const stage = stageRef.current;
+      if (stage && stage.clientWidth > 480 && applyRootLevelFit(stage)) return;
       const root = getTopic(displayMap, 1);
       if (stage && root) {
         if (rootsOf(displayMap).length > 1 && treeBounds) {
@@ -3214,8 +3329,18 @@ export function MindmapStudio() {
   };
   const slugMapName = (name: string) =>
     name.replace(/[^\p{L}\p{N}+-]+/gu, "-").replace(/^-+|-+$/g, "") || "kwanmind-map";
+  // Download names carry a local YYYYMMDD-HHmm stamp so re-exporting the same
+  // Bản đồ does not overwrite the previous download (content format unchanged).
+  const exportFileName = (name: string, ext: "json" | "opml") => {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+    return `${slugMapName(name)}-${stamp}.${ext}`;
+  };
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
+  const [viewerImageSrc, setViewerImageSrc] = useState<string | null>(null);
+  const nodeImgTapRef = useRef<{ x: number; y: number } | null>(null);
   const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({});
   const attachmentRefsKey = map.nodes.flatMap((n) => (n.attachments ?? []).map((a) => a.ref)).join(",");
   useEffect(() => { let alive = true; if (!map.nodes.some((n) => n.attachments?.length)) return; void import("@/lib/node-image").then(({ loadAttachmentUrls }) => loadAttachmentUrls(map)).then((u) => { if (alive) setAttachmentUrls(u); }).catch(() => {}); return () => { alive = false; }; // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3402,14 +3527,14 @@ export function MindmapStudio() {
             return false;
           }
         }
-        const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: rec.fileName, content: blob, mimeType: "application/json", existingId: rec.fileId });
+        const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: rec.fileName, content: blob, mimeType: "application/json", existingId: rec.fileId, appProperties: { kwanmindEntryId: entryId, kwanmindSavedAt: new Date().toISOString() } });
         await applyCloudRecord({ ...rec, fileName: uploaded.name || rec.fileName, content });
         setCloudLastErrorKind(null);
         ioFeedback(t.savedToCloud, false);
         return true;
       }
       const fileName = driveFileNameFor(entryId, active.name);
-      const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: fileName, content: blob, mimeType: "application/json" });
+      const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: fileName, content: blob, mimeType: "application/json", appProperties: { kwanmindEntryId: entryId, kwanmindSavedAt: new Date().toISOString() } });
       await applyCloudRecord({ backend: "drive", entryId, fileName: uploaded.name || fileName, content, fileId: uploaded.id });
       setCloudLastErrorKind(null);
       ioFeedback(t.savedToCloud, false);
@@ -3427,6 +3552,58 @@ export function MindmapStudio() {
       ioFeedback(msg, true);
       driveFailureRef.current = msg;
       return false;
+    }
+  };
+  const scanCloudDiscover = async () => {
+    setCloudDiscoverScanning(true);
+    try {
+      const token = await getDriveToken();
+      const folder = await ensureKwanmindDriveFolder(token);
+      const files = await listDriveFiles(token, `'${folder.id}' in parents and trashed = false`);
+      const linked = new Set(Object.values(cloudRecords).flatMap((r) => (r.backend === "drive" ? [r.fileId] : [])));
+      setCloudDiscover({ candidates: findUnlinkedDriveFiles(files, lib.entries.map((e) => e.id), linked), scanned: true });
+    } catch (err) {
+      if (err instanceof DriveReloginError) { setDriveRelogin(true); ioFeedback(t.driveReloginMsg, true); }
+      else ioFeedback(err instanceof Error ? err.message : String(err), true);
+      setCloudDiscover((v) => ({ ...v, scanned: true }));
+    } finally { setCloudDiscoverScanning(false); }
+  };
+  // ADR 0090: import ONE explicitly confirmed Drive file, or manually link it
+  // to the single local entry its id8 matched. Full entryId comes from
+  // appProperties when present; otherwise a fresh entryId is minted.
+  const importCloudDiscover = async (fileId: string) => {
+    const cand = cloudDiscover.candidates.find((c) => c.id === fileId);
+    if (!cand) return;
+    try {
+      const token = await getDriveToken();
+      const text = await downloadDriveFileText(token, fileId);
+      let parsed: ReturnType<typeof parseMindmapTextDetailed>;
+      try { parsed = parseMindmapTextDetailed(text); } catch (err) {
+        ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true); return;
+      }
+      // ADR 0090 Dec.3 manual link: id8 matched exactly one local entry and
+      // the person chose this file for it — link that entry (trace = cloud
+      // content) without overwriting its local state; never guess otherwise.
+      if (cand.match === "id8-local" && cand.localEntryId) {
+        await applyCloudRecord({ backend: "drive", entryId: cand.localEntryId, fileName: cand.name, content: serializeMap(parsed.state), fileId });
+        setCloudDiscover((v) => ({ ...v, candidates: v.candidates.filter((c) => c.id !== fileId) }));
+        ioFeedback(t.cloudDiscoverLinked.replace("{name}", cand.name), false);
+        return;
+      }
+      // eslint-disable-next-line react-hooks/purity -- event-handler id/timestamp
+      const entryId = cand.entryId && !lib.entries.some((e) => e.id === cand.entryId)
+        ? cand.entryId
+        : (globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`);
+      const name = cand.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
+      const flushed = withActiveState(lib, map, active.updatedAt);
+      // eslint-disable-next-line react-hooks/purity -- event-handler timestamp
+      setLibEdited(addLibraryEntry(flushed, { id: entryId, name, updatedAt: Date.now(), state: parsed.state, folderId: null }));
+      await applyCloudRecord({ backend: "drive", entryId, fileName: cand.name, content: serializeMap(parsed.state), fileId });
+      setCloudDiscover((v) => ({ ...v, candidates: v.candidates.filter((c) => c.id !== fileId) }));
+      ioFeedback(t.cloudDiscoverImported.replace("{name}", cand.name), false);
+    } catch (err) {
+      if (err instanceof DriveReloginError) { setDriveRelogin(true); ioFeedback(t.driveReloginMsg, true); }
+      else ioFeedback(err instanceof Error ? err.message : String(err), true);
     }
   };
   const openFromCloud = async () => {
@@ -3502,7 +3679,7 @@ export function MindmapStudio() {
   }, [ioOpen, map]);
   const createShareLink = async () => {
     const { encodeShareFragment, estimateShareLength, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, ShareLinkError } = await import("@/lib/share-link");
-    const shareOpts = { expiryDays: shareExpiryDays } as const;
+    const shareOpts = { expiryDays: shareExpiryDays, createdAt: Date.now() } as const;
     // Pre-flight (item #6): warn with the overage BEFORE the privacy confirm,
     // so an oversized map never dead-ends after the user already confirmed.
     try {
@@ -3522,6 +3699,14 @@ export function MindmapStudio() {
       let copied = false;
       try { await navigator.clipboard.writeText(full); copied = true; } catch { /* show in panel text */ }
       setIoText(full);
+      // ADR 0093 Decision 3: remember this link on this device only.
+      try {
+        const { recordCreatedShareLink } = await import("@/lib/share-list");
+        const { shareExpiryFromDays } = await import("@/lib/share-link");
+        const expiresAt = shareExpiryFromDays(shareExpiryDays, shareOpts.createdAt) ?? undefined;
+        recordCreatedShareLink({ title: mapTitle(map), createdAt: shareOpts.createdAt, ...(expiresAt ? { expiresAt } : {}), url: full });
+        setShareListVersion((v) => v + 1);
+      } catch { /* storage unavailable: link still copied/shown */ }
       ioFeedback(copied ? t.shareCopied : t.shareCopyFailed, !copied);
     } catch (e) {
       if (e instanceof ShareLinkError && e.code === "too-large") ioFeedback(t.shareTooLarge.replace("{max}", String(SHARE_MAX_CHARS)), true);
@@ -3577,7 +3762,7 @@ export function MindmapStudio() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${slugMapName(active.name)}.opml`;
+    a.download = exportFileName(active.name, "opml");
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     ioFeedback(
@@ -3845,7 +4030,7 @@ export function MindmapStudio() {
         },
       },
       chip: { set: (chip) => setPomodoroChip(chip) },
-      speaking: { set: (s) => { if (manifest.id === TTS_MANIFEST.id) setTtsSpeaking(s); } },
+      speaking: { set: (s, paused, pauseSupported, rate) => { if (manifest.id === TTS_MANIFEST.id) { setTtsSpeaking(s); setTtsPaused(!!paused); if (pauseSupported !== undefined) setTtsPauseSupported(pauseSupported); if (rate !== undefined) setTtsRate(rate); } } },
       openPanel: () => { setPanelFeatureId(manifest.id); setPomodoroPanelOpen(true); },
     },
   });
@@ -3977,7 +4162,7 @@ export function MindmapStudio() {
       const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${slugMapName(active.name)}.json`;
+      a.download = exportFileName(active.name, "json");
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
       setIoErr(false);
@@ -3994,6 +4179,7 @@ export function MindmapStudio() {
         parseMindmapTextDetailed(raw);
       setIoErr(false);
       let msg = ui === "vi" ? `Đã nhập ${next.nodes.length} chủ đề.` : `Imported ${next.nodes.length} topics.`;
+      let warnings = "";
       if (skippedIcons.length) {
         const parts = skippedIcons.map((w) =>
           w.root
@@ -4002,26 +4188,27 @@ export function MindmapStudio() {
               : `root topic (“${w.id}”)`
             : `${w.path} (“${w.id}”)`,
         );
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedIcons.length} Biểu tượng: ${parts.join(", ")}.`
             : ` Skipped ${skippedIcons.length} marks: ${parts.join(", ")}.`;
       }
       if (skippedShapes.length) {
         const parts = skippedShapes.map((w) => `${w.path} (“${w.id}”)`);
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedShapes.length} Hình dạng: ${parts.join(", ")}.`
             : ` Skipped ${skippedShapes.length} shapes: ${parts.join(", ")}.`;
       }
       if (skippedExternalLinks.length) {
         const parts = skippedExternalLinks.map((w) => `${w.path} (“${w.url}”)`);
-        msg +=
+        warnings +=
           ui === "vi"
             ? ` Đã bỏ ${skippedExternalLinks.length} Liên kết ngoài: ${parts.join(", ")}.`
             : ` Skipped ${skippedExternalLinks.length} external links: ${parts.join(", ")}.`;
       }
-      setImportConfirm({ next, msg, title: mapTitle(next) });
+      msg += warnings;
+      setImportConfirm({ next, msg, warnings, title: mapTitle(next) });
     } catch (err) {
       setIoErr(true);
       setIoMsg(err instanceof Error ? err.message : String(err));
@@ -4039,12 +4226,12 @@ export function MindmapStudio() {
   };
   const applyImportAddNew = () => {
     if (!importConfirm) return;
-    const { next, title } = importConfirm;
+    const { next, title, warnings } = importConfirm;
     setImportConfirm(null);
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(addLibraryEntry(flushed, { id: newMapId(), name: title, updatedAt: Date.now(), state: next, folderId: null }));
     setIoErr(false);
-    setIoMsg(t.impAddedNew.replace("{title}", title));
+    setIoMsg(t.impAddedNew.replace("{title}", title) + warnings);
   };
 
   const copyIoText = () => {
@@ -4082,8 +4269,10 @@ export function MindmapStudio() {
 
   const selected = getTopic(map, sel) ?? getTopic(map, 1);
   const crumbs: string[] = [];
+  const crumbIds: number[] = [];
   for (let cur: Topic | undefined = selected; cur; cur = getTopic(map, cur.parent)) {
     crumbs.unshift(textOf(cur));
+    crumbIds.unshift(cur.id);
   }
   const asideRows: AsideRow[] = flattenOutline(displayMap, maxLevel, false).map((n) => ({
     id: n.id,
@@ -4331,6 +4520,7 @@ export function MindmapStudio() {
   const cloudTogglesPanel = true;
   const onCloudPress = () => {
     if (activeCloudStatus === "saving") return;
+    if (!ioOpen) setIoInitialTab("cloud");
     setIoOpen((v) => !v);
   };
   const cloudPanelInfo = {
@@ -4422,8 +4612,8 @@ export function MindmapStudio() {
       disabledReason: disabledReason ? (ui === "vi" ? disabledReason.vi : disabledReason.en) : undefined,
       run,
     });
-    const zoomOut = () => zoomKeepingCenter(zoomRef.current - 0.15);
-    const zoomIn = () => zoomKeepingCenter(zoomRef.current + 0.15);
+    const zoomOut = () => zoomKeepingCenter(stepManualZoom(zoomRef.current, -1));
+    const zoomIn = () => zoomKeepingCenter(stepManualZoom(zoomRef.current, 1));
     if (focusMode) {
       return [
         cmd("zoomOut", V.zoomOut, E.zoomOut, zoomOut),
@@ -4497,7 +4687,7 @@ export function MindmapStudio() {
       cmd("focus", V.focusMode, E.focusMode, enterFocus),
       cmd("history", V.historyTitle, E.historyTitle, () => setHistoryOpen(true)),
       cmd("png", V.exportPng, E.exportPng, () => void exportPng()),
-      cmd("filemap", V.fileMap, E.fileMap, () => setIoOpen((v) => !v)),
+      cmd("filemap", V.fileMap, E.fileMap, () => { setIoInitialTab("file"); setIoOpen((v) => !v); }),
       cmd("guide", V.guideAssistant, E.guideAssistant, () => setGuideOpen(true)),
       cmd("present", V.present, E.present, enterPresentation),
     );
@@ -4613,12 +4803,16 @@ export function MindmapStudio() {
                 lib={lib}
                 onCreate={createMap}
                 onCreateFromTemplate={(id) => { void createMapFromTemplate(id); }}
+                userTemplates={userTemplates}
+                onCreateFromUserTemplate={createMapFromUserTemplate}
+                onSaveCurrentAsTemplate={saveCurrentAsUserTemplate}
                 onSwitch={switchToMap}
                 onRename={renameMap}
                 onDelete={deleteMap}
                 onRestore={restoreMap}
                 onPurge={purgeMapForever}
                 onPurgeAll={purgeAllTrashForever}
+                onRestoreExpiringAll={restoreExpiringMaps}
                 cloudSupported={cloudFileSupport()}
                 cloudStatus={cloudStatus}
                 onOpenFromCloud={() => void openFromCloud()}
@@ -4626,6 +4820,14 @@ export function MindmapStudio() {
                 closeOnSelect={narrow}
                 initialExpanded={libExpandedInit}
                 onExpandedChange={onLibExpandedChange}
+                libSearchText={libSearchText}
+                onLibSearchTextChange={setLibSearchText}
+                libSearchQuery={libSearchQuery}
+                onLibSearchQueryChange={setLibSearchQuery}
+                libColorFilter={libColorFilter}
+                onLibColorFilterChange={setLibColorFilter}
+                libSort={libSort}
+                onLibSortChange={setLibSort}
                 onCreateFolder={createFolder}
                 onRenameFolder={renameFolder}
                 onDeleteFolder={deleteFolder}
@@ -4748,7 +4950,7 @@ export function MindmapStudio() {
                     <button ref={backBtnRef} className="km-backbtn" onClick={backToMore}>
                       {"← "}{t.backBtn}{" — "}{t.moreActions}
                     </button>
-<div className="km-lb">{t.themeGroup}</div>
+<div className="km-lb">{t.themeGroup} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.themeGroup}>
                   {(
                     [
@@ -4763,7 +4965,7 @@ export function MindmapStudio() {
                     </button>
                   ))}
                 </div>
-                <div className="km-lb">{t.canvasStyle}</div>
+                <div className="km-lb">{t.canvasStyle} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.canvasStyle}>
                   {(
                     [
@@ -4852,7 +5054,7 @@ export function MindmapStudio() {
                 </button>
                 <>
                 <span className="km-sep km-seph" aria-hidden="true" />
-                <div className="km-lb">{t.layoutGroup}</div>
+                <div className="km-lb">{t.layoutGroup} · {t.scopeThisMap}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.layoutGroup}>
                   <button className={mode === "auto" ? "on" : ""} aria-pressed={mode === "auto"} onClick={() => chooseMode("auto")}>
                     {t.layoutAuto}
@@ -4871,7 +5073,7 @@ export function MindmapStudio() {
                   </button>
                 </div>
                 </>
-                <div className="km-lb">{t.uiLanguage}</div>
+                <div className="km-lb">{t.uiLanguage} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.uiLanguage}>
                   <button className={ui === "vi" ? "on" : ""} aria-label={`${t.uiLanguage}: ${t.langVi}`} aria-pressed={ui === "vi"} onClick={() => setUi("vi")}>
                     {t.langVi}
@@ -4901,7 +5103,7 @@ export function MindmapStudio() {
                   <span>{t.branchHull}</span>
                   <span aria-hidden="true" className={`km-togglepill${hullOn ? " on" : ""}`}>{hullOn ? t.featureOn : t.featureOff}</span>
                 </button>
-                <div className="km-lb">{t.textSize}</div>
+                <div className="km-lb">{t.textSize} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.textSize}>
                   <button
                     aria-label={t.textSmaller}
@@ -4961,8 +5163,8 @@ export function MindmapStudio() {
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupStudy}</div>
-                  <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
-                    <span className="km-menuitemrow"><span>{t.moreStudyHint}</span><span aria-hidden="true">›</span></span>
+                  <button role="menuitem" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
+                    <span>{t.moreStudyHint}</span>
                   </button>
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO read-aloud toggle state */}
                   <button role="menuitem" data-testid="more-read-aloud" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
@@ -4977,8 +5179,11 @@ export function MindmapStudio() {
                   <button role="menuitem" onClick={() => { closeMore(); void exportPdf(); }}>
                     {t.exportPdf}
                   </button>
-                  <button role="menuitem" onClick={() => { setIoOpen((v) => !v); closeMore(); }}>
+                  <button role="menuitem" onClick={() => { setIoInitialTab("file"); setIoOpen((v) => !v); closeMore(); }}>
                     {t.fileMap}
+                  </button>
+                  <button role="menuitem" data-save-template-menu="true" onClick={() => { closeMore(); saveCurrentAsUserTemplate(); }}>
+                    {t.saveAsTemplate}
                   </button>
                   {narrow480 ? (
                     <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
@@ -5058,6 +5263,10 @@ export function MindmapStudio() {
               <span>{t.onlyUnfinished}</span>
               <span aria-hidden="true" className={`km-togglepill${onlyUnfinished ? " on" : ""}`}>{onlyUnfinished ? t.featureOn : t.featureOff}</span>
             </button>
+            <select aria-label={t.outlineSortLabel} title={t.outlineSortLabel} value={outlineSort} onChange={(e) => setOutlineSort(e.target.value === "due" ? "due" : "tree")}>
+              <option value="tree">{t.outlineSortTree}</option>
+              <option value="due">{t.outlineSortDue}</option>
+            </select>
           </div>
         ) : null}
 
@@ -5065,6 +5274,7 @@ export function MindmapStudio() {
           <div role="region" aria-label={t.shareReadonlyTitle} style={{ marginBottom: 12, border: "1px solid var(--line, #ccc)", borderRadius: 10, padding: 12, background: "var(--surface, #fff)" }}>
             <strong>{t.shareReadonlyTitle}: {mapTitle(sharedMap)}</strong>
             <p className="km-hint">{t.shareReadonlyNote}</p>
+            {sharedCreatedAt ? <p className="km-hint">{t.shareCreatedOn.replace("{date}", new Date(sharedCreatedAt).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US"))}</p> : null}
             <button onClick={saveSharedCopy}>{t.saveCopyToLibrary}</button>
             <div style={{ overflow: "auto", position: "relative", height: 360, marginTop: 10 }}>
               <svg style={{ position: "absolute", inset: 0 }} width={Math.max(...sharedMap.nodes.map((n) => n.x + 220), 640)} height={Math.max(...sharedMap.nodes.map((n) => n.y + 60), 360)} aria-hidden="true">
@@ -5103,6 +5313,7 @@ export function MindmapStudio() {
             onReset={resetSampleMap}
             onFile={onIoFile}
             cloud={cloudPanelInfo}
+            cloudDiscover={isGoogleDriveConfigured() ? { candidates: cloudDiscover.candidates, scanning: cloudDiscoverScanning, scanned: cloudDiscover.scanned, onScan: () => void scanCloudDiscover(), onImport: (id) => void importCloudDiscover(id) } : undefined}
             onSaveCloud={() => void saveToCloud()}
             onSaveToDrive={() => void saveToDriveFromPanel()}
             onUnlinkCloud={unlinkCloud}
@@ -5113,11 +5324,15 @@ export function MindmapStudio() {
             shareOver={shareOver}
             shareExpiryDays={shareExpiryDays}
             onShareExpiryChange={setShareExpiryDays}
+            shareListVersion={shareListVersion}
             onPublishPage={() => void exportPublishPage()}
             mapName={active.name}
             onClose={() => { setIoOpen(false); setShareOver(null); focusCloudBtn(); }}
             onSaveExternalAi={saveExternalAi}
+            extAiFolders={lib.folders}
+            extAiEntries={lib.entries.filter((e) => !e.trashedAt).map((e) => ({ name: e.name, folderId: e.folderId ?? null }))}
             onAskAssistant={(q) => openGuideWith(q)}
+            initialTab={ioInitialTab}
             multiLang={map.langs.length > 1}
           />
         ) : null}
@@ -5304,7 +5519,10 @@ export function MindmapStudio() {
                           }}
                         >
                           {n.image && imageUrls[n.image.ref] ? (
-                            <img className="km-nodeimg" src={imageUrls[n.image.ref]} alt="" draggable={false} />
+                            <img className="km-nodeimg" src={imageUrls[n.image.ref]} alt="" draggable={false} data-testid="node-image"
+                              onPointerDown={(e) => { nodeImgTapRef.current = { x: e.clientX, y: e.clientY }; }}
+                              onPointerUp={(e) => { const d = nodeImgTapRef.current; nodeImgTapRef.current = null; if (!d || presentation) return; if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return; e.preventDefault(); e.stopPropagation(); setViewerImageSrc(imageUrls[n.image!.ref] ?? null); }}
+                              onClick={(e) => e.stopPropagation()} />
                           ) : null}
                           {n.id === 1 ? <Sprout /> : null}
                           {n.done !== null ? (
@@ -5338,6 +5556,11 @@ export function MindmapStudio() {
                             >
                               <LinkIcon size={16} />
                             </a>
+                          ) : null}
+                          {n.attachments?.length ? (
+                            <span className="km-nodeicon km-attachbadge" role="img" aria-label={t.nodeAttachmentsBadge.replace("{n}", String(n.attachments.length))} title={t.nodeAttachmentsBadge.replace("{n}", String(n.attachments.length))}>
+                              <AttachmentIcon size={16} />{n.attachments.length}
+                            </span>
                           ) : null}
                           <div className="tx">
                             {editing === n.id ? (
@@ -5762,8 +5985,10 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       </button>
                       <button
                         type="button"
-                        aria-label={t.presentNextBranch}
-                        title={`${t.presentNextBranch} (B)`}
+                        className={presentAtLastBranch ? "km-ol-blocked" : undefined}
+                        aria-disabled={presentAtLastBranch || undefined}
+                        aria-label={presentAtLastBranch ? `${t.presentNextBranch} — ${t.presentLastBranchReason}` : t.presentNextBranch}
+                        title={presentAtLastBranch ? `${t.presentNextBranch} — ${t.presentLastBranchReason} (B)` : `${t.presentNextBranch} (B)`}
                         onClick={() => goPresentNextBranch()}
                       >
                         <span aria-hidden="true">{"»"}</span>
@@ -5831,10 +6056,13 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 root={getTopic(displayMap, 1) as Topic}
                 maxLevel={maxLevel}
                 onlyUnfinished={onlyUnfinished}
+                outlineSort={outlineSort}
                 emptyText={t.emptyOutline}
                 query={committedQuery}
                 noResultsText={t.noResults}
                 textOf={(topic) => textOf(topic)}
+                secondTextOf={(topic) => (showSecondLine(topic) ? topic.text[secondLangCode as string] : null)}
+                secondLangCode={secondLangCode}
                 currentLang={curLang}
                 searchMatchedIn={t.searchMatchedIn}
                 searchWhereText={t.searchWhereText}
@@ -5894,7 +6122,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onColorFilter={setTopicColorFilter}
                 colorLabels={topicColorLabels}
                 allColorLabel={t.topicColorAll}
-                dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone }}
+                dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone, recurDaily: t.rptDaily, recurWeekly: t.rptWeekly, recurMonthly: t.rptMonthly }}
               />
             )}
 
@@ -5932,9 +6160,18 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             readAloud={
               loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
                 ? {
-                    label: ttsSpeaking ? t.ttsStop : t.ttsRead,
+                    label: ttsSpeaking && !ttsPaused ? t.ttsStop : ttsPaused ? t.ttsResume : t.ttsRead,
                     speaking: ttsSpeaking,
+                    paused: ttsPaused,
+                    pauseSupported: ttsPauseSupported,
+                    pauseLabel: t.ttsPause,
                     onToggle: () => featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"),
+                    onPauseToggle: () => featureHandlesRef.current.get("tts")?.runCommand("tts.pause"),
+                    rate: ttsRate,
+                    rates: [0.75, 1, 1.25, 1.5],
+                    onRate: (r) => { setTtsRate(r); featureHandlesRef.current.get("tts")?.runCommand(`tts.rate.${r}`); },
+                    speedLabel: t.ttsSpeed,
+                    speedTitle: t.ttsSpeedNext,
                   }
                 : null
             }
@@ -5968,6 +6205,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             }
             t={t}
             crumbs={crumbs}
+            crumbIds={crumbIds}
             selectedLevel={selected?.level ?? 1}
             selectedIsRoot={!selected || selected.id === 1}
             parentLevel={getTopic(map, selected?.parent ?? 0)?.level ?? 1}
@@ -6001,6 +6239,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             onJump={goToTopic}
             iconValue={selected?.icon ?? null}
             dueValue={selected?.due ?? null}
+            rptValue={selected?.rpt ?? null}
+            onRptChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setRecurrence(map, selected.id, v)); } : undefined}
             onDueChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setDue(map, selected.id, v)); } : undefined}
             onMakeTask={selected && selected.done === null && selected.id !== 1 ? () => { if (!locked) commit(setDone(map, selected.id, false)); } : undefined}
             externalUrl={selected?.url ?? null}
@@ -6038,6 +6278,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             colorLabels={topicColorLabels}
             onPickColor={(id) => { if (selected && !locked) commit(setTopicColor(map, selected.id, id)); }}
             onRemoveColor={() => { if (selected && !locked) commit(setTopicColor(map, selected.id, null)); }}
+            onApplyColorToBranch={() => { if (selected && !locked && selected.color) commit(setTopicColorForBranch(map, selected.id, selected.color)); }}
           />
         </div>
       </section>
@@ -6339,6 +6580,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           </div>
         </div>
       ) : null}
+      {viewerImageSrc ? <ImageViewer src={viewerImageSrc} alt={t.viewImageFull} closeLabel={t.closeImageViewer} onClose={() => setViewerImageSrc(null)} /> : null}
       {paletteOpen ? (
         <div className="km-helpwrap">
           <button
@@ -6352,7 +6594,33 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               commands={paletteCommands}
               topics={session.map.nodes.flatMap((n) => {
                 const label = textOf(n);
-                return label ? [{ id: n.id, label }] : [];
+                if (!label) return [];
+                // Same ancestor walk as the Dàn ý search path (OutlineView pathOf): root-first labels.
+                const path: string[] = [];
+                const seen = new Set<number>([n.id]);
+                for (let cur = getTopic(session.map, n.parent); cur && !seen.has(cur.id); cur = getTopic(session.map, cur.parent)) {
+                  seen.add(cur.id);
+                  const ancestorLabel = textOf(cur);
+                  if (ancestorLabel) path.unshift(ancestorLabel);
+                }
+                // EU v6 luồng 18 điểm 1: search every language's text + Định nghĩa,
+                // like the Dàn ý (searchOutlineDetailed), not only the current label.
+                const langs = [...new Set([...session.map.langs, ...Object.keys(n.text), ...Object.keys(n.def)])];
+                const searchParts: string[] = [];
+                const searchVariants: { field: "text" | "def"; lang: string | null; text: string }[] = [];
+                const seenVariant = new Set<string>();
+                for (const lang of langs) {
+                  for (const field of ["text", "def"] as const) {
+                    const value = field === "text" ? n.text[lang] : n.def[lang];
+                    if (!value) continue;
+                    searchParts.push(value);
+                    if (field === "def" || lang !== curLang) {
+                      const key = `${field}\0${lang}\0${value}`;
+                      if (!seenVariant.has(key)) { seenVariant.add(key); searchVariants.push({ field, lang, text: value }); }
+                    }
+                  }
+                }
+                return [{ id: n.id, label, ...(path.length ? { path } : {}), searchText: searchParts.join("\n"), ...(searchVariants.length ? { searchVariants } : {}) }];
               })}
               onSelectTopic={goToSearchResult}
               onClose={() => setPaletteOpen(false)}
@@ -6464,8 +6732,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onRedo={redo}
         onLevel={trackLevelChange}
         onZoomMenuOpenChange={setDockZoomOpen}
-        onZoomOut={() => zoomKeepingCenter(zoomRef.current - 0.15)}
-        onZoomIn={() => zoomKeepingCenter(zoomRef.current + 0.15)}
+        onZoomOut={() => zoomKeepingCenter(stepManualZoom(zoomRef.current, -1))}
+        onZoomIn={() => zoomKeepingCenter(stepManualZoom(zoomRef.current, 1))}
         onFit={fitZoom}
         onRoot={centreRoot}
         rootDisabledReason={rootAtCenter ? t.rootCentered : undefined}

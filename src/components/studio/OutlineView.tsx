@@ -30,10 +30,15 @@ interface Props {
   root: Topic;
   maxLevel: number;
   onlyUnfinished: boolean;
+  /** Display-only sort (tree order stays stored order). Default "tree". */
+  outlineSort?: "tree" | "due";
   emptyText: string;
   query: string;
   noResultsText: string;
   textOf: (topic: Topic) => string;
+  /** Second-language line under the topic name (null = none for that topic). */
+  secondTextOf?: (topic: Topic) => string | null;
+  secondLangCode?: string | null;
   /** Current UI language code; matches only there need no badge. */
   currentLang?: string;
   /** Template with {lang}/{where} naming where a hit matched (multi-language search). */
@@ -49,7 +54,7 @@ interface Props {
   onColorFilter?: (c: TopicColor | null) => void;
   colorLabels?: Record<TopicColor, string>;
   allColorLabel?: string;
-  dueLabels?: { today: string; overdue1: string; overdue: string; in1: string; inDays: string; done: string };
+  dueLabels?: { today: string; overdue1: string; overdue: string; in1: string; inDays: string; done: string; recurDaily?: string; recurWeekly?: string; recurMonthly?: string };
   // ADR 0048 inline editing (host wires these through commit()).
   selectedId?: number;
   locked?: boolean;
@@ -121,7 +126,14 @@ export function OutlineView(p: Props) {
     const st = dueStatus(n, today); const diff = dueDayDiff(n.due, today);
     const text = st === "overdue" ? (diff === -1 ? p.dueLabels.overdue1 : p.dueLabels.overdue.replace("{n}", String(-diff))) : st === "today" ? p.dueLabels.today : st === "upcoming" ? (diff === 1 ? p.dueLabels.in1 : p.dueLabels.inDays.replace("{n}", String(diff))) : st === "done" ? p.dueLabels.done : null;
     if (!text) return null;
-    return (<span className="km-duebadge" data-due-status={st} aria-label={`${n.due}: ${text}`}>{st === "overdue" ? "⚠ " : ""}{n.due} · {text}</span>);
+    const recur = n.rpt === "daily" ? p.dueLabels.recurDaily : n.rpt === "weekly" ? p.dueLabels.recurWeekly : n.rpt === "monthly" ? p.dueLabels.recurMonthly : undefined;
+    const prefix = recur ? `↻ ${recur} · ` : "";
+    return (<span className="km-duebadge" data-due-status={st} aria-label={`${prefix}${n.due}: ${text}`}>{st === "overdue" ? "⚠ " : ""}{prefix}{n.due} · {text}</span>);
+  };
+  const secondLine = (n: Topic) => {
+    if (editing === n.id) return null;
+    const t = p.secondTextOf?.(n);
+    return t ? <span className="km-ol-second" lang={p.secondLangCode ?? undefined}>{t}</span> : null;
   };
   const checkbox = (n: Topic) => n.done !== null ? (<input type="checkbox" aria-label={textOf(n)} checked={n.done} onChange={(e) => onToggleDone(n.id, e.target.checked)} />) : null;
 
@@ -280,11 +292,27 @@ export function OutlineView(p: Props) {
       );
     }
     return (
-      <span className="ot" tabIndex={0} role="button" aria-label={textOf(n)}
+      <span className="ot" tabIndex={0} role="button" aria-label={textOf(n)} data-outline-row={n.id}
         onClick={(e) => { e.stopPropagation(); (onActivate ?? (() => onRowClick(n, e.timeStamp)))(); }}
         onDoubleClick={(e) => { e.stopPropagation(); startEdit(n); }}
         onKeyDown={(e) => {
           if (e.key === "F2" || e.key === "Enter") { e.preventDefault(); p.onSelect?.(n.id); startEdit(n); }
+          else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            // ADR 0094: not while editing (this span only renders when not editing);
+            // walk the rows actually displayed in DOM order (filtered/collapsed
+            // rows are absent), stop at either end (no wrap), reuse the host's
+            // select path (onSelect, or the row's own activate in search mode).
+            e.preventDefault(); e.stopPropagation();
+            const scope = e.currentTarget.closest(".km-ol") ?? document;
+            const rows = Array.from(scope.querySelectorAll<HTMLElement>("[data-outline-row]"));
+            const at = rows.indexOf(e.currentTarget as HTMLElement);
+            if (at < 0) return;
+            const next = rows[at + (e.key === "ArrowDown" ? 1 : -1)];
+            if (!next) return; // at first/last row: stay put
+            const targetId = Number(next.dataset.outlineRow);
+            p.onSelect?.(targetId);
+            next.focus();
+          }
         }}
       >{extra ?? textOf(n)}</span>
     );
@@ -341,11 +369,12 @@ export function OutlineView(p: Props) {
 
   const renderNode = (n: Topic): ReactNode => {
     const kids = childrenOf(displayMap, n.id).filter((c) => c.level <= maxLevel);
+    const ordered = p.outlineSort === "due" ? [...kids].sort((a, b) => compareDue(a, b, today)) : kids;
     return (
       <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={dimmed.has(n.id) ? "color-dim" : undefined}
         onDragOver={(e) => dropHandlers.onDragOver(e)} onDrop={(e) => dropHandlers.onDrop(e, n.id)}>
-        {grip(n)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}
-        {kids.length ? <ul>{kids.map(renderNode)}</ul> : null}
+        {grip(n)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}
+        {ordered.length ? <ul>{ordered.map(renderNode)}</ul> : null}
       </li>
     );
   };
@@ -355,7 +384,7 @@ export function OutlineView(p: Props) {
     if (n.id !== 1 && !unfinishedIds.has(n.id)) return null;
     return (
       <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={dimmed.has(n.id) ? "color-dim" : undefined}>
-        {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}
+        {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}
         {kidNodes.length ? <ul>{kidNodes}</ul> : null}
       </li>
     );

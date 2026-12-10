@@ -87,6 +87,45 @@ test("rail groups: existing decoration is summarised per group without auto-expa
   }
 });
 
+// EU v5 flow 11: crumbs in the detail rail are jump buttons except the current topic.
+test("rail crumbs: ancestor crumbs jump to that topic, current crumb is not a button", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  const rail = page.locator(".km-rail");
+  await expect(rail).toBeVisible();
+  await page.getByTestId("rail-outline-toggle").click();
+  await rail.locator(".km-outline-item").nth(1).click();
+  const crumbs = rail.locator(".km-railcrumbs");
+  await expect(crumbs).toContainText("›");
+  await expect(page.getByTestId("rail-crumb")).toHaveCount(1);
+  await expect(crumbs.locator('[aria-current="true"]')).toBeVisible();
+  await expect(page.getByTestId("due-note-non-task")).toBeVisible();
+  await page.getByTestId("rail-crumb").first().click();
+  await expect(page.getByTestId("rail-crumb")).toHaveCount(0);
+  await expect(crumbs.locator('[aria-current="true"]')).toBeVisible();
+  await expect(page.getByTestId("due-note-non-task")).toBeHidden();
+});
+
+// EU v6 flow 11: Dàn ý rows in the detail rail are real buttons — Tab-focusable,
+// Enter selects the topic, touch target >=44px (via --control-min token).
+test("rail outline rows: real buttons, keyboard Enter selects topic, >=44px tall", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  const rail = page.locator(".km-rail");
+  await expect(rail).toBeVisible();
+  await page.getByTestId("rail-outline-toggle").click();
+  const rows = page.getByTestId("rail-outline-row");
+  await expect(rows.first()).toBeVisible();
+  expect(await rows.first().evaluate((el) => el.tagName)).toBe("BUTTON");
+  expect((await rows.first().boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await rows.nth(1).focus();
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("due-note-non-task")).toBeVisible();
+});
+
 // ADR 0063: a plain topic shows one line + switch; turning it on reveals the due group.
 test("due note: plain topic shows switch line, turning on reveals the due group", async ({ page }) => {
   await page.goto("/");

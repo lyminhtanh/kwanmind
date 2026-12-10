@@ -29,6 +29,8 @@ interface SharePayload {
   nodes: ShareNode[]; links: CrossLink[];
   /** ADR 0093: optional expiry, epoch ms. Absent = never expires (old links). */
   exp?: number;
+  /** Optional epoch ms when the link was created (recipient provenance line only; no sender identity). */
+  createdAt?: number;
 }
 
 /** Sender-chosen expiry choices (days). 0 = never expires (default). */
@@ -42,6 +44,20 @@ export interface SharePayloadOptions {
   expiryDays?: ShareExpiryDays;
   /** Clock override (tests). Defaults to Date.now(). */
   now?: number;
+  /** Epoch ms creation time to bake in (provenance only). Defaults to now in encode paths. */
+  createdAt?: number;
+}
+
+/** Valid optional `createdAt` from a decoded payload, or undefined for old links / bad values. */
+export function shareCreatedAt(raw: unknown): number | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const c = (raw as SharePayload).createdAt;
+  return typeof c === "number" && Number.isFinite(c) && c > 0 ? c : undefined;
+}
+
+function normalizeOpts(arg?: SharePayloadOptions | number): SharePayloadOptions {
+  if (typeof arg === "number") return { createdAt: arg };
+  return arg ?? {};
 }
 
 /** Epoch-ms expiry for a sender choice; 0 days = null (never expires). */
@@ -65,8 +81,10 @@ function resolveExpiry(opts?: SharePayloadOptions): number | undefined {
   return exp;
 }
 
-export function buildSharePayload(state: MapState, opts?: SharePayloadOptions): SharePayload {
+export function buildSharePayload(state: MapState, optsOrCreatedAt?: SharePayloadOptions | number): SharePayload {
+  const opts = normalizeOpts(optsOrCreatedAt);
   const exp = resolveExpiry(opts);
+  const createdAt = opts.createdAt;
   return {
     v: SHARE_FORMAT_VERSION,
     title: state.title,
@@ -81,6 +99,7 @@ export function buildSharePayload(state: MapState, opts?: SharePayloadOptions): 
       return sn;
     }),
     links: state.links,
+    ...(typeof createdAt === "number" && Number.isFinite(createdAt) && createdAt > 0 ? { createdAt } : {}),
   };
 }
 
@@ -152,8 +171,10 @@ async function inflate(bytes: Uint8Array): Promise<Uint8Array> {
 }
 
 /** Encode a map as a `#map=` fragment value. Throws ShareLinkError("too-large") past the cap. */
-export async function encodeShareFragment(state: MapState, opts?: SharePayloadOptions): Promise<string> {
+export async function encodeShareFragment(state: MapState, optsOrCreatedAt?: SharePayloadOptions | number): Promise<string> {
   if (typeof CompressionStream === "undefined") throw new ShareLinkError("unsupported", "CompressionStream is unavailable in this browser.");
+  const opts = normalizeOpts(optsOrCreatedAt);
+  if (opts.createdAt === undefined) opts.createdAt = opts.now ?? Date.now();
   const json = new TextEncoder().encode(JSON.stringify(buildSharePayload(state, opts)));
   const encoded = bytesToBase64url(await deflate(json));
   if (encoded.length > SHARE_MAX_CHARS) throw new ShareLinkError("too-large", `Share link is ${encoded.length} characters (max ${SHARE_MAX_CHARS}). Export a file instead.`);
@@ -175,14 +196,22 @@ export interface ShareLengthEstimate {
  * Pure w.r.t. `state`: same payload/encoding as `encodeShareFragment`, no
  * side effects. Throws ShareLinkError("unsupported") without CompressionStream.
  */
-export async function estimateShareLength(state: MapState, opts?: SharePayloadOptions): Promise<ShareLengthEstimate> {
+export async function estimateShareLength(state: MapState, optsOrCreatedAt?: SharePayloadOptions | number): Promise<ShareLengthEstimate> {
   if (typeof CompressionStream === "undefined") throw new ShareLinkError("unsupported", "CompressionStream is unavailable in this browser.");
+  const opts = normalizeOpts(optsOrCreatedAt);
+  if (opts.createdAt === undefined) opts.createdAt = opts.now ?? Date.now();
   const json = new TextEncoder().encode(JSON.stringify(buildSharePayload(state, opts)));
   const length = bytesToBase64url(await deflate(json)).length;
   return { length, max: SHARE_MAX_CHARS, overBy: Math.max(0, length - SHARE_MAX_CHARS), fits: length <= SHARE_MAX_CHARS };
 }
 
 export async function decodeShareFragment(fragment: string, now: number = Date.now()): Promise<MapState> {
+  return (await decodeShareFragmentMeta(fragment, now)).state;
+}
+
+export interface DecodedShare { state: MapState; createdAt?: number; }
+
+export async function decodeShareFragmentMeta(fragment: string, now: number = Date.now()): Promise<DecodedShare> {
   if (typeof DecompressionStream === "undefined") throw new ShareLinkError("unsupported", "DecompressionStream is unavailable in this browser.");
   const value = fragment.startsWith(SHARE_HASH_PREFIX) ? fragment.slice(SHARE_HASH_PREFIX.length) : fragment;
   if (!value || value.length > SHARE_MAX_CHARS * 2) throw new ShareLinkError("invalid", "Share link is empty or too long.");
@@ -193,7 +222,7 @@ export async function decodeShareFragment(fragment: string, now: number = Date.n
     if (e instanceof ShareLinkError) throw e;
     throw new ShareLinkError("invalid", "Share link could not be decoded.");
   }
-  return payloadToState(json, now);
+  return { state: payloadToState(json, now), createdAt: shareCreatedAt(json) };
 }
 
 /** Extract a `#map=` fragment from a hash string, or null. */

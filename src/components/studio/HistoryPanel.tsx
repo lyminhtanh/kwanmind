@@ -7,7 +7,7 @@ interface Props { t: StudioStrings; session: SessionState; mapName: string; pers
 
 export default function HistoryPanel({ t, session, mapName, persistFailed, onJump, onClear, onTrim, onClose }: Props) {
   const entries = [...historyTimeline(session)].reverse();
-  const kinds: Record<string, string> = { initial: t.histInitial, added: t.histAdded, removed: t.histRemoved, text: t.histText, moved: t.histMoved, changed: t.histChanged, def: t.histDef, icon: t.histIcon, shape: t.histShape, color: t.histColor, url: t.histUrl, due: t.histDue, done: t.histDone, media: t.histMedia, links: t.histLinks };
+  const kinds: Record<string, string> = { initial: t.histInitial, added: t.histAdded, removed: t.histRemoved, text: t.histText, moved: t.histMoved, changed: t.histChanged, def: t.histDef, icon: t.histIcon, shape: t.histShape, color: t.histColor, url: t.histUrl, due: t.histDue, recur: t.histRecur, done: t.histDone, media: t.histMedia, links: t.histLinks };
   const countLabel = (e: (typeof entries)[number]) => {
     const c = e.counts; if (!c) return null;
     const parts = Object.entries(c).filter(([, n]) => n).map(([k, n]) => k === "added" || k === "removed" ? `${kinds[k]} ${n} ${t.histTopics}` : `${n} ${kinds[k] ?? k}`);
