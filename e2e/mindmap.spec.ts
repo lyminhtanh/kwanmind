@@ -146,9 +146,19 @@ test("dragging a topic up reorders it among its siblings in auto layout", async 
   const tokens = page.locator(".km-node").filter({ hasText: "Tokens" });
   await expect(training).toBeVisible();
   await expect(tokens).toBeVisible();
-  const from = await training.boundingBox();
-  const above = await tokens.boundingBox();
-  if (!from || !above) throw new Error("node boxes missing");
+  // Flake fix: toBeVisible can pass, then boundingBox() return null during a
+  // transient re-layout at mount (reproduced 2/12 on clean main). Poll the box
+  // instead of one-shot reading it; the drag assertion below stays end-to-end.
+  type Box = NonNullable<Awaited<ReturnType<typeof training.boundingBox>>>;
+  let boxes!: { from: Box; above: Box } | null;
+  await expect.poll(async () => {
+    const f = await training.boundingBox();
+    const a = await tokens.boundingBox();
+    boxes = f && a ? { from: f, above: a } : null;
+    return boxes !== null;
+  }, { message: "node boxes missing after settle" }).toBe(true);
+  if (!boxes) throw new Error("node boxes missing");
+  const { from, above } = boxes;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(above.x + above.width / 2, above.y - 25, { steps: 12 });
