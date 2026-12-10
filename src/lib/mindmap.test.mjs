@@ -50,6 +50,7 @@ import {
   trashLibraryEntry,
   restoreLibraryEntry,
   purgeExpiredTrash,
+  purgeAllTrash,
   liveEntries,
   trashedEntries,
   TRASH_RETENTION_MS,
@@ -59,6 +60,7 @@ import {
   sampleLibrary,
   sampleState,
   searchOutline,
+  searchOutlineDetailed,
   setActiveLibraryEntry,
   setCollapsed,
   setDone,
@@ -308,7 +310,7 @@ test("highlightIntervals maps folded matches back to the original accented text"
   assert.deepEqual(highlightIntervals("abc", "xyz"), []);
 });
 
-test("searchOutline: level cap, collapsed branches, only-unfinished, current text only", () => {
+test("searchOutline: level cap, collapsed branches, only-unfinished, multi-language text+def", () => {
   let state = parseMindmap({
     langs: ["vi", "en"],
     root: { t: { vi: "Gốc", en: "Root" }, d: { vi: "đn", en: "rd" }, l: 1, c: [
@@ -340,8 +342,19 @@ test("searchOutline: level cap, collapsed branches, only-unfinished, current tex
     ["Việc mở"],
   );
   assert.deepEqual(searchOutline(state, 2, foldForSearch("viec"), true, vi).length, 1);
-  // English text is not searched when textOf is Vietnamese.
-  assert.deepEqual(searchOutline(state, 2, foldForSearch("straight"), false, vi), []);
+  // EU vòng 2 luồng 22 điểm 5: English text IS searched even when textOf is Vietnamese,
+  // and the detailed hit names the language/field that matched.
+  assert.deepEqual(searchOutline(state, 2, foldForSearch("straight"), false, vi).map((n) => vi(n)), ["Đường thẳng"]);
+  const enHit = searchOutlineDetailed(state, 2, foldForSearch("straight"), false, vi);
+  assert.equal(enHit.length, 1);
+  assert.deepEqual(enHit[0].matches, [{ field: "text", lang: "en", text: "Straight line" }]);
+  // Định nghĩa (def) in the other language also matches, tagged field=def.
+  const defHit = searchOutlineDetailed(state, 2, foldForSearch("rd"), false, vi);
+  assert.ok(defHit.length >= 1);
+  assert.ok(defHit[0].matches.some((m) => m.field === "def" && m.lang === "en" && m.text === "rd"));
+  // Current-language-only match needs no other-language tag.
+  const viHit = searchOutlineDetailed(state, 2, foldForSearch("duong"), false, vi);
+  assert.deepEqual(viHit[0].matches, [{ field: "text", lang: "vi", text: "Đường thẳng" }]);
   assert.deepEqual(searchOutline(state, 2, "", false, vi), []);
 });
 
@@ -1281,6 +1294,20 @@ test("trash keeps entry hidden, restore undoes, purge and expiry remove (ADR 005
   assert.equal(restoreLibraryEntry(lib4, "x").entries[0].folderId, null);
 });
 
+test("purgeAllTrash empties trash now, keeps live entries (ADR 0082)", () => {
+  let lib = libraryFromMap("a", 100, blankState("vi"));
+  lib = addLibraryEntry(lib, { id: "b", name: "Hai", updatedAt: 200, state: blankState("vi"), folderId: null });
+  lib = addLibraryEntry(lib, { id: "c", name: "Ba", updatedAt: 300, state: blankState("vi"), folderId: null });
+  lib = trashLibraryEntry(lib, "b", 1000);
+  lib = trashLibraryEntry(lib, "c", 2000);
+  const { lib: next, purgedIds } = purgeAllTrash(lib);
+  assert.deepEqual(purgedIds.sort(), ["b", "c"]);
+  assert.deepEqual(liveEntries(next).map((e) => e.id), ["a"]);
+  assert.equal(next.activeId, "a");
+  assert.deepEqual(purgeAllTrash(next).purgedIds, []);
+  assert.equal(purgeAllTrash(next).lib, next);
+});
+
 test("ADR 0056 outlineMoveByStep swaps one sibling step, edges/root unchanged", () => {
   const s0 = sampleState();
   const kids = childrenOf(s0, 1);
@@ -1322,4 +1349,21 @@ test("ADR 0062 export fonts stay 12/14; auto width measures branch at 8px/char, 
   assert.equal(nodeSizeFor({ id: 5, parent: 9, text: { en: long } }).width, 48 + 30 * 7);
   assert.equal(nodeSizeFor({ id: 5, parent: 1, text: { en: long } }).width, 48 + 30 * 8);
   assert.equal(nodeSizeFor({ id: 1, parent: 0, text: { en: long } }).width, 48 + 30 * 8);
+});
+
+test("treeNavTarget: → first child, ← parent, ↑/↓ siblings, edges stay", async () => {
+  const { treeNavTarget } = await import("./mindmap.ts");
+  const s = sampleState();
+  const kids = childrenOf(s, 1);
+  assert.ok(kids.length >= 2);
+  assert.equal(treeNavTarget(s, 1, "ArrowRight"), kids[0].id);
+  assert.equal(treeNavTarget(s, kids[0].id, "ArrowLeft"), 1);
+  assert.equal(treeNavTarget(s, kids[0].id, "ArrowDown"), kids[1].id);
+  assert.equal(treeNavTarget(s, kids[1].id, "ArrowUp"), kids[0].id);
+  assert.equal(treeNavTarget(s, kids[0].id, "ArrowUp"), kids[0].id); // no wrap at top
+  assert.equal(treeNavTarget(s, kids.at(-1).id, "ArrowDown"), kids.at(-1).id); // no wrap at bottom
+  assert.equal(treeNavTarget(s, 1, "ArrowLeft"), 1); // root has no parent
+  assert.equal(treeNavTarget(s, 99999, "ArrowRight"), 99999); // unknown id stays
+  const leaf = s.nodes.find((n) => childrenOf(s, n.id).length === 0 && n.id !== 1);
+  if (leaf) assert.equal(treeNavTarget(s, leaf.id, "ArrowRight"), leaf.id);
 });

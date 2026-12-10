@@ -244,7 +244,7 @@ export function createPomodoroController(ports: FeaturePorts): PomodoroControlle
   // manifest command as well, and both paths open this panel.
   ports.ui.palette.register({
     id: "pomodoro.open",
-    label: { vi: "Bắt đầu phiên tập trung", en: "Start a focus session" },
+    label: { vi: "Bắt đầu phiên Hẹn giờ tập trung", en: "Start a focus-timer session" },
     run: () => ports.ui.openPanel(),
   });
   ports.ui.chip.set(null);

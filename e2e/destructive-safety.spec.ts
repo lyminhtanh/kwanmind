@@ -80,6 +80,36 @@ test("JSON import: cancel leaves map untouched; add-as-new creates a library ent
   expect(entries).toBeGreaterThan(1);
 });
 
+test("JSON file import: confirms before commit, cancel leaves map intact, same file can be re-picked (EU v2-16)", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  await page.getByRole("button", { name: /Dán JSON thủ công/ }).click();
+  const box = page.locator("#km-io textarea");
+  await page.locator("#km-io").getByRole("button", { name: "Xuất ra ô" }).first().click();
+  const json = (await box.inputValue()).split("Next Token Prediction").join("Bản đồ nhập từ file");
+  const input = page.locator('#km-io input[type="file"][accept*=".json"]');
+  const payload = { name: "map.json", mimeType: "application/json", buffer: Buffer.from(json) };
+  await input.first().setInputFiles(payload);
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Lịch sử thay đổi");
+  // File input must release the picked file so the same file can be chosen again.
+  await expect.poll(async () => input.first().inputValue()).toBe("");
+  await dialog.getByRole("button", { name: "Hủy" }).click();
+  await expect(page.locator(".km-mapname")).toContainText("Next Token Prediction");
+  // Re-pick the very same file: the confirm must appear again (not silently no-op).
+  await input.first().setInputFiles(payload);
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Thay bản đồ hiện tại" }).click();
+  await expect(page.locator("#km-io")).toContainText("Hoàn tác");
+  await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
+  await expect(page.locator(".km-stage")).toContainText("Bản đồ nhập từ file");
+  // One Undo restores the replaced map (it lives in Change history).
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(page.locator(".km-stage")).toContainText("Next Token Prediction");
+});
+
 test("replace all at 1 occurrence confirms, Enter does nothing, one Undo restores (ADR 0073.4)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();

@@ -272,11 +272,12 @@ export function NotePanel({
           >
             {[1, 2, 3].map((value) => (
               <option key={value} value={value} disabled={value < parentLevel}>
-                {value}
+                {value}{value < parentLevel ? ` — ${t.levelBelowParentLocked.replace("{parent}", String(parentLevel))}` : ""}
               </option>
             ))}
           </select>
         </label>
+        {parentLevel > 1 && !selectedIsRoot ? <div className="km-lb" role="note" data-testid="level-below-parent-note" style={{ marginTop: 4 }}>{t.levelBelowParentLocked.replace("{parent}", String(parentLevel))}</div> : null}
         <button type="button" className={`km-info-btn${hintOpen ? " on" : ""}`} aria-label={t.hintLevel} title={t.hintLevel} aria-expanded={hintOpen} aria-controls="km-hint-level" onClick={() => setHintOpen((v) => !v)} style={{ marginTop: 2 }}><span aria-hidden="true">ⓘ</span> {t.explainLevel}</button>
         {hintOpen ? <div id="km-hint-level" className="km-lb" role="note" style={{ marginTop: 4 }}>{t.hintLevel}</div> : null}
         {onDueChange ? (
@@ -408,14 +409,18 @@ export function NotePanel({
                 ) : null}
               </div>
             ) : (
-              <input
-                type="file"
-                accept="image/*"
-                aria-label={t.attachImage}
-                disabled={locked}
-                style={{ display: "block", marginTop: 4 }}
-                onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onAttachImage(f); e.currentTarget.value = ""; }}
-              />
+              <div className="km-cloudrow">
+                <button type="button" disabled={locked} onClick={() => document.getElementById("km-node-image-input")?.click()}>{t.attachImage}</button>
+                <input
+                  id="km-node-image-input"
+                  type="file"
+                  accept="image/*"
+                  aria-label={t.attachImage}
+                  disabled={locked}
+                  hidden
+                  onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onAttachImage(f); e.currentTarget.value = ""; }}
+                />
+              </div>
             )}
             {imageOverBudget ? (
               <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{t.imageBudgetWarn}</div>
@@ -440,8 +445,11 @@ export function NotePanel({
                 ) : null}
               </div>
             ))}
-            <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" aria-label={t.attachFile} disabled={locked} style={{ display: "block", marginTop: 4 }}
-              onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onAttachFile(f); e.currentTarget.value = ""; }} />
+            <div className="km-cloudrow">
+              <button type="button" disabled={locked} onClick={() => document.getElementById("km-node-attach-input")?.click()}>{t.attachFile}</button>
+              <input id="km-node-attach-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" aria-label={t.attachFile} disabled={locked} hidden
+                onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) onAttachFile(f); e.currentTarget.value = ""; }} />
+            </div>
           </div>
         ) : null}
         {onExternalUrlChange ? (

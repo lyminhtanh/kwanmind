@@ -47,6 +47,7 @@ import {
   trashLibraryEntry,
   restoreLibraryEntry,
   purgeExpiredTrash,
+  purgeAllTrash,
   liveEntries,
   renameLibraryEntry,
   sampleLibrary,
@@ -80,6 +81,7 @@ import {
   renameLibraryFolder,
   parseMindmapDetailed, parseMindmapTextDetailed,
   visibleTopics,
+  treeNavTarget,
   withActiveState,
   type LibraryState,
   type MapState,
@@ -1815,6 +1817,19 @@ export function MindmapStudio() {
     if (trashToast?.id === id) setTrashToast(null);
   };
 
+  const purgeAllTrashForever = () => {
+    const flushed = withActiveState(lib, map, active.updatedAt);
+    const { lib: next, purgedIds } = purgeAllTrash(flushed);
+    if (!purgedIds.length) return;
+    setLibEdited(next);
+    for (const pid of purgedIds) {
+      void deleteCloudLink(pid);
+      try { window.localStorage.removeItem(`kwanmind.history.v1:${pid}`); } catch { /* ignore */ }
+    }
+    setCloudRecords((prev) => { const copy = { ...prev }; for (const pid of purgedIds) delete copy[pid]; return copy; });
+    if (trashToast && purgedIds.includes(trashToast.id)) setTrashToast(null);
+  };
+
   const deleteMap = (id: string) => {
     const entry = lib.entries.find((e) => e.id === id);
     if (!entry || entry.trashedAt) return;
@@ -2197,6 +2212,13 @@ export function MindmapStudio() {
       ) {
         e.preventDefault();
         setSession((s) => beginEditSession(s, s.sel, curLang));
+      } else if (
+        view === "map" && inStage &&
+        (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") &&
+        !e.metaKey && !e.ctrlKey && !e.altKey
+      ) {
+        e.preventDefault();
+        setSession((s) => pickTopic(s, treeNavTarget(s.map, s.sel, e.key as "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown")));
       } else if (e.key === "Tab") {
         e.preventDefault();
         addChildAndEdit(sel);
@@ -3917,7 +3939,7 @@ export function MindmapStudio() {
     commit(next);
     setCurLang(next.langs[0]);
     pick(1);
-    setIoMsg(msg);
+    setIoMsg(msg + t.impReplacedUndo);
   };
   const applyImportAddNew = () => {
     if (!importConfirm) return;
@@ -4502,6 +4524,7 @@ export function MindmapStudio() {
                 onDelete={deleteMap}
                 onRestore={restoreMap}
                 onPurge={purgeMapForever}
+                onPurgeAll={purgeAllTrashForever}
                 cloudSupported={cloudFileSupport()}
                 cloudStatus={cloudStatus}
                 onOpenFromCloud={() => void openFromCloud()}
@@ -5249,7 +5272,7 @@ export function MindmapStudio() {
                                     learnHint("edit");
                                     guardFinishing();
                                     setSession((s) => commitAndAddSiblingSession(s, curLang));
-                                  } else if (e.key === "Tab") {
+      } else if (e.key === "Tab") {
                                     e.preventDefault();
                                     learnHint("edit");
                                     guardFinishing();
@@ -5652,6 +5675,10 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 query={committedQuery}
                 noResultsText={t.noResults}
                 textOf={(topic) => textOf(topic)}
+                currentLang={curLang}
+                searchMatchedIn={t.searchMatchedIn}
+                searchWhereText={t.searchWhereText}
+                searchWhereDef={t.searchWhereDef}
                 onToggleDone={(id, done) => commit(setDone(map, id, done))}
                 onJump={goToTopic}
                 onResultJump={goToSearchResult}
@@ -6201,7 +6228,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           <button type="button" className="km-welcome-btn km-welcome-secondary" onClick={() => markWelcome("dismissed")}>
             {t.welcomeGotIt}
           </button>
-          <button type="button" aria-label={t.dismissHint} onClick={() => markWelcome("dismissed")}>
+          <button type="button" className="km-welcome-close" aria-label={t.dismissHint} onClick={() => markWelcome("dismissed")}>
             {"×"}
           </button>
         </div>

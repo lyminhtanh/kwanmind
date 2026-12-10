@@ -532,17 +532,20 @@ test("floating toolbar hides in outline, while editing, and in focus mode", asyn
   await expect(page.locator(".km-floatbar")).toHaveCount(0);
 });
 
-test("outline search: folded match with mark; definitions and other language do not match; Esc clears then blurs", async ({ page }) => {
+test("outline search: folded match with mark; other-language name and Định nghĩa match with a where-tag; Esc clears then blurs", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const box = page.getByRole("textbox", { name: "Tìm trong Dàn ý" });
   await box.fill("token");
   await expect(page.locator(".km-search")).toBeVisible();
   await expect(page.locator(".km-search mark").first()).toHaveText("Token");
+  // EU vòng 2 luồng 22 điểm 5: Định nghĩa in the other language now matches,
+  // showing the matched text plus a "Khớp trong …" tag naming language+field.
   await box.fill("small pieces");
-  await expect(page.locator(".km-ol")).toContainText("Không tìm thấy Chủ đề nào.");
+  await expect(page.locator(".km-search")).toContainText("small pieces");
+  await expect(page.locator(".km-search")).toContainText("Khớp trong en — Định nghĩa");
   await box.fill("bo tach");
-  await expect(page.locator(".km-ol")).toContainText("Không tìm thấy Chủ đề nào.");
+  await expect(page.locator(".km-search")).toContainText("Khớp trong vi — tên Chủ đề");
   await box.press("Escape");
   await expect(box).toHaveValue("");
   await expect(box).toBeFocused();
@@ -2779,7 +2782,7 @@ test("pomodoro: off loads no package chunk; enabling loads it and a finished ses
   await page.waitForLoadState("networkidle");
   expect(pkgChunks).toHaveLength(0);
   await page.keyboard.press("Control+k");
-  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).not.toContainText("Bắt đầu phiên tập trung");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).not.toContainText("Bắt đầu phiên Hẹn giờ tập trung");
   await page.keyboard.press("Escape");
   await page.locator('[data-node-id="2"]').click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
@@ -2792,7 +2795,7 @@ test("pomodoro: off loads no package chunk; enabling loads it and a finished ses
   await expect(page.locator(".km-pomodorochip")).toContainText("Làm 10:00");
   await page.clock.fastForward(10 * 60 * 1000);
   await expect(panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" })).toBeVisible();
-  await expect(panel).toContainText("Phiên tập trung đã hoàn thành: 1");
+  await expect(panel).toContainText("Phiên của Hẹn giờ tập trung đã hoàn thành: 1");
   await panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" }).click();
   await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toBeChecked();
   await page.getByRole("button", { name: "Hoàn tác" }).click();
@@ -2836,7 +2839,7 @@ test("pomodoro: disabling mid-session hides chip and command; re-enabling keeps 
   await expect(page.locator(".km-pomodorochip")).toHaveCount(0);
   await expect(page.getByTestId("pomodoro-panel")).toHaveCount(0);
   await page.keyboard.press("Control+k");
-  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).not.toContainText("Bắt đầu phiên tập trung");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).not.toContainText("Bắt đầu phiên Hẹn giờ tập trung");
   await page.keyboard.press("Escape");
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("kwanmind.pomodoro.v1") ?? "null") as { sessions: unknown[]; settings: { workMin: number } });
   expect(stored.sessions).toHaveLength(1);
@@ -3929,7 +3932,7 @@ test("cloud panel: five flow cards (external-AI after File, ADR 0065), collapsed
   await expect(panel.locator("textarea")).toHaveValue(/"langs"/);
   // Sample reset sits at the end of card 1, muted, and needs confirmation.
   await panel.getByRole("button", { name: /Bắt đầu lại từ bản mẫu/ }).click();
-  await expect(panel).toContainText("Thay toàn bộ Bản đồ hiện tại bằng bản mẫu? Sửa đổi chưa lưu sẽ mất.");
+  await expect(panel).toContainText("Thay toàn bộ Bản đồ hiện tại bằng bản mẫu? Bản hiện tại vẫn còn ở Lịch sử thay đổi — một lần Hoàn tác (⌘Z) sẽ quay lại.");
   await page.getByRole("button", { name: "Hủy", exact: true }).click();
   await expect(panel).not.toContainText("Thay toàn bộ Bản đồ hiện tại");
   await panel.getByRole("button", { name: /Bắt đầu lại từ bản mẫu/ }).click();

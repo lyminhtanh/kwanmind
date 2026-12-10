@@ -7,6 +7,6 @@ export function TopicColorPicker({ labels, value, noneLabel, locked = false, onP
         <span aria-hidden="true" className="km-topiccolor-dot" data-topic-color={id} /> {labels[id]}
       </button>))}
   </div>
-  <button type="button" className="km-iconnone" disabled={locked || value === null} onClick={onRemove}>{noneLabel}</button></div>);
+  <button type="button" className={`km-iconnone${value === null ? " on" : ""}`} aria-pressed={value === null} disabled={locked} onClick={onRemove}>{value === null ? "✓ " : ""}{noneLabel}</button></div>);
 }
 export default TopicColorPicker;

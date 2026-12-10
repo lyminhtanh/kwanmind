@@ -118,3 +118,39 @@ test("trash: folder delete does not touch trashed maps", async ({ page }) => {
   await page.locator("[data-trash-section='true'] > button").click();
   await expect(page.locator("[data-trashed-entry]")).toHaveCount(1);
 });
+
+test("trash: Dọn hết Thùng rác needs two-step confirm, then empty (ADR 0082)", async ({ page }) => {
+  await createNamedMap(page);
+  await trashTheNewMap(page);
+  const trashedId = await page.evaluate(() => {
+    const lib = JSON.parse(localStorage.getItem("kwanmind.maps.v2") ?? "{}");
+    const entry = (lib.entries ?? []).find((e: { trashedAt?: number }) => e.trashedAt);
+    if (entry) localStorage.setItem(`kwanmind.history.v1:${entry.id}`, JSON.stringify({ fake: 1 }));
+    return entry?.id ?? null;
+  });
+  expect(trashedId).toBeTruthy();
+  if (!(await page.locator(".km-libdrawer").isVisible().catch(() => false))) await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.locator("[data-trash-section='true'] > button").click();
+  await expect(page.locator("[data-trashed-entry]")).toHaveCount(1);
+  // Step 1 opens inline confirm, focus on Giữ lại, Esc cancels and keeps entry.
+  await page.locator("[data-trash-purge-all='true']").click();
+  await expect(page.locator("[data-trash-purge-all-confirm='true']")).toContainText("Xóa hẳn tất cả 1 Bản đồ trong Thùng rác? Không khôi phục được nữa.");
+  await expect(page.locator("[data-trash-purge-all-keep='true']")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-trash-purge-all-confirm='true']")).toHaveCount(0);
+  await expect(page.locator("[data-trashed-entry]")).toHaveCount(1);
+  // Step 2 empties trash + history; button disappears, live map untouched.
+  await page.locator("[data-trash-purge-all='true']").click();
+  await page.locator("[data-trash-purge-all-confirm='true']").locator("[data-trash-purge-all='true']").click();
+  await expect(page.locator("[data-trashed-entry]")).toHaveCount(0);
+  await expect(page.locator("[data-trash-purge-all='true']")).toHaveCount(0);
+  const gone = await page.evaluate((id) => {
+    const lib = JSON.parse(localStorage.getItem("kwanmind.maps.v2") ?? "{}");
+    return {
+      entryGone: !(lib.entries ?? []).some((e: { id: string }) => e.id === id),
+      historyGone: localStorage.getItem(`kwanmind.history.v1:${id}`) === null,
+      liveLeft: (lib.entries ?? []).filter((e: { trashedAt?: number }) => !e.trashedAt).length,
+    };
+  }, trashedId);
+  expect(gone).toEqual({ entryGone: true, historyGone: true, liveLeft: 1 });
+});
