@@ -422,6 +422,7 @@ export function JsonPanel({
                   setOpmlFileName(f.name);
                   onImportOpmlFile?.(f);
                 })}
+                <p className="km-hint">{t.xmindHint}</p>
                 <p className="km-hint">{t.opmlLossy}</p>
                 {multiLang ? <p className="km-hint">{t.exportOneLanguage}</p> : null}
               </section>
