@@ -35,13 +35,13 @@ test("grip carries the reorder tooltip with the undo reassurance", async ({ page
   await expect(grip).toHaveAttribute("title", /Hoàn tác|undo/i);
 });
 
-test("first selection on the map offers the long-press gesture hint, learned via right-click", async ({ page }) => {
+test("desktop (pointer:fine) never offers the long-press hint; right-click still opens actions (ADR 0057)", async ({ page }) => {
   await page.goto("/");
   const node = page.locator('[data-node-id="2"]');
   await node.click();
-  const hint = page.locator(".km-smartchip");
-  await expect(hint).toContainText(/Giữ lâu|Long-press/, { timeout: 15000 });
+  // Touch hints are suppressed on fine pointers — no long-press chip on desktop.
+  await page.waitForTimeout(600);
+  await expect(page.locator(".km-smartchip")).toHaveCount(0);
   await node.click({ button: "right" });
   await expect(page.locator("[data-ctxmenu]")).toBeVisible();
-  await expect(hint).toBeHidden();
 });
