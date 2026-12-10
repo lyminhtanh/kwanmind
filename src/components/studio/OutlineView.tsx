@@ -9,14 +9,10 @@ import {
   foldForSearch,
   getTopic,
   highlightIntervals,
-<<<<<<< HEAD
-  searchOutline,
   countTopicsHiddenByDetailLevel,
   countHiddenSearchMatches,
-=======
   searchOutlineDetailed,
   type OutlineSearchMatch,
->>>>>>> origin/main
   type MapState,
   topicColorDimmedIds,
   topicColorsInState,
