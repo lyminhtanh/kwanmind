@@ -30,6 +30,11 @@ import {
   childrenOf,
   FIT_INSETS,
   fitView,
+  FIT_MIN_ZOOM,
+  MANUAL_MIN_ZOOM,
+  clampManualZoom,
+  isOverviewZoom,
+  presentationStartIndex,
   flattenOutline,
   foldForSearch,
   getTopic,
@@ -2227,7 +2232,7 @@ export function MindmapStudio() {
       bottom: FIT_INSETS.bottom + 48,
     };
     const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, insets);
-    const zoom = Math.min(2, Math.max(0.3, fit.zoom));
+    const zoom = Math.min(2, Math.max(FIT_MIN_ZOOM, fit.zoom)); // ADR 0071: fit floor, not manual 0.3
     const m = marginFor(stage.clientWidth, stage.clientHeight);
     animatePresentationTo(
       zoom,
@@ -2235,6 +2240,28 @@ export function MindmapStudio() {
       m.y + (bounds.y + bounds.height / 2) * zoom - fit.centerY,
     );
   };
+
+  const frameBranch = (id: number) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const roles = branchFocusRoles(map, id);
+    const ids = new Set<number>([id]);
+    for (const [nid, role] of roles) if (role !== "out") ids.add(nid);
+    const bounds = boundsOfSized(sizedVisible.filter((_, i) => ids.has(visible[i].id)));
+    if (!bounds) return;
+    const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, {
+      left: FIT_INSETS.left + 48, top: FIT_INSETS.top + 48, right: FIT_INSETS.right + 48, bottom: FIT_INSETS.bottom + 48,
+    });
+    const zoom = Math.min(2, Math.max(FIT_MIN_ZOOM, fit.zoom));
+    const m = marginFor(stage.clientWidth, stage.clientHeight);
+    animatePresentationTo(zoom, m.x + (bounds.x + bounds.width / 2) * zoom - fit.centerX, m.y + (bounds.y + bounds.height / 2) * zoom - fit.centerY);
+  };
+
+  // ADR 0071: activating branch focus also moves the camera to frame the branch.
+  useEffect(() => {
+    if (focusedBranchId !== null && !presentation) frameBranch(focusedBranchId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusedBranchId]);
 
   const enterPresentation = () => {
     if (presentationRef.current) return;
@@ -2270,7 +2297,7 @@ export function MindmapStudio() {
     setRailOverride(false);
     presentationRef.current = sess;
     setPresentation(sess);
-    setPresentIndex(0);
+    setPresentIndex(presentationStartIndex(sess.steps, sel ?? null)); // ADR 0071: start where the user is
     setPresentNotesOn(false);
     setPresentChromeVisible(true);
     setView("map");
@@ -2434,7 +2461,11 @@ export function MindmapStudio() {
   }, [stageScrollTick, zoomLevel, displayMap]);
 
   const onNodePointerDown = (e: React.PointerEvent<HTMLDivElement>, node: Topic) => {
-    if (presentation) return;
+    if (presentation) {
+      const idx = presentation.steps.findIndex((st) => st.kind === "topic" && st.topicId === node.id);
+      if (idx >= 0) goPresentStep(idx); // ADR 0071: clickable nodes during presentation
+      return;
+    }
     if (stagePointersRef.current.size >= 1 && !stagePointersRef.current.has(e.pointerId)) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if ((e.target as HTMLElement).closest("input, textarea, button")) return;
@@ -2481,6 +2512,12 @@ export function MindmapStudio() {
     // Branch focus (PO-BF): clicking a dimmed outside node moves focus to
     // that branch instead of selecting/editing it.
     if (focusedBranchId !== null && branchFocusRoles(map, focusedBranchId).get(node.id) === "out") {
+      setFocusedBranchId(node.id);
+      pick(node.id);
+      return;
+    }
+    // ADR 0071: at overview zoom (< manual floor) a tap is jump-to-branch, not edit.
+    if (isOverviewZoom(zoomLevel) && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       setFocusedBranchId(node.id);
       pick(node.id);
       return;
@@ -2603,7 +2640,7 @@ export function MindmapStudio() {
       const rect = stage.getBoundingClientRect();
       const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * rect.height : e.deltaY;
       const z0 = zoomRef.current;
-      const z1 = Math.max(0.3, Math.min(2, z0 * Math.exp(-dy * 0.0015)));
+      const z1 = clampManualZoom(z0 * Math.exp(-dy * 0.0015));
       if (z1 === z0) return;
       const anchorX = e.clientX - rect.left;
       const anchorY = e.clientY - rect.top;
@@ -2626,7 +2663,7 @@ export function MindmapStudio() {
     };
   }, [editing, anyPopoverOpen, ctxMenuOpen, emptyCtxOpen, presentation]);
 
-  const clampZoom = (z: number) => Math.max(0.3, Math.min(2, z));
+  const clampZoom = clampManualZoom;
   const onStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (presentation) {
       pokePresentChrome();
@@ -2894,6 +2931,11 @@ export function MindmapStudio() {
   const goToTopic = (id: number) => {
     if (view === "outline") learnHint("outline");
     pick(id);
+    if (view === "map") {
+      window.setTimeout(() => {
+        document.querySelector(`[data-node-id="${id}"]`)?.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+      }, 60); // ADR 0071: outline select in map view centres the node
+    }
     if (view !== "map") {
       clearOutlineSearch();
       setView("map");
@@ -4105,7 +4147,7 @@ export function MindmapStudio() {
       disabledReason: disabledReason ? (ui === "vi" ? disabledReason.vi : disabledReason.en) : undefined,
       run,
     });
-    const zoomOut = () => setZoomLevel((z) => Math.max(0.3, +(z - 0.15).toFixed(2)));
+    const zoomOut = () => setZoomLevel((z) => Math.max(MANUAL_MIN_ZOOM, +(z - 0.15).toFixed(2)));
     const zoomIn = () => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)));
     if (focusMode) {
       return [
@@ -6000,7 +6042,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onRedo={redo}
         onLevel={trackLevelChange}
         onZoomMenuOpenChange={setDockZoomOpen}
-        onZoomOut={() => setZoomLevel((z) => Math.max(0.3, +(z - 0.15).toFixed(2)))}
+        onZoomOut={() => setZoomLevel((z) => Math.max(MANUAL_MIN_ZOOM, +(z - 0.15).toFixed(2)))}
         onZoomIn={() => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)))}
         onFit={fitZoom}
         onRoot={centreRoot}
