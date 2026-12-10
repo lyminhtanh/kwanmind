@@ -53,6 +53,7 @@ const MSG = {
   markedDone: { vi: "Đã ghi đã xong cho Chủ đề.", en: "Marked the topic done." },
   locked: { vi: "Đang khóa — bấm nút ổ khóa để mở khóa mà sửa", en: "Locked — press the lock button to unlock and edit" },
   topicGone: { vi: "Chủ đề không còn trên Bản đồ.", en: "That topic is no longer on the map." },
+  pickTopicFirst: { vi: "Chọn một Chủ đề trước", en: "Choose a topic first" },
 } as const;
 
 export function createPomodoroController(ports: FeaturePorts): PomodoroController {
@@ -160,7 +161,10 @@ export function createPomodoroController(ports: FeaturePorts): PomodoroControlle
     start() {
       if (timer.phase !== "idle") return;
       const selection = ports.map.selection();
-      if (!selection) return;
+      if (!selection) {
+        ports.notify(MSG.pickTopicFirst);
+        return;
+      }
       ensureAudioFromGesture();
       timer = startWork(timer, stored.settings, ports.clock.now(), selection);
       emit();
