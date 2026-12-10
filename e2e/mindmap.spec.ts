@@ -2625,7 +2625,6 @@ test("pomodoro: disabling mid-session hides chip and command; re-enabling keeps 
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Bắt đầu" }).click();
   await expect(page.locator(".km-pomodorochip")).toBeVisible();
-  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
   await page.getByTestId("study-toggle-pomodoro").click();
   await expect(page.locator(".km-pomodorochip")).toHaveCount(0);
   await expect(page.getByTestId("pomodoro-panel")).toHaveCount(0);
@@ -2635,7 +2634,6 @@ test("pomodoro: disabling mid-session hides chip and command; re-enabling keeps 
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("kwanmind.pomodoro.v1") ?? "null") as { sessions: unknown[]; settings: { workMin: number } });
   expect(stored.sessions).toHaveLength(1);
   expect(stored.settings.workMin).toBe(10);
-  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
   await page.getByTestId("study-toggle-pomodoro").click();
   await expect(page.getByTestId("pomodoro-panel")).toBeVisible();
 });
@@ -3520,7 +3518,6 @@ test("tts: off loads no chunk; enabling shows speaker button, click speaks subtr
   await page.locator('[data-node-id="1"]').click();
   await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
   await page.getByTestId("study-toggle-tts").click();
-  await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
   await expect(page.locator(".km-rail")).toBeVisible();
   const btn = page.getByTestId("tts-read");
   await expect(btn).toBeVisible();
