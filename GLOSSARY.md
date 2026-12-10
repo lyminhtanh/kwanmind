@@ -235,7 +235,7 @@ on this device only. It is never written into the File bản đồ.
 _Avoid_: Pomodoro (in Vietnamese UI text)
 
 **Giọng đọc Chủ đề**:
-The optional read-aloud package (ADR 0047): the browser's system voice reads the selected Chủ đề's subtree in preorder from its Ngăn chi tiết speaker button. Lazy chunk, off by default; no voice picker, no stored audio.
+The optional read-aloud package (ADR 0047): the browser's system voice reads the selected Chủ đề's subtree in preorder from its Ngăn chi tiết speaker button. Lazy chunk, off by default; no voice picker, no stored audio. Đọc to can be paused/resumed and its speed set to 0.75x–1.5x (device setting, `kwanmind.tts.v1`); speed changes apply from the next sentence. On browsers where `speechSynthesis.paused` never becomes true, the pause button is hidden and Stop remains the fallback (ADR 0092).
 _Avoid_: TTS trả phí, giọng đọc đám mây (in Vietnamese UI text)
 
 **Chế độ trình bày**:

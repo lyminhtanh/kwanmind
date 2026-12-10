@@ -143,8 +143,8 @@ export const GUIDE_PASSAGES: GuidePassage[] = [
     id: "read-aloud",
     titleVi: "Giọng đọc Chủ đề",
     titleEn: "Topic read-aloud",
-    bodyVi: "Giọng đọc Chủ đề là package tùy chọn (tắt mặc định, bật trong ⋯ Xem thêm): giọng đọc của trình duyệt đọc cây con của Chủ đề đang chọn theo thứ tự đọc, từ nút loa trong Ngăn chi tiết. Không có chọn giọng/không lưu âm thanh; không có giọng tiếng Việt trên máy thì trình duyệt dùng giọng mặc định nó có.",
-    bodyEn: "Topic read-aloud is an optional package (off by default, enable it in ⋯ More): your browser's system voice reads the selected topic's subtree in preorder, from the speaker button in the detail panel. There is no voice picker and no stored audio; without a Vietnamese voice on the device the browser uses whatever default voice it has.",
+    bodyVi: "Giọng đọc Chủ đề là package tùy chọn (tắt mặc định, bật trong ⋯ Xem thêm): giọng đọc của trình duyệt đọc cây con của Chủ đề đang chọn theo thứ tự đọc, từ nút loa trong Ngăn chi tiết. Đọc to có thể tạm dừng/tiếp tục (trên trình duyệt hỗ trợ — nút Tạm dừng chỉ hiện khi trình duyệt thật sự tạm dừng được, không thì vẫn dùng Dừng đọc) và chỉnh tốc độ 0.75x–1.5x lưu trên máy này; đổi tốc độ áp dụng từ câu tiếp theo. Không có chọn giọng/không lưu âm thanh; không có giọng tiếng Việt trên máy thì trình duyệt dùng giọng mặc định nó có.",
+    bodyEn: "Topic read-aloud is an optional package (off by default, enable it in ⋯ More): your browser's system voice reads the selected topic's subtree in preorder, from the speaker button in the detail panel. Reading can be paused/resumed (on browsers that support it — the Pause button only shows when the browser can really pause, otherwise Stop remains) and the speed set to 0.75x–1.5x, saved on this device only; a speed change applies from the next sentence. There is no voice picker and no stored audio; without a Vietnamese voice on the device the browser uses whatever default voice it has.",
   },
   {
     id: "due-pomodoro",

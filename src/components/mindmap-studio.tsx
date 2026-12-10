@@ -1014,6 +1014,9 @@ export function MindmapStudio() {
   const [panelFeatureId, setPanelFeatureId] = useState<string | null>(null);
   const [pomodoroChip, setPomodoroChip] = useState<FeatureChip | null>(null);
   const [ttsSpeaking, setTtsSpeaking] = useState(false);
+  const [ttsPaused, setTtsPaused] = useState(false);
+  const [ttsPauseSupported, setTtsPauseSupported] = useState(() => typeof window !== "undefined" && "speechSynthesis" in window && typeof window.speechSynthesis.pause === "function");
+  const [ttsRate, setTtsRate] = useState<number>(() => { try { const r = (JSON.parse(localStorage.getItem("kwanmind.tts.v1") ?? "{}") as { rate?: number }).rate; return r === 0.75 || r === 1.25 || r === 1.5 ? r : 1; } catch { return 1; } });
   const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
   const [trashToast, setTrashToast] = useState<{ id: string; name: string } | null>(null);
   const [moveToast, setMoveToast] = useState(false);
@@ -3881,7 +3884,7 @@ export function MindmapStudio() {
         },
       },
       chip: { set: (chip) => setPomodoroChip(chip) },
-      speaking: { set: (s) => { if (manifest.id === TTS_MANIFEST.id) setTtsSpeaking(s); } },
+      speaking: { set: (s, paused, pauseSupported, rate) => { if (manifest.id === TTS_MANIFEST.id) { setTtsSpeaking(s); setTtsPaused(!!paused); if (pauseSupported !== undefined) setTtsPauseSupported(pauseSupported); if (rate !== undefined) setTtsRate(rate); } } },
       openPanel: () => { setPanelFeatureId(manifest.id); setPomodoroPanelOpen(true); },
     },
   });
@@ -5964,9 +5967,18 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             readAloud={
               loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
                 ? {
-                    label: ttsSpeaking ? t.ttsStop : t.ttsRead,
+                    label: ttsSpeaking && !ttsPaused ? t.ttsStop : ttsPaused ? t.ttsResume : t.ttsRead,
                     speaking: ttsSpeaking,
+                    paused: ttsPaused,
+                    pauseSupported: ttsPauseSupported,
+                    pauseLabel: t.ttsPause,
                     onToggle: () => featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"),
+                    onPauseToggle: () => featureHandlesRef.current.get("tts")?.runCommand("tts.pause"),
+                    rate: ttsRate,
+                    rates: [0.75, 1, 1.25, 1.5],
+                    onRate: (r) => { setTtsRate(r); featureHandlesRef.current.get("tts")?.runCommand(`tts.rate.${r}`); },
+                    speedLabel: t.ttsSpeed,
+                    speedTitle: t.ttsSpeedNext,
                   }
                 : null
             }

@@ -69,7 +69,7 @@ interface Props {
   onRemoveAttachment?: (id: string) => void;
   resizeHandle?: ReactNode;
   sheetHandle?: ReactNode;
-  readAloud?: { label: string; speaking?: boolean; onToggle: () => void } | null;
+  readAloud?: { label: string; speaking?: boolean; paused?: boolean; pauseSupported?: boolean; pauseLabel?: string; onToggle: () => void; onPauseToggle?: () => void; rate?: number; rates?: readonly number[]; onRate?: (rate: number) => void; speedLabel?: string; speedTitle?: string } | null;
   studyToggles?: { id: string; label: string; pressed: boolean; onToggle: () => void }[];
   studyLoadError?: string | null;
   onStudyRetry?: () => void;
@@ -250,6 +250,18 @@ export function NotePanel({
             </svg>
             <span>{readAloud.label}</span>
           </button>
+        ) : null}
+        {readAloud?.speaking && !readAloud.paused && readAloud.pauseSupported ? (
+          <button type="button" className="km-railclose" aria-label={readAloud.pauseLabel} title={readAloud.pauseLabel} data-testid="tts-pause" onClick={readAloud.onPauseToggle}>
+            <span>{readAloud.pauseLabel}</span>
+          </button>
+        ) : null}
+        {readAloud && readAloud.onRate ? (
+          <span role="group" aria-label={readAloud.speedLabel} title={readAloud.speedTitle}>
+            {(readAloud.rates ?? [0.75, 1, 1.25, 1.5]).map((r) => (
+              <button key={r} type="button" className="km-railclose" data-testid={`tts-rate-${r}`} aria-pressed={(readAloud.rate ?? 1) === r} aria-label={`${readAloud.speedLabel ?? ""} ${r}x`} onClick={() => readAloud.onRate?.(r)}>{r}x</button>
+            ))}
+          </span>
         ) : null}
         <button
           type="button"
