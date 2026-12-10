@@ -3902,6 +3902,10 @@ export function MindmapStudio() {
 
   // Welcome line is the single active hint while visible (ADR 0049): smart hints stay suppressed.
   const showWelcome = !welcomeSeen && view === "map" && !focusMode && !presentation;
+  // Sample-map signpost (#7): unlike the dismissible welcome line, this label
+  // stays on the canvas while the bundled sample map is open, so nobody mistakes
+  // it for their own finished map; its button adds a topic in one tap (no double-tap).
+  const showSampleChip = active.id === "sample" && view === "map" && !focusMode && !presentation;
   const hintAvail = (id: HintId, sig: string) =>
     !suppressedSigs.includes(sig) && (canShowHint(id) || activeHint?.sig === sig);
   let candidate: { id: HintId; sig: string; text: string } | null = null;
@@ -6038,6 +6042,14 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
       {pdfError && !focusMode ? (
         <div className="km-smartchip" role="status">
           <span>{pdfError}</span>
+        </div>
+      ) : null}
+      {showSampleChip ? (
+        <div className="km-samplechip" role="status">
+          <span className="km-samplechip-text">{t.sampleMapLabel}</span>
+          <button type="button" className="km-samplechip-btn" disabled={locked} onClick={() => { markWelcome("acted"); addChildAndEdit(sel); }}>
+            {t.addFirstTopic}
+          </button>
         </div>
       ) : null}
       {showWelcome ? (
