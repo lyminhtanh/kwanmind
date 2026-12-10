@@ -25,6 +25,7 @@ export { normalizeLayoutMode, topicSize };
 export type { LayoutMode };
 import {
   ATTACHMENTS_MAX_PER_TOPIC,
+  NODE_IMAGE_H,
   sanitizeAttachments,
   sanitizeAttachment,
   sanitizeNodeImage,
@@ -35,45 +36,24 @@ import type {
   TopicInputImage,
 } from "./node-media.ts";
 
+export { setTopicImage, mediaBytesOf, addAttachment, removeAttachment } from "./node-media.ts";
 export type LangMap = Record<string, string>;
 export type { TopicIconId };
 
 export const TOPIC_SHAPE_IDS = ["rounded", "rect", "pill"] as const;
 export type TopicShape = (typeof TOPIC_SHAPE_IDS)[number];
 
-/** Nhãn màu Chủ đề (ADR 0042): semantic token in the File ("col"), never hex. */
-export const TOPIC_COLOR_IDS = ["mint", "blush", "lavender", "horn", "neutral"] as const;
-export type TopicColor = (typeof TOPIC_COLOR_IDS)[number];
-export const DEFAULT_TOPIC_COLOR: TopicColor = "neutral";
-export function normalizeTopicColor(value: unknown): TopicColor {
-  return typeof value === "string" && (TOPIC_COLOR_IDS as readonly string[]).includes(value)
-    ? (value as TopicColor)
-    : DEFAULT_TOPIC_COLOR;
-}
-export interface TopicColorCounts { colors: TopicColor[]; counts: Partial<Record<TopicColor, number>> }
-export function topicColorsInState(state: MapState): TopicColorCounts {
-  const counts: Partial<Record<TopicColor, number>> = {};
-  for (const n of state.nodes) { const c = normalizeTopicColor(n.color); counts[c] = (counts[c] ?? 0) + 1; }
-  return { colors: TOPIC_COLOR_IDS.filter((c) => counts[c]), counts };
-}
-/** Soft filter (ADR 0041 #6): ids dimmed for a colour filter — a topic is
- *  kept when it or any descendant matches; others (and their subtrees) dim. */
-export function topicColorDimmedIds(state: MapState, filter: TopicColor | null): Set<number> {
-  const dimmed = new Set<number>();
-  if (!filter) return dimmed;
-  const matchesSubtree = (n: Topic): boolean =>
-    normalizeTopicColor(n.color) === filter || childrenOf(state, n.id).some(matchesSubtree);
-  const walk = (n: Topic, ancestorDimmed: boolean) => {
-    const dim = ancestorDimmed || !matchesSubtree(n);
-    if (dim) dimmed.add(n.id);
-    for (const c of childrenOf(state, n.id)) walk(c, dim);
-  };
-  for (const n of state.nodes.filter((x) => x.parent === 0)) walk(n, false);
-  return dimmed;
-}
-export function stateHasTopicColor(state: MapState, color: TopicColor): boolean {
-  return state.nodes.some((n) => normalizeTopicColor(n.color) === color);
-}
+import {
+  TOPIC_COLOR_IDS,
+  DEFAULT_TOPIC_COLOR,
+  normalizeTopicColor,
+  topicColorsInState,
+  topicColorDimmedIds,
+  stateHasTopicColor,
+} from "./topic-color.ts";
+import type { TopicColor } from "./topic-color.ts";
+export { TOPIC_COLOR_IDS, DEFAULT_TOPIC_COLOR, normalizeTopicColor, topicColorsInState, topicColorDimmedIds, stateHasTopicColor };
+export type { TopicColor, TopicColorCounts } from "./topic-color.ts";
 export const NODE_RADIUS = 14;
 /** Pure outline radius for (w,h,shape): rounded=token, rect=0, pill=min/2. */
 export function topicShapeRadius(width: number, height: number, shape: TopicShape | null | undefined): number {
@@ -452,31 +432,6 @@ export function expandAncestors(state: MapState, id: number): MapState {
     if (parent?.collapsed) next = setCollapsed(next, parent.id, false);
   }
   return next;
-}
-
-/** Set (or clear) a topic's Hình dạng. Unknown shapes are a no-op; root allowed. */
-export function setTopicImage(state: MapState, id: number, image: NodeImageRef | null): MapState {
-  if (!getTopic(state, id)) return state;
-  const clean = image ? sanitizeNodeImage({ r: image.ref, h: image.hash, b: image.bytes, w: image.w, ht: image.h, m: image.mime }) : null;
-  if (image && !clean) return state;
-  return patch(state, id, { image: clean });
-}
-
-export function mediaBytesOf(state: MapState): number {
-  return state.nodes.reduce((sum, n) => sum + (n.image?.bytes ?? 0) + (n.attachments ?? []).reduce((a, x) => a + x.bytes, 0), 0);
-}
-export function addAttachment(state: MapState, id: number, raw: unknown): MapState {
-  const topic = getTopic(state, id); if (!topic) return state;
-  const clean = sanitizeAttachment(raw); if (!clean) return state;
-  const cur = topic.attachments ?? [];
-  if (cur.length >= ATTACHMENTS_MAX_PER_TOPIC || cur.some((a) => a.id === clean.id)) return state;
-  return patch(state, id, { attachments: [...cur, clean] });
-}
-export function removeAttachment(state: MapState, id: number, attachmentId: string): MapState {
-  const topic = getTopic(state, id); if (!topic?.attachments?.length) return state;
-  const next = topic.attachments.filter((a) => a.id !== attachmentId);
-  if (next.length === topic.attachments.length) return state;
-  return patch(state, id, { attachments: next.length ? next : null });
 }
 
 /** Set (or clear) a topic's Hình dạng. Unknown shapes are a no-op; root allowed. */
@@ -1551,6 +1506,20 @@ export {
   type BranchHull,
 } from "./visibility.ts";
 
+// ADR 0097 L2 (slice 11): library folders/trash live in ./library.ts;
+// re-exported here temporarily (barrel removed in a later slice).
+import { liveEntries } from "./library.ts";
+import type { LibraryEntry, LibraryFolder } from "./library.ts";
+export {
+  MAX_LIBRARY_FOLDERS, TRASH_RETENTION_MS, TRASH_EXPIRING_SOON_MS,
+  liveEntries, trashedEntries, setLibraryEntryLayout,
+  trashLibraryEntry, restoreLibraryEntry, expiringTrashEntries, restoreExpiringTrash,
+  purgeAllTrash, purgeExpiredTrash,
+  createLibraryFolder, renameLibraryFolder, removeLibraryFolder, moveLibraryEntry, setActiveLibraryEntry,
+  type LibraryFolder,
+  type LibraryEntry,
+} from "./library.ts";
+
 /** Clone a state so it can be kept on the undo stack. */
 export function cloneState(state: MapState): MapState {
   return JSON.parse(JSON.stringify(state)) as MapState;
@@ -1558,50 +1527,6 @@ export function cloneState(state: MapState): MapState {
 
 // --- Library: many maps in one place (Thư viện) ---
 
-export interface LibraryFolder {
-  id: string;
-  name: string;
-  seq: number;
-}
-
-export const MAX_LIBRARY_FOLDERS = 50;
-
-export interface LibraryEntry {
-  id: string;
-  name: string;
-  updatedAt: number;
-  state: MapState;
-  /** Folder id, or null for the root group ("Chưa vào thư mục"). */
-  folderId: string | null;
-  /** Per-device editing lock (PO-LK); never written into the File bản đồ. */
-  locked?: boolean;
-  /** Per-device arrangement choice (PO-LAY); never written into the File bản đồ. */
-  layout?: LayoutMode;
-  /** Soft-delete timestamp (ADR 0053): set = in Thùng rác, hidden from normal lists. */
-  trashedAt?: number;
-}
-
-export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-
-/** Maps with at most this much retention left (ADR 0053 expiring-soon, EU v5 flow 10): 7 days. */
-export const TRASH_EXPIRING_SOON_MS = 7 * 24 * 60 * 60 * 1000;
-
-export function liveEntries(lib: LibraryState): LibraryEntry[] {
-  return lib.entries.filter((e) => e.trashedAt == null);
-}
-
-export function trashedEntries(lib: LibraryState): LibraryEntry[] {
-  return lib.entries.filter((e) => e.trashedAt != null);
-}
-
-/** Set one entry's arrangement choice (view metadata; no map change). */
-export function setLibraryEntryLayout(lib: LibraryState, id: string, layout: LayoutMode): LibraryState {
-  if (!lib.entries.some((e) => e.id === id)) return lib;
-  return {
-    ...lib,
-    entries: lib.entries.map((e) => (e.id === id ? { ...e, layout } : e)),
-  };
-}
 
 export interface LibraryState {
   entries: LibraryEntry[];
@@ -1697,124 +1622,6 @@ export function removeLibraryEntry(lib: LibraryState, id: string): LibraryState 
   return { ...lib, entries, activeId };
 }
 
-/** Soft-delete (ADR 0053): move to Thùng rác, keep id/folder/cloud link/history. */
-export function trashLibraryEntry(lib: LibraryState, id: string, now: number): LibraryState {
-  const target = lib.entries.find((e) => e.id === id);
-  if (!target || target.trashedAt != null) return lib;
-  const entries = lib.entries.map((e) => (e.id === id ? { ...e, trashedAt: now } : e));
-  const live = entries.filter((e) => e.trashedAt == null);
-  const activeId = live.some((e) => e.id === lib.activeId) ? lib.activeId : (live[0]?.id ?? lib.activeId);
-  return { ...lib, entries, activeId };
-}
-
-/** Restore from Thùng rác (ADR 0053): same id; folder kept if it still exists. */
-export function restoreLibraryEntry(lib: LibraryState, id: string): LibraryState {
-  const target = lib.entries.find((e) => e.id === id);
-  if (target?.trashedAt == null) return lib;
-  const folderIds = new Set(lib.folders.map((f) => f.id));
-  return {
-    ...lib,
-    entries: lib.entries.map((e) =>
-      e.id === id ? { ...e, trashedAt: undefined, folderId: e.folderId && folderIds.has(e.folderId) ? e.folderId : null } : e,
-    ),
-  };
-}
-
-/** Trashed entries expiring within TRASH_EXPIRING_SOON_MS of `now` (soonest first). */
-export function expiringTrashEntries(lib: LibraryState, now: number): LibraryEntry[] {
-  return lib.entries
-    .filter((e) => e.trashedAt != null && e.trashedAt + TRASH_RETENTION_MS - now <= TRASH_EXPIRING_SOON_MS)
-    .sort((a, b) => (a.trashedAt ?? 0) - (b.trashedAt ?? 0));
-}
-
-/** Restore every expiring-soon trashed entry in ONE LibraryState pass (one persisted commit),
- * reusing restoreLibraryEntry's per-entry rule (folder kept if it exists, else root; id/name/history/cloud kept). */
-export function restoreExpiringTrash(lib: LibraryState, now: number): { lib: LibraryState; restoredIds: string[] } {
-  const restoredIds = expiringTrashEntries(lib, now).map((e) => e.id);
-  if (!restoredIds.length) return { lib, restoredIds };
-  const folderIds = new Set(lib.folders.map((f) => f.id));
-  const restored = new Set(restoredIds);
-  return {
-    lib: {
-      ...lib,
-      entries: lib.entries.map((e) =>
-        restored.has(e.id) ? { ...e, trashedAt: undefined, folderId: e.folderId && folderIds.has(e.folderId) ? e.folderId : null } : e,
-      ),
-    },
-    restoredIds,
-  };
-}
-
-/** Empty the whole Trash now (ADR 0082 #4): hard-purge every trashed entry. */
-export function purgeAllTrash(lib: LibraryState): { lib: LibraryState; purgedIds: string[] } {
-  const purgedIds = lib.entries.filter((e) => e.trashedAt != null).map((e) => e.id);
-  if (!purgedIds.length) return { lib, purgedIds };
-  const entries = lib.entries.filter((e) => e.trashedAt == null);
-  if (!entries.length) return { lib, purgedIds: [] };
-  const activeId = entries.some((e) => e.id === lib.activeId) ? lib.activeId : entries[0].id;
-  return { lib: { ...lib, entries, activeId }, purgedIds };
-}
-
-/** Purge every trashed entry older than the retention window (ADR 0053). */
-export function purgeExpiredTrash(lib: LibraryState, now: number): { lib: LibraryState; purgedIds: string[] } {
-  const purgedIds = lib.entries.filter((e) => e.trashedAt != null && now - e.trashedAt >= TRASH_RETENTION_MS).map((e) => e.id);
-  if (!purgedIds.length) return { lib, purgedIds };
-  const entries = lib.entries.filter((e) => !purgedIds.includes(e.id));
-  const live = entries.filter((e) => e.trashedAt == null);
-  const activeId = live.some((e) => e.id === lib.activeId) ? lib.activeId : (live[0] ?? entries[0])?.id ?? lib.activeId;
-  return { lib: { ...lib, entries, activeId }, purgedIds };
-}
-
-function cleanFolderName(name: string): string {
-  return name.trim().slice(0, 60);
-}
-
-export function createLibraryFolder(lib: LibraryState, id: string, name: string): LibraryState {
-  if (lib.folders.length >= MAX_LIBRARY_FOLDERS || lib.folders.some((f) => f.id === id)) return lib;
-  const seq = lib.folders.reduce((m, f) => Math.max(m, f.seq), -1) + 1;
-  return {
-    ...lib,
-    folders: [...lib.folders, { id, name: cleanFolderName(name), seq }],
-  };
-}
-
-export function renameLibraryFolder(lib: LibraryState, id: string, name: string): LibraryState {
-  const trimmed = cleanFolderName(name);
-  if (!trimmed || !lib.folders.some((f) => f.id === id)) return lib;
-  return {
-    ...lib,
-    folders: lib.folders.map((f) => (f.id === id ? { ...f, name: trimmed } : f)),
-  };
-}
-
-/** Deleting a folder returns its maps to the root; it never deletes a map. */
-export function removeLibraryFolder(lib: LibraryState, id: string): LibraryState {
-  if (!lib.folders.some((f) => f.id === id)) return lib;
-  return {
-    ...lib,
-    folders: lib.folders.filter((f) => f.id !== id),
-    entries: lib.entries.map((e) => (e.folderId === id ? { ...e, folderId: null } : e)),
-  };
-}
-
-export function moveLibraryEntry(
-  lib: LibraryState,
-  entryId: string,
-  folderId: string | null,
-): LibraryState {
-  if (!lib.entries.some((e) => e.id === entryId)) return lib;
-  if (folderId !== null && !lib.folders.some((f) => f.id === folderId)) return lib;
-  return {
-    ...lib,
-    entries: lib.entries.map((e) => (e.id === entryId ? { ...e, folderId } : e)),
-  };
-}
-
-export function setActiveLibraryEntry(lib: LibraryState, id: string): LibraryState {
-  const target = lib.entries.find((e) => e.id === id);
-  if (!target || target.trashedAt != null || lib.activeId === id) return lib;
-  return { ...lib, activeId: id };
-}
 
 export const SAMPLE_FILE: MindmapFile = {
   title: { en: "Next Token Prediction", vi: "Dự đoán token kế tiếp" },
