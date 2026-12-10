@@ -96,7 +96,14 @@ test("outline: Alt+Enter splits at the caret; clearing the line and blurring kee
   await expect(editor).toBeVisible();
   await expect(editor).toHaveValue("phần hai");
   await expect(page.locator(".km-ol")).toContainText("Token");
-  await editor.press("Control+Enter");
+  // Alt+Enter sets OutlineView's finishing guard, reset via setTimeout(0);
+  // a Ctrl+Enter handled in that window is dropped by finish(), leaving the
+  // editor open so "phần hai" (only in the input value) never appears in
+  // .km-ol. Re-press until the editor closes (same pattern as PR #290).
+  await expect.poll(async () => {
+    if (await editor.count()) await editor.press("Control+Enter");
+    return editor.count();
+  }).toBe(0);
   await expect(page.locator(".km-ol")).toContainText("phần hai");
   const row2Btn = page.locator(".km-ol").getByRole("button", { name: "phần hai", exact: true });
   await row2Btn.click();
