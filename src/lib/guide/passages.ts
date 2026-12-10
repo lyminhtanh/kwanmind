@@ -2,6 +2,8 @@
 // both UI languages, searched offline with a small term-scoring match.
 // No content leaves the device.
 
+import { MAP_EDIT_HINT_EN, MAP_EDIT_HINT_VI, OUTLINE_FILTERED_EDIT_HINT_EN, OUTLINE_FILTERED_EDIT_HINT_VI } from "../key-contract.ts";
+
 export interface GuidePassage {
   id: string;
   titleVi: string;
@@ -15,15 +17,15 @@ export const GUIDE_PASSAGES: GuidePassage[] = [
     id: "add-child",
     titleVi: "Thêm Chủ đề con",
     titleEn: "Add a child topic",
-    bodyVi: "Chọn một Chủ đề rồi bấm nút + trong thanh công cụ cạnh Chủ đề, hoặc nhấn Tab. Cách nhanh: nhấp đúp vào vùng trống trên Bản đồ để thêm Chủ đề con ngay tại đó. Nhấn Enter để thêm Chủ đề cùng cấp. Các phím này chỉ hoạt động khi con trỏ đang ở trên canvas và bạn không đang sửa chữ.",
-    bodyEn: "Select a topic and press Tab, or use the + button in the floating toolbar beside it. Quick way: double-click empty space on the Map to add a child topic right there. Press Enter to add a sibling topic. These keys work while the cursor is on the canvas and you are not editing text.",
+    bodyVi: `Chọn một Chủ đề khi chưa mở ô sửa rồi nhấn Tab để thêm Chủ đề con, hoặc dùng nút + trong thanh công cụ cạnh Chủ đề. Nhấp đúp vào vùng trống trên Bản đồ cũng thêm Chủ đề con ngay tại đó. Nhấn Enter khi chưa mở ô sửa để thêm Chủ đề cùng cấp. Khi đang sửa: ${MAP_EDIT_HINT_VI}.`,
+    bodyEn: `Select a topic when not in the editor and press Tab to add a child topic, or use the + button in the floating toolbar beside it. Double-clicking empty space on the Map also adds a child topic right there. Press Enter when not in the editor to add a sibling topic. While editing: ${MAP_EDIT_HINT_EN}.`,
   },
   {
     id: "edit-name",
     titleVi: "Sửa tên Chủ đề",
     titleEn: "Rename a topic",
-    bodyVi: "Nhấp đúp vào Chủ đề để sửa chữ. Nhấn Esc hoặc Ctrl/⌘+Enter để xong, Shift+Tab để tách Chủ đề tại con trỏ thành hai Chủ đề. Bấm ra ngoài cũng kết thúc việc sửa và giữ lại chữ đã gõ.",
-    bodyEn: "Double-click a topic to edit its text. Press Esc or Ctrl/⌘+Enter to finish, Shift+Tab to split the topic at the cursor into two topics. Clicking away also finishes editing and keeps the typed text.",
+    bodyVi: `Nhấp đúp vào Chủ đề để sửa chữ. Khi đang sửa: ${MAP_EDIT_HINT_VI}. Esc hủy bản nháp và giữ chữ cũ trên cả Bản đồ lẫn Dàn ý; Ctrl/⌘+Enter hoặc bấm ra ngoài mới lưu chữ đã gõ. Ở Dàn ý đang lọc: ${OUTLINE_FILTERED_EDIT_HINT_VI}.`,
+    bodyEn: `Double-click a topic to edit its text. While editing: ${MAP_EDIT_HINT_EN}. Esc discards the draft and keeps the previous text on both the Map and the Outline; Ctrl/⌘+Enter or clicking away keeps the typed text. In a filtered Outline: ${OUTLINE_FILTERED_EDIT_HINT_EN}.`,
   },
   {
     id: "save-map",

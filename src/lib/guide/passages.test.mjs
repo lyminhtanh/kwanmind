@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { searchGuide } from "./passages.ts";
+import { GUIDE_PASSAGES, searchGuide } from "./passages.ts";
+import { KEY_CONTRACT, MAP_EDIT_HINT_VI } from "../key-contract.ts";
 
 const topId = (q, lang) => searchGuide(q, lang)[0]?.passage.id;
 
@@ -18,6 +19,18 @@ test("required EN questions land on the right passage in top-3", () => {
   assert.equal(topId("save my map to the cloud", "en"), "save-map");
   assert.equal(topId("open the library", "en"), "open-library");
   assert.equal(topId("what is a map file", "en"), "map-file");
+});
+
+test("ADR0072: guide passages match the key contract (generated, not hand-stated)", () => {
+  const byId = Object.fromEntries(GUIDE_PASSAGES.map((p) => [p.id, p]));
+  assert.ok(byId["edit-name"].bodyVi.includes(MAP_EDIT_HINT_VI));
+  assert.match(byId["edit-name"].bodyVi, /Esc hủy/);
+  assert.match(byId["edit-name"].bodyEn, /Esc discards/);
+  assert.ok(!byId["edit-name"].bodyVi.includes("Shift+Tab để tách"));
+  assert.ok(!byId["add-child"].bodyVi.includes("không đang sửa chữ"));
+  assert.match(byId["add-child"].bodyVi, /Tab: thụt cấp/);
+  assert.ok(KEY_CONTRACT.some((r) => r.id === "alt-enter-split" && r.surface === "map"));
+  assert.ok(KEY_CONTRACT.some((r) => r.id === "enter-filtered" && r.surface === "outline"));
 });
 
 test("results are capped at 3 and unknown questions return nothing", () => {

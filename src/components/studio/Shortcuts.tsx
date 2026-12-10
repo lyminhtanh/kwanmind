@@ -1,15 +1,15 @@
 import type { UiLang } from "./strings";
+import { KEY_CONTRACT } from "@/lib/key-contract";
 
 const ROWS: {
   op: [string, string];
   keys: [string, string];
   touch: [string, string];
 }[] = [
-  { op: ["Thêm Chủ đề con", "Add a child topic"], keys: ["Tab, kể cả khi đang sửa", "Tab, including while editing"], touch: ["Chạm đúp vùng trống", "Double-tap empty space"] },
-  { op: ["Thêm dòng ngang hàng", "Add a sibling"], keys: ["Enter, kể cả khi đang sửa", "Enter, including while editing"], touch: ["Nút ＋ Thêm dòng ngang hàng", "＋ Add same-level topic button"] },
+  { op: ["Thêm Chủ đề con (khi không sửa)", "Add a child topic (when not editing)"], keys: ["Tab khi không đang sửa", "Tab when not editing"], touch: ["Chạm đúp vùng trống", "Double-tap empty space"] },
+  { op: ["Thêm dòng ngang hàng (khi không sửa)", "Add a sibling (when not editing)"], keys: ["Enter khi không đang sửa", "Enter when not editing"], touch: ["Nút ＋ Thêm dòng ngang hàng", "＋ Add same-level topic button"] },
   { op: ["Sửa chữ", "Edit text"], keys: ["Nhấp đúp hoặc F2 khi không sửa", "Double-click or F2 when not editing"], touch: ["Chạm đúp", "Double-tap"] },
-  { op: ["Thoát sửa", "Finish editing"], keys: ["Esc, ⌘/Ctrl+Enter", "Esc, ⌘/Ctrl+Enter"], touch: ["Chạm ra ngoài", "Tap outside"] },
-  { op: ["Tách Chủ đề tại con trỏ", "Split topic at cursor"], keys: ["Shift+Tab khi đang sửa", "Shift+Tab while editing"], touch: ["–", "–"] },
+  ...KEY_CONTRACT.map((r) => ({ op: r.op, keys: r.keys, touch: r.touch })),
   { op: ["Sao chép / Dán Chủ đề", "Copy / paste topic"], keys: ["Ctrl/⌘+C, Ctrl/⌘+V dán cùng cấp, Ctrl/⌘+Shift+V dán làm con (ở gốc hai phím như nhau; khi không sửa chữ)", "Ctrl/⌘+C, Ctrl/⌘+V paste as sibling, Ctrl/⌘+Shift+V paste as child (same at the root; when not editing text)"], touch: ["Menu Chủ đề → Sao chép Chủ đề; menu vùng trống → Dán Chủ đề", "Topic menu → Copy topic; empty-canvas menu → Paste topic"] },
   { op: ["Liên kết chéo", "Cross-link"], keys: ["Ctrl/⌘+L hoặc nút ↔", "Ctrl/⌘+L or the ↔ button"], touch: ["Nút ↔", "↔ button"] },
   { op: ["Hoàn tác, làm lại", "Undo, redo"], keys: ["Ctrl/⌘+Z, thêm Shift để làm lại", "Ctrl/⌘+Z, add Shift to redo"], touch: ["Nút ↶ ↷", "↶ ↷ buttons"] },
@@ -27,8 +27,7 @@ const ROWS: {
 
 const OUTLINE_ROWS: typeof ROWS = [
   { op: ["Dàn ý: sửa chữ", "Outline: edit text"], keys: ["Chạm đúp / chạm lần 2, hoặc F2/Enter khi hàng chọn", "Double-click / second tap, or F2/Enter on the selected row"], touch: ["Chạm đúp vào chữ", "Double-tap the text"] },
-  { op: ["Dàn ý: dòng mới ngang hàng", "Outline: new sibling row"], keys: ["Enter khi đang sửa", "Enter while editing"], touch: ["Nút ＋ Thêm dòng ngang hàng", "＋ Add same-level topic button"] },
-  { op: ["Dàn ý: thụt / lùi cấp", "Outline: indent / outdent"], keys: ["Tab / Shift+Tab khi đang sửa (khác canvas: Shift+Tab ở canvas tách chủ đề)", "Tab / Shift+Tab while editing (canvas Shift+Tab splits the topic)"], touch: ["Nút ↪ Thụt / ↩ Lùi, ＋ Con", "↪ Indent / ↩ Outdent buttons, ＋ Child"] },
+  ...KEY_CONTRACT.filter((r) => r.surface !== "map").map((r) => ({ op: [`Dàn ý: ${r.op[0]}`, `Outline: ${r.op[1]}`] as [string, string], keys: r.keys, touch: r.touch })),
   { op: ["Dàn ý: sắp xếp", "Outline: reorder"], keys: ["Kéo tay cầm ⋮⋮ thả lên hàng khác", "Drag the ⋮⋮ grip onto another row"], touch: ["Kéo tay cầm ⋮⋮ (chạm)", "Drag the ⋮⋮ grip (touch)"] },
   { op: ["Dàn ý: tới Bản đồ", "Outline: jump to Map"], keys: ["Nút ⤢ Bản đồ trên hàng", "⤢ Map button on the row"], touch: ["Nút ⤢ Bản đồ", "⤢ Map button"] },
 ];

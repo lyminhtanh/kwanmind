@@ -26,7 +26,7 @@ test("loads the sample map and adds a child topic", async ({ page }) => {
   const editor = page.locator(".km-node .edit");
   await expect(editor).toBeVisible();
   await editor.fill("Chủ đề mới trong test");
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   await expect(page.locator(".km-node").filter({ hasText: "Chủ đề mới trong test" })).toBeVisible();
 });
 
@@ -191,7 +191,7 @@ test("editing a topic marks the welcome acted and it stays gone", async ({ page 
   const editor = page.locator(".km-node .edit");
   await expect(editor).toBeVisible();
   await editor.fill("Chủ đề đã sửa");
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   await expect(page.locator(".km-welcome")).toHaveCount(0);
   await page.reload();
   await expect(page.locator(".km-welcome")).toHaveCount(0);
@@ -243,12 +243,12 @@ test("typing: IME composing Enter/Esc/Tab neither exit nor create topics; compos
     el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
   });
   await expect(editor).toBeVisible();
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   await expect(editor).toHaveCount(0);
   await expect(page.locator('[data-node-id="2"]')).toContainText("Token đang gõ");
 });
 
-test("typing: Enter while editing adds a sibling and Tab adds a child, each opening with the sample selected", async ({ page }) => {
+test("typing: Enter while editing adds a sibling; Tab while editing indents (ADR0072)", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="2"]').dblclick();
   const editor = page.locator(".km-node .edit");
@@ -269,20 +269,17 @@ test("typing: Enter while editing adds a sibling and Tab adds a child, each open
   await expect(editor).toHaveValue("Anh em");
   const beforeTab = await page.locator(".km-node").count();
   await editor.press("Tab");
+  // ADR0072: Tab while editing indents the edited topic under its preceding
+  // sibling (node 2) and stays editing it — no new child is spawned.
   await expect(editor).toBeVisible();
-  await expect(editor).toHaveValue("Ý mới");
-  expect(await page.locator(".km-node").count()).toBe(beforeTab + 1);
-  const childSel = await editor.evaluate((el) => {
-    const t = el as HTMLTextAreaElement;
-    return { start: t.selectionStart, end: t.selectionEnd, len: t.value.length };
-  });
-  expect(childSel.start).toBe(0);
-  expect(childSel.end).toBe(childSel.len);
-  await editor.press("Escape");
+  await expect(editor).toHaveValue("Anh em");
+  expect(await page.locator(".km-node").count()).toBe(beforeTab);
+  expect(await editor.evaluate((el) => el.closest("[data-node-id]")?.getAttribute("data-node-id"))).toBe(siblingSel.node);
+  await editor.press("Control+Enter");
   await expect(page.locator(".km-node").filter({ hasText: "Anh em" })).toBeVisible();
 });
 
-test("typing: caret keys move inside the editor; Shift+Tab splits at the caret as one undo step", async ({ page }) => {
+test("typing: caret keys move inside the editor; Alt+Enter splits at the caret as one undo step (ADR0072)", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="2"]').dblclick();
   const editor = page.locator(".km-node .edit");
@@ -301,11 +298,11 @@ test("typing: caret keys move inside the editor; Shift+Tab splits at the caret a
     (el as HTMLTextAreaElement).setSelectionRange(5, 5);
   });
   const before = await page.locator(".km-node").count();
-  await editor.press("Shift+Tab");
+  await editor.press("Alt+Enter");
   await expect(editor).toBeVisible();
   await expect(editor).toHaveValue("phần hai");
   expect(await page.locator(".km-node").count()).toBe(before + 1);
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   await page.getByRole("button", { name: "Hoàn tác" }).click();
   expect(await page.locator(".km-node").count()).toBe(before);
   await expect(page.locator('[data-node-id="2"]')).toContainText("Token");
@@ -334,25 +331,33 @@ test("typing: a long unspaced word stays in the 200px node, grows to the cap, th
   expect(dims.clientH).toBeGreaterThan(40);
   expect(dims.clientH).toBeLessThanOrEqual(140);
   expect(dims.scrollH).toBeGreaterThan(dims.clientH);
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   await expect(page.locator('[data-node-id="2"]')).toHaveAttribute("title", longWord);
 });
 
-test("typing: pasted line breaks fold to a space; unchanged exit makes no undo entry and Esc commits exactly one", async ({ page }) => {
+test("typing: pasted line breaks fold to a space; unchanged exit makes no undo entry, Ctrl+Enter commits exactly one, Esc discards (ADR0072)", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="2"]').dblclick();
   const editor = page.locator(".km-node .edit");
   await expect(editor).toBeVisible();
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   await expect(page.getByRole("button", { name: "Hoàn tác" })).toBeDisabled();
   await page.locator('[data-node-id="2"]').dblclick();
   await expect(editor).toBeVisible();
   await editor.fill("dòng một\ndòng hai");
   await expect(editor).toHaveValue("dòng một dòng hai");
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   await expect(page.locator('[data-node-id="2"]')).toContainText("dòng một dòng hai");
   await page.getByRole("button", { name: "Hoàn tác" }).click();
   await expect(page.locator('[data-node-id="2"]')).toContainText("Token");
+  // ADR0072: Esc discards the draft and keeps the previous text.
+  await page.locator('[data-node-id="2"]').dblclick();
+  await expect(editor).toBeVisible();
+  await editor.fill("bỏ đi");
+  await editor.press("Escape");
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Token");
+  await expect(page.locator('[data-node-id="2"]')).not.toContainText("bỏ đi");
 });
 
 test("typing: blur commits once and one undo reverts it", async ({ page }) => {
@@ -405,7 +410,7 @@ test("typing: F2 and double-click open an existing topic with the caret at the e
   });
   expect(caretAtEnd.start).toBe(caretAtEnd.len);
   expect(caretAtEnd.end).toBe(caretAtEnd.len);
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   await page.locator('[data-node-id="2"]').dblclick();
   await expect(editor).toBeVisible();
   const dblCaret = await editor.evaluate((el) => {
@@ -413,17 +418,17 @@ test("typing: F2 and double-click open an existing topic with the caret at the e
     return { start: t.selectionStart, len: t.value.length };
   });
   expect(dblCaret.start).toBe(dblCaret.len);
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   await page.locator('[data-node-id="2"]').click();
   await page.keyboard.press("Tab");
   await expect(editor).toBeVisible();
   await expect(editor).toHaveValue("Ý mới");
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   await page.locator('[data-node-id="2"]').click();
   await page.keyboard.press("Enter");
   await expect(editor).toBeVisible();
   await expect(editor).toHaveValue("Ý mới");
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
 });
 
 test("floating toolbar: root has only the child action; regular topic has no dead buttons", async ({ page }) => {
@@ -495,7 +500,7 @@ test("floating toolbar hides in outline, while editing, and in focus mode", asyn
   await page.locator('[data-node-id="2"]').dblclick();
   await expect(page.locator(".km-node .edit")).toBeVisible();
   await expect(page.locator(".km-floatbar")).toHaveCount(0);
-  await page.locator(".km-node .edit").press("Escape");
+  await page.locator(".km-node .edit").press("Control+Enter");
   await expect(page.locator(".km-floatbar")).toBeVisible();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: /Chế độ tập trung/ }).click();
@@ -1031,7 +1036,7 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await page.locator('[data-node-id="2"]').dblclick();
   const editor = page.locator(".km-node .edit");
   await editor.fill("Tokens đã sửa");
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   const saved = page.locator(".km-savedchip");
   await expect(saved).toBeVisible({ timeout: 4000 });
   await expect(saved).toContainText("Đã lưu trên máy này");
@@ -1124,7 +1129,7 @@ test("cloud link: open creates a linked clean map, edits stay local until save, 
   await page.locator('[data-node-id="2"]').dblclick();
   const editor = page.locator(".km-node .edit");
   await editor.fill("Con đã sửa");
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   const cloudAfterEdit = await ev(() => (window as unknown as { __cloudContent: string }).__cloudContent);
   expect(cloudAfterEdit).not.toContain("Con đã sửa");
   await page.getByRole("button", { name: "Thư viện" }).click();
@@ -1266,7 +1271,7 @@ test("command palette query folds accents, excludes nonexistent commands, and En
   const editor = page.locator(".km-node .edit");
   await expect(editor).toBeVisible();
   await editor.fill("Con từ palette");
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   await expect(page.locator(".km-node").filter({ hasText: "Con từ palette" })).toBeVisible();
 });
 
@@ -2192,7 +2197,7 @@ test("lock mode blocks every edit path but keeps reading open; unlocking restore
   await node.dblclick();
   const editor = page.locator(".km-node .edit");
   await editor.fill("Tokens đã sửa");
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   await expect(node).toContainText("Tokens đã sửa");
   await page.getByRole("button", { name: "Hoàn tác" }).click();
   await expect(node).toContainText("Tokens");
@@ -2527,7 +2532,7 @@ test("ADR 0064: dirty cloud shows dot + short 'Chưa lưu' at 900/1000px without
   await page.keyboard.press("Escape"); // Drive save closed the modal; the menu item reopened it
   await page.locator('[data-node-id="2"]').dblclick();
   await page.locator(".km-node .edit").fill("Mây bẩn 0064");
-  await page.locator(".km-node .edit").press("Escape");
+  await page.locator(".km-node .edit").press("Control+Enter");
   await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa lưu lên mây:/);
   await expect(page.locator(".km-narrow-clouddot")).toBeVisible();
   await expect(page.locator(".km-cloudbadge")).toBeVisible();
@@ -2560,7 +2565,7 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   await page.locator('[data-node-id="2"]').dblclick();
   const editor = page.locator(".km-node .edit");
   await editor.fill("Drive đã sửa");
-  await editor.press("Escape");
+  await editor.press("Control+Enter");
   await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa lưu lên mây:/);
   await cloudBtn.click();
   // ADR 0067: pressing the cloud button only opens the panel — nothing saved yet.
@@ -2587,7 +2592,7 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   await page.locator('[data-node-id="2"]').dblclick();
   const editor2 = page.locator(".km-node .edit");
   await editor2.fill("Drive sửa hai");
-  await editor2.press("Escape");
+  await editor2.press("Control+Enter");
   drive.unauthorized = true;
   await cloudBtn.click();
   await expect(page.locator("#km-io")).toBeVisible();
@@ -3361,7 +3366,7 @@ test("cloud toggle (ADR 0067): a dirty press only toggles the panel — saving n
   await expect(page.locator("#km-io")).toHaveCount(0);
   await page.locator('[data-node-id="2"]').dblclick();
   await page.locator(".km-node .edit").fill("Drive dirty again");
-  await page.locator(".km-node .edit").press("Escape");
+  await page.locator(".km-node .edit").press("Control+Enter");
   await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa lưu lên mây:/);
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
