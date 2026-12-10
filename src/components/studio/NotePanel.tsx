@@ -568,15 +568,17 @@ export function NotePanel({
       {outlineOpen ? (
       <div id="km-rail-outline">
         {rows.map((row) => (
-          <div
+          <button
+            type="button"
             key={row.id}
-            className={`km-outline-item ${row.active ? "on" : ""}`}
+            data-testid="rail-outline-row"
+            className={`km-outline-item km-rail-outline-row ${row.active ? "on" : ""}`}
             aria-label={`${row.text} (${t.level} ${row.level})`}
             style={{ paddingLeft: 10 + row.depth * 12 }}
             onClick={() => onJump(row.id)}
           >
             <span>{row.text}</span>
-          </div>
+          </button>
         ))}
       </div>
       ) : null}
