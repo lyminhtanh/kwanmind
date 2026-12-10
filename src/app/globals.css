@@ -494,7 +494,7 @@ html.easy-read .km-node { min-height: 48px; }
   .km-narrow-lockchip svg { width: 14px; height: 14px; }
   .km-narrow-clouddot { display: inline-flex; align-items: center; flex: none; margin-left: -4px; }
 .km-narrow-clouddot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; }
-  .km-guidefab { width: var(--control-min); height: var(--control-min); bottom: calc(158px + env(safe-area-inset-bottom, 0px)); }
+  .km-guidefab { width: var(--control-min); height: var(--control-min); bottom: calc(210px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ADR 0058: fit 360px header — rail button icon-only (aria-label kept), map name truncates. */
