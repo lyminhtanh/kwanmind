@@ -169,3 +169,31 @@ test("trash: Dọn hết Thùng rác needs two-step confirm, then empty (ADR 008
   }, trashedId);
   expect(gone).toEqual({ entryGone: true, historyGone: true, liveLeft: 1 });
 });
+
+test("trash: Khôi phục tất cả Bản đồ sắp hết hạn appears only when expiring, one short confirm restores them (EU v5 flow 10)", async ({ page }) => {
+  await createNamedMap(page);
+  await trashTheNewMap(page);
+  if (!(await page.locator(".km-libdrawer").isVisible().catch(() => false))) await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.locator("[data-trash-section='true'] > button").click();
+  await expect(page.locator("[data-trash-restore-expiring='true']")).toHaveCount(0);
+  await page.evaluate(() => {
+    const lib = JSON.parse(localStorage.getItem("kwanmind.maps.v2") ?? "{}");
+    for (const e of lib.entries ?? []) if (e.trashedAt) e.trashedAt = Date.now() - 28 * 86400000;
+    localStorage.setItem("kwanmind.maps.v2", JSON.stringify(lib));
+  });
+  await page.reload();
+  if (!(await page.locator(".km-libdrawer").isVisible().catch(() => false))) await page.getByRole("button", { name: "Thư viện" }).click();
+  await page.locator("[data-trash-section='true'] > button").click();
+  await expect(page.locator("[data-trash-restore-expiring='true']")).toContainText("Khôi phục tất cả Bản đồ sắp hết hạn (≤7 ngày)");
+  await page.locator("[data-trash-restore-expiring='true']").click();
+  await expect(page.locator("[data-trash-restore-expiring-confirm='true']")).toContainText("Khôi phục 1 Bản đồ sắp hết hạn về Thư viện?");
+  await expect(page.locator("[data-trash-restore-expiring-keep='true']")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-trash-restore-expiring-confirm='true']")).toHaveCount(0);
+  await expect(page.locator("[data-trashed-entry]")).toHaveCount(1);
+  await page.locator("[data-trash-restore-expiring='true']").click();
+  await page.locator("[data-trash-restore-expiring-confirm='true']").locator("[data-trash-restore-expiring='true']").click();
+  await expect(page.locator("[data-trashed-entry]")).toHaveCount(0);
+  await expect(page.locator("[data-trash-restore-expiring='true']")).toHaveCount(0);
+  await expect(page.locator(".km-libtree").filter({ hasText: "Bản đồ mới" })).toBeVisible();
+});

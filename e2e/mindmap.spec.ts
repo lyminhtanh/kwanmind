@@ -56,6 +56,31 @@ test("editor shows visible Done/Cancel buttons on canvas and outline", async ({ 
   await expect(page.locator(".km-ol")).toContainText("Đổi ở Dàn ý");
 });
 
+test("outline: ArrowDown/ArrowUp move focus+selection between rows when not editing, no wrap at ends (ADR 0094)", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+  const rows = page.locator("[data-outline-row]");
+  const count = await rows.count();
+  expect(count).toBeGreaterThan(1);
+  const firstId = await rows.first().getAttribute("data-outline-row");
+  const secondId = await rows.nth(1).getAttribute("data-outline-row");
+  await rows.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(1)).toBeFocused();
+  await expect(page.locator(`.km-ol li[data-outline-id="${secondId}"]`)).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("ArrowUp");
+  await expect(rows.first()).toBeFocused();
+  await expect(page.locator(`.km-ol li[data-outline-id="${firstId}"]`)).toHaveAttribute("aria-current", "true");
+  // No wrap at the start.
+  await page.keyboard.press("ArrowUp");
+  await expect(rows.first()).toBeFocused();
+  // Jump to the last row and confirm ArrowDown stays put.
+  await rows.nth(count - 1).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(count - 1)).toBeFocused();
+});
+
 test("outline: Alt+Enter splits at the caret; clearing the line and blurring keeps previous text with a notice (EU v4 flow 3)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
@@ -857,7 +882,7 @@ test("more menu signpost opens rail to study group without toggling off (ADR 006
   await page.goto("/");
   const moreBtn = page.locator("header").getByRole("button", { name: "Xem thêm" });
   await moreBtn.click();
-  const hint = page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết tới mục Học và tập trung", exact: true });
+  const hint = page.getByRole("menuitem", { name: "Mở mục Học và tập trung trong Ngăn chi tiết", exact: true });
   await expect(hint).toBeVisible();
   // ADR 0088: Trợ giúp sits in "Làm với Bản đồ này", before the Học và tập trung group heading + signpost.
   await expect(page.getByRole("menuitem", { name: "Trợ giúp", exact: true })).toBeVisible();
@@ -870,7 +895,8 @@ test("more menu signpost opens rail to study group without toggling off (ADR 006
   });
   expect(groupOrder.mapIdx).toBeLessThan(groupOrder.helpIdx);
   expect(groupOrder.helpIdx).toBeLessThan(groupOrder.studyIdx);
-  await expect(hint).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(hint).not.toHaveAttribute("aria-haspopup", /./);
+  await expect(hint).not.toContainText("›");
   await expect(hint).not.toContainText("Bật");
   // ⋯ still has no study toggles (ADR 0062).
   for (const name of ["Hẹn giờ tập trung", "Giọng đọc Chủ đề", "Nhắc hạn Việc"]) await expect(page.getByRole("menuitem", { name })).toHaveCount(0);
@@ -881,7 +907,7 @@ test("more menu signpost opens rail to study group without toggling off (ADR 006
   for (const id of ["pomodoro", "tts", "due"]) await expect(page.getByTestId(`study-toggle-${id}`)).toHaveAttribute("aria-pressed", /true|false/);
   // Rail already open: clicking signpost scrolls/focuses, does not close rail.
   await moreBtn.click();
-  await page.getByRole("menuitem", { name: "Học và tập trung: mở Ngăn chi tiết tới mục Học và tập trung", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Mở mục Học và tập trung trong Ngăn chi tiết", exact: true }).click();
   await expect(study).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("study-focus-group");
 });

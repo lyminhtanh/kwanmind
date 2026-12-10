@@ -2540,6 +2540,9 @@ export interface LibraryEntry {
 
 export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
+/** Maps with at most this much retention left (ADR 0053 expiring-soon, EU v5 flow 10): 7 days. */
+export const TRASH_EXPIRING_SOON_MS = 7 * 24 * 60 * 60 * 1000;
+
 export function liveEntries(lib: LibraryState): LibraryEntry[] {
   return lib.entries.filter((e) => e.trashedAt == null);
 }
@@ -2671,6 +2674,31 @@ export function restoreLibraryEntry(lib: LibraryState, id: string): LibraryState
     entries: lib.entries.map((e) =>
       e.id === id ? { ...e, trashedAt: undefined, folderId: e.folderId && folderIds.has(e.folderId) ? e.folderId : null } : e,
     ),
+  };
+}
+
+/** Trashed entries expiring within TRASH_EXPIRING_SOON_MS of `now` (soonest first). */
+export function expiringTrashEntries(lib: LibraryState, now: number): LibraryEntry[] {
+  return lib.entries
+    .filter((e) => e.trashedAt != null && e.trashedAt + TRASH_RETENTION_MS - now <= TRASH_EXPIRING_SOON_MS)
+    .sort((a, b) => (a.trashedAt ?? 0) - (b.trashedAt ?? 0));
+}
+
+/** Restore every expiring-soon trashed entry in ONE LibraryState pass (one persisted commit),
+ * reusing restoreLibraryEntry's per-entry rule (folder kept if it exists, else root; id/name/history/cloud kept). */
+export function restoreExpiringTrash(lib: LibraryState, now: number): { lib: LibraryState; restoredIds: string[] } {
+  const restoredIds = expiringTrashEntries(lib, now).map((e) => e.id);
+  if (!restoredIds.length) return { lib, restoredIds };
+  const folderIds = new Set(lib.folders.map((f) => f.id));
+  const restored = new Set(restoredIds);
+  return {
+    lib: {
+      ...lib,
+      entries: lib.entries.map((e) =>
+        restored.has(e.id) ? { ...e, trashedAt: undefined, folderId: e.folderId && folderIds.has(e.folderId) ? e.folderId : null } : e,
+      ),
+    },
+    restoredIds,
   };
 }
 
