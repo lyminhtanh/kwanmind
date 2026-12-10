@@ -1061,6 +1061,7 @@ export function MindmapStudio() {
   const toggleRail = () => (railOpen ? closeRail() : openRail());
   const gripMovedRef = useRef(false);
   const [ioText, setIoText] = useState("");
+  const [shareOver, setShareOver] = useState<{ length: number; overBy: number; max: number } | null>(null);
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
   const storedTheme = useSyncExternalStore(subscribeStored, readStoredTheme, getNullSnapshot);
@@ -3205,9 +3206,31 @@ export function MindmapStudio() {
     setCloudLastErrorKind(null);
     setLibOpen(false);
   };
+  // Estimate in the Share tab as soon as the panel opens (item #6), so an
+  // oversized map shows the overage + export button before any confirm.
+  useEffect(() => {
+    if (!ioOpen) return;
+    let cancelled = false;
+    void import("@/lib/share-link")
+      .then(({ estimateShareLength }) => estimateShareLength(map))
+      .then((est) => { if (!cancelled) setShareOver(est.fits ? null : { length: est.length, overBy: est.overBy, max: est.max }); })
+      .catch(() => { if (!cancelled) setShareOver(null); });
+    return () => { cancelled = true; };
+  }, [ioOpen, map]);
   const createShareLink = async () => {
+    const { encodeShareFragment, estimateShareLength, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, ShareLinkError } = await import("@/lib/share-link");
+    // Pre-flight (item #6): warn with the overage BEFORE the privacy confirm,
+    // so an oversized map never dead-ends after the user already confirmed.
+    try {
+      const est = await estimateShareLength(map);
+      if (!est.fits) {
+        setShareOver({ length: est.length, overBy: est.overBy, max: est.max });
+        ioFeedback(t.shareTooLargePrecheck.replace("{len}", String(est.length)).replace("{over}", String(est.overBy)).replace("{max}", String(est.max)), true);
+        return;
+      }
+      setShareOver(null);
+    } catch { /* unsupported browser: fall through to the confirm + encode path */ }
     if (!window.confirm(t.sharePrivacy)) return;
-    const { encodeShareFragment, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, ShareLinkError } = await import("@/lib/share-link");
     try {
       const frag = await encodeShareFragment(map);
       const url = `${window.location.pathname}${window.location.search}${SHARE_HASH_PREFIX}${frag}`;
@@ -4741,9 +4764,10 @@ export function MindmapStudio() {
             onImportOpmlFile={(file) => void importOpmlFile(file)}
             onShareLink={() => void createShareLink()}
             onSharePage={() => void exportSharePage()}
+            shareOver={shareOver}
             onPublishPage={() => void exportPublishPage()}
             mapName={active.name}
-            onClose={() => { setIoOpen(false); focusCloudBtn(); }}
+            onClose={() => { setIoOpen(false); setShareOver(null); focusCloudBtn(); }}
             onSaveExternalAi={saveExternalAi}
           />
         ) : null}
