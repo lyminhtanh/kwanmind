@@ -30,6 +30,7 @@ import {
   presentationStartIndex,
   FIT_MIN_ZOOM,
   flattenOutline,
+  expandAncestors,
   foldForSearch,
   highlightIntervals,
   getTopic,
@@ -1350,7 +1351,6 @@ test("ADR 0062 export fonts stay 12/14; auto width measures branch at 8px/char, 
   assert.equal(nodeSizeFor({ id: 5, parent: 1, text: { en: long } }).width, 48 + 30 * 8);
   assert.equal(nodeSizeFor({ id: 1, parent: 0, text: { en: long } }).width, 48 + 30 * 8);
 });
-
 test("treeNavTarget: → first child, ← parent, ↑/↓ siblings, edges stay", async () => {
   const { treeNavTarget } = await import("./mindmap.ts");
   const s = sampleState();
@@ -1366,4 +1366,24 @@ test("treeNavTarget: → first child, ← parent, ↑/↓ siblings, edges stay",
   assert.equal(treeNavTarget(s, 99999, "ArrowRight"), 99999); // unknown id stays
   const leaf = s.nodes.find((n) => childrenOf(s, n.id).length === 0 && n.id !== 1);
   if (leaf) assert.equal(treeNavTarget(s, leaf.id, "ArrowRight"), leaf.id);
+});
+test("expandAncestors opens collapsed ancestors only, keeps target state (ADR 0084)", () => {
+  const st = parseMindmap({ langs: ["en"], root: { t: { en: "Root" }, d: { en: "def" }, l: 1, c: [
+    { t: { en: "A" }, d: { en: "def" }, l: 2, collapsed: true, c: [
+      { t: { en: "A1" }, d: { en: "def" }, l: 3, collapsed: true, c: [
+        { t: { en: "A1a" }, d: { en: "def" }, l: 3 },
+      ] },
+    ] },
+  ] } });
+  const target = st.nodes.find((n) => n.text.en === "A1a");
+  const a = st.nodes.find((n) => n.text.en === "A");
+  const a1 = st.nodes.find((n) => n.text.en === "A1");
+  const out = expandAncestors(st, target.id);
+  assert.equal(getTopic(out, a.id).collapsed, false);
+  assert.equal(getTopic(out, a1.id).collapsed, false);
+  const t2 = setCollapsed(st, target.id, true);
+  assert.equal(getTopic(expandAncestors(t2, target.id), target.id).collapsed, true);
+  assert.equal(expandAncestors(out, target.id), out);
+  assert.equal(expandAncestors(st, 999999), st);
+  assert.ok(flattenOutline(out, 3).some((n) => n.id === target.id));
 });

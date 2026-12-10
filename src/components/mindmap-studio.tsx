@@ -56,6 +56,7 @@ import {
   serializeMindmap,
   setActiveLibraryEntry,
   setCollapsed,
+  expandAncestors,
   setDone,
   setDue,
   shouldOpenOutlineFirst,
@@ -3079,13 +3080,7 @@ export function MindmapStudio() {
   const goToSearchResult = (id: number) => {
     learnHint("outline");
     clearOutlineSearch();
-    setSession((s) => {
-      let nextMap = s.map;
-      for (let cur = getTopic(s.map, id); cur && cur.parent !== 0; cur = getTopic(s.map, cur.parent)) {
-        if (cur.parent !== 0) nextMap = setCollapsed(nextMap, cur.parent, false);
-      }
-      return pickTopic({ ...s, map: nextMap }, id);
-    });
+    setSession((s) => pickTopic({ ...s, map: expandAncestors(s.map, id) }, id));
     setView("map");
     window.setTimeout(() => {
       document
@@ -3101,6 +3096,8 @@ export function MindmapStudio() {
   };
   const goToTopic = (id: number) => {
     if (view === "outline") learnHint("outline");
+    // ADR 0084: a jump target hidden under a collapsed branch opens its ancestors first.
+    setSession((s) => ({ ...s, map: expandAncestors(s.map, id) }));
     pick(id);
     if (view === "map") {
       window.setTimeout(() => {
