@@ -3750,10 +3750,10 @@ test("cloud panel: four flow cards, collapsed paste box, guarded sample reset (A
   const panel = page.locator("#km-io");
   const cards = panel.locator(".km-iocard");
   await expect(cards).toHaveCount(4);
-  await expect(cards.nth(0)).toContainText("File & dán JSON");
-  await expect(cards.nth(1)).toContainText("Cloud & Đồng bộ");
+  await expect(cards.nth(0)).toContainText("File và dán JSON");
+  await expect(cards.nth(1)).toContainText("Đồng bộ mây");
   await expect(cards.nth(2)).toContainText("Trao đổi định dạng (OPML)");
-  await expect(cards.nth(3)).toContainText("Chia sẻ & Xuất bản");
+  await expect(cards.nth(3)).toContainText("Chia sẻ và xuất bản");
   // Paste box starts collapsed; export still works and reveals it.
   await expect(panel.locator("textarea")).toHaveCount(0);
   await page.getByRole("button", { name: "Xuất ra ô" }).click();

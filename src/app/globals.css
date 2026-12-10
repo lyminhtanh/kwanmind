@@ -275,6 +275,7 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-toggleitem { min-height: var(--control-min); }
 .km-cloudrow { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; margin: 0 0 calc(var(--space-xs) * 2.5); }
 .km-cloudname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-sm); }
+.km-cloudlinked { color: var(--ink); font-weight: 600; }
 .km-cloudspin { transform-origin: 18px 6px; animation: km-cloudspin 1.1s linear infinite; }
 @keyframes km-cloudspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .km-cloudspin { animation: none; } }
