@@ -3481,6 +3481,8 @@ test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc 
   await page.locator(".km-ol-edit").fill("Dòng cùng cấp mới");
   await expect(page.locator(".km-ol-edit")).toHaveValue("Dòng cùng cấp mới");
   await page.locator(".km-ol-edit").press("Control+Enter");
+  // Commit lands async: wait for the editor to close before asserting the outline text.
+  await expect(page.locator(".km-ol-edit")).toBeHidden();
   await expect(page.locator(".km-ol")).toContainText("Tokenizer đã sửa");
   await expect(page.locator(".km-ol")).toContainText("Dòng cùng cấp mới");
   // Tab indents the new row under its previous sibling.
