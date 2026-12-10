@@ -138,7 +138,7 @@ import { branchFocusRoles } from "@/lib/branch-focus";
 import { minimapModel, minimapPointToMap, shouldShowMinimap } from "@/lib/minimap";
 import { hasMediaRefs, parseTopicClipboard, serializeTopicBranch } from "@/lib/topic-clipboard";
 import { basePathUrl } from "@/lib/base-path";
-import { THEME_STORAGE_KEY, applyTheme, watchSystemTheme, type ThemeMode } from "@/lib/theme";
+import { type ThemeMode } from "@/lib/theme";
 import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import {
@@ -155,6 +155,8 @@ import {
   type ExportPalette,
 } from "@/lib/export-image";
 import { Dock } from "./studio/Dock";
+import { useViewState } from "./studio/useViewState";
+import { useViewport } from "./studio/useViewport";
 import { HeaderIcon } from "./studio/HeaderIcon";
 import { NodeActionsMenu } from "./studio/NodeActionsMenu";
 import { EmptyCanvasMenu } from "./studio/EmptyCanvasMenu";
@@ -230,6 +232,7 @@ import { NotePanel, type AsideRow } from "./studio/NotePanel";
 import { ImageViewer } from "./studio/ImageViewer";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
+import { useUiPrefs } from "./studio/useUiPrefs";
 import { Sprout } from "./studio/Sprout";
 import {
   EASY_KEY,
@@ -354,6 +357,21 @@ export function MindmapStudio() {
   const sampleLib = useMemo(() => sampleLibrary("sample", 0), []);
   const lib = libEdited ?? storedLib ?? sampleLib;
   const active = activeEntry(lib);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const zoomRef = useRef(1);
+  const pendingScrollRef = useRef<{ wx: number; wy: number; anchorX: number; anchorY: number } | null>(null);
+  // The flex-centred canvas (.km-center) sits behind an auto margin when
+  // the scaled canvas is smaller than the stage; every world<->screen
+  // scroll conversion must include that margin.
+  const marginFor = (stageW: number, stageH: number) => {
+    const c = canvasRef.current;
+    if (!c) return { x: 0, y: 0 };
+    return {
+      x: Math.max(0, (stageW - c.offsetWidth) / 2),
+      y: Math.max(0, (stageH - c.offsetHeight) / 2),
+    };
+  };
   const [session, setSession] = useState<SessionState>(() => createSession(active.state, active.locked === true));
   const [sessionEntryId, setSessionEntryId] = useState(active.id);
   if (sessionEntryId !== active.id) {
@@ -384,61 +402,11 @@ export function MindmapStudio() {
     catch { setHistPersistFailed(true); }
   }, [session.undoStack, session.redoStack, session.currentAt, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const { map, sel, multi, editing, editDraft: editText, editSelectAll, linkFrom } = session;
-  const storedUi = useSyncExternalStore(subscribeStored, readStoredUiLang, getViSnapshot);
-  const [uiOverride, setUiOverride] = useState<UiLang | null>(null);
-  const ui = uiOverride ?? storedUi;
-  const setUi = (lang: UiLang) => {
-    setUiOverride(lang);
-    try {
-      localStorage.setItem(UI_LANG_KEY, lang);
-    } catch {
-      // Preference only.
-    }
-  };
-  useEffect(() => {
-    document.documentElement.lang = ui;
-  }, [ui]);
-  const storedEasy = useSyncExternalStore(subscribeStored, readStoredEasy, getFalseSnapshot);
-  const [easyOverride, setEasyOverride] = useState<boolean | null>(null);
-  const easyRead = easyOverride ?? storedEasy;
-  const storedScale = useSyncExternalStore(subscribeStored, readStoredTextScale, get100Snapshot);
-  const [scaleOverride, setScaleOverride] = useState<number | null>(null);
-  const textScale = scaleOverride ?? storedScale;
-  const setTextScale = (v: number) => {
-    const clamped = TEXT_SCALES.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
-    setScaleOverride(clamped);
-    try {
-      localStorage.setItem(TEXT_SCALE_KEY, String(clamped));
-    } catch {
-      // Preference only.
-    }
-  };
-  const setEasyRead = (on: boolean) => {
-    setEasyOverride(on);
-    try {
-      localStorage.setItem(EASY_KEY, on ? "on" : "off");
-    } catch {
-      // Preference only.
-    }
-  };
-  useEffect(() => {
-    document.documentElement.classList.toggle("easy-read", easyRead);
-    document.documentElement.style.setProperty("--text-scale", String(textScale / 100));
-  }, [easyRead, textScale]);
-  const [savedChip, setSavedChip] = useState(false);
-  const savedFirstRef = useRef(true);
-  useEffect(() => {
-    if (savedFirstRef.current) {
-      savedFirstRef.current = false;
-      return;
-    }
-    if (!easyRead) return;
-    const show = window.setTimeout(() => {
-      setSavedChip(true);
-      window.setTimeout(() => setSavedChip(false), 2000);
-    }, 800);
-    return () => window.clearTimeout(show);
-  }, [session.map, easyRead]);
+  const {
+    ui, setUi, setUiOverride, easyRead, setEasyRead, textScale, setTextScale, savedChip,
+    railOpen, setRailOpen, setRailOverride, railWidth, effRailWidth, setRailWidth, railMin, railMax, vw,
+    theme, setTheme, systemDark,
+  } = useUiPrefs(session.map);
   const [curSel, setCurSel] = useState<string | null>(null);
   const curLang = curSel && map.langs.includes(curSel) ? curSel : map.langs[0];
   const setCurLang = (lang: string) => setCurSel(lang);
@@ -459,7 +427,11 @@ export function MindmapStudio() {
   const [userTemplates, setUserTemplates] = useState<UserTemplate[]>(() =>
     typeof window === "undefined" ? [] : loadUserTemplatesFromStorage(window.localStorage),
   );
-  const [view, setView] = useState<"map" | "outline">("map");
+  const {
+    view, setView, maxLevel, setMaxLevel, zoomLevel, setZoomLevel, stageView, setStageView,
+    onlyUnfinished, setOnlyUnfinished, outlineSort, setOutlineSort, topicColorFilter, setTopicColorFilter,
+    outlineQuery, setOutlineQuery, committedQuery, setCommittedQuery, saveView,
+  } = useViewState({ activeId: lib.activeId, stageRef, zoomRef, pendingScrollRef, marginFor });
   const {
     canvasStylesState, stageStyle, setStageStyle, styleEditor, setStyleEditor,
     activeCustom, activeGallery, activeSheet, activeRuntime, chooseStageStyle,
@@ -471,22 +443,6 @@ export function MindmapStudio() {
     ui,
     view,
   });
-  // ADR 0083: server-default 3 (not a matchMedia branch) so SSR and the
-  // first client render lay out the same levels; synced on mount below.
-  const [maxLevel, setMaxLevel] = useState(3);
-  useEffect(() => {
-    const sync = () => setMaxLevel(window.matchMedia("(max-width: 480px)").matches ? 2 : 3);
-    sync();
-  }, []);
-  const [zoomLevel, setZoomLevel] = useState(1);
-  // Stage viewport in scroll-content pixels; synced (rAF-throttled) from
-  // scroll/resize so the floatbar can flip/clamp against what is visible.
-  const [stageView, setStageView] = useState({ x: 0, y: 0, w: 0, h: 0 });
-  const [onlyUnfinished, setOnlyUnfinished] = useState(false);
-  const [outlineSort, setOutlineSort] = useState<"tree" | "due">("tree");
-  const [topicColorFilter, setTopicColorFilter] = useState<TopicColor | null>(null);
-  const [outlineQuery, setOutlineQuery] = useState("");
-  const [committedQuery, setCommittedQuery] = useState("");
   const composingRef = useRef(false);
   const editComposingRef = useRef(false);
   const editRef = useRef<HTMLTextAreaElement | null>(null);
@@ -652,10 +608,6 @@ export function MindmapStudio() {
   const prevEditingRef = useRef<number | null>(null);
   const prevLinkRef = useRef<number | null>(null);
   const prevViewRef = useRef<"map" | "outline">("map");
-  const storedRail = useSyncExternalStore(subscribeStored, readStoredRail, getNullSnapshot);
-  const [railOverride, setRailOverride] = useState<boolean | null>(null);
-  const railOpen = railOverride ?? storedRail ?? false;
-  const setRailOpen = (open: boolean) => setRailOverride(open);
   const locked = active.locked === true;
   const [lockedSync, setLockedSync] = useState(locked);
   if (lockedSync !== locked) {
@@ -667,23 +619,7 @@ export function MindmapStudio() {
   const pomodoroLangRef = useRef(curLang);
   const pomodoroUiRef = useRef(ui);
   const pomodoroLockedRef = useRef(locked);
-  const storedRailWidth = useSyncExternalStore(subscribeStored, readStoredRailWidth, getNullSnapshot);
-  const [railWidthOverride, setRailWidthOverride] = useState<number | null>(null);
-  const railWidth = railWidthOverride ?? storedRailWidth ?? 300;
-  // ADR 0083: start from the server snapshot (1280) and sync on mount/resize,
-  // so the first client render matches SSR instead of branching on window.
-  const [vw, setVw] = useState(1280);
-  useEffect(() => {
-    const onResize = () => setVw(window.innerWidth);
-    onResize();
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-  const railMax = Math.min(480, Math.floor(vw * 0.45));
-  const railMin = Math.min(260, railMax);
-  const effRailWidth = Math.max(railMin, Math.min(railMax, railWidth));
-  const setRailWidth = (w: number) =>
-    setRailWidthOverride(Math.max(railMin, Math.min(railMax, Math.round(w))));
+  const { narrow, narrow480, firstNarrowRef, kbInset, vvHeight, vvBottom } = useViewport();
   const [cloudRecords, setCloudRecords] = useState<Record<string, CloudLinkRecord>>({});
   const [cloudDiscover, setCloudDiscover] = useState<{ candidates: DriveCandidate[]; scanned: boolean }>({ candidates: [], scanned: false });
   const [cloudDiscoverScanning, setCloudDiscoverScanning] = useState(false);
@@ -807,29 +743,6 @@ export function MindmapStudio() {
       alive = false;
     };
   }, []);
-  // ADR 0083: server-default initial values, synced in effects below.
-  const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 899px)");
-    const onChange = () => setNarrow(mq.matches);
-    onChange();
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  const [narrow480, setNarrow480] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 480px)");
-    const onChange = () => setNarrow480(mq.matches);
-    onChange();
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  // ADR 0083: read the breakpoint straight into the ref (refs render no
-  // HTML, so this cannot mismatch SSR) — the stage callback runs at commit,
-  // before the narrow480 mount sync, and must branch on the real width.
-  const firstNarrowRef = useRef(
-    typeof window !== "undefined" && window.matchMedia("(max-width: 899px)").matches,
-  );
   const [stopState, setStopState] = useState<{ narrow: boolean; stop: "expanded" | "collapsed" }>({
     narrow: false,
     stop: "expanded",
@@ -837,28 +750,6 @@ export function MindmapStudio() {
   const sheetStop = stopState.narrow === narrow ? stopState.stop : "expanded";
   const setSheetStop = (stop: "expanded" | "collapsed") => setStopState({ narrow, stop });
   const [dragSheetH, setDragSheetH] = useState<number | null>(null);
-  const [kbInset, setKbInset] = useState(0);
-  const [vvHeight, setVvHeight] = useState(800);
-  const [vvBottom, setVvBottom] = useState(800);
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const onResize = () => {
-      const inset = Math.max(0, window.innerHeight - vv.height);
-      setKbInset(inset);
-      setVvHeight(vv.height);
-      setVvBottom(vv.offsetTop + vv.height);
-      document.documentElement.style.setProperty("--keyboard-inset", `${inset}px`);
-    };
-    onResize();
-    vv.addEventListener("resize", onResize);
-    vv.addEventListener("scroll", onResize);
-    return () => {
-      vv.removeEventListener("resize", onResize);
-      vv.removeEventListener("scroll", onResize);
-      document.documentElement.style.removeProperty("--keyboard-inset");
-    };
-  }, []);
   // Keep the focused field in the bottom sheet above the keyboard: when the
   // keyboard opens/changes, scroll the active element inside the rail into view.
   useEffect(() => {
@@ -884,20 +775,11 @@ export function MindmapStudio() {
   const [shareListVersion, setShareListVersion] = useState(0);
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
-  const storedTheme = useSyncExternalStore(subscribeStored, readStoredTheme, getNullSnapshot);
   const cloudHeaderSupported = useSyncExternalStore(subscribeStored, readCloudHeaderSupported, getFalseSnapshot);
-  const [themeOverride, setThemeOverride] = useState<ThemeMode | null>(null);
-  const theme = themeOverride ?? storedTheme ?? "auto";
-  const setTheme = (value: ThemeMode) => setThemeOverride(value);
-  const [systemDark, setSystemDark] = useState<boolean>(() =>
-    typeof window !== "undefined" ? window.matchMedia("(prefers-color-scheme: dark)").matches : false,
-  );
-  useEffect(() => watchSystemTheme(setSystemDark), []);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
-  const stageRef = useRef<HTMLDivElement | null>(null);
   // ADR 0070: single mobile breakpoint (899px, same as the bottom sheet):
   // first load / entry auto-compacts the dock to the pill; tap expands.
   const [dockCollapsed, setDockCollapsed] = useState(() => narrow);
@@ -911,11 +793,8 @@ export function MindmapStudio() {
   const dockHRef = useRef(72);
   const [stageScrollTick, setStageScrollTick] = useState(0);
   const [rootMargin, setRootMargin] = useState({ l: 0, t: 0 });
-  const canvasRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const dragAbortRef = useRef<(() => void) | null>(null);
-  const zoomRef = useRef(1);
-  const pendingScrollRef = useRef<{ wx: number; wy: number; anchorX: number; anchorY: number } | null>(null);
   const stageSizeRef = useRef<{ w: number; h: number } | null>(null);
   const preserveCenterRef = useRef(false);
   const prevFocusRef = useRef(false);
@@ -952,17 +831,6 @@ export function MindmapStudio() {
     setLassoRectState(r);
   };
   const [dockZoomOpen, setDockZoomOpen] = useState(false);
-  // The flex-centred canvas (.km-center) sits behind an auto margin when
-  // the scaled canvas is smaller than the stage; every world<->screen
-  // scroll conversion must include that margin.
-  const marginFor = (stageW: number, stageH: number) => {
-    const c = canvasRef.current;
-    if (!c) return { x: 0, y: 0 };
-    return {
-      x: Math.max(0, (stageW - c.offsetWidth) / 2),
-      y: Math.max(0, (stageH - c.offsetHeight) / 2),
-    };
-  };
   // Dock/palette zoom keeps the stage centre fixed in world coordinates
   // (shift: zoom around centre, not the top-left scroll origin).
   const zoomKeepingCenter = (next: number) => {
@@ -984,58 +852,6 @@ export function MindmapStudio() {
     zoomRef.current = z1;
     setZoomLevel(z1);
   };
-  // Per-Bản-đồ view (centre in world coords + zoom), device-local only.
-  const VIEW_KEY = (id: string) => `kwanmind.view.v1:${id}`;
-  const saveView = (id: string) => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    const m = marginFor(stage.clientWidth, stage.clientHeight);
-    const z = zoomRef.current;
-    try {
-      window.localStorage.setItem(VIEW_KEY(id), JSON.stringify({
-        wx: (stage.scrollLeft - m.x + stage.clientWidth / 2) / z,
-        wy: (stage.scrollTop - m.y + stage.clientHeight / 2) / z,
-        zoom: z,
-      }));
-    } catch { /* device preference only */ }
-  };
-  useEffect(() => {
-    const id = lib.activeId;
-    const t = window.setTimeout(() => saveView(id), 300);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- stageView tick drives debounce via closure refs
-  }, [stageView, zoomLevel, lib.activeId]);
-  const restoredForRef = useRef<string | null>(null);
-  useEffect(() => {
-    const id = lib.activeId;
-    if (restoredForRef.current === id) return;
-    restoredForRef.current = id;
-    try {
-      const raw = window.localStorage.getItem(VIEW_KEY(id));
-      if (!raw) return;
-      const v = JSON.parse(raw) as { wx?: number; wy?: number; zoom?: number };
-      if (typeof v.wx !== "number" || typeof v.wy !== "number" || typeof v.zoom !== "number") return;
-      const raf = window.requestAnimationFrame(() => {
-        const stage = stageRef.current;
-        if (!stage) return;
-        pendingScrollRef.current = { wx: v.wx!, wy: v.wy!, anchorX: stage.clientWidth / 2, anchorY: stage.clientHeight / 2 };
-        zoomRef.current = v.zoom!;
-        setZoomLevel(v.zoom!);
-        // Same-zoom case: zoom effect never runs, apply next frame too.
-        window.requestAnimationFrame(() => {
-          const pend = pendingScrollRef.current;
-          const st = stageRef.current;
-          if (pend && st && restoredForRef.current === id) {
-            const m = marginFor(st.clientWidth, st.clientHeight);
-            st.scrollLeft = Math.max(0, m.x + pend.wx * v.zoom! - pend.anchorX);
-            st.scrollTop = Math.max(0, m.y + pend.wy * v.zoom! - pend.anchorY);
-            pendingScrollRef.current = null;
-          }
-        });
-      });
-      return () => window.cancelAnimationFrame(raf);
-    } catch { /* ignore corrupt view */ }
-  }, [lib.activeId]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing the centreRoot margin on zoom change
     setRootMargin({ l: 0, t: 0 });
@@ -1049,35 +865,6 @@ export function MindmapStudio() {
       pendingScrollRef.current = null;
     }
   }, [zoomLevel]);
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    let raf = 0;
-    const sync = () => {
-      raf = 0;
-      setStageView((v) => {
-        const next = {
-          x: stage.scrollLeft,
-          y: stage.scrollTop,
-          w: stage.clientWidth,
-          h: stage.clientHeight,
-        };
-        return v.x === next.x && v.y === next.y && v.w === next.w && v.h === next.h ? v : next;
-      });
-    };
-    const schedule = () => {
-      if (!raf) raf = window.requestAnimationFrame(sync);
-    };
-    schedule();
-    stage.addEventListener("scroll", schedule, { passive: true });
-    const ro = new ResizeObserver(schedule);
-    ro.observe(stage);
-    return () => {
-      stage.removeEventListener("scroll", schedule);
-      ro.disconnect();
-      if (raf) window.cancelAnimationFrame(raf);
-    };
-  }, [view]);
   // PO-CV4/PO-CS5: resizes never re-fit; they keep the view centre in map
   // coordinates. A height-only wobble under 80px (mobile URL bar) is
   // ignored entirely; entering/leaving Focus always re-anchors.
@@ -1328,33 +1115,12 @@ export function MindmapStudio() {
     }
   }, [session, lib, libEdited, active.state]);
 
-  useEffect(() => {
-    if (railOverride === null) return;
-    try {
-      localStorage.setItem(RAIL_KEY, railOverride ? "open" : "closed");
-    } catch {
-      // Preference is a nicety, not data.
-    }
-  }, [railOverride]);
-  useEffect(() => {
-    if (railWidthOverride === null) return;
-    try {
-      localStorage.setItem(RAIL_WIDTH_KEY, String(railWidthOverride));
-    } catch {
-      // Preference only.
-    }
-  }, [railWidthOverride]);
-
   // Offline shell, production builds only (dev keeps HMR uncached).
   useEffect(() => {
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register(basePathUrl("/sw.js")).catch(() => undefined);
     }
   }, []);
-
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
 
   const commit = (next: MapState) => {
     if (locked && !isCollapsedOnlyChange(map, next)) noteLockAttempt();
