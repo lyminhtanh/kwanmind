@@ -5500,11 +5500,14 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                                     labels={iconLabels}
                                     value={selTopic.icon}
                                     noneLabel={t.clearIcon}
+                                    locked={locked}
                                     onPick={(id) => {
+                                      if (locked) return;
                                       commit(setTopicIcon(map, sel, id));
                                       setIconPopSel(null);
                                     }}
                                     onRemove={() => {
+                                      if (locked) return;
                                       commit(setTopicIcon(map, sel, null));
                                       setIconPopSel(null);
                                     }}
@@ -5899,10 +5902,10 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             }}
             iconLabels={iconLabels}
             onPickIcon={(id) => {
-              if (selected) commit(setTopicIcon(map, selected.id, id));
+              if (selected && !locked) commit(setTopicIcon(map, selected.id, id));
             }}
             onRemoveIcon={() => {
-              if (selected) commit(setTopicIcon(map, selected.id, null));
+              if (selected && !locked) commit(setTopicIcon(map, selected.id, null));
             }}
             imageUrl={selected?.image ? imageUrls[selected.image.ref] ?? null : null}
             imageOverBudget={map.nodes.reduce((sum, n) => sum + (n.image?.bytes ?? 0), 0) > 50 * 1024 * 1024}
