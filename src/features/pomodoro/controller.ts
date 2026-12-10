@@ -18,7 +18,7 @@ import {
   type PomodoroSettings,
   type PomodoroTimer,
 } from "./engine.ts";
-import { appendSession, countSessionsFor, defaultStored, parseStoredPomodoro, type PomodoroStored } from "./storage.ts";
+import { appendSession, countSessionsFor, defaultStored, lastSessionFor, parseStoredPomodoro, totalMinutesFor, type PomodoroStored } from "./storage.ts";
 
 export interface PomodoroSnapshot {
   settings: PomodoroSettings;
@@ -28,6 +28,10 @@ export interface PomodoroSnapshot {
   progress: number;
   /** Completed sessions on the topic this timer is (or was) attached to. */
   topicSessionCount: number;
+  /** Most recent completed session on that topic, or null when none yet. */
+  topicLastSession: PomodoroStored["sessions"][number] | null;
+  /** Total work minutes across that topic's completed sessions. */
+  topicTotalMinutes: number;
 }
 
 export interface PomodoroController {
@@ -75,6 +79,8 @@ export function createPomodoroController(ports: FeaturePorts): PomodoroControlle
       remainingMs: remainingMs(timer, now),
       progress: progress(timer, stored.settings, now),
       topicSessionCount: countSessionsFor(stored.sessions, timer.topicId ?? timer.pendingDoneTopicId),
+      topicLastSession: lastSessionFor(stored.sessions, timer.topicId ?? timer.pendingDoneTopicId),
+      topicTotalMinutes: totalMinutesFor(stored.sessions, timer.topicId ?? timer.pendingDoneTopicId),
     };
   };
 

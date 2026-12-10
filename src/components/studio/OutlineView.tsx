@@ -36,6 +36,9 @@ interface Props {
   query: string;
   noResultsText: string;
   textOf: (topic: Topic) => string;
+  /** Second-language line under the topic name (null = none for that topic). */
+  secondTextOf?: (topic: Topic) => string | null;
+  secondLangCode?: string | null;
   /** Current UI language code; matches only there need no badge. */
   currentLang?: string;
   /** Template with {lang}/{where} naming where a hit matched (multi-language search). */
@@ -51,7 +54,7 @@ interface Props {
   onColorFilter?: (c: TopicColor | null) => void;
   colorLabels?: Record<TopicColor, string>;
   allColorLabel?: string;
-  dueLabels?: { today: string; overdue1: string; overdue: string; in1: string; inDays: string; done: string; milestone?: string };
+  dueLabels?: { today: string; overdue1: string; overdue: string; in1: string; inDays: string; done: string; milestone?: string; recurDaily?: string; recurWeekly?: string; recurMonthly?: string };
   // ADR 0048 inline editing (host wires these through commit()).
   selectedId?: number;
   locked?: boolean;
@@ -123,7 +126,14 @@ export function OutlineView(p: Props) {
     const st = dueStatus(n, today); const diff = dueDayDiff(n.due, today);
     const text = st === "milestone" ? (diff < 0 ? (p.dueLabels.milestone ?? n.due) : diff === 0 ? p.dueLabels.today : diff === 1 ? p.dueLabels.in1 : p.dueLabels.inDays.replace("{n}", String(diff))) : st === "overdue" ? (diff === -1 ? p.dueLabels.overdue1 : p.dueLabels.overdue.replace("{n}", String(-diff))) : st === "today" ? p.dueLabels.today : st === "upcoming" ? (diff === 1 ? p.dueLabels.in1 : p.dueLabels.inDays.replace("{n}", String(diff))) : st === "done" ? p.dueLabels.done : null;
     if (!text) return null;
-    return (<span className="km-duebadge" data-due-status={st} aria-label={`${n.due}: ${text}`}>{st === "overdue" ? "⚠ " : ""}{n.due} · {text}</span>);
+    const recur = n.rpt === "daily" ? p.dueLabels.recurDaily : n.rpt === "weekly" ? p.dueLabels.recurWeekly : n.rpt === "monthly" ? p.dueLabels.recurMonthly : undefined;
+    const prefix = recur ? `↻ ${recur} · ` : "";
+    return (<span className="km-duebadge" data-due-status={st} aria-label={`${prefix}${n.due}: ${text}`}>{st === "overdue" ? "⚠ " : ""}{prefix}{n.due} · {text}</span>);
+  };
+  const secondLine = (n: Topic) => {
+    if (editing === n.id) return null;
+    const t = p.secondTextOf?.(n);
+    return t ? <span className="km-ol-second" lang={p.secondLangCode ?? undefined}>{t}</span> : null;
   };
   const checkbox = (n: Topic) => n.done !== null ? (<input type="checkbox" aria-label={textOf(n)} checked={n.done} onChange={(e) => onToggleDone(n.id, e.target.checked)} />) : null;
 
@@ -363,7 +373,7 @@ export function OutlineView(p: Props) {
     return (
       <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={dimmed.has(n.id) ? "color-dim" : undefined}
         onDragOver={(e) => dropHandlers.onDragOver(e)} onDrop={(e) => dropHandlers.onDrop(e, n.id)}>
-        {grip(n)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}
+        {grip(n)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}
         {ordered.length ? <ul>{ordered.map(renderNode)}</ul> : null}
       </li>
     );
@@ -374,7 +384,7 @@ export function OutlineView(p: Props) {
     if (n.id !== 1 && !unfinishedIds.has(n.id)) return null;
     return (
       <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={dimmed.has(n.id) ? "color-dim" : undefined}>
-        {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}
+        {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}
         {kidNodes.length ? <ul>{kidNodes}</ul> : null}
       </li>
     );

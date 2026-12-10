@@ -119,6 +119,13 @@ export function PomodoroPanel({ t, controller, onClose }: { t: StudioStrings; co
       ) : null}
 
       <p className="km-lb">{t.pomodoroSessionsDone.replace("{n}", String(snapshot.topicSessionCount))}</p>
+      {snapshot.topicLastSession ? (
+        <p className="km-lb">
+          {t.pomodoroLastSession
+            .replace("{date}", new Date(snapshot.topicLastSession.endedAt).toLocaleDateString())
+            .replace("{minutes}", String(snapshot.topicTotalMinutes))}
+        </p>
+      ) : null}
 
       <div className="km-pomodoro-toggles">
         <label>

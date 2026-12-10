@@ -13,6 +13,7 @@ import {
   normalizeExternalUrl,
   sanitizeAttachments,
   sanitizeDueDate,
+  sanitizeRecurrence,
   sanitizeNodeImage,
   type AttachmentRef,
   type LangMap,
@@ -50,6 +51,7 @@ function toClipboardTopic(state: MapState, n: Topic): ClipboardTopic {
   if (n.icon) out.i = n.icon;
   if (n.url) out.u = n.url;
   if (n.due) out.due = n.due;
+  if (n.due && n.rpt && n.done !== null) out.rpt = n.rpt;
   if (n.shape && n.shape !== "rounded") out.s = n.shape;
   if (n.color && n.color !== "neutral") out.col = n.color;
   if (n.image) out.im = { r: n.image.ref, h: n.image.hash, b: n.image.bytes, w: n.image.w, ht: n.image.h, m: n.image.mime };
@@ -116,6 +118,7 @@ function cleanTopic(raw: unknown, depth: number): ClipboardTopic | null {
   if (typeof o.i === "string" && (TOPIC_ICON_IDS as readonly string[]).includes(o.i)) out.i = o.i;
   const url = normalizeExternalUrl(o.u); if (url) out.u = url;
   const due = sanitizeDueDate(o.due); if (due) out.due = due;
+  const rpt = sanitizeRecurrence(o.rpt); if (due && rpt && out.done !== null) out.rpt = rpt;
   if (typeof o.s === "string" && (TOPIC_SHAPE_IDS as readonly string[]).includes(o.s) && o.s !== "rounded") out.s = o.s;
   if (typeof o.col === "string") out.col = o.col;
   const im = sanitizeNodeImage(o.im); if (im) out.im = { r: im.ref, h: im.hash, b: im.bytes, w: im.w, ht: im.h, m: im.mime };
@@ -168,7 +171,7 @@ export function pasteTopicBranch(
     if (t.at?.length) { const r = sanitizeAttachments(t.at.map((a) => ({ ...a, i: newAttachmentId() }))); attachments = r.ok.length ? r.ok : null; }
     nodes.push({
       id, text: { ...t.t }, def: { ...(t.d ?? {}) }, done: t.done ?? null, parent: par, level,
-      icon: (t.i as Topic["icon"]) ?? null, url: t.u ?? null, due: t.due ?? null,
+      icon: (t.i as Topic["icon"]) ?? null, url: t.u ?? null, due: t.due ?? null, rpt: sanitizeRecurrence(t.rpt),
       shape: (t.s as Topic["shape"]) ?? null, color: (t.col as Topic["color"]) ?? null,
       image: sanitizeNodeImage(t.im), attachments, x: 0, y: 0, collapsed: !!t.collapsed,
     });

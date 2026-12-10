@@ -64,6 +64,7 @@ import {
   expandAncestors,
   setDone,
   setDue,
+  setRecurrence,
   shouldOpenOutlineFirst,
   setLevel,
   setText,
@@ -223,6 +224,7 @@ import type { TopicIconId } from "@/lib/topic-icon-paths";
 import { JsonPanel } from "./studio/JsonPanel";
 import { LibraryPanel } from "./studio/LibraryPanel";
 import { NotePanel, type AsideRow } from "./studio/NotePanel";
+import { ImageViewer } from "./studio/ImageViewer";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { Sprout } from "./studio/Sprout";
@@ -797,18 +799,20 @@ export function MindmapStudio() {
   };
   const tbBtnRef = useRef<HTMLButtonElement | null>(null);
   const [ioOpen, setIoOpen] = useState(false);
+  const [ioInitialTab, setIoInitialTab] = useState<"file" | "cloud">("file");
   // ADR 0037: shared-map read-only view decoded from `#map=`; never touches the library until explicit save.
   const [sharedMap, setSharedMap] = useState<MapState | null>(null);
+  const [sharedCreatedAt, setSharedCreatedAt] = useState<number | undefined>(undefined);
   const [sharedError, setSharedError] = useState(false);
   useEffect(() => {
     // Lazy (ADR 0045): share-link chunk loads only when a #map= link is opened.
     if (!window.location.hash.startsWith("#map=")) return;
     let cancelled = false;
     void (async () => {
-      const { shareFragmentFromHash, decodeShareFragment } = await import("@/lib/share-link");
+      const { shareFragmentFromHash, decodeShareFragmentMeta } = await import("@/lib/share-link");
       const frag = shareFragmentFromHash(window.location.hash);
       if (!frag) return;
-      try { const s = await decodeShareFragment(frag); if (!cancelled) setSharedMap(s); }
+      try { const { state: s, createdAt } = await decodeShareFragmentMeta(frag); if (!cancelled) { setSharedMap(s); setSharedCreatedAt(createdAt); } }
       catch { if (!cancelled) setSharedError(true); }
     })();
     return () => { cancelled = true; };
@@ -1096,7 +1100,7 @@ export function MindmapStudio() {
   // HTML, so this cannot mismatch SSR) — the stage callback runs at commit,
   // before the narrow480 mount sync, and must branch on the real width.
   const firstNarrowRef = useRef(
-    typeof window !== "undefined" && window.matchMedia("(max-width: 480px)").matches,
+    typeof window !== "undefined" && window.matchMedia("(max-width: 899px)").matches,
   );
   const [stopState, setStopState] = useState<{ narrow: boolean; stop: "expanded" | "collapsed" }>({
     narrow: false,
@@ -1149,6 +1153,7 @@ export function MindmapStudio() {
   const gripMovedRef = useRef(false);
   const [ioText, setIoText] = useState("");
   const [shareOver, setShareOver] = useState<{ length: number; overBy: number; max: number } | null>(null);
+  const [shareListVersion, setShareListVersion] = useState(0);
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
   const storedTheme = useSyncExternalStore(subscribeStored, readStoredTheme, getNullSnapshot);
@@ -1563,6 +1568,10 @@ export function MindmapStudio() {
   const presentStepObj = presentation ? presentation.steps[Math.min(presentIndex, presentation.steps.length - 1)] : null;
   const presentTopicId = presentStepObj?.kind === "topic" ? presentStepObj.topicId : null;
   const presentAtEnd = !!presentation && presentIndex >= presentation.steps.length;
+  // ADR 0087 §3 (amended): at the last sibling branch there is no next branch —
+  // the button is blocked (aria-disabled, reason at the button) and B is a no-op;
+  // only pressing Tiếp at the final step ends the walk.
+  const presentAtLastBranch = !!presentation && !presentAtEnd && presentationNextBranchIndex(presentation.snapshotState, presentation.steps, presentIndex, presentation.scopeRootId) >= presentation.steps.length;
   const presentNotesText = (() => {
     if (!presentation || presentTopicId === null) return "";
     const topic = getTopic(presentation.snapshotState, presentTopicId);
@@ -2058,7 +2067,9 @@ export function MindmapStudio() {
   const goPresentNextBranch = () => {
     const sess = presentationRef.current;
     if (!sess) return;
-    goPresentStep(presentationNextBranchIndex(sess.snapshotState, sess.steps, presentIndex, sess.scopeRootId));
+    const idx = presentationNextBranchIndex(sess.snapshotState, sess.steps, presentIndex, sess.scopeRootId);
+    if (idx >= sess.steps.length) return; // last branch: blocked no-op, never ends the walk
+    goPresentStep(idx);
   };
 
   const exitPresentation = () => {
@@ -2427,6 +2438,37 @@ export function MindmapStudio() {
     });
   };
 
+  // PO4 mobile default: on narrow-but-not-phone widths (481–899px) the
+  // first load frames only Chủ đề gốc + its direct children (cấp 1) at a
+  // readable zoom (capped 1.0), never the whole tree tiny; "Vừa khung"
+  // stays the explicit fit-all command. ≤480px keeps PO-M5 exactly.
+  const applyRootLevelFit = (stage: HTMLDivElement) => {
+    const rootIds = new Set(visible.filter((n) => n.parent === 0).map((n) => n.id));
+    if (!rootIds.size) return false;
+    const subset = sizedVisible.filter((_, i) => {
+      const n = visible[i];
+      return n.parent === 0 || (n.parent !== undefined && rootIds.has(n.parent));
+    });
+    const bounds = boundsOfSized(subset);
+    if (!bounds) return false;
+    const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: dockHRef.current + 16 });
+    const zoom = Math.min(1, Math.max(FIT_MIN_ZOOM, fit.zoom));
+    lastFitZoomRef.current = null;
+    zoomRef.current = zoom;
+    setZoomLevel(zoom);
+    pendingScrollRef.current = { wx: bounds.x + bounds.width / 2, wy: bounds.y + bounds.height / 2, anchorX: fit.centerX, anchorY: fit.centerY };
+    window.requestAnimationFrame(() => {
+      const pend = pendingScrollRef.current;
+      if (pend && stageRef.current === stage) {
+        const m = marginFor(stage.clientWidth, stage.clientHeight);
+        stage.scrollLeft = Math.max(0, m.x + pend.wx * zoom - pend.anchorX);
+        stage.scrollTop = Math.max(0, m.y + pend.wy * zoom - pend.anchorY);
+        pendingScrollRef.current = null;
+      }
+    });
+    return true;
+  };
+
   // Switching to Balanced frames the tree once (ADR 0034): the new
   // arrangement has never been seen, so fit it like a first load.
   const balancedFitSeqRef = useRef(0);
@@ -2662,6 +2704,7 @@ export function MindmapStudio() {
           setView("outline");
           return;
         }
+        if (el.clientWidth > 480 && applyRootLevelFit(el)) return;
         const root = getTopic(displayMap, 1);
         if (root) {
           // ADR 0067: a forest anchors on the bounds centre; a single-root
@@ -2688,6 +2731,7 @@ export function MindmapStudio() {
       // frame, and the flag must survive so the remount can re-apply.
       outlineFirstPendingRef.current = false;
       const stage = stageRef.current;
+      if (stage && stage.clientWidth > 480 && applyRootLevelFit(stage)) return;
       const root = getTopic(displayMap, 1);
       if (stage && root) {
         if (rootsOf(displayMap).length > 1 && treeBounds) {
@@ -3277,8 +3321,18 @@ export function MindmapStudio() {
   };
   const slugMapName = (name: string) =>
     name.replace(/[^\p{L}\p{N}+-]+/gu, "-").replace(/^-+|-+$/g, "") || "kwanmind-map";
+  // Download names carry a local YYYYMMDD-HHmm stamp so re-exporting the same
+  // Bản đồ does not overwrite the previous download (content format unchanged).
+  const exportFileName = (name: string, ext: "json" | "opml") => {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+    return `${slugMapName(name)}-${stamp}.${ext}`;
+  };
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
+  const [viewerImageSrc, setViewerImageSrc] = useState<string | null>(null);
+  const nodeImgTapRef = useRef<{ x: number; y: number } | null>(null);
   const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>({});
   const attachmentRefsKey = map.nodes.flatMap((n) => (n.attachments ?? []).map((a) => a.ref)).join(",");
   useEffect(() => { let alive = true; if (!map.nodes.some((n) => n.attachments?.length)) return; void import("@/lib/node-image").then(({ loadAttachmentUrls }) => loadAttachmentUrls(map)).then((u) => { if (alive) setAttachmentUrls(u); }).catch(() => {}); return () => { alive = false; }; // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3465,14 +3519,14 @@ export function MindmapStudio() {
             return false;
           }
         }
-        const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: rec.fileName, content: blob, mimeType: "application/json", existingId: rec.fileId });
+        const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: rec.fileName, content: blob, mimeType: "application/json", existingId: rec.fileId, appProperties: { kwanmindEntryId: entryId, kwanmindSavedAt: new Date().toISOString() } });
         await applyCloudRecord({ ...rec, fileName: uploaded.name || rec.fileName, content });
         setCloudLastErrorKind(null);
         ioFeedback(t.savedToCloud, false);
         return true;
       }
       const fileName = driveFileNameFor(entryId, active.name);
-      const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: fileName, content: blob, mimeType: "application/json" });
+      const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: fileName, content: blob, mimeType: "application/json", appProperties: { kwanmindEntryId: entryId, kwanmindSavedAt: new Date().toISOString() } });
       await applyCloudRecord({ backend: "drive", entryId, fileName: uploaded.name || fileName, content, fileId: uploaded.id });
       setCloudLastErrorKind(null);
       ioFeedback(t.savedToCloud, false);
@@ -3506,9 +3560,9 @@ export function MindmapStudio() {
       setCloudDiscover((v) => ({ ...v, scanned: true }));
     } finally { setCloudDiscoverScanning(false); }
   };
-  // ADR 0090 slice: import ONE explicitly confirmed Drive file. The JSON has
-  // no full entryId (appProperties deferred), so the import mints a fresh
-  // entryId and links it to this Drive fileId with trace = downloaded content.
+  // ADR 0090: import ONE explicitly confirmed Drive file, or manually link it
+  // to the single local entry its id8 matched. Full entryId comes from
+  // appProperties when present; otherwise a fresh entryId is minted.
   const importCloudDiscover = async (fileId: string) => {
     const cand = cloudDiscover.candidates.find((c) => c.id === fileId);
     if (!cand) return;
@@ -3519,8 +3573,19 @@ export function MindmapStudio() {
       try { parsed = parseMindmapTextDetailed(text); } catch (err) {
         ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true); return;
       }
+      // ADR 0090 Dec.3 manual link: id8 matched exactly one local entry and
+      // the person chose this file for it — link that entry (trace = cloud
+      // content) without overwriting its local state; never guess otherwise.
+      if (cand.match === "id8-local" && cand.localEntryId) {
+        await applyCloudRecord({ backend: "drive", entryId: cand.localEntryId, fileName: cand.name, content: serializeMap(parsed.state), fileId });
+        setCloudDiscover((v) => ({ ...v, candidates: v.candidates.filter((c) => c.id !== fileId) }));
+        ioFeedback(t.cloudDiscoverLinked.replace("{name}", cand.name), false);
+        return;
+      }
       // eslint-disable-next-line react-hooks/purity -- event-handler id/timestamp
-      const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
+      const entryId = cand.entryId && !lib.entries.some((e) => e.id === cand.entryId)
+        ? cand.entryId
+        : (globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`);
       const name = cand.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
       const flushed = withActiveState(lib, map, active.updatedAt);
       // eslint-disable-next-line react-hooks/purity -- event-handler timestamp
@@ -3625,6 +3690,12 @@ export function MindmapStudio() {
       let copied = false;
       try { await navigator.clipboard.writeText(full); copied = true; } catch { /* show in panel text */ }
       setIoText(full);
+      // ADR 0093 Decision 3: remember this link on this device only.
+      try {
+        const { recordCreatedShareLink } = await import("@/lib/share-list");
+        recordCreatedShareLink({ title: mapTitle(map), createdAt: Date.now(), url: full });
+        setShareListVersion((v) => v + 1);
+      } catch { /* storage unavailable: link still copied/shown */ }
       ioFeedback(copied ? t.shareCopied : t.shareCopyFailed, !copied);
     } catch (e) {
       if (e instanceof ShareLinkError && e.code === "too-large") ioFeedback(t.shareTooLarge.replace("{max}", String(SHARE_MAX_CHARS)), true);
@@ -3680,7 +3751,7 @@ export function MindmapStudio() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${slugMapName(active.name)}.opml`;
+    a.download = exportFileName(active.name, "opml");
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     ioFeedback(
@@ -4080,7 +4151,7 @@ export function MindmapStudio() {
       const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${slugMapName(active.name)}.json`;
+      a.download = exportFileName(active.name, "json");
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
       setIoErr(false);
@@ -4438,6 +4509,7 @@ export function MindmapStudio() {
   const cloudTogglesPanel = true;
   const onCloudPress = () => {
     if (activeCloudStatus === "saving") return;
+    if (!ioOpen) setIoInitialTab("cloud");
     setIoOpen((v) => !v);
   };
   const cloudPanelInfo = {
@@ -4604,7 +4676,7 @@ export function MindmapStudio() {
       cmd("focus", V.focusMode, E.focusMode, enterFocus),
       cmd("history", V.historyTitle, E.historyTitle, () => setHistoryOpen(true)),
       cmd("png", V.exportPng, E.exportPng, () => void exportPng()),
-      cmd("filemap", V.fileMap, E.fileMap, () => setIoOpen((v) => !v)),
+      cmd("filemap", V.fileMap, E.fileMap, () => { setIoInitialTab("file"); setIoOpen((v) => !v); }),
       cmd("guide", V.guideAssistant, E.guideAssistant, () => setGuideOpen(true)),
       cmd("present", V.present, E.present, enterPresentation),
     );
@@ -4867,7 +4939,7 @@ export function MindmapStudio() {
                     <button ref={backBtnRef} className="km-backbtn" onClick={backToMore}>
                       {"← "}{t.backBtn}{" — "}{t.moreActions}
                     </button>
-<div className="km-lb">{t.themeGroup}</div>
+<div className="km-lb">{t.themeGroup} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.themeGroup}>
                   {(
                     [
@@ -4882,7 +4954,7 @@ export function MindmapStudio() {
                     </button>
                   ))}
                 </div>
-                <div className="km-lb">{t.canvasStyle}</div>
+                <div className="km-lb">{t.canvasStyle} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.canvasStyle}>
                   {(
                     [
@@ -4971,7 +5043,7 @@ export function MindmapStudio() {
                 </button>
                 <>
                 <span className="km-sep km-seph" aria-hidden="true" />
-                <div className="km-lb">{t.layoutGroup}</div>
+                <div className="km-lb">{t.layoutGroup} · {t.scopeThisMap}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.layoutGroup}>
                   <button className={mode === "auto" ? "on" : ""} aria-pressed={mode === "auto"} onClick={() => chooseMode("auto")}>
                     {t.layoutAuto}
@@ -4990,7 +5062,7 @@ export function MindmapStudio() {
                   </button>
                 </div>
                 </>
-                <div className="km-lb">{t.uiLanguage}</div>
+                <div className="km-lb">{t.uiLanguage} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.uiLanguage}>
                   <button className={ui === "vi" ? "on" : ""} aria-label={`${t.uiLanguage}: ${t.langVi}`} aria-pressed={ui === "vi"} onClick={() => setUi("vi")}>
                     {t.langVi}
@@ -5020,7 +5092,7 @@ export function MindmapStudio() {
                   <span>{t.branchHull}</span>
                   <span aria-hidden="true" className={`km-togglepill${hullOn ? " on" : ""}`}>{hullOn ? t.featureOn : t.featureOff}</span>
                 </button>
-                <div className="km-lb">{t.textSize}</div>
+                <div className="km-lb">{t.textSize} · {t.scopeThisDevice}</div>
                 <div className="km-seg km-popseg" role="group" aria-label={t.textSize}>
                   <button
                     aria-label={t.textSmaller}
@@ -5096,7 +5168,7 @@ export function MindmapStudio() {
                   <button role="menuitem" onClick={() => { closeMore(); void exportPdf(); }}>
                     {t.exportPdf}
                   </button>
-                  <button role="menuitem" onClick={() => { setIoOpen((v) => !v); closeMore(); }}>
+                  <button role="menuitem" onClick={() => { setIoInitialTab("file"); setIoOpen((v) => !v); closeMore(); }}>
                     {t.fileMap}
                   </button>
                   <button role="menuitem" data-save-template-menu="true" onClick={() => { closeMore(); saveCurrentAsUserTemplate(); }}>
@@ -5191,6 +5263,7 @@ export function MindmapStudio() {
           <div role="region" aria-label={t.shareReadonlyTitle} style={{ marginBottom: 12, border: "1px solid var(--line, #ccc)", borderRadius: 10, padding: 12, background: "var(--surface, #fff)" }}>
             <strong>{t.shareReadonlyTitle}: {mapTitle(sharedMap)}</strong>
             <p className="km-hint">{t.shareReadonlyNote}</p>
+            {sharedCreatedAt ? <p className="km-hint">{t.shareCreatedOn.replace("{date}", new Date(sharedCreatedAt).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US"))}</p> : null}
             <button onClick={saveSharedCopy}>{t.saveCopyToLibrary}</button>
             <div style={{ overflow: "auto", position: "relative", height: 360, marginTop: 10 }}>
               <svg style={{ position: "absolute", inset: 0 }} width={Math.max(...sharedMap.nodes.map((n) => n.x + 220), 640)} height={Math.max(...sharedMap.nodes.map((n) => n.y + 60), 360)} aria-hidden="true">
@@ -5233,6 +5306,7 @@ export function MindmapStudio() {
             onShareLink={() => void createShareLink()}
             onSharePage={() => void exportSharePage()}
             shareOver={shareOver}
+            shareListVersion={shareListVersion}
             onPublishPage={() => void exportPublishPage()}
             mapName={active.name}
             onClose={() => { setIoOpen(false); setShareOver(null); focusCloudBtn(); }}
@@ -5240,6 +5314,7 @@ export function MindmapStudio() {
             extAiFolders={lib.folders}
             extAiEntries={lib.entries.filter((e) => !e.trashedAt).map((e) => ({ name: e.name, folderId: e.folderId ?? null }))}
             onAskAssistant={(q) => openGuideWith(q)}
+            initialTab={ioInitialTab}
             multiLang={map.langs.length > 1}
           />
         ) : null}
@@ -5426,7 +5501,10 @@ export function MindmapStudio() {
                           }}
                         >
                           {n.image && imageUrls[n.image.ref] ? (
-                            <img className="km-nodeimg" src={imageUrls[n.image.ref]} alt="" draggable={false} />
+                            <img className="km-nodeimg" src={imageUrls[n.image.ref]} alt="" draggable={false} data-testid="node-image"
+                              onPointerDown={(e) => { nodeImgTapRef.current = { x: e.clientX, y: e.clientY }; }}
+                              onPointerUp={(e) => { const d = nodeImgTapRef.current; nodeImgTapRef.current = null; if (!d || presentation) return; if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return; e.preventDefault(); e.stopPropagation(); setViewerImageSrc(imageUrls[n.image!.ref] ?? null); }}
+                              onClick={(e) => e.stopPropagation()} />
                           ) : null}
                           {n.id === 1 ? <Sprout /> : null}
                           {n.done !== null ? (
@@ -5889,8 +5967,10 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       </button>
                       <button
                         type="button"
-                        aria-label={t.presentNextBranch}
-                        title={`${t.presentNextBranch} (B)`}
+                        className={presentAtLastBranch ? "km-ol-blocked" : undefined}
+                        aria-disabled={presentAtLastBranch || undefined}
+                        aria-label={presentAtLastBranch ? `${t.presentNextBranch} — ${t.presentLastBranchReason}` : t.presentNextBranch}
+                        title={presentAtLastBranch ? `${t.presentNextBranch} — ${t.presentLastBranchReason} (B)` : `${t.presentNextBranch} (B)`}
                         onClick={() => goPresentNextBranch()}
                       >
                         <span aria-hidden="true">{"»"}</span>
@@ -5963,6 +6043,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 query={committedQuery}
                 noResultsText={t.noResults}
                 textOf={(topic) => textOf(topic)}
+                secondTextOf={(topic) => (showSecondLine(topic) ? topic.text[secondLangCode as string] : null)}
+                secondLangCode={secondLangCode}
                 currentLang={curLang}
                 searchMatchedIn={t.searchMatchedIn}
                 searchWhereText={t.searchWhereText}
@@ -6022,7 +6104,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onColorFilter={setTopicColorFilter}
                 colorLabels={topicColorLabels}
                 allColorLabel={t.topicColorAll}
-                dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone, milestone: t.dueMilestone }}
+                dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone, milestone: t.dueMilestone, recurDaily: t.rptDaily, recurWeekly: t.rptWeekly, recurMonthly: t.rptMonthly }}
               />
             )}
 
@@ -6139,6 +6221,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             onJump={goToTopic}
             iconValue={selected?.icon ?? null}
             dueValue={selected?.due ?? null}
+            rptValue={selected?.rpt ?? null}
+            onRptChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setRecurrence(map, selected.id, v)); } : undefined}
             onDueChange={selected ? (v) => { if (!locked) commit(setDue(map, selected.id, v)); } : undefined}
             dueIsMilestone={selected ? selected.done === null : undefined}
             externalUrl={selected?.url ?? null}
@@ -6478,6 +6562,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           </div>
         </div>
       ) : null}
+      {viewerImageSrc ? <ImageViewer src={viewerImageSrc} alt={t.viewImageFull} closeLabel={t.closeImageViewer} onClose={() => setViewerImageSrc(null)} /> : null}
       {paletteOpen ? (
         <div className="km-helpwrap">
           <button
@@ -6500,7 +6585,24 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                   const ancestorLabel = textOf(cur);
                   if (ancestorLabel) path.unshift(ancestorLabel);
                 }
-                return [{ id: n.id, label, ...(path.length ? { path } : {}) }];
+                // EU v6 luồng 18 điểm 1: search every language's text + Định nghĩa,
+                // like the Dàn ý (searchOutlineDetailed), not only the current label.
+                const langs = [...new Set([...session.map.langs, ...Object.keys(n.text), ...Object.keys(n.def)])];
+                const searchParts: string[] = [];
+                const searchVariants: { field: "text" | "def"; lang: string | null; text: string }[] = [];
+                const seenVariant = new Set<string>();
+                for (const lang of langs) {
+                  for (const field of ["text", "def"] as const) {
+                    const value = field === "text" ? n.text[lang] : n.def[lang];
+                    if (!value) continue;
+                    searchParts.push(value);
+                    if (field === "def" || lang !== curLang) {
+                      const key = `${field}\0${lang}\0${value}`;
+                      if (!seenVariant.has(key)) { seenVariant.add(key); searchVariants.push({ field, lang, text: value }); }
+                    }
+                  }
+                }
+                return [{ id: n.id, label, ...(path.length ? { path } : {}), searchText: searchParts.join("\n"), ...(searchVariants.length ? { searchVariants } : {}) }];
               })}
               onSelectTopic={goToSearchResult}
               onClose={() => setPaletteOpen(false)}
