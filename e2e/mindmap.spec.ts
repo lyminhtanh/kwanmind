@@ -1683,7 +1683,7 @@ test("expand all and collapse all are single undo steps; palette redo reapplies"
   // Collapsed branch button shows "+ {n}" — node 2's sample branch hides 3 topics (3, 4 and 5 under 3).
   await expect(page.locator('[data-node-id="2"] .cb')).toHaveText("+ 3");
   await expect(page.locator('[data-node-id="2"] .cb')).toHaveAttribute("aria-label", "Mở rộng Chủ đề — 3 Chủ đề đang ẩn");
-  await expect(page.locator(".km-floatbar").getByRole("button", { name: "Mở rộng Chủ đề", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".km-floatbar").getByRole("button", { name: /^Mở rộng Chủ đề/ })).toHaveAttribute("aria-expanded", "false");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Mở rộng tất cả" }).click();
   await expect(page.locator('[data-node-id="2"] .cb')).toHaveText("−");
