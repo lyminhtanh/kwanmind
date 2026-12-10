@@ -773,6 +773,7 @@ export function MindmapStudio() {
   // scroll/resize so the floatbar can flip/clamp against what is visible.
   const [stageView, setStageView] = useState({ x: 0, y: 0, w: 0, h: 0 });
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
+  const [outlineSort, setOutlineSort] = useState<"tree" | "due">("tree");
   const [topicColorFilter, setTopicColorFilter] = useState<TopicColor | null>(null);
   const [outlineQuery, setOutlineQuery] = useState("");
   const [committedQuery, setCommittedQuery] = useState("");
@@ -5179,6 +5180,10 @@ export function MindmapStudio() {
               <span>{t.onlyUnfinished}</span>
               <span aria-hidden="true" className={`km-togglepill${onlyUnfinished ? " on" : ""}`}>{onlyUnfinished ? t.featureOn : t.featureOff}</span>
             </button>
+            <select aria-label={t.outlineSortLabel} title={t.outlineSortLabel} value={outlineSort} onChange={(e) => setOutlineSort(e.target.value === "due" ? "due" : "tree")}>
+              <option value="tree">{t.outlineSortTree}</option>
+              <option value="due">{t.outlineSortDue}</option>
+            </select>
           </div>
         ) : null}
 
@@ -5951,6 +5956,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 root={getTopic(displayMap, 1) as Topic}
                 maxLevel={maxLevel}
                 onlyUnfinished={onlyUnfinished}
+                outlineSort={outlineSort}
                 emptyText={t.emptyOutline}
                 query={committedQuery}
                 noResultsText={t.noResults}

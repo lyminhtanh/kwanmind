@@ -30,6 +30,8 @@ interface Props {
   root: Topic;
   maxLevel: number;
   onlyUnfinished: boolean;
+  /** Display-only sort (tree order stays stored order). Default "tree". */
+  outlineSort?: "tree" | "due";
   emptyText: string;
   query: string;
   noResultsText: string;
@@ -357,11 +359,12 @@ export function OutlineView(p: Props) {
 
   const renderNode = (n: Topic): ReactNode => {
     const kids = childrenOf(displayMap, n.id).filter((c) => c.level <= maxLevel);
+    const ordered = p.outlineSort === "due" ? [...kids].sort((a, b) => compareDue(a, b, today)) : kids;
     return (
       <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={dimmed.has(n.id) ? "color-dim" : undefined}
         onDragOver={(e) => dropHandlers.onDragOver(e)} onDrop={(e) => dropHandlers.onDrop(e, n.id)}>
         {grip(n)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}
-        {kids.length ? <ul>{kids.map(renderNode)}</ul> : null}
+        {ordered.length ? <ul>{ordered.map(renderNode)}</ul> : null}
       </li>
     );
   };
