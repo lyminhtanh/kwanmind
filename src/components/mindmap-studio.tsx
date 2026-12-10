@@ -807,6 +807,7 @@ export function MindmapStudio() {
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [frOpen, setFrOpen] = useState(false);
+  const [frFocusField, setFrFocusField] = useState<"find" | "replace">("find");
   const frReturnRef = useRef<HTMLElement | null>(null);
   const [defFocused, setDefFocused] = useState(false);
   const [tbMenuSel, setTbMenuSel] = useState<number | null>(null);
@@ -1899,8 +1900,9 @@ export function MindmapStudio() {
 
   // Locked maps get no find-and-replace path at all (PO-FR7); focus mode
   // and presentation keep the command absent like the other editors.
-  const openFindReplace = (opener?: HTMLElement | null) => {
+  const openFindReplace = (opener?: HTMLElement | null, focusField: "find" | "replace" = "find") => {
     if (locked || focusMode || presentation) return;
+    setFrFocusField(focusField);
     if (opener) frReturnRef.current = opener;
     else if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
       frReturnRef.current = document.activeElement;
@@ -2012,6 +2014,21 @@ export function MindmapStudio() {
         return;
       }
       const target = e.target as HTMLElement | null;
+      // Ctrl/Cmd+F opens Find & Replace, Ctrl/Cmd+H straight on Replace.
+      // Not while editing/typing in a field (browser find/print stay);
+      // inside the panel itself its own capture handler moves focus.
+      if (
+        (e.metaKey || e.ctrlKey) && !e.altKey && !locked && !focusMode &&
+        editing === null &&
+        !target?.closest("textarea, input, select, [contenteditable='true']")
+      ) {
+        const k = e.key.toLowerCase();
+        if (k === "f" || k === "h") {
+          e.preventDefault();
+          openFindReplace(null, k === "h" ? "replace" : "find");
+          return;
+        }
+      }
       if (
         editing !== null ||
         (target?.closest("textarea, input, select, [contenteditable='true']") &&
@@ -4355,7 +4372,7 @@ export function MindmapStudio() {
     );
     if (!locked) {
       out.push(
-        cmd("findReplace", V.frCommand, E.frCommand, () => openFindReplace(moreBtnRef.current)),
+        cmd("findReplace", V.frCommand, E.frCommand, () => openFindReplace(moreBtnRef.current), "Ctrl/⌘+F"),
       );
     }
     if (view === "map") {
@@ -6132,6 +6149,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           />
           <div className="km-help km-frpanel" role="dialog" aria-modal="true" aria-label={t.frCommand}>
             <FindReplacePanel
+              initialFocus={frFocusField}
               t={t}
               lang={curLang}
               session={session}

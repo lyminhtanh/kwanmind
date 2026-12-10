@@ -77,7 +77,7 @@ export function CommandPalette({ t, commands, topics = [], onSelectTopic, onClos
         value={query}
         placeholder={t.palettePlaceholder}
         aria-label={t.findCommand}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => { setQuery(e.target.value); setHighlight(0); }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") {
             e.preventDefault();

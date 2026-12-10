@@ -13,9 +13,11 @@ interface Props {
   onReplaceAll: (query: string, replacement: string, exactMatch: boolean) => FindReplaceStats;
   onJumpToTopic?: (id: number) => void;
   onUndo?: () => void;
+  /** Ctrl/Cmd+F opens on Find; Ctrl/Cmd+H opens straight on the Replace row. */
+  initialFocus?: "find" | "replace";
 }
 
-export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll, onJumpToTopic, onUndo }: Props) {
+export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll, onJumpToTopic, onUndo, initialFocus = "find" }: Props) {
   const [find, setFind] = useState("");
   const [replaceWith, setReplaceWith] = useState("");
   const [exactMatch, setExactMatch] = useState(false);
@@ -38,7 +40,9 @@ export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll, onJu
   const cancelRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    findRef.current?.focus();
+    (initialFocus === "replace" ? replaceRef.current : findRef.current)?.focus();
+    // Focus only on mount: the field the opener (Ctrl/Cmd+F/H) asked for.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (confirmOpen) cancelRef.current?.focus();
@@ -95,6 +99,17 @@ export function FindReplacePanel({ t, lang, session, onClose, onReplaceAll, onJu
   return (
     <div
       onKeyDownCapture={(e) => {
+        // Inside the panel Ctrl/Cmd+F/H just moves between its own rows
+        // (the studio handler leaves typing fields alone).
+        if ((e.metaKey || e.ctrlKey) && !e.altKey && !isImeComposing(e.nativeEvent)) {
+          const k = e.key.toLowerCase();
+          if (k === "f" || k === "h") {
+            e.preventDefault();
+            e.stopPropagation();
+            (k === "h" ? replaceRef.current : findRef.current)?.focus();
+            return;
+          }
+        }
         if (e.key !== "Escape" || isImeComposing(e.nativeEvent)) return;
         e.preventDefault();
         e.stopPropagation();
