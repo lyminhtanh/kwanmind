@@ -1,7 +1,10 @@
 # 0060 — Bottom dock and node contextual bar: fixed core, contextual extras
 
 Status: accepted (PO decision; amends ADR 0048 and ADR 0055 where stated).
-Implementation is a follow-up ticket; this ADR is the contract.
+Implementation: PR implementing this ADR (feat/dock-contextual-matrix, stacked
+on PR #109 which carries this file) — `bottomMore` deleted, mobile contextual
+bar docked above the dock with Con/Nhánh/Ô việc/⋯, "Xong/Done" renamed to
+"Ô việc/Checkbox" with `aria-pressed={done !== null}`.
 
 ## Context checked in code (origin/main at decision time)
 
