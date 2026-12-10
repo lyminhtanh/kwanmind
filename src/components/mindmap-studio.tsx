@@ -1163,6 +1163,79 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
+  // Dock/palette zoom keeps the stage centre fixed in world coordinates
+  // (shift: zoom around centre, not the top-left scroll origin).
+  const zoomKeepingCenter = (next: number) => {
+    const stage = stageRef.current;
+    const z1 = Math.min(2, Math.max(MANUAL_MIN_ZOOM, +next.toFixed(2)));
+    if (stage) {
+      const z0 = zoomRef.current;
+      const m = marginFor(stage.clientWidth, stage.clientHeight);
+      // Rapid repeated zoom clicks arrive before the zoom effect applies
+      // the pending scroll; reuse its world point so the centre cannot drift.
+      const pend0 = pendingScrollRef.current;
+      pendingScrollRef.current = {
+        wx: pend0 ? pend0.wx : (stage.scrollLeft - m.x + stage.clientWidth / 2) / z0,
+        wy: pend0 ? pend0.wy : (stage.scrollTop - m.y + stage.clientHeight / 2) / z0,
+        anchorX: stage.clientWidth / 2,
+        anchorY: stage.clientHeight / 2,
+      };
+    }
+    zoomRef.current = z1;
+    setZoomLevel(z1);
+  };
+  // Per-Bản-đồ view (centre in world coords + zoom), device-local only.
+  const VIEW_KEY = (id: string) => `kwanmind.view.v1:${id}`;
+  const saveView = (id: string) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const m = marginFor(stage.clientWidth, stage.clientHeight);
+    const z = zoomRef.current;
+    try {
+      window.localStorage.setItem(VIEW_KEY(id), JSON.stringify({
+        wx: (stage.scrollLeft - m.x + stage.clientWidth / 2) / z,
+        wy: (stage.scrollTop - m.y + stage.clientHeight / 2) / z,
+        zoom: z,
+      }));
+    } catch { /* device preference only */ }
+  };
+  useEffect(() => {
+    const id = lib.activeId;
+    const t = window.setTimeout(() => saveView(id), 300);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stageView tick drives debounce via closure refs
+  }, [stageView, zoomLevel, lib.activeId]);
+  const restoredForRef = useRef<string | null>(null);
+  useEffect(() => {
+    const id = lib.activeId;
+    if (restoredForRef.current === id) return;
+    restoredForRef.current = id;
+    try {
+      const raw = window.localStorage.getItem(VIEW_KEY(id));
+      if (!raw) return;
+      const v = JSON.parse(raw) as { wx?: number; wy?: number; zoom?: number };
+      if (typeof v.wx !== "number" || typeof v.wy !== "number" || typeof v.zoom !== "number") return;
+      const raf = window.requestAnimationFrame(() => {
+        const stage = stageRef.current;
+        if (!stage) return;
+        pendingScrollRef.current = { wx: v.wx!, wy: v.wy!, anchorX: stage.clientWidth / 2, anchorY: stage.clientHeight / 2 };
+        zoomRef.current = v.zoom!;
+        setZoomLevel(v.zoom!);
+        // Same-zoom case: zoom effect never runs, apply next frame too.
+        window.requestAnimationFrame(() => {
+          const pend = pendingScrollRef.current;
+          const st = stageRef.current;
+          if (pend && st && restoredForRef.current === id) {
+            const m = marginFor(st.clientWidth, st.clientHeight);
+            st.scrollLeft = Math.max(0, m.x + pend.wx * v.zoom! - pend.anchorX);
+            st.scrollTop = Math.max(0, m.y + pend.wy * v.zoom! - pend.anchorY);
+            pendingScrollRef.current = null;
+          }
+        });
+      });
+      return () => window.cancelAnimationFrame(raf);
+    } catch { /* ignore corrupt view */ }
+  }, [lib.activeId]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing the centreRoot margin on zoom change
     setRootMargin({ l: 0, t: 0 });
@@ -1619,6 +1692,7 @@ export function MindmapStudio() {
     globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
 
   const switchToMap = (id: string) => {
+    saveView(lib.activeId);
     if (id === lib.activeId) return;
     markWelcome("acted");
     const flushed = withActiveState(lib, map, active.updatedAt);
@@ -2463,9 +2537,11 @@ export function MindmapStudio() {
       const needL = stage.clientWidth / 2 - (m.x + (root.x + rs.width / 2) * z - stage.scrollLeft);
       const needT = stage.clientHeight / 2 - (m.y + (root.y + rs.height / 2) * z - stage.scrollTop);
       setRootMargin({ l: Math.max(0, needL), t: Math.max(0, needT) });
+      // The margin shifts content by max(0,need), so the scroll target must
+      // include it (previously assumed scroll≈0, broken by centre-keeping zoom).
       stage.scrollTo({
-        left: Math.max(0, m.x + (root.x + rs.width / 2) * z - stage.clientWidth / 2),
-        top: Math.max(0, m.y + (root.y + rs.height / 2) * z - stage.clientHeight / 2),
+        left: Math.max(0, m.x + Math.max(0, needL) + (root.x + rs.width / 2) * z - stage.clientWidth / 2),
+        top: Math.max(0, m.y + Math.max(0, needT) + (root.y + rs.height / 2) * z - stage.clientHeight / 2),
         behavior: "smooth",
       });
       window.setTimeout(() => setRootAtCenter(true), 800);
@@ -2602,7 +2678,7 @@ export function MindmapStudio() {
       const cur = dragRef.current;
       if (!cur) return;
       if (Math.hypot(ev.clientX - cur.startX, ev.clientY - cur.startY) > 6) {
-        const hit = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest("[data-node-id]") as HTMLElement | null;
+        const hit = (document.elementsFromPoint(ev.clientX, ev.clientY) as HTMLElement[]).map((el) => el.closest("[data-node-id]") as HTMLElement | null).find((el) => el && !cur.ids.includes(Number(el.dataset.nodeId))) ?? null;
         if (hit !== dropEl) { dropEl?.classList.remove("km-drop-target"); dropEl = hit && cur.ids.length === 1 && Number(hit.dataset.nodeId) !== cur.ids[0] ? hit : null; dropEl?.classList.add("km-drop-target"); }
       }
       const dx = (ev.clientX - cur.startX) / zoomLevel;
@@ -2629,8 +2705,8 @@ export function MindmapStudio() {
       setDrag(null);
       dropEl?.classList.remove("km-drop-target");
       if (!cur || !cur.moved) return;
-      const targetEl = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
-      const targetId = Number(targetEl?.closest("[data-node-id]")?.getAttribute("data-node-id"));
+      const targetEl = (document.elementsFromPoint(ev.clientX, ev.clientY) as HTMLElement[]).map((el) => el.closest("[data-node-id]") as HTMLElement | null).find((el) => el && !cur.ids.includes(Number(el.dataset.nodeId))) ?? null;
+      const targetId = Number(targetEl?.getAttribute("data-node-id"));
       let reorderBeforeId: number | null = null;
       if (mode !== "free" && mode !== "radial" && cur.ids.length === 1 && cur.ids[0] !== 1) {
         const draggedId = cur.ids[0];
@@ -2759,6 +2835,7 @@ export function MindmapStudio() {
       e.button === 0 &&
       editing === null &&
       !(e.target as HTMLElement).closest(".km-node") &&
+      (e.shiftKey || e.ctrlKey || e.metaKey) &&
       canvasRef.current
     ) {
       const cr = canvasRef.current.getBoundingClientRect();
@@ -2774,7 +2851,7 @@ export function MindmapStudio() {
     }
     if (
       stagePointersRef.current.size === 1 &&
-      e.pointerType === "touch" &&
+      (e.pointerType === "touch" || (e.pointerType === "mouse" && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey)) &&
       !(e.target as HTMLElement).closest(".km-node") &&
       stageRef.current
     ) {
@@ -2786,7 +2863,7 @@ export function MindmapStudio() {
         startScrollTop: stageRef.current.scrollTop,
         moved: false,
       };
-      if (editing === null) {
+      if (editing === null && e.pointerType === "touch") {
         cancelEmptyLongPress();
         const lp = { id: e.pointerId, x: e.clientX, y: e.clientY, timer: undefined as unknown as ReturnType<typeof setTimeout> };
         lp.timer = setTimeout(() => { emptyLongPressRef.current = null; openEmptyCtxMenu(lp.x, lp.y); }, 500);
@@ -4238,8 +4315,8 @@ export function MindmapStudio() {
       disabledReason: disabledReason ? (ui === "vi" ? disabledReason.vi : disabledReason.en) : undefined,
       run,
     });
-    const zoomOut = () => setZoomLevel((z) => Math.max(MANUAL_MIN_ZOOM, +(z - 0.15).toFixed(2)));
-    const zoomIn = () => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)));
+    const zoomOut = () => zoomKeepingCenter(zoomRef.current - 0.15);
+    const zoomIn = () => zoomKeepingCenter(zoomRef.current + 0.15);
     if (focusMode) {
       return [
         cmd("zoomOut", V.zoomOut, E.zoomOut, zoomOut),
@@ -6185,8 +6262,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onRedo={redo}
         onLevel={trackLevelChange}
         onZoomMenuOpenChange={setDockZoomOpen}
-        onZoomOut={() => setZoomLevel((z) => Math.max(MANUAL_MIN_ZOOM, +(z - 0.15).toFixed(2)))}
-        onZoomIn={() => setZoomLevel((z) => Math.min(2, +(z + 0.15).toFixed(2)))}
+        onZoomOut={() => zoomKeepingCenter(zoomRef.current - 0.15)}
+        onZoomIn={() => zoomKeepingCenter(zoomRef.current + 0.15)}
         onFit={fitZoom}
         onRoot={centreRoot}
         rootDisabledReason={rootAtCenter ? t.rootCentered : undefined}
