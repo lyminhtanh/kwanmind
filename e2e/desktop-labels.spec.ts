@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("wide desktop: Trình bày + Bố cục text buttons on header, Zoom in dock with %, labels visible ≥1100", async ({ page }) => {
+test("wide desktop: Trình bày + Bố cục text buttons on header, Zoom in dock with %, secondary labels visible ≥1100 container", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await expect(page.locator("header .km-presentbtn")).toBeVisible();
@@ -34,11 +34,26 @@ test("wide desktop: Trình bày + Bố cục text buttons on header, Zoom in doc
   await page.keyboard.press("Escape");
 });
 
-test("1000px: header icon labels hidden, text buttons remain", async ({ page }) => {
+test("1000px: primary labels visible, secondary (rail/guide) hidden, text buttons remain", async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 800 });
   await page.goto("/");
-  await expect(page.locator(".km-cloudbtn .km-easy-label")).toBeHidden();
+  await expect(page.locator(".km-cloudbtn .km-easy-label")).toBeVisible();
+  await expect(page.locator(".km-lockbtn .km-easy-label")).toBeVisible();
+  await expect(page.locator(".km-focusbtn .km-easy-label")).toBeVisible();
+  await expect(page.locator(".km-railbtn .km-easy-label")).toBeHidden();
+  await expect(page.locator(".km-guidebtn .km-easy-label")).toBeHidden();
   await expect(page.locator("header .km-presentbtn")).toBeVisible();
+});
+
+test("900px: primary labels + Zoom/Bố cục in desktop positions, header does not overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.goto("/");
+  await expect(page.locator(".km-cloudbtn .km-easy-label")).toBeVisible();
+  await expect(page.locator("header").getByRole("button", { name: "Bố cục" })).toBeVisible();
+  await expect(page.locator(".km-dock .km-scaleval")).toContainText("%");
+  await expect(page.locator(".km-dock-more")).toHaveCount(0);
+  const overflow = await page.locator("header.km-top").evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
 });
 
 test("welcome line tells the truth about double-click (ADR 0057)", async ({ page }) => {

@@ -19,7 +19,7 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 
 .km-main { display: flex; flex-direction: column; height: 100dvh; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
 .km-section { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.km-top { display: flex; align-items: center; gap: calc(var(--space-xs) * 2.5); flex-wrap: nowrap; margin-bottom: var(--space-sm); padding-inline: var(--space-lg); }
+.km-top { container-type: inline-size; display: flex; align-items: center; gap: calc(var(--space-xs) * 2.5); flex-wrap: nowrap; margin-bottom: var(--space-sm); padding-inline: var(--space-lg); }
 .km-mapname { flex: none; font-weight: 600; font-size: var(--text-control); min-width: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .km-topright { display: flex; align-items: center; gap: var(--space-sm); margin-left: auto; flex: none; }
 .km-short { display: none; }
@@ -210,8 +210,12 @@ html.easy-read .km-node .tx small { font-size: calc(13px * var(--text-scale, 1))
 html.easy-read .km-node .cb { min-width: 48px; min-height: 48px; }
 /* ADR 0044: text labels visible by default (not gated on Easy Read); Easy Read only enlarges targets/text. */
 .km-easy-label { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
-/* ADR 0056: header icon labels only on wide desktop >=1100px; Easy Read always shows them. */
-@media (max-width: 1099px) { .km-top .km-easy-label { display: none; } html.easy-read .km-top .km-easy-label { display: block; } }
+/* ADR 0056 amended: primary header labels from 900px; secondary (rail/guide) labels follow the header container to 1100px; below 900px icon-only; Easy Read always shows them. */
+@media (max-width: 1099px) { .km-top .km-mapname { flex: 1 1 0; min-width: 0; } }
+@media (max-width: 899px) { .km-top .km-easy-label { display: none; } }
+.km-top .km-railbtn .km-easy-label, .km-top .km-guidebtn .km-easy-label { display: none; }
+@container (min-width: 1100px) { .km-top .km-railbtn .km-easy-label, .km-top .km-guidebtn .km-easy-label { display: block; } }
+html.easy-read .km-top .km-easy-label { display: block; }
 .km-topright .km-presentbtn { white-space: nowrap; }
 .km-topright > button, .km-top .km-libwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
