@@ -423,6 +423,11 @@ function cloudFileSupport(): boolean {
   const w = pickerWindow();
   return typeof w.showOpenFilePicker === "function" && typeof w.showSaveFilePicker === "function";
 }
+// ADR 0079: header cloud status must not branch on window during render —
+// server snapshot is false, hydration swaps in the real support verdict.
+function readCloudHeaderSupported(): boolean {
+  return cloudFileSupport() || (isGoogleDriveConfigured() && isDriveOriginSupported());
+}
 
 function readStoredRailWidth(): number | null {
   try {
@@ -733,9 +738,13 @@ export function MindmapStudio() {
       for (const [varName] of CANVAS_VARS) el.style.removeProperty(varName);
     }
   }, [styleEditor, activeRuntime, view]);
-  const [maxLevel, setMaxLevel] = useState(() =>
-    typeof window !== "undefined" && window.matchMedia("(max-width: 480px)").matches ? 2 : 3,
-  );
+  // ADR 0079: server-default 3 (not a matchMedia branch) so SSR and the
+  // first client render lay out the same levels; synced on mount below.
+  const [maxLevel, setMaxLevel] = useState(3);
+  useEffect(() => {
+    const sync = () => setMaxLevel(window.matchMedia("(max-width: 480px)").matches ? 2 : 3);
+    sync();
+  }, []);
   const [zoomLevel, setZoomLevel] = useState(1);
   // Stage viewport in scroll-content pixels; synced (rAF-throttled) from
   // scroll/resize so the floatbar can flip/clamp against what is visible.
@@ -907,9 +916,12 @@ export function MindmapStudio() {
   const storedRailWidth = useSyncExternalStore(subscribeStored, readStoredRailWidth, getNullSnapshot);
   const [railWidthOverride, setRailWidthOverride] = useState<number | null>(null);
   const railWidth = railWidthOverride ?? storedRailWidth ?? 300;
-  const [vw, setVw] = useState(() => (typeof window !== "undefined" ? window.innerWidth : 1280));
+  // ADR 0079: start from the server snapshot (1280) and sync on mount/resize,
+  // so the first client render matches SSR instead of branching on window.
+  const [vw, setVw] = useState(1280);
   useEffect(() => {
     const onResize = () => setVw(window.innerWidth);
+    onResize();
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -1019,21 +1031,20 @@ export function MindmapStudio() {
       alive = false;
     };
   }, []);
-  const [narrow, setNarrow] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(max-width: 899px)").matches,
-  );
+  // ADR 0079: server-default initial values, synced in effects below.
+  const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 899px)");
     const onChange = () => setNarrow(mq.matches);
+    onChange();
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-  const [narrow480, setNarrow480] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(max-width: 480px)").matches,
-  );
+  const [narrow480, setNarrow480] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 480px)");
     const onChange = () => setNarrow480(mq.matches);
+    onChange();
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
@@ -1046,8 +1057,8 @@ export function MindmapStudio() {
   const setSheetStop = (stop: "expanded" | "collapsed") => setStopState({ narrow, stop });
   const [dragSheetH, setDragSheetH] = useState<number | null>(null);
   const [kbInset, setKbInset] = useState(0);
-  const [vvHeight, setVvHeight] = useState(() => (typeof window !== "undefined" ? window.innerHeight : 800));
-  const [vvBottom, setVvBottom] = useState(() => (typeof window !== "undefined" ? window.innerHeight : 800));
+  const [vvHeight, setVvHeight] = useState(800);
+  const [vvBottom, setVvBottom] = useState(800);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
@@ -1092,6 +1103,7 @@ export function MindmapStudio() {
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
   const storedTheme = useSyncExternalStore(subscribeStored, readStoredTheme, getNullSnapshot);
+  const cloudHeaderSupported = useSyncExternalStore(subscribeStored, readCloudHeaderSupported, getFalseSnapshot);
   const [themeOverride, setThemeOverride] = useState<ThemeMode | null>(null);
   const theme = themeOverride ?? storedTheme ?? "auto";
   const setTheme = (value: ThemeMode) => setThemeOverride(value);
@@ -4172,10 +4184,8 @@ export function MindmapStudio() {
   const activeCloudRec = cloudRecords[active.id] ?? null;
   const activeSerialized = serializeMap(session.map);
   const fsaSupported = cloudFileSupport();
-  const driveOriginOk = typeof window !== "undefined" ? isDriveOriginSupported(window.location.hostname) : false;
-  const driveConfiguredNow = isGoogleDriveConfigured() && driveOriginOk;
   const activeCloudStatus = deriveCloudStatus({
-    supported: activeCloudRec?.backend === "drive" ? true : fsaSupported || driveConfiguredNow,
+    supported: activeCloudRec?.backend === "drive" ? true : cloudHeaderSupported,
     rec: activeCloudRec,
     serialized: activeSerialized,
     saving: cloudSaving,
