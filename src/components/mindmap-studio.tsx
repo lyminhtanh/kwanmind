@@ -4303,7 +4303,7 @@ export function MindmapStudio() {
           onClick={toggleLock}
         >
           <HeaderIcon id={locked ? "lock" : "unlock"} />
-          <span className="km-easy-label">{locked ? t.locked : t.lockEditing}</span>
+          <span className="km-easy-label">{locked ? t.unlockEditing : t.lockEditing}</span>
         </button>
         <button
           ref={guideBtnRef}
@@ -4485,19 +4485,26 @@ export function MindmapStudio() {
                       {"← "}{t.backBtn}{" — "}{t.moreActions}
                     </button>
                     <div className="km-menucol" role="menu">
-                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-PM toggle state */}
-                  <button role="menuitem" aria-pressed={enabledFeatures.has(POMODORO_MANIFEST.id)} onClick={() => { closeMore(); void toggleFeature(POMODORO_MANIFEST); }}>
-                    {`${t.pomodoroTitle}: ${enabledFeatures.has(POMODORO_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
-                  </button>
-                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- ADR 0047 toggle state */}
-                  <button role="menuitem" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void toggleFeature(TTS_MANIFEST); }}>
-                    {`${t.ttsTitle}: ${enabledFeatures.has(TTS_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
-                  </button>
-                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO due toggle state */}
-                  <button role="menuitem" aria-pressed={enabledFeatures.has(DUE_MANIFEST.id)}
-                    onClick={() => { closeMore(); const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); }}>
-                    {`${t.dueTitle}: ${enabledFeatures.has(DUE_MANIFEST.id) ? t.pomodoroOn : t.pomodoroOff}`}
-                  </button>
+                  {([
+                    { id: POMODORO_MANIFEST.id, title: t.pomodoroTitle },
+                    { id: TTS_MANIFEST.id, title: t.ttsTitle },
+                    { id: DUE_MANIFEST.id, title: t.dueTitle },
+                  ] as const).map((feature) => {
+                    const on = enabledFeatures.has(feature.id);
+                    return (
+                      <button key={feature.id} role="menuitem" className="km-menuitemrow km-toggleitem" onClick={() => {
+                        closeMore();
+                        if (feature.id === DUE_MANIFEST.id) {
+                          try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: !on })); } catch {}
+                          void toggleFeature(DUE_MANIFEST);
+                        } else if (feature.id === POMODORO_MANIFEST.id) void toggleFeature(POMODORO_MANIFEST);
+                        else void toggleFeature(TTS_MANIFEST);
+                      }}>
+                        <span>{feature.title}</span>
+                        <span className={`km-togglepill${on ? " on" : ""}`} role="switch" aria-checked={on} aria-label={feature.title}>{on ? t.featureOn : t.featureOff}</span>
+                      </button>
+                    );
+                  })}
                   {featureLoadError ? <div className="km-lb">{t.pomodoroLoadError}</div> : null}
                     </div>
                   </>
@@ -4533,10 +4540,7 @@ export function MindmapStudio() {
                   <button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
                     {t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
                   </button>
-                  <button role="menuitem" onClick={() => { closeMore(); toggleLock(); }}>
-                    {locked ? t.unlockEditing : t.lockEditing}
-                  </button>
-                  <button ref={toolsRowRef} role="menuitem" aria-haspopup="menu" onClick={() => { setMorePage("tools"); requestAnimationFrame(() => backBtnRef.current?.focus()); }}>
+                  <button ref={toolsRowRef} role="menuitem" aria-haspopup="menu" onClick={() => { setMorePage("tools"); requestAnimationFrame(() => toolsRowRef.current?.focus()); }}>
                     <span>{t.extraTools}</span> <span aria-hidden="true">{"›"}</span>
                   </button>
                   <button role="menuitem" onClick={() => { setHelpOpen(true); closeMore(); }}>

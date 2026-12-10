@@ -53,9 +53,10 @@ test("narrow 360px: visible entries, FAB above dock, input font, node height (AD
   expect(sizes.length).toBeGreaterThan(0);
   for (const px of sizes) expect(px, `input font ${px}px`).toBeGreaterThanOrEqual(16);
 
-  // Lock chip appears after locking via the ⋯ menu.
-  await more.click();
-  await page.getByRole("menuitem", { name: /Khóa sửa/ }).first().click();
+  // Lock chip (read-only at narrow width, ADR 0060): lock at wide width first.
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.setViewportSize({ width: 360, height: 740 });
   await expect(page.locator(".km-narrow-lockchip")).toBeVisible();
   await expect(page.locator(".km-narrow-lockchip")).toContainText("Đang khóa");
 });

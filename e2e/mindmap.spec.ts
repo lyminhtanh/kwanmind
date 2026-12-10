@@ -1385,7 +1385,7 @@ test("ADR 0060: disabled expand/collapse rows show reason, stay focusable, click
   if (!box) throw new Error("more popover box missing");
   expect(box.y + box.height).toBeLessThanOrEqual(600);
   await page.getByRole("menuitem", { name: "Công cụ phụ trợ" }).click();
-  await expect(page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Hẹn giờ tập trung" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menuitem", { name: "Công cụ phụ trợ" })).toBeFocused();
   await page.getByRole("menuitem", { name: "Công cụ phụ trợ" }).click();
@@ -2134,13 +2134,17 @@ test("guide confirm is disabled while locked and applies once after unlocking", 
   await expect(page.locator(".km-node").filter({ hasText: "Chủ đề khóa" })).toHaveCount(1);
 });
 
-test("lock toggle lives in the header menu at 390px", async ({ page }) => {
+test("lock control is top-bar only; narrow chip is read-only (ADR 0060)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.locator("header").getByRole("button", { name: "Khóa sửa" })).toBeHidden();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
-  await expect(page.locator(".km-lockchip")).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".km-narrow-lockchip")).toBeVisible();
 });
 
 // PO-MB3/PO-MB4: seed a map directly in library storage (root + N level-2
@@ -2530,6 +2534,27 @@ async function seedPomodoroStorage(page: import("@playwright/test").Page, sessio
   }, sessions);
 }
 
+test("more menu: feature toggles show On/Off pill switch, Lock only in top bar (ADR 0061)", async ({ page }) => {
+  await page.goto("/");
+  const lockBtn = page.locator("header").getByRole("button", { name: "Khóa sửa" });
+  await expect(lockBtn).toBeVisible();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: /Hiển thị/ })).toHaveAttribute("aria-haspopup", "menu");
+  await page.getByRole("menuitem", { name: "Công cụ phụ trợ" }).click();
+  for (const title of ["Hẹn giờ tập trung", "Giọng đọc Chủ đề", "Nhắc hạn Việc"]) {
+    const sw = page.getByRole("switch", { name: title });
+    await expect(sw).toBeVisible();
+    await expect(sw).toHaveAttribute("aria-checked", "false");
+    await expect(sw).toContainText("Tắt");
+  }
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await lockBtn.click();
+  await expect(page.locator("header").getByRole("button", { name: "Mở khóa" })).toBeVisible();
+  await expect(page.locator("header").getByRole("button", { name: "Mở khóa" })).toContainText("Mở khóa");
+});
+
 test("pomodoro: off loads no package chunk; enabling loads it and a finished session marks done in one undo step", async ({ page }) => {
   const pkgChunks = await trackPomodoroPackage(page);
   await page.clock.install();
@@ -2543,7 +2568,7 @@ test("pomodoro: off loads no package chunk; enabling loads it and a finished ses
   await page.locator('[data-node-id="2"]').click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Công cụ phụ trợ" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  await page.getByRole("switch", { name: "Hẹn giờ tập trung" }).click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   await expect.poll(() => pkgChunks.length).toBeGreaterThan(0);
@@ -2565,7 +2590,7 @@ test("pomodoro: mark done is refused while locked, then works after unlocking", 
   await page.locator('[data-node-id="2"]').click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Công cụ phụ trợ" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  await page.getByRole("switch", { name: "Hẹn giờ tập trung" }).click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
@@ -2586,14 +2611,14 @@ test("pomodoro: disabling mid-session hides chip and command; re-enabling keeps 
   await page.locator('[data-node-id="2"]').click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Công cụ phụ trợ" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  await page.getByRole("switch", { name: "Hẹn giờ tập trung" }).click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Bắt đầu" }).click();
   await expect(page.locator(".km-pomodorochip")).toBeVisible();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Công cụ phụ trợ" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Bật" }).click();
+  await page.getByRole("switch", { name: "Hẹn giờ tập trung" }).click();
   await expect(page.locator(".km-pomodorochip")).toHaveCount(0);
   await expect(page.getByTestId("pomodoro-panel")).toHaveCount(0);
   await page.keyboard.press("Control+k");
@@ -2604,7 +2629,7 @@ test("pomodoro: disabling mid-session hides chip and command; re-enabling keeps 
   expect(stored.settings.workMin).toBe(10);
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Công cụ phụ trợ" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  await page.getByRole("switch", { name: "Hẹn giờ tập trung" }).click();
   await expect(page.getByTestId("pomodoro-panel")).toBeVisible();
 });
 
@@ -2614,7 +2639,7 @@ test("pomodoro panel at 390px is a bottom sheet without horizontal overflow", as
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Công cụ phụ trợ" }).click();
-  await page.getByRole("menuitem", { name: "Hẹn giờ tập trung: Tắt" }).click();
+  await page.getByRole("switch", { name: "Hẹn giờ tập trung" }).click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   const box = await panel.boundingBox();
@@ -3489,7 +3514,7 @@ test("tts: off loads no chunk; enabling shows speaker button, click speaks subtr
   await page.locator('[data-node-id="1"]').click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Công cụ phụ trợ" }).click();
-  await page.getByRole("menuitem", { name: "Giọng đọc Chủ đề: Tắt" }).click();
+  await page.getByRole("switch", { name: "Giọng đọc Chủ đề" }).click();
   await page.getByRole("button", { name: "Ngăn chi tiết", exact: true }).click();
   await expect(page.locator(".km-rail")).toBeVisible();
   const btn = page.getByTestId("tts-read");
