@@ -593,6 +593,23 @@ test("Gọn hides the second-language line except on the selected topic; nodes c
   await expect(long).toHaveAttribute("title", "Often tens of thousands of entries");
 });
 
+test("outline density: second-language line under topic name, no row padding, bottom clearance above toast zone", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+  const second = page.locator(".km-ol-second").first();
+  await expect(second).toBeVisible();
+  await expect(second).toHaveAttribute("lang", /.+/);
+  const metrics = await page.locator(".km-ol").evaluate((ol) => {
+    const li = ol.querySelector("li");
+    const cs = getComputedStyle(ol);
+    return { liPadTop: li ? getComputedStyle(li).paddingTop : null, padBottom: parseFloat(cs.paddingBottom), scrollPadBottom: parseFloat(cs.scrollPaddingBottom) };
+  });
+  expect(metrics.liPadTop).toBe("0px");
+  expect(metrics.padBottom).toBeGreaterThanOrEqual(80);
+  expect(metrics.scrollPadBottom).toBeGreaterThanOrEqual(80);
+});
+
 test("floating toolbar hides in outline, while editing, and in focus mode", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".km-floatbar")).toBeVisible();
