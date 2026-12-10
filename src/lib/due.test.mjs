@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"; import { test } from "node:test";
-import { parseMindmapDetailed, serializeMindmap, setDue, setDone, dueStatus, isValidDueDate, addDueDays, nextSaturdayISO, dueQuickPicks } from "./mindmap.ts";
+import { parseMindmapDetailed, serializeMindmap, setDue, setDone, dueStatus, compareDue, isValidDueDate, addDueDays, nextSaturdayISO, dueQuickPicks } from "./mindmap.ts";
 const file = (due) => ({ langs:["vi"], root:{ t:{vi:"Gốc"}, d:{vi:"đ"}, c:[{t:{vi:"Việc A"}, d:{vi:"đ"}, due}] } });
 test("due valid calendar only", () => {
   assert.equal(isValidDueDate("2026-02-29"), false); assert.equal(isValidDueDate("2024-02-29"), true);
@@ -15,9 +15,9 @@ test("status: done clears overdue, today distinct, null checkbox never overdue",
   const st=(done,due)=>dueStatus({done,due},"2026-12-09");
   assert.equal(st(false,"2026-12-08"),"overdue"); assert.equal(st(true,"2026-12-08"),"done");
   assert.equal(st(false,"2026-12-09"),"today"); assert.equal(st(false,"2026-12-10"),"upcoming");
-  assert.equal(st(null,"2026-12-01"),"none"); assert.equal(st(false,null),"none");
+  assert.equal(st(null,"2026-12-01"),"milestone"); assert.equal(st(null,"2026-12-10"),"milestone"); assert.equal(st(null,null),"none"); assert.equal(st(false,null),"none");
 });
-test("setDue validates, serialize only for Việc", () => {
+test("setDue validates, serialize due", () => {
   let s = parseMindmapDetailed(file(undefined)).state; const id = s.nodes.find(x=>x.text.vi==="Việc A").id;
   s = setDone(s,id,false); s = setDue(s,id,"2026-12-11"); assert.equal(s.nodes.find(x=>x.id===id).due,"2026-12-11");
   assert.equal(setDue(s,id,"junk").nodes.find(x=>x.id===id).due,"2026-12-11");
@@ -25,12 +25,16 @@ test("setDue validates, serialize only for Việc", () => {
   s = setDue(s,id,null); assert.equal(serializeMindmap(s,"vi").file.root.c[0].due, undefined);
 });
 
-test("ADR0045 amend: due on plain topic parse-kept in memory, serialize-dropped until made a Việc (PO phương án A)", () => {
+test("ADR0096: due on plain topic survives serialize as neutral milestone", () => {
   const ok = parseMindmapDetailed(file("2026-12-10")); const n = ok.state.nodes.find(x=>x.text.vi==="Việc A");
   assert.equal(n.done, null); assert.equal(n.due, "2026-12-10");
-  assert.equal(serializeMindmap(ok.state, "vi").file.root.c[0].due, undefined);
-  const asTask = setDone(ok.state, n.id, false);
-  assert.equal(serializeMindmap(asTask, "vi").file.root.c[0].due, "2026-12-10");
+  assert.equal(serializeMindmap(ok.state, "vi").file.root.c[0].due, "2026-12-10");
+  assert.equal(dueStatus(n,"2026-12-09"),"milestone");
+});
+test("ADR0096 compareDue: Việc overdue/today/upcoming, then milestones by date, then none; past milestone not first", () => {
+  const T=(done,due)=>({done,due});
+  const arr=[T(null,null),T(null,"2026-12-01"),T(false,"2026-12-20"),T(null,"2026-12-05"),T(false,"2026-12-01"),T(false,"2026-12-11"),T(false,"2026-12-10")].sort((a,b)=>compareDue(a,b,"2026-12-10"));
+  assert.deepEqual(arr.map(x=>`${x.done}/${x.due}`),["false/2026-12-01","false/2026-12-10","false/2026-12-11","false/2026-12-20","null/2026-12-01","null/2026-12-05","null/null"]);
 });
 
 test("ADR0052 quick picks: month/year edges, Saturday rule", () => {

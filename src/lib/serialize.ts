@@ -38,7 +38,7 @@ export function serializeMindmap(
     if (Object.keys(def).length) out.d = def;
     if (n.id !== 1 && n.icon) out.i = n.icon;
     if (n.url) out.u = n.url;
-    const cleanDue = sanitizeDueDate(n.due); if (cleanDue && n.done !== null) out.due = cleanDue;
+    const cleanDue = sanitizeDueDate(n.due); if (cleanDue) out.due = cleanDue; // ADR 0096
     const cleanRpt = sanitizeRecurrence(n.rpt); if (cleanDue && cleanRpt && n.done !== null) out.rpt = cleanRpt;
     if (n.shape && n.shape !== "rounded") out.s = n.shape;
     if (n.color && n.color !== "neutral") out.col = n.color;
