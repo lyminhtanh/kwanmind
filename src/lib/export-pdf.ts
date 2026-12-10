@@ -18,7 +18,7 @@ import {
   type NodeSize,
   type Topic,
 } from "./mindmap.ts";
-import { exportNodeSizes, truncateLabel, type ExportOptions } from "./export-image.ts";
+import { branchAssignments, connectorStroke, exportNodeSizes, nodePaint, truncateLabel, type ExportOptions } from "./export-image.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { basePathUrl } from "./base-path.ts";
 
@@ -197,10 +197,8 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
   const Y = (y: number) => y - minY + PAD;
   const page = doc.addPage([W, H]);
   const line = rgb(...Object.values(hexRgb(palette.line)) as [number, number, number]);
-  const rootC = rgb(...Object.values(hexRgb(palette.root)) as [number, number, number]);
-  const textC = rgb(...Object.values(hexRgb(palette.nodeText)) as [number, number, number]);
-  const nodeBgC = rgb(...Object.values(hexRgb(palette.nodeBg)) as [number, number, number]);
   const progC = rgb(...Object.values(hexRgb(palette.progress)) as [number, number, number]);
+  const assigns = branchAssignments(state, palette);
 
   page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: rgb(...Object.values(hexRgb(palette.bg)) as [number, number, number]) });
 
@@ -275,7 +273,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       const mx = (p0.x + p3.x) / 2;
       for (let i = 0; i <= 24; i++) pts.push(cubic(p0, { x: mx, y: p0.y }, { x: mx, y: p3.y }, p3, i / 24));
     }
-    strokePolyline(pts, hexRgb(palette.line), 2, 0.7);
+    strokePolyline(pts, hexRgb(connectorStroke(palette, assigns?.get(n.id))), 2, 0.7);
   }
 
   for (const link of state.links) {
@@ -309,6 +307,10 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const yBot = H - (yTop + size.height);
     const role = nodeRole(n, state);
     const root = role === "root";
+    const paint = nodePaint(palette, root, assigns?.get(n.id));
+    const nodeFillC = rgb(...Object.values(hexRgb(paint.fill)) as [number, number, number]);
+    const nodeTextC = rgb(...Object.values(hexRgb(paint.text)) as [number, number, number]);
+    const nodeStrokeC = rgb(...Object.values(hexRgb(paint.stroke)) as [number, number, number]);
     const primary = (n.text[lang] ?? Object.values(n.text)[0] ?? "").normalize("NFC");
     const otherLang = state.langs.find((c) => c !== lang && n.text[c]);
     const autoLike = opts.layout === "auto" || opts.layout === "topdown" || opts.layout === "balanced" || opts.layout === "radial";
@@ -327,9 +329,9 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const blockTop = yTop + imgH + Math.max(4, (size.height - imgH - blockH) / 2);
 
     page.drawSvgPath(roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, n.shape)), {
-      color: nodeBgC,
-      borderColor: root ? rootC : line,
-      borderWidth: root ? 2.5 : 1.5,
+      color: nodeFillC,
+      borderColor: nodeStrokeC,
+      borderWidth: paint.width,
     });
 
     const embedded = embeddedImages.get(n.id);
@@ -338,7 +340,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     }
     if (hasCheckbox) {
       page.drawSvgPath(roundedRectPath(x + 10, H - (yTop + 12 + 14), 14, 14, 3), {
-        color: nodeBgC,
+        color: nodeFillC,
         borderColor: line,
         borderWidth: 1.5,
       });
@@ -358,9 +360,9 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       for (const seg of TOPIC_ICON_PATHS[n.icon]) {
         const pathStr = transformIconPath(seg.d, iconX, iconY, 16 / 24, H);
         if (seg.filled) {
-          page.drawSvgPath(pathStr, { color: textC, borderColor: textC, borderWidth: 0 });
+          page.drawSvgPath(pathStr, { color: nodeTextC, borderColor: nodeTextC, borderWidth: 0 });
         } else {
-          page.drawSvgPath(pathStr, { color: nodeBgC, borderColor: textC, borderWidth: 1.8 });
+          page.drawSvgPath(pathStr, { color: nodeFillC, borderColor: nodeTextC, borderWidth: 1.8 });
         }
       }
     }
@@ -369,7 +371,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       const iconY = yTop + (size.height - 16) / 2;
       for (const seg of LINK_ICON_PATHS) {
         const pathStr = transformIconPath(seg.d, linkX, iconY, 16 / 24, H);
-        page.drawSvgPath(pathStr, { color: nodeBgC, borderColor: textC, borderWidth: 1.8 });
+        page.drawSvgPath(pathStr, { color: nodeFillC, borderColor: nodeTextC, borderWidth: 1.8 });
       }
     }
     primaryLines.forEach((line, i) => {
@@ -378,7 +380,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
         y: H - (blockTop + 13 + i * 18),
         size: role !== "leaf" ? 14 : 12, // ADR 0061/0067 leaf parity with SVG/canvas
         font,
-        color: textC,
+        color: nodeTextC,
       });
     });
     if (showSub && otherLang) {
@@ -388,7 +390,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
         y: H - (blockTop + primaryLines.length * 18 + 11),
         size: 11,
         font,
-        color: textC,
+        color: nodeTextC,
         opacity: 0.7,
       });
     }
@@ -396,10 +398,10 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     if (hasKids) {
       const cx = x + size.width - 11;
       const cy = H - (yTop + size.height / 2);
-      page.drawCircle({ x: cx, y: cy, size: 7, borderColor: textC, borderWidth: 1, borderOpacity: 0.7 });
+      page.drawCircle({ x: cx, y: cy, size: 7, borderColor: nodeTextC, borderWidth: 1, borderOpacity: 0.7 });
       const glyph = n.collapsed ? "+" : "−";
       const gw = font.widthOfTextAtSize(glyph, 10);
-      page.drawText(glyph, { x: cx - gw / 2, y: cy - 3.5, size: 10, font, color: textC, opacity: 0.7 });
+      page.drawText(glyph, { x: cx - gw / 2, y: cy - 3.5, size: 10, font, color: nodeTextC, opacity: 0.7 });
     }
 
     if (progress !== null) {

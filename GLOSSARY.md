@@ -128,6 +128,10 @@ Viên nang — at most one per Chủ đề, stored as the optional field `s` in
 the File bản đồ; an unknown value is dropped and reported on import.
 _Avoid_: Shape (in Vietnamese UI text), node shape
 
+**Bảng phong cách**:
+Bốn mẫu tô màu theo Nhánh cấp 1 trải palette tuần tự (con cháu kế thừa, giảm sáng theo cấp): **Đậm theo nhánh**, **Viền đêm**, **Chỉ đường màu**, **Thép đá** (ADR 0069). Chọn trong màn Style Sheet với preview cây mẫu thu nhỏ, nút Sửa tạo phong cách cá nhân từ mẫu. Lưu theo máy dưới dạng `sheet:<id>` trong `kwanmind.canvasStyles.v1` — không vào File bản đồ. Điều khiển nền/viền/đường nối; độc lập với **Nhãn màu** (chấm + bộ lọc ngữ nghĩa trong File) và với **Bộ sưu tập phong cách** (lớp màu nền canvas). Cổng tương phản mở rộng ADR 0042: chữ trên màu nhánh ≥ 7:1 mọi cấp, connector ≥ 3:1.
+_Avoid_: Theme màu nhánh, SimpleMind style (tên riêng của Kwanmind)
+
 **Bộ sưu tập phong cách**:
 12 shipped palette presets (six hex colors each, ADR 0039) picked from the
 Display popover like the built-in stage styles. Selection is device-local

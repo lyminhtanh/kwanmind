@@ -448,6 +448,15 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 .km-gallery > button { padding: calc(var(--space-xs) * 0.75); }
 .km-gal-sw { display: block; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-xs); }
 .km-gal-node { display: block; border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 1px var(--space-xs); font-size: var(--text-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Style sheets (ADR 0069): preview mini-trees use shipped sheet data inline;
+   frames/outlines come from tokens only, selected sheet gets accent frame. */
+.km-sheets { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--space-xs) * 0.75); }
+.km-sheet { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: calc(var(--space-xs) * 0.75); display: flex; flex-direction: column; gap: calc(var(--space-xs) * 0.5); }
+.km-sheet.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.km-sheet-pick { padding: 0; }
+.km-sheet-prev { display: flex; align-items: center; gap: calc(var(--space-xs) * 0.5); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-xs); }
+.km-sheet-root { border-radius: var(--radius-pill); padding: 1px var(--space-xs); font-size: var(--text-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.km-sheet-leaf { width: 14px; height: 10px; border: 1.5px solid var(--line); border-radius: var(--radius-pill); flex: none; }
 
 .km-ol li { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; }
 .km-ol .ot { flex: 0 1 auto; min-width: 0; }

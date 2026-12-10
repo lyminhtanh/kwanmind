@@ -3,6 +3,7 @@
 // so the same rules run in unit tests without a browser.
 
 import { galleryStyleById, isGalleryStyleId } from "./style-gallery.ts";
+import { isStyleSheetId, styleSheetById, type StyleSheet } from "./style-sheet.ts";
 
 export interface CanvasStyleColors {
   bg: string;
@@ -133,6 +134,12 @@ export function parseCanvasStyles(raw: string | null): CanvasStylesState {
     selected = obj.selected;
   } else if (
     typeof obj.selected === "string" &&
+    obj.selected.startsWith("sheet:") &&
+    isStyleSheetId(obj.selected.slice("sheet:".length))
+  ) {
+    selected = obj.selected;
+  } else if (
+    typeof obj.selected === "string" &&
     obj.selected.startsWith("custom:") &&
     styles.some((s) => `custom:${s.id}` === obj.selected)
   ) {
@@ -177,6 +184,12 @@ export function selectedCustomStyle(
 export function selectedGalleryStyle(state: CanvasStylesState) {
   if (!state.selected.startsWith("gallery:")) return null;
   return galleryStyleById(state.selected.slice("gallery:".length));
+}
+
+/** Shipped style sheet selected on this device (ADR 0069), if any. */
+export function selectedStyleSheet(state: CanvasStylesState): StyleSheet | null {
+  if (!state.selected.startsWith("sheet:")) return null;
+  return styleSheetById(state.selected.slice("sheet:".length));
 }
 
 export function uniqueStyleName(
@@ -260,6 +273,12 @@ export function selectCanvasStyle(
   if (
     selected.startsWith("gallery:") &&
     isGalleryStyleId(selected.slice("gallery:".length))
+  ) {
+    return { ...state, selected };
+  }
+  if (
+    selected.startsWith("sheet:") &&
+    isStyleSheetId(selected.slice("sheet:".length))
   ) {
     return { ...state, selected };
   }
