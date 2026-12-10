@@ -22,6 +22,8 @@ interface Props {
   className?: string;
   style?: CSSProperties;
   crumbs: string[];
+  /** Topic ids aligned with `crumbs` (host-built); enables crumb jump. Last/current has no jump. */
+  crumbIds?: number[];
   selectedLevel: number;
   selectedIsRoot: boolean;
   parentLevel: number;
@@ -78,6 +80,7 @@ export function NotePanel({
   className = "",
   style,
   crumbs,
+  crumbIds,
   selectedLevel,
   selectedIsRoot,
   parentLevel,
@@ -213,7 +216,20 @@ export function NotePanel({
     <aside ref={railRef} aria-label={t.outlineAside.replace("{n}", String(rows.length))} className={`km-rail-scroll ${className ?? ""}${railCanDown ? " km-rail-can-down" : ""}`} style={style} onScroll={measureRail}>
       {resizeHandle}
       <div className="km-railhead">
-        <div className="km-lb km-railcrumbs">{crumbs.join(" › ")}</div>
+        <div className="km-lb km-railcrumbs" aria-label={crumbs.join(" › ")}>{crumbs.map((c, i) => {
+          const id = crumbIds?.[i];
+          const isLast = i === crumbs.length - 1;
+          return (
+            <span key={`${i}:${id ?? c}`}>
+              {i > 0 ? <span aria-hidden="true">{" › "}</span> : null}
+              {!isLast && id !== undefined && crumbIds && crumbIds.length === crumbs.length ? (
+                <button type="button" className="km-crumb-btn" data-testid="rail-crumb" onClick={() => onJump(id)}>{c}</button>
+              ) : (
+                isLast ? <span aria-current="true">{c}</span> : c
+              )}
+            </span>
+          );
+        })}</div>
         <div className="km-gripwrap">{sheetHandle}</div>
         {readAloud ? (
           <button

@@ -4072,8 +4072,10 @@ export function MindmapStudio() {
 
   const selected = getTopic(map, sel) ?? getTopic(map, 1);
   const crumbs: string[] = [];
+  const crumbIds: number[] = [];
   for (let cur: Topic | undefined = selected; cur; cur = getTopic(map, cur.parent)) {
     crumbs.unshift(textOf(cur));
+    crumbIds.unshift(cur.id);
   }
   const asideRows: AsideRow[] = flattenOutline(displayMap, maxLevel, false).map((n) => ({
     id: n.id,
@@ -5951,6 +5953,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             }
             t={t}
             crumbs={crumbs}
+            crumbIds={crumbIds}
             selectedLevel={selected?.level ?? 1}
             selectedIsRoot={!selected || selected.id === 1}
             parentLevel={getTopic(map, selected?.parent ?? 0)?.level ?? 1}
