@@ -1,4 +1,4 @@
-# 0074 — Assistant content audit: refresh the bundled guide passages to the current app
+# 0075 — Assistant content audit: refresh the bundled guide passages to the current app
 
 Status: proposed (PO audit session, read-only + this ADR; no feature code changed)
 
