@@ -5328,6 +5328,10 @@ export function MindmapStudio() {
                                   }
                                 }}
                               />
+                              <span className="km-edit-actions">
+                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); finishEdit(); }}>{t.editDone}</button>
+                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => cancelEditSession(s)); }}>{t.cancel}</button>
+                              </span>
                               <span className="km-ol-hint">{t.editHint}</span>
                               </>
                             ) : (
@@ -5753,6 +5757,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 blockedFilteredReason={t.blockedFilteredReason}
                 filteredHint={t.outlineFilteredHint}
                 editHint={t.outlineEditHint}
+                editDoneLabel={t.editDone}
+                editCancelLabel={t.cancel}
                 editHintFiltered={t.outlineFilteredEditHint}
                 jumpLabel={t.outlineJump}
                 addChildLabel={t.outlineAddChild}

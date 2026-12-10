@@ -71,6 +71,8 @@ interface Props {
   blockedLockedReason?: string;
   blockedFilteredReason?: string;
   editHint?: string;
+  editDoneLabel?: string;
+  editCancelLabel?: string;
   editHintFiltered?: string;
   jumpLabel?: string;
   addChildLabel?: string;
@@ -129,6 +131,7 @@ export function OutlineView(p: Props) {
   };
   const commitDraft = (id: number, value: string) => { const v = value.trim(); if (v) p.onRename?.(id, v); };
   const finish = (value?: string) => { if (editing === null || finishingRef.current) return; finishingRef.current = true; commitDraft(editing, value ?? draft); setEditing(null); window.setTimeout(() => { finishingRef.current = false; }, 0); };
+  const cancelEdit = () => { if (editing === null || finishingRef.current) return; finishingRef.current = true; setEditing(null); window.setTimeout(() => { finishingRef.current = false; }, 0); };
 
   const onRowClick = (n: Topic, now: number) => {
     p.onSelect?.(n.id);
@@ -251,6 +254,10 @@ export function OutlineView(p: Props) {
               }
             }}
           />
+          <span className="km-edit-actions">
+            <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); finish(draft); }}>{p.editDoneLabel ?? "Xong"}</button>
+            <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); cancelEdit(); }}>{p.editCancelLabel ?? "Hủy"}</button>
+          </span>
           {p.editHint ? <span className="km-ol-hint">{filtered && p.editHintFiltered ? `${p.editHint} · ${p.editHintFiltered}` : p.editHint}</span> : null}
         </span>
       );

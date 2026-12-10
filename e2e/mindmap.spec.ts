@@ -30,6 +30,32 @@ test("loads the sample map and adds a child topic", async ({ page }) => {
   await expect(page.locator(".km-node").filter({ hasText: "Chủ đề mới trong test" })).toBeVisible();
 });
 
+test("editor shows visible Done/Cancel buttons on canvas and outline", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('[data-node-id="2"]').dblclick();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await expect(page.getByRole("button", { name: "Xong", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hủy", exact: true })).toBeVisible();
+  await editor.fill("Đổi bằng nút Xong");
+  await page.getByRole("button", { name: "Xong", exact: true }).click();
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Đổi bằng nút Xong");
+  await page.locator('[data-node-id="2"]').dblclick();
+  await expect(editor).toBeVisible();
+  await editor.fill("Bản nháp bị hủy");
+  await page.getByRole("button", { name: "Hủy", exact: true }).click();
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Đổi bằng nút Xong");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+  const outlineRow = page.locator(".km-ol li", { hasText: "Đổi bằng nút Xong" }).first();
+  await outlineRow.locator(".ot").first().dblclick();
+  await expect(page.locator(".km-ol-edit")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Xong", exact: true })).toBeVisible();
+  await page.locator(".km-ol-edit").fill("Đổi ở Dàn ý");
+  await page.getByRole("button", { name: "Xong", exact: true }).click();
+  await expect(page.locator(".km-ol")).toContainText("Đổi ở Dàn ý");
+});
+
 test("switches to the outline view", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
