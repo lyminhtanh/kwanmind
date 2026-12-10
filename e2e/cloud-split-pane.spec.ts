@@ -32,9 +32,9 @@ test("desktop: rail + detail, footer primary follows tab, warnings stay in their
   await expect(dialog.locator(".km-iocard")).toContainText("mất checkbox, Tiến độ, icon, link chéo");
   // Share privacy hints stay in the share tab, not the footer.
   await dialog.getByRole("button", { name: "Chia sẻ và xuất bản" }).click();
-  await expect(dialog.locator(".km-iocard")).toContainText("Không hết hạn, không thu hồi");
+  await expect(dialog.locator(".km-iocard")).toContainText("đây không phải thu hồi phía máy chủ, và link đã gửi đi không thu hồi được");
   await expect(dialog.locator(".km-iocard")).toContainText("Trang chứa toàn bộ chữ và ảnh nhúng");
-  await expect(dialog.locator(".km-iofoot")).not.toContainText("Không hết hạn");
+  await expect(dialog.locator(".km-iofoot")).not.toContainText("đây không phải thu hồi phía máy chủ");
   // Reset stays a 2-step inline flow in the File tab.
   await dialog.getByRole("button", { name: "File và dán JSON" }).click();
   await dialog.getByRole("button", { name: /Bắt đầu lại từ bản mẫu/ }).click();

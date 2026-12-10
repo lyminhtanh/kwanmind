@@ -77,4 +77,14 @@ test("narrow viewport: two-row dock, Redo visible, no horizontal scroll, ≥48px
   );
   expect(popSizes.length).toBeGreaterThan(0);
   for (const s of popSizes) { expect(s.h).toBeGreaterThanOrEqual(48); }
+  // EU vòng4 luồng5 điểm2: zoom clicks keep the popover open for repeats;
+  // only Esc / scrim (outside) closes it.
+  await page.locator(".km-zoompop button", { hasText: "Phóng to" }).click();
+  await expect(page.locator(".km-zoompop")).toBeVisible();
+  await page.locator(".km-zoompop button", { hasText: "Phóng to" }).click();
+  await expect(page.locator(".km-zoompop")).toBeVisible();
+  await page.locator(".km-zoompop button", { hasText: "Thu nhỏ" }).click();
+  await expect(page.locator(".km-zoompop")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-zoompop")).toHaveCount(0);
 });

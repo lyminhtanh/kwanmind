@@ -1135,9 +1135,9 @@ test("topic icon picker in the detail panel and floating toolbar sets, changes a
   await expect(page.locator(".km-iconpicker")).toBeHidden();
   await page.getByTestId("rail-style-toggle").click();
   await expect(page.locator(".km-iconpicker")).toBeVisible();
-  await page.getByRole("button", { name: "Quan trọng" }).click();
+  await page.locator(".km-iconpicker").getByRole("button", { name: "Quan trọng", exact: true }).click();
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toBeVisible();
-  await expect(page.getByRole("button", { name: "Quan trọng" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Quan trọng", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.locator(".km-floatbar").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Biểu tượng" }).click();
   await expect(page.locator(".km-iconpop")).toBeVisible();
@@ -1148,9 +1148,9 @@ test("topic icon picker in the detail panel and floating toolbar sets, changes a
   await page.locator(".km-iconpop").getByRole("button", { name: "Mốc chính" }).click();
   await expect(page.locator(".km-iconpop")).toHaveCount(0);
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveAttribute("title", "Mốc chính");
-  await page.getByRole("button", { name: "Không gắn" }).click();
+  await page.locator(".km-iconpicker").getByRole("button", { name: "Không gắn", exact: true }).click();
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Không gắn" })).toBeDisabled();
+  await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Không gắn", exact: true })).toBeDisabled();
 });
 
 test("locked map disables icon picker buttons and changing the icon is a no-op", async ({ page }) => {
@@ -1159,15 +1159,15 @@ test("locked map disables icon picker buttons and changing the icon is a no-op",
   await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
   await page.locator('[data-node-id="2"]').click();
   await page.getByTestId("rail-style-toggle").click();
-  await page.getByRole("button", { name: "Quan trọng" }).click();
+  await page.locator(".km-iconpicker").getByRole("button", { name: "Quan trọng", exact: true }).click();
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toBeVisible();
   await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
-  await expect(page.getByRole("button", { name: "Mốc chính" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Không gắn" })).toBeDisabled();
-  await page.getByRole("button", { name: "Mốc chính" }).click({ force: true });
+  await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true })).toBeDisabled();
+  await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Không gắn", exact: true })).toBeDisabled();
+  await page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true }).click({ force: true });
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveAttribute("title", "Quan trọng");
   await page.locator("header").getByRole("button", { name: "Mở khóa", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Mốc chính" })).toBeEnabled();
+  await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true })).toBeEnabled();
 });
 
 test("easy-to-read mode persists with text step, labels dock, single language, saved chip, and off restores icon chrome", async ({ page }) => {
@@ -1183,7 +1183,7 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   expect(bodyPx).toBeGreaterThanOrEqual(19);
   const nodePx = await page.locator('[data-node-id="1"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(nodePx).toBeGreaterThanOrEqual(20);
-  await expect(page.getByRole("button", { name: "Thu nhỏ" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Giảm" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Hoàn tác" })).toBeVisible();
   await expect(page.locator(".km-node small")).toHaveCount(0);
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
@@ -1497,7 +1497,7 @@ test("command palette in focus mode has only the focus commands plus present and
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   await expect(palette.locator(".km-paletteitem")).toHaveCount(8);
-  await palette.locator(".km-paletteitem", { hasText: "Thu nhỏ" }).first().click();
+  await palette.locator(".km-paletteitem", { hasText: "Giảm" }).first().click();
   await expect(palette).toHaveCount(0);
   await expect(page.locator(".km-top")).toBeHidden();
   await page.keyboard.press("Control+k");
@@ -1517,7 +1517,7 @@ test("command palette in outline view drops topic and zoom commands; ⋯ menu op
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   await expect(palette).toBeVisible();
   await expect(palette).not.toContainText("＋ Chủ đề con");
-  await expect(palette).not.toContainText("Thu nhỏ");
+  await expect(palette).not.toContainText("Giảm");
   await expect(palette).toContainText("Xuất PNG");
   await page.keyboard.press("Escape");
   await expect(palette).toHaveCount(0);
@@ -2593,7 +2593,20 @@ test("PO-MB3 small tree keeps the PO-M5 canvas first load at 390px", async ({ pa
   // vertical centre carries the flex-centring margin of a small canvas).
   expect(geo.rootX).toBeGreaterThanOrEqual(geo.stageX);
   expect(geo.rootX).toBeLessThanOrEqual(geo.stageX + 60);
-  expect(Math.abs(geo.rootCY - geo.stageCY)).toBeLessThanOrEqual(120);
+  // Poll the vertical anchor: the flex-centred small canvas settles a
+  // frame or two after the stage mounts (root transiently ~37px above
+  // its settled centre), so a one-shot read races that settle under load.
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const stage = document.querySelector(".km-stage") as HTMLElement;
+        const root = document.querySelector('[data-node-id="1"]') as HTMLElement;
+        const sr = stage.getBoundingClientRect();
+        const rr = root.getBoundingClientRect();
+        return Math.abs(rr.y + rr.height / 2 - (sr.y + sr.height / 2));
+      }),
+    )
+    .toBeLessThanOrEqual(120);
 });
 
 test("PO-MB4 tall tree at 360x740 opens in the outline with no horizontal overflow", async ({ page }) => {
@@ -4175,7 +4188,7 @@ test("cloud panel: five flow cards (external-AI after File, ADR 0065), collapsed
   await panel.getByRole("button", { name: "Trao đổi định dạng (OPML)" }).click();
   await expect(panel).toContainText("OPML chỉ giữ phân cấp, chữ và Định nghĩa");
   await panel.getByRole("button", { name: "Chia sẻ và xuất bản" }).click();
-  await expect(cards.nth(0)).toContainText("Ai có link đều xem được toàn bộ chữ. Không hết hạn, không thu hồi.");
+  await expect(cards.nth(0)).toContainText("Ai có link đều xem được toàn bộ chữ. Hạn hết hạn bạn chọn bên dưới được ứng dụng tôn trọng khi mở link — đây không phải thu hồi phía máy chủ, và link đã gửi đi không thu hồi được.");
   await expect(cards.nth(0)).toContainText("Trang chứa toàn bộ chữ và ảnh nhúng. Ai nhận file cũng đăng lại được.");
 });
 

@@ -41,6 +41,9 @@ interface Props {
   onSharePage?: () => void;
   /** Pre-flight share-link estimate (ADR 0037): set only when over the cap. */
   shareOver?: { length: number; overBy: number; max: number } | null;
+  /** Sender-chosen share-link expiry in days (ADR 0093): 0 = never (default). */
+  shareExpiryDays?: 0 | 1 | 7 | 30;
+  onShareExpiryChange?: (days: 0 | 1 | 7 | 30) => void;
   /** ADR 0093 Decision 3: bump after creating a link so the local list reloads. */
   shareListVersion?: number;
   onPublishPage?: () => void;
@@ -86,6 +89,8 @@ export function JsonPanel({
   onShareLink,
   onSharePage,
   shareOver,
+  shareExpiryDays = 0,
+  onShareExpiryChange,
   shareListVersion,
   onPublishPage,
   mapName,
@@ -586,6 +591,20 @@ export function JsonPanel({
             {activeTab === "share" && onShareLink ? (
               <section className="km-iocard" aria-label={t.ioCardShare}>
                 <h3 className="km-iocard-t">{t.ioCardShare}</h3>
+                {onShareExpiryChange ? (
+                  <>
+                    <label className="km-hint" htmlFor="km-share-expiry">{t.shareExpiryLabel}</label>
+                    <div className="km-cloudrow">
+                      <select id="km-share-expiry" value={shareExpiryDays} onChange={(e) => onShareExpiryChange(Number(e.target.value) as 0 | 1 | 7 | 30)}>
+                        <option value={0}>{t.shareExpiryNever}</option>
+                        <option value={1}>{t.shareExpiry1d}</option>
+                        <option value={7}>{t.shareExpiry7d}</option>
+                        <option value={30}>{t.shareExpiry30d}</option>
+                      </select>
+                    </div>
+                    <p className="km-hint">{t.shareExpiryNote}</p>
+                  </>
+                ) : null}
                 <div className="km-cloudrow">
                   <button onClick={onShareLink}>{t.shareLink}</button>
                 </div>
