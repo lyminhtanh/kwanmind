@@ -431,7 +431,7 @@ test("floating toolbar: root has only the child action; regular topic has no dea
   await page.locator('[data-node-id="2"]').click();
   await expect(bar.getByRole("button")).toHaveCount(6);
   await expect(bar.locator("button:disabled")).toHaveCount(0);
-  await bar.getByRole("button", { name: "Thêm" }).click();
+  await bar.getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "▣ Chọn nhiều" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "↔ Liên kết chéo" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Mở Ngăn chi tiết" })).toBeVisible();
