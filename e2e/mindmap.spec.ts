@@ -3932,7 +3932,7 @@ test("cloud panel: five flow cards (external-AI after File, ADR 0065), collapsed
   await expect(panel.locator("textarea")).toHaveValue(/"langs"/);
   // Sample reset sits at the end of card 1, muted, and needs confirmation.
   await panel.getByRole("button", { name: /Bắt đầu lại từ bản mẫu/ }).click();
-  await expect(panel).toContainText("Thay toàn bộ Bản đồ hiện tại bằng bản mẫu? Sửa đổi chưa lưu sẽ mất.");
+  await expect(panel).toContainText("Thay toàn bộ Bản đồ hiện tại bằng bản mẫu? Bản hiện tại vẫn còn ở Lịch sử thay đổi — một lần Hoàn tác (⌘Z) sẽ quay lại.");
   await page.getByRole("button", { name: "Hủy", exact: true }).click();
   await expect(panel).not.toContainText("Thay toàn bộ Bản đồ hiện tại");
   await panel.getByRole("button", { name: /Bắt đầu lại từ bản mẫu/ }).click();
