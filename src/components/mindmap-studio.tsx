@@ -6083,6 +6083,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           <div className="km-help km-confirm" role="alertdialog" aria-modal="true" aria-label={t.cloudChangedTitle}>
             <b>{t.cloudChangedTitle}</b>
             <p>{t.cloudChangedBody.replace("{name}", cloudConfirm.fileName)}</p>
+            <p>{t.cloudChangedReassure}</p>
             <div className="km-confirmrow">
               <button type="button" onClick={() => { cloudConfirm.resolve(false); setCloudConfirm(null); openGuideWith(ui === "vi" ? "lưu bản đồ lên mây khi file đã đổi" : "save map to cloud when the file changed"); }}>
                 {t.askAssistant}
