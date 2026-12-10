@@ -47,7 +47,7 @@ test("side panel is off by default and toggles open", async ({ page }) => {
 
 test("theme switch sets data-theme through the theme module", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Thêm" }).click();
+  await page.getByRole("button", { name: "Xem thêm", exact: true }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Tối" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -79,7 +79,7 @@ test("dragging a topic up reorders it among its siblings in auto layout", async 
 
 test("exports the visible map as a PNG download", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Thêm" }).click();
+  await page.getByRole("button", { name: "Xem thêm", exact: true }).click();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("menuitem", { name: "Xuất PNG" }).click(),
@@ -105,7 +105,7 @@ test("library: create a map, then switch back to the sample", async ({ page }) =
 
 test("display popover groups theme, canvas style and language; layout in Hiển thị subpage via ⋯ (ADR 0062)", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Thêm" }).click();
+  await page.getByRole("button", { name: "Xem thêm", exact: true }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await expect(page.getByRole("group", { name: "Phong cách canvas" })).toBeVisible();
   await page.getByRole("button", { name: "Sky" }).click();
@@ -121,7 +121,7 @@ test("display popover groups theme, canvas style and language; layout in Hiển 
   await expect(page.locator(".km-displaypop").getByRole("button", { name: /Bố cục tự do/ })).toHaveClass(/on/);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Thêm" }).click();
+  await page.getByRole("button", { name: "Xem thêm", exact: true }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
   await page.getByRole("button", { name: /Dán JSON thủ công/ }).click();
   await expect(page.locator("#km-io textarea")).toBeVisible();
@@ -150,7 +150,7 @@ test("no permanent hints or shortcuts table on the main screen", async ({ page }
 
 test("help opens from the ⋯ menu and from the ? key", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Thêm" }).click();
+  await page.getByRole("button", { name: "Xem thêm", exact: true }).click();
   await page.getByRole("menuitem", { name: "Trợ giúp" }).click();
   const dialog = page.getByRole("dialog", { name: "Trợ giúp" });
   await expect(dialog).toBeVisible();
