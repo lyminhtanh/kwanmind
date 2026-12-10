@@ -86,6 +86,8 @@ export function JsonPanel({
   const [extError, setExtError] = useState<string | null>(null);
   const [promptLang, setPromptLang] = useState<UiLang>(ui);
   const [promptCopied, setPromptCopied] = useState(false);
+  const [promptText, setPromptText] = useState("");
+  const [promptCopyFailed, setPromptCopyFailed] = useState(false);
   const [extOpen, setExtOpen] = useState(false);
   const flattenStatePreview = (state: MapState, cap = 20) => {
     const lines: PreviewLine[] = [];
@@ -102,6 +104,13 @@ export function JsonPanel({
     return { lines, total: state.nodes.length };
   };
   const previewExternal = (raw: string) => {
+    if (!raw.trim()) {
+      setExtOpen(true);
+      setExtPreview(null);
+      setExtPreviewLines(null);
+      setExtError(t.extAiNeedPaste);
+      return;
+    }
     try {
       const { state } = parseMindmapTextDetailed(raw);
       setExtPreview(t.extAiPreviewOk.replace("{name}", mapTitle(state)));
@@ -117,9 +126,20 @@ export function JsonPanel({
     try {
       const res = await fetch(`${base}/prompts/prompt-${promptLang}.txt`);
       if (!res.ok) throw new Error(String(res.status));
-      await navigator.clipboard.writeText(await res.text());
-      setPromptCopied(true);
-    } catch { setPromptCopied(false); }
+      const text = await res.text();
+      setPromptText(text);
+      try {
+        await navigator.clipboard.writeText(text);
+        setPromptCopied(true);
+        setPromptCopyFailed(false);
+      } catch {
+        setPromptCopied(false);
+        setPromptCopyFailed(true);
+      }
+    } catch {
+      setPromptCopied(false);
+      setPromptCopyFailed(true);
+    }
   };
   const jsonFileRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -387,14 +407,29 @@ export function JsonPanel({
               onClick={() => {
                 setPromptLang(promptLang === "vi" ? "en" : "vi");
                 setPromptCopied(false);
+                setPromptCopyFailed(false);
+                setPromptText("");
               }}
             >
               {t.extAiOtherLang}
             </button>
           </div>
           {promptCopied ? <p className="km-hint ok">{t.extAiCopied}</p> : null}
+          {promptCopyFailed ? (
+            <>
+              <p className="km-hint">{t.extAiCopyFail}</p>
+              <textarea
+                rows={6}
+                readOnly
+                spellCheck={false}
+                value={promptText}
+                aria-label={t.extAiPromptLabel}
+                data-testid="extai-prompt-fallback"
+              />
+            </>
+          ) : null}
           <button type="button" aria-expanded={extOpen} onClick={() => setExtOpen((v) => !v)}>
-            {t.extAiPreview} {extOpen ? "▴" : "▾"}
+            {t.extAiPasteToggle} {extOpen ? "▴" : "▾"}
           </button>
           {extOpen ? (
           <textarea
@@ -412,7 +447,7 @@ export function JsonPanel({
           />
           ) : null}
           <div className="km-cloudrow">
-            <button type="button" onClick={() => previewExternal(extRaw)} disabled={!extRaw.trim()}>
+            <button type="button" onClick={() => previewExternal(extRaw)}>
               {t.extAiPreview}
             </button>
             <button type="button" onClick={() => extFileRef.current?.click()}>
