@@ -1323,3 +1323,20 @@ test("ADR 0062 export fonts stay 12/14; auto width measures branch at 8px/char, 
   assert.equal(nodeSizeFor({ id: 5, parent: 1, text: { en: long } }).width, 48 + 30 * 8);
   assert.equal(nodeSizeFor({ id: 1, parent: 0, text: { en: long } }).width, 48 + 30 * 8);
 });
+
+test("treeNavTarget: → first child, ← parent, ↑/↓ siblings, edges stay", async () => {
+  const { treeNavTarget } = await import("./mindmap.ts");
+  const s = sampleState();
+  const kids = childrenOf(s, 1);
+  assert.ok(kids.length >= 2);
+  assert.equal(treeNavTarget(s, 1, "ArrowRight"), kids[0].id);
+  assert.equal(treeNavTarget(s, kids[0].id, "ArrowLeft"), 1);
+  assert.equal(treeNavTarget(s, kids[0].id, "ArrowDown"), kids[1].id);
+  assert.equal(treeNavTarget(s, kids[1].id, "ArrowUp"), kids[0].id);
+  assert.equal(treeNavTarget(s, kids[0].id, "ArrowUp"), kids[0].id); // no wrap at top
+  assert.equal(treeNavTarget(s, kids.at(-1).id, "ArrowDown"), kids.at(-1).id); // no wrap at bottom
+  assert.equal(treeNavTarget(s, 1, "ArrowLeft"), 1); // root has no parent
+  assert.equal(treeNavTarget(s, 99999, "ArrowRight"), 99999); // unknown id stays
+  const leaf = s.nodes.find((n) => childrenOf(s, n.id).length === 0 && n.id !== 1);
+  if (leaf) assert.equal(treeNavTarget(s, leaf.id, "ArrowRight"), leaf.id);
+});

@@ -80,6 +80,7 @@ import {
   renameLibraryFolder,
   parseMindmapDetailed, parseMindmapTextDetailed,
   visibleTopics,
+  treeNavTarget,
   withActiveState,
   type LibraryState,
   type MapState,
@@ -2185,6 +2186,13 @@ export function MindmapStudio() {
       ) {
         e.preventDefault();
         setSession((s) => beginEditSession(s, s.sel, curLang));
+      } else if (
+        view === "map" && inStage &&
+        (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") &&
+        !e.metaKey && !e.ctrlKey && !e.altKey
+      ) {
+        e.preventDefault();
+        setSession((s) => pickTopic(s, treeNavTarget(s.map, s.sel, e.key as "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown")));
       } else if (e.key === "Tab") {
         e.preventDefault();
         addChildAndEdit(sel);
@@ -5239,7 +5247,7 @@ export function MindmapStudio() {
                                     learnHint("edit");
                                     guardFinishing();
                                     setSession((s) => commitAndAddSiblingSession(s, curLang));
-                                  } else if (e.key === "Tab") {
+      } else if (e.key === "Tab") {
                                     e.preventDefault();
                                     learnHint("edit");
                                     guardFinishing();

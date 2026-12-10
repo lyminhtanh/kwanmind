@@ -490,6 +490,23 @@ export function childrenOf(state: MapState, id: number): Topic[] {
   return state.nodes.filter((n) => n.parent === id);
 }
 
+/** Tree keyboard navigation: → first child, ← parent, ↑/↓ prev/next sibling.
+ * No wrap; no target (leaf / root / edge) stays on `id`. */
+export function treeNavTarget(
+  state: MapState,
+  id: number,
+  key: "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown",
+): number {
+  const node = getTopic(state, id);
+  if (!node) return id;
+  if (key === "ArrowRight") return childrenOf(state, id)[0]?.id ?? id;
+  if (key === "ArrowLeft") return node.parent > 0 ? node.parent : id;
+  const sibs = childrenOf(state, node.parent);
+  const i = sibs.findIndex((n) => n.id === id);
+  const j = key === "ArrowDown" ? Math.min(i + 1, sibs.length - 1) : Math.max(i - 1, 0);
+  return sibs[j]?.id ?? id;
+}
+
 export function descendantsOf(state: MapState, id: number): number[] {
   return childrenOf(state, id).flatMap((c) => [c.id, ...descendantsOf(state, c.id)]);
 }
