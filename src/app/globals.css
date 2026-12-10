@@ -518,6 +518,7 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 
 /* Style gallery swatches (ADR 0039): layout from tokens; swatch colors are
    shipped palette data applied inline per style, never hex in CSS. */
+.km-stage-name { display: block; margin-top: calc(var(--space-xs) * 0.75); color: var(--ink); font-size: var(--text-sm); line-height: var(--leading-tight); text-align: center; overflow-wrap: anywhere; }
 .km-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--space-xs) * 0.75); }
 .km-gallery > button { padding: calc(var(--space-xs) * 0.75); }
 .km-gal-sw { display: block; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-xs); }
