@@ -231,6 +231,29 @@ import { ImageViewer } from "./studio/ImageViewer";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { Sprout } from "./studio/Sprout";
+import {
+  EASY_KEY,
+  RAIL_KEY,
+  RAIL_WIDTH_KEY,
+  STORAGE_KEY,
+  STORAGE_KEY_V1,
+  TEXT_SCALE_KEY,
+  TEXT_SCALES,
+  UI_LANG_KEY,
+  get100Snapshot,
+  getFalseSnapshot,
+  getNullSnapshot,
+  getViSnapshot,
+  pickerWindow,
+  readStoredEasy,
+  readStoredLibrary,
+  readStoredRail,
+  readStoredRailWidth,
+  readStoredTextScale,
+  readStoredTheme,
+  readStoredUiLang,
+  subscribeStored,
+} from "./studio/storage";
 import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
@@ -279,151 +302,6 @@ function readHullPrefs(): Record<string, boolean> {
   return {};
 }
 
-const STORAGE_KEY_V1 = "kwanmind.map.v1";
-const STORAGE_KEY = "kwanmind.maps.v2";
-const RAIL_KEY = "kwanmind.rail";
-const RAIL_WIDTH_KEY = "kwanmind.railWidth";
-
-function subscribeStored(): () => void {
-  return () => undefined;
-}
-
-function getNullSnapshot(): null {
-  return null;
-}
-
-let storedLibCache: { key: string; value: LibraryState | null } | undefined;
-
-function validMapState(value: unknown): value is MapState {
-  const parsed = value as MapState;
-  return (
-    !!parsed &&
-    Array.isArray(parsed.nodes) &&
-    parsed.nodes.length > 0 &&
-    Array.isArray(parsed.langs) &&
-    parsed.langs.length > 0
-  );
-}
-
-// Library storage: v2 holds every map; a lone v1 map migrates in memory
-// and is replaced by v2 on the first save.
-function readStoredLibrary(): LibraryState | null {
-  try {
-    const rawV2 = window.localStorage.getItem(STORAGE_KEY);
-    const rawV1 = window.localStorage.getItem(STORAGE_KEY_V1);
-    const key = `${rawV2 ?? ""}|${rawV1 ?? ""}`;
-    if (storedLibCache && storedLibCache.key === key) return storedLibCache.value;
-    let value: LibraryState | null = null;
-    if (rawV2) {
-      const parsed = JSON.parse(rawV2) as LibraryState;
-      if (
-        parsed &&
-        Array.isArray(parsed.entries) &&
-        parsed.entries.length > 0 &&
-        parsed.entries.every((e) => e && typeof e.id === "string" && validMapState(e.state))
-      ) {
-        const seenFolders = new Set<string>();
-        const folders = (Array.isArray(parsed.folders) ? parsed.folders : []).filter(
-          (f) =>
-            f &&
-            typeof f.id === "string" &&
-            typeof f.name === "string" &&
-            typeof f.seq === "number" &&
-            !seenFolders.has(f.id) &&
-            (seenFolders.add(f.id), true),
-        );
-        const folderIds = new Set(folders.map((f) => f.id));
-        value = {
-          entries: parsed.entries.map((e) => ({
-            ...e,
-            folderId: typeof e.folderId === "string" && folderIds.has(e.folderId) ? e.folderId : null,
-            locked: e.locked === true,
-            layout: normalizeLayoutMode(e.layout),
-          })),
-          activeId: parsed.entries.some((e) => e.id === parsed.activeId) ? parsed.activeId : parsed.entries[0].id,
-          folders,
-        };
-      }
-    }
-    if (!value && rawV1) {
-      const parsedMap = JSON.parse(rawV1) as MapState;
-      if (validMapState(parsedMap)) value = libraryFromMap("migrated-v1", 0, parsedMap);
-    }
-    if (value) {
-      const { lib: purgedLib, purgedIds } = purgeExpiredTrash(value, Date.now());
-      if (purgedIds.length) {
-        value = purgedLib;
-        for (const pid of purgedIds) {
-          try { window.localStorage.removeItem(`kwanmind.history.v1:${pid}`); } catch { /* ignore */ }
-          void deleteCloudLink(pid);
-        }
-        try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(value)); } catch { /* quota */ }
-      }
-    }
-    storedLibCache = { key, value };
-    return value;
-  } catch {
-    return null;
-  }
-}
-
-const UI_LANG_KEY = "kwanmind.uiLang";
-function readStoredUiLang(): UiLang {
-  try {
-    const saved = window.localStorage.getItem(UI_LANG_KEY);
-    if (saved === "vi" || saved === "en") return saved;
-  } catch {
-    // Fall through to the browser language.
-  }
-  try {
-    return navigator.language.toLowerCase().startsWith("vi") ? "vi" : "en";
-  } catch {
-    return "vi";
-  }
-}
-function getViSnapshot(): UiLang {
-  return "vi";
-}
-
-const EASY_KEY = "kwanmind.easyRead";
-const TEXT_SCALE_KEY = "kwanmind.textScale";
-const TEXT_SCALES = [100, 112, 125] as const;
-function readStoredEasy(): boolean {
-  try {
-    return window.localStorage.getItem(EASY_KEY) === "on";
-  } catch {
-    return false;
-  }
-}
-function getFalseSnapshot(): boolean {
-  return false;
-}
-function readStoredTextScale(): number {
-  try {
-    const v = Number(window.localStorage.getItem(TEXT_SCALE_KEY));
-    return (TEXT_SCALES as readonly number[]).includes(v) ? v : 100;
-  } catch {
-    return 100;
-  }
-}
-function get100Snapshot(): number {
-  return 100;
-}
-
-type OpenPickerFn = (options: {
-  types: { description: string; accept: Record<string, string[]> }[];
-  multiple?: boolean;
-}) => Promise<CloudHandleLike[]>;
-type SavePickerFn = (options: {
-  suggestedName?: string;
-  types: { description: string; accept: Record<string, string[]> }[];
-}) => Promise<CloudHandleLike>;
-function pickerWindow(): { showOpenFilePicker?: OpenPickerFn; showSaveFilePicker?: SavePickerFn } {
-  return window as unknown as {
-    showOpenFilePicker?: OpenPickerFn;
-    showSaveFilePicker?: SavePickerFn;
-  };
-}
 function cloudFileSupport(): boolean {
   if (typeof window === "undefined") return false;
   const w = pickerWindow();
@@ -435,31 +313,6 @@ function readCloudHeaderSupported(): boolean {
   return cloudFileSupport() || (isGoogleDriveConfigured() && isDriveOriginSupported());
 }
 
-function readStoredRailWidth(): number | null {
-  try {
-    const value = Number(window.localStorage.getItem(RAIL_WIDTH_KEY));
-    return Number.isFinite(value) && value > 0 ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function readStoredRail(): boolean | null {
-  try {
-    const value = window.localStorage.getItem(RAIL_KEY);
-    return value === "open" ? true : value === "closed" ? false : null;
-  } catch {
-    return null;
-  }
-}
-
-function readStoredTheme(): ThemeMode | null {
-  try {
-    return window.localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
-  } catch {
-    return null;
-  }
-}
 
 
 interface DragState {
