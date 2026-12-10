@@ -5,6 +5,24 @@ test.use({ hasTouch: true, isMobile: true });
 // ADR 0058: at <=480px Thư viện + ⋯ stay visible/labelled/>=48px, FAB sits above
 // the dock, touch inputs compute >=16px, nodes >=44px, outline targets >=48px.
 
+test("481-899px first load: root+level-1 readable zoom, not fit-all (PO4, amend ADR 0024)", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/");
+  const root = page.locator('[data-node-id="1"]');
+  await expect(root).toBeVisible();
+  await page.waitForTimeout(400);
+  const scale = await page.evaluate(() => {
+    const inner = document.querySelector(".km-stage .km-canvas > div") as HTMLElement | null;
+    const m = /scale\(([\d.]+)\)/.exec(inner?.style.transform ?? "");
+    return m ? Number(m[1]) : -1;
+  });
+  // Root+children frame at zoom <=1 (never upscaled, never the tiny
+  // fit-all zoom the whole deep sample tree would need at 768px).
+  expect(scale).toBeGreaterThan(0.3);
+  expect(scale).toBeLessThanOrEqual(1);
+  await expect(root).toBeVisible();
+});
+
 test("narrow 360px: visible entries, FAB above dock, input font, node height (ADR 0058)", async ({ page }) => {
   await page.emulateMedia({ media: "screen" });
   await page.setViewportSize({ width: 360, height: 740 });

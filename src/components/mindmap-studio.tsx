@@ -1100,7 +1100,7 @@ export function MindmapStudio() {
   // HTML, so this cannot mismatch SSR) — the stage callback runs at commit,
   // before the narrow480 mount sync, and must branch on the real width.
   const firstNarrowRef = useRef(
-    typeof window !== "undefined" && window.matchMedia("(max-width: 480px)").matches,
+    typeof window !== "undefined" && window.matchMedia("(max-width: 899px)").matches,
   );
   const [stopState, setStopState] = useState<{ narrow: boolean; stop: "expanded" | "collapsed" }>({
     narrow: false,
@@ -2438,6 +2438,37 @@ export function MindmapStudio() {
     });
   };
 
+  // PO4 mobile default: on narrow-but-not-phone widths (481–899px) the
+  // first load frames only Chủ đề gốc + its direct children (cấp 1) at a
+  // readable zoom (capped 1.0), never the whole tree tiny; "Vừa khung"
+  // stays the explicit fit-all command. ≤480px keeps PO-M5 exactly.
+  const applyRootLevelFit = (stage: HTMLDivElement) => {
+    const rootIds = new Set(visible.filter((n) => n.parent === 0).map((n) => n.id));
+    if (!rootIds.size) return false;
+    const subset = sizedVisible.filter((_, i) => {
+      const n = visible[i];
+      return n.parent === 0 || (n.parent !== undefined && rootIds.has(n.parent));
+    });
+    const bounds = boundsOfSized(subset);
+    if (!bounds) return false;
+    const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: dockHRef.current + 16 });
+    const zoom = Math.min(1, Math.max(FIT_MIN_ZOOM, fit.zoom));
+    lastFitZoomRef.current = null;
+    zoomRef.current = zoom;
+    setZoomLevel(zoom);
+    pendingScrollRef.current = { wx: bounds.x + bounds.width / 2, wy: bounds.y + bounds.height / 2, anchorX: fit.centerX, anchorY: fit.centerY };
+    window.requestAnimationFrame(() => {
+      const pend = pendingScrollRef.current;
+      if (pend && stageRef.current === stage) {
+        const m = marginFor(stage.clientWidth, stage.clientHeight);
+        stage.scrollLeft = Math.max(0, m.x + pend.wx * zoom - pend.anchorX);
+        stage.scrollTop = Math.max(0, m.y + pend.wy * zoom - pend.anchorY);
+        pendingScrollRef.current = null;
+      }
+    });
+    return true;
+  };
+
   // Switching to Balanced frames the tree once (ADR 0034): the new
   // arrangement has never been seen, so fit it like a first load.
   const balancedFitSeqRef = useRef(0);
@@ -2673,6 +2704,7 @@ export function MindmapStudio() {
           setView("outline");
           return;
         }
+        if (el.clientWidth > 480 && applyRootLevelFit(el)) return;
         const root = getTopic(displayMap, 1);
         if (root) {
           // ADR 0067: a forest anchors on the bounds centre; a single-root
@@ -2699,6 +2731,7 @@ export function MindmapStudio() {
       // frame, and the flag must survive so the remount can re-apply.
       outlineFirstPendingRef.current = false;
       const stage = stageRef.current;
+      if (stage && stage.clientWidth > 480 && applyRootLevelFit(stage)) return;
       const root = getTopic(displayMap, 1);
       if (stage && root) {
         if (rootsOf(displayMap).length > 1 && treeBounds) {
