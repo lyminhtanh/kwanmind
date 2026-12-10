@@ -3486,14 +3486,14 @@ export function MindmapStudio() {
             return false;
           }
         }
-        const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: rec.fileName, content: blob, mimeType: "application/json", existingId: rec.fileId });
+        const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: rec.fileName, content: blob, mimeType: "application/json", existingId: rec.fileId, appProperties: { kwanmindEntryId: entryId, kwanmindSavedAt: new Date().toISOString() } });
         await applyCloudRecord({ ...rec, fileName: uploaded.name || rec.fileName, content });
         setCloudLastErrorKind(null);
         ioFeedback(t.savedToCloud, false);
         return true;
       }
       const fileName = driveFileNameFor(entryId, active.name);
-      const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: fileName, content: blob, mimeType: "application/json" });
+      const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: fileName, content: blob, mimeType: "application/json", appProperties: { kwanmindEntryId: entryId, kwanmindSavedAt: new Date().toISOString() } });
       await applyCloudRecord({ backend: "drive", entryId, fileName: uploaded.name || fileName, content, fileId: uploaded.id });
       setCloudLastErrorKind(null);
       ioFeedback(t.savedToCloud, false);
@@ -3527,9 +3527,9 @@ export function MindmapStudio() {
       setCloudDiscover((v) => ({ ...v, scanned: true }));
     } finally { setCloudDiscoverScanning(false); }
   };
-  // ADR 0090 slice: import ONE explicitly confirmed Drive file. The JSON has
-  // no full entryId (appProperties deferred), so the import mints a fresh
-  // entryId and links it to this Drive fileId with trace = downloaded content.
+  // ADR 0090: import ONE explicitly confirmed Drive file, or manually link it
+  // to the single local entry its id8 matched. Full entryId comes from
+  // appProperties when present; otherwise a fresh entryId is minted.
   const importCloudDiscover = async (fileId: string) => {
     const cand = cloudDiscover.candidates.find((c) => c.id === fileId);
     if (!cand) return;
@@ -3540,8 +3540,19 @@ export function MindmapStudio() {
       try { parsed = parseMindmapTextDetailed(text); } catch (err) {
         ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true); return;
       }
+      // ADR 0090 Dec.3 manual link: id8 matched exactly one local entry and
+      // the person chose this file for it — link that entry (trace = cloud
+      // content) without overwriting its local state; never guess otherwise.
+      if (cand.match === "id8-local" && cand.localEntryId) {
+        await applyCloudRecord({ backend: "drive", entryId: cand.localEntryId, fileName: cand.name, content: serializeMap(parsed.state), fileId });
+        setCloudDiscover((v) => ({ ...v, candidates: v.candidates.filter((c) => c.id !== fileId) }));
+        ioFeedback(t.cloudDiscoverLinked.replace("{name}", cand.name), false);
+        return;
+      }
       // eslint-disable-next-line react-hooks/purity -- event-handler id/timestamp
-      const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
+      const entryId = cand.entryId && !lib.entries.some((e) => e.id === cand.entryId)
+        ? cand.entryId
+        : (globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`);
       const name = cand.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
       const flushed = withActiveState(lib, map, active.updatedAt);
       // eslint-disable-next-line react-hooks/purity -- event-handler timestamp
