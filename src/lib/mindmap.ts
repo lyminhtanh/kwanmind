@@ -1822,6 +1822,39 @@ export interface SkippedExternalLink {
 
 export interface SkippedImage { path: string; ref: string }
 
+/**
+ * AI chatbots usually wrap JSON in a ```json markdown fence, often with a
+ * sentence before/after it. Extract the first fenced block when one exists
+ * (dropping prose outside it); otherwise return the text trimmed.
+ * shortcut: only the first fence is used — upgrade if an AI ever emits the
+ * map JSON in a later block after an example block.
+ */
+export function extractJsonText(raw: string): string {
+  const lines = raw.split(/\r?\n/);
+  const open = lines.findIndex((l) => /^\s*```[^\s`]*\s*$/.test(l));
+  if (open === -1) return raw.trim();
+  const close = lines.findIndex((l, i) => i > open && /^\s*```\s*$/.test(l));
+  const body = close === -1 ? lines.slice(open + 1) : lines.slice(open + 1, close);
+  return body.join("\n").trim();
+}
+
+export const INVALID_MAP_JSON_MESSAGE =
+  "Nội dung dán không phải JSON bản đồ hợp lệ — hãy dán nguyên khối JSON {...} của AI (bỏ lời giải thích quanh nó), rồi thử lại. / Pasted content is not a valid map JSON — paste the AI's raw {...} JSON block without surrounding explanation, then try again.";
+
+export function parseMindmapTextDetailed(raw: string): ReturnType<typeof parseMindmapDetailed> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(extractJsonText(raw)) as unknown;
+  } catch {
+    throw new Error(INVALID_MAP_JSON_MESSAGE);
+  }
+  try {
+    return parseMindmapDetailed(parsed);
+  } catch (err) {
+    throw new Error(`${INVALID_MAP_JSON_MESSAGE}\n${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 export function parseMindmap(input: unknown): MapState {
   return parseMindmapDetailed(input).state;
 }

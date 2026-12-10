@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { mapTitle, parseMindmapDetailed } from "@/lib/mindmap";
+import { mapTitle, parseMindmapTextDetailed } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
 
 export interface CloudPanelInfo {
@@ -78,7 +78,7 @@ export function JsonPanel({
   const [extOpen, setExtOpen] = useState(false);
   const previewExternal = (raw: string) => {
     try {
-      const { state } = parseMindmapDetailed(JSON.parse(raw) as unknown);
+      const { state } = parseMindmapTextDetailed(raw);
       setExtPreview(t.extAiPreviewOk.replace("{name}", mapTitle(state)).replace("{n}", String(state.nodes.length)));
       setExtError(null);
     } catch (err) {
