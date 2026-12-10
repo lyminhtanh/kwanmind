@@ -1776,7 +1776,7 @@ export function MindmapStudio() {
     try {
       state = parseMindmapTextDetailed(raw).state;
     } catch (err) {
-      ioFeedback(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
+      ioFeedback(t.extAiInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)) + " " + t.extAiInvalidHelp, true);
       return false;
     }
     const name = mapTitle(state);
