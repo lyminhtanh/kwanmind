@@ -40,6 +40,8 @@ interface Props {
   /** Close the modal: backdrop, header/footer "Đóng"; Esc is handled by the parent ioOpen handler. */
   onClose?: () => void;
   onSaveExternalAi?: (raw: string) => boolean;
+  /** ADR 0074 Phase 1: coach entry at dead ends (share too-large, disabled save). */
+  onAskAssistant?: (topic: string) => void;
 }
 
 type TabId = "file" | "cloud" | "opml" | "share" | "extai";
@@ -69,6 +71,7 @@ export function JsonPanel({
   mapName,
   onClose,
   onSaveExternalAi,
+  onAskAssistant,
 }: Props) {
   const opmlFileRef = useRef<HTMLInputElement | null>(null);
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -420,6 +423,11 @@ export function JsonPanel({
               {extError}
             </p>
           ) : null}
+          {!extPreview && onAskAssistant ? (
+            <button type="button" onClick={() => onAskAssistant(ui === "vi" ? "AI ngoài lưu vào Thư viện" : "external AI save to Library")}>
+              {t.askAssistant}
+            </button>
+          ) : null}
           <p className="km-hint">{t.extAiPrivacy}</p>
         </section>
       ) : null}
@@ -466,6 +474,11 @@ export function JsonPanel({
           <span className={`km-hint km-iofoot-status ${msg ? (err ? "err" : "ok") : ""}`} role={msg ? "status" : undefined}>
             {msg}
           </span>
+          {err && msg && onAskAssistant ? (
+            <button type="button" onClick={() => onAskAssistant(ui === "vi" ? "chia sẻ bản đồ liên kết quá dài" : "share map link too large")}>
+              {t.askAssistant}
+            </button>
+          ) : null}
           <button type="button" onClick={() => onClose?.()}>
             {t.closePanel}
           </button>

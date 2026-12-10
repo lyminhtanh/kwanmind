@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { searchGuide } from "./passages.ts";
+import { nearestGuideTitles, searchGuide } from "./passages.ts";
 
 const topId = (q, lang) => searchGuide(q, lang)[0]?.passage.id;
 
@@ -23,6 +23,23 @@ test("required EN questions land on the right passage in top-3", () => {
 test("results are capped at 3 and unknown questions return nothing", () => {
   const hits = searchGuide("chủ đề bản đồ lưu mở thêm sửa", "vi");
   assert.ok(hits.length >= 1 && hits.length <= 3);
-  assert.deepEqual(searchGuide("nấu phở như thế nào", "vi"), []);
+  assert.deepEqual(searchGuide("xyzzy plover quux", "vi"), []);
   assert.deepEqual(searchGuide("", "en"), []);
+});
+
+test("ADR 0075 refreshed topics land on their passages (VI+EN)", () => {
+  assert.ok(searchGuide("thùng rác khôi phục bản đồ", "vi").some((h) => h.passage.id === "trash-restore"));
+  assert.equal(topId("opml", "vi"), "opml");
+  assert.equal(topId("restore trashed map", "en"), "trash-restore");
+  assert.equal(topId("external ai import", "en"), "external-ai");
+  assert.equal(topId("phím tắt", "vi"), "shortcuts");
+});
+
+test("one-term query can return a passage (ADR 0075 retrieval rule)", () => {
+  assert.ok(searchGuide("opml", "en").some((h) => h.passage.id === "opml"));
+});
+
+test("nearestGuideTitles returns 3 titles for no-match questions", () => {
+  const titles = nearestGuideTitles("xyzzy plover", "en", 3);
+  assert.equal(titles.length, 3);
 });

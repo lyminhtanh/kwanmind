@@ -6,7 +6,7 @@ import {
   type FirstMapState,
   type GoalId,
 } from "@/lib/guide/first-map";
-import { GUIDE_PASSAGES, searchGuide } from "@/lib/guide/passages";
+import { GUIDE_PASSAGES, nearestGuideTitles, searchGuide } from "@/lib/guide/passages";
 import { askGuideModel, hasGuideAiConfig } from "@/lib/guide/ai-guide";
 import { matchDriveIntent, type DriveEvent, type DriveState } from "@/lib/guide/flow/drive-flow";
 import { GuideSetupCard } from "./GuideSetupCard";
@@ -32,6 +32,8 @@ interface Props {
   onConfirm: () => void;
   onRetry: () => void;
   locked?: boolean;
+  /** Pre-seeded question (ADR 0074 Phase 1 coach entry points). */
+  seedQuery?: string | null;
   driveState?: DriveState;
   driveBusy?: boolean;
   onDriveEvent?: (event: DriveEvent) => void;
@@ -42,6 +44,7 @@ interface Bubble {
   text: string;
   sources?: string[];
   warning?: boolean;
+  chips?: string[];
 }
 
 const STEP_ORDER = ["goal", "center", "branches", "review"] as const;
@@ -64,6 +67,7 @@ export function GuidePanel({
   onConfirm,
   onRetry,
   locked = false,
+  seedQuery = null,
   driveState,
   driveBusy = false,
   onDriveEvent,
@@ -72,6 +76,10 @@ export function GuidePanel({
   const [input, setInput] = useState("");
   const [kbInset, setKbInset] = useState(0);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [setupDismissed, setSetupDismissed] = useState<boolean>(() => {
+    try { return window.localStorage.getItem("kwanmind.guideSetupSkipped.v1") === "1"; } catch { return false; }
+  });
+  const seededRef = useRef(false);
   const [askPending, setAskPending] = useState(false);
   const [, setCfgTick] = useState(0);
   const configured = hasGuideAiConfig();
@@ -97,6 +105,16 @@ export function GuidePanel({
     if (!text || busy) return;
     push({ role: "user", text });
     setInput("");
+    const cmdAny = parseCommand(text);
+    if (cmdAny === "CANCEL" && flow.step !== "idle" && flow.step !== "done") {
+      onCancel();
+      push({ role: "guide", text: t.guideCancelled });
+      return;
+    }
+    if (cmdAny === "HELP" && flow.step !== "idle" && flow.step !== "done") {
+      push({ role: "guide", text: t.guideHelpText });
+      return;
+    }
     if (flow.step === "center" || flow.step === "branches") {
       const cmd = parseCommand(text);
       if (cmd === "CANCEL") {
@@ -122,7 +140,11 @@ export function GuidePanel({
     }
     const hits = searchGuide(text, ui);
     if (!hits.length) {
-      push({ role: "guide", text: t.noGuide });
+      push({
+        role: "guide",
+        text: `${t.noGuide} ${t.noGuideHint}`,
+        chips: nearestGuideTitles(text, ui, 3),
+      });
       return;
     }
     setAskPending(true);
@@ -144,6 +166,12 @@ export function GuidePanel({
       .finally(() => setAskPending(false));
   };
 
+  useEffect(() => {
+    if (!seedQuery || seededRef.current) return;
+    seededRef.current = true;
+    submit(seedQuery);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seedQuery]);
   const stepIndex = STEP_ORDER.indexOf(flow.step as (typeof STEP_ORDER)[number]);
   const suggestions =
     flow.goal === "plan"
@@ -205,13 +233,33 @@ export function GuidePanel({
                 </span>
               ) : null}
               {m.warning ? <span className="km-guidesources">{t.aiWarning}</span> : null}
+              {m.chips?.length ? (
+                <span className="km-guidechips">
+                  {m.chips.map((c) => (
+                    <button key={c} type="button" onClick={() => submit(c)}>
+                      {c}
+                    </button>
+                  ))}
+                </span>
+              ) : null}
             </div>
           ))}
           {busy || askPending ? <p className="km-lb">{t.guideBusy}</p> : null}
-          {!configured && !setupOpen ? (
-            <button type="button" onClick={() => setSetupOpen(true)}>
-              {t.setupAi}
-            </button>
+          {!configured && !setupOpen && !setupDismissed ? (
+            <span className="km-guidesetupfoot">
+              <button type="button" onClick={() => setSetupOpen(true)}>
+                {t.setupAi}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  try { window.localStorage.setItem("kwanmind.guideSetupSkipped.v1", "1"); } catch { /* private mode */ }
+                  setSetupDismissed(true);
+                }}
+              >
+                {t.setupAiDismiss}
+              </button>
+            </span>
           ) : null}
           {setupOpen ? (
             <GuideSetupCard

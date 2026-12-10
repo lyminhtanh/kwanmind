@@ -922,6 +922,8 @@ export function MindmapStudio() {
   const [guideInit] = useState(loadFirstMap);
   const [flow, setFlow] = useState<GuideFlowState>(guideInit.state);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [guideSeed, setGuideSeed] = useState<string | null>(null);
+  const openGuideWith = (q: string) => { setGuideSeed(q); setGuideOpen(true); };
   const [flowBusy, setFlowBusy] = useState(false);
   const flowBusyRef = useRef(false);
   const guideBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -2065,7 +2067,7 @@ export function MindmapStudio() {
         return;
       }
       if (e.key === "?" && !focusMode) {
-        setHelpOpen(true);
+        setGuideOpen(true);
         return;
       }
       // Branch focus (PO-BF): F toggles on the selection; Cmd/Ctrl+. is the
@@ -3668,7 +3670,7 @@ export function MindmapStudio() {
     setEnabledFeatures(next);
     persistEnabledFeatures(next);
     const ok = await loadFeature(manifest);
-    if (ok) setPomodoroPanelOpen(true);
+    if (ok) { setClipNotice(t.featureEnabled.replace("{name}", manifest.name[ui])); setPomodoroPanelOpen(true); }
   };
   useEffect(() => {
     if (featureAutoLoadRef.current) return;
@@ -4705,7 +4707,7 @@ export function MindmapStudio() {
                   <button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
                     {t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
                   </button>
-                  <button role="menuitem" onClick={() => { setHelpOpen(true); closeMore(); }}>
+                  <button role="menuitem" onClick={() => { setGuideOpen(true); closeMore(); }}>
                     {t.help}
                   </button>
                   <button role="menuitem" aria-haspopup="dialog" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
@@ -4852,6 +4854,7 @@ export function MindmapStudio() {
             mapName={active.name}
             onClose={() => { setIoOpen(false); setShareOver(null); focusCloudBtn(); }}
             onSaveExternalAi={saveExternalAi}
+            onAskAssistant={(q) => openGuideWith(q)}
           />
         ) : null}
         </>)}
@@ -5870,6 +5873,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             <b>{t.cloudChangedTitle}</b>
             <p>{t.cloudChangedBody.replace("{name}", cloudConfirm.fileName)}</p>
             <div className="km-confirmrow">
+              <button type="button" onClick={() => { cloudConfirm.resolve(false); setCloudConfirm(null); openGuideWith(ui === "vi" ? "lưu bản đồ lên mây khi file đã đổi" : "save map to cloud when the file changed"); }}>
+                {t.askAssistant}
+              </button>
               <button
                 autoFocus
                 onClick={() => {
@@ -5935,6 +5941,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           onConfirm={() => runFlow({ type: "CONFIRM" })}
           onRetry={() => runFlow({ type: "RETRY" })}
           locked={locked}
+          seedQuery={guideSeed}
           driveState={driveFlow}
           driveBusy={driveBusy}
           onDriveEvent={(event) => void runDriveEvent(event)}
