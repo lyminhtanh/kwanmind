@@ -26,11 +26,11 @@ Hiển thị là trang thứ hai trong cùng một popover ⋯ (ADR 0055), khôn
 _Avoid_: Popover Hiển thị riêng, mở trong mở
 
 **Xem màn hình** / **Làm với Bản đồ này** / **Lưu và xuất file**:
-Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem (mở/thu gọn, Trình bày, Khóa sửa, Trợ giúp ở cuối nhóm). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
+Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xuống. “Xem màn hình”: lệnh chỉ xem/di chuyển (Hiển thị, Tìm lệnh, Thư viện/Chế độ tập trung khi hẹp). “Làm với Bản đồ này”: lệnh tác động lên Bản đồ hiện tại/trạng thái xem (mở/thu gọn, Trình bày, Khóa sửa, Trợ giúp, rồi dòng chỉ đường `moreStudyHint` “Học và tập trung: mở Ngăn chi tiết” ở cuối nhóm — hàng loại (c) mở Ngăn chi tiết, dấu › chỉ ở JSX, không phải toggle). “Lưu và xuất file” đặt cuối menu sau đường kẻ: Xuất PNG/PDF, File bản đồ, Lưu lên mây (khi hẹp) — tách xuống cuối để người chỉ muốn xem không chạm nhầm.
 _Avoid_: Thao tác khác (tên cũ), nhóm Xuất file ở đầu menu
 
 **Học và tập trung** (Study & Focus):
-Mục trong Ngăn chi tiết (ADR 0062) chứa 3 toggle bật package tùy chọn theo Chủ đề/Việc đang chọn: Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc. Không nằm trong menu ⋯ toàn cục (ADR 0062 amend ADR 0055 §4).
+Mục trong Ngăn chi tiết (ADR 0062) chứa 3 toggle bật package tùy chọn theo Chủ đề/Việc đang chọn: Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc. 3 toggle không nằm trong menu ⋯ toàn cục (ADR 0062 amend ADR 0055 §4); trong ⋯ chỉ có biển chỉ đường tĩnh `moreStudyHint` cuối nhóm “Làm với Bản đồ này” trỏ tới mục này (ADR 0065).
 _Avoid_: Pomodoro, Zen
 
 **Gợi ý tại chỗ** (smart hint):

@@ -40,7 +40,7 @@ test("wide desktop (ADR 0062): Trình bày on header, Bố cục in ⋯→Hiển
   if (!layoutBox || !valueBox) throw new Error("layout row boxes missing");
   expect(valueBox.x).toBeGreaterThan(layoutBox.x + layoutBox.width / 2);
   await expect(page.locator(".km-cloudbadge")).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: "Ngăn chi tiết" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /Chế độ tập trung/ })).toBeVisible();
   await page.getByRole("menuitem", { name: /Bố cục:/ }).click();
   await expect(page.locator(".km-displaypop")).toContainText("Gam màu");

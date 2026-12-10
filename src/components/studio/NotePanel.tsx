@@ -307,7 +307,7 @@ export function NotePanel({
           </div>
         ) : null}
         {studyToggles && studyToggles.length ? (
-          <div style={{ marginTop: 10 }} data-testid="study-focus-group">
+          <div style={{ marginTop: 10 }} data-testid="study-focus-group" tabIndex={-1}>
             <div className="km-lb">{t.moreGroupStudy}</div>
             {studyToggles.map((item) => (
               <button key={item.id} type="button" data-testid={`study-toggle-${item.id}`} aria-pressed={item.pressed}
