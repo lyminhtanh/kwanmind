@@ -59,6 +59,7 @@ import {
   sampleLibrary,
   sampleState,
   searchOutline,
+  searchOutlineDetailed,
   setActiveLibraryEntry,
   setCollapsed,
   setDone,
@@ -308,7 +309,7 @@ test("highlightIntervals maps folded matches back to the original accented text"
   assert.deepEqual(highlightIntervals("abc", "xyz"), []);
 });
 
-test("searchOutline: level cap, collapsed branches, only-unfinished, current text only", () => {
+test("searchOutline: level cap, collapsed branches, only-unfinished, multi-language text+def", () => {
   let state = parseMindmap({
     langs: ["vi", "en"],
     root: { t: { vi: "Gốc", en: "Root" }, d: { vi: "đn", en: "rd" }, l: 1, c: [
@@ -340,8 +341,19 @@ test("searchOutline: level cap, collapsed branches, only-unfinished, current tex
     ["Việc mở"],
   );
   assert.deepEqual(searchOutline(state, 2, foldForSearch("viec"), true, vi).length, 1);
-  // English text is not searched when textOf is Vietnamese.
-  assert.deepEqual(searchOutline(state, 2, foldForSearch("straight"), false, vi), []);
+  // EU vòng 2 luồng 22 điểm 5: English text IS searched even when textOf is Vietnamese,
+  // and the detailed hit names the language/field that matched.
+  assert.deepEqual(searchOutline(state, 2, foldForSearch("straight"), false, vi).map((n) => vi(n)), ["Đường thẳng"]);
+  const enHit = searchOutlineDetailed(state, 2, foldForSearch("straight"), false, vi);
+  assert.equal(enHit.length, 1);
+  assert.deepEqual(enHit[0].matches, [{ field: "text", lang: "en", text: "Straight line" }]);
+  // Định nghĩa (def) in the other language also matches, tagged field=def.
+  const defHit = searchOutlineDetailed(state, 2, foldForSearch("rd"), false, vi);
+  assert.ok(defHit.length >= 1);
+  assert.ok(defHit[0].matches.some((m) => m.field === "def" && m.lang === "en" && m.text === "rd"));
+  // Current-language-only match needs no other-language tag.
+  const viHit = searchOutlineDetailed(state, 2, foldForSearch("duong"), false, vi);
+  assert.deepEqual(viHit[0].matches, [{ field: "text", lang: "vi", text: "Đường thẳng" }]);
   assert.deepEqual(searchOutline(state, 2, "", false, vi), []);
 });
 
