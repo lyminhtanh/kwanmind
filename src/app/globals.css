@@ -373,6 +373,8 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-guidebubble { max-width: 92%; border-radius: 16px; padding: calc(var(--space-xs) * 2.25) var(--space-md); background: var(--surface); align-self: flex-start; display: flex; flex-direction: column; gap: var(--space-xs); }
 .km-guidebubble.user { align-self: flex-end; background: var(--chip); }
 .km-guidesources { color: var(--muted); font-size: var(--text-caption); }
+.km-guidechips { display: flex; flex-wrap: wrap; gap: calc(var(--space-xs) * 1.5); margin-top: var(--space-xs); }
+.km-guidesetupfoot { display: flex; gap: var(--space-sm); align-items: center; }
 .km-stepcard { border: 1px solid var(--line); border-radius: 16px; padding: var(--space-md); display: flex; flex-direction: column; gap: var(--space-sm); background: var(--bg); }
 .km-stepcard p { margin: 0; }
 .km-stepcard input { width: 100%; }

@@ -148,13 +148,13 @@ test("no permanent hints or shortcuts table on the main screen", async ({ page }
   await expect(page.locator("body")).not.toContainText("Tick checkbox để cập nhật bản đồ.");
 });
 
-test("help opens from the ⋯ menu and from the ? key", async ({ page }) => {
+test("help opens the assistant guide from the ⋯ menu and from the ? key (ADR 0074 phase 1)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Thêm" }).click();
   await page.getByRole("menuitem", { name: "Trợ giúp" }).click();
-  const dialog = page.getByRole("dialog", { name: "Trợ giúp" });
+  const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("Phím tắt và cử chỉ");
+  await expect(dialog).toContainText("Phím tắt");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await page.keyboard.press("?");
