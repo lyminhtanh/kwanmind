@@ -2134,13 +2134,17 @@ test("guide confirm is disabled while locked and applies once after unlocking", 
   await expect(page.locator(".km-node").filter({ hasText: "Chủ đề khóa" })).toHaveCount(1);
 });
 
-test("lock toggle lives in the header menu at 390px", async ({ page }) => {
+test("lock control is top-bar only; narrow chip is read-only (ADR 0060)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.locator("header").getByRole("button", { name: "Khóa sửa" })).toBeHidden();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
-  await expect(page.locator(".km-lockchip")).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".km-narrow-lockchip")).toBeVisible();
 });
 
 // PO-MB3/PO-MB4: seed a map directly in library storage (root + N level-2
