@@ -971,6 +971,11 @@ export function MindmapStudio() {
       // Preference only.
     }
   };
+  // Thư viện search/filter/sort: session-only host state (unlike libFolders, no localStorage) so they survive panel unmount.
+  const [libSearchText, setLibSearchText] = useState("");
+  const [libSearchQuery, setLibSearchQuery] = useState("");
+  const [libColorFilter, setLibColorFilter] = useState<TopicColor | null>(null);
+  const [libSort, setLibSort] = useState<"recent" | "name">("recent");
   const [cloudConfirm, setCloudConfirm] = useState<{
     fileName: string;
     resolve: (ok: boolean) => void;
@@ -4664,6 +4669,14 @@ export function MindmapStudio() {
                 closeOnSelect={narrow}
                 initialExpanded={libExpandedInit}
                 onExpandedChange={onLibExpandedChange}
+                libSearchText={libSearchText}
+                onLibSearchTextChange={setLibSearchText}
+                libSearchQuery={libSearchQuery}
+                onLibSearchQueryChange={setLibSearchQuery}
+                libColorFilter={libColorFilter}
+                onLibColorFilterChange={setLibColorFilter}
+                libSort={libSort}
+                onLibSortChange={setLibSort}
                 onCreateFolder={createFolder}
                 onRenameFolder={renameFolder}
                 onDeleteFolder={deleteFolder}
