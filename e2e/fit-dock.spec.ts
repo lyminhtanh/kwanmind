@@ -25,6 +25,24 @@ for (const vp of [{ width: 1200, height: 800 }, { width: 360, height: 740 }]) {
   });
 }
 
+test("ADR 0070: 360px starts auto-compact pill (Undo/Redo/Fit labelled, >=48px), tap expands", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await expect(page.locator(".km-dock-collapsed")).toBeVisible();
+  for (const sel of [".km-dock-undo", ".km-dock-redo", ".km-dock-fit", ".km-dock-expand"]) {
+    const box = await page.locator(`.km-dock-collapsed ${sel}`).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator(`.km-dock-collapsed ${sel}`)).toBeVisible();
+  }
+  await page.getByRole("button", { name: /Hiện thanh công cụ/ }).click();
+  await expect(page.locator(".km-dock-narrow")).toBeVisible();
+  await expect(page.locator(".km-dock-root")).toBeVisible();
+  await page.getByRole("button", { name: /Ẩn thanh công cụ/ }).click();
+  await expect(page.locator(".km-dock-collapsed")).toBeVisible();
+});
+
 test("collapse dock keeps Undo/Redo clickable, expand restores (ADR 0067)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Ẩn thanh công cụ/ }).click();

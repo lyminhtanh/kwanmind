@@ -1416,6 +1416,8 @@ test("find and replace is absent while locked: no Dàn ý button, no palette com
 test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar consolidate into the ⋯ menus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  // ADR 0070: narrow starts auto-compact; expand to reach detail-level segment.
+  await page.getByRole("button", { name: /Hiện thanh công cụ/ }).click();
   await expect(page.getByRole("button", { name: "Chi tiết", exact: true })).toHaveAttribute("aria-pressed", "true");
   const stage = await page.locator(".km-stage").boundingBox();
   const root = await page.locator('[data-node-id="1"]').boundingBox();
