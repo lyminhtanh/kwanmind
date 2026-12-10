@@ -22,6 +22,7 @@ import {
   OUTLINE_FIRST_WIDTH_RATIO,
   shouldOpenOutlineFirst,
   childrenOf,
+  hiddenDescendantCount,
   countFindReplace,
   listFindMatches,
   fitView,
@@ -1514,4 +1515,20 @@ test("expandAncestors opens collapsed ancestors only, keeps target state (ADR 00
   assert.equal(expandAncestors(out, target.id), out);
   assert.equal(expandAncestors(st, 999999), st);
   assert.ok(flattenOutline(out, 3).some((n) => n.id === target.id));
+});
+
+test("hiddenDescendantCount counts every topic under a branch; leaf/unknown are 0", () => {
+  const st = parseMindmap({ langs: ["en"], root: { t: { en: "Root" }, d: { en: "def" }, l: 1, c: [
+    { t: { en: "A" }, d: { en: "def" }, l: 2, collapsed: true, c: [
+      { t: { en: "A1" }, d: { en: "def" }, l: 3, c: [{ t: { en: "A1a" }, d: { en: "def" }, l: 3 }] },
+      { t: { en: "A2" }, d: { en: "def" }, l: 3 },
+    ] },
+    { t: { en: "B" }, d: { en: "def" }, l: 2 },
+  ] } });
+  const byText = (t) => st.nodes.find((n) => n.text.en === t).id;
+  assert.equal(hiddenDescendantCount(st, byText("A")), 3);
+  assert.equal(hiddenDescendantCount(st, byText("A1")), 1);
+  assert.equal(hiddenDescendantCount(st, byText("A2")), 0);
+  assert.equal(hiddenDescendantCount(st, byText("Root")), 5);
+  assert.equal(hiddenDescendantCount(st, 999999), 0);
 });

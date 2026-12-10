@@ -148,6 +148,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-node .tx small { font-size: var(--text-node-sub); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .km-node.auto .tx span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; text-overflow: ellipsis; }
 .km-node .cb { font-style: normal; font-size: var(--text-caption); border: 1px solid currentColor; border-radius: 50%; width: 16px; height: 16px; line-height: 14px; text-align: center; flex: none; background: transparent; padding: 0; }
+.km-node .cb.cb-count { width: auto; min-width: 16px; border-radius: 999px; padding-inline: 4px; white-space: nowrap; font-size: calc(var(--text-caption) * 0.85); }
 .km-node .pg { position: absolute; left: 12px; bottom: 3px; height: 4px; border-radius: calc(var(--space-xs) * 0.75); background: var(--progress); max-width: calc(100% - 24px); }
 .km-node .edit { flex: none; min-width: 0; width: 100%; background: transparent; padding: 2px var(--space-xs); border-radius: var(--space-xs); resize: none; overflow-x: hidden; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; line-height: var(--leading-node); max-height: calc(var(--leading-node) * 4 * var(--text-control) + 8px); }
 
@@ -219,7 +220,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-dock-collapse,.km-dock-expand{min-width:48px;min-height:48px}
 /* ADR 0070: auto-compact pill on narrow — one row, ≥48px targets, text labels kept. */
 .km-dock-collapsed{flex-wrap:nowrap;overflow-x:visible;justify-content:center;max-width:calc(100vw - var(--space-md) * 2)}
-.km-dock-collapsed button{min-width:44px;min-height:48px;flex:0 1 auto}
+.km-dock-collapsed button{min-width:var(--control-min);min-height:var(--control-min);flex:0 1 auto}
 .km-dock-collapsed .km-docklab{max-width:calc(var(--space-md) * 4);text-align:center;overflow-wrap:anywhere}
 
 .km-main.focus-mode .km-wrap { margin-top: 0; }
@@ -550,6 +551,18 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 
 /* Style gallery swatches (ADR 0039): layout from tokens; swatch colors are
    shipped palette data applied inline per style, never hex in CSS. */
+/* ADR 0094 minimap: read-only gated overview, top-end corner, tokens only. */
+.km-minimap { position: absolute; z-index: var(--z-floatbar); pointer-events: auto; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md, 8px); box-shadow: var(--shadow); padding: var(--space-xs); cursor: pointer; animation: km-minimap-fade .15s ease-out; }
+@keyframes km-minimap-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .km-minimap { animation: none; } }
+.km-minimap-hint { color: var(--ink); font-size: var(--text-sm); max-width: 180px; padding-top: var(--space-xs); }
+.km-minimap-rect { fill: var(--topic-neutral-border); }
+.km-minimap-rect[data-topic-color="mint"] { fill: var(--topic-mint-border); }
+.km-minimap-rect[data-topic-color="blush"] { fill: var(--topic-blush-border); }
+.km-minimap-rect[data-topic-color="lavender"] { fill: var(--topic-lavender-border); }
+.km-minimap-rect[data-topic-color="horn"] { fill: var(--topic-horn-border); }
+.km-minimap-rect[data-branch-role="out"] { opacity: .25; }
+.km-minimap-viewport { fill: none; stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
 .km-stage-name { display: block; margin-top: calc(var(--space-xs) * 0.75); color: var(--ink); font-size: var(--text-sm); line-height: var(--leading-tight); text-align: center; overflow-wrap: anywhere; }
 .km-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--space-xs) * 0.75); }
 .km-gallery > button { padding: calc(var(--space-xs) * 0.75); }
