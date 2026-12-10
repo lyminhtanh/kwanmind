@@ -1049,13 +1049,31 @@ export function MindmapStudio() {
     const vv = window.visualViewport;
     if (!vv) return;
     const onResize = () => {
-      setKbInset(Math.max(0, window.innerHeight - vv.height));
+      const inset = Math.max(0, window.innerHeight - vv.height);
+      setKbInset(inset);
       setVvHeight(vv.height);
       setVvBottom(vv.offsetTop + vv.height);
+      document.documentElement.style.setProperty("--keyboard-inset", `${inset}px`);
     };
+    onResize();
     vv.addEventListener("resize", onResize);
-    return () => vv.removeEventListener("resize", onResize);
+    vv.addEventListener("scroll", onResize);
+    return () => {
+      vv.removeEventListener("resize", onResize);
+      vv.removeEventListener("scroll", onResize);
+      document.documentElement.style.removeProperty("--keyboard-inset");
+    };
   }, []);
+  // Keep the focused field in the bottom sheet above the keyboard: when the
+  // keyboard opens/changes, scroll the active element inside the rail into view.
+  useEffect(() => {
+    if (kbInset <= 0) return;
+    const rail = document.querySelector(".km-rail");
+    const active = document.activeElement;
+    if (rail && active instanceof HTMLElement && rail.contains(active)) {
+      active.scrollIntoView({ block: "nearest" });
+    }
+  }, [kbInset, vvHeight]);
   const openRail = () => {
     setStopState({ narrow, stop: "expanded" });
     setRailOpen(true);
@@ -1077,14 +1095,15 @@ export function MindmapStudio() {
   const [drag, setDrag] = useState<DragState | null>(null);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
-  // ADR 0070: narrow (≤480px) first load / entry auto-compacts the dock to the pill; tap expands.
-  const [dockCollapsed, setDockCollapsed] = useState(() => narrow480);
-  const prevNarrow480Ref = useRef(narrow480);
+  // ADR 0070: single mobile breakpoint (899px, same as the bottom sheet):
+  // first load / entry auto-compacts the dock to the pill; tap expands.
+  const [dockCollapsed, setDockCollapsed] = useState(() => narrow);
+  const prevNarrowRef = useRef(narrow);
   useEffect(() => {
-    if (prevNarrow480Ref.current === narrow480) return;
-    prevNarrow480Ref.current = narrow480;
-    setDockCollapsed(narrow480);
-  }, [narrow480]);
+    if (prevNarrowRef.current === narrow) return;
+    prevNarrowRef.current = narrow;
+    setDockCollapsed(narrow);
+  }, [narrow]);
   const [dockH, setDockH] = useState(72);
   const dockHRef = useRef(72);
   const [stageScrollTick, setStageScrollTick] = useState(0);
@@ -4341,9 +4360,11 @@ export function MindmapStudio() {
       ? `${dragSheetH}px`
       : kbInset > 0 && sheetStop === "expanded"
         ? `${vvHeight}px`
-        : sheetStop === "expanded"
-          ? "85dvh"
-          : "30dvh";
+        : kbInset > 0
+          ? `${Math.round(vvHeight * 0.45)}px`
+          : sheetStop === "expanded"
+            ? "85dvh"
+            : "30dvh";
 
 
   return (
@@ -4399,11 +4420,11 @@ export function MindmapStudio() {
         </span>
         <span className="km-mapname" title={active.name}>{active.name}</span>
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
-          <button className={view === "map" ? "on" : ""} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
-            {t.map}
+          <button className={view === "map" ? "on" : ""} aria-label={t.map} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
+            <span className="km-seglabel">{t.map}</span>
           </button>
-          <button className={view === "outline" ? "on" : ""} aria-pressed={view === "outline"} onClick={() => setView("outline")}>
-            {t.outline}
+          <button className={view === "outline" ? "on" : ""} aria-label={t.outline} aria-pressed={view === "outline"} onClick={() => setView("outline")}>
+            <span className="km-seglabel">{t.outline}</span>
           </button>
         </div>
         <div className="km-topright">
@@ -5559,6 +5580,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               narrow
                 ? {
                     height: sheetHeightCss,
+                    ["--keyboard-inset" as string]: `${kbInset}px`,
                     bottom: kbInset > 0 ? kbInset : undefined,
                     transition: dragSheetH !== null ? "none" : undefined,
                   }
