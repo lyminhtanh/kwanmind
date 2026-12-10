@@ -3945,3 +3945,21 @@ test("cloud panel: five flow cards (external-AI after File, ADR 0065), collapsed
   await expect(cards.nth(0)).toContainText("Ai có link đều xem được toàn bộ chữ. Không hết hạn, không thu hồi.");
   await expect(cards.nth(0)).toContainText("Trang chứa toàn bộ chữ và ảnh nhúng. Ai nhận file cũng đăng lại được.");
 });
+
+test("external AI: paste toggle is not Preview; Preview on an empty box explains instead of showing nothing", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "File bản đồ" }).click();
+  const panel = page.locator("#km-io");
+  await panel.locator(".km-iorail button").nth(1).click();
+  // The paste-box toggle no longer shares the Preview label.
+  const toggle = panel.getByRole("button", { name: /Dán đoạn mã AI ngoài trả về/ });
+  await expect(toggle).toBeVisible();
+  await expect(panel.getByRole("button", { name: /^Dán đoạn mã AI ngoài trả về [▾▴]$/, exact: false })).toHaveCount(1);
+  // Preview on an empty paste box: opens the box and explains, instead of a blank screen.
+  const preview = panel.getByRole("button", { name: "Xem trước", exact: true });
+  await expect(preview).toBeEnabled();
+  await preview.click();
+  await expect(panel).toContainText("Chưa có đoạn mã nào để xem trước. Dán đoạn mã AI ngoài trả về vào ô dán trước.");
+  await expect(panel.locator("textarea").first()).toBeVisible();
+});
