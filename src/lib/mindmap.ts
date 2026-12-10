@@ -948,6 +948,22 @@ export function applyOutlineDrop(state: MapState, id: number, targetId: number):
   return reorderTopic(moved, id, targetId);
 }
 
+/**
+ * ADR 0056: move a topic one step among its siblings (touch-friendly
+ * alternative to dragging the outline grip). Returns the same state
+ * when the topic is the root or already at the edge.
+ */
+export function outlineMoveByStep(state: MapState, id: number, dir: -1 | 1): MapState {
+  const topic = getTopic(state, id);
+  if (!topic || id === 1) return state;
+  const sibs = childrenOf(state, topic.parent);
+  const at = sibs.findIndex((c) => c.id === id);
+  if (at < 0) return state;
+  const swapId = sibs[at + dir]?.id;
+  if (swapId === undefined) return state;
+  return dir < 0 ? reorderTopic(state, id, swapId) : reorderTopic(state, swapId, id);
+}
+
 export function setPosition(state: MapState, id: number, x: number, y: number): MapState {
   if (!getTopic(state, id)) return state;
   return patch(state, id, { x: Math.max(0, x), y: Math.max(0, y) });

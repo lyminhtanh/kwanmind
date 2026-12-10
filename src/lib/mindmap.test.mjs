@@ -33,6 +33,7 @@ import {
   outlineIndentParentId,
   outlineOutdentParentId,
   applyOutlineDrop,
+  outlineMoveByStep,
   nodeSizeFor,
   parseMindmap,
   parseMindmapDetailed,
@@ -1240,4 +1241,17 @@ test("trash keeps entry hidden, restore undoes, purge and expiry remove (ADR 005
   let lib4 = libraryFromMap("x", 1, blankState("vi"));
   lib4 = { ...lib4, entries: [{ ...lib4.entries[0], trashedAt: 5, folderId: "gone" }] };
   assert.equal(restoreLibraryEntry(lib4, "x").entries[0].folderId, null);
+});
+
+test("ADR 0056 outlineMoveByStep swaps one sibling step, edges/root unchanged", () => {
+  const s0 = sampleState();
+  const kids = childrenOf(s0, 1);
+  assert.ok(kids.length >= 2);
+  const down = outlineMoveByStep(s0, kids[0].id, 1);
+  assert.deepEqual(childrenOf(down, 1).slice(0, 3).map((c) => c.id), [kids[1].id, kids[0].id, kids[2]?.id].filter(Boolean));
+  const up = outlineMoveByStep(s0, kids[1].id, -1);
+  assert.deepEqual(childrenOf(up, 1).slice(0, 2).map((c) => c.id), [kids[1].id, kids[0].id]);
+  assert.equal(outlineMoveByStep(s0, kids[0].id, -1), s0);
+  assert.equal(outlineMoveByStep(s0, kids[kids.length - 1].id, 1), s0);
+  assert.equal(outlineMoveByStep(s0, 1, 1), s0);
 });
