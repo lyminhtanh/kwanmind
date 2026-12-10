@@ -1,4 +1,4 @@
-# A Bản đồ is a forest: many root topics, roles from position (ADR 0067)
+# A Bản đồ is a forest: many root topics, roles from position (ADR 0068)
 
 A Bản đồ may hold several **Chủ đề gốc** (root topics) as disconnected trees in one map — no hidden super-root. The core state already walks by `parent`, so a root is simply a node with `parent === 0`; root order is the order roots appear in the `nodes` array and drives Dàn ý, layout stacking and export order. This ADR lands phase 1 (read/display a forest); creating a second root in the UI, multi-root File wrapping and OPML import of many top-level outlines are phase 2.
 

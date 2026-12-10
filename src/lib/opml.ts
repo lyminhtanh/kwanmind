@@ -79,7 +79,7 @@ export function buildOpml(state: MapState, opts: { uiLang: string; title: string
     for (const kid of kids) walk(kid, depth + 1);
     lines.push(`${indent}</outline>`);
   };
-  // ADR 0067: one top-level <outline> per root topic; a single-root map
+  // ADR 0068: one top-level <outline> per root topic; a single-root map
   // exports exactly the pre-forest shape (one outline).
   for (const root of roots) walk(root, 1);
   const xml =

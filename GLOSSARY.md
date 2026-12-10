@@ -30,7 +30,7 @@ Ba tiêu đề nhóm nhỏ trong menu ⋯ (ADR 0055), theo thứ tự trên xu�
 _Avoid_: Thao tác khác (tên cũ), nhóm Xuất file ở đầu menu
 
 **Học và tập trung** (Study & Focus):
-Mục trong Ngăn chi tiết (ADR 0062) chứa 3 toggle bật package tùy chọn theo Chủ đề/Việc đang chọn: Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc. 3 toggle không nằm trong menu ⋯ toàn cục (ADR 0062 amend ADR 0055 §4); trong ⋯ chỉ có biển chỉ đường tĩnh `moreStudyHint` cuối nhóm “Làm với Bản đồ này” trỏ tới mục này (ADR 0065).
+Mục trong Ngăn chi tiết (ADR 0062) chứa 3 toggle bật package tùy chọn theo Chủ đề/Việc đang chọn: Hẹn giờ tập trung, Giọng đọc Chủ đề, Nhắc hạn Việc. 3 toggle không nằm trong menu ⋯ toàn cục (ADR 0062 amend ADR 0055 §4); trong ⋯ chỉ có biển chỉ đường tĩnh `moreStudyHint` cuối nhóm “Làm với Bản đồ này” trỏ tới mục này (ADR 0067).
 _Avoid_: Pomodoro, Zen
 
 **Gợi ý tại chỗ** (smart hint):
@@ -65,7 +65,7 @@ The side panel holding the selected topic's Định nghĩa first, then Mức and
 _Avoid_: Cột phải, thanh bên
 
 **Chủ đề gốc**:
-A topic at the root of a Bản đồ (`parent === 0`); a Bản đồ holds one or more Chủ đề gốc, each heading its own tree (ADR 0067). The Sprout (Mầm) appears only on the first Chủ đề gốc, and as the logo of the Trợ lý vẽ bản đồ (Map guide assistant).
+A topic at the root of a Bản đồ (`parent === 0`); a Bản đồ holds one or more Chủ đề gốc, each heading its own tree (ADR 0068). The Sprout (Mầm) appears only on the first Chủ đề gốc, and as the logo of the Trợ lý vẽ bản đồ (Map guide assistant).
 _Avoid_: Node gốc, nút gốc (outside the brand rules)
 
 **Mầm**:
@@ -326,6 +326,10 @@ _Avoid_: Link chia sẻ công khai (implies a server holds it), link hết hạn
 Một file `.html` tự chứa xuất từ một Bản đồ (ADR 0044, gói lazy `feature-publish-web`, tải khi mở Publish): trang đầy đủ tương tác — hiện Định nghĩa, ô kiểm tra chỉ trong phiên, nghe phát âm bằng `speechSynthesis` của trình duyệt, ảnh nhúng base64 khi có — mở offline và đăng lên host tĩnh bất kỳ. Khác **Trang chia sẻ chỉ-đọc** (ADR 0043): bản tối giản không script, chỉ để xem/xem thay cho liên kết quá dài. Không gồm Tiến độ, khoá, cấu hình mây; không tự đẩy lên repo nào.
 _Avoid_: Trang web của ứng dụng (published page là file đứng riêng, không phải route), link công khai (no server holds it)
 
+**AI ngoài (external AI)**:
+Một nền tảng AI do người dùng tự chọn (chat/agent ngoài Kwanmind) tạo Bản đồ từ PDF/URL/ghi chú qua bộ `SKILL.md` + prompt dán chat (ADR 0067, `public/prompts/`): đầu ra đúng một khối JSON `MindmapFile`, import bằng dán/chọn file → xem trước → lưu vào Thư viện. Nội dung dán cho AI ngoài nằm trên máy chủ của nền tảng đó; Kwanmind không thấy, không giữ, không gửi gì đi. `#map=` không phải đầu ra của AI ngoài.
+_Avoid_: AI tích hợp (guide Worker ADR 0017 chỉ trả lời cách dùng app), đồng bộ mây
+
 **Lịch sử thay đổi**:
 Các Bước thay đổi của một Bản đồ trên máy này, xem và khôi phục được; không nằm trong File bản đồ (ADR 0041). UI dùng “lần sửa” thay “bước” trong câu phụ chú/nút/toast; “Bước thay đổi” giữ nguyên làm term nội bộ/glossary.
 _Avoid_: History, log
@@ -375,9 +379,9 @@ At ≤480px Thư viện and ⋯ Thêm always show on the header with text labels
 _Avoid_: hiding Thư viện/Trợ lý entirely when narrow, dropping lock/cloud status signals
 
 **Vai trò node (Root / Branch / Leaf)**:
-Root là Chủ đề gốc (`parent === 0`, có thể nhiều gốc — ADR 0067); Branch là con trực tiếp của một Root; Leaf là mọi node còn lại — suy từ vị trí cây, không từ trường level bài học. Leaf chữ nhỏ hơn một bậc (sàn easy-read 16px), hull mặc định tắt (ADR 0061).
+Root là Chủ đề gốc (`parent === 0`, có thể nhiều gốc — ADR 0068); Branch là con trực tiếp của một Root; Leaf là mọi node còn lại — suy từ vị trí cây, không từ trường level bài học. Leaf chữ nhỏ hơn một bậc (sàn easy-read 16px), hull mặc định tắt (ADR 0061).
 _Avoid_: gọi node theo level 1/2/3 là Branch/Leaf
 
 **Node role (Root / Branch / Leaf)**:
-Root is a root topic (`parent === 0`; a Bản đồ may have several — ADR 0067); Branch is a direct child of a Root; Leaf is every other node — derived from tree position, not the lesson level field. Leaf primary text is one step smaller (easy-read floor 16px) and branch hulls default off (ADR 0061).
+Root is a root topic (`parent === 0`; a Bản đồ may have several — ADR 0068); Branch is a direct child of a Root; Leaf is every other node — derived from tree position, not the lesson level field. Leaf primary text is one step smaller (easy-read floor 16px) and branch hulls default off (ADR 0061).
 _Avoid_: calling level 1/2/3 nodes Branch/Leaf

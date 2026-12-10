@@ -217,12 +217,12 @@ export const AUTO_NODE_W_MAX = 320;
  *  label is less often truncated; still clamped + ellipsised, never unbounded. */
 export const AUTO_NODE_W_MAX_ROOT = 420;
 export type NodeRole = "root" | "branch" | "leaf";
-/** Every root topic (ADR 0067): nodes with parent === 0, in array order. */
+/** Every root topic (ADR 0068): nodes with parent === 0, in array order. */
 export function rootsOf(state: MapState): Topic[] {
   return state.nodes.filter((n) => n.parent === 0);
 }
 /** Role from tree structure, not the lesson-depth `level` field (ADR 0061,
- *  amended ADR 0067): root := parent===0 (any root, not only id 1); branch :=
+ *  amended ADR 0068): root := parent===0 (any root, not only id 1); branch :=
  *  parent is a root. Without `state` the legacy single-root fallback
  *  (parent===1) keeps old 1-arg callers correct. */
 export function nodeRole(topic: Topic, state?: MapState): NodeRole {
@@ -249,7 +249,7 @@ export const AUTO_NODE_SUB_H = 14;
 export const AUTO_NODE_MAX_LINES = 3;
 
 export interface NodeSizeOptions {
-  /** True when this topic's parent is a root (ADR 0067 branch sizing for
+  /** True when this topic's parent is a root (ADR 0068 branch sizing for
    *  secondary-root children); callers with state should pass it. */
   parentIsRoot?: boolean;
   primaryLang?: string;
@@ -1218,12 +1218,12 @@ export interface AutoLayoutOptions extends NodeSizeOptions {
  * between the centres of its first and last visible children. Only
  * visible topics move — hidden topics keep their stored positions.
  */
-/** Gap between separate root trees in a multi-root layout (ADR 0067). */
+/** Gap between separate root trees in a multi-root layout (ADR 0068). */
 export const ROOT_LAYOUT_GAP = 72;
 
 type LayoutOneFn = (state: MapState, maxLevel: number, opts: AutoLayoutOptions, rootId: number) => MapState;
 
-/** Multi-root stacking (ADR 0067): lay out each root with the single-tree
+/** Multi-root stacking (ADR 0068): lay out each root with the single-tree
  *  algorithm in its own frame, then stack the frames in root order with no
  *  overlap. Vertical stacking for auto/balanced/radial, horizontal for
  *  topdown. A single root returns the single-tree result untouched, so
@@ -1780,7 +1780,7 @@ function radialLayoutOne(state: MapState, maxLevel: number, opts: AutoLayoutOpti
   };
 }
 
-/** Multi-root layout (ADR 0067): each root laid out separately, stacked
+/** Multi-root layout (ADR 0068): each root laid out separately, stacked
  *  without overlap; a single root is identical to the pre-forest result. */
 export function autoLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
   return stackRootLayouts(state, maxLevel, opts, "auto", (s, m, o, id) => autoLayoutOne(s, m, o, id));

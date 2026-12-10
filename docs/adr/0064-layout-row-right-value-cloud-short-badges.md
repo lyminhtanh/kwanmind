@@ -23,3 +23,7 @@ Status: accepted (PO chốt bảng quyết định feedback lần 15, amend 0061
 ## Verification
 
 E2E 900/1000px: hàng Bố cục hiện nhãn trái đậm, giá trị căn phải muted, đúng một `›`, vẫn mở trang Hiển thị; mây bẩn hiện dot + "Chưa lưu" không cần hover và header không tràn; mây sạch/chưa liên kết không hiện chữ.
+
+## Amendment (ADR 0067, 2026-12-10)
+
+Cloud part superseded: the functional word "Mây"/"Cloud" now shows beside the icon at <=1100px (clean included) and the button always opens the panel instead of saving directly when dirty. Short status badges stay at 900-1100px only; <=899px dot only. Layout-row part unchanged. See 0067-cloud-header-button-always-opens-panel-visible-word.md.

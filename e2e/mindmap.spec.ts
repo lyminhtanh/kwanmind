@@ -2515,7 +2515,7 @@ test("ADR 0064: dirty cloud shows dot + short 'Chưa lưu' at 900/1000px without
   expect(overflow900).toBeLessThanOrEqual(1);
 });
 
-test("drive backend: link creates the file, dirty icon saves it, clean icon only opens the panel, 401 goes relogin to the Drive card", async ({ page }) => {
+test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only opens the panel (no direct save), in-panel button saves, 401 surfaces in panel", async ({ page }) => {
   const drive = await installFakeDrive(page);
   await page.goto("/");
   const cloudBtn = page.locator("header .km-cloudbtn");
@@ -2535,9 +2535,17 @@ test("drive backend: link creates the file, dirty icon saves it, clean icon only
   await editor.press("Escape");
   await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa lưu lên mây:/);
   await cloudBtn.click();
+  // ADR 0067: pressing the cloud button only opens the panel — nothing saved yet.
+  await expect(page.locator("#km-io")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(drive.patched).toBe(0);
+  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
   await expect.poll(() => drive.patched).toBe(1);
   await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
   expect(drive.lastPatchBody).toContain("Drive đã sửa");
+  // Panel is still open from the dirty-press above: close it, then toggle cleanly.
+  await cloudBtn.click();
+  await expect(page.locator("#km-io")).toHaveCount(0);
   await cloudBtn.click();
   await expect(page.locator("#km-io")).toBeVisible();
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
@@ -2553,18 +2561,21 @@ test("drive backend: link creates the file, dirty icon saves it, clean icon only
   await editor2.press("Escape");
   drive.unauthorized = true;
   await cloudBtn.click();
+  await expect(page.locator("#km-io")).toBeVisible();
+  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
   await expect(cloudBtn).toHaveAttribute("aria-label", "Cần đăng nhập lại Google");
-  await cloudBtn.click();
-  const card = page.getByTestId("drive-card");
-  await expect(card).toBeVisible();
-  await expect(card).toContainText("Đồng bộ Google Drive");
+  // ADR 0067: relogin is handled inside the open panel, not by jumping to a card.
+  await expect(page.locator("#km-io")).toBeVisible();
+  await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
 });
 
 test("drive at 390px: the cloud status lives in the ⋯ menu and saving works from there", async ({ page }) => {
   const drive = await installFakeDrive(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(page.locator("header .km-cloudbtn")).toBeHidden();
+  // ADR 0067: at <=480px the cloud button stays visible with the word "Mây".
+  await expect(page.locator("header .km-cloudbtn")).toBeVisible();
+  await expect(page.locator(".km-cloudword")).toHaveText("Mây");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Chưa liên kết file mây" }).click();
   await expect(page.locator("#km-io")).toBeVisible();
@@ -2576,7 +2587,12 @@ test("drive at 390px: the cloud status lives in the ⋯ menu and saving works fr
   await page.keyboard.press("Tab");
   await page.keyboard.press("Escape");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Chưa lưu lên mây — Lưu lên mây" }).click();
+  await page.getByRole("menuitem", { name: /Chưa lưu lên mây:/ }).click();
+  // ADR 0067: the ⋯ entry also only opens the panel; saving is the in-panel button.
+  await expect(page.locator("#km-io")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(drive.patched).toBe(0);
+  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
   await expect.poll(() => drive.patched).toBe(1);
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: /Đã lưu lên mây:/ })).toBeVisible();
@@ -3290,7 +3306,7 @@ test("cloud toggle: clean press toggles the panel regardless of opener, Esc clos
   await expect(cloudBtn).toBeFocused();
 });
 
-test("cloud toggle: a dirty press saves without closing a menu-opened panel, the next press closes it", async ({ page }) => {
+test("cloud toggle (ADR 0067): a dirty press only toggles the panel — saving needs the in-panel button", async ({ page }) => {
   const drive = await installFakeDrive(page);
   await page.goto("/");
   const cloudBtn = page.locator("header .km-cloudbtn");
@@ -3305,11 +3321,18 @@ test("cloud toggle: a dirty press saves without closing a menu-opened panel, the
   await page.locator(".km-node .edit").fill("Drive dirty again");
   await page.locator(".km-node .edit").press("Escape");
   await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa lưu lên mây:/);
-  expect(await cloudBtn.getAttribute("aria-expanded")).toBeNull();
+  await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
   await expect(page.locator("#km-io")).toBeVisible();
   await cloudBtn.click();
+  // ADR 0067: the header press closes the panel without saving.
+  await expect(page.locator("#km-io")).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(drive.patched).toBe(0);
+  await cloudBtn.click();
+  await expect(page.locator("#km-io")).toBeVisible();
+  await page.getByRole("button", { name: "Lưu lên mây", exact: true }).click();
   await expect.poll(() => drive.patched).toBe(1);
   await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
   await expect(page.locator("#km-io")).toBeVisible();
@@ -3765,17 +3788,18 @@ test("ADR0060 outline row at 360px wraps full labels below the topic without ove
   }
 });
 
-test("cloud panel: four flow cards, collapsed paste box, guarded sample reset (ADR 0064)", async ({ page }) => {
+test("cloud panel: five flow cards (external-AI after File, ADR 0065), collapsed paste box, guarded sample reset (ADR 0064)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "File bản đồ" }).click();
   const panel = page.locator("#km-io");
   const cards = panel.locator(".km-iocard");
-  await expect(cards).toHaveCount(4);
+  await expect(cards).toHaveCount(5);
   await expect(cards.nth(0)).toContainText("File và dán JSON");
-  await expect(cards.nth(1)).toContainText("Đồng bộ mây");
-  await expect(cards.nth(2)).toContainText("Trao đổi định dạng (OPML)");
-  await expect(cards.nth(3)).toContainText("Chia sẻ và xuất bản");
+  await expect(cards.nth(1)).toContainText("Tạo bằng AI ngoài");
+  await expect(cards.nth(2)).toContainText("Đồng bộ mây");
+  await expect(cards.nth(3)).toContainText("Trao đổi định dạng (OPML)");
+  await expect(cards.nth(4)).toContainText("Chia sẻ và xuất bản");
   // Paste box starts collapsed; export still works and reveals it.
   await expect(panel.locator("textarea")).toHaveCount(0);
   await page.getByRole("button", { name: "Xuất ra ô" }).click();
@@ -3790,6 +3814,6 @@ test("cloud panel: four flow cards, collapsed paste box, guarded sample reset (A
   await expect(panel).toContainText("Đã nạp lại bản đồ mẫu.");
   // One short hint per card/action, no stacked privacy wall.
   await expect(panel).toContainText("OPML chỉ giữ phân cấp, chữ và Định nghĩa");
-  await expect(cards.nth(3)).toContainText("Ai có link đều xem được toàn bộ chữ. Không hết hạn, không thu hồi.");
-  await expect(cards.nth(3)).toContainText("Trang chứa toàn bộ chữ và ảnh nhúng. Ai nhận file cũng đăng lại được.");
+  await expect(cards.nth(4)).toContainText("Ai có link đều xem được toàn bộ chữ. Không hết hạn, không thu hồi.");
+  await expect(cards.nth(4)).toContainText("Trang chứa toàn bộ chữ và ảnh nhúng. Ai nhận file cũng đăng lại được.");
 });

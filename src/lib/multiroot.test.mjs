@@ -44,7 +44,7 @@ function treeBox(state, rootId, mode) {
   return { minX, minY, maxX, maxY, mode };
 }
 
-test("ADR 0067 rootsOf + nodeRole by parent===0, branch by parent-is-root", () => {
+test("ADR 0068 rootsOf + nodeRole by parent===0, branch by parent-is-root", () => {
   const s = forest();
   assert.deepEqual(rootsOf(s).map((r) => r.id), [1, 10, 20]);
   assert.equal(nodeRole(getTopic(s, 10), s), "root");
@@ -58,7 +58,7 @@ test("ADR 0067 rootsOf + nodeRole by parent===0, branch by parent-is-root", () =
   assert.ok(nodeSizeFor({ ...getTopic(s, 10), text: { en: "x".repeat(80) } }).width > 320);
 });
 
-test("ADR 0067 layouts stack 3 roots without overlap in all 4 modes", () => {
+test("ADR 0068 layouts stack 3 roots without overlap in all 4 modes", () => {
   const modes = [
     ["auto", autoLayout, "v"], ["balanced", balancedLayout, "v"],
     ["radial", radialLayout, "v"], ["topdown", topDownLayout, "h"],
@@ -84,7 +84,7 @@ test("ADR 0067 layouts stack 3 roots without overlap in all 4 modes", () => {
   assert.ok(ROOT_LAYOUT_GAP >= 48);
 });
 
-test("ADR 0067 single-root layout is unchanged (min corner 24,24; root pinned)", () => {
+test("ADR 0068 single-root layout is unchanged (min corner 24,24; root pinned)", () => {
   const single = parseMindmap({
     langs: ["en"],
     title: { en: "T" }, source: "",
@@ -98,7 +98,7 @@ test("ADR 0067 single-root layout is unchanged (min corner 24,24; root pinned)",
   assert.deepEqual(rootsOf(laid).map((r) => r.id), [1]);
 });
 
-test("ADR 0067 one-root File is byte-shape unchanged: parse fixture -> serialize equal", () => {
+test("ADR 0068 one-root File is byte-shape unchanged: parse fixture -> serialize equal", () => {
   const fixture = {
     langs: ["en", "vi"], title: { en: "T", vi: "T-vi" }, source: "src",
     root: {
@@ -115,7 +115,7 @@ test("ADR 0067 one-root File is byte-shape unchanged: parse fixture -> serialize
   assert.deepEqual(file, fixture);
 });
 
-test("ADR 0067 outline/presentation/hulls walk every root in order", () => {
+test("ADR 0068 outline/presentation/hulls walk every root in order", () => {
   const s = forest();
   assert.deepEqual(flattenOutline(s, 3).map((n) => n.id), [1, 2, 3, 4, 10, 11, 12, 13, 20]);
   const steps = buildPresentationSteps(s, 3).filter((x) => x.kind === "topic").map((x) => x.topicId);
@@ -125,7 +125,7 @@ test("ADR 0067 outline/presentation/hulls walk every root in order", () => {
   assert.deepEqual(hulls.map((h) => h.branchId).sort((a, b) => a - b), [2, 11]);
 });
 
-test("ADR 0067 OPML export: one top-level outline per root; single root = one", () => {
+test("ADR 0068 OPML export: one top-level outline per root; single root = one", () => {
   const { xml } = buildOpml(forest(), { uiLang: "en", title: "Forest" });
   const topLevel = xml.split("\n").filter((l) => /^ {4}<outline /.test(l));
   assert.equal(topLevel.length, 3);
@@ -137,7 +137,7 @@ test("ADR 0067 OPML export: one top-level outline per root; single root = one", 
   assert.equal(single.xml.split("\n").filter((l) => /^ {4}<outline /.test(l)).length, 1);
 });
 
-test("ADR 0067 PNG/SVG export marks secondary root with root role", () => {
+test("ADR 0068 PNG/SVG export marks secondary root with root role", () => {
   const laid = autoLayout(forest(), 3);
   const svg = buildMapSvg(laid, { lang: "en", maxLevel: 3, palette: STAGE_EXPORT_PALETTES.sky, layout: "auto" });
   assert.match(svg, /data-role="root"[^>]*>Root Two/);
