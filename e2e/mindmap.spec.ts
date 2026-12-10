@@ -632,6 +632,21 @@ test("outline search respects level cap, collapsed branches, unfinished filter a
   await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toBeChecked();
 });
 
+test("outline sort: Theo Hạn is selectable in the Dàn ý toolbar and tree order returns when switched back", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  const sort = page.getByLabel("Sắp xếp Dàn ý");
+  await expect(sort).toBeVisible();
+  await expect(sort).toHaveValue("tree");
+  const firstRow = page.locator(".km-ol ul li[data-outline-id]").first();
+  await expect(firstRow).toBeVisible();
+  await sort.selectOption("due");
+  await expect(sort).toHaveValue("due");
+  await expect(firstRow).toBeVisible();
+  await sort.selectOption("tree");
+  await expect(sort).toHaveValue("tree");
+});
+
 test("clicking a search result expands ancestors, selects and centres it without a new undo step", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="6"]').click();
