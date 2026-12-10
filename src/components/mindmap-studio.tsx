@@ -4268,7 +4268,7 @@ export function MindmapStudio() {
         <div className="km-topright">
         <button
           className={`km-easybtn${easyRead ? " on" : ""}`}
-          aria-label={t.easyRead}
+          aria-label={t.easyShort}
           title={t.easyRead}
           aria-pressed={easyRead}
           data-testid="easy-read-shortcut"
