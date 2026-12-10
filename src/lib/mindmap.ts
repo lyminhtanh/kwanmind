@@ -17,9 +17,14 @@ export { NODE_H, AUTO_NODE_W_MIN, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT, LEAF_FO
 export type { NodeSizeOptions, NodeSize } from "./node-size.ts";
 import { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank } from "./library-search.ts";
 export { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank };
+// ADR 0097 slice 13: LayoutMode/normalizeLayoutMode/topicSize live in
+// ./layout-mode.ts; imported (still used below) and re-exported here
+// temporarily until the barrel-removal slice.
+import { normalizeLayoutMode, topicSize, type LayoutMode } from "./layout-mode.ts";
+export { normalizeLayoutMode, topicSize };
+export type { LayoutMode };
 import {
   ATTACHMENTS_MAX_PER_TOPIC,
-  NODE_IMAGE_H,
   sanitizeAttachments,
   sanitizeAttachment,
   sanitizeNodeImage,
@@ -177,31 +182,6 @@ export function nodeRole(topic: Topic, state?: MapState): NodeRole {
   }
   return topic.parent === 1 ? "branch" : "leaf";
 }
-
-/** Per-Bản-đồ arrangement (PO-LAY, ADR 0030): "auto" is the existing
- *  left-to-right Bố cục tự động, "topdown" its transpose, "free" the
- *  fixed-size Bố cục tự do. View metadata on this device only — never in
- *  a File bản đồ. */
-export type LayoutMode = "auto" | "topdown" | "balanced" | "radial" | "free";
-
-/** Sanitize a stored layout value: absent/unknown → "auto", never throws. */
-export function normalizeLayoutMode(value: unknown): LayoutMode {
-  return value === "topdown" || value === "balanced" || value === "radial" || value === "free" || value === "auto"
-    ? value
-    : "auto";
-}
-
-/** Size of a node in the arrangement being viewed: derived in Bố cục tự
- *  động (both directions), the fixed NODE_W×NODE_H in Bố cục tự do. */
-export function topicSize(
-  topic: Topic,
-  mode: LayoutMode,
-  opts: NodeSizeOptions = {},
-): NodeSize {
-  if (mode === "free") { const ih = topic.image ? NODE_IMAGE_H : 0; return ih ? { width: NODE_W, height: NODE_H + ih, lines: 1, subLines: 0, imageHeight: ih } : { width: NODE_W, height: NODE_H, lines: 1, subLines: 0 }; }
-  return nodeSizeFor(topic, opts);
-}
-
 
 function patch(state: MapState, id: number, changes: Partial<Topic>): MapState {
   return {
