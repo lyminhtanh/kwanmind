@@ -1,0 +1,112 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEMO ADR 0104 — mockup giả, không phải ảnh chụp app thật</title>
+<!-- DEMO-ONLY: file này không phải product code. Màu qua token của app (src/app/tokens.css);
+     vài giá trị --demo-* dưới đây là demo-only, không đưa vào globals/product CSS. -->
+<link rel="stylesheet" href="../../src/app/tokens.css">
+<style>
+:root{--demo-stage:#eef6fb;--demo-edge:#7fb3c8;--demo-node-dim:var(--surface);--demo-root-bg:var(--accent);--demo-radius-float:18px;--demo-shadow-sel:0 2px 4px rgba(0,0,0,.12),0 16px 36px rgba(0,0,0,.18)}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--surface);color:var(--ink)}
+.wm{position:fixed;inset:0;pointer-events:none;z-index:99;display:flex;align-items:center;justify-content:center}
+.wm span{transform:rotate(-18deg);font-weight:800;font-size:34px;letter-spacing:2px;color:rgba(160,20,20,.20);text-align:center;line-height:1.3}
+.tag{position:fixed;bottom:64px;left:6px;z-index:100;background:var(--danger);color:#fff;font-weight:700;font-size:11px;padding:4px 8px;border-radius:999px}
+.phone,.desk{position:relative;overflow:hidden;background:var(--demo-stage);display:flex;flex-direction:column}
+.phone{width:390px;height:844px;margin:0 auto;border:1px solid var(--line)}
+.desk{width:100%;height:100%}
+header{display:flex;gap:8px;align-items:center;background:var(--bg);padding:10px 12px;border-bottom:1px solid var(--line);z-index:3}
+header b{font-size:15px}.seg{display:flex;background:var(--chip);border-radius:999px;padding:2px;margin-left:auto}
+.seg span{padding:6px 12px;border-radius:999px;font-size:13px}.seg .on{background:var(--bg);color:var(--accent);font-weight:700}
+.crumbs{display:none;gap:6px;padding:8px 12px;background:var(--bg);border-bottom:1px solid var(--line);font-size:12px;align-items:center;z-index:3}
+.crumbs.show{display:flex}.crumb{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 10px;min-height:32px}
+.crumb.on{background:var(--accent);color:var(--on-accent);font-weight:700}
+.canvas{position:relative;flex:1}
+svg.edges{position:absolute;inset:0;width:100%;height:100%}
+.node{position:absolute;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px 10px;font-size:13px;box-shadow:var(--shadow);max-width:150px}
+.node.root{background:var(--demo-root-bg);color:var(--on-accent);font-size:16px;font-weight:800;border-radius:18px;border:2px solid var(--accent)}
+.node.branch{font-size:14px;font-weight:700;border-width:2px}
+.node.leaf{font-size:12px;color:var(--muted)}
+.node.sel{outline:3px solid var(--focus);outline-offset:2px;box-shadow:var(--demo-shadow-sel);color:var(--ink);font-weight:700}
+.node.dim{opacity:.45}
+/* anchor markers */
+.anchor{position:absolute;background:var(--accent);color:var(--on-accent);font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;z-index:5}
+.minimap{position:absolute;top:10px;right:10px;width:108px;height:64px;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);z-index:4}
+.minimap i{position:absolute;background:var(--demo-edge);width:14px;height:9px;border-radius:3px}
+.minimap .vp{position:absolute;inset:12px 16px;border:2px solid var(--ink);border-radius:4px}
+.minimap .vp b{position:absolute;top:-15px;left:-14px;font-size:8px;white-space:nowrap;color:var(--ink)}
+.floatbar{position:absolute;z-index:6;background:var(--bg);border:1px solid var(--line);border-radius:var(--demo-radius-float);box-shadow:var(--shadow);display:flex;gap:6px;padding:6px;align-items:center}
+.floatbar button{font-size:12px;padding:0 9px;white-space:nowrap;overflow-wrap:normal;min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--chip);color:var(--ink);font-size:13px;padding:0 12px}
+.floatbar button.primary{background:var(--accent);color:var(--on-accent);font-weight:700}
+.dock{display:flex;gap:6px;align-items:center;background:var(--bg);border-top:1px solid var(--line);padding:8px 10px;z-index:3}
+.dock button{min-width:48px;min-height:48px;border:0;border-radius:12px;background:var(--chip);color:var(--ink);font-size:13px;padding:0 10px;white-space:nowrap}
+.dock .grow{margin-left:auto;font-size:12px;color:var(--muted)}
+.note{position:absolute;left:10px;bottom:10px;z-index:7;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:11px;color:var(--muted)}
+body[data-state=selected] .crumbs{display:flex}
+body[data-state=before-after]{background:var(--bg)}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:0;height:100vh}
+.panel{position:relative;overflow:hidden;display:flex;flex-direction:column}
+.panel h3{margin:0;padding:8px 12px;font-size:14px;background:var(--bg);border-bottom:1px solid var(--line);z-index:3}
+.panel h3.bad{color:var(--danger)} .panel h3.good{color:var(--accent)}
+/* BEFORE mock: flattened, broken labels, 2-row dock */
+.before .node{background:#e9e9e6;border-color:#d8d8d2;box-shadow:none;color:#9a9a94}
+.before .floatbar{left:50%;top:52%;transform:translate(-50%,-50%);border-radius:999px}
+.before .floatbar button{width:48px;font-size:8px;white-space:normal;overflow-wrap:anywhere;height:64px}
+.before .dock{flex-wrap:wrap}.before .dock button{flex:1;min-width:0;font-size:10px;padding:0 3px}
+</style></head>
+<body>
+<div class="wm"><span>DEMO<br>KHÔNG PHẢI ẢNH THẬT</span></div>
+<div class="tag">DEMO — KHÔNG PHẢI ẢNH THẬT</div>
+<div id="app"></div>
+<script>
+const q=new URLSearchParams(location.search); const state=q.get('state')||'clean';
+document.body.dataset.state=state;
+const edge=(x1,y1,x2,y2,s=false)=>`<path d="M${x1} ${y1} C ${x1+50} ${y1}, ${x2-50} ${y2}, ${x2} ${y2}" fill="none" stroke="${s?'var(--focus)':'var(--demo-edge)'}" stroke-width="${s?3:2}"/>`;
+function canvasHTML(){return `<div class="canvas">
+<svg class="edges" viewBox="0 0 390 700" preserveAspectRatio="none">${edge(95,120,210,90)}${edge(95,120,205,230)}${edge(215,90,300,300,true)}${edge(300,300,215,430)}${edge(300,300,310,520)}</svg>
+<div class="anchor" style="left:58px;top:78px">● GỐC</div>
+<div class="node root" style="left:20px;top:140px">Bản đồ mới</div>
+<div class="node branch" style="left:200px;top:70px">3. Structured Error Handling</div>
+<div class="node branch" style="left:195px;top:210px">4. Customer-Friendly Messages</div>
+<div class="node branch" style="left:200px;top:410px">5. Unknown Operations</div>
+<div class="node leaf" style="left:295px;top:500px">Chi tiết lỗi</div>
+<div class="minimap"><i style="left:10px;top:12px"></i><i style="left:10px;top:30px"></i><i style="right:12px;top:22px"></i><span class="vp"><b>MINIMAP</b></span></div>
+<div class="note">Demo-only mockup — node/đường nối vẽ bằng HTML/CSS</div></div>`}
+function headerHTML(){return `<header><b>Bản đồ mới</b><div class="seg"><span class="on">Bản đồ</span><span>Dàn ý</span></div></header>
+<div class="crumbs ${state=='selected'?'show':''}"><span style="color:var(--muted);font-size:11px">Đường dẫn:</span><button class="crumb">Gốc</button><span>›</span><button class="crumb">4. Customer-Friendly…</button><span>›</span><button class="crumb on">Thông báo thân thiện</button></div>`}
+function dockHTML(){return `<div class="dock"><button title="Ẩn thanh công cụ">Ẩn</button><button>↩</button><button>↪</button><button>Vừa khung</button><button>Về gốc</button><button>•••</button><span class="grow">83%</span></div>`}
+function floatbarHTML(sel){return sel?`<div class="floatbar" style="left:24px;top:398px"><span class="anchor" style="left:6px;top:-22px">NEO THEO NODE ĐÃ CHỌN ↓</span><button class="primary">＋ Thêm Chủ đề con</button><button>◎ Nhánh tập trung</button><button>•••</button></div>`
+:`<div class="floatbar" style="left:16px;bottom:16px"><button>＋ Thêm</button><button>•••</button></div>`}
+function selectedNode(){const e=document.createElement('style');e.textContent=`body[data-state=selected] .node.branch:nth-of-type(3){}`;document.head.append(e)}
+let html='';
+if(state==='before-after'){
+  html=`<div class="ba" style="height:900px">
+  <div class="panel before"><h3 class="bad">TRƯỚC — mô phỏng hiện trạng (ảnh nguồn)</h3>${headerHTML()}<div class="canvas">
+    <svg class="edges" viewBox="0 0 390 700" preserveAspectRatio="none">${edge(95,120,210,90)}${edge(95,120,205,230)}</svg>
+    <div class="node" style="left:20px;top:140px">Bản đồ mới</div><div class="node" style="left:200px;top:70px">3. Structured…</div><div class="node" style="left:195px;top:210px">4. Customer-Friendl…</div>
+    <div class="floatbar"><button>Thêm Chủ đề con</button><button>Nhánh tập trung</button><button>•••</button></div>
+    <div class="note">Floatbar che node • chữ vỡ dọc • không minimap/breadcrumb • dock 2 hàng</div></div>
+    <div class="dock"><button>Ẩn thanh công cụ</button><button>Hoàn tác</button><button>Làm lại</button><button>Vừa khung</button><button>Về gốc</button><button>Gọn</button><button>Chi tiết</button><button>Đầy đủ</button><button>Thu phóng 83%</button></div></div>
+  <div class="panel"><h3 class="good">SAU — đề xuất ADR 0104</h3>${headerHTML_play()}${canvasHTML()}${floatbarHTML(true)}${dockHTML()}</div></div>`;
+  function header_play(){return headerHTML().replace('class="crumbs "','class="crumbs show "')}
+  function headerHTML_play(){return headerHTML()}
+}else if(state==='desktop'){
+  html=`<div class="desk" style="height:900px">${headerHTML()}<div class="canvas" style="flex:1">
+  <svg class="edges" viewBox="0 0 1440 700" preserveAspectRatio="none">${edge(300,300,620,200)}${edge(300,300,620,430)}</svg>
+  <div class="anchor" style="left:200px;top:250px">● GỐC</div>
+  <div class="node root" style="left:180px;top:320px;font-size:20px;padding:14px 18px">Bản đồ mới</div>
+  <div class="node branch" style="left:580px;top:180px;max-width:220px">3. Structured Error Handling</div>
+  <div class="node branch" style="left:580px;top:410px;max-width:220px">4. Customer-Friendly Messages</div>
+  <div class="minimap" style="width:150px;height:95px"><i style="left:14px;top:16px"></i><i style="right:16px;top:30px"></i><span class="vp"><b>MINIMAP</b></span></div>
+  <div class="note">Desktop 1440×900 — cùng điểm neo, dock không đổi hành vi desktop</div></div>${dockHTML()}</div>`;
+}else{
+  const sel=state==='selected';
+  html=`<div class="phone">${headerHTML()}${canvasHTML()}${floatbarHTML(sel)}${dockHTML()}</div>`;
+  if(sel){ /* inject selected styling + move floatbar target note via JS after insert */ }
+}
+document.getElementById('app').innerHTML=html;
+if(state==='selected'){
+  const nodes=document.querySelectorAll('.node.branch'); if(nodes[1]){nodes[1].classList.add('sel'); nodes[1].insertAdjacentHTML('beforebegin','<span class="anchor" style="left:180px;top:188px">ĐANG CHỌN</span>')}
+  document.querySelectorAll('.node').forEach(n=>{if(!n.classList.contains('sel')&&!n.classList.contains('root'))n.classList.add('dim')});
+}
+if(state==='before-after'){
+  const p=document.querySelectorAll('.panel')[1]; const ns=p.querySelectorAll('.node.branch'); if(ns[1])ns[1].classList.add('sel');
+}
+</script></body></html>

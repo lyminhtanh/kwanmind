@@ -118,3 +118,12 @@ Thứ tự: lát không đổi vị trí/hành vi trước (chữ, token), lát 
 ## Hệ quả
 
 Các lát 1-3 là thay đổi chrome mobile thuần, rủi ro thấp, làm được ngay trên main. Lát 4-5 đẹp hơn và rõ ràng hơn nhưng phụ thuộc 10 preset của ADR 0102 (PR #373) để không phải làm hai lần; thứ tự merge nên là #373 trước lát 4-5. Đánh đổi chủ đích: dock một hàng và breadcrumb/minimap luôn hiện lấy đi một ít không gian canvas ở trên/cạnh để đổi lấy việc người dùng không bao giờ mất phương hướng — đúng than phiền gốc trong ảnh. Quyết định nào đổi hành vi của ADR 0048/0060 (dock), ADR 0094 (minimap) hoặc ADR 0066 (cỡ chữ node màn hình) sẽ được ghi rõ trong PR của lát đó.
+
+## Hình demo (mockup giả — không phải ảnh chụp app thật)
+
+Bộ ảnh do agent vẽ bằng HTML/CSS (`docs/adr-0104-demo/index.html`, màu qua token `src/app/tokens.css`) và chụp lại bằng Playwright; trên từng ảnh có watermark “DEMO — KHÔNG PHẢI ẢNH THẬT”. Chi tiết và cách tạo lại: [`docs/adr-0104-demo/README.md`](../adr-0104-demo/README.md).
+
+- Mobile 390×844, trạng thái thường: [`01-mobile-clean.png`](../adr-0104-demo/01-mobile-clean.png)
+- Mobile 390×844, đã chọn Chủ đề (breadcrumb + floatbar neo theo node, không che node, không vỡ chữ): [`02-mobile-selected.png`](../adr-0104-demo/02-mobile-selected.png)
+- Desktop 1440×900: [`03-desktop.png`](../adr-0104-demo/03-desktop.png)
+- So sánh trước/sau (trước = mô phỏng ảnh nguồn): [`04-before-after.png`](../adr-0104-demo/04-before-after.png)
