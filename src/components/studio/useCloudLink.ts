@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { deleteCloudLink, listCloudLinks, putCloudLink, type CloudHandleLike, type CloudLinkRecord } from "@/lib/cloud-link";
+import { deleteCloudLink, getSyncFolderHandle, listCloudLinks, putCloudLink, putSyncFolderHandle, type CloudDirectoryHandleLike, type CloudHandleLike, type CloudLinkRecord, type FolderCloudLinkRecord } from "@/lib/cloud-link";
+import { FOLDER_SYNC_DEBOUNCE_MS } from "@/lib/sync-mode";
 import { DriveReloginError, getDriveToken, hasStoredDriveToken } from "@/lib/drive/auth";
 import { downloadDriveFileText, ensureKwanmindDriveFolder, listDriveFiles, uploadDriveFile } from "@/lib/drive/drive";
 import { findUnlinkedDriveFiles, type DriveCandidate } from "@/lib/drive/discover";
 import { addLibraryEntry, mapTitle, parseMindmapDetailed, parseMindmapTextDetailed, withActiveState, type LibraryState, type MapState } from "@/lib/mindmap";
 import { pickerWindow } from "./storage";
-import { ensureWritePermission, writeToHandle } from "./cloudFile";
+import { ensureDirectoryPermission, ensureWritePermission, folderSyncSupport, getFileHandleInDir, writeToHandle } from "./cloudFile";
 import type { CloudLastErrorKind } from "@/lib/cloud-status";
 import type { StudioStrings } from "./strings";
 
@@ -39,6 +40,7 @@ export interface PersistArgs {
 export interface SaveArgs extends PersistArgs {
   serializeMap: (m: MapState) => string;
   sessionMap: MapState;
+  syncMode?: "folder" | "oauth";
 }
 export interface OpenArgs {
   entryId: string;
@@ -98,12 +100,17 @@ export function useCloudLink() {
   // ADR 0090 Dec.5: panel-open Drive check result, keyed by entry/file/trace
   // so switching maps or re-saving never applies a stale verdict.
   const [cloudNewerCheck, setCloudNewerCheck] = useState<{ key: string; value: boolean } | null>(null);
+  const [syncFolder, setSyncFolder] = useState<CloudDirectoryHandleLike | null>(null);
+  const folderSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const folderSyncInFlightRef = useRef(false);
+  const folderSyncTrailingRef = useRef<SaveArgs | null>(null);
 
   useEffect(() => {
     let alive = true;
     listCloudLinks().then((rs) => {
       if (alive) setCloudRecords(Object.fromEntries(rs.map((r) => [r.entryId, r])));
     });
+    void getSyncFolderHandle().then((h) => { if (alive && h) setSyncFolder(h); });
     return () => {
       alive = false;
     };
@@ -319,6 +326,15 @@ export function useCloudLink() {
       await persistDriveMap({ ...args, content });
       return;
     }
+    if (rec?.backend === "folder") {
+      await writeFolderRecord(rec, content, args);
+      return;
+    }
+    if (args.syncMode === "folder") {
+      if (folderSyncSupport()) { await chooseSyncFolderAndLink(args); return; }
+      args.ioFeedback(args.t.folderSyncNoFsa, true);
+      return;
+    }
     if (!rec) {
       if (!w.showSaveFilePicker) return;
       let handle: CloudHandleLike;
@@ -389,6 +405,82 @@ export function useCloudLink() {
     args.ioFeedback(args.t.savedToCloud, false);
   };
 
+
+  const writeFolderRecord = async (rec: FolderCloudLinkRecord, content: string, args: { t: StudioStrings; ioFeedback: (msg: string, err: boolean) => void; normalizeCloudText: (text: string) => string; silent?: boolean }): Promise<boolean> => {
+    if (!(await ensureDirectoryPermission(rec.dirHandle))) {
+      setCloudLastErrorKind("error");
+      if (!args.silent) args.ioFeedback(args.t.folderSyncLost, true);
+      return false;
+    }
+    let handle: CloudHandleLike;
+    try { handle = await getFileHandleInDir(rec.dirHandle, rec.fileName, true); }
+    catch { setCloudLastErrorKind("error"); if (!args.silent) args.ioFeedback(args.t.folderSyncLost, true); return false; }
+    if (!(await ensureWritePermission(handle))) {
+      setCloudLastErrorKind("error"); if (!args.silent) args.ioFeedback(args.t.folderSyncLost, true); return false;
+    }
+    let recreated = false;
+    let existing = "";
+    try { existing = await (await handle.getFile()).text(); } catch { recreated = true; }
+    if (!existing.trim()) recreated = true;
+    if (existing.trim()) {
+      let normalized: string;
+      try { normalized = args.normalizeCloudText(existing); }
+      catch (err) { setCloudLastErrorKind("error"); if (!args.silent) args.ioFeedback(args.t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true); return false; }
+      if (normalized === content) { await applyCloudRecord({ ...rec, content }); setCloudLastErrorKind(null); return true; }
+      if (normalized !== rec.content) {
+        const ok = await confirmOverwrite(rec.fileName);
+        if (!ok) return false;
+      }
+    }
+    try { await writeToHandle(handle, content); }
+    catch (err) { cloudWriteError(err, rec.fileName, args); return false; }
+    await applyCloudRecord({ ...rec, content });
+    setCloudLastErrorKind(null);
+    if (!args.silent && recreated) args.ioFeedback(args.t.folderSyncRecreated, false);
+    return true;
+  };
+
+  const scheduleFolderSync = (args: SaveArgs) => {
+    folderSyncTrailingRef.current = args;
+    if (folderSyncTimerRef.current) clearTimeout(folderSyncTimerRef.current);
+    folderSyncTimerRef.current = setTimeout(() => {
+      folderSyncTimerRef.current = null;
+      void (async () => {
+        if (folderSyncInFlightRef.current) return;
+        const cur = folderSyncTrailingRef.current; folderSyncTrailingRef.current = null;
+        if (!cur) return;
+        const rec = cur.cloudRecords[cur.entryId];
+        if (rec?.backend !== "folder") return;
+        const content = cur.serializeMap(cur.sessionMap);
+        if (content === rec.content) return;
+        folderSyncInFlightRef.current = true;
+        try { await writeFolderRecord(rec, content, { t: cur.t, ioFeedback: cur.ioFeedback, normalizeCloudText: cur.normalizeCloudText, silent: true }); }
+        finally {
+          folderSyncInFlightRef.current = false;
+          if (folderSyncTrailingRef.current) scheduleFolderSync(folderSyncTrailingRef.current);
+        }
+      })();
+    }, FOLDER_SYNC_DEBOUNCE_MS);
+  };
+
+  const chooseSyncFolderAndLink = async (args: SaveArgs): Promise<boolean> => {
+    const picker = pickerWindow().showDirectoryPicker;
+    if (!picker || !folderSyncSupport()) return false;
+    let dir: CloudDirectoryHandleLike;
+    try { dir = await picker({ mode: "readwrite" }); } catch { return false; }
+    if (!(await ensureDirectoryPermission(dir))) {
+      setCloudLastErrorKind("error"); args.ioFeedback(args.t.folderSyncLost, true); return false;
+    }
+    await putSyncFolderHandle(dir);
+    setSyncFolder(dir);
+    const content = args.serializeMap(args.sessionMap);
+    const existing = args.cloudRecords[args.entryId];
+    const fileName = existing?.backend === "folder" ? existing.fileName : driveFileNameFor({ entryId: args.entryId, mapName: args.activeName, slugMapName: args.slugMapName });
+    const rec: FolderCloudLinkRecord = { backend: "folder", entryId: args.entryId, fileName, content: existing?.backend === "folder" ? existing.content : "", dirHandle: dir };
+    const ok = await writeFolderRecord(rec, content, args);
+    if (ok) args.ioFeedback(args.t.savedToCloud, false);
+    return ok;
+  };
 
   const scanCloudDiscover = async (args: {
     t: StudioStrings;
@@ -473,5 +565,6 @@ export function useCloudLink() {
     confirmOverwrite, cloudWriteError, driveFileNameFor, withCloudSaving,
     persistDriveMap, openFromCloud, saveToCloud, saveToCloudInner,
     scanCloudDiscover, importCloudDiscover,
+    syncFolder, setSyncFolder, writeFolderRecord, scheduleFolderSync, chooseSyncFolderAndLink,
   };
 }

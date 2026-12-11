@@ -148,10 +148,12 @@ export type SavePickerFn = (options: {
   suggestedName?: string;
   types: { description: string; accept: Record<string, string[]> }[];
 }) => Promise<CloudHandleLike>;
-export function pickerWindow(): { showOpenFilePicker?: OpenPickerFn; showSaveFilePicker?: SavePickerFn } {
+export type DirectoryPickerFn = (options?: { mode?: "read" | "readwrite" }) => Promise<import("@/lib/cloud-link").CloudDirectoryHandleLike>;
+export function pickerWindow(): { showOpenFilePicker?: OpenPickerFn; showSaveFilePicker?: SavePickerFn; showDirectoryPicker?: DirectoryPickerFn } {
   return window as unknown as {
     showOpenFilePicker?: OpenPickerFn;
     showSaveFilePicker?: SavePickerFn;
+    showDirectoryPicker?: DirectoryPickerFn;
   };
 }
 

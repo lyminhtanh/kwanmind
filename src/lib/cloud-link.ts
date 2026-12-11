@@ -39,7 +39,21 @@ export interface DriveCloudLinkRecord extends CloudLinkBase {
   fileId: string;
 }
 
-export type CloudLinkRecord = FsaCloudLinkRecord | DriveCloudLinkRecord;
+export interface CloudDirectoryHandleLike {
+  kind: "directory";
+  name: string;
+  getFileHandle(name: string, options?: { create?: boolean }): Promise<CloudHandleLike>;
+  queryPermission?(descriptor?: { mode?: string }): Promise<PermissionState>;
+  requestPermission?(descriptor?: { mode?: string }): Promise<PermissionState>;
+}
+
+export interface FolderCloudLinkRecord extends CloudLinkBase {
+  backend: "folder";
+  /** Chosen sync folder (ADR 0050); fileName is resolved inside it at sync time. */
+  dirHandle: CloudDirectoryHandleLike;
+}
+
+export type CloudLinkRecord = FsaCloudLinkRecord | DriveCloudLinkRecord | FolderCloudLinkRecord;
 
 /** Normalize a stored record; pre-backend blobs (no `backend`) are FSA. */
 export function normalizeCloudLinkRecord(raw: unknown): CloudLinkRecord | null {
@@ -49,6 +63,10 @@ export function normalizeCloudLinkRecord(raw: unknown): CloudLinkRecord | null {
   const base = { entryId: value.entryId, fileName: value.fileName, content: value.content };
   if (value.backend === "drive") {
     return typeof value.fileId === "string" && value.fileId ? { ...base, backend: "drive", fileId: value.fileId } : null;
+  }
+  if (value.backend === "folder") {
+    const dir = (value as { dirHandle?: unknown }).dirHandle;
+    return dir && typeof dir === "object" ? { ...base, backend: "folder", dirHandle: dir as CloudDirectoryHandleLike } : null;
   }
   if (!value.handle || typeof value.handle !== "object") return null;
   return { ...base, backend: "fsa", handle: value.handle as CloudHandleLike };
@@ -67,6 +85,7 @@ function openDb(): Promise<IDBDatabase | null> {
     const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => {
       req.result.createObjectStore(STORE, { keyPath: "entryId" });
+      if (!req.result.objectStoreNames.contains("meta")) req.result.createObjectStore("meta", { keyPath: "key" });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => resolve(null);
@@ -148,4 +167,42 @@ export async function deleteCloudLink(entryId: string): Promise<void> {
 /** Test/session helper: forget all in-memory links. */
 export function clearCloudLinkCache(): void {
   cache.clear();
+  syncFolderCache = null;
+}
+
+// ADR 0050: the per-device chosen sync folder directory handle, persisted
+// alongside link records (separate `meta` store in the same DB).
+let syncFolderCache: CloudDirectoryHandleLike | null = null;
+
+export async function getSyncFolderHandle(): Promise<CloudDirectoryHandleLike | null> {
+  if (syncFolderCache) return syncFolderCache;
+  const db = await openDb();
+  if (!db || !db.objectStoreNames.contains("meta")) return null;
+  return new Promise((resolve) => {
+    const tx = db.transaction("meta", "readonly");
+    const req = tx.objectStore("meta").get("syncFolder");
+    req.onsuccess = () => {
+      const handle = (req.result as { handle?: unknown } | undefined)?.handle;
+      const dir = handle && typeof handle === "object" ? (handle as CloudDirectoryHandleLike) : null;
+      if (dir) syncFolderCache = dir;
+      resolve(dir);
+    };
+    req.onerror = () => resolve(null);
+  });
+}
+
+export async function putSyncFolderHandle(handle: CloudDirectoryHandleLike): Promise<void> {
+  syncFolderCache = handle;
+  const db = await openDb();
+  if (!db || !db.objectStoreNames.contains("meta")) return;
+  await new Promise<void>((resolve) => {
+    const tx = db.transaction("meta", "readwrite");
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+    try {
+      tx.objectStore("meta").put({ key: "syncFolder", handle });
+    } catch {
+      resolve();
+    }
+  });
 }
