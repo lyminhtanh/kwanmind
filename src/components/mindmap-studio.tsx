@@ -1571,7 +1571,7 @@ export function MindmapStudio() {
   // stage bottom, so narrow canvases need extra bottom scroll room or the
   // lowest nodes can never be scrolled clear of the dock.
   // Narrow: the mobile floatbar docks above the dock (ADR 0060), so scroll room must clear both overlays.
-  const canvasBottomPad = dockH + 16 + (narrow480 ? 64 : 0);
+  const canvasBottomPad = dockH + 16 + (narrow480 ? 64 : 0) + (active.id === "sample" && view === "map" ? 160 : 0);
   const canvasH =
     Math.max(320, ...sizedVisible.map((n) => n.y + n.height + canvasBottomPad)) +
     (editing !== null ? kbInset : 0);
@@ -1609,7 +1609,24 @@ export function MindmapStudio() {
   const lastFitZoomRef = useRef<number | null>(null);
   const applyFitToStage = (stage: HTMLDivElement) => {
     if (!treeBounds) return;
-    const fit = fitView(treeBounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: dockHRef.current + 16 });
+    // Audit A-desktop #2: the persistent Bản mẫu chip sits above the dock at
+    // the bottom-left (globals.css: bottom space-xl*7), so a fit that only
+    // clears the dock still slides the lowest Nhánh under that chip on first
+    // load. While the Bản mẫu is open, reserve the chip's band (measured from
+    // the DOM, so it tracks the token-driven CSS) in the bottom inset; the
+    // matching canvasBottomPad room above keeps the fit scroll unclamped.
+    let bottomInset = dockHRef.current + 16;
+    if (active.id === "sample" && view === "map" && !focusMode && !presentation) {
+      const chip = stage.ownerDocument.querySelector(".km-samplechip");
+      if (chip) {
+        const sr = stage.getBoundingClientRect();
+        const cr = chip.getBoundingClientRect();
+        bottomInset = Math.max(bottomInset, sr.bottom - cr.top + 40);
+      } else {
+        bottomInset += 160;
+      }
+    }
+    const fit = fitView(treeBounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: bottomInset });
     lastFitZoomRef.current = fit.zoom;
     zoomRef.current = fit.zoom;
     pendingScrollRef.current = {
