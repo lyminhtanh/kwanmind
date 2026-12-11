@@ -144,14 +144,17 @@ export function isGoogleDriveConfigured(clientId: string = googleClientId()): bo
   return clientId.length > 0;
 }
 
-export function isDriveOriginSupported(hostname: string = window.location.hostname): boolean {
+export function isDriveOriginSupported(hostname?: string): boolean {
+  // No window during static prerender: safely unsupported (client calls
+  // without an argument still resolve window.location.hostname).
+  const host = hostname ?? (typeof window === "undefined" ? "" : window.location.hostname);
   // Registered origins only: Vercel production, the GitHub Pages mirror and
   // localhost for development. Preview origins are never registered.
   return (
-    hostname === "kwanmind.vercel.app" ||
-    hostname === "lyminhtanh.github.io" ||
-    hostname === "localhost" ||
-    hostname === "127.0.0.1"
+    host === "kwanmind.vercel.app" ||
+    host === "lyminhtanh.github.io" ||
+    host === "localhost" ||
+    host === "127.0.0.1"
   );
 }
 
