@@ -193,6 +193,7 @@ import { useUiPrefs } from "./studio/useUiPrefs";
 import { useLibrarySession } from "./studio/useLibrarySession";
 import { useHints, type HintId } from "./studio/useHints";
 import { Sprout } from "./studio/Sprout";
+import { HintBanner } from "./studio/HintBanner";
 import {
   EASY_KEY,
   RAIL_KEY,
@@ -5220,42 +5221,14 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           </button>
         </div>
       ) : null}
-      {activeHint && candidate?.sig === activeHint.sig && !focusMode && !(showSampleChip && activeHint.id === "child") ? (
-        <div className="km-smartchip" role="status">
-          <span>
-            {activeHint.id === "edit"
-              ? t.hintEdit
-              : activeHint.id === "crosslink"
-                ? t.hintLink
-                : activeHint.id === "child"
-                  ? t.hintChild
-                  : activeHint.id === "auto"
-                    ? t.hintAutoMode
-                    : activeHint.id === "topdown"
-                      ? t.hintTopdownMode
-                      : activeHint.id === "balanced"
-                        ? t.hintBalancedMode
-                      : activeHint.id === "radial"
-                        ? t.hintRadialMode
-                      : activeHint.id === "free"
-                      ? t.hintFreeMode
-                      : activeHint.id === "level"
-                        ? t.hintLevel
-                        : activeHint.id === "lock"
-                          ? t.lockHint
-                          : activeHint.id === "longpress"
-                            ? t.hintLongPress
-                            : activeHint.id === "doubletap"
-                              ? t.hintDoubleTap
-                              : activeHint.id === "grip"
-                                ? t.hintGrip
-                                : t.hintOutline}
-          </span>
-          <button aria-label={t.dismissHint} onClick={() => dismissHint(activeHint.id)}>
-            {"×"}
-          </button>
-        </div>
-      ) : null}
+      <HintBanner
+        activeHint={activeHint}
+        candidateSig={candidate?.sig ?? null}
+        focusMode={focusMode}
+        suppressForSampleChild={Boolean(activeHint && showSampleChip && activeHint.id === "child")}
+        t={t}
+        onDismiss={dismissHint}
+      />
 
       {focusMode ? (
         <span className="km-exfocusrow">
