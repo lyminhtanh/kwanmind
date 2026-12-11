@@ -1763,6 +1763,16 @@ test("mobile floatbar at a deep right-edge topic stays clear of its parent and i
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
   await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(4); // ADR 0060 mobile bar
+  // The floatbar settles (position/transition) after first paint; probe once
+  // hit-testing is stable or the center-hit check races the settle on slow CI.
+  await page.waitForFunction(() => {
+    const el = document.querySelector(".km-floatbar");
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!hit?.closest(".km-floatbar");
+  });
   const probe = await page.evaluate(() => {
     const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const barRect = document.querySelector(".km-floatbar")!.getBoundingClientRect();
