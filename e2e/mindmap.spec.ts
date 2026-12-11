@@ -422,7 +422,10 @@ test("typing: caret keys move inside the editor; Alt+Enter splits at the caret a
   expect(await editor.evaluate((el) => (el as HTMLTextAreaElement).selectionStart)).toBe(0);
   await editor.press("ArrowRight");
   expect(await editor.evaluate((el) => (el as HTMLTextAreaElement).selectionStart)).toBe(1);
-  await editor.press("End");
+  // ADR 0104 slice 4: branch nodes are bolder/wider, so this text wraps in
+  // the editor and End lands at the visual line end (11), not the text end.
+  // Ctrl+End asserts the same intent (caret can reach text end) wrap-proof.
+  await editor.press("Control+End");
   expect(await editor.evaluate((el) => (el as HTMLTextAreaElement).selectionStart)).toBe("Token phần hai".length);
   await editor.evaluate((el) => {
     (el as HTMLTextAreaElement).setSelectionRange(5, 5);
