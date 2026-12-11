@@ -53,7 +53,7 @@ audit B-mobile mục 1/3/5 ([PR #347](https://github.com/lyminhtanh/kwanmind/pul
 audit C low mục 4/6/11/12/13 ([PR #349](https://github.com/lyminhtanh/kwanmind/pull/349)),
 audit A mục 6-8 ([PR #350](https://github.com/lyminhtanh/kwanmind/pull/350)),
 audit B #6 ([PR #351](https://github.com/lyminhtanh/kwanmind/pull/351)),
-<L6 lát 3 extract discover scan/import vào `useCloudLink` ([PR #352](https://github.com/lyminhtanh/kwanmind/pull/352)),
+refactor(0097) extract discover scan/import vào `useCloudLink` ([PR #352](https://github.com/lyminhtanh/kwanmind/pull/352)),
 slice 24 move `radialLayout` wrapper → `radial-layout.ts` ([PR #353](https://github.com/lyminhtanh/kwanmind/pull/353));
 cập nhật Tiến độ trước đó ([PR #354](https://github.com/lyminhtanh/kwanmind/pull/354)).
 Đã gộp: L6 lát 4 extract cloud save/open/persist vào `useCloudLink` ([PR #355](https://github.com/lyminhtanh/kwanmind/pull/355)),
