@@ -19,20 +19,29 @@ Mọi thay đổi đáng chú ý của Kwanmind được ghi lại ở đây, th
   gần nhất của từng Chủ đề, nút bấm dễ chạm trên điện thoại (đã gộp).
 - **Gửi báo cáo lỗi khi gặp sự cố** — chỉ khi bạn đồng ý; lần đầu dùng sẽ có
   bước hỏi rõ ràng, không gửi dữ liệu riêng tư (đã gộp).
-- **Trang web nhanh và ổn định hơn** — thay đổi cách đưa trang lên mạng để mở
-  nhanh hơn trên nhiều thiết bị (đã gộp, người dùng cuối không cần làm gì).
+- **Trang web nhanh và ổn định hơn** — trang nay được đưa lên mạng qua
+  Cloudflare Pages (`kwanmind.pages.dev`) làm nơi phát hành chính, để mở nhanh
+  hơn trên nhiều thiết bị (đã gộp, người dùng cuối không cần làm gì). Việc đưa
+  trang lên qua Vercel tạm thời bị gỡ khỏi luồng phát hành.
+- **Lưu Bản đồ vào Thư mục trên máy/host tĩnh (đồng bộ thư mục)** — khi bản web
+  đang chạy trên host tĩnh, bạn có thể chọn một Thư mục trên máy của mình để lưu
+  File bản đồ vào đó; app nhớ Thư mục đã chọn và hiện rõ đang lưu theo cách nào,
+  không còn hiện nút lưu Google Drive không dùng được ở chế độ này (đã gộp).
+- **Cài đặt giao diện gọn hai mục + 10 Bảng phong cách sẵn có** — Cài đặt nay
+  tách rõ **Gam màu** (Sáng/Tối/Hệ thống, đổi lớp vỏ của app) và **Bảng phong
+  cách** cho canvas, với 10 mẫu dựng sẵn để chọn xem trước rồi áp ngay; không
+  còn phần tự tạo/sửa Bảng phong cách như trước. Bảng phong cách bạn đã lưu cũ
+  sẽ được chuyển sang mẫu gần nhất và báo cho bạn một lần (đã gộp).
+- **Bản đồ mẫu “Việt Nam ba miền”** — Bản mẫu mở đầu nay là bản đồ Việt Nam ba
+  miền: gốc “Việt Nam ba miền” với ba miền Bắc/Trung/Nam, các tỉnh/thành và
+  địa danh, đặc sản, lễ hội tiêu biểu, kèm Định nghĩa tiếng Việt cho từng
+  Chủ đề (đã gộp).
 
 ### Sửa lỗi và cải thiện
 
 - Nhiều sửa nhỏ trên điện thoại và màn hình lớn: nút dễ bấm hơn, chữ không bị
   tràn màn hình, menu không chồng lên nội dung.
 - Nhãn trong Cài đặt và Thư viện rõ nghĩa hơn để tìm đúng chỗ cần bấm.
-
-### Chưa có trong bản này
-
-- **Bản đồ mẫu Việt Nam ba miền** — mới có quyết định thiết kế (ADR), phần
-  bản mẫu thực tế còn ở PR đang mở, chưa gộp nên chưa tính vào 1.2.0 cho tới
-  khi PR đó được gộp. Khi gộp xong sẽ bổ sung mục này trước lúc tạo tag.
 
 ## Cách phát hành (khi đủ điều kiện)
 
