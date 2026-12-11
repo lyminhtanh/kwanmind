@@ -53,14 +53,17 @@ audit B-mobile mục 1/3/5 ([PR #347](https://github.com/lyminhtanh/kwanmind/pul
 audit C low mục 4/6/11/12/13 ([PR #349](https://github.com/lyminhtanh/kwanmind/pull/349)),
 audit A mục 6-8 ([PR #350](https://github.com/lyminhtanh/kwanmind/pull/350)),
 audit B #6 ([PR #351](https://github.com/lyminhtanh/kwanmind/pull/351)),
-<L6 lát 3 extract discover scan/import vào `useCloudLink` ([PR #352](https://github.com/lyminhtanh/kwanmind/pull/352)),
+refactor(0097) extract discover scan/import vào `useCloudLink` ([PR #352](https://github.com/lyminhtanh/kwanmind/pull/352)),
 slice 24 move `radialLayout` wrapper → `radial-layout.ts` ([PR #353](https://github.com/lyminhtanh/kwanmind/pull/353));
-cập nhật Tiến độ trước đó ([PR #354](https://github.com/lyminhtanh/kwanmind/pull/354)).
-Đã gộp: L6 lát 4 extract cloud save/open/persist vào `useCloudLink` ([PR #355](https://github.com/lyminhtanh/kwanmind/pull/355)),
-cập nhật Tiến độ 14 ([PR #356](https://github.com/lyminhtanh/kwanmind/pull/356)).
-Đang mở (đọc lúc 2026-12-11T04:11Z):
-test e2e hint-sequence guard trước extract `useHints` (L7) ([PR #357](https://github.com/lyminhtanh/kwanmind/pull/357)),
-L6 lát 4 `useLibrarySession` — jump/trim/clear history ([PR #358](https://github.com/lyminhtanh/kwanmind/pull/358)).
+cập nhật Tiến độ trước đó ([PR #354](https://github.com/lyminhtanh/kwanmind/pull/354));
+L6 lát 4 extract cloud save/open/persist vào `useCloudLink` ([PR #355](https://github.com/lyminhtanh/kwanmind/pull/355)),
+cập nhật Tiến độ 14 ([PR #356](https://github.com/lyminhtanh/kwanmind/pull/356)),
+`useLibrarySession` slice 4 jump/trim/clear history (ADR 0097 L6) ([PR #358](https://github.com/lyminhtanh/kwanmind/pull/358)),
+cập nhật Tiến độ 15 ([PR #359](https://github.com/lyminhtanh/kwanmind/pull/359)),
+feat(deploy) Cloudflare Pages direct upload ([PR #360](https://github.com/lyminhtanh/kwanmind/pull/360)).
+Đang mở (đọc lúc 2026-12-11T05:23Z):
+test(hints) e2e hint-sequence guard trước `useHints` (L7/0097) ([PR #357](https://github.com/lyminhtanh/kwanmind/pull/357)),
+ADR 0097 progress 16 — cập nhật Tiến độ ([PR #361](https://github.com/lyminhtanh/kwanmind/pull/361)).
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 
