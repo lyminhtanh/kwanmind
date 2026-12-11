@@ -17,8 +17,7 @@ import {
 } from "@/lib/mindmap";
 import type { StudioStrings, UiLang } from "./strings";
 import { useLongPress } from "./useLongPress";
-import { TEMPLATE_INDEX, flattenTemplatePreview, loadTemplateBody, type TemplateBody } from "@/lib/templates/templates";
-import { TreePreview } from "./TreePreview";
+import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import { HeaderIcon } from "./HeaderIcon";
 import type { UserTemplate } from "@/lib/templates/user-templates";
 
@@ -128,11 +127,6 @@ export function LibraryPanel({
   const [moveForEntry, setMoveForEntry] = useState<string | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [showTemplates, setShowTemplates] = useState(false);
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
-  const [templatePreviewBody, setTemplatePreviewBody] = useState<TemplateBody | null>(null);
-  const [templatePreviewError, setTemplatePreviewError] = useState(false);
-  const [selectedUserTemplateId, setSelectedUserTemplateId] = useState<string | null>(null);
-  const previewSeqRef = useRef(0);
   const colorLabelsLib: Record<TopicColor, string> = { mint: t.topicColorMint, blush: t.topicColorBlush, lavender: t.topicColorLavender, horn: t.topicColorHorn, neutral: t.topicColorNeutral };
   const presentColors = TOPIC_COLOR_IDS.filter((c) => c !== "neutral" && liveAll.some((e) => stateHasTopicColor(e.state, c)));
   const colorCount = (c: TopicColor) => liveAll.filter((e) => stateHasTopicColor(e.state, c)).length;
@@ -863,90 +857,28 @@ export function LibraryPanel({
               ) : null}
             </>
           ) : (
-            userTemplates.map((tpl) => {
-              const firstText = tpl.nodes[0]?.text[ui] || tpl.nodes[0]?.text.vi || tpl.nodes[0]?.text.en || tpl.name;
-              return (
-                <span key={tpl.id} style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
-                  <button type="button" aria-pressed={selectedUserTemplateId === tpl.id} onClick={() => setSelectedUserTemplateId(selectedUserTemplateId === tpl.id ? null : tpl.id)}>
-                    {tpl.name} ({tpl.nodes.length}){firstText && firstText !== tpl.name ? ` — ${firstText}` : ""}
-                  </button>
-                  {selectedUserTemplateId === tpl.id ? (
-                    <span data-user-template-preview="true" style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
-                      <TreePreview testId="user-template" lines={tpl.nodes.slice(0, 20).map((n) => ({ text: n.text[ui] || n.text.vi || n.text.en || "", depth: Math.max(0, n.level - 1) }))} moreLabel={tpl.nodes.length > 20 ? t.previewMoreTopics.replace("{n}", String(tpl.nodes.length - 20)) : undefined} />
-                      <button type="button" data-user-template-use="true" style={{ minHeight: 48 }} disabled={!onCreateFromUserTemplate} onClick={() => { onCreateFromUserTemplate?.(tpl.id); setSelectedUserTemplateId(null); if (closeOnSelect) onClose(); }}>{t.useTemplate}</button>
-                    </span>
-                  ) : null}
-                </span>
-              );
-            })
+            userTemplates.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  data-user-template-use={tpl.id}
+                  disabled={!onCreateFromUserTemplate}
+                  onClick={() => { onCreateFromUserTemplate?.(tpl.id); if (closeOnSelect) onClose(); }}
+                >
+                  {tpl.name} ({t.templateNodes.replace("{n}", String(tpl.nodes.length))})
+                </button>
+              ))
           )}
           {TEMPLATE_INDEX.map((tmpl) => (
             <button
               key={tmpl.id}
               type="button"
-              aria-pressed={selectedTemplateId === tmpl.id}
-              onClick={() => {
-                const seq = ++previewSeqRef.current;
-                setSelectedTemplateId(tmpl.id);
-                setTemplatePreviewBody(null);
-                setTemplatePreviewError(false);
-                void loadTemplateBody(tmpl.id)
-                  .then((body) => { if (previewSeqRef.current === seq) setTemplatePreviewBody(body); })
-                  .catch(() => { if (previewSeqRef.current === seq) { setTemplatePreviewBody(null); setTemplatePreviewError(true); } });
-              }}
+              data-template-use={tmpl.id}
+              onClick={() => { onCreateFromTemplate(tmpl.id); if (closeOnSelect) onClose(); }}
             >
               {tmpl.name[ui]} ({t.templateNodes.replace("{n}", String(tmpl.nodeCount))})
             </button>
           ))}
-          {selectedTemplateId ? (
-            <div data-template-preview-confirm="true" style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
-              {templatePreviewBody ? (
-                (() => {
-                  const { lines, total } = flattenTemplatePreview(templatePreviewBody.root, ui);
-                  return (
-                    <TreePreview
-                      testId="template"
-                      lines={lines}
-                      moreLabel={total > lines.length ? t.previewMoreTopics.replace("{n}", String(total - lines.length)) : undefined}
-                    />
-                  );
-                })()
-              ) : templatePreviewError ? (
-                <>
-                  <p>{t.templatePreviewError}</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const seq = ++previewSeqRef.current;
-                      setTemplatePreviewError(false);
-                      void loadTemplateBody(selectedTemplateId)
-                        .then((body) => { if (previewSeqRef.current === seq) setTemplatePreviewBody(body); })
-                        .catch(() => { if (previewSeqRef.current === seq) { setTemplatePreviewBody(null); setTemplatePreviewError(true); } });
-                    }}
-                  >
-                    {t.templateRetry}
-                  </button>
-                </>
-              ) : (
-                <p>{t.templatePreviewLoading}</p>
-              )}
-              <button
-                type="button"
-                data-template-use="true"
-                disabled={!templatePreviewBody}
-                title={!templatePreviewBody ? (templatePreviewError ? t.templatePreviewError : t.templatePreviewLoading) : undefined}
-                onClick={() => {
-                  onCreateFromTemplate(selectedTemplateId);
-                  setSelectedTemplateId(null);
-                  setTemplatePreviewBody(null);
-                  setTemplatePreviewError(false);
-                  if (closeOnSelect) onClose();
-                }}
-              >
-                {t.useTemplate}
-              </button>
-            </div>
-          ) : null}
         </div>
       ) : null}
       {searchTruncated ? (
