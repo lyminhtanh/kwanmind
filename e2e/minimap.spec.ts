@@ -63,6 +63,9 @@ async function zoomUntilMinimap(page: import("@playwright/test").Page) {
     await page.waitForTimeout(250);
   }
   await expect(page.locator("[data-km-minimap]")).toBeVisible();
+  // Zoom well past the gate threshold so the restored zoom after
+  // presentation reliably re-satisfies shouldShowMinimap on any font metrics.
+  for (let i = 0; i < 6; i++) { await zoomIn.click(); await page.waitForTimeout(150); }
 }
 
 test("minimap hidden while editing a node, back after edit ends (ADR 0094)", async ({ page }) => {

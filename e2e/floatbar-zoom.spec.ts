@@ -79,6 +79,7 @@ test("ADR 0060: mobile contextual bar stays docked above the dock through zoom-o
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  if (await page.locator(".km-samplechip-close").count()) await page.locator(".km-samplechip-close").click();
   // Sync narrow480 (initial-mount race under the new sample; mq change fixes).
   await page.setViewportSize({ width: 1000, height: 844 });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -128,6 +129,7 @@ test("ADR 0060: mobile bar has no node anchoring to flip — docked position is 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  if (await page.locator(".km-samplechip-close").count()) await page.locator(".km-samplechip-close").click();
   // Sync narrow480 (initial-mount race under the new sample; mq change fixes).
   await page.setViewportSize({ width: 1000, height: 844 });
   await page.setViewportSize({ width: 390, height: 844 });
