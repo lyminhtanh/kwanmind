@@ -319,8 +319,6 @@ html.easy-read .km-top .km-easy-label { display: block; }
 }
 .km-dock > button, .km-dock .km-seg button, .km-floatbar > button, .km-floatbar .km-popwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-detailcol { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.km-detailnote { display: block; max-width: 260px; text-align: center; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: var(--ink); }
-@media (max-width: 640px) { .km-detailnote { display: none; } }
 /* Collapse toggle (.cb): the button box itself is --control-min (48px hit area);
    negative margins keep its layout footprint at the 16px ring drawn by ::before. */
 html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
@@ -475,7 +473,11 @@ html.easy-read .km-guide { font-size: calc(var(--text-easy) * var(--text-scale, 
   .km-main.lib-open .km-drawerscrim { display: none; } /* Audit A#4 minimal: no dimming overlay over the pushed canvas on wide; close via Thư viện header button / Esc. Narrow keeps the scrim. */
   .km-main.lib-open .km-dockw { left: min(92vw, 360px); }
 }
-.km-libdrawerhead { display: flex; align-items: center; justify-content: space-between; }
+.km-libdrawerhead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+.km-libdrawerheadbtns { display: inline-flex; align-items: center; gap: var(--space-xs); flex: none; }
+.km-libtrashtoggle { display: inline-flex; align-items: center; gap: var(--space-xs); min-width: auto; padding-inline: var(--space-sm); }
+.km-libtrashbadge { font-size: var(--text-caption); }
+.km-libactive { font-size: var(--text-caption); }
 .km-libdrawerbtns { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
 .km-libdrawerbtns .km-lib-newmap { background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); border-radius: var(--radius-pill); font-weight: 600; min-height: var(--control-min); padding-inline: var(--space-md); } /* Audit A#5: New map is the primary action, token accent pill. */
 .km-lib-trashicon { display: inline-flex; vertical-align: -3px; margin-right: var(--space-xs); }

@@ -433,6 +433,7 @@ export function LibraryPanel({
                     })()
                   : entry.name}
               </span>
+              {isActive ? <span className="km-lb km-libactive" data-lib-active="true">{t.activeMap}</span> : null}
               {cloud ? (
                 <span className="km-lb km-libcloud" title={cloud.fileName}>
                   {cloud.fileName} · {cloud.dirty ? t.notSavedToCloud : t.savedToCloud}
@@ -443,7 +444,6 @@ export function LibraryPanel({
               ) : null}
             </span>
             {dateText ? <span className="km-lb km-libdate">{dateText}</span> : null}
-            {isActive ? <span className="km-lb">{t.activeMap}</span> : null}
             <span className="km-popwrap">
               <button
                 type="button" className="km-libmore"
@@ -683,6 +683,22 @@ export function LibraryPanel({
         <span className="km-lb">
           {liveAll.length} {t.library}
         </span>
+        <span className="km-libdrawerheadbtns">
+        <button
+          type="button"
+          className="km-libtrashtoggle"
+          data-trash-toggle="true"
+          aria-label={`${t.trash}${trashedAll.length ? ` (${trashedAll.length})` : ""}`}
+          title={t.trash}
+          aria-expanded={showTrash}
+          style={{ opacity: trashedAll.length ? undefined : 0.65 }}
+          onClick={() => setShowTrash((v) => !v)}
+        >
+          <HeaderIcon id="trash" size={20} />
+          {trashedAll.length ? (
+            <span data-trash-badge="true" className="km-libtrashbadge">({trashedAll.length})</span>
+          ) : null}
+        </button>
         <button
           type="button"
           className="km-railclose"
@@ -692,19 +708,9 @@ export function LibraryPanel({
         >
           <span aria-hidden="true">{"×"}</span>
         </button>
+        </span>
       </div>
       <div data-trash-section="true">
-        <button
-          type="button"
-          aria-expanded={showTrash}
-          style={{ minHeight: 48, width: "100%", opacity: trashedAll.length ? undefined : 0.65 }}
-          onClick={() => setShowTrash((v) => !v)}
-        >
-          <span className="km-lib-trashicon" aria-hidden="true"><HeaderIcon id="trash" size={16} /></span>{t.trash}
-          {trashedAll.length ? (
-            <span data-trash-badge="true" style={{ marginLeft: 8 }}>({trashedAll.length})</span>
-          ) : null}
-        </button>
         {showTrash ? (
           trashedAll.length ? (
             <>
