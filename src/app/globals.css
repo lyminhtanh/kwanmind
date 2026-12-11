@@ -157,7 +157,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--space-xs) * 3.5); align-items: stretch; flex: 1; min-height: 0; margin-top: calc(var(--space-xs) * 2.5); }
 .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr) var(--rail-w, 300px); }
 .km-rail { display: none; position: relative; height: 100%; max-height: none; overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-sheet); padding: var(--space-lg); background: var(--surface); }
-.km-railhead { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: var(--space-sm); background: var(--surface); padding: 2px 0 calc(var(--space-xs) * 0.5); }
+.km-railhead { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: var(--space-sm); background: var(--surface); padding: var(--space-xs) 0 calc(var(--space-xs) * 0.5); border-bottom: 1px solid var(--line); margin-bottom: var(--space-xs); }
 .km-railcrumbs { flex: 1; min-width: 0; }
 .km-crumb-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: var(--space-xs); min-height: var(--control-min); }
 .km-crumb-btn:hover, .km-crumb-btn:focus-visible { color: var(--accent); }
@@ -332,9 +332,11 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   html.easy-read .km-easy-label { font-size: calc(var(--text-node-sub) * 0.86); }
 }
 .km-palettewrap { max-width: 560px; }
-.km-palette { display: flex; flex-direction: column; gap: calc(var(--space-xs) * 2.5); }
+.km-help.km-palettewrap { overflow: hidden; display: flex; flex-direction: column; max-height: 88dvh; }
+.km-palette { display: flex; flex-direction: column; gap: calc(var(--space-xs) * 2.5); min-height: 0; flex: 1; }
 .km-palette input { width: 100%; }
-.km-palettelist { display: flex; flex-direction: column; gap: 2px; max-height: 52dvh; overflow: auto; }
+.km-palettelist { display: flex; flex-direction: column; gap: 2px; max-height: 52dvh; overflow: auto; overscroll-behavior: contain; min-height: 0; flex: 1; }
+.km-palettekey kbd { font-size: var(--text-caption); font-family: ui-monospace, Menlo, monospace; background: var(--chip); border-radius: calc(var(--space-xs) * 1.5); padding: 2px calc(var(--space-xs) * 1.5); white-space: nowrap; }
 .km-paletteitem { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); width: 100%; text-align: left; }
 .km-paletteitem.on { background: var(--ink); color: var(--bg); }
 .km-palettekey { color: var(--muted); font-size: var(--text-caption); flex: none; }
