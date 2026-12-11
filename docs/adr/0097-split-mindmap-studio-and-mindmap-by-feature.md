@@ -48,10 +48,16 @@ A-desktop ([PR #343](https://github.com/lyminhtanh/kwanmind/pull/343)),
 audit A desktop #3-5 ([PR #345](https://github.com/lyminhtanh/kwanmind/pull/345)),
 audit C mục 2/3/7/9 ([PR #346](https://github.com/lyminhtanh/kwanmind/pull/346)),
 audit B-mobile mục 1/3/5 ([PR #347](https://github.com/lyminhtanh/kwanmind/pull/347)),
-audit C low mục 4/6/11/12/13 ([PR #349](https://github.com/lyminhtanh/kwanmind/pull/349)).
-Đang mở (đọc lúc 2026-12-11T03:26Z): refactor(0097) extract discover scan/import vào `useCloudLink` ([PR #352](https://github.com/lyminhtanh/kwanmind/pull/352));
-các PR audit không thuộc lát 0097 cũng đang mở: audit A mục 6-8 ([PR #350](https://github.com/lyminhtanh/kwanmind/pull/350)),
-audit B #6 ([PR #351](https://github.com/lyminhtanh/kwanmind/pull/351)).
+audit C low mục 4/6/11/12/13 ([PR #349](https://github.com/lyminhtanh/kwanmind/pull/349)),
+audit A mục 6-8 ([PR #350](https://github.com/lyminhtanh/kwanmind/pull/350)),
+audit B #6 ([PR #351](https://github.com/lyminhtanh/kwanmind/pull/351)),
+L6 lát 3 extract discover scan/import vào `useCloudLink` ([PR #352](https://github.com/lyminhtanh/kwanmind/pull/352)),
+slice 24 move `radialLayout` wrapper → `radial-layout.ts` ([PR #353](https://github.com/lyminhtanh/kwanmind/pull/353));
+cập nhật Tiến độ trước đó ([PR #354](https://github.com/lyminhtanh/kwanmind/pull/354)).
+Đang mở (đọc lúc 2026-12-11T04:11Z): L6 lát 4 extract cloud save/open/persist vào `useCloudLink` ([PR #355](https://github.com/lyminhtanh/kwanmind/pull/355)),
+cập nhật Tiến độ 14 ([PR #356](https://github.com/lyminhtanh/kwanmind/pull/356)),
+test e2e hint-sequence guard trước extract `useHints` (L7) ([PR #357](https://github.com/lyminhtanh/kwanmind/pull/357)),
+L6 lát 4 `useLibrarySession` — jump/trim/clear history ([PR #358](https://github.com/lyminhtanh/kwanmind/pull/358)).
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 
