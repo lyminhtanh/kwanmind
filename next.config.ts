@@ -2,18 +2,23 @@ import type { NextConfig } from "next";
 
 // GitHub Pages gets a static export under /kwanmind (see .github/workflows/pages.yml);
 // every other build (Vercel production/preview, local dev) keeps the current
-// standalone/root behaviour. The Pages workflow sets GITHUB_PAGES=true.
+// standalone/root behaviour. The Pages workflow sets GITHUB_PAGES=true;
+// the Cloudflare Pages job sets STATIC_EXPORT=true (empty base path).
 const isGithubPages = process.env.GITHUB_PAGES === "true";
+// Cloudflare Pages (pages.dev root, ADR 0099): static export with an EMPTY
+// base path. Do not reuse GITHUB_PAGES=true here — that would pin /kwanmind.
+const isStaticExportRoot = process.env.STATIC_EXPORT === "true";
+const isStaticExport = isGithubPages || isStaticExportRoot;
 const basePath = isGithubPages ? "/kwanmind" : "";
 
 const nextConfig: NextConfig = {
-  output: isGithubPages ? "export" : "standalone",
+  output: isStaticExport ? "export" : "standalone",
   // Cache Components and partial prefetching are unsupported with static
   // exports (node_modules/next/dist/docs/app/guides/static-exports.md).
-  cacheComponents: !isGithubPages,
-  partialPrefetching: !isGithubPages,
+  cacheComponents: !isStaticExport,
+  partialPrefetching: !isStaticExport,
   basePath: basePath || undefined,
-  images: { unoptimized: isGithubPages },
+  images: { unoptimized: isStaticExport },
   // ADR 0083: hide the Next dev indicator — at its default bottom-left corner
   // the "N Issue" pill covers the Undo/Redo buttons of the collapsed mobile
   // dock (measured overlap at 360px and 390px). Dev diagnostics still surface

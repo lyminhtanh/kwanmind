@@ -1,0 +1,44 @@
+name: cloudflare-pages
+
+# Cloudflare Pages mirror of main at the domain root (ADR 0099).
+# Separate workflow file (not pages.yml) so its permissions/secrets never
+# widen the GitHub Pages job and vice versa. Direct Upload via wrangler —
+# no Cloudflare Git integration, so the Pages Free 500 builds/month quota
+# is not consumed. Vercel (ci.yml) and GitHub Pages (pages.yml) unchanged.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: cloudflare-pages
+  cancel-in-progress: false
+
+jobs:
+  cloudflare-pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Build static export for Cloudflare Pages root
+        env:
+          STATIC_EXPORT: "true"
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
+        run: npm run build
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          command: pages deploy out --project-name=kwanmind --branch=main
