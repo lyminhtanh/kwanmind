@@ -1098,13 +1098,24 @@ export function MindmapStudio() {
     const visibleBottom = kbInset > 0 ? vvBottom : stageRect.bottom;
     const bottomLimit = Math.min(stageRect.bottom, visibleBottom) - 12;
     if (rect.bottom > bottomLimit) {
-      stage.scrollTop += rect.bottom - bottomLimit;
+      const need = rect.bottom - bottomLimit;
+      stage.scrollTop += need;
+      const after = nodeEl.getBoundingClientRect();
+      if (after.bottom > bottomLimit) {
+        stage.style.paddingBottom = `${Math.ceil(after.bottom - bottomLimit + 24)}px`;
+        stage.scrollTop += after.bottom - bottomLimit;
+      }
     } else if (rect.top < stageRect.top + 8) {
       stage.scrollTop -= stageRect.top + 8 - rect.top;
     }
     // editText included: the auto-growing textarea can push the node's
     // bottom back under the keyboard as the person types.
   }, [editing, kbInset, vvBottom, editText]);
+  useEffect(() => {
+    if (editing !== null) return;
+    const stage = stageRef.current;
+    if (stage) stage.style.paddingBottom = "";
+  }, [editing]);
 
   const openPalette = () => {
     if (editing !== null) finishEdit();
