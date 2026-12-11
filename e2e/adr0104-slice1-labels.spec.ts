@@ -5,6 +5,17 @@ import { expect, test } from "@playwright/test";
 // --control-min floor) and wrap only at word boundaries (overflow-wrap:normal,
 // never anywhere), reading in full within one row for the floatbar.
 
+test.beforeEach(async ({ page }) => {
+  // Returning user: dismiss the first-open welcome card so it cannot cover or
+  // intercept the node click at 360px (same seed as desktop-labels.spec.ts).
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded-welcome-seen")) {
+      localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      sessionStorage.setItem("seeded-welcome-seen", "1");
+    }
+  });
+});
+
 test("ADR 0104 slice 1: 360px floatbar labels intact, one row, inside viewport", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 844 });
   await page.goto("/");
