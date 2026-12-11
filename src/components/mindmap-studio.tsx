@@ -123,7 +123,6 @@ import {
   setEditDraft,
   splitTopicSession,
   toggleLinkFrom,
-  jumpToSession,
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
@@ -330,7 +329,7 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, historyOpen, setHistoryOpen, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
+  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
     locked: active.locked === true,
     noteLockAttempt: () => noteLockAttempt(),
     feedback: (msg, err) => ioFeedback(msg, err),
@@ -5891,9 +5890,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         zoomLevel={zoomLevel}
       />
       {historyOpen && HistoryPanelComp ? (
-        <HistoryPanelComp t={t} session={session} mapName={active.name} persistFailed={histPersistFailed} onJump={(i) => { setSession((s) => jumpToSession(s, i)); }}
-          onTrim={(ns) => setSession(ns)}
-          onClear={() => { try { window.localStorage.removeItem(`kwanmind.history.v1:${active.id}`); } catch {} setSession((s) => ({ ...s, undoStack: [], redoStack: [], stepAt: [], redoAt: [], currentAt: undefined })); setHistPersistFailed(false); setHistoryOpen(false); }}
+        <HistoryPanelComp t={t} session={session} mapName={active.name} persistFailed={histPersistFailed} onJump={jumpHistory}
+          onTrim={trimHistory}
+          onClear={clearHistory}
           onClose={() => setHistoryOpen(false)} />
       ) : null}
     </main>
