@@ -25,22 +25,26 @@ for (const vp of [{ width: 1200, height: 800 }, { width: 360, height: 740 }]) {
   });
 }
 
-test("ADR 0070: 360px starts auto-compact pill (Undo/Redo/Fit labelled, >=48px), tap expands", async ({ page }) => {
+test("Audit B-mobile #5: 360px starts with the dock OPEN (two-row, >=48px); collapse folds to the pill, tap expands", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  await expect(page.locator(".km-dock-collapsed")).toBeVisible();
-  for (const sel of [".km-dock-undo", ".km-dock-redo", ".km-dock-fit", ".km-dock-expand"]) {
-    const box = await page.locator(`.km-dock-collapsed ${sel}`).boundingBox();
+  await expect(page.locator(".km-dock-narrow")).toBeVisible();
+  for (const sel of [".km-dock-undo", ".km-dock-redo", ".km-dock-fit", ".km-dock-root"]) {
+    const box = await page.locator(`.km-dock-narrow ${sel}`).boundingBox();
     expect(box).not.toBeNull();
     expect(box!.width).toBeGreaterThanOrEqual(48);
     expect(box!.height).toBeGreaterThanOrEqual(48);
-    await expect(page.locator(`.km-dock-collapsed ${sel}`)).toBeVisible();
+    await expect(page.locator(`.km-dock-narrow ${sel}`)).toBeVisible();
   }
+  await page.getByRole("button", { name: /Ẩn thanh công cụ/ }).click();
+  await expect(page.locator(".km-dock-collapsed")).toBeVisible();
+  // Disabled Undo/Redo are omitted from the narrow collapsed pill.
+  await expect(page.locator(".km-dock-collapsed .km-dock-undo")).toHaveCount(0);
+  await expect(page.locator(".km-dock-collapsed .km-dock-redo")).toHaveCount(0);
+  await expect(page.locator(".km-dock-collapsed .km-dock-fit")).toBeVisible();
   await page.getByRole("button", { name: /Hiện thanh công cụ/ }).click();
   await expect(page.locator(".km-dock-narrow")).toBeVisible();
   await expect(page.locator(".km-dock-root")).toBeVisible();
-  await page.getByRole("button", { name: /Ẩn thanh công cụ/ }).click();
-  await expect(page.locator(".km-dock-collapsed")).toBeVisible();
 });
 
 test("collapse dock keeps Undo/Redo clickable, expand restores (ADR 0067)", async ({ page }) => {

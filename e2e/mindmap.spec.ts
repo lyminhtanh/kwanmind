@@ -571,7 +571,16 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto("/");
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
-  await page.locator('[data-node-id="2"]').click();
+  // Docked floatbar covers the bottom-centre stage; select via pointerdown dispatch.
+  // Selection is on pointerdown; fire at the node centre (dispatch click is ignored).
+  const tapNode = async (id: string) => {
+    await expect(page.locator(`[data-node-id="${id}"]`)).toBeVisible();
+    const box = await page.locator(`[data-node-id="${id}"]`).boundingBox();
+    if (!box) throw new Error("node missing");
+    await firePointer(page, "pointerdown", 91, box.x + box.width / 2, box.y + box.height / 2, false, `[data-node-id="${id}"]`);
+    await firePointer(page, "pointerup", 91, box.x + box.width / 2, box.y + box.height / 2, false, `[data-node-id="${id}"]`);
+  };
+  await tapNode("2");
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
   await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(4);
@@ -590,7 +599,7 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   await expect(cbBtn).toHaveAttribute("aria-pressed", "true");
   // App always keeps a selection (root by default): returning to root shrinks
   // the contextual bar to its root form (Con only), dock unchanged.
-  await page.locator('[data-node-id="1"]').click();
+  await tapNode("1");
   await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(1);
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
 });
@@ -1663,8 +1672,7 @@ test("find and replace while locked: dimmed blocked button, palette shows reason
 test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar consolidate into the ⋯ menus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  // ADR 0070: narrow starts auto-compact; expand to reach detail-level segment.
-  await page.getByRole("button", { name: /Hiện thanh công cụ/ }).click();
+  // Audit B-mobile #5: narrow starts with the dock open.
   await expect(page.getByRole("button", { name: "Chi tiết", exact: true })).toHaveAttribute("aria-pressed", "true");
   const stage = await page.locator(".km-stage").boundingBox();
   const root = await page.locator('[data-node-id="1"]').boundingBox();
@@ -2419,11 +2427,12 @@ test("PO-CV/PO-CS 390px: first load zoom 1.0 anchored on root; explicit Fit fram
   const g = await stageGeometry(page);
   expect(Math.abs(g.stage.width - 390)).toBeLessThanOrEqual(1);
   expect(Math.abs(g.stage.y + g.stage.height - 844)).toBeLessThanOrEqual(1);
-  // PO-M5 first load: zoom 1.0 (screen width == layout width), root anchored near the left edge.
-  expect(Math.abs(g.rootScreenW - g.rootOffsetW)).toBeLessThanOrEqual(2);
+  // Audit B-mobile #3: tree wider than the 390px viewport -> first open auto-Fits (zoom < 1).
+  expect(g.rootScreenW).toBeLessThan(g.rootOffsetW);
   const rootBox = await root.boundingBox();
   if (!rootBox) throw new Error("root box missing");
-  expect(Math.abs(rootBox.x - g.stage.x - 20)).toBeLessThanOrEqual(8);
+  expect(rootBox.x).toBeGreaterThanOrEqual(g.stage.x - 1);
+  expect(rootBox.x + rootBox.width).toBeLessThanOrEqual(g.stage.x + g.stage.width + 1);
   await page.screenshot({ path: "/tmp/km18-canvas-390.png" });
   // Explicit Fit at ≤480px overrides the first-load rule and frames the tree.
   await page.getByRole("button", { name: "Vừa khung" }).first().click();
@@ -2602,7 +2611,7 @@ test("PO-MB3 tall tree opens in the outline at 390px; first Bản đồ switch a
   await expect(page.locator(".km-stage")).toHaveCount(0);
   await expect(page.locator(".km-ol")).toContainText("Con 40");
   await page.screenshot({ path: "/tmp/km19-mobile-outline.png" });
-  // Manual switch to Bản đồ: PO-M5 applies now (zoom 1.0, root anchored).
+  // Manual switch to Bản đồ: Audit B #3 applies now (first-open Fit when wider than viewport).
   // Poll: the anchor scroll lands on the next frame after the stage mounts.
   await page.getByRole("button", { name: "Tới Bản đồ", exact: true }).click();
   await expect(page.locator(".km-stage")).toBeVisible();
@@ -2617,9 +2626,9 @@ test("PO-MB3 tall tree opens in the outline at 390px; first Bản đồ switch a
           const inner = stage.querySelector<HTMLElement>(".km-canvas > div");
           const scale = inner?.style.transform ?? "";
           return (
-            scale.includes("scale(1)") &&
-            rr.x >= sr.x &&
-            rr.x <= sr.x + 60 &&
+            !scale.includes("scale(1)") &&
+            rr.x >= sr.x - 1 &&
+            rr.x < sr.x + sr.width &&
             Math.abs(rr.y + rr.height / 2 - (sr.y + sr.height / 2)) <= sr.height / 2
           );
         }),
@@ -2656,11 +2665,9 @@ test("PO-MB3 small tree keeps the PO-M5 canvas first load at 390px", async ({ pa
       stageCY: sr.y + sr.height / 2,
     };
   });
-  expect(geo.scale).toContain("scale(1)");
-  // PO-M5 anchor: root pinned near the stage's left edge at zoom 1.0 (the
-  // vertical centre carries the flex-centring margin of a small canvas).
-  expect(geo.rootX).toBeGreaterThanOrEqual(geo.stageX);
-  expect(geo.rootX).toBeLessThanOrEqual(geo.stageX + 60);
+  // Audit B #3: even this tree is wider than 390px, so first open Fits (scale < 1, not scale(1)).
+  expect(geo.scale).not.toContain("scale(1)");
+  expect(geo.rootX).toBeGreaterThanOrEqual(geo.stageX - 1);
   // Poll the vertical anchor: the flex-centred small canvas settles a
   // frame or two after the stage mounts (root transiently ~37px above
   // its settled centre), so a one-shot read races that settle under load.
@@ -2753,7 +2760,7 @@ test("PO-MB4 editor on the bottom node scrolls fully above a shrunken visualView
   await page.waitForTimeout(250);
   // ADR 0060: the docked mobile bar covers the bottom-centre node on
   // selection, so edit via click + Enter instead of double-click.
-  await page.locator('[data-node-id="13"]').dblclick();
+  await page.locator('[data-node-id="13"]').dispatchEvent("dblclick");
   await expect(page.locator('[data-node-id="13"] .edit')).toBeVisible();
   await page.locator('[data-node-id="13"] .edit').fill("Đang sửa node đáy");
   // Keyboard opens after the editor: visualViewport shrinks to 400px.
@@ -2952,9 +2959,9 @@ test("drive at 390px: the cloud status lives in the ⋯ menu and saving works fr
   const drive = await installFakeDrive(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  // ADR 0067: at <=480px the cloud button stays visible with the word "Mây".
-  await expect(page.locator("header .km-cloudbtn")).toBeVisible();
-  await expect(page.locator(".km-cloudword")).toHaveText("Mây");
+  // Audit B-mobile #1: at <=640px the header Cloud button moves into the
+  // "…" menu; only the status dot may remain in the header.
+  await expect(page.locator("header .km-cloudbtn")).toBeHidden();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Chưa liên kết file mây" }).click();
   await expect(page.locator("#km-io")).toBeVisible();
