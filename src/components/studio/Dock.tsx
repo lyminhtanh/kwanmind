@@ -69,9 +69,11 @@ export function Dock({
   const undoReason = undoDisabled ? t.undoNoneReason : null;
   const redoReason = redoDisabled ? t.redoNoneReason : null;
   const zoomBtnRef = useRef<HTMLButtonElement | null>(null);
-  // ADR 0060: narrow dock always uses the two-row layout; Undo/Redo are
-  // never folded (the former `bottomMore` fold is deleted, not relabelled).
+  // ADR 0104 lát 3 (supersedes the ADR 0060 two-row narrow layout): on
+  // narrow screens the dock is ONE row — Undo/Redo/Fit/Hide/Root stay
+  // visible, the detail level moves into the "…" popover with zoom.
   const narrowDock = narrow480;
+  const detailInMore = narrowDock && !mini && !easy;
   useEffect(() => {
     onZoomMenuOpenChange?.(zoomOpen);
   }, [zoomOpen, onZoomMenuOpenChange]);
@@ -127,7 +129,7 @@ export function Dock({
           <span aria-hidden="true">{"↷"}</span>
           <span className="km-docklab">{t.redone}</span>
         </button>
-        {mini ? null : (
+        {mini || detailInMore ? null : (
         <div className="km-detailcol">
         <div className="km-seg" role="group" aria-label={t.detailLevel} title={t.levelDetailNote}>
           <button className={maxLevel === 1 ? "on" : ""} aria-pressed={maxLevel === 1} title={`${t.levelGonTip} — ${t.levelDetailNote}`} onClick={() => onLevel(1)}>
@@ -180,7 +182,7 @@ export function Dock({
                 aria-expanded={zoomOpen}
                 onClick={() => setZoomOpen((v) => !v)}
               >
-                {"⋯"}<span className="km-docklab">{t.zoomGroup} · {Math.round(zoomLevel * 100)}%</span>
+                {"⋯"}<span className="km-docklab">{narrowDock ? t.zoomGroup : `${t.zoomGroup} · ${Math.round(zoomLevel * 100)}%`}</span>
               </button>
               {zoomOpen ? (
                 <>
@@ -192,6 +194,13 @@ export function Dock({
                   <div className="km-pop km-zoompop">
                     <div className="km-lb">{t.zoomGroup} · {Math.round(zoomLevel * 100)}%</div>
                     <div className="km-menucol">
+                      {detailInMore ? (
+                        <div className="km-seg" role="group" aria-label={t.detailLevel} title={t.levelDetailNote}>
+                          <button className={maxLevel === 1 ? "on" : ""} aria-pressed={maxLevel === 1} title={`${t.levelGonTip} — ${t.levelDetailNote}`} onClick={() => onLevel(1)}>{t.short}</button>
+                          <button className={maxLevel === 2 ? "on" : ""} aria-pressed={maxLevel === 2} title={`${t.levelDetailTip} — ${t.levelDetailNote}`} onClick={() => onLevel(2)}>{t.details}</button>
+                          <button className={maxLevel === 3 ? "on" : ""} aria-pressed={maxLevel === 3} title={`${t.levelFullTip} — ${t.levelDetailNote}`} onClick={() => onLevel(3)}>{t.full}</button>
+                        </div>
+                      ) : null}
                       <button onClick={() => onZoomIn()}>{"＋ "}{t.zoomIn}</button>
                       <button onClick={() => onZoomOut()}>{"− "}{narrowDock ? t.zoomOutNarrow : t.zoomOut}</button>
                     </div>
