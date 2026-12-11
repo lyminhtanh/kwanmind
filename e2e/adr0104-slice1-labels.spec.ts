@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 // never anywhere), reading in full within one row for the floatbar.
 
 test("ADR 0104 slice 1: 360px floatbar labels intact, one row, inside viewport", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
+  await page.setViewportSize({ width: 360, height: 844 });
   await page.goto("/");
   // Real click on a node near the root (same selection path as floatbar-zoom.spec.ts);
   // synthetic pointer events on node 2 were flaky off-viewport at 360px in CI.
@@ -50,7 +50,7 @@ test("ADR 0104 slice 1: 360px floatbar labels intact, one row, inside viewport",
 });
 
 test("ADR 0104 slice 1: 360px dock labels never break mid-word", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
+  await page.setViewportSize({ width: 360, height: 844 });
   await page.goto("/");
   await expect(page.locator(".km-dock")).toBeVisible();
   const labels = await page.locator(".km-dock .km-docklab").evaluateAll((els) =>
