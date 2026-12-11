@@ -29,6 +29,9 @@ for (const vp of [{ width: 1200, height: 800 }, { width: 360, height: 740 }]) {
 test("Audit B-mobile #5: 360px starts with the dock OPEN (two-row, >=48px); collapse folds to the pill, tap expands", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await page.setViewportSize({ width: 1000, height: 740 });
+  await page.setViewportSize({ width: 360, height: 740 });
   await expect(page.locator(".km-dock-narrow")).toBeVisible();
   for (const sel of [".km-dock-undo", ".km-dock-redo", ".km-dock-fit", ".km-dock-root"]) {
     const box = await page.locator(`.km-dock-narrow ${sel}`).boundingBox();

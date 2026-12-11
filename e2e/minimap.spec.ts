@@ -28,7 +28,8 @@ test("minimap gate + click pan (ADR 0094)", async ({ page }) => {
   expect(box).not.toBeNull();
   // Dispatch on the svg itself: the hint chip can cover the click point.
   await page.evaluate((a) => {
-    const svg = document.querySelector("[data-km-minimap] svg")!;
+    const svg = document.querySelector("[data-km-minimap] svg") as unknown as HTMLElement;
+    svg.setPointerCapture = () => {};
     svg.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: a.x, clientY: a.y, pointerId: 9 }));
   }, { x: box!.x + box!.width * 0.85, y: box!.y + box!.height * 0.85 });
   await page.waitForTimeout(400);

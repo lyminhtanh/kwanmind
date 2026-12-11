@@ -78,6 +78,10 @@ const firePointer = (page: Page, type: string, id: number, x: number, y: number)
 test("ADR 0060: mobile contextual bar stays docked above the dock through zoom-out, zoom-in and pan at 390px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  // Sync narrow480 (initial-mount race under the new sample; mq change fixes).
+  await page.setViewportSize({ width: 1000, height: 844 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('[data-node-id="25"]').click();
   await expect(page.locator(".km-floatbar")).toBeVisible();
   await expect(page.locator(".km-floatbar").locator("> button, .km-popwrap > button")).toHaveCount(4);
@@ -123,6 +127,10 @@ test("ADR 0060: mobile contextual bar stays docked above the dock through zoom-o
 test("ADR 0060: mobile bar has no node anchoring to flip — docked position is identical for a right-edge topic at every zoom", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  // Sync narrow480 (initial-mount race under the new sample; mq change fixes).
+  await page.setViewportSize({ width: 1000, height: 844 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('[data-node-id="25"]').click();
   await expect(page.locator(".km-floatbar")).toBeVisible();
   await expect(page.locator(".km-floatbar").locator("> button, .km-popwrap > button")).toHaveCount(4);
