@@ -252,6 +252,7 @@ import {
 } from "./studio/storage";
 import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
 import { useGuideFlow } from "./studio/useGuideFlow";
+import { useSharedMap } from "./studio/useSharedMap";
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
 const TTS_MANIFEST = getFeatureManifest("tts") as FeatureManifest;
@@ -458,45 +459,6 @@ export function MindmapStudio() {
   const tbBtnRef = useRef<HTMLButtonElement | null>(null);
   const [ioOpen, setIoOpen] = useState(false);
   const [ioInitialTab, setIoInitialTab] = useState<"file" | "cloud">("file");
-  // ADR 0037: shared-map read-only view decoded from `#map=`; never touches the library until explicit save.
-  const [sharedMap, setSharedMap] = useState<MapState | null>(null);
-  const [sharedCreatedAt, setSharedCreatedAt] = useState<number | undefined>(undefined);
-  const [sharedError, setSharedError] = useState(false);
-  const [sharedExpired, setSharedExpired] = useState(false);
-  // ADR 0093 Decision 1: sender-chosen share-link expiry; 0 = never (default,
-  // so links created before this choice behave exactly as before).
-  const [shareExpiryDays, setShareExpiryDays] = useState<0 | 1 | 7 | 30>(0);
-  useEffect(() => {
-    // Lazy (ADR 0045): share-link chunk loads only when a #map= link is opened.
-    if (!window.location.hash.startsWith("#map=")) return;
-    let cancelled = false;
-    void (async () => {
-      const { shareFragmentFromHash, decodeShareFragmentMeta } = await import("@/lib/share-link");
-      const frag = shareFragmentFromHash(window.location.hash);
-      if (!frag) return;
-      try { const { state: s, createdAt } = await decodeShareFragmentMeta(frag); if (!cancelled) { setSharedMap(s); setSharedCreatedAt(createdAt); } }
-      catch (e) {
-        if (cancelled) return;
-        if (e && typeof e === "object" && "code" in e && e.code === "expired") setSharedExpired(true);
-        else setSharedError(true);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
-  const saveSharedCopy = () => {
-    if (!sharedMap) return;
-    // eslint-disable-next-line react-hooks/purity -- event-handler id/timestamp, not render
-    const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
-    const flushed = withActiveState(lib, map, active.updatedAt);
-    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp, not render
-    setLibEdited(addLibraryEntry(flushed, { id: entryId, name: mapTitle(sharedMap), updatedAt: Date.now(), state: sharedMap, folderId: null }));
-    setSharedMap(null);
-    history.replaceState(null, "", window.location.pathname + window.location.search);
-    setIoOpen(true);
-    setIoText("");
-    setIoErr(false);
-    setIoMsg(t.shareSaved);
-  };
   const [libOpen, setLibOpen] = useState(false);
   // EU v5 flow6: rename the open Bản đồ straight from the topbar name,
   // through the same renameMap path the Thư viện uses.
@@ -889,6 +851,14 @@ export function MindmapStudio() {
   const finishingRef = useRef(false);
 
   const t = STR[ui];
+  const {
+    sharedMap, sharedCreatedAt, sharedError, sharedExpired,
+    shareExpiryDays, setShareExpiryDays, saveSharedCopy,
+  } = useSharedMap({
+    lib, map, activeUpdatedAt: active.updatedAt,
+    setLibEdited, setIoOpen, setIoText, setIoErr, setIoMsg,
+    shareSaved: t.shareSaved,
+  });
   const themeAutoLabel = systemDark ? t.themeAutoDark : t.themeAutoLight;
   const themeLabel =
     theme === "auto" ? themeAutoLabel : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast;
