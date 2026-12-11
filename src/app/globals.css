@@ -112,16 +112,22 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-node.branch-out { opacity: var(--branch-dim); }
 .km-node.branch-ancestor { opacity: var(--branch-dim-ancestor); }
 @media (prefers-reduced-motion: reduce) { .km-node { transition: none; } }
-.km-node[data-node-role="branch"], .km-node[data-node-role="root"] { font-size: var(--text-node-branch); }
+.km-node[data-node-role="branch"] { font-size: var(--text-node-branch); }
+.km-node[data-node-role="root"] { font-size: var(--text-node-root); }
+/* ADR 0104 slice 4: hierarchy by level (screen-only; shape rect/pill keeps its own radius) */
+.km-node[data-node-role="root"]:not(.km-node--rect):not(.km-node--pill) { border-radius: var(--radius-node-root); }
+.km-node[data-node-role="leaf"]:not(.km-node--rect):not(.km-node--pill) { border-radius: var(--radius-node-leaf); }
+.km-node[data-node-role="branch"] { font-weight: 600; border-width: 2px; }
 .km-node[data-node-role="leaf"] { font-size: var(--text-node-leaf); }
 html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--text-scale, 1)); }
+html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--text-scale, 1)); } /* ADR 0104 slice 4 */
 .km-node.root { border-width: 2px; border-color: var(--root); font-weight: 600; gap: var(--space-sm); }
 .km-node--rect { border-radius: 0; }
 .km-node--pill { border-radius: 999px; padding-left: calc(var(--space-md) + 14px); padding-right: calc(var(--space-md) + 14px); }
 .km-shapesample { display: block; width: 26px; height: 18px; border: 1.5px solid currentColor; border-radius: var(--radius-node); }
 .km-shapesample--rect { border-radius: 0; }
 .km-shapesample--pill { border-radius: 999px; }
-.km-node.sel { box-shadow: 0 0 0 3px var(--root); }
+.km-node.sel { box-shadow: var(--shadow-node-selected), 0 0 0 var(--node-selected-ring) var(--focus); } /* ADR 0104 slice 4 */
 .km-node.tg { animation: km-pulse 1s infinite alternate; }
 .km-node.dt { outline: 3px dashed var(--root); outline-offset: 3px; }
 @keyframes km-pulse { to { box-shadow: 0 0 0 3px var(--edge); } }
