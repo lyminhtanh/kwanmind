@@ -24,24 +24,21 @@ test("ADR 0104 slice 1: 360px floatbar labels intact, one row, inside viewport",
     // Synthetic pointer selection on node 11 (in-view after first-open Fit at
   // 360px), waiting for layout to settle first: Playwright's click action
   // kept losing the element to re-render while scrolling it into view in CI.
-  const node = page.locator('[data-node-id="11"]');
-  await expect(node).toBeVisible();
-  await page.waitForTimeout(1000);
-  const box = await node.boundingBox();
-  if (!box) throw new Error("node missing");
-  await page.evaluate(
-    (a) => {
-      document.querySelector(a.sel)?.dispatchEvent(
-        new PointerEvent("pointerdown", { pointerId: 91, clientX: a.cx, clientY: a.cy, bubbles: true, pointerType: "touch" }),
-      );
-      document.querySelector(a.sel)?.dispatchEvent(
-        new PointerEvent("pointerup", { pointerId: 91, clientX: a.cx, clientY: a.cy, bubbles: true, pointerType: "touch" }),
-      );
-    },
-    { cx: box.x + box.width / 2, cy: box.y + box.height / 2, sel: '[data-node-id="11"]' },
-  );
+  await expect(page.locator('[data-node-id="11"]')).toBeVisible();
+  // Measure + dispatch in one evaluate: separate locator calls kept losing
+  // node 11 to re-render between steps in CI (detached / never resolved).
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-node-id="11"]');
+    if (!el) throw new Error("node 11 missing");
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    el.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 91, clientX: cx, clientY: cy, bubbles: true, pointerType: "touch" }));
+    el.dispatchEvent(new PointerEvent("pointerup", { pointerId: 91, clientX: cx, clientY: cy, bubbles: true, pointerType: "touch" }));
+  });
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
+  await expect.poll(() => bar.locator(".km-docklab").count()).toBeGreaterThanOrEqual(3);
   const labels = await bar.locator(".km-docklab").evaluateAll((els) =>
     els.map((el) => {
       const r = el.getBoundingClientRect();
