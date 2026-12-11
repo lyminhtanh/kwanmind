@@ -330,11 +330,16 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const { session, setSession, undo, redo, historyOpen, setHistoryOpen, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
+  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, historyOpen, setHistoryOpen, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
     locked: active.locked === true,
     noteLockAttempt: () => noteLockAttempt(),
     feedback: (msg, err) => ioFeedback(msg, err),
-    strings: () => ({ histPersistFailed: t.histPersistFailed, histCapNearToast: t.histCapNearToast }),
+    strings: () => ({ histPersistFailed: t.histPersistFailed, histCapNearToast: t.histCapNearToast, mediaNotCopied: t.mediaNotCopied }),
+    getCurLang: () => curLang,
+    clearCloudLastErrorKind: () => setCloudLastErrorKind((k) => (k === "relogin" ? k : null)),
+    getTopicClip: () => topicClip,
+    setClipNotice: (msg) => setClipNotice(msg),
+    probeSystemClip: () => { void probeSystemClip(); },
   });
   const { map, sel, multi, editing, editDraft: editText, editSelectAll, linkFrom } = session;
   const {
@@ -710,8 +715,6 @@ export function MindmapStudio() {
     ro.observe(stage);
     return () => ro.disconnect();
   }, [view]);
-  const finishingRef = useRef(false);
-
   const t = STR[ui];
   const {
     sharedMap, sharedCreatedAt, sharedError, sharedExpired,
@@ -937,11 +940,6 @@ export function MindmapStudio() {
     }
   }, []);
 
-  const commit = (next: MapState) => {
-    if (locked && !isCollapsedOnlyChange(map, next)) noteLockAttempt();
-    if (!isCollapsedOnlyChange(map, next)) setCloudLastErrorKind((k) => (k === "relogin" ? k : null));
-    setSession((s) => commitMap(s, next));
-  };
   const {
     guideInit, flow, guideOpen, setGuideOpen, guideSeed, openGuideWith,
     flowBusy, guideBtnRef, runFlow, guideReviewLines,
@@ -975,23 +973,6 @@ export function MindmapStudio() {
     }
     ttsStopKeyRef.current = key;
   }, [sel, locked, presentation]);
-
-  // Find-and-replace (PO-FR): one commitMap step via the session wrapper;
-  // the topic being edited is excluded there and counted as skipped.
-  const findReplaceAll = (query: string, replacement: string, exactMatch: boolean) => {
-    const result = replaceAllSession(session, curLang, query, replacement, exactMatch);
-    if (result.session !== session) setSession(result.session);
-    return result.stats;
-  };
-
-  const textOf = (n: Topic | undefined, lang = curLang): string => {
-    if (!n) return "";
-    return n.text[lang] ?? Object.values(n.text)[0] ?? "";
-  };
-
-  const pick = (id: number) => {
-    setSession((s) => pickTopic(s, id));
-  };
 
   // Right-click / long-press / Shift+F10 context menu (ADR 0049): select the
   // node first (keeping an existing multi-selection it belongs to), then open
@@ -1030,10 +1011,6 @@ export function MindmapStudio() {
     setEmptyCtxMenu({ x: clientX, y: clientY, cx: (clientX - rect.left) / zoomRef.current, cy: (clientY - rect.top) / zoomRef.current });
   };
 
-  const addChildAndEdit = (parentId: number, at?: { x: number; y: number }) => {
-    setSession((s) => addChildSession(s, parentId, curLang, at));
-  };
-
   // Topic clipboard (ADR 0052): system clipboard plain JSON + in-tab memory fallback.
   const [topicClipText, setTopicClipText] = useState<string | null>(null);
   const topicClip = topicClipText ? parseTopicClipboard(topicClipText) : null;
@@ -1049,25 +1026,8 @@ export function MindmapStudio() {
     setTopicClipText(text);
     try { void navigator.clipboard?.writeText(text).catch(() => {}); } catch { /* in-tab copy still works */ }
   };
-  const pasteTopicsTo = async (parentId: number, at?: { x: number; y: number }, insertAfterId?: number) => {
-    let payload = topicClip;
-    try { const sys = await navigator.clipboard?.readText(); const p = sys ? parseTopicClipboard(sys) : null; if (p) payload = p; } catch { /* use memory */ }
-    if (!payload) return;
-    if (hasMediaRefs(payload)) setClipNotice(t.mediaNotCopied);
-    setSession((sess) => pasteTopicSession(sess, payload!, parentId, at, insertAfterId));
-    void probeSystemClip();
-  };
-  const pasteSiblingOf = (nodeId: number) => { const node = getTopic(map, nodeId); if (!node || node.id === 1) { void pasteTopicsTo(nodeId); return; } void pasteTopicsTo(node.parent, undefined, node.id); };
   const clipRef = useRef({ map, multi, sel, locked });
   useEffect(() => { clipRef.current = { map, multi, sel, locked }; }, [map, multi, sel, locked]);
-
-  const addSiblingAndEdit = (id: number) => {
-    setSession((s) => addSiblingSession(s, id, curLang));
-  };
-
-  const deleteSelected = () => {
-    setSession(deleteSelectedSession);
-  };
 
   // --- Library (Thư viện): switch, create, rename, delete maps ---
 
@@ -1208,19 +1168,6 @@ export function MindmapStudio() {
     setTrashToast({ id, name: entry.name });
     if (trashToastTimerRef.current !== null) window.clearTimeout(trashToastTimerRef.current);
     trashToastTimerRef.current = window.setTimeout(() => setTrashToast(null), 8000);
-  };
-
-  const guardFinishing = () => {
-    finishingRef.current = true;
-    window.setTimeout(() => {
-      finishingRef.current = false;
-    }, 0);
-  };
-
-  const finishEdit = () => {
-    if (editing === null || finishingRef.current) return;
-    guardFinishing();
-    setSession((s) => finishEditSession(s, curLang));
   };
 
   const resizeEdit = (el: HTMLTextAreaElement | null) => {
