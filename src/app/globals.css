@@ -157,7 +157,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--space-xs) * 3.5); align-items: stretch; flex: 1; min-height: 0; margin-top: calc(var(--space-xs) * 2.5); }
 .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr) var(--rail-w, 300px); }
 .km-rail { display: none; position: relative; height: 100%; max-height: none; overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-sheet); padding: var(--space-lg); background: var(--surface); }
-.km-railhead { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: var(--space-sm); background: var(--surface); padding: 2px 0 calc(var(--space-xs) * 0.5); }
+.km-railhead { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: var(--space-sm); background: var(--surface); padding: var(--space-xs) 0 calc(var(--space-xs) * 0.5); border-bottom: 1px solid var(--line); margin-bottom: var(--space-xs); }
 .km-railcrumbs { flex: 1; min-width: 0; }
 .km-crumb-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: var(--space-xs); min-height: var(--control-min); }
 .km-crumb-btn:hover, .km-crumb-btn:focus-visible { color: var(--accent); }
@@ -283,7 +283,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-badge { position: absolute; top: 3px; right: 5px; font-size: calc(var(--text-node-sub) * 0.73); color: var(--accent); pointer-events: none; }
 .km-tbpop { top: calc(100% + 6px); left: auto; right: 0; width: max-content; min-width: 190px; }
 .km-seph { width: auto; height: 1px; margin: var(--space-xs) 2px; }
-.km-danger { color: var(--danger); }
+.km-danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .km-danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .km-nodeicon { flex: none; display: flex; align-items: center; color: inherit; }
 .km-attachbadge { flex: none; display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--accent); font-size: var(--text-caption); font-weight: 600; line-height: 1; }
@@ -330,9 +330,11 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   html.easy-read .km-easy-label { font-size: calc(var(--text-node-sub) * 0.86); }
 }
 .km-palettewrap { max-width: 560px; }
-.km-palette { display: flex; flex-direction: column; gap: calc(var(--space-xs) * 2.5); }
+.km-help.km-palettewrap { overflow: hidden; display: flex; flex-direction: column; max-height: 88dvh; }
+.km-palette { display: flex; flex-direction: column; gap: calc(var(--space-xs) * 2.5); min-height: 0; flex: 1; }
 .km-palette input { width: 100%; }
-.km-palettelist { display: flex; flex-direction: column; gap: 2px; max-height: 52dvh; overflow: auto; }
+.km-palettelist { display: flex; flex-direction: column; gap: 2px; max-height: 52dvh; overflow: auto; overscroll-behavior: contain; min-height: 0; flex: 1; }
+.km-palettekey kbd { font-size: var(--text-caption); font-family: ui-monospace, Menlo, monospace; background: var(--chip); border-radius: calc(var(--space-xs) * 1.5); padding: 2px calc(var(--space-xs) * 1.5); white-space: nowrap; }
 .km-paletteitem { display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); width: 100%; text-align: left; }
 .km-paletteitem.on { background: var(--ink); color: var(--bg); }
 .km-palettekey { color: var(--muted); font-size: var(--text-caption); flex: none; }
@@ -358,8 +360,7 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-cloudbadge { display: none; margin-left: var(--space-xs); font-size: var(--text-caption); color: var(--danger); white-space: nowrap; }
 @media (min-width: 900px) { .km-cloudbadge { display: inline; } }
 .km-cloudbtn { display: inline-flex; align-items: center; gap: var(--space-xs); }
-.km-cloudword { display: none; font-weight: 600; white-space: nowrap; }
-@media (max-width: 1100px) { .km-cloudword { display: inline; } }
+.km-cloudword { display: inline; font-weight: 600; white-space: nowrap; } /* Audit A#3: cloud icon always carries its visible word on desktop too (title/aria-label already name the status). */
 .km-togglepill { flex: none; min-width: 3.5rem; min-height: var(--control-min); display: inline-flex; align-items: center; justify-content: center; padding: var(--space-xs) var(--space-sm); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
 .km-togglepill.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 /* ADR 0066: header Easy Read shortcut — always visible, word pill ≥48px, state by text not colour alone. */
@@ -422,7 +423,7 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   .km-dock-narrow button, .km-dock-narrow .km-seg button { min-width: 48px; min-height: 48px; }
   .km-dock-narrow .km-zoompop button { min-width: 48px; min-height: 48px; }
   /* ADR 0060: mobile contextual bar docks directly above the bottom dock. */
-  .km-floatbar { position: fixed; left: 50% !important; top: auto !important; bottom: calc(140px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
+  .km-floatbar { position: fixed; left: 50% !important; top: auto !important; bottom: calc(204px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); } /* Audit B#5: dock starts open (~196px tall) — bar hugs it, not the old collapsed pill. */
   /* ADR 0070: when dock is auto/use-collapsed, floatbar sits just above the 1-row pill, not the 2-row dock. */
   .km-main:has(.km-dockw-collapsed) .km-floatbar { bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); }
   /* PR #196: the wider zoom pill makes the expanded narrow dock taller; lift the sample chip clear of its collapse button. */
@@ -469,11 +470,13 @@ html.easy-read .km-guide { font-size: calc(var(--text-easy) * var(--text-scale, 
    pushes the canvas (and re-centres the dock over it) instead of covering both. */
 @media (min-width: 901px) {
   .km-main.lib-open .km-section { margin-left: min(92vw, 360px); }
-  .km-main.lib-open .km-drawerscrim { left: min(92vw, 360px); }
+  .km-main.lib-open .km-drawerscrim { display: none; } /* Audit A#4 minimal: no dimming overlay over the pushed canvas on wide; close via Thư viện header button / Esc. Narrow keeps the scrim. */
   .km-main.lib-open .km-dockw { left: min(92vw, 360px); }
 }
 .km-libdrawerhead { display: flex; align-items: center; justify-content: space-between; }
-.km-libdrawerbtns { display: flex; gap: var(--space-sm); }
+.km-libdrawerbtns { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
+.km-libdrawerbtns .km-lib-newmap { background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); border-radius: var(--radius-pill); font-weight: 600; min-height: var(--control-min); padding-inline: var(--space-md); } /* Audit A#5: New map is the primary action, token accent pill. */
+.km-lib-trashicon { display: inline-flex; vertical-align: -3px; margin-right: var(--space-xs); }
 .km-libsearch { display: flex; gap: var(--space-xs); align-items: center; }
 .km-libsearch input { flex: 1; min-width: 0; }
 .km-libsearch button { min-width: var(--control-min); min-height: var(--control-min); flex: none; }
@@ -507,6 +510,7 @@ html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }
 .km-present-progress > span { display: block; height: 100%; background: var(--accent); }
 .km-present-controls { display: flex; gap: var(--space-sm); align-items: center; justify-content: center; }
 .km-present-controls button { min-width: var(--control-min); min-height: var(--control-min); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.km-present-controls button.km-present-exit { min-width: calc(var(--control-min) * 2); min-height: calc(var(--control-min) * 1.5); padding: var(--space-sm) var(--space-md); font-weight: 700; }
 .km-present-notes { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-md) * 9 + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); width: min(640px, 94vw); max-height: 30vh; overflow: auto; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-md); font-size: var(--text-base); }
 html.easy-read .km-present-notes { font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
 .km-present-end { position: fixed; top: calc(var(--space-xl) + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: var(--z-pop); display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-lg); max-width: 92vw; text-align: center; }
@@ -632,7 +636,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-narrow-lockchip svg { width: 14px; height: 14px; }
   .km-narrow-clouddot { display: inline-flex; align-items: center; flex: none; margin-left: -4px; }
 .km-narrow-clouddot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; }
-  .km-guidefab { width: var(--control-min); height: var(--control-min); bottom: calc(210px + env(safe-area-inset-bottom, 0px)); }
+  .km-guidefab { width: var(--control-min); height: var(--control-min); bottom: calc(264px + env(safe-area-inset-bottom, 0px)); } /* Audit B#5: dock starts open (two-row, ~252px) — FAB must clear it, not the old collapsed pill. */
 }
 
 /* Synthesis #8: at ≤380px stack the Easy-read label over its pill so both words fit the header. */
@@ -692,7 +696,15 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-welcome .km-welcome-btn:not(.km-welcome-secondary):not(.km-welcome-close) { order: 1; align-self: stretch; }
   .km-welcome-autosave { order: 3; }
   .km-welcome-text { order: 0; overflow-wrap: anywhere; padding-right: calc(var(--control-min) + var(--space-xs)); }
-  .km-floatbar { max-width: calc(100vw - var(--space-md) * 2); bottom: calc(148px + env(safe-area-inset-bottom, 0px)); }
+  .km-floatbar { max-width: calc(100vw - var(--space-md) * 2); bottom: calc(212px + env(safe-area-inset-bottom, 0px)); }
   .km-main:has(.km-dockw-collapsed) .km-floatbar { bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); }
 }
 .km-libdrawer .km-libmore { min-width: 44px; min-height: 44px; width: 44px; height: 44px; max-width: 44px; max-height: 44px; padding: 0; flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; }
+/* Audit B-mobile #1: at <=640px the top bar keeps only Library, the map name
+   and the Map/Outline segmented control; the Easy-Read toggle ("Off"/"On")
+   and the Cloud button move into the "…" menu (km-menu-narrowonly items). */
+.km-menu-narrowonly { display: none; }
+@media (max-width: 640px) {
+  .km-top .km-easybtn, .km-top .km-cloudbtn { display: none; }
+  .km-menu-narrowonly { display: block; width: 100%; }
+}

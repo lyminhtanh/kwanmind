@@ -104,8 +104,11 @@ export function Dock({
       <div className="km-dockw km-dockw-collapsed">
         {note}
         <div className="km-dock km-dock-collapsed" role="toolbar" aria-label={t.dockControls}>
-          <button className="km-dock-undo" {...undoProps}><span aria-hidden="true">{"↶"}</span><span className="km-docklab">{t.undone}</span></button>
-          <button className="km-dock-redo" {...redoProps}><span aria-hidden="true">{"↷"}</span><span className="km-docklab">{t.redone}</span></button>
+          {/* Audit B-mobile #5: in the collapsed pill on narrow screens a
+              disabled Undo/Redo is hidden instead of occupying dead space;
+              the expanded dock always shows both (ADR 0060). */}
+          {!(narrowDock && undoDisabled) ? <button className="km-dock-undo" {...undoProps}><span aria-hidden="true">{"↶"}</span><span className="km-docklab">{t.undone}</span></button> : null}
+          {!(narrowDock && redoDisabled) ? <button className="km-dock-redo" {...redoProps}><span aria-hidden="true">{"↷"}</span><span className="km-docklab">{t.redone}</span></button> : null}
           <button className="km-dock-fit" aria-label={t.fitTip} title={t.fitTip} onClick={onFit}><FitIcon /><span className="km-docklab">{t.fit}</span></button>
           <button className="km-dock-expand" aria-label={t.showToolbar} title={t.showToolbar} aria-expanded={false} onClick={() => onCollapsedChange?.(false)}><span aria-hidden="true">{"⌃"}</span><span className="km-docklab">{t.showToolbar}</span></button>
         </div>
