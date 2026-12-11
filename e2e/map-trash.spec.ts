@@ -36,7 +36,7 @@ test("trash: delete hides map, toast Hoàn tác restores it", async ({ page }) =
   // Normal list no longer shows it (sample remains); drawer is still open.
   await expect(page.locator(".km-libtree").filter({ hasText: "Bản đồ mới" })).toHaveCount(0);
   // Trash section lists it with date + actions.
-  await page.locator("[data-trash-section='true'] > button").click();
+  await page.locator("[data-trash-toggle='true']").click();
   await expect(page.locator("[data-trashed-entry]")).toContainText("Bản đồ mới");
   await expect(page.locator("[data-trash-section='true']")).toContainText("tự xóa hẳn sau 30 ngày");
   await expect(page.locator("[data-trashed-entry]")).toContainText(/còn \d+ ngày/);
@@ -66,7 +66,7 @@ test("trash: Xóa hẳn removes entry and its history key", async ({ page }) => 
   });
   expect(trashedId).toBeTruthy();
   if (!(await page.locator(".km-libdrawer").isVisible().catch(() => false))) await page.getByRole("button", { name: "Thư viện" }).click();
-  await page.locator("[data-trash-section='true'] > button").click();
+  await page.locator("[data-trash-toggle='true']").click();
   await page.locator("[data-trashed-entry]").getByRole("button", { name: "Xóa hẳn" }).click();
   // Step 1 only opens the inline confirm; entry still there, focus on Giữ lại, Esc cancels.
   await expect(page.locator("[data-trash-purge-confirm='true']")).toContainText("Bản đồ mới");
@@ -92,7 +92,7 @@ test("trash: Xóa hẳn removes entry and its history key", async ({ page }) => 
 test("trash: row sits above the map list, visible when empty, badge only when n>0", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Thư viện" }).click();
-  const trashBtn = page.locator("[data-trash-section='true'] > button");
+  const trashBtn = page.locator("[data-trash-toggle='true']");
   await expect(trashBtn).toBeVisible();
   await expect(page.locator("[data-trash-badge='true']")).toHaveCount(0);
   await expect(trashBtn).not.toContainText("(0)");
@@ -121,7 +121,7 @@ test("trash: row with ≤7 days left shows Sắp hết hạn warning", async ({ 
   });
   await page.reload();
   if (!(await page.locator(".km-libdrawer").isVisible().catch(() => false))) await page.getByRole("button", { name: "Thư viện" }).click();
-  await page.locator("[data-trash-section='true'] > button").click();
+  await page.locator("[data-trash-toggle='true']").click();
   await expect(page.locator("[data-trashed-entry]")).toContainText(/còn 2 ngày/);
   await expect(page.locator("[data-trash-expiring-soon='true']")).toContainText("Sắp hết hạn");
 });
@@ -130,7 +130,7 @@ test("trash: folder delete does not touch trashed maps", async ({ page }) => {
   await createNamedMap(page);
   await trashTheNewMap(page);
   if (!(await page.locator(".km-libdrawer").isVisible().catch(() => false))) await page.getByRole("button", { name: "Thư viện" }).click();
-  await page.locator("[data-trash-section='true'] > button").click();
+  await page.locator("[data-trash-toggle='true']").click();
   await expect(page.locator("[data-trashed-entry]")).toHaveCount(1);
 });
 
@@ -145,7 +145,7 @@ test("trash: Dọn hết Thùng rác needs two-step confirm, then empty (ADR 008
   });
   expect(trashedId).toBeTruthy();
   if (!(await page.locator(".km-libdrawer").isVisible().catch(() => false))) await page.getByRole("button", { name: "Thư viện" }).click();
-  await page.locator("[data-trash-section='true'] > button").click();
+  await page.locator("[data-trash-toggle='true']").click();
   await expect(page.locator("[data-trashed-entry]")).toHaveCount(1);
   // Step 1 opens inline confirm, focus on Giữ lại, Esc cancels and keeps entry.
   await page.locator("[data-trash-purge-all='true']").click();
@@ -174,7 +174,7 @@ test("trash: Khôi phục tất cả Bản đồ sắp hết hạn appears only 
   await createNamedMap(page);
   await trashTheNewMap(page);
   if (!(await page.locator(".km-libdrawer").isVisible().catch(() => false))) await page.getByRole("button", { name: "Thư viện" }).click();
-  await page.locator("[data-trash-section='true'] > button").click();
+  await page.locator("[data-trash-toggle='true']").click();
   await expect(page.locator("[data-trash-restore-expiring='true']")).toHaveCount(0);
   await page.evaluate(() => {
     const lib = JSON.parse(localStorage.getItem("kwanmind.maps.v2") ?? "{}");
@@ -183,7 +183,7 @@ test("trash: Khôi phục tất cả Bản đồ sắp hết hạn appears only 
   });
   await page.reload();
   if (!(await page.locator(".km-libdrawer").isVisible().catch(() => false))) await page.getByRole("button", { name: "Thư viện" }).click();
-  await page.locator("[data-trash-section='true'] > button").click();
+  await page.locator("[data-trash-toggle='true']").click();
   await expect(page.locator("[data-trash-restore-expiring='true']")).toContainText("Khôi phục tất cả Bản đồ sắp hết hạn (≤7 ngày)");
   await page.locator("[data-trash-restore-expiring='true']").click();
   await expect(page.locator("[data-trash-restore-expiring-confirm='true']")).toContainText("Khôi phục 1 Bản đồ sắp hết hạn về Thư viện?");
