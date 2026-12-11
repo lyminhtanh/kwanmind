@@ -88,9 +88,22 @@ ADR 0104 lát 1: nhãn floatbar/dock không vỡ chữ ở 360px ([PR #383](http
 refactor(studio) useHints slice 2 — candidate selection + activation effect (ADR 0097 L7) ([PR #384](https://github.com/lyminhtanh/kwanmind/pull/384)),
 cập nhật Tiến độ 19 ([PR #385](https://github.com/lyminhtanh/kwanmind/pull/385)),
 fix(ssr) guard `isDriveOriginSupported` against prerender (no window) ([PR #388](https://github.com/lyminhtanh/kwanmind/pull/388)),
-refactor(studio) extract hint banner JSX — ADR 0097 L7 slice 3 ([PR #386](https://github.com/lyminhtanh/kwanmind/pull/386)).
+refactor(studio) extract hint banner JSX — ADR 0097 L7 slice 3 ([PR #386](https://github.com/lyminhtanh/kwanmind/pull/386)),
+feat(0104 slice 2) floatbar neo theo node, tự mở khi pan ([PR #387](https://github.com/lyminhtanh/kwanmind/pull/387)),
+cập nhật Tiến độ 20 ([PR #389](https://github.com/lyminhtanh/kwanmind/pull/389)),
+refactor(studio) useHints slice 4 — welcome learn/reset, lock attempt, balanced-fit effect (ADR 0097 L7) ([PR #390](https://github.com/lyminhtanh/kwanmind/pull/390)),
+fix(menus) keep node/empty-canvas menus inside mobile viewport ([PR #392](https://github.com/lyminhtanh/kwanmind/pull/392)),
+fix(library) template pill creates map and closes panel ([PR #393](https://github.com/lyminhtanh/kwanmind/pull/393)),
+fix(mobile) gọn Ngăn chi tiết trên điện thoại ([PR #394](https://github.com/lyminhtanh/kwanmind/pull/394)),
+fix(edit) touch Thêm Chủ đề con/cùng cấp buttons replace keyboard hint block ([PR #395](https://github.com/lyminhtanh/kwanmind/pull/395)),
+feat(0104 slice 3) dock mobile một hàng, mục chi tiết+zoom vào popover ([PR #391](https://github.com/lyminhtanh/kwanmind/pull/391)).
 Đang mở (đọc lúc 2026-12-11, `gh`):
-feat(0104 slice 2) floatbar neo theo node, tự mở khi pan ([PR #387](https://github.com/lyminhtanh/kwanmind/pull/387)).
+docs(adr) ADR 0097 progress 21 — PRs 383-395 ([PR #396](https://github.com/lyminhtanh/kwanmind/pull/396), CONFLICTING),
+feat(0104 slice 4) phân cấp theo cấp độ + neo lựa chọn sâu hơn (token-only) ([PR #397](https://github.com/lyminhtanh/kwanmind/pull/397), MERGEABLE),
+refactor(0097 L6) pure-transform setSession sites into useLibrarySession ([PR #398](https://github.com/lyminhtanh/kwanmind/pull/398), MERGEABLE),
+fix(theme) mặc định lần đầu khớp hệ thống, tiêu đề Bản đồ luôn đọc được ([PR #399](https://github.com/lyminhtanh/kwanmind/pull/399), MERGEABLE),
+docs(adr) ADR 0050 — WebMCP tools cho AI agent (PO) ([PR #400](https://github.com/lyminhtanh/kwanmind/pull/400), MERGEABLE),
+feat(webmcp) WebMCP tools v1 cho AI agent trên trình duyệt (ADR 0050) ([PR #401](https://github.com/lyminhtanh/kwanmind/pull/401), CONFLICTING).
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 
