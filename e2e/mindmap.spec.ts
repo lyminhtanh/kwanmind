@@ -87,7 +87,7 @@ test("outline: Alt+Enter splits at the caret; clearing the line and blurring kee
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator(".km-ol")).toBeVisible();
-  const rowBtn = page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true });
+  const rowBtn = page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true });
   await rowBtn.click();
   await rowBtn.dblclick();
   const editor = page.locator(".km-ol-edit");
@@ -121,7 +121,7 @@ test("switches to the outline view", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator(".km-ol")).toContainText("Vietnam Through Its Three Regions");
-  await expect(page.locator(".km-ol")).toContainText("Tokenizer");
+  await expect(page.locator(".km-ol")).toContainText("Hà Nội");
 });
 
 test("side panel is off by default and toggles open", async ({ page }) => {
@@ -144,8 +144,8 @@ test("theme switch sets data-theme through the theme module", async ({ page }) =
 
 test("dragging a topic up reorders it among its siblings in auto layout", async ({ page }) => {
   await page.goto("/");
-  const training = page.locator(".km-node").filter({ hasText: "Training" });
-  const tokens = page.locator(".km-node").filter({ hasText: "Tokens" });
+  const training = page.locator(".km-node").filter({ hasText: "Hà Nội" });
+  const tokens = page.locator(".km-node").filter({ hasText: "Phở" });
   await expect(training).toBeVisible();
   await expect(tokens).toBeVisible();
   // Flake fix: toBeVisible can pass, then boundingBox() return null during a
@@ -169,7 +169,7 @@ test("dragging a topic up reorders it among its siblings in auto layout", async 
   await expect
     .poll(async () => {
       const text = (await page.locator(".km-ol").textContent()) ?? "";
-      return text.indexOf("Training") < text.indexOf("Tokens");
+      return text.indexOf("Hà Nội") < text.indexOf("Phở");
     })
     .toBe(true);
 });
@@ -688,7 +688,7 @@ test("outline search respects level cap, collapsed branches, unfinished filter a
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const box = page.getByRole("textbox", { name: "Tìm trong Dàn ý" });
   await box.fill("tokenizer");
-  await expect(page.locator(".km-search")).toContainText("Tokenizer");
+  await expect(page.locator(".km-search")).toContainText("Hà Nội");
   await page.getByRole("button", { name: "Chỉ việc chưa xong" }).click();
   await expect(page.locator(".km-ol")).toContainText("Không tìm thấy Chủ đề nào.");
   await page.getByRole("button", { name: "Chỉ việc chưa xong" }).click();
@@ -1464,9 +1464,9 @@ test("command palette query folds accents, excludes nonexistent commands, and En
   await expect(page.getByRole("dialog", { name: "Tìm lệnh" }).locator(".km-paletteitem").first()).toContainText("Cuộn tới Chủ đề gốc (giữ mức zoom hiện tại)");
   await box.fill("tạo bản đồ");
   await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).toContainText("Không có lệnh hay Chủ đề nào khớp.");
-  await box.fill("Tokens");
+  await box.fill("Phở");
   // Synthesis #11: ⌘K also searches topics; selecting one jumps to it.
-  await expect(page.getByRole("dialog", { name: "Tìm lệnh" }).locator(".km-paletteitem").first()).toContainText("Tokens");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" }).locator(".km-paletteitem").first()).toContainText("Phở");
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-node-id="2"]')).toHaveClass(/sel/);
   await page.keyboard.press("Control+k");
@@ -1485,9 +1485,9 @@ test("command palette topic results show the ancestor path under the label; comm
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   const box = page.getByRole("textbox", { name: "Tìm lệnh" });
   // EU v5 flow 18: same-named topics under different branches need their path to tell apart.
-  await box.fill("Tokens");
+  await box.fill("Phở");
   const topicItem = palette.locator(".km-paletteitem").first();
-  await expect(topicItem).toContainText("Tokens");
+  await expect(topicItem).toContainText("Phở");
   await expect(topicItem.locator(".km-palettepath")).toContainText("Vietnam Through Its Three Regions");
   // Commands never carry a path line.
   await box.fill("dan y");
@@ -1602,7 +1602,7 @@ test("find and replace: folded palette command opens panel, live count, replace-
   await expect(panel).toHaveCount(0);
   await page.getByRole("button", { name: "Hoàn tác" }).click();
   await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
-  await expect(page.locator('[data-node-id="2"]')).toContainText("Tokens");
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Miền Bắc");
 });
 
 test("find and replace via Dàn ý button: Esc closes panel returning focus to the opener", async ({ page }) => {
@@ -2398,7 +2398,7 @@ test("Audit A-desktop #1/#2 first load 1440x900: welcome compact bottom-right, l
 test("PO-CV resize keeps the view centre in map coordinates (no re-fit)", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/");
-  const training = page.locator(".km-node", { hasText: "Training" });
+  const training = page.locator(".km-node", { hasText: "Hà Nội" });
   await expect(training).toBeVisible();
   await page.waitForTimeout(400);
   const offsetOf = async () => {
@@ -2882,7 +2882,7 @@ test("ADR 0090 Dec.5: panel-open check flags a newer file on another device with
   await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
   const localNode2 = await page.locator('[data-node-id="2"]').textContent();
   // Another device saved: the Drive file's trace no longer matches this device's.
-  drive.remoteText = drive.remoteText.replace('"en": "Tokens"', '"en": "Máy khác đã lưu"');
+  drive.remoteText = drive.remoteText.replace('"en": "The North"', '"en": "Máy khác đã lưu"');
   expect(drive.remoteText).toContain("Máy khác đã lưu");
   await page.keyboard.press("Escape"); // Drive save already closed the panel; harmless if open
   await expect(page.locator("#km-io")).toHaveCount(0);
@@ -4155,12 +4155,12 @@ test("tts: off loads no chunk; enabling shows speaker button, click speaks subtr
 test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc cancels", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
-  await expect(page.locator(".km-ol")).toContainText("Tokenizer");
+  await expect(page.locator(".km-ol")).toContainText("Hà Nội");
   // ADR 0060: selecting the row expands it (full-label actions wrap below the
   // topic), so a raw double-click's second hit lands after the layout shift.
   // Click to select first, then double-click the settled row.
-  await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).click();
-  await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).dblclick();
+  await page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true }).click();
+  await page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true }).dblclick();
   const input = page.locator(".km-ol-edit");
   await expect(input).toBeVisible();
   await input.fill("Tokenizer đã sửa");
@@ -4198,8 +4198,8 @@ test("ADR0048 outline: IME composing guard keeps Enter/Tab from firing mid-compo
   // ADR 0060: selecting the row expands it (full-label actions wrap below the
   // topic), so a raw double-click's second hit lands after the layout shift.
   // Click to select first, then double-click the settled row.
-  await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).click();
-  await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).dblclick();
+  await page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true }).click();
+  await page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true }).dblclick();
   const input = page.locator(".km-ol-edit");
   await expect(input).toBeVisible();
   await page.evaluate(() => {
@@ -4223,7 +4223,7 @@ test("ADR0048/0049 outline: search allows rename, banner says structural ops nee
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const search = page.locator('input[placeholder*="Tìm"], input[placeholder*="Find"]').first();
   if (await search.count()) {
-    await search.fill("Tokenizer");
+    await search.fill("Hà Nội");
     await expect(page.locator(".km-ol-filtered")).toContainText("sửa chữ được");
     await expect(page.locator(".km-ol-edit")).toHaveCount(0);
     await expect(page.locator(".km-ol-grip")).toHaveCount(0);
