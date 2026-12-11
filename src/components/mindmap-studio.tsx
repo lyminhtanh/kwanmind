@@ -118,15 +118,12 @@ import {
   isImeComposing,
   normalizeEditDraft,
   pickTopic,
-  redoSession,
   replaceAllSession,
   setDefinitionDraft,
   setEditDraft,
   splitTopicSession,
   toggleLinkFrom,
-  undoSession,
   jumpToSession,
-  historyCapStatus,
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
@@ -342,9 +339,12 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const { session, setSession, historyOpen, setHistoryOpen, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active);
-  const histWarnedRef = useRef<string | null>(null);
-  const histQuotaRef = useRef<string | null>(null);
+  const { session, setSession, undo, redo, historyOpen, setHistoryOpen, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
+    locked: active.locked === true,
+    noteLockAttempt: () => noteLockAttempt(),
+    feedback: (msg, err) => ioFeedback(msg, err),
+    strings: () => ({ histPersistFailed: t.histPersistFailed, histCapNearToast: t.histCapNearToast }),
+  });
   const { map, sel, multi, editing, editDraft: editText, editSelectAll, linkFrom } = session;
   const {
     ui, setUi, setUiOverride, easyRead, setEasyRead, textScale, setTextScale, savedChip,
@@ -1050,22 +1050,6 @@ export function MindmapStudio() {
     }
     ttsStopKeyRef.current = key;
   }, [sel, locked, presentation]);
-
-  const undo = () => {
-    if (locked) {
-      noteLockAttempt();
-      return;
-    }
-    setSession(undoSession);
-  };
-
-  const redo = () => {
-    if (locked) {
-      noteLockAttempt();
-      return;
-    }
-    setSession(redoSession);
-  };
 
   // Find-and-replace (PO-FR): one commitMap step via the session wrapper;
   // the topic being edited is excluded there and counted as skipped.
@@ -2767,22 +2751,6 @@ export function MindmapStudio() {
     setIoErr(err);
     setIoMsg(msg);
   };
-  // ADR 0041 amend: quota-fail toast once per map/session; near-cap toast once until below 70%.
-  useEffect(() => {
-    if (!histPersistFailed) return;
-    const key = `quota:${active.id}`;
-    if (histQuotaRef.current === key) return;
-    histQuotaRef.current = key;
-    ioFeedback(t.histPersistFailed, true);
-  }, [histPersistFailed, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const st = historyCapStatus(session);
-    const key = `cap:${active.id}`;
-    if (st.steps < Math.floor(st.ramCap * 0.7) && histWarnedRef.current === key) histWarnedRef.current = null;
-    if (!st.near || histWarnedRef.current === key) return;
-    histWarnedRef.current = key;
-    ioFeedback(t.histCapNearToast.replace("{n}", String(st.steps)).replace("{cap}", String(st.ramCap)), true);
-  }, [session.undoStack.length, session.redoStack.length, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const cloudWriteError = (err: unknown, fileName: string) => {
     const name = err instanceof Error ? err.name : "";
     setCloudLastErrorKind("error");
