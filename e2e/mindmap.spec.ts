@@ -1235,7 +1235,7 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await expect(page.getByRole("button", { name: "Giảm" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Hoàn tác" })).toBeVisible();
   await expect(page.locator(".km-node small")).toHaveCount(0);
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.locator(".km-morebtn").click();
   await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
   const smallButtons = await page.evaluate(() => {
     const bad: string[] = [];
@@ -1265,7 +1265,7 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   expect(overflow).toBeLessThanOrEqual(1);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
-  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.locator(".km-morebtn").click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByTestId("easy-read-display-toggle").click();
   await expect(page.locator("html")).not.toHaveClass(/easy-read/);
