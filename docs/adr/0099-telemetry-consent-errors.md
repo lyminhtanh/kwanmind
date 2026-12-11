@@ -16,6 +16,18 @@ what the owner creates. Secret **names** only ever appear in code/docs:
 `TELEMETRY_WORKER_URL` for the weekly Action). No credential value and no
 account id is committed.
 
+PO-Q1 update: the owner already has and actively uses a Cloudflare account
+(Kwantalk cloud-voice/feed workers run on it); no account provisioning is
+needed. One-time setup is `scripts/telemetry-setup.sh` (owner runs it once):
+it confirms `wrangler whoami` (prompting `wrangler login` only if that
+fails), creates/reuses the D1 database and applies `schema.sql`, writes the
+public `database_id` into `telemetry/worker/wrangler.toml`, sets the Worker
+secret `TELEMETRY_INGEST_TOKEN` (generated if absent; never printed), sets
+the GitHub secrets the weekly Action reads, deploys the Worker, and verifies
+that an unknown `errorKey` is dropped and the kill-switch off-state drops
+sends. The wizard is idempotent and built on the repo's existing wizard
+library (`scripts/vercel-setup.sh` above the STAGES marker, verbatim).
+
 ## Portable core (`src/lib/telemetry.ts`, no platform imports)
 
 Migration-ready: this module is the part that survives a platform change.
@@ -82,6 +94,8 @@ terms (Bản đồ, Thư viện) and design tokens only — no hardcoded colors.
 - **Weekly GitHub Action.** `.github/workflows/telemetry-weekly.yml` reads
   `/v1/summary`, files/updates **one Issue per errorKey** ("telemetry:
   \<errorKey\>"), and closes an issue after 4 consecutive absent weeks.
+- **One-time setup wizard.** `scripts/telemetry-setup.sh` (platform adapter;
+  owner runs it once — see the PO-Q1 update above).
 
 ## Self-throttling (PO-T8) and the free-limit binding point
 

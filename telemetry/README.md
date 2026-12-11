@@ -6,6 +6,23 @@ no-answer = OFF, Do-Not-Track respected, withdrawal clears the local buffer).
 
 ## What the owner provisions (PO-Q1 / PO-Q3 — code cannot do this)
 
+**PO-Q1 is resolved:** you already have and actively use a Cloudflare account
+(the Kwantalk cloud-voice/feed workers run on it), so no account provisioning
+is needed. Run the one-time wizard — it assumes `wrangler login` may already
+be done, checks `wrangler whoami`, and only prompts login if that fails:
+
+```sh
+bash scripts/telemetry-setup.sh
+```
+
+It is idempotent: confirms the wrangler session, creates/reuses the D1
+database and applies `schema.sql`, writes the public `database_id` into
+`telemetry/worker/wrangler.toml`, sets the `TELEMETRY_INGEST_TOKEN` Worker
+secret (generated if absent, hidden entry only, never printed), sets the
+GitHub secrets the weekly Action reads, deploys the Worker, and verifies
+unknown-`errorKey` rejection plus the kill-switch off-state. Manual
+equivalent, if you prefer:
+
 1. **Cloudflare account** (owner's own account; nothing here invents one).
 2. **D1 database**:
    `npx wrangler d1 create kwanmind-telemetry`, then
