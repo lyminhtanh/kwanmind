@@ -4,7 +4,7 @@ Kwanmind giúp bạn vẽ một **Bản đồ** tư duy thật dễ: thêm **Ch�
 
 **Dùng ngay:** [kwanmind.pages.dev](https://kwanmind.pages.dev)
 
-![Bản đồ mẫu trên màn hình vẽ](docs/screenshots/canvas.png)
+![Bản đồ mẫu trên màn hình vẽ](docs/images/01-canvas.png)
 
 ## Tính năng chính
 
@@ -27,19 +27,23 @@ Chỉ vậy thôi — không cần đăng ký, không cần cài đặt.
 
 ## Ảnh chụp màn hình
 
-![Bản đồ ở chế độ Dàn ý](docs/screenshots/outline.png)
+![Bản đồ ở chế độ Dàn ý](docs/images/02-outline.png)
 
 *Một Bản đồ nhìn dưới dạng Dàn ý — sửa trực tiếp ngay trong danh sách.*
 
-![Ngăn chi tiết của một Chủ đề](docs/screenshots/detail-panel.png)
+![Thư viện Bản đồ](docs/images/03-library.png)
+
+*Thư viện: mọi Bản đồ đã lưu đều nằm ở đây để mở lại khi cần.*
+
+![Ngăn chi tiết của một Chủ đề](docs/images/04-detail.png)
 
 *Ngăn chi tiết: Định nghĩa của Chủ đề được chọn, và các ghi chú đi kèm.*
 
-![Bảng lưu vào Google Drive](docs/screenshots/cloud-panel.png)
+![Bản đồ ở chế độ Trình bày](docs/images/05-present.png)
 
-*Bảng đồng bộ: lưu Bản đồ vào thư mục của riêng bạn trên Google Drive.*
+*Chế độ Trình bày: xem từng Chủ đề một để giới thiệu mạch ý của bạn.*
 
-![Bản đồ trên điện thoại](docs/screenshots/mobile.png)
+![Bản đồ trên điện thoại](docs/images/06-mobile.png)
 
 *Trên màn hình điện thoại hẹp, Bản đồ vừa khung chỉ với một chạm.*
 
