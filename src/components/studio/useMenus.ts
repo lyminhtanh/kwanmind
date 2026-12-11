@@ -1,0 +1,78 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+export interface CtxMenuState { id: number; x: number; y: number; autoFocus: boolean }
+export interface EmptyCtxMenuState { x: number; y: number; cx: number; cy: number }
+
+/** L7 menus: pure popover/menu state + open/close helpers (no session/presentation/clipboard logic). */
+export function useMenus(args: { sel: number }) {
+  const { sel } = args;
+  const [morePage, setMorePage] = useState<"more" | "display" | null>(null);
+  const displayOpen = morePage === "display";
+  const moreOpen = morePage !== null;
+  const displayRowRef = useRef<HTMLButtonElement | null>(null);
+  const backBtnRef = useRef<HTMLButtonElement | null>(null);
+  const closeMore = () => setMorePage(null);
+  const backToMore = () => { setMorePage("more"); requestAnimationFrame(() => displayRowRef.current?.focus()); };
+  const [tbMenuSel, setTbMenuSel] = useState<number | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<CtxMenuState | null>(null);
+  const ctxMenuOpen = ctxMenu !== null;
+  const closeCtxMenu = () => setCtxMenu(null);
+  const [emptyCtxMenu, setEmptyCtxMenu] = useState<EmptyCtxMenuState | null>(null);
+  const emptyCtxOpen = emptyCtxMenu !== null;
+  const closeEmptyCtxMenu = () => setEmptyCtxMenu(null);
+  const emptyLongPressRef = useRef<{ id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const cancelEmptyLongPress = () => {
+    if (emptyLongPressRef.current) clearTimeout(emptyLongPressRef.current.timer);
+    emptyLongPressRef.current = null;
+  };
+  const nodeLongPressRef = useRef<{ id: number; nodeId: number; x: number; y: number; el: HTMLElement; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const ctxRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!ctxMenu || !ctxRef.current) return;
+    const r = ctxRef.current.getBoundingClientRect();
+    const ny = Math.max(8, Math.min(ctxMenu.y, window.innerHeight - r.height - 8));
+    const nx = Math.max(8, Math.min(ctxMenu.x, window.innerWidth - r.width - 8));
+    if (ny !== ctxMenu.y || nx !== ctxMenu.x) setCtxMenu({ ...ctxMenu, x: nx, y: ny });
+  }, [ctxMenu]);
+  useEffect(() => {
+    if (!emptyCtxMenu || !ctxRef.current) return;
+    const r = ctxRef.current.getBoundingClientRect();
+    const ny = Math.max(8, Math.min(emptyCtxMenu.y, window.innerHeight - r.height - 8));
+    const nx = Math.max(8, Math.min(emptyCtxMenu.x, window.innerWidth - r.width - 8));
+    if (ny !== emptyCtxMenu.y || nx !== emptyCtxMenu.x) setEmptyCtxMenu({ ...emptyCtxMenu, x: nx, y: ny });
+  }, [emptyCtxMenu]);
+  useEffect(() => {
+    if (!emptyCtxOpen) return;
+    const close = () => setEmptyCtxMenu(null);
+    window.addEventListener("resize", close);
+    window.addEventListener("blur", close);
+    return () => { window.removeEventListener("resize", close); window.removeEventListener("blur", close); };
+  }, [emptyCtxOpen]);
+  useEffect(() => {
+    if (!ctxMenuOpen) return;
+    const close = () => setCtxMenu(null);
+    window.addEventListener("resize", close);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("resize", close);
+      window.removeEventListener("blur", close);
+    };
+  }, [ctxMenuOpen]);
+  const [iconPopSel, setIconPopSel] = useState<number | null>(null);
+  const [shapePopSel, setShapePopSel] = useState<number | null>(null);
+  const iconPopOpen = iconPopSel !== null && iconPopSel === sel;
+  const shapePopOpen = shapePopSel !== null && shapePopSel === sel;
+  const tbMenuOpen = tbMenuSel !== null && tbMenuSel === sel;
+
+  return {
+    morePage, setMorePage, displayOpen, moreOpen, displayRowRef, backBtnRef, closeMore, backToMore,
+    tbMenuSel, setTbMenuSel, tbMenuOpen,
+    ctxMenu, setCtxMenu, ctxMenuOpen, closeCtxMenu,
+    emptyCtxMenu, setEmptyCtxMenu, emptyCtxOpen, closeEmptyCtxMenu,
+    emptyLongPressRef, cancelEmptyLongPress, nodeLongPressRef, ctxRef,
+    iconPopSel, setIconPopSel, iconPopOpen,
+    shapePopSel, setShapePopSel, shapePopOpen,
+  };
+}
