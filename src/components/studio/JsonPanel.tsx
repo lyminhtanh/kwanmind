@@ -10,11 +10,17 @@ export interface CloudPanelInfo {
   supported: boolean;
   fileName: string | null;
   dirty: boolean;
-  backend?: "fsa" | "drive" | null;
+  backend?: "fsa" | "drive" | "folder" | null;
   /** The Google Drive backend is built with a client ID. */
   driveConfigured?: boolean;
   /** ADR 0090 Dec.5: Drive file differs from this device's trace. */
   newerOnCloud?: boolean;
+  /** ADR 0050: effective sync mode for this device/host. */
+  syncMode?: "folder" | "oauth";
+  folderSupport?: boolean;
+  syncFolderName?: string | null;
+  oauthAvailable?: boolean;
+  folderSyncFailed?: boolean;
 }
 
 interface Props {
@@ -34,6 +40,8 @@ interface Props {
   cloud?: CloudPanelInfo;
   onSaveCloud?: () => void;
   onSaveToDrive?: () => void;
+  onChooseSyncFolder?: () => void;
+  onSyncModeChange?: (mode: "folder" | "oauth") => void;
   onUnlinkCloud?: () => void;
   /** ADR 0090 slice: Drive files not yet linked on this device; import is per-file explicit. */
   cloudDiscover?: { candidates: { id: string; name: string; modifiedTime: string; match?: string }[]; scanning: boolean; scanned: boolean; onScan: () => void; onImport: (id: string) => void };
@@ -84,6 +92,8 @@ export function JsonPanel({
   cloud,
   onSaveCloud,
   onSaveToDrive,
+  onChooseSyncFolder,
+  onSyncModeChange,
   onUnlinkCloud,
   cloudDiscover,
   onExportOpml,
@@ -395,6 +405,42 @@ export function JsonPanel({
             {activeTab === "cloud" && cloud ? (
               <section className="km-iocard" aria-label={t.ioCardCloud}>
                 <h3 className="km-iocard-t">{t.ioCardCloud}</h3>
+                {cloud.syncMode === "folder" ? (
+                  <>
+                    <p className="km-hint" role="status">{t.folderSyncUsingFolder}</p>
+                    {cloud.folderSupport === false ? (
+                      <>
+                        <p className="km-hint">{t.folderSyncNoFsa}</p>
+                        <div className="km-cloudrow">
+                          <button type="button" onClick={onExportFile ?? onExport}>{t.expFile}</button>
+                          <button type="button" onClick={() => jsonFileRef.current?.click()}>{t.orFile}</button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="km-cloudrow">
+                          <button type="button" onClick={onChooseSyncFolder}>{cloud.syncFolderName ? t.folderSyncRechoose : t.folderSyncChoose}</button>
+                          {cloud.fileName ? <button type="button" onClick={onSaveCloud}>{t.folderSyncSaveAndLink}</button> : null}
+                        </div>
+                        {cloud.syncFolderName ? <p className="km-hint">{t.folderSyncChosen.replace("{name}", cloud.syncFolderName)}</p> : null}
+                        {cloud.folderSyncFailed ? <p className="km-hint" role="status">{t.folderSyncLost}</p> : null}
+                        <p className="km-hint">{t.folderSyncHint}</p>
+                      </>
+                    )}
+                    {cloud.oauthAvailable ? (
+                      <div className="km-cloudrow">
+                        <button type="button" onClick={() => onSyncModeChange?.("oauth")}>{t.folderSyncUseDrive}</button>
+                      </div>
+                    ) : null}
+                  </>
+                ) : cloud.syncMode === "oauth" ? (
+                  <>
+                    <p className="km-hint" role="status">{t.folderSyncUsingDrive}</p>
+                    <div className="km-cloudrow">
+                      <button type="button" onClick={() => onSyncModeChange?.("folder")}>{t.folderSyncUseFolder}</button>
+                    </div>
+                  </>
+                ) : null}
                 {cloud.fileName ? (
                   <>
                   <div className="km-cloudrow">
@@ -407,7 +453,7 @@ export function JsonPanel({
                   <p className="km-hint">{t.cloudSaveNote}</p>
                   {cloud.newerOnCloud ? <p className="km-hint" role="status">{t.cloudNewerLabel}</p> : null}
                   </>
-                ) : (
+                ) : cloud.syncMode === "folder" ? null : (
                   <>
                     {cloud.supported ? (
                       <div className="km-cloudrow">
@@ -424,7 +470,7 @@ export function JsonPanel({
                   </>
                 )}
                 <p className="km-hint">{t.cloudMediaNote}</p>
-                {cloudDiscover ? (
+                {cloudDiscover && cloud.syncMode !== "folder" ? (
                   <div className="km-iorest">
                     <span className="km-iorest-label">{t.cloudDiscoverTitle}</span>
                     <div className="km-cloudrow">

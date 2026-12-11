@@ -161,6 +161,7 @@ import {
   type DriveCloudLinkRecord,
 } from "@/lib/cloud-link";
 import { deriveCloudStatus } from "@/lib/cloud-status";
+import { detectSyncMode, readSyncModeOverride, resolveSyncMode, writeSyncModeOverride, type SyncMode } from "@/lib/sync-mode";
 import {
   createCustomStyle,
   customStyleById,
@@ -238,7 +239,7 @@ import {
   subscribeStored,
 } from "./studio/storage";
 import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
-import { cloudFileSupport, ensureWritePermission, writeToHandle } from "./studio/cloudFile";
+import { cloudFileSupport, ensureWritePermission, folderSyncSupport, writeToHandle } from "./studio/cloudFile";
 import { useTemplates } from "./studio/useTemplates";
 import { useFeaturePanels, FEATURES_ENABLED_KEY } from "./studio/useFeaturePanels";
 import { useGuideFlow } from "./studio/useGuideFlow";
@@ -273,7 +274,7 @@ function readHullPrefs(): Record<string, boolean> {
 // ADR 0083: header cloud status must not branch on window during render —
 // server snapshot is false, hydration swaps in the real support verdict.
 function readCloudHeaderSupported(): boolean {
-  return cloudFileSupport() || (isGoogleDriveConfigured() && isDriveOriginSupported());
+  return cloudFileSupport() || folderSyncSupport() || (isGoogleDriveConfigured() && isDriveOriginSupported());
 }
 
 
@@ -464,7 +465,13 @@ export function MindmapStudio() {
     applyCloudRecord, removeCloudRecord, forgetCloudRecords,
     withCloudSaving, persistDriveMap, openFromCloud, saveToCloud,
     scanCloudDiscover, importCloudDiscover,
+    syncFolder, scheduleFolderSync, chooseSyncFolderAndLink,
   } = useCloudLink();
+  const [syncModeOverride, setSyncModeOverride] = useState<SyncMode | null>(() => readSyncModeOverride());
+  const [detectedSyncMode] = useState<SyncMode>(() => typeof window === "undefined" ? "folder" : detectSyncMode(window.location.hostname, { driveConfigured: isGoogleDriveConfigured() }));
+  const effectiveSyncMode = resolveSyncMode(detectedSyncMode, syncModeOverride);
+  const oauthAvailable = isGoogleDriveConfigured() && isDriveOriginSupported();
+  const setSyncMode = (mode: SyncMode | null) => { setSyncModeOverride(mode); writeSyncModeOverride(mode); };
   const [libExpandedInit] = useState<string[] | null>(() => {
     try {
       const v = JSON.parse(window.localStorage.getItem("kwanmind.libFolders") ?? "null") as unknown;
@@ -3257,6 +3264,14 @@ export function MindmapStudio() {
     if (!ioOpen) setIoInitialTab("cloud");
     setIoOpen((v) => !v);
   };
+  // ADR 0050 §3: folder-mode auto-sync (debounced inside scheduleFolderSync).
+  useEffect(() => {
+    if (effectiveSyncMode !== "folder") return;
+    if (cloudRecords[active.id]?.backend !== "folder") return;
+    scheduleFolderSync({ entryId: active.id, activeName: active.name, cloudRecords, t, ioFeedback, driveFailureRef, setDriveRelogin, normalizeCloudText, slugMapName, serializeMap, sessionMap: session.map, syncMode: "folder" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires on persisted-state-ish edits; hook debounces
+  }, [effectiveSyncMode, active.id, session.map, cloudRecords]);
+
   const cloudPanelInfo = {
     supported: fsaSupported,
     fileName: activeCloudRec?.fileName ?? null,
@@ -3264,6 +3279,11 @@ export function MindmapStudio() {
     backend: activeCloudRec?.backend ?? null,
     driveConfigured: isGoogleDriveConfigured(),
     newerOnCloud: cloudNewerOnCloud,
+    syncMode: effectiveSyncMode,
+    folderSupport: folderSyncSupport(),
+    syncFolderName: syncFolder?.name ?? (activeCloudRec?.backend === "folder" ? activeCloudRec.dirHandle.name : null),
+    oauthAvailable,
+    folderSyncFailed: cloudLastErrorKind === "error" && activeCloudRec?.backend === "folder",
   };
 
   const enterFocus = () => {
@@ -4057,7 +4077,9 @@ export function MindmapStudio() {
             onFile={onIoFile}
             cloud={cloudPanelInfo}
             cloudDiscover={isGoogleDriveConfigured() ? { candidates: cloudDiscover.candidates, scanning: cloudDiscoverScanning, scanned: cloudDiscover.scanned, onScan: () => void scanCloudDiscover({ t, entryIds: lib.entries.map((e) => e.id), ioFeedback, setDriveRelogin }), onImport: (id) => void importCloudDiscover({ fileId: id, t, lib, map, activeUpdatedAt: active.updatedAt, setLibEdited, ioFeedback, setDriveRelogin, serializeMap }) } : undefined}
-            onSaveCloud={() => void saveToCloud({ entryId: active.id, activeName: active.name, cloudRecords, t, ioFeedback, driveFailureRef, setDriveRelogin, normalizeCloudText, slugMapName, serializeMap, sessionMap: session.map })}
+            onSaveCloud={() => void saveToCloud({ entryId: active.id, activeName: active.name, cloudRecords, t, ioFeedback, driveFailureRef, setDriveRelogin, normalizeCloudText, slugMapName, serializeMap, sessionMap: session.map, syncMode: effectiveSyncMode })}
+            onChooseSyncFolder={() => void chooseSyncFolderAndLink({ entryId: active.id, activeName: active.name, cloudRecords, t, ioFeedback, driveFailureRef, setDriveRelogin, normalizeCloudText, slugMapName, serializeMap, sessionMap: session.map, syncMode: "folder" })}
+            onSyncModeChange={(mode) => setSyncMode(mode)}
             onSaveToDrive={() => void saveToDriveFromPanel()}
             onUnlinkCloud={unlinkCloud}
             onExportOpml={exportOpml}
@@ -5279,7 +5301,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           onRetry={() => runFlow({ type: "RETRY" })}
           locked={locked}
           seedQuery={guideSeed}
-          driveState={driveFlow}
+          driveState={effectiveSyncMode === "oauth" ? driveFlow : undefined}
           driveBusy={driveBusy}
           onDriveEvent={(event) => void runDriveEvent(event)}
           onShowHintsAgain={resetHints}
