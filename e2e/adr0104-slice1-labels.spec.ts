@@ -8,29 +8,11 @@ import { expect, test } from "@playwright/test";
 test("ADR 0104 slice 1: 360px floatbar labels intact, one row, inside viewport", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  const node = page.locator('[data-node-id="2"]');
-  await expect(node).toBeVisible();
-  const box = await node.boundingBox();
-  if (!box) throw new Error("node missing");
-  // Selection is on pointerdown; fire at the node centre on the stage (same as ADR 0060 tests).
-  // CI can be slow to settle after goto, so retry the pair until the bar shows.
+  // Real click on a node near the root (same selection path as floatbar-zoom.spec.ts);
+  // synthetic pointer events on node 2 were flaky off-viewport at 360px in CI.
+  await page.locator('[data-node-id="11"]').click();
   const bar = page.locator(".km-floatbar");
-  await expect
-    .poll(async () => {
-      await page.evaluate(
-        (a) => {
-          document.querySelector(a.sel)?.dispatchEvent(
-            new PointerEvent("pointerdown", { pointerId: 91, clientX: a.cx, clientY: a.cy, bubbles: true, pointerType: "touch" }),
-          );
-          document.querySelector(a.sel)?.dispatchEvent(
-            new PointerEvent("pointerup", { pointerId: 91, clientX: a.cx, clientY: a.cy, bubbles: true, pointerType: "touch" }),
-          );
-        },
-        { cx: box.x + box.width / 2, cy: box.y + box.height / 2, sel: '[data-node-id="2"]' },
-      );
-      return bar.isVisible().catch(() => false);
-    }, { timeout: 15000, intervals: [500] })
-    .toBe(true);
+  await expect(bar).toBeVisible();
   const labels = await bar.locator(".km-docklab").evaluateAll((els) =>
     els.map((el) => {
       const r = el.getBoundingClientRect();
