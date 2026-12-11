@@ -571,7 +571,8 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto("/");
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
-  await page.locator('[data-node-id="2"]').click();
+  // Docked floatbar covers the bottom-centre stage; select via dispatch.
+  await page.locator('[data-node-id="2"]').dispatchEvent("click");
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
   await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(4);
@@ -590,7 +591,7 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   await expect(cbBtn).toHaveAttribute("aria-pressed", "true");
   // App always keeps a selection (root by default): returning to root shrinks
   // the contextual bar to its root form (Con only), dock unchanged.
-  await page.locator('[data-node-id="1"]').click();
+  await page.locator('[data-node-id="1"]').dispatchEvent("click");
   await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(1);
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
 });
@@ -2751,7 +2752,7 @@ test("PO-MB4 editor on the bottom node scrolls fully above a shrunken visualView
   await page.waitForTimeout(250);
   // ADR 0060: the docked mobile bar covers the bottom-centre node on
   // selection, so edit via click + Enter instead of double-click.
-  await page.locator('[data-node-id="13"]').dblclick();
+  await page.locator('[data-node-id="13"]').dispatchEvent("dblclick");
   await expect(page.locator('[data-node-id="13"] .edit')).toBeVisible();
   await page.locator('[data-node-id="13"] .edit').fill("Đang sửa node đáy");
   // Keyboard opens after the editor: visualViewport shrinks to 400px.

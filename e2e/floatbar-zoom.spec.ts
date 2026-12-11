@@ -96,6 +96,7 @@ test("ADR 0060: mobile contextual bar stays docked above the dock through zoom-o
 
   await wheelZoomAtNode(page, -600);
   await wheelZoomAtNode(page, -300);
+  await wheelZoomAtNode(page, -300);
   const zoomedIn = await measureBar(page);
   expect(zoomedIn.zoom).toBeGreaterThan(1.2);
   expectDocked(zoomedIn, "zoomed in");
@@ -137,6 +138,7 @@ test("ADR 0060: mobile bar has no node anchoring to flip — docked position is 
   expect(Math.abs(zoomedOut.barBottom - atOne.barBottom)).toBeLessThanOrEqual(2);
 
   await wheelZoomAtNode(page, -600);
+  await wheelZoomAtNode(page, -300);
   await wheelZoomAtNode(page, -300);
   const zoomedIn = await measureBar(page);
   expect(zoomedIn.zoom).toBeGreaterThan(1.2);
