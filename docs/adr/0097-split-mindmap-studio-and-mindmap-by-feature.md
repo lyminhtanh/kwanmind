@@ -1,6 +1,6 @@
 # ADR 0097 — Tách `mindmap-studio.tsx` và `mindmap.ts` theo tính năng bằng các lát nhỏ an toàn
 
-## Tiến độ (cập nhật 2026-12-10)
+## Tiến độ (cập nhật 2026-12-11)
 
 Đã gộp vào `main`: slice 1 `serialize.ts` ([PR #281](https://github.com/lyminhtanh/kwanmind/pull/281)),
 slice 2 `due.ts` (#284), slice 3 `presentation.ts` (#285), slice 4 `node-media.ts` (#286),
@@ -24,11 +24,15 @@ cập nhật Tiến độ trước đó ([PR #320](https://github.com/lyminhtanh
 slice 20 extract `topDownLayoutOne` ([PR #321](https://github.com/lyminhtanh/kwanmind/pull/321)),
 L5 extract `useViewport` hook ([PR #322](https://github.com/lyminhtanh/kwanmind/pull/322)),
 L5 extract `useViewState` hook ([PR #323](https://github.com/lyminhtanh/kwanmind/pull/323)),
-L5 extract `useUiPrefs` hook ([PR #324](https://github.com/lyminhtanh/kwanmind/pull/324)).
-Đang mở: slice 21 extract `balancedLayoutOne` ([PR #326](https://github.com/lyminhtanh/kwanmind/pull/326)),
+L5 extract `useUiPrefs` hook ([PR #324](https://github.com/lyminhtanh/kwanmind/pull/324)),
+slice 21 extract `balancedLayoutOne` ([PR #326](https://github.com/lyminhtanh/kwanmind/pull/326)),
 L6 extract `useGuideFlow` hook ([PR #327](https://github.com/lyminhtanh/kwanmind/pull/327)),
 L6 extract `useSharedMap` hook ([PR #328](https://github.com/lyminhtanh/kwanmind/pull/328)),
-L6 extract `usePresentation` hook ([PR #329](https://github.com/lyminhtanh/kwanmind/pull/329)).
+L6 extract `usePresentation` hook ([PR #329](https://github.com/lyminhtanh/kwanmind/pull/329));
+cập nhật Tiến độ trước đó ([PR #330](https://github.com/lyminhtanh/kwanmind/pull/330)).
+Đang mở: slice 22 extract `radialLayoutOne` ([PR #331](https://github.com/lyminhtanh/kwanmind/pull/331)),
+L6 extract `useFeaturePanels` hook ([PR #332](https://github.com/lyminhtanh/kwanmind/pull/332)),
+L6 lát 1 extract `useLibrarySession` ([PR #333](https://github.com/lyminhtanh/kwanmind/pull/333)).
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 
