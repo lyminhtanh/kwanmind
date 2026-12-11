@@ -212,6 +212,9 @@ export function addTopic(
   parentId: number,
   lang: string,
   text = "Ý mới",
+  /** ADR 0102: preset default shape for topics created in the app only;
+   *  imported topics keep their stored shape (never passed here). */
+  shape?: TopicShape | null,
 ): { state: MapState; id: number } {
   const parent = getTopic(state, parentId);
   if (!parent) return { state, id: -1 };
@@ -229,7 +232,7 @@ export function addTopic(
     collapsed: false,
     icon: null,
     url: null,
-    shape: null,
+    shape: shape ?? null,
   };
   const withParent = patch(state, parentId, { collapsed: false });
   return {
@@ -243,10 +246,11 @@ export function addSibling(
   id: number,
   lang: string,
   text = "Ý mới",
+  shape?: TopicShape | null,
 ): { state: MapState; id: number } {
   const topic = getTopic(state, id);
   if (!topic || topic.parent === 0) return { state, id: -1 };
-  return addTopic(state, topic.parent, lang, text);
+  return addTopic(state, topic.parent, lang, text, shape);
 }
 
 /** Remove topics and their whole branches. The root (id 1) always stays. */

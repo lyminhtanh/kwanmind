@@ -54,6 +54,8 @@ export function nodePaint(palette: ExportPalette, root: boolean, a: BranchAssign
     case "outline": return { fill: palette.nodeBg, text: palette.nodeText, stroke: a.line, width: 2.5 };
     case "lines": return { fill: palette.nodeBg, text: palette.nodeText, stroke: palette.line, width: 1.5 };
     case "slate": return { fill: palette.nodeBg, text: palette.nodeText, stroke: a.line, width: 1.5 };
+    case "singleOutline": return { fill: palette.nodeBg, text: palette.nodeText, stroke: palette.line, width: 2.5 };
+    case "solid": return { fill: palette.nodeBg, text: palette.nodeText, stroke: palette.line, width: 1.5 };
   }
 }
 

@@ -1,9 +1,12 @@
-// User-created canvas styles (PO-ST): runtime palette data stored on this
-// device only, never in the File bản đồ. Pure helpers + localStorage adapter
-// so the same rules run in unit tests without a browser.
+// Canvas stylesheet state (ADR 0102): the device stores exactly one of the
+// 10 built-in presets. Legacy custom/gallery/sheet selections are migrated
+// once by builtin-stylesheets.ts and never written back. Pure helpers +
+// localStorage adapter so the same rules run in unit tests without a browser.
 
-import { galleryStyleById, isGalleryStyleId } from "./style-gallery.ts";
-import { isStyleSheetId, styleSheetById, type StyleSheet } from "./style-sheet.ts";
+import {
+  BUILTIN_STYLESHEET_IDS,
+  migrateCanvasStylesSelection,
+} from "./builtin-stylesheets.ts";
 
 export interface CanvasStyleColors {
   bg: string;
@@ -12,41 +15,23 @@ export interface CanvasStyleColors {
   line: string;
   root: string;
   progress: string;
-  /** Branch-hull pair (ADR 0036). Optional for styles saved before
-   *  hulls existed: absent → exports fall back to `line`. */
   hullLine?: string;
   hullFill?: string;
-}
-
-export interface CustomCanvasStyle {
-  id: string;
-  name: string;
-  colors: CanvasStyleColors;
 }
 
 export interface CanvasStylesState {
   v: 1;
   selected: string;
-  styles: CustomCanvasStyle[];
+  styles: [];
 }
 
 export const CANVAS_STYLES_KEY = "kwanmind.canvasStyles.v1";
-export const MAX_CUSTOM_STYLES = 20;
-export const BUILTIN_STAGE_STYLES = ["mono", "sky", "warm", "night"] as const;
-export type BuiltinStageStyle = (typeof BUILTIN_STAGE_STYLES)[number];
+export const CANVAS_STYLES_NOTICED_KEY = "kwanmind.canvasStyles0102Noticed";
+export const BUILTIN_STAGE_STYLES: readonly string[] = ["bright-white","warm-paper","sky-blue","forest","lavender","night","graphite","deep-teal","ember","high-contrast"];
 
 const COLOR_KEYS: (keyof CanvasStyleColors)[] = [
-  "bg",
-  "nodeBg",
-  "nodeText",
-  "line",
-  "root",
-  "progress",
+  "bg", "nodeBg", "nodeText", "line", "root", "progress",
 ];
-
-export function defaultCanvasStylesState(): CanvasStylesState {
-  return { v: 1, selected: "mono", styles: [] };
-}
 
 /** Normalize #RGB/#RRGGBB to lowercase #rrggbb; null when invalid. */
 export function normalizeHexColor(value: unknown): string | null {
@@ -82,213 +67,87 @@ export function normalizeCanvasColors(
   return out;
 }
 
-function isBuiltinSelected(selected: unknown): selected is BuiltinStageStyle {
-  return (
-    typeof selected === "string" &&
-    (BUILTIN_STAGE_STYLES as readonly string[]).includes(selected)
-  );
+export function defaultCanvasStylesState(): CanvasStylesState {
+  return { v: 1, selected: "bright-white", styles: [] };
 }
 
 /** Minimum WCAG contrast for readable node text (ADR 0042, raised from 4.5). */
 export const MIN_TEXT_CONTRAST = 7;
 
-/** True when both guarded text pairs (nodeText on nodeBg/bg) reach the gate. */
-export function palettePassesContrast(colors: CanvasStyleColors): boolean {
-  const r = paletteContrast(colors);
-  return Math.min(r.nodeOnNode, r.nodeOnStage) >= MIN_TEXT_CONTRAST;
+export interface ParsedCanvasStyles {
+  state: CanvasStylesState;
+  /** Name of a dropped legacy custom/gallery/sheet style, if any (notice once). */
+  legacyOldName: string | null;
+}
+
+export function parseCanvasStylesWithMigration(
+  raw: string | null,
+  themeRaw?: string | null,
+): ParsedCanvasStyles {
+  const fallback = defaultCanvasStylesState();
+  if (!raw) {
+    // Q1: a stored ThemeMode "contrast" maps to the high-contrast preset
+    // (and the theme itself to dark, handled in theme.ts/useUiPrefs).
+    if (themeRaw === "contrast") return { state: { v: 1, selected: "high-contrast", styles: [] }, legacyOldName: null };
+    return { state: fallback, legacyOldName: null };
+  }
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return { state: fallback, legacyOldName: null }; }
+  if (!parsed || typeof parsed !== "object") return { state: fallback, legacyOldName: null };
+  const obj = parsed as Record<string, unknown>;
+  // Keep valid legacy customs ONLY as migration input (bg + name); they are
+  // never carried into the new state.
+  const customs: { id: string; name: string; colors: CanvasStyleColors }[] = [];
+  if (Array.isArray(obj.styles)) {
+    for (const entry of obj.styles) {
+      if (!entry || typeof entry !== "object") continue;
+      const e = entry as Record<string, unknown>;
+      if (typeof e.id !== "string" || !e.id) continue;
+      const colors = normalizeCanvasColors(e.colors);
+      if (!colors) continue;
+      if (!palettePassesContrast(colors)) continue;
+      const name = typeof e.name === "string" && e.name.trim() ? e.name.trim() : "Phong cách mới";
+      customs.push({ id: e.id, name, colors });
+    }
+  }
+  const mig = migrateCanvasStylesSelection(obj.selected, customs);
+  // Q1: stored contrast theme wins over a merely-stage legacy selection,
+  // but an explicit legacy custom/gallery/sheet downgrade still notices.
+  const selected = themeRaw === "contrast" && !mig.legacyDowngrade ? "high-contrast" : mig.selected;
+  return { state: { v: 1, selected, styles: [] }, legacyOldName: mig.legacyDowngrade ? mig.oldName : null };
 }
 
 export function parseCanvasStyles(raw: string | null): CanvasStylesState {
-  const fallback = defaultCanvasStylesState();
-  if (!raw) return fallback;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return fallback;
-  }
-  if (!parsed || typeof parsed !== "object") return fallback;
-  const obj = parsed as Record<string, unknown>;
-  if (obj.v !== 1 || !Array.isArray(obj.styles)) return fallback;
-  const styles: CustomCanvasStyle[] = [];
-  for (const entry of obj.styles) {
-    if (!entry || typeof entry !== "object") continue;
-    const e = entry as Record<string, unknown>;
-    if (typeof e.id !== "string" || !e.id) continue;
-    const colors = normalizeCanvasColors(e.colors);
-    if (!colors) continue;
-    // ADR 0042: stored styles below the 7:1 gate are dropped, never applied.
-    if (!palettePassesContrast(colors)) continue;
-    const name =
-      typeof e.name === "string" && e.name.trim() ? e.name.trim() : "Phong cách mới";
-    styles.push({ id: e.id, name, colors });
-    if (styles.length >= MAX_CUSTOM_STYLES) break;
-  }
-  let selected = "mono";
-  if (isBuiltinSelected(obj.selected)) selected = obj.selected;
-  else if (
-    typeof obj.selected === "string" &&
-    obj.selected.startsWith("gallery:") &&
-    isGalleryStyleId(obj.selected.slice("gallery:".length))
-  ) {
-    selected = obj.selected;
-  } else if (
-    typeof obj.selected === "string" &&
-    obj.selected.startsWith("sheet:") &&
-    isStyleSheetId(obj.selected.slice("sheet:".length))
-  ) {
-    selected = obj.selected;
-  } else if (
-    typeof obj.selected === "string" &&
-    obj.selected.startsWith("custom:") &&
-    styles.some((s) => `custom:${s.id}` === obj.selected)
-  ) {
-    selected = obj.selected;
-  }
-  return { v: 1, selected, styles: styles.slice(0, MAX_CUSTOM_STYLES) };
+  return parseCanvasStylesWithMigration(raw).state;
 }
 
-export function loadCanvasStyles(): CanvasStylesState {
+export function loadCanvasStyles(): ParsedCanvasStyles {
   try {
-    if (typeof window === "undefined") return defaultCanvasStylesState();
-    return parseCanvasStyles(window.localStorage.getItem(CANVAS_STYLES_KEY));
+    if (typeof window === "undefined") return { state: defaultCanvasStylesState(), legacyOldName: null };
+    return parseCanvasStylesWithMigration(
+      window.localStorage.getItem(CANVAS_STYLES_KEY),
+      window.localStorage.getItem("kwanmind.theme"),
+    );
   } catch {
-    return defaultCanvasStylesState();
+    return { state: defaultCanvasStylesState(), legacyOldName: null };
   }
 }
 
 export function saveCanvasStyles(state: CanvasStylesState): void {
   try {
     if (typeof window === "undefined") return;
-    window.localStorage.setItem(CANVAS_STYLES_KEY, JSON.stringify(state));
-  } catch {
-    // Storage full/blocked: keep the in-memory state only.
-  }
+    window.localStorage.setItem(CANVAS_STYLES_KEY, JSON.stringify({ v: 1, selected: state.selected, styles: [] }));
+  } catch {}
 }
 
-export function customStyleById(
-  state: CanvasStylesState,
-  id: string,
-): CustomCanvasStyle | null {
-  return state.styles.find((s) => s.id === id) ?? null;
+export function selectCanvasStyle(state: CanvasStylesState, selected: string): CanvasStylesState {
+  return BUILTIN_STYLESHEET_IDS.includes(selected) ? { v: 1, selected, styles: [] } : state;
 }
 
-export function selectedCustomStyle(
-  state: CanvasStylesState,
-): CustomCanvasStyle | null {
-  if (!state.selected.startsWith("custom:")) return null;
-  return customStyleById(state, state.selected.slice("custom:".length));
-}
-
-/** Shipped gallery style selected on this device (ADR 0039), if any. */
-export function selectedGalleryStyle(state: CanvasStylesState) {
-  if (!state.selected.startsWith("gallery:")) return null;
-  return galleryStyleById(state.selected.slice("gallery:".length));
-}
-
-/** Shipped style sheet selected on this device (ADR 0069), if any. */
-export function selectedStyleSheet(state: CanvasStylesState): StyleSheet | null {
-  if (!state.selected.startsWith("sheet:")) return null;
-  return styleSheetById(state.selected.slice("sheet:".length));
-}
-
-export function uniqueStyleName(
-  state: CanvasStylesState,
-  base: string,
-  excludeId?: string,
-): string {
-  const wanted = base.trim() || "Phong cách mới";
-  const taken = new Set(
-    state.styles.filter((s) => s.id !== excludeId).map((s) => s.name),
-  );
-  if (!taken.has(wanted)) return wanted;
-  for (let n = 2; ; n++) {
-    const candidate = `${wanted} ${n}`;
-    if (!taken.has(candidate)) return candidate;
-  }
-}
-
-/** Create a custom style; null at the cap or on invalid colors. Selects it. */
-export function createCustomStyle(
-  state: CanvasStylesState,
-  name: string,
-  colors: CanvasStyleColors,
-  id: string,
-): CanvasStylesState | null {
-  if (state.styles.length >= MAX_CUSTOM_STYLES) return null;
-  const normalized = normalizeCanvasColors(colors);
-  if (!normalized) return null;
-  if (!palettePassesContrast(normalized)) return null;
-  const style: CustomCanvasStyle = {
-    id,
-    name: uniqueStyleName(state, name),
-    colors: normalized,
-  };
-  return {
-    v: 1,
-    selected: `custom:${id}`,
-    styles: [...state.styles, style],
-  };
-}
-
-/** Update an existing custom style's name/colors; selection unchanged. */
-export function updateCustomStyle(
-  state: CanvasStylesState,
-  id: string,
-  name: string,
-  colors: CanvasStyleColors,
-): CanvasStylesState | null {
-  const normalized = normalizeCanvasColors(colors);
-  if (!normalized) return null;
-  if (!palettePassesContrast(normalized)) return null;
-  if (!customStyleById(state, id)) return null;
-  return {
-    ...state,
-    styles: state.styles.map((s) =>
-      s.id === id
-        ? { ...s, name: uniqueStyleName(state, name, id), colors: normalized }
-        : s,
-    ),
-  };
-}
-
-/** Delete a style; deleting the selected one falls back to Mono. */
-export function deleteCustomStyle(
-  state: CanvasStylesState,
-  id: string,
-): CanvasStylesState {
-  const styles = state.styles.filter((s) => s.id !== id);
-  return {
-    v: 1,
-    styles,
-    selected: state.selected === `custom:${id}` ? "mono" : state.selected,
-  };
-}
-
-export function selectCanvasStyle(
-  state: CanvasStylesState,
-  selected: string,
-): CanvasStylesState {
-  if (isBuiltinSelected(selected)) return { ...state, selected };
-  if (
-    selected.startsWith("gallery:") &&
-    isGalleryStyleId(selected.slice("gallery:".length))
-  ) {
-    return { ...state, selected };
-  }
-  if (
-    selected.startsWith("sheet:") &&
-    isStyleSheetId(selected.slice("sheet:".length))
-  ) {
-    return { ...state, selected };
-  }
-  if (
-    selected.startsWith("custom:") &&
-    customStyleById(state, selected.slice("custom:".length))
-  ) {
-    return { ...state, selected };
-  }
-  return state;
+/** True when both guarded text pairs reach the 7:1 gate. */
+export function palettePassesContrast(colors: CanvasStyleColors): boolean {
+  const r = paletteContrast(colors);
+  return Math.min(r.nodeOnNode, r.nodeOnStage) >= MIN_TEXT_CONTRAST;
 }
 
 function luminance(hex: string): number {

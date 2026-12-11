@@ -5,7 +5,7 @@ import { contrastRatio } from "./canvas-styles.ts";
 
 // ADR 0042 contrast gate: parse the real tokens.css and assert every
 // readable-text pair reaches 7:1 and every meaningful non-text pair 3:1,
-// in all three themes (light / dark / contrast). Auto-dark duplicates the
+// in light/dark (ADR 0102 dropped the contrast theme). Auto-dark duplicates the
 // dark block, so it is covered by the same values.
 const css = readFileSync(new URL("../app/tokens.css", import.meta.url), "utf8");
 
@@ -32,12 +32,11 @@ function blockVars(anchor) {
 const THEMES = {
   light: blockVars(":root {\n  --bg:"),
   dark: blockVars(':root[data-theme="dark"]'),
-  contrast: blockVars(':root[data-theme="contrast"]'),
 };
 const TEXT_FGS = ["ink", "muted", "danger", "success", "accent"];
 const TEXT_BGS = ["bg", "surface", "chip"];
 
-test("ADR 0042: theme text pairs >= 7:1 on bg/surface/chip in light/dark/contrast", () => {
+test("ADR 0042: theme text pairs >= 7:1 on bg/surface/chip in light/dark", () => {
   const lines = [];
   for (const [theme, vars] of Object.entries(THEMES)) {
     for (const fg of TEXT_FGS) for (const bg of TEXT_BGS) {

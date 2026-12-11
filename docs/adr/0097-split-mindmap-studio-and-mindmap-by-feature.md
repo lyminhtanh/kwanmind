@@ -62,13 +62,28 @@ cập nhật Tiến độ 15 ([PR #359](https://github.com/lyminhtanh/kwanmind/p
 feat(deploy) Cloudflare Pages direct upload — ADR 0100 trên `main` ([PR #360](https://github.com/lyminhtanh/kwanmind/pull/360)),
 feat(telemetry) batch 1 errors-only + ADR 0099 ([PR #362](https://github.com/lyminhtanh/kwanmind/pull/362)),
 feat(telemetry) setup wizard + PO-Q1 (ADR 0099) ([PR #364](https://github.com/lyminhtanh/kwanmind/pull/364)),
-L6 lát 4 `useLibrarySession` jump/trim/clear history ([PR #358](https://github.com/lyminhtanh/kwanmind/pull/358)).
-Đang mở (đọc lúc 2026-12-11T05:25Z):
+L6 lát 4 `useLibrarySession` jump/trim/clear history ([PR #358](https://github.com/lyminhtanh/kwanmind/pull/358)),
 test e2e hint-sequence guard trước extract `useHints` (L7) ([PR #357](https://github.com/lyminhtanh/kwanmind/pull/357)),
 cập nhật Tiến độ 16 ([PR #361](https://github.com/lyminhtanh/kwanmind/pull/361)),
-docs ADR Pomodoro miniapp ([PR #363](https://github.com/lyminhtanh/kwanmind/pull/363)) — lưu ý: số ADR Pomodoro trên PR #363/#366 đang trùng 0100 với ADR Cloudflare đã có trên `main`, chờ đổi số phía PR Pomodoro, Tiến độ này không gán số mới,
+docs ADR Pomodoro miniapp ([PR #363](https://github.com/lyminhtanh/kwanmind/pull/363)),
+docs(glossary) Pomodoro drift ([PR #366](https://github.com/lyminhtanh/kwanmind/pull/366)),
+cập nhật Tiến độ 17 ([PR #367](https://github.com/lyminhtanh/kwanmind/pull/367)),
 refactor(0097-l7) move `openCtxMenu`/`openEmptyCtxMenu` vào `useMenus` ([PR #365](https://github.com/lyminhtanh/kwanmind/pull/365)),
-docs(glossary) Pomodoro drift ([PR #366](https://github.com/lyminhtanh/kwanmind/pull/366)).
+L7 lát 1 `useHints` hint store ([PR #368](https://github.com/lyminhtanh/kwanmind/pull/368)),
+docs(adr) bản đồ mẫu Việt Nam ba miền thay Next Token Prediction ([PR #369](https://github.com/lyminhtanh/kwanmind/pull/369)),
+fix(sample-chip) nút đóng rõ ràng + CTA rõ nghĩa trên mobile ([PR #370](https://github.com/lyminhtanh/kwanmind/pull/370)),
+docs(adr) PO: two-section settings UI (Theme + 10 built-in stylesheets) ([PR #371](https://github.com/lyminhtanh/kwanmind/pull/371)),
+docs(release) bản nháp CHANGELOG 1.2.0 — chưa tạo tag ([PR #374](https://github.com/lyminhtanh/kwanmind/pull/374)),
+docs(readme) README chuẩn production, link trực tiếp về kwanmind.pages.dev ([PR #375](https://github.com/lyminhtanh/kwanmind/pull/375)),
+docs(images) production screenshots for the new README ([PR #376](https://github.com/lyminhtanh/kwanmind/pull/376)),
+docs dùng bộ ảnh mới `docs/images/` cho README ([PR #377](https://github.com/lyminhtanh/kwanmind/pull/377)),
+chore tạm bỏ Vercel deploy job ([PR #378](https://github.com/lyminhtanh/kwanmind/pull/378)),
+docs(adr) 0050 hosted folder sync thay Drive OAuth trên static hosts ([PR #379](https://github.com/lyminhtanh/kwanmind/pull/379)),
+feat(cloud) hosted folder sync per ADR 0050 ([PR #380](https://github.com/lyminhtanh/kwanmind/pull/380)),
+docs(adr) PO plan: điểm neo thị giác + premium mobile canvas ([PR #381](https://github.com/lyminhtanh/kwanmind/pull/381)).
+Đang mở (đọc lúc 2026-12-11, `gh`):
+feat(sample) bản đồ mẫu Việt Nam ba miền thay Next Token Prediction ([PR #372](https://github.com/lyminhtanh/kwanmind/pull/372)) — CI còn FAILURE,
+feat(settings) 2 section Theme + Stylesheet, 10 preset dựng sẵn, bỏ custom editor ([PR #373](https://github.com/lyminhtanh/kwanmind/pull/373)) — CI còn FAILURE.
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 
