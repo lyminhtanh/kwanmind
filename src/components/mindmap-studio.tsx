@@ -4294,7 +4294,7 @@ export function MindmapStudio() {
                       onDoubleClick={(e) => e.stopPropagation()}
                     >
                       {showSampleChip && selTopic.id === 1 ? null : (
-                      <button aria-label={t.child} title={t.child} disabled={locked} onClick={() => addChildAndEdit(sel)}>
+                      <button className="km-float-primary" aria-label={t.child} title={t.child} disabled={locked} onClick={() => addChildAndEdit(sel)}>
                         <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.floatChild}</span>
                       </button>
                       )}

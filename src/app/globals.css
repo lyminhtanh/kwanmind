@@ -290,6 +290,17 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 @media (prefers-reduced-motion: reduce) { .km-floatbar { transition: none; } }
 .km-floatbar > button, .km-floatbar .km-popwrap > button { width: auto; min-width: var(--control-min); min-height: var(--control-min); padding: calc(var(--space-xs) * 1.5) calc(var(--space-xs) * 2.5); position: relative; flex: none; }
 .km-floatbar .km-docklab { overflow-wrap: normal; }
+/* ADR 0104 §7 CTA-1 (Kwantalk-style hierarchy): exactly one dark Primary pill
+   ("Thêm Chủ đề con", ink-on-bg reversed — the same token pair as .km-seg
+   button.on / .km-samplechip-btn, so it passes the ADR 0042 contrast gate in
+   both themes); every other floatbar action is a Secondary chip pill. The
+   generic button.on ink fill is overridden here so toggle state (aria-pressed
+   + label) never creates a second dark pill. The ⋯ popwrap button keeps its
+   chip/icon-only style. Anchor/flip/pan-dim (slice 2) untouched. */
+.km-floatbar > button { background: var(--chip); color: var(--ink); }
+.km-floatbar > button.on, .km-floatbar > button.on:hover { background: var(--chip); color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.km-floatbar > button.km-float-primary, .km-floatbar > button.km-float-primary:hover { background: var(--ink); color: var(--bg); flex-direction: row; flex: none; gap: var(--space-xs); font-weight: 600; white-space: nowrap; }
+.km-floatbar > button.km-float-primary .km-docklab { white-space: nowrap; }
 .km-badge { position: absolute; top: 3px; right: 5px; font-size: calc(var(--text-node-sub) * 0.73); color: var(--accent); pointer-events: none; }
 .km-tbpop { top: calc(100% + 6px); left: auto; right: 0; width: max-content; min-width: 190px; }
 .km-seph { width: auto; height: 1px; margin: var(--space-xs) 2px; }
