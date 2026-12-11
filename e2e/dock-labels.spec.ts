@@ -49,7 +49,7 @@ test("overflow (⋯) menu stays inside a short viewport and scrolls internally (
 test("sample map: only the sample-chip CTA asks to add the first topic (audit A mục 8)", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".km-samplechip")).toBeVisible();
-  await expect(page.locator(".km-samplechip-btn")).toContainText(/Thêm chủ đề đầu tiên/);
+  await expect(page.locator(".km-samplechip-btn")).toContainText(/Thêm Chủ đề của bạn vào Bản đồ mẫu/);
   // The root floatbar's competing "+ Add child topic" CTA stays hidden while
   // the sample chip is shown; other topics keep theirs.
   await expect(page.locator(".km-floatbar button[aria-label='＋ Chủ đề con']")).toHaveCount(0);
