@@ -23,9 +23,9 @@ test("desktop: rail + detail, footer primary follows tab, warnings stay in their
   // Initial focus lands inside the modal.
   await expect(dialog.getByRole("button", { name: "Đóng", exact: true }).first()).toBeFocused();
   await expect(dialog).toContainText("Next Token Prediction");
-  // File tab is default; footer primary repeats Export.
+  // File tab is default; Export lives in the card only (no footer repeat, audit C).
   await expect(dialog.locator(".km-iocard")).toContainText("File và dán JSON");
-  await expect(dialog.locator(".km-iofoot").getByRole("button", { name: "Tải file JSON" })).toBeVisible();
+  await expect(dialog.locator(".km-iofoot").getByRole("button", { name: "Tải file JSON" })).toHaveCount(0);
   await expect(dialog.locator(".km-iocard").getByRole("button", { name: "Xuất ra ô" })).toBeVisible();
   // OPML lossy warning lives only in the OPML tab.
   await dialog.getByRole("button", { name: "Trao đổi định dạng (OPML)" }).click();
