@@ -1,0 +1,20 @@
+name = "kwanmind-telemetry"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+# D1 binding: create the database (owner step, PO-Q1), then add its id here.
+#   npx wrangler d1 create kwanmind-telemetry
+#   npx wrangler d1 execute kwanmind-telemetry --file=schema.sql
+[[d1_databases]]
+binding = "DB"
+database_name = "kwanmind-telemetry"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[vars]
+# Set to "false" to flip the kill-switch off instantly (client stops sending).
+TELEMETRY_ENABLED = "true"
+# Comma-separated extra origins on top of the built-in app origins; never "*".
+ALLOWED_ORIGINS = ""
+
+# Secrets (names only here; set values with wrangler, never commit them):
+#   npx wrangler secret put TELEMETRY_INGEST_TOKEN

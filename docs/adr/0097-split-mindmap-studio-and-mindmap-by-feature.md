@@ -40,7 +40,9 @@ L7 lát 12 extract `useMenus` hook ([PR #337](https://github.com/lyminhtanh/kwan
 L5 extract `useTemplates` hook ([PR #338](https://github.com/lyminhtanh/kwanmind/pull/338)),
 L6 lát 2 hist refs/toasts + undo/redo vào `useLibrarySession` ([PR #339](https://github.com/lyminhtanh/kwanmind/pull/339)),
 L6 lát 2 extract cloud file helpers ([PR #340](https://github.com/lyminhtanh/kwanmind/pull/340)),
-L6 lát 3 commit/edit/pick/paste/find-replace vào `useLibrarySession` ([PR #348](https://github.com/lyminhtanh/kwanmind/pull/348));
+L6 lát 3 commit/edit/pick/paste/find-replace vào `useLibrarySession` ([PR #348](https://github.com/lyminhtanh/kwanmind/pull/348)),
+refactor(0097) extract discover scan/import vào `useCloudLink` ([PR #352](https://github.com/lyminhtanh/kwanmind/pull/352)),
+slice 24 move `radialLayout` wrapper → `radial-layout.ts` ([PR #353](https://github.com/lyminhtanh/kwanmind/pull/353));
 cập nhật Tiến độ trước đó ([PR #344](https://github.com/lyminhtanh/kwanmind/pull/344));
 các PR audit đã gộp: C-detail ([PR #341](https://github.com/lyminhtanh/kwanmind/pull/341)),
 B-mobile ([PR #342](https://github.com/lyminhtanh/kwanmind/pull/342)),
@@ -51,11 +53,12 @@ audit B-mobile mục 1/3/5 ([PR #347](https://github.com/lyminhtanh/kwanmind/pul
 audit C low mục 4/6/11/12/13 ([PR #349](https://github.com/lyminhtanh/kwanmind/pull/349)),
 audit A mục 6-8 ([PR #350](https://github.com/lyminhtanh/kwanmind/pull/350)),
 audit B #6 ([PR #351](https://github.com/lyminhtanh/kwanmind/pull/351)),
-L6 lát 3 extract discover scan/import vào `useCloudLink` ([PR #352](https://github.com/lyminhtanh/kwanmind/pull/352)),
+<L6 lát 3 extract discover scan/import vào `useCloudLink` ([PR #352](https://github.com/lyminhtanh/kwanmind/pull/352)),
 slice 24 move `radialLayout` wrapper → `radial-layout.ts` ([PR #353](https://github.com/lyminhtanh/kwanmind/pull/353));
 cập nhật Tiến độ trước đó ([PR #354](https://github.com/lyminhtanh/kwanmind/pull/354)).
-Đang mở (đọc lúc 2026-12-11T04:11Z): L6 lát 4 extract cloud save/open/persist vào `useCloudLink` ([PR #355](https://github.com/lyminhtanh/kwanmind/pull/355)),
-cập nhật Tiến độ 14 ([PR #356](https://github.com/lyminhtanh/kwanmind/pull/356)),
+Đã gộp: L6 lát 4 extract cloud save/open/persist vào `useCloudLink` ([PR #355](https://github.com/lyminhtanh/kwanmind/pull/355)),
+cập nhật Tiến độ 14 ([PR #356](https://github.com/lyminhtanh/kwanmind/pull/356)).
+Đang mở (đọc lúc 2026-12-11T04:11Z):
 test e2e hint-sequence guard trước extract `useHints` (L7) ([PR #357](https://github.com/lyminhtanh/kwanmind/pull/357)),
 L6 lát 4 `useLibrarySession` — jump/trim/clear history ([PR #358](https://github.com/lyminhtanh/kwanmind/pull/358)).
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
