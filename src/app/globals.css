@@ -597,6 +597,17 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 /* Style gallery swatches (ADR 0039): layout from tokens; swatch colors are
    shipped palette data applied inline per style, never hex in CSS. */
 /* ADR 0094 minimap: read-only gated overview, top-end corner, tokens only. */
+.km-stagewrap { position: relative; }
+.km-mobilecrumbs { display: none; }
+@media (max-width: 560px) {
+  .km-mobilecrumbs { display: flex; align-items: center; position: absolute; z-index: var(--z-floatbar); top: var(--space-xs); left: var(--space-xs); right: calc(var(--minimap-w-mobile) + var(--space-md) * 2 + var(--space-xs) * 2); min-height: var(--control-min); padding-inline: var(--space-sm); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-pill); box-shadow: var(--shadow); font-size: var(--text-control); color: var(--muted); overflow: hidden; }
+  .km-mcrumb-seg { display: inline-flex; align-items: center; min-width: 0; flex: 0 1 auto; }
+  .km-mcrumb-seg:last-child { flex: 1 1 auto; }
+  .km-mcrumb-sep { flex: none; padding-inline: var(--space-xs); color: var(--muted); }
+  .km-mcrumb-btn { padding-inline: var(--space-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(var(--space-xl) * 4); }
+  .km-mcrumb-cur { color: var(--accent); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline: var(--space-xs); }
+  .km-minimap-hint { display: none; }
+}
 .km-minimap { position: absolute; z-index: var(--z-floatbar); pointer-events: auto; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md, 8px); box-shadow: var(--shadow); padding: var(--space-xs); cursor: pointer; animation: km-minimap-fade .15s ease-out; }
 @keyframes km-minimap-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .km-minimap { animation: none; } }
