@@ -2296,14 +2296,25 @@ test("PO-CV/PO-CS desktop first load: whole tree inside the fit safe area, centr
   const minY = Math.min(...g.nodes.map((n) => n.y));
   const maxY = Math.max(...g.nodes.map((n) => n.bottom));
   // Safe insets (ADR 0067): 24 sides/top, measured dock height + 16 at bottom.
+  // Audit A-desktop #2: while the Bản mẫu chip is open the fit also reserves
+  // its band above the dock, so the visible-area bottom rises by that band.
   const dockH = await page.evaluate(() => document.querySelector(".km-dockw")!.getBoundingClientRect().height);
+  const chipBand = await page.evaluate(() => {
+    const chip = document.querySelector(".km-samplechip");
+    const stage = document.querySelector(".km-stage");
+    if (!chip || !stage) return 0;
+    const cr = chip.getBoundingClientRect();
+    const sr = stage.getBoundingClientRect();
+    return Math.max(0, sr.bottom - cr.top);
+  });
+  const fitBottom = Math.max(dockH + 16, chipBand ? chipBand + 40 : 0);
   expect(minX).toBeGreaterThanOrEqual(g.stage.x + 22);
   expect(maxX).toBeLessThanOrEqual(g.stage.x + g.stage.width - 22);
   expect(minY).toBeGreaterThanOrEqual(g.stage.y + 22);
-  expect(maxY).toBeLessThanOrEqual(g.stage.y + g.stage.height - (dockH + 16) + 2);
+  expect(maxY).toBeLessThanOrEqual(g.stage.y + g.stage.height - fitBottom + 2);
   // Tree centre on the visible-area centre (both axes).
   const visibleCx = g.stage.x + g.stage.width / 2;
-  const visibleCy = g.stage.y + 24 + (g.stage.height - 24 - (dockH + 16)) / 2;
+  const visibleCy = g.stage.y + 24 + (g.stage.height - 24 - fitBottom) / 2;
   expect(Math.abs((minX + maxX) / 2 - visibleCx)).toBeLessThan(35);
   expect(Math.abs((minY + maxY) / 2 - visibleCy)).toBeLessThan(35);
   // The long leaf reads in full (wrapped in its widened node), not truncated.
@@ -2329,6 +2340,44 @@ test("PO-CS full-bleed also holds at 1440x900 with the tree fitted inside the sa
   const dockH2 = await page.evaluate(() => document.querySelector(".km-dockw")!.getBoundingClientRect().height);
   expect(maxY).toBeLessThanOrEqual(g.stage.y + g.stage.height - (dockH2 + 16) + 2);
   expect(maxX).toBeLessThanOrEqual(g.stage.x + g.stage.width - 14);
+});
+
+test("Audit A-desktop #1/#2 first load 1440x900: welcome compact bottom-right, lowest Nhánh clears the Bản mẫu chip", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.locator('[data-node-id="1"]')).toBeVisible();
+  // The spec seeds a returning user; clear it and reload for the first-open line.
+  await page.evaluate(() => localStorage.removeItem("kwanmind.welcome.v1"));
+  await page.reload();
+  await expect(page.locator('[data-node-id="1"]')).toBeVisible();
+  await page.waitForTimeout(400);
+  // and does not cover the top bar.
+  const welcome = page.locator(".km-welcome");
+  await expect(welcome).toBeVisible();
+  const wb = await welcome.boundingBox();
+  if (!wb) throw new Error("welcome box missing");
+  expect(wb.x + wb.width).toBeGreaterThan(1200);
+  expect(wb.width).toBeLessThanOrEqual(430);
+  expect(wb.y).toBeGreaterThan(400);
+  const radius = await welcome.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+  expect(radius).toBe("20px");
+  // Dismiss it, then the whole fitted tree must be clear of the Bản mẫu chip.
+  await page.locator(".km-welcome-close").click();
+  await page.waitForTimeout(300);
+  const overlap = await page.evaluate(() => {
+    const chip = document.querySelector(".km-samplechip");
+    if (!chip) return { chip: false, hits: [] as string[] };
+    const cr = chip.getBoundingClientRect();
+    const hits: string[] = [];
+    for (const n of document.querySelectorAll(".km-node")) {
+      const r = n.getBoundingClientRect();
+      const hit = r.left < cr.right && r.right > cr.left && r.top < cr.bottom && r.bottom > cr.top;
+      if (hit) hits.push(n.textContent?.trim().slice(0, 40) ?? "");
+    }
+    return { chip: true, hits };
+  });
+  expect(overlap.chip).toBe(true);
+  expect(overlap.hits).toEqual([]);
 });
 
 test("PO-CV resize keeps the view centre in map coordinates (no re-fit)", async ({ page }) => {
