@@ -574,6 +574,7 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   // Docked floatbar covers the bottom-centre stage; select via pointerdown dispatch.
   // Selection is on pointerdown; fire at the node centre (dispatch click is ignored).
   const tapNode = async (id: string) => {
+    await expect(page.locator(`[data-node-id="${id}"]`)).toBeVisible();
     const box = await page.locator(`[data-node-id="${id}"]`).boundingBox();
     if (!box) throw new Error("node missing");
     await firePointer(page, "pointerdown", 91, box.x + box.width / 2, box.y + box.height / 2, false, `[data-node-id="${id}"]`);
