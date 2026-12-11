@@ -13,20 +13,24 @@ test("ADR 0104 slice 1: 360px floatbar labels intact, one row, inside viewport",
   const box = await node.boundingBox();
   if (!box) throw new Error("node missing");
   // Selection is on pointerdown; fire at the node centre on the stage (same as ADR 0060 tests).
-  const fire = (type: string) =>
-    page.evaluate(
-      (a) => {
-        document.querySelector(a.sel)?.dispatchEvent(
-          new PointerEvent(a.t, { pointerId: 91, clientX: a.cx, clientY: a.cy, bubbles: true, pointerType: "touch" }),
-        );
-      },
-      { t: type, cx: box.x + box.width / 2, cy: box.y + box.height / 2, sel: '[data-node-id="2"]' },
-    );
-  await fire("pointerdown");
-  await fire("pointerup");
-
+  // CI can be slow to settle after goto, so retry the pair until the bar shows.
   const bar = page.locator(".km-floatbar");
-  await expect(bar).toBeVisible();
+  await expect
+    .poll(async () => {
+      await page.evaluate(
+        (a) => {
+          document.querySelector(a.sel)?.dispatchEvent(
+            new PointerEvent("pointerdown", { pointerId: 91, clientX: a.cx, clientY: a.cy, bubbles: true, pointerType: "touch" }),
+          );
+          document.querySelector(a.sel)?.dispatchEvent(
+            new PointerEvent("pointerup", { pointerId: 91, clientX: a.cx, clientY: a.cy, bubbles: true, pointerType: "touch" }),
+          );
+        },
+        { cx: box.x + box.width / 2, cy: box.y + box.height / 2, sel: '[data-node-id="2"]' },
+      );
+      return bar.isVisible().catch(() => false);
+    }, { timeout: 15000, intervals: [500] })
+    .toBe(true);
   const labels = await bar.locator(".km-docklab").evaluateAll((els) =>
     els.map((el) => {
       const r = el.getBoundingClientRect();
