@@ -134,11 +134,7 @@ import { type ThemeMode } from "@/lib/theme";
 import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import {
-  buildMapStateFromUserTemplate,
-  checkUserTemplateSave,
   loadUserTemplatesFromStorage,
-  saveUserTemplatesToStorage,
-  snapshotAsUserTemplate,
   type UserTemplate,
 } from "@/lib/templates/user-templates";
 import {
@@ -159,14 +155,10 @@ const GuidePanel = dynamic(
   { ssr: false },
 );
 import {
-  deleteCloudLink,
-  listCloudLinks,
-  putCloudLink,
   type CloudHandleLike,
-  type CloudLinkRecord,
   type DriveCloudLinkRecord,
 } from "@/lib/cloud-link";
-import { deriveCloudStatus, type CloudLastErrorKind } from "@/lib/cloud-status";
+import { deriveCloudStatus } from "@/lib/cloud-status";
 import {
   createCustomStyle,
   customStyleById,
@@ -200,7 +192,7 @@ import {
   storedDriveEmail,
 } from "@/lib/drive/auth";
 import { downloadDriveFileText, ensureKwanmindDriveFolder, listDriveFiles, uploadDriveFile } from "@/lib/drive/drive";
-import { findUnlinkedDriveFiles, type DriveCandidate } from "@/lib/drive/discover";
+import { findUnlinkedDriveFiles } from "@/lib/drive/discover";
 import { INITIAL_DRIVE, runDrive, type DriveEvent, type DriveServices, type DriveState } from "@/lib/guide/flow/drive-flow";
 import { DRIVE_STORAGE_KEY, loadDrive, saveDrive } from "@/lib/guide/flow/drive-storage";
 import { commandsForEnabledFeatures, getFeatureManifest, type FeatureManifest } from "@/lib/features/registry";
@@ -244,10 +236,13 @@ import {
   subscribeStored,
 } from "./studio/storage";
 import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
+import { useTemplates } from "./studio/useTemplates";
 import { useFeaturePanels, FEATURES_ENABLED_KEY } from "./studio/useFeaturePanels";
 import { useGuideFlow } from "./studio/useGuideFlow";
 import { usePresentation, type PresentationRestore, type PresentationSession } from "./studio/usePresentation";
+import { useMenus } from "./studio/useMenus";
 import { useSharedMap } from "./studio/useSharedMap";
+import { useCloudLink } from "./studio/useCloudLink";
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
 const TTS_MANIFEST = getFeatureManifest("tts") as FeatureManifest;
@@ -418,13 +413,7 @@ export function MindmapStudio() {
     setTopRenameMapId(active.id);
     setTopRenameDraft(null);
   }
-  const [morePage, setMorePage] = useState<"more" | "display" | null>(null);
-  const displayOpen = morePage === "display";
-  const moreOpen = morePage !== null;
-  const displayRowRef = useRef<HTMLButtonElement | null>(null);
-  const backBtnRef = useRef<HTMLButtonElement | null>(null);
-  const closeMore = () => setMorePage(null);
-  const backToMore = () => { setMorePage("more"); requestAnimationFrame(() => displayRowRef.current?.focus()); };
+  const { morePage, setMorePage, displayOpen, moreOpen, displayRowRef, backBtnRef, closeMore, backToMore, tbMenuSel, setTbMenuSel, tbMenuOpen, ctxMenu, setCtxMenu, ctxMenuOpen, closeCtxMenu, emptyCtxMenu, setEmptyCtxMenu, emptyCtxOpen, closeEmptyCtxMenu, emptyLongPressRef, cancelEmptyLongPress, nodeLongPressRef, ctxRef, iconPopSel, setIconPopSel, iconPopOpen, shapePopSel, setShapePopSel, shapePopOpen } = useMenus({ sel });
   const [focusMode, setFocusMode] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -432,56 +421,6 @@ export function MindmapStudio() {
   const [frFocusField, setFrFocusField] = useState<"find" | "replace">("find");
   const frReturnRef = useRef<HTMLElement | null>(null);
   const [defFocused, setDefFocused] = useState(false);
-  const [tbMenuSel, setTbMenuSel] = useState<number | null>(null);
-  const [ctxMenu, setCtxMenu] = useState<{ id: number; x: number; y: number; autoFocus: boolean } | null>(null);
-  const ctxMenuOpen = ctxMenu !== null;
-  const closeCtxMenu = () => setCtxMenu(null);
-  const [emptyCtxMenu, setEmptyCtxMenu] = useState<{ x: number; y: number; cx: number; cy: number } | null>(null);
-  const emptyCtxOpen = emptyCtxMenu !== null;
-  const closeEmptyCtxMenu = () => setEmptyCtxMenu(null);
-  const emptyLongPressRef = useRef<{ id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
-  const cancelEmptyLongPress = () => {
-    if (emptyLongPressRef.current) clearTimeout(emptyLongPressRef.current.timer);
-    emptyLongPressRef.current = null;
-  };
-  const nodeLongPressRef = useRef<{ id: number; nodeId: number; x: number; y: number; el: HTMLElement; timer: ReturnType<typeof setTimeout> } | null>(null);
-  const ctxRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!ctxMenu || !ctxRef.current) return;
-    const r = ctxRef.current.getBoundingClientRect();
-    const ny = Math.max(8, Math.min(ctxMenu.y, window.innerHeight - r.height - 8));
-    const nx = Math.max(8, Math.min(ctxMenu.x, window.innerWidth - r.width - 8));
-    if (ny !== ctxMenu.y || nx !== ctxMenu.x) setCtxMenu({ ...ctxMenu, x: nx, y: ny });
-  }, [ctxMenu]);
-  useEffect(() => {
-    if (!emptyCtxMenu || !ctxRef.current) return;
-    const r = ctxRef.current.getBoundingClientRect();
-    const ny = Math.max(8, Math.min(emptyCtxMenu.y, window.innerHeight - r.height - 8));
-    const nx = Math.max(8, Math.min(emptyCtxMenu.x, window.innerWidth - r.width - 8));
-    if (ny !== emptyCtxMenu.y || nx !== emptyCtxMenu.x) setEmptyCtxMenu({ ...emptyCtxMenu, x: nx, y: ny });
-  }, [emptyCtxMenu]);
-  useEffect(() => {
-    if (!emptyCtxOpen) return;
-    const close = () => setEmptyCtxMenu(null);
-    window.addEventListener("resize", close);
-    window.addEventListener("blur", close);
-    return () => { window.removeEventListener("resize", close); window.removeEventListener("blur", close); };
-  }, [emptyCtxOpen]);
-  useEffect(() => {
-    if (!ctxMenuOpen) return;
-    const close = () => setCtxMenu(null);
-    window.addEventListener("resize", close);
-    window.addEventListener("blur", close);
-    return () => {
-      window.removeEventListener("resize", close);
-      window.removeEventListener("blur", close);
-    };
-  }, [ctxMenuOpen]);
-  const [iconPopSel, setIconPopSel] = useState<number | null>(null);
-  const [shapePopSel, setShapePopSel] = useState<number | null>(null);
-  const iconPopOpen = iconPopSel !== null && iconPopSel === sel;
-  const shapePopOpen = shapePopSel !== null && shapePopSel === sel;
-  const tbMenuOpen = tbMenuSel !== null && tbMenuSel === sel;
   const [hintStore, setHintStore] = useState<HintStore>(readHintStore);
   // First-open welcome line (ADR 0049): device-local seen state, separate from hint counts.
   const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => {
@@ -525,9 +464,16 @@ export function MindmapStudio() {
   const pomodoroUiRef = useRef(ui);
   const pomodoroLockedRef = useRef(locked);
   const { narrow, narrow480, firstNarrowRef, kbInset, vvHeight, vvBottom } = useViewport();
-  const [cloudRecords, setCloudRecords] = useState<Record<string, CloudLinkRecord>>({});
-  const [cloudDiscover, setCloudDiscover] = useState<{ candidates: DriveCandidate[]; scanned: boolean }>({ candidates: [], scanned: false });
-  const [cloudDiscoverScanning, setCloudDiscoverScanning] = useState(false);
+  const {
+    cloudRecords, setCloudRecords,
+    cloudDiscover, setCloudDiscover,
+    cloudDiscoverScanning, setCloudDiscoverScanning,
+    cloudConfirm, setCloudConfirm,
+    cloudSaving, setCloudSaving, cloudSavingRef,
+    cloudLastErrorKind, setCloudLastErrorKind,
+    cloudNewerCheck, setCloudNewerCheck,
+    applyCloudRecord, removeCloudRecord, forgetCloudRecords,
+  } = useCloudLink();
   const [libExpandedInit] = useState<string[] | null>(() => {
     try {
       const v = JSON.parse(window.localStorage.getItem("kwanmind.libFolders") ?? "null") as unknown;
@@ -543,18 +489,10 @@ export function MindmapStudio() {
       // Preference only.
     }
   };
-  const [cloudConfirm, setCloudConfirm] = useState<{
-    fileName: string;
-    resolve: (ok: boolean) => void;
-  } | null>(null);
   const [importConfirm, setImportConfirm] = useState<{ next: MapState; msg: string; warnings: string; title: string } | null>(null);
-  const [cloudSaving, setCloudSaving] = useState(false);
-  const cloudSavingRef = useRef(false);
-  const [cloudLastErrorKind, setCloudLastErrorKind] = useState<CloudLastErrorKind>(null);
   const [driveRelogin, setDriveRelogin] = useState(() => driveReloginNeeded());
-  // ADR 0090 Dec.5: panel-open Drive check result, keyed by entry/file/trace
-  // so switching maps or re-saving never applies a stale verdict.
-  const [cloudNewerCheck, setCloudNewerCheck] = useState<{ key: string; value: boolean } | null>(null);
+  // ADR 0090 Dec.5: panel-open Drive check result lives in useCloudLink
+  // (keyed by entry/file/trace so switching maps or re-saving never applies a stale verdict).
   const [driveFlowInit] = useState(() => {
     try {
       return loadDrive(window.localStorage.getItem(DRIVE_STORAGE_KEY));
@@ -615,15 +553,6 @@ export function MindmapStudio() {
     restorePresentation: (restore) => restorePresentation(restore),
   });
   // restore scroll sau khi exitPresentation chạy ở effect trong usePresentation (presentRestoreScrollRef chung).
-  useEffect(() => {
-    let alive = true;
-    listCloudLinks().then((rs) => {
-      if (alive) setCloudRecords(Object.fromEntries(rs.map((r) => [r.entryId, r])));
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
   const [stopState, setStopState] = useState<{ narrow: boolean; stop: "expanded" | "collapsed" }>({
     narrow: false,
     stop: "expanded",
@@ -1216,65 +1145,6 @@ export function MindmapStudio() {
     return true;
   };
 
-  const createMapFromTemplate = async (templateId: string) => {
-    try {
-    const { loadTemplateBody, templateIndexEntry } = await import("@/lib/templates/templates");
-    const entry_meta = templateIndexEntry(templateId);
-    if (!entry_meta) return;
-    const body = await loadTemplateBody(templateId);
-    const { buildMapStateFromTemplate } = await import("@/lib/templates/build");
-    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
-    const flushed = withActiveState(lib, map, Date.now());
-    const entry = {
-      id: newMapId(),
-      name: entry_meta.name[ui],
-      // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
-      updatedAt: Date.now(),
-      state: buildMapStateFromTemplate(body, ui),
-      folderId: null,
-    };
-    setLibEdited(addLibraryEntry(flushed, entry));
-    markWelcome("acted");
-    } catch {
-      ioFeedback(t.templateCreateError, true);
-    }
-  };
-
-  const saveCurrentAsUserTemplate = () => {
-    const name = window.prompt(t.saveTemplateNamePrompt, textOf(map.nodes.find((n) => n.parent === 0) ?? map.nodes[0]) || active.name);
-    if (name === null) return;
-    if (!name.trim()) { ioFeedback(t.templateNameRequired, true); return; }
-    const candidate = snapshotAsUserTemplate(map, name, `ut-${Date.now()}`, Date.now()); // eslint-disable-line react-hooks/purity -- event-handler timestamp/id, not render
-    const check = checkUserTemplateSave(userTemplates, candidate);
-    if (!check.ok) {
-      ioFeedback(check.reason === "topics" ? t.templateTooManyTopics : check.reason === "count" ? t.templateShelfFull : check.reason === "name" ? t.templateNameRequired : t.templateTooManyTopics, true);
-      return;
-    }
-    const next = [...userTemplates, candidate];
-    if (!saveUserTemplatesToStorage(window.localStorage, next)) { ioFeedback(t.templateNoSpace, true); return; }
-    setUserTemplates(next);
-    ioFeedback(t.templateSaved.replace("{name}", candidate.name), false);
-  };
-
-  const createMapFromUserTemplate = (templateId: string) => {
-    const tpl = userTemplates.find((x) => x.id === templateId);
-    if (!tpl) return;
-    try {
-      const flushed = withActiveState(lib, map, Date.now()); // eslint-disable-line react-hooks/purity -- event-handler timestamp, not render
-      const entry = {
-        id: newMapId(), // eslint-disable-line react-hooks/purity -- event-handler id, not render
-        name: tpl.name,
-        updatedAt: Date.now(), // eslint-disable-line react-hooks/purity -- event-handler timestamp, not render
-        state: buildMapStateFromUserTemplate(tpl, ui),
-        folderId: null,
-      };
-      setLibEdited(addLibraryEntry(flushed, entry));
-      markWelcome("acted");
-    } catch {
-      ioFeedback(t.templateCreateError, true);
-    }
-  };
-
   const renameMap = (id: string, name: string) => {
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(renameLibraryEntry(flushed, id, name));
@@ -1307,9 +1177,8 @@ export function MindmapStudio() {
     if (!entry) return;
     const flushed = withActiveState(lib, map, active.updatedAt);
     setLibEdited(removeLibraryEntry(flushed, id));
-    void deleteCloudLink(id);
     try { window.localStorage.removeItem(`kwanmind.history.v1:${id}`); } catch { /* ignore */ }
-    setCloudRecords((prev) => { const next = { ...prev }; delete next[id]; return next; });
+    forgetCloudRecords([id]);
     if (trashToast?.id === id) setTrashToast(null);
   };
 
@@ -1319,10 +1188,9 @@ export function MindmapStudio() {
     if (!purgedIds.length) return;
     setLibEdited(next);
     for (const pid of purgedIds) {
-      void deleteCloudLink(pid);
       try { window.localStorage.removeItem(`kwanmind.history.v1:${pid}`); } catch { /* ignore */ }
     }
-    setCloudRecords((prev) => { const copy = { ...prev }; for (const pid of purgedIds) delete copy[pid]; return copy; });
+    forgetCloudRecords(purgedIds);
     if (trashToast && purgedIds.includes(trashToast.id)) setTrashToast(null);
   };
 
@@ -2689,19 +2557,6 @@ export function MindmapStudio() {
     JSON.stringify(serializeMindmap(m, m.langs[0]).file, null, 2);
   const normalizeCloudText = (text: string) =>
     serializeMap(parseMindmapTextDetailed(text).state);
-  const applyCloudRecord = async (rec: CloudLinkRecord) => {
-    await putCloudLink(rec);
-    setCloudNewerCheck(null);
-    setCloudRecords((prev) => ({ ...prev, [rec.entryId]: rec }));
-  };
-  const removeCloudRecord = async (entryId: string) => {
-    await deleteCloudLink(entryId);
-    setCloudRecords((prev) => {
-      const next = { ...prev };
-      delete next[entryId];
-      return next;
-    });
-  };
   // ADR 0090 Dec.5 (panel-open half; the before-save half already runs in
   // persistDriveMap): when the Cloud panel opens on a Drive-linked map with
   // a stored token, compare the cloud file with this device's trace. A
@@ -2751,6 +2606,10 @@ export function MindmapStudio() {
     setIoErr(err);
     setIoMsg(msg);
   };
+  const { createMapFromTemplate, saveCurrentAsUserTemplate, createMapFromUserTemplate } = useTemplates({
+    lib, map, activeName: active.name, ui, t, userTemplates, setUserTemplates,
+    setLibEdited, ioFeedback, markWelcome, newMapId, textOf,
+  });
   const cloudWriteError = (err: unknown, fileName: string) => {
     const name = err instanceof Error ? err.name : "";
     setCloudLastErrorKind("error");
