@@ -241,7 +241,7 @@ _Avoid_: lasso, rubber-band (in Vietnamese UI text)
 **Hẹn giờ tập trung**:
 The optional Focus timer package: a work/break countdown attached to the
 Chủ đề selected when a session starts. Off by default until enabled by
-the Hẹn giờ tập trung toggle in the Ngăn chi tiết study toggles (ADR 0100;
+the Hẹn giờ tập trung toggle in the Ngăn chi tiết study toggles (ADR 0101;
 never in Setting/Cài đặt or the ⋯ menu as a toggle — ⋯ only carries the
 static `moreStudyHint` signpost, ADR 0067); finishing work never ticks a
 checkbox by itself.
