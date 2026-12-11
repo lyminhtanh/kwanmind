@@ -34,40 +34,7 @@ jobs:
           name: playwright-results
           path: test-results/
 
-  deploy:
-    needs: test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      PROD: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    steps:
-      - uses: actions/checkout@v4
-        if: env.VERCEL_TOKEN != ''
-      - uses: actions/setup-node@v4
-        if: env.VERCEL_TOKEN != ''
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - run: npm i --global vercel@latest
-        if: env.VERCEL_TOKEN != ''
-      - name: Pull Vercel settings
-        if: env.VERCEL_TOKEN != ''
-        run: vercel pull --yes --environment=${{ env.PROD == 'true' && 'production' || 'preview' }} --token="$VERCEL_TOKEN"
-      - name: Build
-        if: env.VERCEL_TOKEN != ''
-        run: vercel build ${{ env.PROD == 'true' && '--prod' || '' }} --token="$VERCEL_TOKEN"
-      - name: Deploy
-        if: env.VERCEL_TOKEN != ''
-        id: deploy
-        run: |
-          url=$(vercel deploy --prebuilt ${{ env.PROD == 'true' && '--prod' || '' }} --token="$VERCEL_TOKEN")
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "Deployed: $url" >> "$GITHUB_STEP_SUMMARY"
-      - name: Vercel not linked yet
-        if: env.VERCEL_TOKEN == ''
-        run: echo "VERCEL_TOKEN is unset; skipping deploy. See docs/devops.md to link Vercel."
+  # Vercel deploy job temporarily removed (see docs/devops.md).
+  # Restore: recover the `deploy` job from git history / the removal PR
+  # and re-add it below; secrets VERCEL_TOKEN/VERCEL_ORG_ID/VERCEL_PROJECT_ID
+  # are unchanged.
