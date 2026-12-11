@@ -52,6 +52,17 @@ test("ADR 0102 Q1: stored contrast theme -> high-contrast preset", () => {
   assert.equal(mig2.state.selected, "high-contrast");
 });
 
+test("first run: nothing stored -> preset tone-matches OS; corrupt/stored untouched", () => {
+  assert.equal(parseCanvasStylesWithMigration(null, null, true).state.selected, "night");
+  assert.equal(parseCanvasStylesWithMigration(null, null, false).state.selected, "bright-white");
+  assert.equal(parseCanvasStylesWithMigration(null, "auto", true).state.selected, "night");
+  assert.equal(parseCanvasStylesWithMigration(null, "light", true).state.selected, "bright-white");
+  assert.equal(parseCanvasStylesWithMigration(null, "dark", false).state.selected, "night");
+  // A stored stylesheet is never rewritten by the OS preference.
+  assert.equal(parseCanvasStylesWithMigration(JSON.stringify({ v: 1, selected: "ember", styles: [] }), "light", true).state.selected, "ember");
+  assert.equal(parseCanvasStylesWithMigration("not json", null, true).state.selected, "bright-white");
+});
+
 test("selectCanvasStyle accepts only the 10 presets", () => {
   const st = { v: 1, selected: "bright-white", styles: [] };
   assert.equal(selectCanvasStyle(st, "ember").selected, "ember");

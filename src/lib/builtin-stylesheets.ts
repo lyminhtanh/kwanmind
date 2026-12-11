@@ -8,6 +8,7 @@ import { normalizeHexColor } from "./canvas-styles.ts";
 import { STYLE_GALLERY } from "./style-gallery.ts";
 import { STYLE_SHEETS } from "./style-sheet.ts";
 import type { TopicShape } from "./mindmap.ts";
+import { normalizeThemeMode, resolveEffectiveTheme, type ThemeMode } from "./theme.ts";
 
 export type PresetTone = "light" | "dark";
 /** solid = single colour throughout; fill/outline/lines = per-branch paint;
@@ -71,6 +72,28 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
 
 export const BUILTIN_STYLESHEET_IDS: readonly string[] = BUILTIN_STYLESHEETS.map((s) => s.id);
 export const DEFAULT_PRESET_ID = "bright-white";
+export const FIRST_RUN_DARK_PRESET_ID = "night";
+
+/**
+ * First-run default preset (no stylesheet choice stored yet): pick a preset
+ * whose canvas tone matches the effective theme — a stored explicit
+ * light/dark wins, otherwise the OS preference (Theme defaults to System).
+ * Returns null when a stylesheet choice is already stored, so returning
+ * users keep their independent Theme × Stylesheet combination (ADR 0102 §4)
+ * and an OS colour flip never rewrites a saved preset. Pure: callers pass
+ * the OS preference in (client mount only, never during SSR render).
+ */
+export function firstRunPresetId(args: {
+  prefersDark: boolean;
+  hasStoredStylesheet: boolean;
+  storedTheme?: unknown;
+}): string | null {
+  if (args.hasStoredStylesheet) return null;
+  const stored: ThemeMode | null =
+    args.storedTheme === null || args.storedTheme === undefined ? null : normalizeThemeMode(args.storedTheme);
+  const effective = resolveEffectiveTheme(stored, args.prefersDark);
+  return effective === "dark" ? FIRST_RUN_DARK_PRESET_ID : DEFAULT_PRESET_ID;
+}
 
 export function builtinStylesheetById(id: unknown): BuiltinStylesheet | null {
   return typeof id === "string" ? BUILTIN_STYLESHEETS.find((s) => s.id === id) ?? null : null;
@@ -160,6 +183,7 @@ export interface CanvasStylesMigration {
 export function migrateCanvasStylesSelection(
   selectedRaw: unknown,
   customs: readonly { id: string; name: string; colors: CanvasStyleColors }[] = [],
+  firstRun?: { prefersDark: boolean; storedTheme?: unknown },
 ): CanvasStylesMigration {
   if (isBuiltinStylesheetId(selectedRaw)) return { selected: selectedRaw, oldName: null, legacyDowngrade: false };
   if (typeof selectedRaw === "string" && LEGACY_STAGE_PRESET[selectedRaw]) {
@@ -170,6 +194,13 @@ export function migrateCanvasStylesSelection(
     if (info) {
       return { selected: nearestPresetForBg(info.bg).id, oldName: info.name, legacyDowngrade: true };
     }
+  }
+  // Nothing stored at all (first run): tone-match the effective theme.
+  if (selectedRaw === null || selectedRaw === undefined) {
+    const first = firstRun
+      ? firstRunPresetId({ prefersDark: firstRun.prefersDark, hasStoredStylesheet: false, storedTheme: firstRun.storedTheme })
+      : null;
+    if (first) return { selected: first, oldName: null, legacyDowngrade: false };
   }
   return { selected: DEFAULT_PRESET_ID, oldName: null, legacyDowngrade: false };
 }

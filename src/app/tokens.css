@@ -87,8 +87,13 @@
 
 :root {
   --shadow-node: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-node-selected: 0 2px 6px rgba(0, 0, 0, 0.12), 0 12px 28px rgba(0, 0, 0, 0.18); /* ADR 0104 slice 4: deeper than --shadow-node, same rgba family, no new hex */
+  --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 30px rgba(0, 0, 0, 0.1); /* ADR 0104 slice 4 (was --shadow value); dock/floatbar adoption deferred to their slices */
+  --node-selected-ring: var(--space-xs); /* ADR 0104 slice 4 */
   --radius-control: 12px;
   --radius-node: 14px;
+  --radius-node-root: var(--radius-pop); /* ADR 0104 slice 4: 18px > --radius-node */
+  --radius-node-leaf: var(--radius-control); /* ADR 0104 slice 4: 12px < --radius-node */
   --radius-pop: 18px;
   --radius-panel: 20px;
   --radius-sheet: 24px;
@@ -105,6 +110,7 @@
   --text-base: 0.9375rem;
   --text-node-sub: 0.6875rem;
   --text-node-branch: 1rem; /* ADR 0066: screen branch/root 16px (export stays 14px) */
+  --text-node-root: var(--text-lg); /* ADR 0104 slice 4: one --text-* step above branch; screen-only, export unchanged (ADR 0066) */
   --text-node-leaf: 0.875rem; /* ADR 0066: screen leaf floor 14px; export stays 12px (LEAF_FONT_SIZE) */
   --text-lg: 1.25rem;
   --text-easy: 17px;
@@ -116,6 +122,7 @@
   --tracking-wide: 0.06em;
   --control-min: 48px;
   --motion-fast: 150ms; /* ADR 0104 slice 2: floatbar fade while panning */
+  --motion-med: 250ms; /* ADR 0104 slice 4 */
   --floatbar-gap: var(--space-sm); /* ADR 0104 slice 2: gap between selected node and floatbar */
   --km-toast-clear: calc(var(--space-xl) * 3 + var(--space-md) + env(safe-area-inset-bottom, 0px)); /* toast bottom offset shared by .km-toast and outline scroll clearance */
   --io-rail: calc(var(--space-xl) * 9); /* ADR 0064 amend: split-pane rail ~215px from the space scale */

@@ -83,13 +83,17 @@ export interface ParsedCanvasStyles {
 export function parseCanvasStylesWithMigration(
   raw: string | null,
   themeRaw?: string | null,
+  prefersDark = false,
 ): ParsedCanvasStyles {
   const fallback = defaultCanvasStylesState();
   if (!raw) {
     // Q1: a stored ThemeMode "contrast" maps to the high-contrast preset
     // (and the theme itself to dark, handled in theme.ts/useUiPrefs).
     if (themeRaw === "contrast") return { state: { v: 1, selected: "high-contrast", styles: [] }, legacyOldName: null };
-    return { state: fallback, legacyOldName: null };
+    // First run (nothing stored): default preset tone-matches the effective
+    // theme (stored explicit theme wins, else OS prefers-color-scheme).
+    const mig = migrateCanvasStylesSelection(null, [], { prefersDark, storedTheme: themeRaw });
+    return { state: selectCanvasStyle(fallback, mig.selected), legacyOldName: null };
   }
   let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { return { state: fallback, legacyOldName: null }; }
@@ -127,6 +131,7 @@ export function loadCanvasStyles(): ParsedCanvasStyles {
     return parseCanvasStylesWithMigration(
       window.localStorage.getItem(CANVAS_STYLES_KEY),
       window.localStorage.getItem("kwanmind.theme"),
+      window.matchMedia("(prefers-color-scheme: dark)").matches,
     );
   } catch {
     return { state: defaultCanvasStylesState(), legacyOldName: null };

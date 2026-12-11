@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
+import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
 import {
   activeEntry,
@@ -61,7 +62,6 @@ import {
   serializeMindmap,
   setActiveLibraryEntry,
   setCollapsed,
-  expandAncestors,
   setDone,
   setDue,
   setRecurrence,
@@ -89,7 +89,6 @@ import {
   renameLibraryFolder,
   parseMindmapDetailed, parseMindmapTextDetailed,
   visibleTopics,
-  treeNavTarget,
   withActiveState,
   type LibraryState,
   type MapState,
@@ -104,11 +103,7 @@ import {
   addChildSession,
   addSiblingSession,
   applyDrop,
-  applyLassoSelect,
-  applyPointerSelect,
   beginDefinitionEdit,
-  beginEditSession,
-  clearLinkFrom,
   cancelEditSession,
   commitAndAddChildSession,
   commitAndAddSiblingSession,
@@ -121,12 +116,10 @@ import {
   finishEditSession,
   isImeComposing,
   normalizeEditDraft,
-  pickTopic,
   replaceAllSession,
   setDefinitionDraft,
   setEditDraft,
   splitTopicSession,
-  toggleLinkFrom,
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
@@ -291,7 +284,7 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
+  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
     locked: active.locked === true,
     noteLockAttempt: () => noteLockAttempt(),
     feedback: (msg, err) => ioFeedback(msg, err),
@@ -398,7 +391,7 @@ export function MindmapStudio() {
   const [lockedSync, setLockedSync] = useState(locked);
   if (lockedSync !== locked) {
     setLockedSync(locked);
-    setSession((s) => (s.locked === locked ? s : { ...s, locked }));
+    syncLocked(locked);
   }
   const pomodoroMapRef = useRef(map);
   const pomodoroSelRef = useRef(sel);
@@ -479,6 +472,10 @@ export function MindmapStudio() {
   const [pomodoroToast, setPomodoroToast] = useState<string | null>(null);
   const [trashToast, setTrashToast] = useState<{ id: string; name: string } | null>(null);
   const [moveToast, setMoveToast] = useState(false);
+  const [webmcpEnabled, setWebmcpEnabled] = useState<boolean>(() => readWebmcpEnabled());
+  const [webmcpToast, setWebmcpToast] = useState<number | null>(null);
+  const webmcpToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setWebmcpOn = (on: boolean) => { setWebmcpEnabled(on); writeWebmcpEnabled(on); };
   const moveToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trashToastTimerRef = useRef<number | null>(null);
   const pomodoroToastTimerRef = useRef<number | null>(null);
@@ -728,7 +725,7 @@ export function MindmapStudio() {
   };
   const toggleCrosslink = () => {
     if (linkFrom !== null) endCrosslinkEpisode(false);
-    setSession(toggleLinkFrom);
+    toggleLink();
   };
   const expandAll = () => {
     let next = map;
@@ -1363,14 +1360,14 @@ export function MindmapStudio() {
         !cloudConfirm
       ) {
         e.preventDefault();
-        setSession((s) => beginEditSession(s, s.sel, curLang));
+        beginEditSelected();
       } else if (
         view === "map" && inStage &&
         (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") &&
         !e.metaKey && !e.ctrlKey && !e.altKey
       ) {
         e.preventDefault();
-        setSession((s) => pickTopic(s, treeNavTarget(s.map, s.sel, e.key as "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown")));
+        pickByKeyboard(e.key as "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown");
       } else if (e.key === "Tab") {
         e.preventDefault();
         addChildAndEdit(sel);
@@ -1776,6 +1773,47 @@ export function MindmapStudio() {
     const stage = stageRef.current;
     if (stage) applyFitToStage(stage);
   };
+  // ADR 0050: WebMCP tools read live state via refs (never a frozen closure).
+  const webmcpLiveRef = useRef({ map, sel, view, maxLevel, curLang, locked, presentation: null as unknown, focusedBranchId, enterPresentation, exitPresentation, fitZoom, pick, setView, trackLevelChange, commit, undo });
+  useEffect(() => { webmcpLiveRef.current = { map, sel, view, maxLevel, curLang, locked, presentation, focusedBranchId, enterPresentation, exitPresentation, fitZoom, pick, setView, trackLevelChange, commit, undo }; });
+  useEffect(() => {
+    if (!webmcpEnabled) return;
+    const api = detectModelContext();
+    if (!api) return;
+    const ctl = new AbortController();
+    const live = () => webmcpLiveRef.current;
+    const reg = (tool: Parameters<typeof api.registerTool>[0]) => { try { void Promise.resolve(api.registerTool(tool, { signal: ctl.signal })).catch(() => undefined); } catch { /* Permissions-Policy/absent — silent (ADR 0050 §3) */ } };
+    reg({ name: "get_mindmap_context", description: "Read the open Bản đồ tree (ids are numbers, root id 1). In Present view returns the presentation snapshot. Read-only; changes nothing.", inputSchema: WEBMCP_TOOL_SCHEMAS.get_mindmap_context, execute: (input?: unknown) => {
+      const L = live(); const ctx = buildMindmapContext(L.map, (input ?? {}) as never);
+      if (!ctx.ok) return { ok: false, error: ctx.error };
+      return { ok: true, tree: ctx.tree, truncated: ctx.truncated, totalTopics: ctx.totalTopics, selectedTopicId: L.sel, view: L.presentation ? "present" : L.view, shownDepth: L.maxLevel, lang: L.curLang, focusedBranchId: L.focusedBranchId };
+    }});
+    reg({ name: "focus_and_view_map", description: "View-only: change viewMode/maxLevel/selection/fit. Never commits, never undoes. present enters the existing presentation.", inputSchema: WEBMCP_TOOL_SCHEMAS.focus_and_view_map, execute: (input?: unknown) => {
+      const L = live(); const a = (input ?? {}) as { viewMode?: string; shownDepth?: number; focusTopicId?: number; fitToScreen?: boolean };
+      if (a.shownDepth !== undefined && (!Number.isInteger(a.shownDepth) || a.shownDepth < 1 || a.shownDepth > 3)) return { ok: false, error: "shownDepth must be 1-3" };
+      if (a.focusTopicId !== undefined && !getTopic(L.map, a.focusTopicId)) return { ok: false, error: `focusTopicId ${a.focusTopicId} does not exist` };
+      if (a.viewMode !== undefined && !["map", "outline", "present"].includes(a.viewMode)) return { ok: false, error: "viewMode must be map|outline|present" };
+      if (a.shownDepth !== undefined) L.trackLevelChange(a.shownDepth);
+      if (a.focusTopicId !== undefined) L.pick(a.focusTopicId);
+      if (a.viewMode === "present") { if (!L.presentation) L.enterPresentation(); }
+      else if (a.viewMode) { if (L.presentation) L.exitPresentation(); L.setView(a.viewMode as never); }
+      if (a.fitToScreen && (a.viewMode ?? L.view) === "map" && !L.presentation) L.fitZoom();
+      return { ok: true, view: a.viewMode === "present" || L.presentation ? "present" : (a.viewMode ?? L.view), shownDepth: a.shownDepth ?? L.maxLevel, selectedTopicId: a.focusTopicId ?? L.sel };
+    }});
+    reg({ name: "upsert_topics", description: "Add/edit topics in ONE commit = one Undo. items<=20. dueDate only on a Việc (checkbox topic); text/definition are LangMaps.", inputSchema: WEBMCP_TOOL_SCHEMAS.upsert_topics, execute: (input?: unknown) => {
+      const L = live();
+      if (L.presentation) return { ok: false, error: "đang trình chiếu — hãy thoát trước khi sửa (presenting — exit before editing)" };
+      if (L.locked) return { ok: false, error: "Bản đồ đang khóa (map is locked)" };
+      const r = applyUpsertTopics(L.map, input);
+      if (!r.ok) return { ok: false, errors: r.errors, error: r.errors[0]?.error };
+      L.commit(r.state);
+      if (webmcpToastTimer.current) clearTimeout(webmcpToastTimer.current);
+      setWebmcpToast(r.affectedTopicIds.length);
+      webmcpToastTimer.current = setTimeout(() => setWebmcpToast(null), 8000);
+      return { ok: true, affectedTopicIds: r.affectedTopicIds, totalTopics: r.state.nodes.length };
+    }});
+    return () => ctl.abort();
+  }, [webmcpEnabled]);
 
   const centreRoot = () => {
     const stage = stageRef.current;
@@ -1862,11 +1900,9 @@ export function MindmapStudio() {
     }
     if (locked) {
       if (e.ctrlKey || e.metaKey) {
-        const r = applyPointerSelect(session, node.id, "toggle");
-        setSession(r.session);
+        pointerSelect(node.id, "toggle");
       } else if (e.shiftKey) {
-        const r = applyPointerSelect(session, node.id, "branch");
-        setSession(r.session);
+        pointerSelect(node.id, "branch");
       } else if (!(multi.includes(node.id) && multi.length > 1)) {
         pick(node.id);
       }
@@ -1881,7 +1917,7 @@ export function MindmapStudio() {
       } else {
         endCrosslinkEpisode(false);
       }
-      setSession(clearLinkFrom);
+      clearLink();
       return;
     }
 
@@ -1900,13 +1936,9 @@ export function MindmapStudio() {
     }
     let dragIds: number[];
     if (e.ctrlKey || e.metaKey) {
-      const r = applyPointerSelect(session, node.id, "toggle");
-      setSession(r.session);
-      dragIds = r.ids;
+      dragIds = pointerSelect(node.id, "toggle");
     } else if (e.shiftKey) {
-      const r = applyPointerSelect(session, node.id, "branch");
-      setSession(r.session);
-      dragIds = r.ids;
+      dragIds = pointerSelect(node.id, "branch");
     } else if (multi.includes(node.id) && multi.length > 1) {
       dragIds = multi;
     } else {
@@ -2249,7 +2281,7 @@ export function MindmapStudio() {
           const sz = sizeOf(n);
           return { id: n.id, x: pp.x, y: pp.y, w: sz.width, h: sz.height };
         });
-        setSession((s) => applyLassoSelect(s, rect, boxes, lasso.additive));
+        lassoSelect(rect, boxes, lasso.additive);
         // eslint-disable-next-line react-hooks/purity
         suppressUntilRef.current = performance.now() + 600;
       }
@@ -2288,7 +2320,7 @@ export function MindmapStudio() {
   const goToSearchResult = (id: number) => {
     learnHint("outline");
     clearOutlineSearch();
-    setSession((s) => pickTopic({ ...s, map: expandAncestors(s.map, id) }, id));
+    pickExpanded(id);
     setView("map");
     window.setTimeout(() => {
       document
@@ -2305,7 +2337,7 @@ export function MindmapStudio() {
   const goToTopic = (id: number) => {
     if (view === "outline") learnHint("outline");
     // ADR 0084: a jump target hidden under a collapsed branch opens its ancestors first.
-    setSession((s) => ({ ...s, map: expandAncestors(s.map, id) }));
+    expandAncestorsOf(id);
     pick(id);
     if (view === "map") {
       window.setTimeout(() => {
@@ -4095,7 +4127,7 @@ export function MindmapStudio() {
                               return;
                             }
                             if ((e.target as HTMLElement).closest("input, textarea, button")) return;
-                            setSession((s) => beginEditSession(s, n.id, curLang));
+                            beginEditTopic(n.id);
                           }}
                           onKeyDown={(e) => {
                             if (presentation) return;
@@ -4105,7 +4137,7 @@ export function MindmapStudio() {
                             } else if (e.key === "F2" && editing === null) {
                               e.preventDefault();
                               e.stopPropagation();
-                              setSession((s) => beginEditSession(s, n.id, curLang));
+                              beginEditTopic(n.id);
                             }
                           }}
                         >
@@ -4769,6 +4801,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             studyToggles={[
               { id: "pomodoro", label: t.pomodoroTitle, pressed: enabledFeatures.has(POMODORO_MANIFEST.id), onToggle: () => { void toggleFeature(POMODORO_MANIFEST); } },
               { id: "tts", label: t.ttsTitle, pressed: enabledFeatures.has(TTS_MANIFEST.id), onToggle: () => { void toggleFeature(TTS_MANIFEST); } },
+              { id: "webmcp", label: t.webmcpTitle, pressed: webmcpEnabled, onToggle: () => setWebmcpOn(!webmcpEnabled) },
               { id: "due", label: t.dueTitle, pressed: enabledFeatures.has(DUE_MANIFEST.id), onToggle: () => { const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); } },
             ]}
             studyLoadError={featureLoadError ? t.packageLoadError.replace("{name}", getFeatureManifest(featureLoadError.id)?.name[ui] ?? featureLoadError.id) : null}
@@ -5024,6 +5057,12 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         <div className="km-toast" role="status" data-move-toast="true">
           <span>{t.movedUndo}</span>
           <button type="button" style={{ minHeight: 48 }} onClick={() => { undo(); setMoveToast(false); }}>{t.undone}</button>
+        </div>
+      ) : null}
+      {webmcpToast !== null && !focusMode ? (
+        <div className="km-toast" role="status" data-testid="webmcp-toast">
+          <span>{t.webmcpChanged.replace("{n}", String(webmcpToast))} (Ctrl+Z)</span>
+          <button type="button" style={{ minHeight: 48 }} onClick={() => { undo(); setWebmcpToast(null); }}>{t.undone}</button>
         </div>
       ) : null}
       {pomodoroToast ? (

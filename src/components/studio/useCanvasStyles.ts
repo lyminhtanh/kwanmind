@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   CANVAS_STYLES_NOTICED_KEY,
   loadCanvasStyles,
@@ -45,33 +45,37 @@ function markNoticed(): void {
 /** ADR 0102: exactly 10 built-in presets; no custom editor any more. */
 export function useCanvasStyles(args: { ui: UiLang; view: "map" | "outline" }) {
   const { view } = args;
-  // Window-agnostic initial state (SSR-safe): localStorage is read only in
-  // the mount effect below, so hydration never sees a different first render.
-  const [loaded] = useState(() => {
-    return { state: { v: 1 as const, selected: "bright-white", styles: [] as [] } };
-  });
-  const [canvasStylesState, setCanvasStylesState] = useState<CanvasStylesState>(loaded.state);
-  const [presetId, setPresetId] = useState<string>(loaded.state.selected);
+  // Stored preset via useSyncExternalStore (same pattern as theme/lang in
+  // useUiPrefs): getSnapshot runs only on the client after hydration, so
+  // reading localStorage + matchMedia here never breaks SSR/prerender, and
+  // the first post-hydration render already carries the stored (or, on
+  // first run, OS-tone-matched) preset instead of flashing the default.
+  const storedPresetId = useSyncExternalStore(
+    () => () => undefined,
+    () => loadCanvasStyles().state.selected,
+    () => "bright-white",
+  );
+  const [presetOverride, setPresetOverride] = useState<string | null>(null);
+  const presetId = presetOverride ?? storedPresetId;
+  const canvasStylesState: CanvasStylesState = { v: 1, selected: presetId, styles: [] };
   const [migrationNotice, setMigrationNotice] = useState<StylesheetMigrationNotice | null>(null);
 
-  // On mount (client only — the SSR snapshot cannot read localStorage):
-  // re-load, persist the migrated selection once (drops legacy customs
-  // from storage, ADR 0102 §3) and show the one-time migration notice.
+  // Persist the migrated/first-run selection once on mount (client only) so
+  // it becomes the stored choice: afterwards an OS colour flip no longer
+  // rewrites it, and legacy customs are dropped from storage (ADR 0102 §3).
   useEffect(() => {
-    /* eslint-disable react-hooks/set-state-in-effect -- one-time client-only load of persisted styles after mount (SSR-safe snapshot above) */
     const { state, legacyOldName } = loadCanvasStyles();
-    setCanvasStylesState(state);
-    setPresetId(state.selected);
     saveCanvasStyles(state);
     if (legacyOldName && !alreadyNoticed()) {
       markNoticed();
+      /* eslint-disable react-hooks/set-state-in-effect -- one-time migration notice after client-only load */
       setMigrationNotice({ oldName: legacyOldName, presetId: state.selected });
+      /* eslint-enable react-hooks/set-state-in-effect */
     }
-    /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
   const activePreset: BuiltinStylesheet =
-    builtinStylesheetById(presetId) ?? builtinStylesheetById(loaded.state.selected)!;
+    builtinStylesheetById(presetId) ?? builtinStylesheetById("bright-white")!;
   const activeRuntime = { colors: activePreset.colors };
   /** StyleSheet-shaped view for branch painting (empty branchColors = solid). */
   const activeSheet: StyleSheet = {
@@ -85,12 +89,8 @@ export function useCanvasStyles(args: { ui: UiLang; view: "map" | "outline" }) {
 
   const choosePreset = (id: string) => {
     if (!builtinStylesheetById(id)) return;
-    setPresetId(id);
-    setCanvasStylesState((prev) => {
-      const next = selectCanvasStyle(prev, id);
-      saveCanvasStyles(next);
-      return next;
-    });
+    setPresetOverride(id);
+    saveCanvasStyles(selectCanvasStyle(canvasStylesState, id));
   };
 
   useEffect(() => {
@@ -105,7 +105,7 @@ export function useCanvasStyles(args: { ui: UiLang; view: "map" | "outline" }) {
   return {
     canvasStylesState,
     presetId,
-    setPresetId,
+    setPresetId: setPresetOverride,
     activePreset,
     activeSheet,
     activeRuntime,
