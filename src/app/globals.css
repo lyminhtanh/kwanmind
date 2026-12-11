@@ -447,7 +447,7 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   /* ADR 0104 lát 3: one-row dock (~88px incl. wrapper padding) — mobile bar hugs it; ADR 0070 collapsed-dock offset kept. ADR 0104 slice 2 node anchoring applies above this width / when inline left/top wins outside narrow dock. */
   .km-floatbar { position: fixed; left: 50% !important; top: auto !important; bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
   /* Slice 3 docked bar is centred in-viewport, so its pop can hang right:0 off the popwrap (the fixed-centred pop from #392 would centre on the transformed bar instead). */
-  .km-floatbar .km-pop { position: absolute; left: auto; right: 0; transform: none; }
+  .km-floatbar .km-pop { position: absolute; left: auto; right: 0; transform: none; bottom: calc(100% + var(--space-sm)); }
   .km-main:has(.km-dockw-collapsed) .km-floatbar { bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); }
   /* PR #196: the wider zoom pill makes the expanded narrow dock taller; lift the sample chip clear of its collapse button. */
   .km-main:has(.km-dock-narrow) .km-samplechip { bottom: calc(var(--space-xl) * 7 + var(--control-min) * 3 + env(safe-area-inset-bottom, 0px)); }
