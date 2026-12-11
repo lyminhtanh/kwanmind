@@ -314,7 +314,7 @@ export function GuidePanel({
             </div>
           )}
           <div className="km-guidetopics">
-            <details>
+            <details open>
               <summary>{t.shortcutsSection}</summary>
               <Shortcuts ui={ui} />
               {onShowHintsAgain ? (
