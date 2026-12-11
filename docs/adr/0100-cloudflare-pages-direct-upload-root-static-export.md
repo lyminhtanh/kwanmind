@@ -1,4 +1,4 @@
-# ADR 0099: Cloudflare Pages via Direct Upload, static export at root
+# ADR 0100: Cloudflare Pages via Direct Upload, static export at root
 
 Status: Accepted (pending pre-merge secrets/project setup below)
 

@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
 // standalone/root behaviour. The Pages workflow sets GITHUB_PAGES=true;
 // the Cloudflare Pages job sets STATIC_EXPORT=true (empty base path).
 const isGithubPages = process.env.GITHUB_PAGES === "true";
-// Cloudflare Pages (pages.dev root, ADR 0099): static export with an EMPTY
+// Cloudflare Pages (pages.dev root, ADR 0100): static export with an EMPTY
 // base path. Do not reuse GITHUB_PAGES=true here — that would pin /kwanmind.
 const isStaticExportRoot = process.env.STATIC_EXPORT === "true";
 const isStaticExport = isGithubPages || isStaticExportRoot;
