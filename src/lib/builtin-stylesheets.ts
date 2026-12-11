@@ -1,0 +1,175 @@
+// Built-in stylesheets (ADR 0102): exactly 10 shipped presets lock all five
+// axes (canvas tone, palette, default topic shape, line/border paint, map
+// style). Theme (app chrome) and stylesheet (canvas) are independent (§4).
+// Legacy gallery/sheet/custom data is read ONLY here for one-time migration.
+
+import type { CanvasStyleColors } from "./canvas-styles.ts";
+import { normalizeHexColor } from "./canvas-styles.ts";
+import { STYLE_GALLERY } from "./style-gallery.ts";
+import { STYLE_SHEETS } from "./style-sheet.ts";
+import type { TopicShape } from "./mindmap.ts";
+
+export type PresetTone = "light" | "dark";
+/** solid = single colour throughout; fill/outline/lines = per-branch paint;
+ *  singleOutline = one border colour only. */
+export type PresetMode = "solid" | "fill" | "outline" | "lines" | "singleOutline";
+
+export interface BranchColor { bg: string; text: string }
+
+export interface BuiltinStylesheet {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  tone: PresetTone;
+  colors: CanvasStyleColors;
+  defaultShape: TopicShape;
+  mode: PresetMode;
+  branchColors: BranchColor[];
+}
+
+const W = "#ffffff";
+const BRANCH: BranchColor[] = [
+  { bg: "#8c1d18", text: W }, { bg: "#1e40af", text: W }, { bg: "#14532d", text: W },
+  { bg: "#5b21b6", text: W }, { bg: "#9a3412", text: W }, { bg: "#115e59", text: W },
+  { bg: "#9d174d", text: W }, { bg: "#0c4a6e", text: W },
+];
+const GREEN_BRANCH: BranchColor[] = [
+  { bg: "#14532d", text: W }, { bg: "#166534", text: W }, { bg: "#065f46", text: W },
+  { bg: "#3f6212", text: W }, { bg: "#134e4a", text: W }, { bg: "#1a3a2a", text: W },
+];
+const PURPLE_BRANCH: BranchColor[] = [
+  { bg: "#5b21b6", text: W }, { bg: "#6d28d9", text: W }, { bg: "#581c87", text: W },
+  { bg: "#4c1d95", text: W }, { bg: "#6b21a8", text: W },
+];
+const EMBER_BRANCH: BranchColor[] = [
+  { bg: "#9a3412", text: W }, { bg: "#7c2d12", text: W }, { bg: "#8c1d18", text: W },
+  { bg: "#9d174d", text: W }, { bg: "#713f0a", text: W },
+];
+
+export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
+  { id: "bright-white", nameVi: "Trắng sáng", nameEn: "Bright white", tone: "light", defaultShape: "rounded", mode: "solid", branchColors: [],
+    colors: { bg: "#ffffff", nodeBg: "#ffffff", nodeText: "#111827", line: "#475569", root: "#1f2937", progress: "#475569", hullLine: "#475569", hullFill: "#e5e7eb" } },
+  { id: "warm-paper", nameVi: "Giấy ấm", nameEn: "Warm paper", tone: "light", defaultShape: "rounded", mode: "solid", branchColors: [],
+    colors: { bg: "#fff6e8", nodeBg: "#fffdf8", nodeText: "#3d2708", line: "#9a5a12", root: "#8a4d0f", progress: "#9a5a12", hullLine: "#9a5a12", hullFill: "#fbeed3" } },
+  { id: "sky-blue", nameVi: "Bầu trời", nameEn: "Sky blue", tone: "light", defaultShape: "pill", mode: "solid", branchColors: [],
+    colors: { bg: "#e8f2f8", nodeBg: "#ffffff", nodeText: "#0f2c44", line: "#1f6391", root: "#1a5276", progress: "#1f6391", hullLine: "#1f6391", hullFill: "#d3e7f2" } },
+  { id: "forest", nameVi: "Rừng", nameEn: "Forest", tone: "light", defaultShape: "rect", mode: "fill", branchColors: GREEN_BRANCH,
+    colors: { bg: "#eef5ee", nodeBg: "#ffffff", nodeText: "#1d3a24", line: "#2e6b3e", root: "#1d3a24", progress: "#2e6b3e", hullLine: "#2e6b3e", hullFill: "#dcefe0" } },
+  { id: "lavender", nameVi: "Oải hương", nameEn: "Lavender", tone: "light", defaultShape: "rounded", mode: "lines", branchColors: PURPLE_BRANCH,
+    colors: { bg: "#f2eef8", nodeBg: "#ffffff", nodeText: "#2a1a44", line: "#5f439e", root: "#55358a", progress: "#5f439e", hullLine: "#5f439e", hullFill: "#e4dcf3" } },
+  { id: "night", nameVi: "Đêm", nameEn: "Night", tone: "dark", defaultShape: "rounded", mode: "solid", branchColors: [],
+    colors: { bg: "#10151c", nodeBg: "#1b2430", nodeText: "#e3edf5", line: "#7fd4b8", root: "#58c4a2", progress: "#58c4a2", hullLine: "#58c4a2", hullFill: "#16302a" } },
+  { id: "graphite", nameVi: "Than chì", nameEn: "Graphite", tone: "dark", defaultShape: "rect", mode: "outline", branchColors: BRANCH,
+    colors: { bg: "#14161a", nodeBg: "#22262d", nodeText: "#e2e7ee", line: "#8fa3b8", root: "#6d8299", progress: "#8fa3b8", hullLine: "#8fa3b8", hullFill: "#2e353f" } },
+  { id: "deep-teal", nameVi: "Ngọc đậm", nameEn: "Deep teal", tone: "dark", defaultShape: "pill", mode: "solid", branchColors: [],
+    colors: { bg: "#07211f", nodeBg: "#0f3330", nodeText: "#d2f0ea", line: "#3fbfae", root: "#2a9c8c", progress: "#3fbfae", hullLine: "#3fbfae", hullFill: "#123f3a" } },
+  { id: "ember", nameVi: "Than lửa", nameEn: "Ember", tone: "dark", defaultShape: "rounded", mode: "lines", branchColors: EMBER_BRANCH,
+    colors: { bg: "#1c0f0a", nodeBg: "#2e1a12", nodeText: "#fbe3d3", line: "#e07a3f", root: "#c55e26", progress: "#e07a3f", hullLine: "#e07a3f", hullFill: "#42261a" } },
+  { id: "high-contrast", nameVi: "Tương phản cao", nameEn: "High contrast", tone: "dark", defaultShape: "rect", mode: "singleOutline", branchColors: [],
+    colors: { bg: "#000000", nodeBg: "#000000", nodeText: "#ffffff", line: "#ffffff", root: "#ffffff", progress: "#ffffff", hullLine: "#ffffff", hullFill: "#333333" } },
+];
+
+export const BUILTIN_STYLESHEET_IDS: readonly string[] = BUILTIN_STYLESHEETS.map((s) => s.id);
+export const DEFAULT_PRESET_ID = "bright-white";
+
+export function builtinStylesheetById(id: unknown): BuiltinStylesheet | null {
+  return typeof id === "string" ? BUILTIN_STYLESHEETS.find((s) => s.id === id) ?? null : null;
+}
+export function isBuiltinStylesheetId(id: unknown): id is string {
+  return builtinStylesheetById(id) !== null;
+}
+
+function rgb(hex: string): [number, number, number] {
+  const n = normalizeHexColor(hex) ?? "#000000";
+  return [parseInt(n.slice(1, 3), 16), parseInt(n.slice(3, 5), 16), parseInt(n.slice(5, 7), 16)];
+}
+/** Relative luminance (WCAG) of a hex colour. */
+export function hexLuminance(hex: string): number {
+  const [r, g, b] = rgb(hex).map((c) => c / 255);
+  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+/** Euclidean distance in RGB space (ADR 0102 §3 / Q2, pinned formula). */
+export function rgbDistance(a: string, b: string): number {
+  const x = rgb(a), y = rgb(b);
+  return Math.sqrt((x[0] - y[0]) ** 2 + (x[1] - y[1]) ** 2 + (x[2] - y[2]) ** 2);
+}
+
+/**
+ * Nearest preset for a legacy canvas background (ADR 0102 §3): first the
+ * same light/dark family by background luminance (< 0.25 = dark family),
+ * then the smallest Euclidean RGB distance between backgrounds in that
+ * family. No threshold fallback — every background maps to some preset.
+ */
+export function nearestPresetForBg(bg: string): BuiltinStylesheet {
+  const tone: PresetTone = hexLuminance(bg) < 0.25 ? "dark" : "light";
+  let best = BUILTIN_STYLESHEETS.find((s) => s.tone === tone) ?? BUILTIN_STYLESHEETS[0];
+  let bestD = Infinity;
+  for (const s of BUILTIN_STYLESHEETS) {
+    if (s.tone !== tone) continue;
+    const d = rgbDistance(bg, s.colors.bg);
+    if (d < bestD) { bestD = d; best = s; }
+  }
+  return best;
+}
+
+/** Background + display name of a legacy selection, for migration only. */
+export function legacySelectionInfo(
+  selected: string,
+  customs: readonly { id: string; name: string; colors: CanvasStyleColors }[],
+): { bg: string; name: string } | null {
+  if (selected.startsWith("custom:")) {
+    const c = customs.find((s) => `custom:${s.id}` === selected);
+    return c ? { bg: c.colors.bg, name: c.name } : null;
+  }
+  if (selected.startsWith("gallery:")) {
+    const g = STYLE_GALLERY.find((s) => `gallery:${s.id}` === selected);
+    return g ? { bg: g.colors.bg, name: g.nameVi } : null;
+  }
+  if (selected.startsWith("sheet:")) {
+    const s = STYLE_SHEETS.find((x) => `sheet:${x.id}` === selected);
+    return s ? { bg: s.colors.bg, name: s.nameVi } : null;
+  }
+  return null;
+}
+
+/** Old built-in stage ids (pre-0102) mapped to their closest preset twin. */
+export const LEGACY_STAGE_PRESET: Record<string, string> = {
+  mono: "bright-white", sky: "sky-blue", warm: "warm-paper", night: "night",
+};
+
+
+export interface CanvasStylesMigration {
+  selected: string;
+  /** Display name of the dropped legacy style; null = silent (stage/theme). */
+  oldName: string | null;
+  /** True when a custom/gallery/sheet selection was downgraded (notice once). */
+  legacyDowngrade: boolean;
+}
+
+/**
+ * One-time migration (ADR 0102 §3 + Q1/Q2):
+ * - a current preset id stays;
+ * - an old stage id (mono/sky/warm/night) maps to its preset twin silently;
+ * - a gallery:/sheet:/custom: selection maps to the nearest preset by
+ *   background (see nearestPresetForBg) and flags a one-time notice;
+ * - ThemeMode "contrast" is handled by the caller mapping theme->dark plus
+ *   preset high-contrast (see useCanvasStyles).
+ * Custom styles never survive: callers persist styles: [].
+ */
+export function migrateCanvasStylesSelection(
+  selectedRaw: unknown,
+  customs: readonly { id: string; name: string; colors: CanvasStyleColors }[] = [],
+): CanvasStylesMigration {
+  if (isBuiltinStylesheetId(selectedRaw)) return { selected: selectedRaw, oldName: null, legacyDowngrade: false };
+  if (typeof selectedRaw === "string" && LEGACY_STAGE_PRESET[selectedRaw]) {
+    return { selected: LEGACY_STAGE_PRESET[selectedRaw], oldName: null, legacyDowngrade: false };
+  }
+  if (typeof selectedRaw === "string") {
+    const info = legacySelectionInfo(selectedRaw, customs);
+    if (info) {
+      return { selected: nearestPresetForBg(info.bg).id, oldName: info.name, legacyDowngrade: true };
+    }
+  }
+  return { selected: DEFAULT_PRESET_ID, oldName: null, legacyDowngrade: false };
+}

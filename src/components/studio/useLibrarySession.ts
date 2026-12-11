@@ -32,6 +32,7 @@ export type LibrarySessionArgs = {
   // Host state/effects the moved callbacks need; thunks because the host
   // defines curLang/cloud/clipboard state after calling this hook.
   getCurLang: () => string;
+    getNewTopicShape?: () => import("@/lib/mindmap").TopicShape | null;
   clearCloudLastErrorKind: () => void;
   getTopicClip: () => TopicClipboardPayload | null;
   setClipNotice: (msg: string) => void;
@@ -148,11 +149,11 @@ export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs
   const pasteSiblingOf = (nodeId: number) => { const node = getTopic(session.map, nodeId); if (!node || node.id === 1) { void pasteTopicsTo(nodeId); return; } void pasteTopicsTo(node.parent, undefined, node.id); };
   const addChildAndEdit = (parentId: number, at?: { x: number; y: number }) => {
     const lang = args.getCurLang();
-    setSession((s) => addChildSession(s, parentId, lang, at));
+    setSession((s) => addChildSession(s, parentId, lang, at, args.getNewTopicShape?.() ?? null));
   };
   const addSiblingAndEdit = (id: number) => {
     const lang = args.getCurLang();
-    setSession((s) => addSiblingSession(s, id, lang));
+    setSession((s) => addSiblingSession(s, id, lang, args.getNewTopicShape?.() ?? null));
   };
   const deleteSelected = () => {
     setSession(deleteSelectedSession);

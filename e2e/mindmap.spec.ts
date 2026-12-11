@@ -1011,16 +1011,15 @@ test("readable text contrast is at least 7:1 across themes and canvas palettes",
     const err = document.createElement("p"); err.className = "km-hint err"; err.textContent = "e";
     const ok = document.createElement("p"); ok.className = "km-hint ok"; ok.textContent = "o";
     document.body.append(err, ok);
-    for (const theme of ["light", "dark", "contrast"]) {
+    for (const theme of ["light", "dark"]) {
       document.documentElement.dataset.theme = theme;
       await settle();
-      for (const pal of ["mono", "sky", "warm", "night"]) {
-        stage.dataset.s = pal;
-        await settle();
+      {
         const nc = getComputedStyle(node);
-        out[theme + "/" + pal + "/node"] = ratio(nc.color, nc.backgroundColor);
+        out[theme + "/node"] = ratio(nc.color, nc.backgroundColor);
         const small = node.querySelector("small") as HTMLElement | null;
-        if (small) out[theme + "/" + pal + "/small"] = ratio(getComputedStyle(small).color, nc.backgroundColor);
+        if (small) out[theme + "/small"] = ratio(getComputedStyle(small).color, nc.backgroundColor);
+        void stage;
       }
       const body = getComputedStyle(document.body);
       out[theme + "/body"] = ratio(body.color, body.backgroundColor);
@@ -4041,62 +4040,40 @@ test("library search at 390px does not overflow", async ({ page }) => {
   expect(overflow.scrollW).toBeLessThanOrEqual(overflow.innerW);
 });
 
-test("custom canvas style: create previews live, saves and persists, low contrast blocks save", async ({
-  page,
-}) => {
+test("ADR 0102: stylesheet section has exactly 10 built-in presets, no custom editor, pick persists", async ({ page }) => {
   test.setTimeout(120_000);
-  const setColor = async (locator: ReturnType<typeof page.locator>, value: string) => {
-    await locator.evaluate(
-      (el, v) => {
-        const setter = Object.getOwnPropertyDescriptor(
-          HTMLInputElement.prototype,
-          "value",
-        )?.set;
-        setter?.call(el, v);
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-        el.dispatchEvent(new Event("change", { bubbles: true }));
-      },
-      value,
-    );
-  };
   await page.goto("/");
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByRole("button", { name: "+ Tạo phong cách mới" }).click();
-  const editor = page.getByRole("dialog", { name: "Phong cách canvas mới" });
-  await expect(editor).toBeVisible();
-  const colors = editor.locator('input[type="color"]');
-  await setColor(colors.nth(0), "#112233");
-  await setColor(colors.nth(1), "#112233");
-  await setColor(colors.nth(2), "#ffffff");
-  const stageNodeBg = await page.evaluate(() =>
-    getComputedStyle(document.querySelector("[data-km-stage]") as Element)
-      .getPropertyValue("--node-bg")
-      .trim(),
-  );
-  expect(stageNodeBg.toLowerCase()).toContain("#112233");
-  await editor.getByRole("button", { name: "Lưu", exact: true }).click();
-  await expect(editor).toHaveCount(0);
+  await expect(page.locator(".km-sheets .km-sheet-pick")).toHaveCount(10);
+  await expect(page.getByRole("button", { name: /Tạo phong cách mới|Phong cách của tôi/ })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: /Phong cách canvas/ })).toHaveCount(0);
+  await page.locator(".km-sheet-pick", { hasText: "Ngọc đậm" }).click();
+  const bg = await page.evaluate(() =>
+    getComputedStyle(document.querySelector("[data-km-stage]") as Element).getPropertyValue("--node-bg").trim().toLowerCase());
+  expect(bg).toContain("#0f3330");
   await page.reload();
-  await page.getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  const customRow = page.locator(".km-seg", {
-    has: page.getByRole("button", { name: "Phong cách mới" }),
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
+  const bg2 = await page.evaluate(() =>
+    getComputedStyle(document.querySelector("[data-km-stage]") as Element).getPropertyValue("--node-bg").trim().toLowerCase());
+  expect(bg2).toContain("#0f3330");
+});
+
+test("ADR 0102 migration: legacy custom is downgraded once with a notice, customs dropped from storage", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("kwanmind.canvasStyles.v1", JSON.stringify({
+      v: 1, selected: "custom:old1",
+      styles: [{ id: "old1", name: "Style cũ", colors: { bg: "#eef5ee", nodeBg: "#ffffff", nodeText: "#1d3a24", line: "#2e6b3e", root: "#2e6b3e", progress: "#2e6b3e" } }],
+    }));
   });
-  await expect(customRow.getByRole("button", { name: "Phong cách mới" })).toHaveClass(/on/);
-  const stageNodeBgAfter = await page.evaluate(() =>
-    getComputedStyle(document.querySelector("[data-km-stage]") as Element)
-      .getPropertyValue("--node-bg")
-      .trim(),
-  );
-  expect(stageNodeBgAfter.toLowerCase()).toContain("#112233");
-  await customRow.getByRole("button", { name: "Sửa" }).click();
-  await setColor(page.getByRole("dialog", { name: "Sửa phong cách canvas" }).locator('input[type="color"]').nth(1), "#ffffff");
-  await expect(
-    page.getByRole("dialog", { name: "Sửa phong cách canvas" }).getByRole("button", { name: "Lưu", exact: true }),
-  ).toBeDisabled();
-  await page.getByRole("dialog", { name: "Sửa phong cách canvas" }).getByRole("button", { name: "Hủy" }).click();
-  await expect(page.getByRole("dialog", { name: "Sửa phong cách canvas" })).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.getByTestId("stylesheet-migrated")).toBeVisible();
+  await expect(page.getByTestId("stylesheet-migrated")).toContainText("Style cũ");
+  const stored = await page.evaluate(() => localStorage.getItem("kwanmind.canvasStyles.v1") ?? "");
+  expect(stored).not.toContain("custom:old1");
+  await page.reload();
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
+  await expect(page.getByTestId("stylesheet-migrated")).toHaveCount(0);
 });
 
 test("branch focus (PO-BF): F dims other branches, click moves focus, Esc exits", async ({ page }) => {

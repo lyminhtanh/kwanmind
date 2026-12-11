@@ -34,7 +34,7 @@ Hiển thị là trang thứ hai trong cùng một popover ⋯ (ADR 0055), khôn
 _Avoid_: Popover Hiển thị riêng, mở trong mở
 
 **Phạm vi áp dụng trong Hiển thị**:
-Mỗi nhóm trong trang Hiển thị (⋯) hiện nhãn phạm vi ngay trên tiêu đề nhóm: “Áp cho Bản đồ này” (`scopeThisMap`, EN “Applies to this map”) chỉ cho Bố cục — `chooseMode` ghi layout vào entry Bản đồ trong Thư viện (`setLibraryEntryLayout`), nên mỗi Bản đồ giữ bố cục riêng; “Áp cho máy này” (`scopeThisDevice`, EN “Applies to this device”) cho Gam màu (`kwanmind.theme`), Phong cách canvas (`kwanmind.canvasStyles.v1`), Ngôn ngữ giao diện (`kwanmind.uiLang`) và Cỡ chữ (`kwanmind.textScale`) — đều lưu `localStorage` trên thiết bị, không đi theo File bản đồ/Bản đồ mở ở máy khác.
+Mỗi nhóm trong trang Hiển thị (⋯) hiện nhãn phạm vi ngay trên tiêu đề nhóm: “Áp cho Bản đồ này” (`scopeThisMap`, EN “Applies to this map”) chỉ cho Bố cục — `chooseMode` ghi layout vào entry Bản đồ trong Thư viện (`setLibraryEntryLayout`), nên mỗi Bản đồ giữ bố cục riêng; “Áp cho máy này” (`scopeThisDevice`, EN “Applies to this device”) cho Gam màu (`kwanmind.theme`), Bảng phong cách (`kwanmind.canvasStyles.v1`), Ngôn ngữ giao diện (`kwanmind.uiLang`) và Cỡ chữ (`kwanmind.textScale`) — đều lưu `localStorage` trên thiết bị, không đi theo File bản đồ/Bản đồ mở ở máy khác.
 _Avoid_: Áp cho mọi Bản đồ (cho Bố cục), lưu theo Bản đồ (cho các tuỳ chọn máy)
 
 **Xem màn hình** / **Làm với Bản đồ này** / **Lưu và xuất file**:
@@ -151,19 +151,13 @@ Viên nang — at most one per Chủ đề, stored as the optional field `s` in
 the File bản đồ; an unknown value is dropped and reported on import.
 _Avoid_: Shape (in Vietnamese UI text), node shape
 
-**Bảng phong cách**:
-Bốn mẫu tô màu theo Nhánh cấp 1 trải palette tuần tự (con cháu kế thừa, giảm sáng theo cấp): **Đậm theo nhánh**, **Viền đêm**, **Chỉ đường màu**, **Thép đá** (ADR 0069). Chọn trong màn Style Sheet với preview cây mẫu thu nhỏ, nút Sửa tạo phong cách cá nhân từ mẫu. Lưu theo máy dưới dạng `sheet:<id>` trong `kwanmind.canvasStyles.v1` — không vào File bản đồ. Điều khiển nền/viền/đường nối; độc lập với **Nhãn màu** (chấm + bộ lọc ngữ nghĩa trong File) và với **Bộ sưu tập phong cách** (lớp màu nền canvas). Cổng tương phản mở rộng ADR 0042: chữ trên màu nhánh ≥ 7:1 mọi cấp, connector ≥ 3:1.
-_Avoid_: Theme màu nhánh, SimpleMind style (tên riêng của Kwanmind)
+**Bảng phong cách** (Stylesheet, ADR 0102):
+Đúng 10 preset dựng sẵn — Trắng sáng/Bright white, Giấy ấm/Warm paper, Bầu trời/Sky blue, Rừng/Forest, Oải hương/Lavender, Đêm/Night, Than chì/Graphite, Ngọc đậm/Deep teal, Than lửa/Ember, Tương phản cao/High contrast — mỗi preset khoá cứng 5 trục: sáng/tối của canvas (5 sáng + 5 tối), bảng màu, Hình dạng mặc định cho Chủ đề tạo mới (6/7), style đường/viền, kiểu Bản đồ. Chọn trong popover Hiển thị với preview thu nhỏ vẽ từ dữ liệu của preset; không còn nút tạo/sửa/xoá hay style tự tạo. Lưu theo máy bằng id preset trong `kwanmind.canvasStyles.v1` — không vào File bản đồ. Độc lập với **Gam màu** (Theme điều khiển lớp vỏ app: Sáng/Tối/Hệ thống; Stylesheet điều khiển canvas) và với **Nhãn màu**. Cổng tương phản mở rộng ADR 0042: chữ ≥ 7:1 trên nền và trên Chủ đề mọi cấp, đường ≥ 3:1. Dữ liệu cũ (custom/gallery/sheet) được hạ xuống preset gần nhất theo màu nền (cùng họ sáng/tối rồi khoảng cách Euclidean RGB) và báo một lần.
+_Avoid_: Theme màu nhánh, SimpleMind style (tên riêng của Kwanmind), Bộ sưu tập phong cách (khái niệm cũ trước ADR 0102)
 
-**Bộ sưu tập phong cách**:
-12 shipped palette presets (six hex colors each, ADR 0039) picked from the
-Display popover like the built-in stage styles. Selection is device-local
-(`gallery:<id>` in `kwanmind.canvasStyles.v1`): never in the File bản đồ,
-never one of the 20 custom-style slots; editing a gallery palette creates a
-custom style. Gate (ADR 0042): readable text ≥ 7:1, meaningful non-text ≥ 3:1;
-custom styles below 7:1 cannot be saved and stored ones are dropped on load.
-_Avoid_: Theme (in Vietnamese UI text), gói phong cách (it is data, not a
-lazy package — ADR 0027)
+**Bộ sưu tập phong cách** (legacy, trước ADR 0102):
+Khái niệm cũ (12 palette `gallery:<id>`, ADR 0039) đã bị ADR 0102 thay bằng **Bảng phong cách** 10 preset; dữ liệu gallery cũ chỉ còn được đọc một lần để hạ xuống preset gần nhất khi mở bản mới.
+_Avoid_: dùng cho tính năng hiện tại (chỉ còn trong migration)
 
 **Biểu tượng**:
 One of eight preset marks (star, flag, lightbulb, question, book, target,

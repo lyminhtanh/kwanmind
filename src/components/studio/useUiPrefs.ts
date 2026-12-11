@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { THEME_STORAGE_KEY, applyTheme, watchSystemTheme, type ThemeMode } from "@/lib/theme";
+import { THEME_STORAGE_KEY, applyTheme, normalizeThemeMode, watchSystemTheme, type ThemeMode } from "@/lib/theme";
 import type { MapState } from "@/lib/mindmap";
 import type { UiLang } from "./strings";
 
@@ -79,7 +79,9 @@ function readStoredRail(): boolean | null {
 
 function readStoredTheme(): ThemeMode | null {
   try {
-    return window.localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
+    // ADR 0102 Q1: stored "contrast" -> dark chrome (canvas preset handled
+    // in useCanvasStyles); unknown values -> auto.
+    return normalizeThemeMode(window.localStorage.getItem(THEME_STORAGE_KEY));
   } catch {
     return null;
   }

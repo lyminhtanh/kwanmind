@@ -7,7 +7,7 @@
 import type { CanvasStyleColors } from "./canvas-styles.ts";
 import { contrastRatio, normalizeHexColor } from "./canvas-styles.ts";
 
-export type StyleSheetMode = "fill" | "outline" | "lines" | "slate";
+export type StyleSheetMode = "fill" | "outline" | "lines" | "slate" | "solid" | "singleOutline";
 
 export interface BranchColor {
   /** Branch fill (also the connector colour in fill/outline/lines modes). */
@@ -134,6 +134,7 @@ export function assignBranchColors(
   nodes: readonly TopicLike[],
   sheet: StyleSheet,
 ): Map<number, BranchAssignment> {
+  if (!sheet.branchColors?.length) return new Map();
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const branchIndexByHead = new Map<number, number>();
   for (const n of nodes) {
@@ -155,7 +156,7 @@ export function assignBranchColors(
     if (!head || !branchIndexByHead.has(head.id)) continue;
     const branchIndex = branchIndexByHead.get(head.id)!;
     const base = sheet.branchColors[branchIndex % sheet.branchColors.length];
-    const bg = sheet.mode === "slate" ? base.bg : shadeByLevel(base.bg, level);
+    const bg = sheet.mode === "slate" || sheet.mode === "singleOutline" ? base.bg : shadeByLevel(base.bg, level);
     out.set(n.id, { branchIndex, level, bg, text: base.text, line: lineColorFor(bg, sheet.colors.bg) });
   }
   return out;
@@ -171,7 +172,7 @@ export function styleSheetPassesContrast(sheet: StyleSheet): boolean {
     for (let level = 1; level <= 4; level++) {
       const bg = shadeByLevel(bc.bg, level);
       if (contrastRatio(bc.text, bg) < 7) return false;
-      if (sheet.mode !== "slate" && level === 1 && contrastRatio(lineColorFor(bg, colors.bg), colors.bg) < 3) return false;
+      if (sheet.mode !== "slate" && sheet.mode !== "singleOutline" && sheet.mode !== "solid" && level === 1 && contrastRatio(lineColorFor(bg, colors.bg), colors.bg) < 3) return false;
     }
   }
   return true;

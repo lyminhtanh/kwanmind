@@ -139,11 +139,7 @@ import {
   loadUserTemplatesFromStorage,
   type UserTemplate,
 } from "@/lib/templates/user-templates";
-import {
-  STAGE_EXPORT_PALETTES,
-  buildMapSvg,
-  type ExportPalette,
-} from "@/lib/export-image";
+import { buildMapSvg, type ExportPalette } from "@/lib/export-image";
 import { Dock } from "./studio/Dock";
 import { useViewState } from "./studio/useViewState";
 import { useViewport } from "./studio/useViewport";
@@ -161,27 +157,9 @@ import {
   type DriveCloudLinkRecord,
 } from "@/lib/cloud-link";
 import { deriveCloudStatus } from "@/lib/cloud-status";
-import {
-  createCustomStyle,
-  customStyleById,
-  deleteCustomStyle,
-  loadCanvasStyles,
-  MAX_CUSTOM_STYLES,
-  normalizeCanvasColors,
-  normalizeHexColor,
-  paletteContrast,
-  saveCanvasStyles,
-  selectCanvasStyle,
-  selectedGalleryStyle,
-  selectedStyleSheet,
-  uniqueStyleName,
-  updateCustomStyle,
-  type CanvasStyleColors,
-  type CanvasStylesState,
-} from "@/lib/canvas-styles";
+import { BUILTIN_STYLESHEETS, builtinStylesheetById } from "@/lib/builtin-stylesheets";
 import { buildOpml, parseOpml, OpmlError, OPML_MAX_BYTES } from "@/lib/opml";
-import { STYLE_GALLERY, galleryStyleById } from "@/lib/style-gallery";
-import { STYLE_SHEETS, assignBranchColors, styleSheetById } from "@/lib/style-sheet";
+import { assignBranchColors } from "@/lib/style-sheet";
 import {
   DriveReloginError,
   disconnectGoogle,
@@ -236,7 +214,7 @@ import {
   readStoredUiLang,
   subscribeStored,
 } from "./studio/storage";
-import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
+import { useCanvasStyles } from "./studio/useCanvasStyles";
 import { cloudFileSupport, ensureWritePermission, writeToHandle } from "./studio/cloudFile";
 import { useTemplates } from "./studio/useTemplates";
 import { useFeaturePanels, FEATURES_ENABLED_KEY } from "./studio/useFeaturePanels";
@@ -337,6 +315,7 @@ export function MindmapStudio() {
     feedback: (msg, err) => ioFeedback(msg, err),
     strings: () => ({ histPersistFailed: t.histPersistFailed, histCapNearToast: t.histCapNearToast, mediaNotCopied: t.mediaNotCopied }),
     getCurLang: () => curLang,
+    getNewTopicShape: () => newTopicShapeRef.current,
     clearCloudLastErrorKind: () => setCloudLastErrorKind((k) => (k === "relogin" ? k : null)),
     getTopicClip: () => topicClip,
     setClipNotice: (msg) => setClipNotice(msg),
@@ -377,22 +356,19 @@ export function MindmapStudio() {
   const [userTemplates, setUserTemplates] = useState<UserTemplate[]>(() =>
     typeof window === "undefined" ? [] : loadUserTemplatesFromStorage(window.localStorage),
   );
+  const newTopicShapeRef = useRef<import("@/lib/mindmap").TopicShape | null>(null);
   const {
     view, setView, maxLevel, setMaxLevel, zoomLevel, setZoomLevel, stageView, setStageView,
     onlyUnfinished, setOnlyUnfinished, outlineSort, setOutlineSort, topicColorFilter, setTopicColorFilter,
     outlineQuery, setOutlineQuery, committedQuery, setCommittedQuery, saveView,
   } = useViewState({ activeId: lib.activeId, stageRef, zoomRef, pendingScrollRef, marginFor });
   const {
-    canvasStylesState, stageStyle, setStageStyle, styleEditor, setStyleEditor,
-    activeCustom, activeGallery, activeSheet, activeRuntime, chooseStageStyle,
-    currentPaletteColors, openStyleEditorCreate, openStyleEditorFromSheet,
-    openStyleEditorEdit, closeStyleEditor, saveStyleEditor, deleteStyleFromEditor,
-  } = useCanvasStyles({
-    canvasDefaultName: STR[ui].canvasDefaultName,
-    canvasDeleteConfirm: STR[ui].canvasDeleteConfirm,
-    ui,
-    view,
-  });
+    presetId, activePreset, activeSheet, activeRuntime, choosePreset,
+    migrationNotice, dismissMigrationNotice,
+  } = useCanvasStyles({ ui, view });
+  useEffect(() => {
+    newTopicShapeRef.current = activePreset.defaultShape;
+  }, [activePreset]);
   const composingRef = useRef(false);
   const editComposingRef = useRef(false);
   const editRef = useRef<HTMLTextAreaElement | null>(null);
@@ -739,7 +715,7 @@ export function MindmapStudio() {
   });
   const themeAutoLabel = systemDark ? t.themeAutoDark : t.themeAutoLight;
   const themeLabel =
-    theme === "auto" ? themeAutoLabel : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast;
+    theme === "auto" ? themeAutoLabel : theme === "light" ? t.themeLight : t.themeDark;
   const iconLabels: Record<TopicIconId, string> = {
     star: t.iconStar,
     flag: t.iconFlag,
@@ -2449,27 +2425,12 @@ export function MindmapStudio() {
   };
 
   const getExportPalette = (): ExportPalette => {
-    if (activeSheet) return { ...activeSheet.colors, sheet: { mode: activeSheet.mode, branchColors: activeSheet.branchColors } };
-    if (activeRuntime) return { ...activeRuntime.colors };
-    const rootStyle = getComputedStyle(document.documentElement);
-    const cssVar = (name: string, fallback: string) =>
-      rootStyle.getPropertyValue(name).trim() || fallback;
-    // Stage-scoped tokens (mono --hull-*) live on .km-stage, not :root.
-    const stageEl = document.querySelector("[data-km-stage]");
-    const stageVar = (name: string) =>
-      stageEl ? getComputedStyle(stageEl).getPropertyValue(name).trim() : "";
-    return stageStyle === "mono" || stageStyle.startsWith("custom:") || stageStyle.startsWith("gallery:")
-      ? {
-          bg: cssVar("--surface", ""),
-          nodeBg: cssVar("--bg", ""),
-          nodeText: cssVar("--ink", ""),
-          line: cssVar("--muted", ""),
-          root: cssVar("--accent", ""),
-          progress: cssVar("--accent", ""),
-          hullLine: stageVar("--hull-line") || cssVar("--accent", ""),
-          hullFill: stageVar("--hull-fill") || cssVar("--chip", ""),
-        }
-      : STAGE_EXPORT_PALETTES[stageStyle as Exclude<StageStyle, "mono">];
+    // ADR 0102: the active built-in preset is the single canvas palette;
+    // branch paint travels with it, preview = PNG = PDF.
+    return {
+      ...activePreset.colors,
+      sheet: { mode: activePreset.mode, branchColors: activePreset.branchColors },
+    };
   };
   const slugMapName = (name: string) =>
     name.replace(/[^\p{L}\p{N}+-]+/gu, "-").replace(/^-+|-+$/g, "") || "kwanmind-map";
@@ -3551,11 +3512,7 @@ export function MindmapStudio() {
     <main
       className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}`}
       style={{
-        background: activeRuntime
-          ? activeRuntime.colors.bg
-          : stageStyle === "mono" || stageStyle.startsWith("custom:") || stageStyle.startsWith("gallery:")
-            ? "var(--surface)"
-            : STAGE_EXPORT_PALETTES[stageStyle as Exclude<StageStyle, "mono">].bg,
+        background: activeRuntime.colors.bg,
       }}
     >
       {focusMode ? null : (
@@ -3699,7 +3656,6 @@ export function MindmapStudio() {
                       ["auto", themeAutoLabel],
                     ["light", t.themeLight],
                     ["dark", t.themeDark],
-                    ["contrast", t.themeContrast],
                   ] as [ThemeMode, string][]).map(([value, label]) => (
                     <button key={value} className={theme === value ? "on" : ""} role="menuitemradio" aria-checked={theme === value} data-testid={`theme-pick-${value}`} onClick={() => { setTheme(value); setThemeMenuOpen(false); }}>
                       {label}
@@ -3776,101 +3732,41 @@ export function MindmapStudio() {
                     ["auto", themeAutoLabel],
                       ["light", t.themeLight],
                       ["dark", t.themeDark],
-                      ["contrast", t.themeContrast],
-                    ] as [ThemeMode, string][]
+                      ] as [ThemeMode, string][]
                   ).map(([value, label]) => (
                     <button key={value} className={theme === value ? "on" : ""} aria-pressed={theme === value} onClick={() => setTheme(value)}>
                       {label}
                     </button>
                   ))}
                 </div>
-                <div className="km-lb">{t.canvasStyle} · {t.scopeThisDevice}</div>
-                <div className="km-seg km-popseg" role="group" aria-label={t.canvasStyle}>
-                  {(
-                    [
-                      ["mono", "Mono"],
-                      ["sky", "Sky"],
-                      ["warm", "Warm"],
-                      ["night", "Night"],
-                    ] as [StageStyle, string][]
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      className={stageStyle === value ? "on" : ""}
-                      aria-pressed={stageStyle === value}
-                      onClick={() => chooseStageStyle(value)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <div className="km-lb">{t.canvasGallery}</div>
-                <div className="km-gallery" role="group" aria-label={t.canvasGallery}>
-                  {STYLE_GALLERY.map((g) => (
-                    <button
-                      key={g.id}
-                      className={stageStyle === `gallery:${g.id}` ? "on" : ""}
-                      aria-pressed={stageStyle === `gallery:${g.id}`}
-                      title={ui === "vi" ? g.nameVi : g.nameEn}
-                      onClick={() => chooseStageStyle(`gallery:${g.id}`)}
-                    >
-                      <span className="km-gal-sw" style={{ background: g.colors.bg, borderColor: g.colors.line }}>
-                        <span className="km-gal-node" aria-hidden="true" style={{ background: g.colors.nodeBg, color: g.colors.nodeText, borderColor: g.colors.root }}>{ui === "vi" ? g.nameVi : g.nameEn}</span>
-                      </span>
-                      <span className="km-stage-name">{ui === "vi" ? g.nameVi : g.nameEn}</span>
-                    </button>
-                  ))}
-                </div>
-                <div className="km-lb">{t.canvasSheets}</div>
+                <div className="km-lb">{t.canvasSheets} · {t.scopeThisDevice}</div>
                 <div className="km-sheets" role="group" aria-label={t.canvasSheets}>
-                  {STYLE_SHEETS.map((sh) => (
-                    <div key={sh.id} className={stageStyle === `sheet:${sh.id}` ? "km-sheet on" : "km-sheet"}>
+                  {BUILTIN_STYLESHEETS.map((sh) => (
+                    <div key={sh.id} className={presetId === sh.id ? "km-sheet on" : "km-sheet"}>
                       <button
                         className="km-sheet-pick"
-                        aria-pressed={stageStyle === `sheet:${sh.id}`}
+                        aria-pressed={presetId === sh.id}
                         title={ui === "vi" ? sh.nameVi : sh.nameEn}
-                        onClick={() => chooseStageStyle(`sheet:${sh.id}`)}
+                        onClick={() => choosePreset(sh.id)}
                       >
                         <span className="km-sheet-prev" style={{ background: sh.colors.bg }}>
-                          <span className="km-sheet-root" aria-hidden="true" style={{ background: sh.colors.root, color: sh.colors.nodeText }}>{ui === "vi" ? sh.nameVi : sh.nameEn}</span>
+                          <span className="km-sheet-root" aria-hidden="true" style={{ background: sh.colors.nodeBg, color: sh.colors.nodeText, borderColor: sh.colors.root }}>{ui === "vi" ? sh.nameVi : sh.nameEn}</span>
                           {sh.branchColors.slice(0, 3).map((bc, i) => (
                             <span
                               key={i}
                               className="km-sheet-leaf"
-                              style={sh.mode === "fill" ? { background: bc.bg, color: bc.text, borderColor: bc.bg } : sh.mode === "lines" ? { borderColor: bc.bg } : { borderColor: bc.bg, background: sh.colors.nodeBg, color: sh.colors.nodeText }}
+                              style={sh.mode === "fill" ? { background: bc.bg, color: bc.text, borderColor: bc.bg } : sh.mode === "lines" ? { borderColor: bc.bg } : sh.mode === "outline" ? { borderColor: bc.bg, background: sh.colors.nodeBg, color: sh.colors.nodeText } : sh.mode === "singleOutline" ? { borderColor: sh.colors.line, background: sh.colors.nodeBg } : { borderColor: sh.colors.line, background: sh.colors.nodeBg }}
                             />
                           ))}
+                          {sh.branchColors.length === 0 ? (
+                            <span className="km-sheet-leaf" style={{ borderColor: sh.colors.line, background: sh.colors.nodeBg }} />
+                          ) : null}
                         </span>
                         <span className="km-stage-name">{ui === "vi" ? sh.nameVi : sh.nameEn}</span>
                       </button>
-                      <button onClick={() => openStyleEditorFromSheet(sh.id)} title={t.sheetFromSample}>{t.canvasEdit}</button>
                     </div>
                   ))}
                 </div>
-                <div className="km-lb">{t.canvasMine}</div>
-                {canvasStylesState.styles.map((s) => (
-                  <div key={s.id} className="km-seg km-popseg" role="group" aria-label={s.name}>
-                    <button
-                      className={stageStyle === `custom:${s.id}` ? "on" : ""}
-                      aria-pressed={stageStyle === `custom:${s.id}`}
-                      onClick={() => chooseStageStyle(`custom:${s.id}`)}
-                    >
-                      {s.name}
-                    </button>
-                    <button onClick={() => openStyleEditorEdit(s)}>{t.canvasEdit}</button>
-                  </div>
-                ))}
-                <button
-                  disabled={canvasStylesState.styles.length >= MAX_CUSTOM_STYLES}
-                  title={
-                    canvasStylesState.styles.length >= MAX_CUSTOM_STYLES
-                      ? t.canvasMaxReached
-                      : undefined
-                  }
-                  onClick={() => openStyleEditorCreate()}
-                >
-                  {t.canvasNew}
-                </button>
                 <>
                 <span className="km-sep km-seph" aria-hidden="true" />
                 <div className="km-lb">{t.layoutGroup} · {t.scopeThisMap}</div>
@@ -4178,7 +4074,7 @@ export function MindmapStudio() {
               <div
                 ref={stageCallbackRef}
                 className={`km-stage${presentation && !presentChromeShown ? " km-stage-present-hidecursor" : ""}`}
-                data-s={activeRuntime ? stageStyle.split(":")[0] : stageStyle}
+                data-s={presetId}
                 data-km-stage=""
                 tabIndex={-1}
                 data-present={presentation ? "on" : undefined}
@@ -4306,8 +4202,8 @@ export function MindmapStudio() {
                                 ? { background: sheetAssigns.get(n.id)!.bg, color: sheetAssigns.get(n.id)!.text, borderColor: sheetAssigns.get(n.id)!.line }
                                 : activeSheet.mode === "outline"
                                   ? { background: activeSheet.colors.nodeBg, borderColor: sheetAssigns.get(n.id)!.line, borderWidth: 2 }
-                                  : activeSheet.mode === "slate"
-                                    ? { borderColor: sheetAssigns.get(n.id)!.line }
+                                  : activeSheet.mode === "singleOutline"
+                                    ? { borderColor: activeSheet.colors.line, borderWidth: 2 }
                                     : {}
                               : {}),
                           }}
@@ -4455,7 +4351,7 @@ export function MindmapStudio() {
                                     e.preventDefault();
                                     learnHint("edit");
                                     guardFinishing();
-                                    setSession((s) => commitAndAddSiblingSession(s, curLang));
+                                    setSession((s) => commitAndAddSiblingSession(s, curLang, activePreset.defaultShape));
       } else if (e.key === "Tab") {
                                     e.preventDefault();
                                     learnHint("edit");
@@ -4935,7 +4831,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onAddSibling={(id, value) => { if (locked || id === 1) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addSibling(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
                 onSplit={(id, left, right) => { if (locked || id === 1) return -1; const l = left.trim(); const r = right.trim(); const base = l ? setText(map, id, curLang, l) : map; const added = addSibling(base, id, curLang, r || "Ý mới"); if (added.id < 0) return -1; commit(added.state); return added.id; }}
                 keptPreviousLabel={t.outlineKeptPreviousText}
-                onAddChild={(id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
+                onAddChild={(id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang, undefined, activePreset.defaultShape); if (r.id < 0) return -1; commit(r.state); return r.id; }}
                 onIndent={(id, value) => { if (locked) return false; const par = outlineIndentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
                 onOutdent={(id, value) => { if (locked) return false; const par = outlineOutdentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
                 onMove={(id, targetId) => { if (!locked) { commit(applyOutlineDrop(map, id, targetId)); learnHint("grip"); } }}
@@ -5137,152 +5033,6 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         </div>
       </section>
 
-      {styleEditor ? (
-        <div className="km-helpwrap">
-          <button
-            className="km-helpscrim"
-            aria-label={t.cancel}
-            onClick={() => closeStyleEditor()}
-          />
-          <div
-            className="km-help"
-            role="dialog"
-            aria-modal="true"
-            aria-label={
-              styleEditor.mode === "create" ? t.canvasNewTitle : t.canvasEditTitle
-            }
-            onKeyDownCapture={(e) => {
-              if (e.key === "Escape") {
-                e.preventDefault();
-                e.stopPropagation();
-                e.nativeEvent.stopImmediatePropagation();
-                closeStyleEditor();
-              }
-            }}
-          >
-            <b>
-              {styleEditor.mode === "create" ? t.canvasNewTitle : t.canvasEditTitle}
-            </b>
-            <label className="km-lb" htmlFor="km-style-name">
-              {t.canvasNameLabel}
-            </label>
-            <input
-              id="km-style-name"
-              type="text"
-              value={styleEditor.name}
-              autoFocus
-              onChange={(e) =>
-                setStyleEditor((prev) => (prev ? { ...prev, name: e.target.value } : prev))
-              }
-            />
-            {(
-              [
-                ["bg", t.colorStageBg],
-                ["nodeBg", t.colorNodeBg],
-                ["nodeText", t.colorNodeText],
-                ["line", t.colorEdge],
-                ["root", t.colorRoot],
-                ["progress", t.colorProgress],
-              ] as [Exclude<keyof CanvasStyleColors, "hullLine" | "hullFill">, string][]
-            ).map(([key, label]) => {
-              const raw = styleEditor.colors[key];
-              const invalid = normalizeHexColor(raw) === null;
-              return (
-                <div key={key} style={{ marginTop: 8 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <span className="km-lb" style={{ minWidth: 110 }}>
-                      {label}
-                    </span>
-                    <input
-                      type="color"
-                      aria-label={label}
-                      value={normalizeHexColor(raw) ?? "#000000"}
-                      onChange={(e) =>
-                        setStyleEditor((prev) =>
-                          prev
-                            ? { ...prev, colors: { ...prev.colors, [key]: e.target.value } }
-                            : prev,
-                        )
-                      }
-                    />
-                    <input
-                      type="text"
-                      aria-label={label}
-                      spellCheck={false}
-                      value={raw}
-                      style={{ flex: 1, minWidth: 0 }}
-                      aria-invalid={invalid}
-                      onChange={(e) =>
-                        setStyleEditor((prev) =>
-                          prev
-                            ? { ...prev, colors: { ...prev.colors, [key]: e.target.value } }
-                            : prev,
-                        )
-                      }
-                    />
-                  </div>
-                  {invalid ? (
-                    <div className="km-lb" role="alert" style={{ color: "var(--danger)" }}>
-                      {t.canvasInvalidHex}
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
-            {(() => {
-              const normalized = normalizeCanvasColors(styleEditor.colors);
-              if (!normalized) return null;
-              const ratios = paletteContrast(normalized);
-              const worst = Math.min(ratios.nodeOnNode, ratios.nodeOnStage);
-              if (worst >= 7) return null;
-              return (
-                <div
-                  className="km-lb"
-                  role="alert"
-                  style={{ marginTop: 8, color: "var(--danger)" }}
-                >
-                  {t.canvasContrastBlock.replace(
-                    "{ratio}",
-                    worst.toFixed(1),
-                  )}
-                </div>
-              );
-            })()}
-            <div className="km-lb" style={{ marginTop: 8 }}>
-              {t.canvasLocalOnly}
-            </div>
-            <div className="km-confirmrow">
-              <button
-                disabled={
-                  !normalizeCanvasColors(styleEditor.colors) ||
-                  (() => {
-                    const normalized = normalizeCanvasColors(styleEditor.colors);
-                    if (!normalized) return true;
-                    const ratios = paletteContrast(normalized);
-                    return Math.min(ratios.nodeOnNode, ratios.nodeOnStage) < 7;
-                  })()
-                }
-                onClick={() => saveStyleEditor()}
-              >
-                {t.saveName}
-              </button>
-              <button onClick={() => closeStyleEditor()}>{t.cancel}</button>
-              <button
-                onClick={() =>
-                  setStyleEditor((prev) =>
-                    prev ? { ...prev, colors: { ...prev.seed } } : prev,
-                  )
-                }
-              >
-                {t.canvasResetSource}
-              </button>
-              {styleEditor.mode === "edit" ? (
-                <button onClick={() => deleteStyleFromEditor()}>{t.canvasDelete}</button>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      ) : null}
       {cloudConfirm ? (
         <div className="km-helpwrap">
           <button
@@ -5395,6 +5145,12 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           {pomodoroChip.label[ui]}
         </button>
         )
+      ) : null}
+      {migrationNotice ? (
+        <div className="km-toast" role="status" data-testid="stylesheet-migrated">
+          <span>{t.stylesheetMigratedTitle}: {t.stylesheetMigrated.replace("{old}", migrationNotice.oldName).replace("{preset}", ui === "vi" ? (builtinStylesheetById(migrationNotice.presetId)?.nameVi ?? "") : (builtinStylesheetById(migrationNotice.presetId)?.nameEn ?? ""))}</span>
+          <button type="button" style={{ minHeight: 48 }} onClick={() => dismissMigrationNotice()}>{t.cancel}</button>
+        </div>
       ) : null}
       {moveToast && !focusMode ? (
         <div className="km-toast" role="status" data-move-toast="true">
