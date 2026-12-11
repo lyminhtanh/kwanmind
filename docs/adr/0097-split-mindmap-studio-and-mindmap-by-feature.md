@@ -19,11 +19,16 @@ slice 18 blank/sample factories ([PR #315](https://github.com/lyminhtanh/kwanmin
 slice 19 `autoLayoutOne` → `auto-layout.ts` ([PR #317](https://github.com/lyminhtanh/kwanmind/pull/317)),
 L5 `useCanvasStyles` hook ([PR #318](https://github.com/lyminhtanh/kwanmind/pull/318)),
 L5 studio storage helpers → `storage.ts` ([PR #319](https://github.com/lyminhtanh/kwanmind/pull/319));
-cập nhật Tiến độ trước đó ([PR #320](https://github.com/lyminhtanh/kwanmind/pull/320)).
-Đang mở: slice 20 extract `topDownLayoutOne` ([PR #321](https://github.com/lyminhtanh/kwanmind/pull/321)),
+cập nhật Tiến độ trước đó ([PR #320](https://github.com/lyminhtanh/kwanmind/pull/320)),
+([PR #325](https://github.com/lyminhtanh/kwanmind/pull/325));
+slice 20 extract `topDownLayoutOne` ([PR #321](https://github.com/lyminhtanh/kwanmind/pull/321)),
 L5 extract `useViewport` hook ([PR #322](https://github.com/lyminhtanh/kwanmind/pull/322)),
 L5 extract `useViewState` hook ([PR #323](https://github.com/lyminhtanh/kwanmind/pull/323)),
 L5 extract `useUiPrefs` hook ([PR #324](https://github.com/lyminhtanh/kwanmind/pull/324)).
+Đang mở: slice 21 extract `balancedLayoutOne` ([PR #326](https://github.com/lyminhtanh/kwanmind/pull/326)),
+L6 extract `useGuideFlow` hook ([PR #327](https://github.com/lyminhtanh/kwanmind/pull/327)),
+L6 extract `useSharedMap` hook ([PR #328](https://github.com/lyminhtanh/kwanmind/pull/328)),
+L6 extract `usePresentation` hook ([PR #329](https://github.com/lyminhtanh/kwanmind/pull/329)).
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 
