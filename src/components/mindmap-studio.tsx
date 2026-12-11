@@ -2037,8 +2037,10 @@ export function MindmapStudio() {
     const stage = stageRef.current;
     if (!stage) return;
     const onWheel = (e: WheelEvent) => {
-      if (ctxMenuOpen) setCtxMenu(null);
-      if (emptyCtxOpen) setEmptyCtxMenu(null);
+      // Scrolling inside the open menu must not close it; wheel elsewhere does.
+      const inPop = (e.target as HTMLElement)?.closest?.(".km-pop");
+      if (ctxMenuOpen && !inPop) setCtxMenu(null);
+      if (emptyCtxOpen && !inPop) setEmptyCtxMenu(null);
       if (presentation) {
         e.preventDefault();
         return;
@@ -2086,6 +2088,14 @@ export function MindmapStudio() {
       }
       return;
     }
+    // Outside tap/click closes the ctx/empty menus immediately and consumes
+    // the gesture (first tap only closes; a node under the tap is not selected).
+    // Taps on the menu frame itself must not close it before an item is chosen.
+    if (ctxMenuOpen && !(e.target as HTMLElement).closest("[data-ctxmenu]")) { setCtxMenu(null); return; }
+    if (emptyCtxOpen && !(e.target as HTMLElement).closest("[data-emptyctxmenu]")) { setEmptyCtxMenu(null); return; }
+    // Floatbar ⋯/icon/shape pops share the same close-on-outside contract, but
+    // their scrim sits under the canvas stacking context, so close them here.
+    if ((tbMenuOpen || iconPopOpen || shapePopOpen) && !(e.target as HTMLElement).closest(".km-popwrap")) { setTbMenuSel(null); setIconPopSel(null); setShapePopSel(null); return; }
     stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (stagePointersRef.current.size === 2 && !pinchRef.current) {
       if (editing === null && !anyPopoverOpen) {
@@ -2181,8 +2191,6 @@ export function MindmapStudio() {
       lockDownRef.current = null;
     }
     if (stagePointersRef.current.has(e.pointerId)) {
-    if (ctxMenuOpen && !(e.target as HTMLElement).closest("[data-ctxmenu]")) setCtxMenu(null);
-    if (emptyCtxOpen && !(e.target as HTMLElement).closest("[data-emptyctxmenu]")) setEmptyCtxMenu(null);
     stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
     if (editing !== null) pinchRef.current = null;

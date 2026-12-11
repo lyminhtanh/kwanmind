@@ -148,3 +148,131 @@ test("mobile 360px: right-click ctx menu near the bottom stays in viewport and s
   await del.click();
   await expect(menu).toBeHidden();
 });
+
+// Outside-click close (screenshot 2026-12-11): tapping/clicking anywhere
+// outside the menu frame (empty canvas or another node) closes it at once;
+// the first tap only closes — it must not also select the tapped node. A
+// click inside the menu frame (padding) or scrolling inside it must not
+// close it before an item is chosen. Esc behaviour is covered above.
+async function outsidePoint(page: import("@playwright/test").Page, sel: string) {
+  return page.evaluate((s) => {
+    const menu = document.querySelector(s)!;
+    const mr = (menu.classList.contains("km-pop") ? menu : menu.querySelector(".km-pop"))!.getBoundingClientRect();
+    const st = document.querySelector(".km-stage")!.getBoundingClientRect();
+    for (let y = mr.bottom + 30; y < st.bottom - 10; y += 20)
+      for (let x = st.left + 10; x < st.right - 10; x += 20) {
+        if (x >= mr.left - 5 && x <= mr.right + 5 && y >= mr.top - 5 && y <= mr.bottom + 5) continue;
+        const el = document.elementFromPoint(x, y);
+        if (el && el.closest(".km-stage") && !el.closest(".km-node")) return { x, y };
+      }
+    // fallback: above the menu
+    for (let y = st.top + 10; y < mr.top - 10; y += 20)
+      for (let x = st.left + 10; x < st.right - 10; x += 20) {
+        const el = document.elementFromPoint(x, y);
+        if (el && el.closest(".km-stage") && !el.closest(".km-node")) return { x, y };
+      }
+    throw new Error("no outside point");
+  }, sel);
+}
+
+test("desktop: click outside the node context menu closes it; click inside its frame does not", async ({ page }) => {
+  await page.goto("/");
+  const node = page.locator('[data-node-id="2"]');
+  await expect(node).toBeVisible();
+  await node.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
+  await node.click({ button: "right" });
+  const menu = page.locator("[data-ctxmenu]");
+  await expect(menu).toBeVisible();
+  // Inside the frame (pop padding, not an item): must stay open.
+  const pop = menu.locator(".km-pop");
+  const box = (await pop.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + 4);
+  await expect(menu).toBeVisible();
+  // Scrolling inside the menu must not close it either.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 300);
+  await expect(menu).toBeVisible();
+  // Outside on empty canvas: closes.
+  const pt = await outsidePoint(page, "[data-ctxmenu]");
+  await page.mouse.click(pt.x, pt.y);
+  await expect(menu).toBeHidden();
+});
+
+test("desktop: click on another node while the menu is open only closes it, without selecting that node", async ({ page }) => {
+  await page.goto("/");
+  const node2 = page.locator('[data-node-id="2"]');
+  await expect(node2).toBeVisible();
+  await node2.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
+  await node2.click({ button: "right" });
+  const menu = page.locator("[data-ctxmenu]");
+  await expect(menu).toBeVisible();
+  const otherId = await page.evaluate(() => {
+    const mr = document.querySelector("[data-ctxmenu] .km-pop")!.getBoundingClientRect();
+    for (const el of document.querySelectorAll("[data-node-id]")) {
+      const id = el.getAttribute("data-node-id");
+      if (id === "2") continue;
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      if (cx < mr.left || cx > mr.right || cy < mr.top || cy > mr.bottom) return id;
+    }
+    return null;
+  });
+  test.skip(otherId === null, "no node outside the menu");
+  const other = page.locator(`[data-node-id="${otherId}"]`);
+  await other.click({ force: true }); // lands on the scrim: first tap only closes
+  await expect(menu).toBeHidden();
+  await expect(other).not.toBeFocused();
+});
+
+test("desktop: click outside the empty-canvas menu closes it", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".km-canvas").click({ button: "right", position: { x: 5, y: 5 } });
+  const menu = page.locator("[data-emptyctxmenu]");
+  await expect(menu).toBeVisible();
+  const pt = await outsidePoint(page, "[data-emptyctxmenu]");
+  await page.mouse.click(pt.x, pt.y);
+  await expect(menu).toBeHidden();
+});
+
+test("mobile 360px: tap outside the node context menu closes it; tap inside its frame does not", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  const node = page.locator('[data-node-id="2"]');
+  await expect(node).toBeVisible();
+  await node.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
+  await node.click({ button: "right" });
+  const menu = page.locator("[data-ctxmenu]");
+  await expect(menu).toBeVisible();
+  const pop = menu.locator(".km-pop");
+  const box = (await pop.boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  const tap = async (x: number, y: number) => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 31 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await tap(box.x + box.width / 2, box.y + 4);
+  await expect(menu).toBeVisible();
+  const pt = await outsidePoint(page, "[data-ctxmenu]");
+  await tap(pt.x, pt.y);
+  await expect(menu).toBeHidden();
+});
+
+test("desktop: floatbar ⋯ popover (same scrim mechanism) closes on outside click, stays on inside click", async ({ page }) => {
+  await page.goto("/");
+  const node = page.locator('[data-node-id="2"]');
+  await expect(node).toBeVisible();
+  await node.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
+  await node.click();
+  const bar = page.locator(".km-floatbar");
+  await expect(bar).toBeVisible();
+  await bar.locator(".km-popwrap > button").first().click();
+  const pop = bar.locator(".km-pop").first();
+  await expect(pop).toBeVisible();
+  const box = (await pop.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + 4);
+  await expect(pop).toBeVisible();
+  const pt = await outsidePoint(page, ".km-floatbar .km-pop");
+  await page.mouse.click(pt.x, pt.y);
+  await expect(pop).toBeHidden();
+});
