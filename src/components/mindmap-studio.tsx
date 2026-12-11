@@ -192,7 +192,7 @@ import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { useUiPrefs } from "./studio/useUiPrefs";
 import { useLibrarySession } from "./studio/useLibrarySession";
-import { useHints, type HintId } from "./studio/useHints";
+import { useHints } from "./studio/useHints";
 import { Sprout } from "./studio/Sprout";
 import { HintBanner } from "./studio/HintBanner";
 import {
@@ -666,13 +666,13 @@ export function MindmapStudio() {
     ro.observe(stage);
     return () => ro.disconnect();
   }, [view]);
-  const lockAttemptedRef = useRef(false);
   const lockDownRef = useRef<{ x: number; y: number } | null>(null);
   const t = STR[ui];
   const {
     activeHint, dismissHint, endCrosslinkEpisode,
-    resetHints: resetHintStore, learnHint: learnHintBase,
+    resetHints, learnHint,
     candidate, modeHintPending, armModeHint, armLevelHint, armLockHintPending, clearLockHintPending, bumpLockSeq, bumpGripSeq,
+    noteLockAttempt, resetLockAttempt, lockAttemptedRef,
   } = useHints({
     texts: {
       hintEdit: t.hintEdit, hintLink: t.hintLink, lockHint: t.lockHint, hintChild: t.hintChild,
@@ -687,6 +687,13 @@ export function MindmapStudio() {
     hasRootChildren: childrenOf(map, 1).length > 0,
     activeId: active.id,
     sel,
+    onLearnHint: (id) => { if (id === "edit" || id === "child") markWelcome("acted"); },
+    onResetHints: () => {
+      // "Show hints again" also brings back the first-open welcome line (ADR 0049).
+      try { window.localStorage.removeItem(WELCOME_KEY); } catch { /* preference only */ }
+      setWelcomeSeen(false);
+    },
+    onBalancedFit: () => { const stage = stageRef.current; if (stage) applyFitToStage(stage); },
   });
   const {
     sharedMap, sharedCreatedAt, sharedError, sharedExpired,
@@ -719,11 +726,6 @@ export function MindmapStudio() {
     setWelcomeSeen(true);
     try { window.localStorage.setItem(WELCOME_KEY, serializeWelcomeState(kind, new Date().toISOString())); } catch { /* device preference only */ }
   };
-  const learnHint = (id: HintId) => {
-    // Doing a hinted action (edit a Chủ đề, add a child) also resolves the welcome (ADR 0049).
-    if (id === "edit" || id === "child") markWelcome("acted");
-    learnHintBase(id);
-  };
   const toggleCrosslink = () => {
     if (linkFrom !== null) endCrosslinkEpisode(false);
     setSession(toggleLinkFrom);
@@ -746,11 +748,6 @@ export function MindmapStudio() {
   const collapseAllReason = collapseAllDisabled
     ? childrenOf(map, 1).length === 0 ? t.noBranchesYet : t.alreadyCollapsed
     : null;
-  const noteLockAttempt = () => {
-    if (!locked || lockAttemptedRef.current) return;
-    lockAttemptedRef.current = true;
-    armLockHintPending();
-  };
   const activeHintRefLock = activeHint?.id === "lock";
   const toggleLock = () => {
     const flushed = withActiveState(lib, map, active.updatedAt);
@@ -761,7 +758,7 @@ export function MindmapStudio() {
     if (locked) {
       if (activeHintRefLock) learnHint("lock");
       clearLockHintPending();
-      lockAttemptedRef.current = false;
+      resetLockAttempt();
     } else {
       bumpLockSeq();
     }
@@ -779,12 +776,6 @@ export function MindmapStudio() {
       setLibEdited(setLibraryEntryLayout(flushed, active.id, m));
       armModeHint(m);
     }
-  };
-  const resetHints = () => {
-    resetHintStore();
-    // "Show hints again" also brings back the first-open welcome line (ADR 0049).
-    try { window.localStorage.removeItem(WELCOME_KEY); } catch { /* preference only */ }
-    setWelcomeSeen(false);
   };
   const secondLangCode = map.langs.find((c) => c !== curLang) ?? null;
   const showSecondLine = (n: Topic): boolean =>
@@ -1523,20 +1514,6 @@ export function MindmapStudio() {
     });
     return true;
   };
-
-  // Switching to Balanced frames the tree once (ADR 0034): the new
-  // arrangement has never been seen, so fit it like a first load.
-  const balancedFitSeqRef = useRef(0);
-  useEffect(() => {
-    if ((mode !== "balanced" && mode !== "radial") || !modeHintPending || modeHintPending.mode !== mode) return;
-    if (balancedFitSeqRef.current === modeHintPending.seq) return;
-    balancedFitSeqRef.current = modeHintPending.seq;
-    const stage = stageRef.current;
-    if (stage) applyFitToStage(stage);
-    // applyFitToStage reads the current render's treeBounds; modeHintPending
-    // only changes via chooseMode, which flips mode in the same commit.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, modeHintPending]);
 
   // ADR 0076: toggling the Thư viện sidebar on wide screens changes the stage
   // width (push layout), so a view still sitting at the last Fit zoom re-fits
