@@ -19,11 +19,9 @@ test.beforeEach(async ({ page }) => {
 test("ADR 0104 slice 1: 360px floatbar labels intact, one row, inside viewport", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 844 });
   await page.goto("/");
-  // Real click on a node near the root (same selection path as floatbar-zoom.spec.ts);
-  // synthetic pointer events on node 2 were flaky off-viewport at 360px in CI.
-    // Synthetic pointer selection on node 11 (in-view after first-open Fit at
-  // 360px), waiting for layout to settle first: Playwright's click action
-  // kept losing the element to re-render while scrolling it into view in CI.
+  // CI can land in Outline view at 360px (error-context snapshot), where canvas
+  // nodes do not exist; force Map view first.
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   // Node 11 appears/disappears between locator calls in CI at 360px (re-render
   // during first-open Fit), so poll: each round measures + dispatches atomically
   // in one evaluate when the node is present, until the floatbar shows labels.
