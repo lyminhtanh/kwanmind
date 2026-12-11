@@ -28,7 +28,7 @@ test("external-AI artifacts exist and pin the PO rules (ADR 0067)", () => {
 });
 
 test("the sample the prompts point at parses as a MindmapFile", () => {
-  // ADR 0101: SAMPLE_FILE seeds en only on root + regions; sampleState() is the
+  // ADR 0103: SAMPLE_FILE seeds en only on root + regions; sampleState() is the
   // parsed form (en filled for strict validation, stripped back off leaves).
   const state = sampleState();
   assert.ok(state.nodes.length > 1);

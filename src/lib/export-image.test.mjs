@@ -19,7 +19,7 @@ test("buildMapSvg renders the visible sample map as a standalone SVG", () => {
   assert.ok(svg.startsWith("<svg "));
   assert.ok(svg.includes('xmlns="http://www.w3.org/2000/svg"'));
   assert.ok(svg.includes("Vietnam Through Its"));
-  assert.ok(svg.includes("Phở")); // leaf falls back to vi text under en (ADR 0101 §4)
+  assert.ok(svg.includes("Phở")); // leaf falls back to vi text under en (ADR 0103 §4)
   assert.ok(svg.includes("<path "));
   const viewBox = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
   assert.ok(viewBox);
@@ -36,7 +36,7 @@ test("topics deeper than maxLevel stay out of the image", () => {
 
 test("a done checkbox draws its check; an open one does not", () => {
   let state = autoLayout(sampleState(), 3);
-  for (const n of state.nodes) state = setDone(state, n.id, null); // clear ADR 0101 seeded done leaves
+  for (const n of state.nodes) state = setDone(state, n.id, null); // clear ADR 0103 seeded done leaves
   state = setDone(state, 2, true);
   state = setDone(state, 6, false);
   const svg = buildMapSvg(state, { lang: "en", maxLevel: 3, palette });
@@ -57,7 +57,7 @@ test("topic text is XML-escaped and labels truncate with an ellipsis", () => {
 
 test("a topic icon draws its paths, shifts text right 22px and truncates 3 chars sooner", () => {
   const state = autoLayout(sampleState(), 3);
-  // Node 2 (Miền Bắc) carries the ADR 0101 flag icon in the sample; clear it for the baseline.
+  // Node 2 (Miền Bắc) carries the ADR 0103 flag icon in the sample; clear it for the baseline.
   const plain = buildMapSvg(setTopicIcon(state, 2, null), { lang: "en", maxLevel: 3, palette });
   const withIcon = buildMapSvg(setTopicIcon(state, 2, "lightbulb"), { lang: "en", maxLevel: 3, palette });
   assert.ok(withIcon.includes(TOPIC_ICON_PATHS.lightbulb[0].d));

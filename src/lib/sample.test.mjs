@@ -38,7 +38,7 @@ test("sample.ts: SAMPLE_FILE is the bundled demo and mindmap re-exports match", 
   assert.equal(sampleViaMindmap, sampleState);
 });
 
-test("sample.ts: ADR 0101 Vietnam sample — 28 topics, region colors/icons, vi defs everywhere", () => {
+test("sample.ts: ADR 0103 Vietnam sample — 28 topics, region colors/icons, vi defs everywhere", () => {
   const state = sampleState();
   assert.equal(state.nodes.length, 28);
   const byVi = (name) => state.nodes.find((n) => n.text.vi === name);
@@ -53,7 +53,7 @@ test("sample.ts: ADR 0101 Vietnam sample — 28 topics, region colors/icons, vi 
     assert.equal(typeof n.def.vi, "string", n.text.vi);
     assert.equal(n.def.vi.length > 0, true, n.text.vi);
   }
-  // Provinces/leaves carry no own color; leaves have no en text (ADR 0101 §4).
+  // Provinces/leaves carry no own color; leaves have no en text (ADR 0103 §4).
   for (const name of ["Hà Nội", "Quảng Ninh", "Huế", "Đà Nẵng", "TP. Hồ Chí Minh", "Cần Thơ"]) {
     assert.equal(byVi(name).color ?? null, null);
     assert.equal(byVi(name).icon, "target");
@@ -65,7 +65,7 @@ test("sample.ts: ADR 0101 Vietnam sample — 28 topics, region colors/icons, vi 
   // §5 showcase: done on two leaves, relative due on three (never hard-coded dates).
   assert.equal(byVi("Phở").done, true);
   assert.equal(byVi("Vịnh Hạ Long").done, true);
-  // Relative Hạn only when a today is supplied at seed time (ADR 0101 §5);
+  // Relative Hạn only when a today is supplied at seed time (ADR 0103 §5);
   // exact offsets from a fixed seed date, never hard-coded in SAMPLE_FILE.
   const seeded = sampleState("2026-12-11");
   const dueOf = (name) => seeded.nodes.find((n) => n.text.vi === name).due;

@@ -51,11 +51,11 @@ export function sampleLibrary(id: string, updatedAt: number, todayISO?: string |
   return libraryFromMap(id, updatedAt, sampleState(todayISO));
 }
 
-// Bản đồ mẫu mở lần đầu (ADR 0101): "Việt Nam ba miền" — thay bản mẫu Next Token
+// Bản đồ mẫu mở lần đầu (ADR 0103): "Việt Nam ba miền" — thay bản mẫu Next Token
 // Prediction chuyên môn cho người mới. 28 Chủ đề: gốc + 3 miền (Nhãn màu horn/
 // lavender/blush + Biểu tượng flag) + 6 tỉnh/thành (Biểu tượng target) + 18 lá
 // (Địa danh star / Đặc sản heart / Lễ hội & văn hoá people). Không ảnh chụp (ADR
-// 0101 §3), không màu cho tỉnh/thành/lá, không hardcode hex. Định nghĩa tiếng Việt
+// 0103 §3), không màu cho tỉnh/thành/lá, không hardcode hex. Định nghĩa tiếng Việt
 // đầy đủ dấu ở mọi Chủ đề; en chỉ có ở gốc + 3 miền.
 import type { TopicInput } from "./mindmap.ts";
 import { addDueDays } from "./due.ts";
@@ -158,7 +158,7 @@ export const SAMPLE_FILE: MindmapFile = {
 };
 
 // Strict file validation (parseMindmapDetailed) requires every lang on every
-// topic, while ADR 0101 §4 seeds en only on root + regions (display falls back
+// topic, while ADR 0103 §4 seeds en only on root + regions (display falls back
 // to vi). Fill en from vi just for the parse, then strip it back off provinces
 // and leaves so the seeded state matches the ADR exactly.
 function filledForParse(n: TopicInput): TopicInput {
@@ -174,7 +174,7 @@ export function sampleState(todayISO?: string | null): MapState {
       delete n.def.en;
     }
   }
-  // ADR 0101 §5: showcase Đánh dấu xong on two leaves and relative Hạn (computed at
+  // ADR 0103 §5: showcase Đánh dấu xong on two leaves and relative Hạn (computed at
   // first-open seed time, never a hard-coded date in SAMPLE_FILE) on three leaves.
   // No todayISO (SSR/prerender): skip Hạn instead of reading new Date() at render.
   const today = todayISO ?? null;

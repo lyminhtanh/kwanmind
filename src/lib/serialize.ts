@@ -35,7 +35,7 @@ export function serializeMindmap(
       else if (Object.keys(n.def).length) {
         // Fill a missing Định nghĩa translation like text above: strict file
         // validation requires every lang on t and d, so a partial-lang def
-        // (e.g. the ADR 0101 sample leaves) must not export an invalid file.
+        // (e.g. the ADR 0103 sample leaves) must not export an invalid file.
         def[lang] = n.def[primaryLang] ?? Object.values(n.def)[0];
         filledTranslations += 1;
       }
