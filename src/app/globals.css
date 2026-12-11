@@ -23,7 +23,7 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
    Theme layer), never transparent over <main>'s canvas-preset background:
    in every Theme x Stylesheet combination the map title stays readable
    (dark theme on a light preset canvas previously rendered white-on-white). */
-.km-top { container-type: inline-size; display: flex; align-items: center; gap: calc(var(--space-xs) * 2.5); flex-wrap: nowrap; margin-bottom: var(--space-sm); padding-inline: var(--space-lg); padding-block: var(--space-xs); background: var(--bg); color: var(--ink); border-radius: var(--radius-control); }
+.km-top { container-type: inline-size; display: flex; align-items: center; gap: calc(var(--space-xs) * 2.5); flex-wrap: nowrap; margin-bottom: var(--space-sm); padding-inline: var(--space-lg); background: var(--bg); color: var(--ink); border-radius: var(--radius-control); }
 .km-mapname { flex: none; font-weight: 600; font-size: var(--text-control); min-width: 0; max-width: var(--mapname-w); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .km-mapname-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; position: relative; overflow: visible; }
 .km-mapname-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
