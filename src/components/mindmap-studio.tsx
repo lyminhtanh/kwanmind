@@ -191,8 +191,7 @@ import {
   signInWithGoogle,
   storedDriveEmail,
 } from "@/lib/drive/auth";
-import { downloadDriveFileText, ensureKwanmindDriveFolder, listDriveFiles, uploadDriveFile } from "@/lib/drive/drive";
-import { findUnlinkedDriveFiles } from "@/lib/drive/discover";
+import { downloadDriveFileText, ensureKwanmindDriveFolder, uploadDriveFile } from "@/lib/drive/drive";
 import { INITIAL_DRIVE, runDrive, type DriveEvent, type DriveServices, type DriveState } from "@/lib/guide/flow/drive-flow";
 import { DRIVE_STORAGE_KEY, loadDrive, saveDrive } from "@/lib/guide/flow/drive-storage";
 import { commandsForEnabledFeatures, getFeatureManifest, type FeatureManifest } from "@/lib/features/registry";
@@ -330,11 +329,16 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const { session, setSession, undo, redo, historyOpen, setHistoryOpen, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
+  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, historyOpen, setHistoryOpen, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
     locked: active.locked === true,
     noteLockAttempt: () => noteLockAttempt(),
     feedback: (msg, err) => ioFeedback(msg, err),
-    strings: () => ({ histPersistFailed: t.histPersistFailed, histCapNearToast: t.histCapNearToast }),
+    strings: () => ({ histPersistFailed: t.histPersistFailed, histCapNearToast: t.histCapNearToast, mediaNotCopied: t.mediaNotCopied }),
+    getCurLang: () => curLang,
+    clearCloudLastErrorKind: () => setCloudLastErrorKind((k) => (k === "relogin" ? k : null)),
+    getTopicClip: () => topicClip,
+    setClipNotice: (msg) => setClipNotice(msg),
+    probeSystemClip: () => { void probeSystemClip(); },
   });
   const { map, sel, multi, editing, editDraft: editText, editSelectAll, linkFrom } = session;
   const {
@@ -470,6 +474,7 @@ export function MindmapStudio() {
     cloudNewerCheck, setCloudNewerCheck,
     applyCloudRecord, removeCloudRecord, forgetCloudRecords,
     withCloudSaving, persistDriveMap, openFromCloud, saveToCloud,
+    scanCloudDiscover, importCloudDiscover,
   } = useCloudLink();
   const [libExpandedInit] = useState<string[] | null>(() => {
     try {
@@ -712,8 +717,6 @@ export function MindmapStudio() {
     ro.observe(stage);
     return () => ro.disconnect();
   }, [view]);
-  const finishingRef = useRef(false);
-
   const t = STR[ui];
   const {
     sharedMap, sharedCreatedAt, sharedError, sharedExpired,
@@ -939,11 +942,6 @@ export function MindmapStudio() {
     }
   }, []);
 
-  const commit = (next: MapState) => {
-    if (locked && !isCollapsedOnlyChange(map, next)) noteLockAttempt();
-    if (!isCollapsedOnlyChange(map, next)) setCloudLastErrorKind((k) => (k === "relogin" ? k : null));
-    setSession((s) => commitMap(s, next));
-  };
   const {
     guideInit, flow, guideOpen, setGuideOpen, guideSeed, openGuideWith,
     flowBusy, guideBtnRef, runFlow, guideReviewLines,
@@ -977,23 +975,6 @@ export function MindmapStudio() {
     }
     ttsStopKeyRef.current = key;
   }, [sel, locked, presentation]);
-
-  // Find-and-replace (PO-FR): one commitMap step via the session wrapper;
-  // the topic being edited is excluded there and counted as skipped.
-  const findReplaceAll = (query: string, replacement: string, exactMatch: boolean) => {
-    const result = replaceAllSession(session, curLang, query, replacement, exactMatch);
-    if (result.session !== session) setSession(result.session);
-    return result.stats;
-  };
-
-  const textOf = (n: Topic | undefined, lang = curLang): string => {
-    if (!n) return "";
-    return n.text[lang] ?? Object.values(n.text)[0] ?? "";
-  };
-
-  const pick = (id: number) => {
-    setSession((s) => pickTopic(s, id));
-  };
 
   // Right-click / long-press / Shift+F10 context menu (ADR 0049): select the
   // node first (keeping an existing multi-selection it belongs to), then open
@@ -1032,10 +1013,6 @@ export function MindmapStudio() {
     setEmptyCtxMenu({ x: clientX, y: clientY, cx: (clientX - rect.left) / zoomRef.current, cy: (clientY - rect.top) / zoomRef.current });
   };
 
-  const addChildAndEdit = (parentId: number, at?: { x: number; y: number }) => {
-    setSession((s) => addChildSession(s, parentId, curLang, at));
-  };
-
   // Topic clipboard (ADR 0052): system clipboard plain JSON + in-tab memory fallback.
   const [topicClipText, setTopicClipText] = useState<string | null>(null);
   const topicClip = topicClipText ? parseTopicClipboard(topicClipText) : null;
@@ -1051,25 +1028,8 @@ export function MindmapStudio() {
     setTopicClipText(text);
     try { void navigator.clipboard?.writeText(text).catch(() => {}); } catch { /* in-tab copy still works */ }
   };
-  const pasteTopicsTo = async (parentId: number, at?: { x: number; y: number }, insertAfterId?: number) => {
-    let payload = topicClip;
-    try { const sys = await navigator.clipboard?.readText(); const p = sys ? parseTopicClipboard(sys) : null; if (p) payload = p; } catch { /* use memory */ }
-    if (!payload) return;
-    if (hasMediaRefs(payload)) setClipNotice(t.mediaNotCopied);
-    setSession((sess) => pasteTopicSession(sess, payload!, parentId, at, insertAfterId));
-    void probeSystemClip();
-  };
-  const pasteSiblingOf = (nodeId: number) => { const node = getTopic(map, nodeId); if (!node || node.id === 1) { void pasteTopicsTo(nodeId); return; } void pasteTopicsTo(node.parent, undefined, node.id); };
   const clipRef = useRef({ map, multi, sel, locked });
   useEffect(() => { clipRef.current = { map, multi, sel, locked }; }, [map, multi, sel, locked]);
-
-  const addSiblingAndEdit = (id: number) => {
-    setSession((s) => addSiblingSession(s, id, curLang));
-  };
-
-  const deleteSelected = () => {
-    setSession(deleteSelectedSession);
-  };
 
   // --- Library (Thư viện): switch, create, rename, delete maps ---
 
@@ -1210,19 +1170,6 @@ export function MindmapStudio() {
     setTrashToast({ id, name: entry.name });
     if (trashToastTimerRef.current !== null) window.clearTimeout(trashToastTimerRef.current);
     trashToastTimerRef.current = window.setTimeout(() => setTrashToast(null), 8000);
-  };
-
-  const guardFinishing = () => {
-    finishingRef.current = true;
-    window.setTimeout(() => {
-      finishingRef.current = false;
-    }, 0);
-  };
-
-  const finishEdit = () => {
-    if (editing === null || finishingRef.current) return;
-    guardFinishing();
-    setSession((s) => finishEditSession(s, curLang));
   };
 
   const resizeEdit = (el: HTMLTextAreaElement | null) => {
@@ -2605,59 +2552,6 @@ export function MindmapStudio() {
     lib, map, activeName: active.name, ui, t, userTemplates, setUserTemplates,
     setLibEdited, ioFeedback, markWelcome, newMapId, textOf,
   });
-  const scanCloudDiscover = async () => {
-    setCloudDiscoverScanning(true);
-    try {
-      const token = await getDriveToken();
-      const folder = await ensureKwanmindDriveFolder(token);
-      const files = await listDriveFiles(token, `'${folder.id}' in parents and trashed = false`);
-      const linked = new Set(Object.values(cloudRecords).flatMap((r) => (r.backend === "drive" ? [r.fileId] : [])));
-      setCloudDiscover({ candidates: findUnlinkedDriveFiles(files, lib.entries.map((e) => e.id), linked), scanned: true });
-    } catch (err) {
-      if (err instanceof DriveReloginError) { setDriveRelogin(true); ioFeedback(t.driveReloginMsg, true); }
-      else ioFeedback(err instanceof Error ? err.message : String(err), true);
-      setCloudDiscover((v) => ({ ...v, scanned: true }));
-    } finally { setCloudDiscoverScanning(false); }
-  };
-  // ADR 0090: import ONE explicitly confirmed Drive file, or manually link it
-  // to the single local entry its id8 matched. Full entryId comes from
-  // appProperties when present; otherwise a fresh entryId is minted.
-  const importCloudDiscover = async (fileId: string) => {
-    const cand = cloudDiscover.candidates.find((c) => c.id === fileId);
-    if (!cand) return;
-    try {
-      const token = await getDriveToken();
-      const text = await downloadDriveFileText(token, fileId);
-      let parsed: ReturnType<typeof parseMindmapTextDetailed>;
-      try { parsed = parseMindmapTextDetailed(text); } catch (err) {
-        ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true); return;
-      }
-      // ADR 0090 Dec.3 manual link: id8 matched exactly one local entry and
-      // the person chose this file for it — link that entry (trace = cloud
-      // content) without overwriting its local state; never guess otherwise.
-      if (cand.match === "id8-local" && cand.localEntryId) {
-        await applyCloudRecord({ backend: "drive", entryId: cand.localEntryId, fileName: cand.name, content: serializeMap(parsed.state), fileId });
-        setCloudDiscover((v) => ({ ...v, candidates: v.candidates.filter((c) => c.id !== fileId) }));
-        ioFeedback(t.cloudDiscoverLinked.replace("{name}", cand.name), false);
-        return;
-      }
-      /* eslint-disable react-hooks/purity -- event-handler id */
-      const entryId = cand.entryId && !lib.entries.some((e) => e.id === cand.entryId)
-        ? cand.entryId
-        : (globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`);
-      /* eslint-enable react-hooks/purity */
-      const name = cand.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
-      const flushed = withActiveState(lib, map, active.updatedAt);
-      // eslint-disable-next-line react-hooks/purity -- event-handler timestamp
-      setLibEdited(addLibraryEntry(flushed, { id: entryId, name, updatedAt: Date.now(), state: parsed.state, folderId: null }));
-      await applyCloudRecord({ backend: "drive", entryId, fileName: cand.name, content: serializeMap(parsed.state), fileId });
-      setCloudDiscover((v) => ({ ...v, candidates: v.candidates.filter((c) => c.id !== fileId) }));
-      ioFeedback(t.cloudDiscoverImported.replace("{name}", cand.name), false);
-    } catch (err) {
-      if (err instanceof DriveReloginError) { setDriveRelogin(true); ioFeedback(t.driveReloginMsg, true); }
-      else ioFeedback(err instanceof Error ? err.message : String(err), true);
-    }
-  };
   // Estimate in the Share tab as soon as the panel opens (item #6), so an
   // oversized map shows the overage + export button before any confirm.
   useEffect(() => {
@@ -4223,7 +4117,7 @@ export function MindmapStudio() {
             onReset={resetSampleMap}
             onFile={onIoFile}
             cloud={cloudPanelInfo}
-            cloudDiscover={isGoogleDriveConfigured() ? { candidates: cloudDiscover.candidates, scanning: cloudDiscoverScanning, scanned: cloudDiscover.scanned, onScan: () => void scanCloudDiscover(), onImport: (id) => void importCloudDiscover(id) } : undefined}
+            cloudDiscover={isGoogleDriveConfigured() ? { candidates: cloudDiscover.candidates, scanning: cloudDiscoverScanning, scanned: cloudDiscover.scanned, onScan: () => void scanCloudDiscover({ t, entryIds: lib.entries.map((e) => e.id), ioFeedback, setDriveRelogin }), onImport: (id) => void importCloudDiscover({ fileId: id, t, lib, map, activeUpdatedAt: active.updatedAt, setLibEdited, ioFeedback, setDriveRelogin, serializeMap }) } : undefined}
             onSaveCloud={() => void saveToCloud({ entryId: active.id, activeName: active.name, cloudRecords, t, ioFeedback, driveFailureRef, setDriveRelogin, normalizeCloudText, slugMapName, serializeMap, sessionMap: session.map })}
             onSaveToDrive={() => void saveToDriveFromPanel()}
             onUnlinkCloud={unlinkCloud}
@@ -4576,7 +4470,7 @@ export function MindmapStudio() {
                               </>
                             )}
                           </div>
-                          {childrenOf(map, n.id).length ? (
+                          {!presentation && childrenOf(map, n.id).length ? (
                             <button
                               type="button"
                               className={n.collapsed ? "cb cb-count" : "cb"}
@@ -4625,9 +4519,11 @@ export function MindmapStudio() {
                       style={{ left: fbLeft, top: fbTop }}
                       onDoubleClick={(e) => e.stopPropagation()}
                     >
+                      {showSampleChip && selTopic.id === 1 ? null : (
                       <button aria-label={t.child} title={t.child} disabled={locked} onClick={() => addChildAndEdit(sel)}>
                         <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.floatChild}</span>
                       </button>
+                      )}
                       {selTopic.id !== 1 ? (
                         <>
                           <button
@@ -4881,7 +4777,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       </span>
                       <span>
                         {presentation.scopeKind === "whole" || presentation.scopeRootId === null
-                          ? t.presentScopeWhole
+                          ? (presentTopicId !== null
+                              ? t.presentStepTopic.replace("{name}", getTopic(presentation.snapshotState, presentTopicId)?.text[presentation.lang] ?? getTopic(presentation.snapshotState, presentTopicId)?.text[presentation.snapshotState.langs[0]] ?? "")
+                              : t.presentScopeWhole)
                           : (presentation.scopeKind === "branch" ? t.presentScopeBranch : t.presentScopeTopic).replace(
                               "{name}",
                               getTopic(presentation.snapshotState, presentation.scopeRootId)?.text[presentation.lang]
@@ -4944,6 +4842,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       </button>
                       <button
                         type="button"
+                        className="km-present-exit"
                         aria-label={t.presentExit}
                         title={t.presentExit}
                         data-km-present-exit="true"
@@ -5601,7 +5500,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           </button>
         </div>
       ) : null}
-      {activeHint && candidate?.sig === activeHint.sig && !focusMode ? (
+      {activeHint && candidate?.sig === activeHint.sig && !focusMode && !(showSampleChip && activeHint.id === "child") ? (
         <div className="km-smartchip" role="status">
           <span>
             {activeHint.id === "edit"

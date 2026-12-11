@@ -343,7 +343,7 @@ export function NotePanel({
         {onDueChange ? (
           <div style={{ marginTop: 10 }}>
             <span className="km-lb" id="km-due-label">{t.dueLabel}</span><div className="km-lb" style={{ marginTop: 4 }}>{dueIsMilestone ? t.dueMilestoneNote : t.dueExplainer}</div>
-            <div role="group" aria-labelledby="km-due-label" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
+            <div role="group" aria-labelledby="km-due-label" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4, alignItems: "stretch" }}>
               {duePicks.map((pick) => {
                 const pressed = dueValue === pick.value;
                 const label = pick.key === "today" ? t.dueToday : pick.key === "tomorrow" ? t.dueTomorrow : pick.key === "plus7" ? t.duePlus7 : t.dueWeekendSat;
@@ -352,7 +352,7 @@ export function NotePanel({
                 return (
                   <button key={pick.key} type="button" aria-pressed={pressed} disabled={locked}
                     onClick={() => { setDueError(false); setDueDraft(null); setDueFoldOpen(false); onDueChange(pick.value); }}
-                    style={{ minHeight: "var(--control-min)", whiteSpace: "normal", overflowWrap: "break-word" }}>
+                    style={{ minHeight: "var(--control-min)", height: "100%", whiteSpace: "normal", overflowWrap: "break-word" }}>
                     {label} ({dayLabel}){pressed ? ` ${t.dueSelected}` : ""}
                   </button>
                 );

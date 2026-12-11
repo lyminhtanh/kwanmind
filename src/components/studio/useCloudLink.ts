@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { deleteCloudLink, listCloudLinks, putCloudLink, type CloudHandleLike, type CloudLinkRecord } from "@/lib/cloud-link";
 import { DriveReloginError, getDriveToken, hasStoredDriveToken } from "@/lib/drive/auth";
-import { downloadDriveFileText, ensureKwanmindDriveFolder, uploadDriveFile } from "@/lib/drive/drive";
+import { downloadDriveFileText, ensureKwanmindDriveFolder, listDriveFiles, uploadDriveFile } from "@/lib/drive/drive";
+import { findUnlinkedDriveFiles, type DriveCandidate } from "@/lib/drive/discover";
 import { addLibraryEntry, mapTitle, parseMindmapDetailed, parseMindmapTextDetailed, withActiveState, type LibraryState, type MapState } from "@/lib/mindmap";
 import { pickerWindow } from "./storage";
 import { ensureWritePermission, writeToHandle } from "./cloudFile";
-import type { StudioStrings } from "./strings";
 import type { CloudLastErrorKind } from "@/lib/cloud-status";
-import type { DriveCandidate } from "@/lib/drive/discover";
+import type { StudioStrings } from "./strings";
 
 /**
  * Cloud-link state (L6 slice 1, ADR/plain extraction — no behavior change):
@@ -18,6 +18,11 @@ import type { DriveCandidate } from "@/lib/drive/discover";
  * persist handlers and panel-open newer-check, which take studio state as
  * per-call args objects. The discover scan/import handlers stay in
  * mindmap-studio.tsx for a later slice (PR #352 owns that region).
+ * and the record apply/remove/prune helpers, plus (slice 3) the discover
+ * scan/import handlers, which take their studio state as a per-call args
+ * object. The remaining persist/handlers (saveToCloud, openFromCloud, the
+ * panel-open newer-check, purge flows) stay in mindmap-studio.tsx for a
+ * later slice because they entangle session/serialize/ioFeedback state.
  */
 
 export interface PersistArgs {
@@ -384,6 +389,78 @@ export function useCloudLink() {
     args.ioFeedback(args.t.savedToCloud, false);
   };
 
+
+  const scanCloudDiscover = async (args: {
+    t: StudioStrings;
+    entryIds: string[];
+    ioFeedback: (msg: string, err: boolean) => void;
+    setDriveRelogin: Dispatch<SetStateAction<boolean>>;
+  }) => {
+    const { t, entryIds, ioFeedback, setDriveRelogin } = args;
+    setCloudDiscoverScanning(true);
+    try {
+      const token = await getDriveToken();
+      const folder = await ensureKwanmindDriveFolder(token);
+      const files = await listDriveFiles(token, `'${folder.id}' in parents and trashed = false`);
+      const linked = new Set(Object.values(cloudRecords).flatMap((r) => (r.backend === "drive" ? [r.fileId] : [])));
+      setCloudDiscover({ candidates: findUnlinkedDriveFiles(files, entryIds, linked), scanned: true });
+    } catch (err) {
+      if (err instanceof DriveReloginError) { setDriveRelogin(true); ioFeedback(t.driveReloginMsg, true); }
+      else ioFeedback(err instanceof Error ? err.message : String(err), true);
+      setCloudDiscover((v) => ({ ...v, scanned: true }));
+    } finally { setCloudDiscoverScanning(false); }
+  };
+  // ADR 0090: import ONE explicitly confirmed Drive file, or manually link it
+  // to the single local entry its id8 matched. Full entryId comes from
+  // appProperties when present; otherwise a fresh entryId is minted.
+  const importCloudDiscover = async (args: {
+    fileId: string;
+    t: StudioStrings;
+    lib: LibraryState;
+    map: MapState;
+    activeUpdatedAt: number;
+    setLibEdited: Dispatch<SetStateAction<LibraryState | null>>;
+    ioFeedback: (msg: string, err: boolean) => void;
+    setDriveRelogin: Dispatch<SetStateAction<boolean>>;
+    serializeMap: (m: MapState) => string;
+  }) => {
+    const { fileId, t, lib, map, activeUpdatedAt, setLibEdited, ioFeedback, setDriveRelogin, serializeMap } = args;
+    const cand = cloudDiscover.candidates.find((c) => c.id === fileId);
+    if (!cand) return;
+    try {
+      const token = await getDriveToken();
+      const text = await downloadDriveFileText(token, fileId);
+      let parsed: ReturnType<typeof parseMindmapTextDetailed>;
+      try { parsed = parseMindmapTextDetailed(text); } catch (err) {
+        ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true); return;
+      }
+      // ADR 0090 Dec.3 manual link: id8 matched exactly one local entry and
+      // the person chose this file for it — link that entry (trace = cloud
+      // content) without overwriting its local state; never guess otherwise.
+      if (cand.match === "id8-local" && cand.localEntryId) {
+        await applyCloudRecord({ backend: "drive", entryId: cand.localEntryId, fileName: cand.name, content: serializeMap(parsed.state), fileId });
+        setCloudDiscover((v) => ({ ...v, candidates: v.candidates.filter((c) => c.id !== fileId) }));
+        ioFeedback(t.cloudDiscoverLinked.replace("{name}", cand.name), false);
+        return;
+      }
+      /* eslint-disable react-hooks/purity -- event-handler id */
+      const entryId = cand.entryId && !lib.entries.some((e) => e.id === cand.entryId)
+        ? cand.entryId
+        : (globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`);
+      /* eslint-enable react-hooks/purity */
+      const name = cand.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
+      const flushed = withActiveState(lib, map, activeUpdatedAt);
+      // eslint-disable-next-line react-hooks/purity -- event-handler timestamp
+      setLibEdited(addLibraryEntry(flushed, { id: entryId, name, updatedAt: Date.now(), state: parsed.state, folderId: null }));
+      await applyCloudRecord({ backend: "drive", entryId, fileName: cand.name, content: serializeMap(parsed.state), fileId });
+      setCloudDiscover((v) => ({ ...v, candidates: v.candidates.filter((c) => c.id !== fileId) }));
+      ioFeedback(t.cloudDiscoverImported.replace("{name}", cand.name), false);
+    } catch (err) {
+      if (err instanceof DriveReloginError) { setDriveRelogin(true); ioFeedback(t.driveReloginMsg, true); }
+      else ioFeedback(err instanceof Error ? err.message : String(err), true);
+    }
+  };
+
   return {
     cloudRecords, setCloudRecords,
     cloudDiscover, setCloudDiscover,
@@ -395,5 +472,6 @@ export function useCloudLink() {
     applyCloudRecord, removeCloudRecord, forgetCloudRecords,
     confirmOverwrite, cloudWriteError, driveFileNameFor, withCloudSaving,
     persistDriveMap, openFromCloud, saveToCloud, saveToCloudInner,
+    scanCloudDiscover, importCloudDiscover,
   };
 }
