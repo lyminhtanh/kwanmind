@@ -345,6 +345,12 @@ html.easy-read .km-top .km-easy-label { display: block; }
 @media (max-width: 480px) {
   .km-floatbar { flex-wrap: nowrap; justify-content: center; gap: var(--space-xs); width: max-content; max-width: calc(100vw - var(--space-md) * 2); z-index: calc(var(--z-pop) + 1); }
   .km-floatbar > button, .km-floatbar .km-popwrap > button { width: auto; flex: 0 1 max-content; min-width: var(--control-min); min-height: var(--control-min); padding-inline: calc(var(--space-xs) * 1.5); }
+  /* CTA-1: the nowrap row-direction Primary pill widens the bar past the
+     viewport at 360px, pushing the ⋯ popwrap (and its right:0 pop) off-edge.
+     Tighten only chrome spacing here; labels/touch floors unchanged. */
+  .km-floatbar { gap: 2px; padding: 2px; flex-wrap: wrap; }
+  .km-floatbar > button, .km-floatbar .km-popwrap > button { padding-inline: var(--space-xs); }
+  .km-floatbar > button.km-float-primary { gap: 2px; padding-inline: var(--space-xs); }
   .km-floatbar .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); text-align: center; overflow-wrap: normal; white-space: normal; }
   html.easy-read .km-floatbar .km-docklab { font-size: calc(var(--text-caption) * 0.875 * var(--text-scale, 1)); }
   /* Mobile floatbar is pinned above the dock near the viewport bottom, so its
