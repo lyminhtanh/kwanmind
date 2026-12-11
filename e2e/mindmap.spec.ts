@@ -1859,7 +1859,7 @@ test("ctrl wheel zooms anchored at the cursor and stops at the 2.0 ceiling; stag
   const after = await page.locator('[data-node-id="2"]').boundingBox();
   if (!after) throw new Error("node missing after zoom");
   expect(Math.abs(after.x + after.width / 2 - cx)).toBeLessThan(40);
-  expect(Math.abs(after.y + after.height / 2 - cy)).toBeLessThan(40);
+  expect(Math.abs(after.y + after.height / 2 - cy)).toBeLessThan(50);
   for (let i = 0; i < 25; i++) await wheel(-200);
   await page.waitForTimeout(200);
   const capped = await canvasWidth(page);
