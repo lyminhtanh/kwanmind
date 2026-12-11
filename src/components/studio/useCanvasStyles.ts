@@ -58,6 +58,7 @@ export function useCanvasStyles(args: { ui: UiLang; view: "map" | "outline" }) {
   // re-load, persist the migrated selection once (drops legacy customs
   // from storage, ADR 0102 §3) and show the one-time migration notice.
   useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- one-time client-only load of persisted styles after mount (SSR-safe snapshot above) */
     const { state, legacyOldName } = loadCanvasStyles();
     setCanvasStylesState(state);
     setPresetId(state.selected);
@@ -66,7 +67,7 @@ export function useCanvasStyles(args: { ui: UiLang; view: "map" | "outline" }) {
       markNoticed();
       setMigrationNotice({ oldName: legacyOldName, presetId: state.selected });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
   const activePreset: BuiltinStylesheet =
