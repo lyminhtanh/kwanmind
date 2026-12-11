@@ -245,7 +245,7 @@ export function JsonPanel({
   };
   const primary: { label: string; run: () => void } | null =
     activeTab === "file"
-      ? { label: onExportFile ? t.expFile : t.exp, run: onExportFile ?? withPaste(onExport) }
+      ? null
         : activeTab === "cloud" && cloud?.fileName && onSaveCloud
           ? { label: t.saveToCloud, run: onSaveCloud }
           : activeTab === "opml" && onExportOpml
@@ -364,13 +364,14 @@ export function JsonPanel({
                     />
                   ) : null}
                 </div>
-                <div className="km-iorest">
-                  <span className="km-iorest-label">{t.resetSection}</span>
+                <div className="km-iorest km-iorestart-zone">
+                  <span className="km-iorest-label km-iorestart-label">{t.resetSection}</span>
                   {resetArmed ? (
                     <>
                       <p className="km-hint">{t.resetConfirm}</p>
                       <div className="km-bar">
                         <button
+                          className="km-danger"
                           onClick={() => {
                             setResetArmed(false);
                             onReset();

@@ -1597,7 +1597,7 @@ export function MindmapStudio() {
     (editing !== null ? kbInset : 0);
 
   const [minimapHintSeen, setMinimapHintSeen] = useState(false);
-  const minimapShow = view === "map" && shouldShowMinimap({
+  const minimapShow = view === "map" && !railOpen && shouldShowMinimap({
     treeBounds, stageW: stageView.w, stageH: stageView.h,
     viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024,
     zoom: zoomLevel, presenting: !!presentation, editing: editing !== null,
@@ -1713,6 +1713,25 @@ export function MindmapStudio() {
     if (stage) applyFitToStage(stage);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [libOpen]);
+
+  // Audit C-detail #1 (Cao): opening the Ngăn chi tiết docks a right column
+  // (grid) and shrinks the stage, but the camera kept the full-stage fit, so
+  // the Chủ đề gốc slid off-screen left. On wide screens, re-fit the whole
+  // visible tree into the remaining area whenever the panel opens; the rAF
+  // lets the grid commit first so stage.clientWidth is the remaining width.
+  const prevRailOpenRef = useRef(railOpen);
+  useEffect(() => {
+    const was = prevRailOpenRef.current;
+    prevRailOpenRef.current = railOpen;
+    if (was === railOpen || !railOpen || typeof window === "undefined" || !window.matchMedia("(min-width: 901px)").matches) return;
+    if (view !== "map" || presentation) return;
+    const raf = window.requestAnimationFrame(() => {
+      const stage = stageRef.current;
+      if (stage) applyFitToStage(stage);
+    });
+    return () => window.cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [railOpen]);
 
   const animatePresentationTo = (targetZoom: number, targetX: number, targetY: number) => {
     const stage = stageRef.current;
@@ -3586,7 +3605,7 @@ export function MindmapStudio() {
   const ctxTopic = ctxMenu ? getTopic(map, ctxMenu.id) : undefined;
   const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
   const showFloatbar =
-    view === "map" && !presentation && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id);
+    view === "map" && !presentation && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id) && !ctxMenuOpen && !emptyCtxOpen;
   const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : narrow480 ? 4 : selChildren.length > 0 ? 6 : 5;
   // The floatbar is a child of .km-canvas but OUTSIDE the scale(zoomLevel)
   // world div, so its left/top are outer-canvas pixels (world coords times
@@ -5068,7 +5087,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       style={{
                         position: "fixed",
                         left: Math.max(8, Math.min(ctxMenu.x, vw - 248)),
-                        top: Math.max(8, Math.min(ctxMenu.y, Math.max(8, window.innerHeight - 500))),
+                        top: Math.max(8, ctxMenu.y),
                         zIndex: 80,
                       }}
                     >
@@ -5118,7 +5137,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       style={{
                         position: "fixed",
                         left: Math.max(8, Math.min(emptyCtxMenu.x, vw - 248)),
-                        top: Math.max(8, Math.min(emptyCtxMenu.y, Math.max(8, window.innerHeight - 500))),
+                        top: Math.max(8, emptyCtxMenu.y),
                         zIndex: 80,
                       }}
                     >
