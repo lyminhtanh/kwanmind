@@ -283,7 +283,7 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-badge { position: absolute; top: 3px; right: 5px; font-size: calc(var(--text-node-sub) * 0.73); color: var(--accent); pointer-events: none; }
 .km-tbpop { top: calc(100% + 6px); left: auto; right: 0; width: max-content; min-width: 190px; }
 .km-seph { width: auto; height: 1px; margin: var(--space-xs) 2px; }
-.km-danger { color: var(--danger); }
+.km-danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .km-danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .km-nodeicon { flex: none; display: flex; align-items: center; color: inherit; }
 .km-attachbadge { flex: none; display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--accent); font-size: var(--text-caption); font-weight: 600; line-height: 1; }
@@ -512,6 +512,7 @@ html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }
 .km-present-progress > span { display: block; height: 100%; background: var(--accent); }
 .km-present-controls { display: flex; gap: var(--space-sm); align-items: center; justify-content: center; }
 .km-present-controls button { min-width: var(--control-min); min-height: var(--control-min); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.km-present-controls button.km-present-exit { min-width: calc(var(--control-min) * 2); min-height: calc(var(--control-min) * 1.5); padding: var(--space-sm) var(--space-md); font-weight: 700; }
 .km-present-notes { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-md) * 9 + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); width: min(640px, 94vw); max-height: 30vh; overflow: auto; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-md); font-size: var(--text-base); }
 html.easy-read .km-present-notes { font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
 .km-present-end { position: fixed; top: calc(var(--space-xl) + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: var(--z-pop); display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-lg); max-width: 92vw; text-align: center; }
