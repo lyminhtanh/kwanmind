@@ -2,11 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 
-// ADR 0097 L7 (lat 13), slice 1: pure hint-store state extracted from
-// mindmap-studio. Candidate selection, triggers (mode/edit/arm/outline/
-// level/lock seqs), the activation/timeout effect and all UI strings stay in
-// mindmap-studio for a later slice — the e2e hint-sequence guard for that
-// behaviour lives in the still-open PR #357 and is not yet on main.
+// ADR 0097 L7 (lat 13): hint store + candidate selection + seq/pending
+// triggers + activation/timeout effect extracted from mindmap-studio.
+// Studio passes trigger inputs and UI texts via args; logic, sig formats,
+// the 6s timeout and localStorage key kwanmind.hints.v1 are unchanged.
 
 export type HintId = "child" | "auto" | "topdown" | "balanced" | "radial" | "free" | "edit" | "crosslink" | "outline" | "level" | "lock" | "longpress" | "doubletap" | "grip";
 export interface HintRec { n: number; off: boolean }
@@ -33,11 +32,66 @@ export function readHintStore(): HintStore {
   }
 }
 
-export function useHints() {
+export interface UseHintsTexts {
+  hintEdit: string; hintLink: string; lockHint: string; hintChild: string;
+  hintAutoMode: string; hintTopdownMode: string; hintBalancedMode: string;
+  hintRadialMode: string; hintFreeMode: string; hintOutline: string;
+  hintLevel: string; hintLongPress: string; hintDoubleTap: string; hintGrip: string;
+}
+export interface UseHintsArgs {
+  texts: UseHintsTexts;
+  editing: number | null;
+  linkFrom: number | null;
+  view: "map" | "outline";
+  mode: string;
+  locked: boolean;
+  focusMode: boolean;
+  showWelcome: boolean;
+  hasRootChildren: boolean;
+  activeId: string;
+  sel: number;
+}
+export interface HintCandidate { id: HintId; sig: string; text: string }
+
+export function useHints(args: UseHintsArgs) {
+  const { texts: t } = args;
   const [hintStore, setHintStore] = useState<HintStore>(readHintStore);
   const [activeHint, setActiveHint] = useState<{ id: HintId; sig: string } | null>(null);
   const [suppressedSigs, setSuppressedSigs] = useState<string[]>([]);
   const handledSigRef = useRef<string | null>(null);
+  const [modeHintPending, setModeHintPending] = useState<{ mode: string; seq: number } | null>(null);
+  const [modeSeq, setModeSeq] = useState(0);
+  const [editSeq, setEditSeq] = useState(0);
+  const [armSeq, setArmSeq] = useState(0);
+  const [outlineSeq, setOutlineSeq] = useState(0);
+  const [isTouchCoarse, setIsTouchCoarse] = useState(false);
+  const [gripSeq, setGripSeq] = useState(0);
+  const levelSeqRef = useRef(0);
+  const [levelHintPending, setLevelHintPending] = useState<number | null>(null);
+  const [lockHintPending, setLockHintPending] = useState(false);
+  const [lockSeq, setLockSeq] = useState(0);
+  const prevEditingRef = useRef<number | null>(null);
+  const prevLinkRef = useRef<number | null>(null);
+  const prevViewRef = useRef<"map" | "outline">("map");
+  useEffect(() => {
+    const mq = window.matchMedia("(pointer: coarse)");
+    const sync = () => setIsTouchCoarse(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  useEffect(() => {
+    if (args.editing !== null && prevEditingRef.current === null) setEditSeq((n) => n + 1);
+    prevEditingRef.current = args.editing;
+  }, [args.editing]);
+  useEffect(() => {
+    if (args.linkFrom !== null && prevLinkRef.current === null) setArmSeq((n) => n + 1);
+    prevLinkRef.current = args.linkFrom;
+  }, [args.linkFrom]);
+  useEffect(() => {
+    if (args.view === "outline" && prevViewRef.current !== "outline") setOutlineSeq((n) => n + 1);
+    prevViewRef.current = args.view;
+  }, [args.view]);
 
   useEffect(() => {
     try {
@@ -81,7 +135,72 @@ export function useHints() {
     handledSigRef.current = null;
   };
 
+  let candidate: HintCandidate | null = null;
+  if (!args.focusMode && !args.showWelcome) {
+    if (args.editing !== null && hintAvail("edit", `edit:${editSeq}`)) {
+      candidate = { id: "edit", sig: `edit:${editSeq}`, text: t.hintEdit };
+    } else if (args.linkFrom !== null && hintAvail("crosslink", `link:${armSeq}`)) {
+      candidate = { id: "crosslink", sig: `link:${armSeq}`, text: t.hintLink };
+    } else if (args.locked && lockHintPending && hintAvail("lock", `lock:${lockSeq}`)) {
+      candidate = { id: "lock", sig: `lock:${lockSeq}`, text: t.lockHint };
+    } else if (args.view === "map" && !args.hasRootChildren && hintAvail("child", `child:${args.activeId}`)) {
+      candidate = { id: "child", sig: `child:${args.activeId}`, text: t.hintChild };
+    } else if (
+      args.view === "map" &&
+      modeHintPending &&
+      modeHintPending.mode === args.mode &&
+      hintAvail(args.mode as HintId, `mode:${modeHintPending.seq}`)
+    ) {
+      candidate = {
+        id: args.mode as HintId,
+        sig: `mode:${modeHintPending.seq}`,
+        text: args.mode === "auto" ? t.hintAutoMode : args.mode === "topdown" ? t.hintTopdownMode : args.mode === "balanced" ? t.hintBalancedMode : args.mode === "radial" ? t.hintRadialMode : t.hintFreeMode,
+      };
+    } else if (args.view === "outline" && !isTouchCoarse && hintAvail("outline", `outline:${outlineSeq}`)) {
+      candidate = { id: "outline", sig: `outline:${outlineSeq}`, text: t.hintOutline };
+    } else if (levelHintPending !== null && hintAvail("level", `level:${levelHintPending}`)) {
+      candidate = { id: "level", sig: `level:${levelHintPending}`, text: t.hintLevel };
+    } else if (args.view === "map" && isTouchCoarse && args.sel !== 1 && hintAvail("longpress", `longpress:${args.activeId}`)) {
+      candidate = { id: "longpress", sig: `longpress:${args.activeId}`, text: t.hintLongPress };
+    } else if (args.view === "outline" && isTouchCoarse && args.sel !== 1 && hintAvail("doubletap", `doubletap:${outlineSeq}:${args.activeId}`)) {
+      candidate = { id: "doubletap", sig: `doubletap:${outlineSeq}:${args.activeId}`, text: t.hintDoubleTap };
+    } else if (args.view === "outline" && gripSeq > 0 && hintAvail("grip", `grip:${gripSeq}`)) {
+      candidate = { id: "grip", sig: `grip:${gripSeq}`, text: t.hintGrip };
+    }
+  }
+  const candidateSig = candidate ? `${candidate.id}:${candidate.sig}` : null;
+  useEffect(() => {
+    if (!candidate) return;
+    if (handledSigRef.current === candidate.sig) return;
+    handledSigRef.current = candidate.sig;
+    setActiveHint({ id: candidate.id, sig: candidate.sig });
+    if (candidate.id !== "crosslink") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      bumpHintShown(candidate.id);
+    }
+    const sig = candidate.sig;
+    const timer = window.setTimeout(() => retireActiveHint(sig), 6000);
+    return () => window.clearTimeout(timer);
+    // candidateSig identifies the episode; candidate itself is rebuilt each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candidateSig]);
+  const armModeHint = (m: string) => {
+    const seq = modeSeq + 1;
+    setModeSeq(seq);
+    setModeHintPending({ mode: m, seq });
+  };
+  const armLevelHint = () => {
+    levelSeqRef.current += 1;
+    setLevelHintPending(levelSeqRef.current);
+  };
+  const armLockHintPending = () => setLockHintPending(true);
+  const clearLockHintPending = () => setLockHintPending(false);
+  const bumpLockSeq = () => setLockSeq((n) => n + 1);
+  const bumpGripSeq = () => setGripSeq((n) => n + 1);
+
   return {
+    candidate, modeHintPending,
+    armModeHint, armLevelHint, armLockHintPending, clearLockHintPending, bumpLockSeq, bumpGripSeq,
     hintStore, setHintStore,
     activeHint, setActiveHint,
     suppressedSigs, setSuppressedSigs,
