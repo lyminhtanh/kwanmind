@@ -47,113 +47,148 @@ export function libraryFromMap(id: string, updatedAt: number, state: MapState): 
   };
 }
 
-export function sampleLibrary(id: string, updatedAt: number): LibraryState {
-  return libraryFromMap(id, updatedAt, sampleState());
+export function sampleLibrary(id: string, updatedAt: number, todayISO?: string | null): LibraryState {
+  return libraryFromMap(id, updatedAt, sampleState(todayISO));
 }
 
+// Bản đồ mẫu mở lần đầu (ADR 0103): "Việt Nam ba miền" — thay bản mẫu Next Token
+// Prediction chuyên môn cho người mới. 28 Chủ đề: gốc + 3 miền (Nhãn màu horn/
+// lavender/blush + Biểu tượng flag) + 6 tỉnh/thành (Biểu tượng target) + 18 lá
+// (Địa danh star / Đặc sản heart / Lễ hội & văn hoá people). Không ảnh chụp (ADR
+// 0103 §3), không màu cho tỉnh/thành/lá, không hardcode hex. Định nghĩa tiếng Việt
+// đầy đủ dấu ở mọi Chủ đề; en chỉ có ở gốc + 3 miền.
+import type { TopicInput } from "./mindmap.ts";
+import { addDueDays } from "./due.ts";
+
+const leaf = (vi: string, defVi: string, icon: string): TopicInput => ({
+  t: { vi },
+  d: { vi: defVi },
+  l: 3,
+  i: icon,
+});
+
+const province = (vi: string, defVi: string, kids: TopicInput[]): TopicInput => ({
+  t: { vi },
+  d: { vi: defVi },
+  l: 2,
+  i: "target",
+  c: kids,
+});
+
 export const SAMPLE_FILE: MindmapFile = {
-  title: { en: "Next Token Prediction", vi: "Dự đoán token kế tiếp" },
+  title: { en: "Vietnam Through Its Three Regions", vi: "Việt Nam ba miền" },
   source: "demo",
   langs: ["en", "vi"],
   root: {
-    t: { en: "Next Token Prediction", vi: "Dự đoán token kế tiếp" },
+    t: { en: "Vietnam Through Its Three Regions", vi: "Việt Nam ba miền" },
     d: {
-      en: "A language model reads text and predicts which token most likely comes next.",
-      vi: "Mô hình ngôn ngữ đọc văn bản và dự đoán token nào có khả năng xuất hiện tiếp theo nhất.",
+      en: "Three regions — North, Central and South: in each, two emblematic places, with their landmarks, dishes and festivals.",
+      vi: "Ba miền Bắc, Trung, Nam: mỗi miền hai nơi tiêu biểu, với địa danh, món ăn và lễ hội đặc trưng.",
     },
     l: 1,
     c: [
       {
-        t: { en: "Tokens", vi: "Token" },
+        t: { en: "The North", vi: "Miền Bắc" },
         d: {
-          en: "The small pieces of text the model reads, such as words or word parts.",
-          vi: "Các mẩu văn bản nhỏ mà mô hình đọc, như từ hoặc một phần của từ.",
+          en: "The North: the thousand-year-old capital Hanoi and the bay of Ha Long.",
+          vi: "Miền Bắc — nơi có thủ đô Hà Nội ngàn năm và vịnh Hạ Long.",
         },
         l: 1,
+        col: "horn",
+        i: "flag",
         c: [
-          {
-            t: { en: "Tokenizer", vi: "Bộ tách token (Tokenizer)" },
-            d: { en: "The tool that splits raw text into tokens.", vi: "Công cụ chia văn bản thô thành các token." },
-            l: 2,
-          },
-          {
-            t: { en: "Vocabulary", vi: "Từ vựng (Vocabulary)" },
-            d: { en: "The fixed list of tokens a model knows.", vi: "Danh sách token cố định mà mô hình biết." },
-            l: 2,
-            c: [{ t: { en: "Often tens of thousands of entries", vi: "Thường có hàng chục nghìn mục" }, l: 3 }],
-          },
+          province("Hà Nội", "Thủ đô Việt Nam trên ngàn năm lịch sử, bên sông Hồng.", [
+            leaf("Phố cổ và hồ Hoàn Kiếm", "36 phố phường buôn bán sầm uất quanh hồ Hoàn Kiếm giữa lòng thủ đô.", "star"),
+            leaf("Phở", "Món nước trứ danh Hà Nội: bánh phở, nước dùng trong, thịt bò hoặc gà.", "heart"),
+            leaf("Tết Nguyên đán", "Ngày Tết cổ truyền đầu năm mới, rộn ràng nhất cả nước.", "people"),
+          ]),
+          province("Quảng Ninh", "Tỉnh miền đông bắc nổi tiếng với vịnh biển và núi Yên Tử.", [
+            leaf("Vịnh Hạ Long", "Vịnh biển với hàng nghìn đảo đá vôi nhấp nhô giữa sóng nước.", "star"),
+            leaf("Chả mực Hạ Long", "Chả mực giã tay dai giòn, đặc sản của vùng biển Hạ Long.", "heart"),
+            leaf("Lễ hội Yên Tử", "Lễ hội mùa xuân lên non thiêng Yên Tử, nơi Phật hoàng Trần Nhân Tông.", "people"),
+          ]),
         ],
       },
       {
-        t: { en: "Probabilities", vi: "Xác suất" },
+        t: { en: "The Central Coast", vi: "Miền Trung" },
         d: {
-          en: "The model scores every token in the vocabulary as the possible next one.",
-          vi: "Mô hình chấm điểm mọi token trong từ vựng như ứng viên kế tiếp.",
+          en: "The Central Coast: the former imperial capital Hue and the beach city Da Nang.",
+          vi: "Miền Trung — cố đô Huế trầm mặc và thành phố biển Đà Nẵng sôi động.",
         },
         l: 1,
+        col: "lavender",
+        i: "flag",
         c: [
-          {
-            t: { en: "Logits", vi: "Logit (Logits)" },
-            d: {
-              en: "Raw scores the model outputs before they become probabilities.",
-              vi: "Điểm thô mô hình xuất ra trước khi thành xác suất.",
-            },
-            l: 2,
-          },
-          {
-            t: { en: "Softmax", vi: "Softmax" },
-            d: {
-              en: "A function that turns logits into probabilities.",
-              vi: "Hàm biến logit thành xác suất.",
-            },
-            l: 2,
-            c: [{ t: { en: "Outputs sum to 1", vi: "Tổng đầu ra bằng 1" }, l: 3 }],
-          },
+          province("Huế", "Cố đô xưa bên dòng sông Hương thơ mộng.", [
+            leaf("Cố đô Huế", "Quần thể di tích triều Nguyễn: Đại Nội, lăng tẩm và chùa Thiên Mụ.", "star"),
+            leaf("Bún bò Huế", "Bún nước dùng cay nồng với thịt bò, giò heo và sả ớt.", "heart"),
+            leaf("Festival Huế", "Lễ hội văn hoá hai năm một lần với áo dài và nhạc cung đình.", "people"),
+          ]),
+          province("Đà Nẵng", "Thành phố biển miền Trung năng động bên dòng Hàn Giang.", [
+            leaf("Biển Mỹ Khê và Ngũ Hành Sơn", "Bãi biển cát trắng dài với núi Ngũ Hành Sơn đá vôi.", "star"),
+            leaf("Chả bò Đà Nẵng", "Chả bò dai thơm, dùng kèm bánh tráng cuốn thịt heo nổi tiếng.", "heart"),
+            leaf("Lễ hội pháo hoa Đà Nẵng", "Cuộc thi pháo hoa quốc tế trên bầu trời sông Hàn.", "people"),
+          ]),
         ],
       },
       {
-        t: { en: "Sampling", vi: "Lấy mẫu (Sampling)" },
+        t: { en: "The South", vi: "Miền Nam" },
         d: {
-          en: "Choosing one token from the probabilities.",
-          vi: "Chọn một token từ các xác suất.",
+          en: "The South: Ho Chi Minh City and the riverland of Can Tho in the Mekong Delta.",
+          vi: "Miền Nam — TP. Hồ Chí Minh sầm uất và Cần Thơ sông nước miền Tây.",
         },
         l: 1,
+        col: "blush",
+        i: "flag",
         c: [
-          {
-            t: { en: "Greedy decoding", vi: "Giải mã tham lam (Greedy)" },
-            d: { en: "Always pick the most likely token.", vi: "Luôn chọn token có khả năng cao nhất." },
-            l: 2,
-          },
-          {
-            t: { en: "Temperature", vi: "Nhiệt độ (Temperature)" },
-            d: { en: "A setting that makes choices more or less random.", vi: "Thiết lập làm lựa chọn ngẫu nhiên hơn hoặc ít hơn." },
-            l: 2,
-            c: [{ t: { en: "Higher means more random", vi: "Càng cao càng ngẫu nhiên" }, l: 3 }],
-          },
-        ],
-      },
-      {
-        t: { en: "Training", vi: "Huấn luyện (Training)" },
-        d: {
-          en: "Adjusting the model so its predictions match real text.",
-          vi: "Điều chỉnh mô hình để dự đoán khớp với văn bản thật.",
-        },
-        l: 1,
-        c: [
-          {
-            t: { en: "Loss function", vi: "Hàm mất mát (Loss)" },
-            d: {
-              en: "A number measuring how wrong the prediction was.",
-              vi: "Con số đo mức sai của dự đoán.",
-            },
-            l: 2,
-          },
+          province("TP. Hồ Chí Minh", "Thành phố lớn nhất nước, trung tâm kinh tế phương Nam.", [
+            leaf("Chợ Bến Thành và Nhà thờ Đức Bà", "Chợ trung tâm và nhà thờ biểu tượng giữa Sài Gòn.", "star"),
+            leaf("Cơm tấm", "Cơm tấm sườn nướng ăn kèm chả trứng, mỡ hành, nước mắm pha.", "heart"),
+            leaf("Đường hoa Nguyễn Huệ", "Đường hoa Tết tại đại lộ đi bộ bên sông Sài Gòn.", "people"),
+          ]),
+          province("Cần Thơ", "Thủ phủ miền Tây trên dòng Hậu Giang và kênh rạch chằng chịt.", [
+            leaf("Chợ nổi Cái Răng", "Chợ họp trên sông từ tờ mờ sáng với đủ loại trái cây miền Tây.", "star"),
+            leaf("Lẩu mắm", "Nồi lẩu mắm đậm đà ăn cùng cá, tôm và rau đồng quê.", "heart"),
+            leaf("Đờn ca tài tử", "Thể loại ca nhạc truyền thống Nam Bộ, được UNESCO ghi danh.", "people"),
+          ]),
         ],
       },
     ],
   },
 };
 
-export function sampleState(): MapState {
-  return parseMindmap(SAMPLE_FILE);
+// Strict file validation (parseMindmapDetailed) requires every lang on every
+// topic, while ADR 0103 §4 seeds en only on root + regions (display falls back
+// to vi). Fill en from vi just for the parse, then strip it back off provinces
+// and leaves so the seeded state matches the ADR exactly.
+function filledForParse(n: TopicInput): TopicInput {
+  const fill = (m?: Record<string, string>) => (m ? { en: m.en ?? m.vi, vi: m.vi ?? m.en, ...m } : undefined);
+  return { ...n, t: fill(n.t) ?? n.t, d: fill(n.d), c: n.c?.map(filledForParse) };
+}
+
+export function sampleState(todayISO?: string | null): MapState {
+  const state = parseMindmap({ ...SAMPLE_FILE, root: filledForParse(SAMPLE_FILE.root) });
+  for (const n of state.nodes) {
+    if (n.level >= 2) {
+      delete n.text.en;
+      delete n.def.en;
+    }
+  }
+  // ADR 0103 §5: showcase Đánh dấu xong on two leaves and relative Hạn (computed at
+  // first-open seed time, never a hard-coded date in SAMPLE_FILE) on three leaves.
+  // No todayISO (SSR/prerender): skip Hạn instead of reading new Date() at render.
+  const today = todayISO ?? null;
+  const doneLeaves = new Set(["Phở", "Vịnh Hạ Long"]);
+  const dueLeaves: Record<string, number> = {
+    "Đường hoa Nguyễn Huệ": 7,
+    "Lễ hội pháo hoa Đà Nẵng": 14,
+    "Festival Huế": 21,
+  };
+  for (const n of state.nodes) {
+    const name = n.text.vi ?? "";
+    if (doneLeaves.has(name)) n.done = true;
+    const extra = dueLeaves[name];
+    if (extra !== undefined && today) n.due = addDueDays(today, extra);
+  }
+  return state;
 }

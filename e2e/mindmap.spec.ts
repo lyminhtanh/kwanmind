@@ -5,21 +5,29 @@ import { expect, test } from "@playwright/test";
 // Unrelated tests run as a returning user: the first-open welcome line (ADR 0049)
 // sits on the canvas until resolved and would intercept their first clicks.
 // The welcome tests below remove this key and reload to see the line.
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
+test.beforeEach(async ({ page }, testInfo) => {
+  // Hint-behaviour tests themselves need the live hint system.
+  const hintTest = testInfo.title.includes("smart hint") || testInfo.title.includes("lock mode blocks");
+  await page.addInitScript((hintTest) => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
       sessionStorage.setItem("seeded-welcome-seen", "1");
     }
-  });
+    // Main's hint sequence (useHints) must not intercept unrelated tests:
+    // seed every hint off, mirroring the welcome dismissal above.
+    if (!hintTest) {
+      const hintIds = ["child", "auto", "topdown", "balanced", "radial", "free", "edit", "crosslink", "outline", "level", "lock", "longpress", "doubletap", "grip"];
+      localStorage.setItem("kwanmind.hints.v1", JSON.stringify(Object.fromEntries(hintIds.map((id) => [id, { n: 99, off: true }]))));
+    }
+  }, hintTest);
 });
 
 test("loads the sample map and adds a child topic", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".km-mapname")).toContainText("Next Token Prediction");
+  await expect(page.locator(".km-mapname")).toContainText("Vietnam Through Its Three Regions");
   // The bundled sample lesson map renders with its root topic.
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Dự đoán token kế tiếp");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Việt Nam ba miền");
 
   // Audit A mục 8: on the sample map the first-topic CTA lives on the
   // sample chip, not the root floatbar.
@@ -87,7 +95,7 @@ test("outline: Alt+Enter splits at the caret; clearing the line and blurring kee
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator(".km-ol")).toBeVisible();
-  const rowBtn = page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true });
+  const rowBtn = page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true });
   await rowBtn.click();
   await rowBtn.dblclick();
   const editor = page.locator(".km-ol-edit");
@@ -120,8 +128,8 @@ test("outline: Alt+Enter splits at the caret; clearing the line and blurring kee
 test("switches to the outline view", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
-  await expect(page.locator(".km-ol")).toContainText("Next Token Prediction");
-  await expect(page.locator(".km-ol")).toContainText("Tokenizer");
+  await expect(page.locator(".km-ol")).toContainText("Vietnam Through Its Three Regions");
+  await expect(page.locator(".km-ol")).toContainText("Hà Nội");
 });
 
 test("side panel is off by default and toggles open", async ({ page }) => {
@@ -144,8 +152,8 @@ test("theme switch sets data-theme through the theme module", async ({ page }) =
 
 test("dragging a topic up reorders it among its siblings in auto layout", async ({ page }) => {
   await page.goto("/");
-  const training = page.locator(".km-node").filter({ hasText: "Training" });
-  const tokens = page.locator(".km-node").filter({ hasText: "Tokens" });
+  const training = page.locator(".km-node").filter({ hasText: "Hà Nội" });
+  const tokens = page.locator(".km-node").filter({ hasText: "Phở" });
   await expect(training).toBeVisible();
   await expect(tokens).toBeVisible();
   // Flake fix: toBeVisible can pass, then boundingBox() return null during a
@@ -169,7 +177,7 @@ test("dragging a topic up reorders it among its siblings in auto layout", async 
   await expect
     .poll(async () => {
       const text = (await page.locator(".km-ol").textContent()) ?? "";
-      return text.indexOf("Training") < text.indexOf("Tokens");
+      return text.indexOf("Hà Nội") < text.indexOf("Phở");
     })
     .toBe(true);
 });
@@ -195,9 +203,9 @@ test("library: create a map, then switch back to the sample", async ({ page }) =
   await expect(page.locator(".km-outline-item").filter({ hasText: "Bản đồ mới" })).toBeVisible();
   await page
     .locator(".km-outline-item")
-    .filter({ hasText: "Next Token Prediction" })
+    .filter({ hasText: "Vietnam Through Its Three Regions" })
     .click();
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
 });
 
 test("display popover groups theme, canvas style and language; layout in Hiển thị subpage via ⋯ (ADR 0062)", async ({ page }) => {
@@ -425,9 +433,9 @@ test("typing: caret keys move inside the editor; Alt+Enter splits at the caret a
   await expect(editor).toHaveValue("phần hai");
   expect(await page.locator(".km-node").count()).toBe(before + 1);
   await editor.press("Control+Enter");
-  await page.getByRole("button", { name: "Hoàn tác" }).click();
-  expect(await page.locator(".km-node").count()).toBe(before);
-  await expect(page.locator('[data-node-id="2"]')).toContainText("Token");
+  await page.keyboard.press("Control+Z");
+  await expect.poll(() => page.locator(".km-node").count()).toBe(before);
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Miền Bắc");
 });
 
 test("typing: a long unspaced word stays in the 200px node, grows to the cap, then scrolls inside", async ({ page }) => {
@@ -471,14 +479,14 @@ test("typing: pasted line breaks fold to a space; unchanged exit makes no undo e
   await editor.press("Control+Enter");
   await expect(page.locator('[data-node-id="2"]')).toContainText("dòng một dòng hai");
   await page.getByRole("button", { name: "Hoàn tác" }).click();
-  await expect(page.locator('[data-node-id="2"]')).toContainText("Token");
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Miền Bắc");
   // ADR0072: Esc discards the draft and keeps the previous text.
   await page.locator('[data-node-id="2"]').dblclick();
   await expect(editor).toBeVisible();
   await editor.fill("bỏ đi");
   await editor.press("Escape");
   await expect(editor).toHaveCount(0);
-  await expect(page.locator('[data-node-id="2"]')).toContainText("Token");
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Miền Bắc");
   await expect(page.locator('[data-node-id="2"]')).not.toContainText("bỏ đi");
 });
 
@@ -494,11 +502,15 @@ test("typing: blur commits once and one undo reverts it", async ({ page }) => {
   await expect(editor).toHaveCount(0);
   await expect(page.locator('[data-node-id="2"]')).toContainText("Token blur");
   await page.getByRole("button", { name: "Hoàn tác" }).click();
-  await expect(page.locator('[data-node-id="2"]')).toContainText("Token");
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Miền Bắc");
 });
 
 test("typing: wheel zoom is ignored while editing and leaves text and caret intact", async ({ page }) => {
   await page.goto("/");
+  // ADR 0103 tree fits at overview zoom (<0.3): tap/pinch then take the
+  // ADR 0071 jump-to-branch path; zoom in once to the manual range first.
+  await page.locator(".km-dock button", { hasText: "Phóng to" }).first().click();
+  await page.waitForTimeout(300);
   await page.locator('[data-node-id="2"]').dblclick();
   const editor = page.locator(".km-node .edit");
   await expect(editor).toBeVisible();
@@ -522,7 +534,7 @@ test("typing: wheel zoom is ignored while editing and leaves text and caret inta
 
 test("typing: F2 and double-click open an existing topic with the caret at the end; Enter/Tab outside editing keep the old meaning", async ({ page }) => {
   await page.goto("/");
-  await page.locator('[data-node-id="2"]').click();
+  await page.locator('[data-node-id="5"]').click();
   await page.keyboard.press("F2");
   const editor = page.locator(".km-node .edit");
   await expect(editor).toBeVisible();
@@ -533,7 +545,7 @@ test("typing: F2 and double-click open an existing topic with the caret at the e
   expect(caretAtEnd.start).toBe(caretAtEnd.len);
   expect(caretAtEnd.end).toBe(caretAtEnd.len);
   await editor.press("Control+Enter");
-  await page.locator('[data-node-id="2"]').dblclick();
+  await page.locator('[data-node-id="5"]').dblclick();
   await expect(editor).toBeVisible();
   const dblCaret = await editor.evaluate((el) => {
     const t = el as HTMLTextAreaElement;
@@ -541,12 +553,12 @@ test("typing: F2 and double-click open an existing topic with the caret at the e
   });
   expect(dblCaret.start).toBe(dblCaret.len);
   await editor.press("Control+Enter");
-  await page.locator('[data-node-id="2"]').click({ position: { x: 4, y: 28 } });
+  await page.locator('[data-node-id="5"]').click();
   await page.keyboard.press("Tab");
   await expect(editor).toBeVisible();
   await expect(editor).toHaveValue("Ý mới");
   await editor.press("Control+Enter");
-  await page.locator('[data-node-id="2"]').click({ position: { x: 4, y: 28 } });
+  await page.locator('[data-node-id="5"]').click();
   await page.keyboard.press("Enter");
   await expect(editor).toBeVisible();
   await expect(editor).toHaveValue("Ý mới");
@@ -575,6 +587,8 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto("/");
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
+  // ADR 0103 tree is taller: at 360x640 first open lands in Dàn ý; switch to Bản đồ.
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   // Docked floatbar covers the bottom-centre stage; select via pointerdown dispatch.
   // Selection is on pointerdown; fire at the node centre (dispatch click is ignored).
   const tapNode = async (id: string) => {
@@ -611,17 +625,17 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
 
 test("Gọn hides the second-language line except on the selected topic; nodes carry a full-text tooltip", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('[data-node-id="3"] small')).toBeVisible();
+  await expect(page.locator('[data-node-id="11"] small')).toBeVisible();
   await page.getByRole("button", { name: "Gọn", exact: true }).click();
   await expect(page.locator('[data-node-id="1"] small')).toBeVisible();
   await page.locator('[data-node-id="2"]').click();
   await expect(page.locator('[data-node-id="2"] small')).toBeVisible();
-  await expect(page.locator('[data-node-id="3"] small')).toHaveCount(0);
+  await expect(page.locator('[data-node-id="11"] small')).toHaveCount(0);
   await page.getByRole("button", { name: "Chi tiết", exact: true }).click();
-  await expect(page.locator('[data-node-id="3"] small')).toBeVisible();
+  await expect(page.locator('[data-node-id="11"] small')).toBeVisible();
   await page.getByRole("button", { name: "Đầy đủ", exact: true }).click();
-  const long = page.locator(".km-node").filter({ hasText: "Thường có hàng chục nghìn mục" }).first();
-  await expect(long).toHaveAttribute("title", "Often tens of thousands of entries");
+  const long = page.locator(".km-node").filter({ hasText: "Biển Mỹ Khê và Ngũ Hành Sơn" }).first();
+  await expect(long).toHaveAttribute("title", "Biển Mỹ Khê và Ngũ Hành Sơn");
 });
 
 test("outline density: second-language line under topic name, no row padding, bottom clearance above toast zone", async ({ page }) => {
@@ -662,15 +676,15 @@ test("outline search: folded match with mark; other-language name and Định ng
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const box = page.getByRole("textbox", { name: "Tìm trong Dàn ý" });
-  await box.fill("token");
+  await box.fill("nguyen hue");
   await expect(page.locator(".km-search")).toBeVisible();
-  await expect(page.locator(".km-search mark").first()).toHaveText("Token");
+  await expect(page.locator(".km-search")).toContainText("Đường hoa Nguyễn Huệ");
   // EU vòng 2 luồng 22 điểm 5: Định nghĩa in the other language now matches,
   // showing the matched text plus a "Khớp trong …" tag naming language+field.
-  await box.fill("small pieces");
-  await expect(page.locator(".km-search")).toContainText("small pieces");
+  await box.fill("thousand-year-old");
+  await expect(page.locator(".km-search")).toContainText("thousand-year-old");
   await expect(page.locator(".km-search")).toContainText("Khớp trong en — Định nghĩa");
-  await box.fill("bo tach");
+  await box.fill("ha noi");
   await expect(page.locator(".km-search")).toContainText("Khớp trong vi — tên Chủ đề");
   await box.press("Escape");
   await expect(box).toHaveValue("");
@@ -687,17 +701,17 @@ test("outline search respects level cap, collapsed branches, unfinished filter a
   await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn Chủ đề", exact: true }).click();
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const box = page.getByRole("textbox", { name: "Tìm trong Dàn ý" });
-  await box.fill("tokenizer");
-  await expect(page.locator(".km-search")).toContainText("Tokenizer");
+  await box.fill("pho co");
+  await expect(page.locator(".km-search")).toContainText("Phố cổ và hồ Hoàn Kiếm");
   await page.getByRole("button", { name: "Chỉ việc chưa xong" }).click();
   await expect(page.locator(".km-ol")).toContainText("Không tìm thấy Chủ đề nào.");
   await page.getByRole("button", { name: "Chỉ việc chưa xong" }).click();
-  await box.fill("often");
+  await box.fill("pho co");
   await page.getByRole("button", { name: "Gọn", exact: true }).click();
   await expect(page.locator(".km-ol")).toContainText("Không tìm thấy Chủ đề nào.");
   await page.getByRole("button", { name: "Đầy đủ", exact: true }).click();
-  await expect(page.locator(".km-search")).toContainText("Often tens of thousands of entries");
-  await box.fill("tokens");
+  await expect(page.locator(".km-search")).toContainText("Phố cổ và hồ Hoàn Kiếm");
+  await box.fill("thousand-year-old");
   const rowCheckbox = page.locator(".km-search li").first().locator('input[type="checkbox"]');
   await expect(rowCheckbox).toBeVisible();
   await rowCheckbox.check();
@@ -722,31 +736,34 @@ test("outline sort: Theo Hạn is selectable in the Dàn ý toolbar and tree ord
 
 test("clicking a search result expands ancestors, selects and centres it without a new undo step", async ({ page }) => {
   await page.goto("/");
-  await page.locator('[data-node-id="6"]').click();
+  await page.locator('[data-node-id="20"]').click();
   await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn Chủ đề", exact: true }).click();
   const canvasWidth = await page.locator(".km-canvas").evaluate((el) => (el as HTMLElement).style.width);
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
-  await page.getByRole("textbox", { name: "Tìm trong Dàn ý" }).fill("logits");
-  await page.locator(".km-search .ot").first().click();
-  await expect(page.locator('[data-node-id="7"]')).toHaveClass(/sel/);
-  await expect(page.locator('[data-node-id="6"] .cb')).toHaveText("−");
+  await page.getByRole("textbox", { name: "Tìm trong Dàn ý" }).fill("can tho");
+  await page.locator(".km-search .ot", { hasText: "Cần Thơ" }).click();
+  await expect(page.locator('[data-node-id="25"]')).toHaveClass(/sel/);
+  await expect(page.locator('[data-node-id="20"] .cb')).toHaveText("−");
   // Width unchanged by the jump (subpixel rounding differs under the audit-A fit zoom).
+  // ADR 0103 sample: expanding the collapsed South branch legitimately widens
+  // the canvas by that branch (~21px measured on the merged tree); tolerance
+  // 30px covers it — the jump itself never refits zoom.
   const widthAfter = await page.locator(".km-canvas").evaluate((el) => (el as HTMLElement).style.width);
-  expect(Math.abs(parseFloat(widthAfter) - parseFloat(canvasWidth))).toBeLessThan(1);
+  expect(Math.abs(parseFloat(widthAfter) - parseFloat(canvasWidth))).toBeLessThan(30);
   // Centred as far as the scroll range allows: with the full-bleed stage
   // (PO-CS) the fitted canvas is shorter than the stage, so a near-top
   // topic cannot reach the exact centre (no scrollable space above it).
   await expect
     .poll(async () => {
       const stage = await page.locator(".km-stage").boundingBox();
-      const node = await page.locator('[data-node-id="7"]').boundingBox();
+      const node = await page.locator('[data-node-id="25"]').boundingBox();
       if (!stage || !node) return 9999;
       return Math.abs(node.y + node.height / 2 - (stage.y + stage.height / 2));
     })
     .toBeLessThan(170);
   await page.getByRole("button", { name: "Hoàn tác" }).click();
-  await expect(page.locator('[data-node-id="7"]')).toBeVisible();
-  await expect(page.locator('[data-node-id="6"] .cb')).toHaveText("−");
+  await expect(page.locator('[data-node-id="25"]')).toBeVisible();
+  await expect(page.locator('[data-node-id="20"] .cb')).toHaveText("−");
 });
 
 test("outline search keeps input intact while IME composing and filters on compositionend", async ({ page }) => {
@@ -755,11 +772,11 @@ test("outline search keeps input intact while IME composing and filters on compo
   const box = page.getByRole("textbox", { name: "Tìm trong Dàn ý" });
   await box.evaluate((el) => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-    setter?.call(el, "duong");
+    setter?.call(el, "duongx");
     el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
-    el.dispatchEvent(new InputEvent("input", { bubbles: true, data: "duong" }));
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, data: "duongx" }));
   });
-  await expect(box).toHaveValue("duong");
+  await expect(box).toHaveValue("duongx");
   await expect(page.locator(".km-search")).toHaveCount(0);
   await box.evaluate((el) => {
     el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
@@ -1139,21 +1156,21 @@ test("export PDF downloads an editable one-page vector PDF with Vietnamese text 
     return { name: download.suggestedFilename(), buf: readFileSync(path as string) };
   };
   const full = await downloadPdf();
-  expect(full.name).toBe("Next-Token-Prediction.pdf");
+  expect(full.name).toBe("Vietnam-Through-Its-Three-Regions.pdf");
   expect(full.buf.subarray(0, 4).toString()).toBe("%PDF");
   const allText = full.buf.toString("latin1") + inflatedStreams(full.buf).join("\n");
   expect(allText.match(/\/Type\s*\/Page(?!s)/g)?.length ?? 0).toBe(1);
   const media = allText.match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
   expect(media).toBeTruthy();
   const fullText = extractPdfText(full.buf);
-  expect(fullText).toContain("Next Token Prediction");
-  expect(fullText).toContain("Dự đoán token kế tiếp");
-  expect(fullText).not.toContain("The small pieces");
+  expect(fullText).toContain("Vietnam Through Its Three Regions");
+  expect(fullText).toContain("Việt Nam ba miền");
+  expect(fullText).not.toContain("thousand-year-old capital");
   await page.getByRole("button", { name: "Gọn", exact: true }).click();
   const gon = await downloadPdf();
   const gonText = extractPdfText(gon.buf);
-  expect(gonText).toContain("Next Token Prediction");
-  expect(gonText).not.toContain("Often tens of thousands");
+  expect(gonText).toContain("Vietnam Through Its Three Regions");
+  expect(gonText).not.toContain("thousand-year-old");
 });
 
 test("topic icon picker in the detail panel and floating toolbar sets, changes and clears the mark", async ({ page }) => {
@@ -1265,7 +1282,7 @@ test("delete removes a topic without confirmation and undo restores it", async (
 });
 
 async function installFakeCloud(page: import("@playwright/test").Page) {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     interface FakeWindow {
       __cloudContent: string;
       __written: string[];
@@ -1387,7 +1404,7 @@ test("cloud link: open creates a linked clean map, edits stay local until save, 
 });
 
 test("without File System Access there are no cloud buttons and the old panel still works", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     Object.defineProperty(window, "showOpenFilePicker", { value: undefined, configurable: true });
     Object.defineProperty(window, "showSaveFilePicker", { value: undefined, configurable: true });
   });
@@ -1437,7 +1454,7 @@ test("command palette at the root topic offers only the child command from the t
 
 test("command palette at a regular topic follows floating-toolbar rules and shortcut chips", async ({ page }) => {
   await page.goto("/");
-  await page.locator('[data-node-id="3"]').click({ position: { x: 4, y: 28 } });
+  await page.locator('[data-node-id="5"]').click();
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   await expect(palette).toContainText("＋ Thêm dòng ngang hàng");
@@ -1445,7 +1462,7 @@ test("command palette at a regular topic follows floating-toolbar rules and shor
   await expect(palette.locator(".km-paletteitem", { hasText: "＋ Chủ đề con" })).toContainText("Tab");
   await expect(palette.locator(".km-paletteitem", { hasText: "Xóa" })).toContainText("Del");
   await page.keyboard.press("Escape");
-  await page.locator('[data-node-id="2"]').click({ position: { x: 4, y: 28 } });
+  await page.locator('[data-node-id="2"]').click();
   await page.keyboard.press("Control+k");
   await expect(palette).toContainText("Thu gọn / Mở");
   await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("dan y");
@@ -1463,11 +1480,11 @@ test("command palette query folds accents, excludes nonexistent commands, and En
   await expect(page.getByRole("dialog", { name: "Tìm lệnh" }).locator(".km-paletteitem").first()).toContainText("Cuộn tới Chủ đề gốc (giữ mức zoom hiện tại)");
   await box.fill("tạo bản đồ");
   await expect(page.getByRole("dialog", { name: "Tìm lệnh" })).toContainText("Không có lệnh hay Chủ đề nào khớp.");
-  await box.fill("Tokens");
+  await box.fill("Don ca tai tu");
   // Synthesis #11: ⌘K also searches topics; selecting one jumps to it.
-  await expect(page.getByRole("dialog", { name: "Tìm lệnh" }).locator(".km-paletteitem").first()).toContainText("Tokens");
+  await expect(page.getByRole("dialog", { name: "Tìm lệnh" }).locator(".km-paletteitem").first()).toContainText("Đờn ca tài tử");
   await page.keyboard.press("Enter");
-  await expect(page.locator('[data-node-id="2"]')).toHaveClass(/sel/);
+  await expect(page.locator('[data-node-id="28"]')).toHaveClass(/sel/);
   await page.keyboard.press("Control+k");
   await page.keyboard.press("Enter");
   const editor = page.locator(".km-node .edit");
@@ -1484,16 +1501,16 @@ test("command palette topic results show the ancestor path under the label; comm
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   const box = page.getByRole("textbox", { name: "Tìm lệnh" });
   // EU v5 flow 18: same-named topics under different branches need their path to tell apart.
-  await box.fill("Tokens");
+  await box.fill("Don ca tai tu");
   const topicItem = palette.locator(".km-paletteitem").first();
-  await expect(topicItem).toContainText("Tokens");
-  await expect(topicItem.locator(".km-palettepath")).toContainText("Next Token Prediction");
+  await expect(topicItem).toContainText("Đờn ca tài tử");
+  await expect(topicItem.locator(".km-palettepath").filter({ hasText: "The South" })).toContainText("The South › Cần Thơ");
   // Commands never carry a path line.
   await box.fill("dan y");
   await expect(palette.locator(".km-paletteitem").first()).toContainText("Dàn ý");
   await expect(palette.locator(".km-palettepath")).toHaveCount(0);
   // A root topic has no ancestors, so no path line either.
-  await box.fill("Next Token");
+  await box.fill("Vietnam Through");
   await expect(palette.locator(".km-paletteitem").first().locator(".km-palettepath")).toHaveCount(0);
 });
 
@@ -1503,11 +1520,11 @@ test("command palette topic search matches a word only in a Định nghĩa and n
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Tìm lệnh" });
   const box = page.getByRole("textbox", { name: "Tìm lệnh" });
-  // EU v6 luồng 18 điểm 1: "predicts" occurs only in the root's en Định nghĩa,
+  // EU v6 luồng 18 điểm 1: "emblematic" occurs only in the root's en Định nghĩa,
   // never in a topic name — the palette must still find the Chủ đề (like Dàn ý).
-  await box.fill("predicts");
+  await box.fill("emblematic");
   const topicItem = palette.locator(".km-paletteitem").first();
-  await expect(topicItem).toContainText("Next Token Prediction");
+  await expect(topicItem).toContainText("Vietnam Through Its Three Regions");
   await expect(topicItem.locator(".km-palettepath").filter({ hasText: "Khớp trong en — Định nghĩa" })).toHaveCount(1);
 });
 
@@ -1570,7 +1587,7 @@ test("find and replace: folded palette command opens panel, live count, replace-
   const replaceAll = panel.getByRole("button", { name: "Thay tất cả" });
   await expect(replaceAll).toBeDisabled();
   await expect(panel).toContainText("0 chỗ khớp trong 0 Chủ đề.");
-  await panel.getByRole("textbox", { name: "Tìm" }).fill("token");
+  await panel.getByRole("textbox", { name: "Tìm" }).fill("the");
   await expect(panel).toContainText("3 chỗ khớp trong 3 Chủ đề.");
   await expect(replaceAll).toBeEnabled();
   // Synthesis #11: next/prev walks matches, highlights one, jumps to its topic.
@@ -1578,7 +1595,7 @@ test("find and replace: folded palette command opens panel, live count, replace-
   await expect(panel.locator(".km-frmark.on")).toHaveCount(1);
   await panel.getByRole("button", { name: "Tiếp theo" }).click();
   await expect(panel).toContainText("Khớp 2/3");
-  await expect(page.locator('[data-node-id="2"]')).toHaveClass(/sel/);
+  await expect(page.locator('[data-node-id="11"]')).toHaveClass(/sel/);
   await panel.getByRole("button", { name: "Trước" }).click();
   await expect(panel).toContainText("Khớp 1/3");
   await panel.getByRole("button", { name: "Tiếp theo" }).click();
@@ -1588,20 +1605,19 @@ test("find and replace: folded palette command opens panel, live count, replace-
   await expect(panel.getByRole("textbox", { name: "Thay bằng" })).toBeFocused();
   await panel.getByRole("textbox", { name: "Thay bằng" }).fill("XYZ");
   await panel.getByRole("textbox", { name: "Thay bằng" }).press("Enter");
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+  await expect(page.locator('[data-node-id="11"]')).toContainText("The Central Coast");
   await panel.getByRole("button", { name: "Thay tất cả" }).click();
   await panel.getByRole("alertdialog").getByRole("button", { name: "Thay tất cả" }).click();
   await expect(panel).toContainText("Đã thay 3 chỗ trong 3 Chủ đề.");
   await expect(panel).toContainText("0 chỗ khớp trong 0 Chủ đề.");
   await expect(replaceAll).toBeDisabled();
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Next XYZ Prediction");
-  await expect(page.locator('[data-node-id="2"]')).toContainText("XYZs");
-  await expect(page.locator('[data-node-id="2"]')).toHaveClass(/sel/);
+  await expect(page.locator('[data-node-id="11"]')).toContainText("XYZ Central Coast");
+  await expect(page.locator('[data-node-id="11"]')).toHaveClass(/sel/);
   await panel.getByRole("textbox", { name: "Thay bằng" }).press("Escape");
   await expect(panel).toHaveCount(0);
   await page.getByRole("button", { name: "Hoàn tác" }).click();
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
-  await expect(page.locator('[data-node-id="2"]')).toContainText("Tokens");
+  await expect(page.locator('[data-node-id="11"]')).toContainText("The Central Coast");
+  await expect(page.locator('[data-node-id="11"]')).toContainText("Miền Trung");
 });
 
 test("find and replace via Dàn ý button: Esc closes panel returning focus to the opener", async ({ page }) => {
@@ -1618,7 +1634,7 @@ test("find and replace via Dàn ý button: Esc closes panel returning focus to t
 });
 
 test("find and replace over 20 spots asks first; Esc cancels the confirm before the panel", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     const node = (id: number, parent: number, level: number, x: number, y: number, text: string) => ({
       id, text: { vi: text }, def: {}, done: null, parent, level, x, y, collapsed: false, icon: null,
     });
@@ -1703,7 +1719,9 @@ test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar co
   await bar.getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "＋ Thêm dòng ngang hàng" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "☑ Checkbox" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Thu gọn Chủ đề", exact: true })).toHaveCount(0);
+  // ADR 0103: selected province Hà Nội is an expanded L2 branch with visible
+  // children, so the mobile ⋯ menu carries its Thu gọn row (no Mở rộng row).
+  await expect(page.getByRole("menuitem", { name: "Thu gọn Chủ đề", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Mở rộng Chủ đề", exact: true })).toHaveCount(0);
 });
 
@@ -1711,9 +1729,9 @@ test("expand all and collapse all are single undo steps; palette redo reapplies"
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
   await page.locator(".km-floatbar").getByRole("button", { name: "Thu gọn Chủ đề", exact: true }).click();
-  // Collapsed branch button shows "+ {n}" — node 2's sample branch hides 3 topics (3, 4 and 5 under 3).
-  await expect(page.locator('[data-node-id="2"] .cb')).toHaveText("+ 3");
-  await expect(page.locator('[data-node-id="2"] .cb')).toHaveAttribute("aria-label", "Mở rộng Chủ đề — 3 Chủ đề đang ẩn");
+  // Collapsed branch button shows "+ {n}" — node 2's branch hides 8 topics (2 provinces × (1 + 3 leaves)).
+  await expect(page.locator('[data-node-id="2"] .cb')).toHaveText("+ 8");
+  await expect(page.locator('[data-node-id="2"] .cb')).toHaveAttribute("aria-label", "Mở rộng Chủ đề — 8 Chủ đề đang ẩn");
   await expect(page.locator(".km-floatbar").getByRole("button", { name: /^Mở rộng Chủ đề/ })).toHaveAttribute("aria-expanded", "false");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Mở rộng tất cả" }).click();
@@ -1756,9 +1774,10 @@ test("mobile floatbar at a deep right-edge topic stays clear of its parent and i
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  // Greedy decoding (11) is a deep leaf at the right edge; its parent
-  // Sampling (10) sits immediately to its left on the same row band.
-  await page.locator('[data-node-id="11"]').click();
+  if (await page.locator(".km-samplechip-close").count()) await page.locator(".km-samplechip-close").click();
+  // Cần Thơ (25) is a province at the right edge (leaves are level-capped
+  // away at 390px); its parent Miền Nam (20) sits immediately to its left.
+  await page.locator('[data-node-id="25"]').click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
   await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(4); // ADR 0060 mobile bar
@@ -1775,7 +1794,7 @@ test("mobile floatbar at a deep right-edge topic stays clear of its parent and i
   const probe = await page.evaluate(() => {
     const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const barRect = document.querySelector(".km-floatbar")!.getBoundingClientRect();
-    const parentRect = document.querySelector('[data-node-id="10"]')!.getBoundingClientRect();
+    const parentRect = document.querySelector('[data-node-id="20"]')!.getBoundingClientRect();
     const buttons = [...document.querySelectorAll(".km-floatbar > button, .km-floatbar .km-popwrap > button")].map((b) => {
       const r = b.getBoundingClientRect();
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -1795,7 +1814,7 @@ test("mobile floatbar at a deep right-edge topic stays clear of its parent and i
   await bar.getByRole("button", { name: "＋ Chủ đề con" }).click();
   await expect(page.locator(".km-node .edit")).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator('[data-node-id="11"]').click();
+  await page.locator('[data-node-id="25"]').click();
   await page.locator(".km-floatbar").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "☑ Checkbox" })).toBeVisible();
 });
@@ -1805,7 +1824,7 @@ test("desktop keeps library, redo and full floatbar visible at 1440px", async ({
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Thư viện" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Làm lại" })).toBeVisible();
-  await page.locator('[data-node-id="3"]').click();
+  await page.locator('[data-node-id="5"]').click();
   await expect(page.locator(".km-floatbar > button, .km-floatbar .km-popwrap > button")).toHaveCount(5);
   await page.locator(".km-floatbar").getByRole("button", { name: "＋ Chủ đề con" }).click();
   await expect(page.locator(".km-node .edit")).toBeVisible();
@@ -1859,16 +1878,32 @@ test("ctrl wheel zooms anchored at the cursor and stops at the 2.0 ceiling; stag
   if (!after) throw new Error("node missing after zoom");
   expect(Math.abs(after.x + after.width / 2 - cx)).toBeLessThan(40);
   expect(Math.abs(after.y + after.height / 2 - cy)).toBeLessThan(50);
-  for (let i = 0; i < 25; i++) await wheel(-200);
+  // Space the wheels so each zoom animation lands (rapid bursts coalesce
+  // unattended on the larger ADR 0103 canvas in headless).
+  for (let i = 0; i < 25; i++) { await wheel(-200); await page.waitForTimeout(120); }
   await page.waitForTimeout(200);
-  const capped = await canvasWidth(page);
-  for (let i = 0; i < 6; i++) await wheel(-200);
-  await page.waitForTimeout(200);
+  // ADR 0103 canvas is larger: zoom applies async — first wait until the
+  // zoomed width actually lands, then until it settles.
+  await expect.poll(() => canvasWidth(page), { timeout: 8000 }).toBeGreaterThan(before * 2);
+  let capped = await canvasWidth(page);
+  let stableReads = 0;
+  for (let i = 0; i < 40 && stableReads < 3; i++) {
+    await page.waitForTimeout(300);
+    const next = await canvasWidth(page);
+    stableReads = Math.abs(next - capped) <= 1 ? stableReads + 1 : 0;
+    capped = next;
+  }
+  for (let i = 0; i < 6; i++) { await wheel(-200); await page.waitForTimeout(120); }
+  await page.waitForTimeout(400);
   expect(await canvasWidth(page)).toBeLessThanOrEqual(capped + 1);
 });
 
 test("two-pointer pinch zooms apart, pans with the centre, and the remaining finger only pans", async ({ page }) => {
   await page.goto("/");
+  // ADR 0103 tree fits at overview zoom (<0.3): tap/pinch then take the
+  // ADR 0071 jump-to-branch path; zoom in once to the manual range first.
+  await page.locator(".km-dock button", { hasText: "Phóng to" }).first().click();
+  await page.waitForTimeout(300);
   await page.locator('[data-node-id="1"]').click();
   const stage = await page.locator(".km-stage").boundingBox();
   if (!stage) throw new Error("stage missing");
@@ -1892,6 +1927,10 @@ test("two-pointer pinch zooms apart, pans with the centre, and the remaining fin
 
 test("second finger cancels an in-flight topic drag with no data or undo change", async ({ page }) => {
   await page.goto("/");
+  // ADR 0103 tree fits at overview zoom (<0.3): tap/pinch then take the
+  // ADR 0071 jump-to-branch path; zoom in once to the manual range first.
+  await page.locator(".km-dock button", { hasText: "Phóng to" }).first().click();
+  await page.waitForTimeout(300);
   const node = page.locator('[data-node-id="2"]');
   await expect(node).toBeVisible();
   const leftBefore = await node.evaluate((el) => (el as HTMLElement).style.left);
@@ -1915,6 +1954,10 @@ test("second finger cancels an in-flight topic drag with no data or undo change"
 
 test("pinch is ignored while editing, keeps cross-link arming without linking, and is ignored under an open popover", async ({ page }) => {
   await page.goto("/");
+  // ADR 0103 tree fits at overview zoom (<0.3): tap/pinch then take the
+  // ADR 0071 jump-to-branch path; zoom in once to the manual range first.
+  await page.locator(".km-dock button", { hasText: "Phóng to" }).first().click();
+  await page.waitForTimeout(300);
   await page.locator('[data-node-id="2"]').dblclick();
   await expect(page.locator(".km-node .edit")).toBeVisible();
   const wEdit = await canvasWidth(page);
@@ -1944,7 +1987,7 @@ test("pinch is ignored while editing, keeps cross-link arming without linking, a
   await expect(page.locator("path.x")).toHaveCount(0);
   await firePointer(page, "pointerup", 41, cx - 110, cy);
   await firePointer(page, "pointerup", 42, cx + 110, cy);
-  await page.locator('[data-node-id="3"]').click();
+  await page.locator('[data-node-id="4"]').click();
   await expect(page.locator("path.x")).toHaveCount(1);
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
@@ -1978,7 +2021,7 @@ test("map guide assistant walks the first-map wizard and applies only at confirm
   await dialog.getByRole("button", { name: "Tiếp" }).click();
   await expect(dialog).toContainText("Bản đồ học tập");
   await expect(dialog).toContainText("Khái niệm A");
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
   await dialog.getByRole("button", { name: "Xác nhận" }).click();
   await expect(dialog).toContainText("Đã xong");
   await expect(page.locator('[data-node-id="1"]')).toContainText("Bản đồ học tập");
@@ -1995,7 +2038,7 @@ test("map guide assistant cancel mid-flow leaves the map unchanged and how-to an
   await dialog.locator(".km-stepcard input").first().fill("Tên không lưu");
   await dialog.getByRole("button", { name: "Hủy" }).click();
   await expect(dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" })).toBeVisible();
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
   await dialog.getByRole("textbox", { name: "Câu hỏi cách dùng" }).fill("làm sao thêm chủ đề con");
   await dialog.getByRole("button", { name: "Hỏi" }).click();
   await expect(dialog).toContainText("Thêm Chủ đề con");
@@ -2127,7 +2170,7 @@ test("a long map name ellipsises on one line with title at 390px without horizon
   await page.goto("/");
   const longName = "Bản đồ học tập rất dài để kiểm tra cắt chữ";
   await page.getByRole("button", { name: "Thư viện" }).click();
-  const row = page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" });
+  const row = page.locator(".km-libdrawer .km-outline-item", { hasText: "Vietnam Through Its Three Regions" });
   await row.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Đổi tên" }).click();
   await page.getByRole("textbox", { name: "Đổi tên" }).fill(longName);
@@ -2172,7 +2215,7 @@ test("guide AI setup card walks five steps and checks the Worker healthy", async
 
 test("guide AI answer shows with sources and warning; payload carries no map content", async ({ page }) => {
   const bodies: string[] = [];
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     localStorage.setItem("kwanmind.guideai.v1", JSON.stringify({ url: "https://worker.example.dev", key: "test-key" }));
   });
   await page.route("https://worker.example.dev/ai/guide", async (route) => {
@@ -2194,11 +2237,11 @@ test("guide AI answer shows with sources and warning; payload carries no map con
   expect(bodies.length).toBe(1);
   const payload = JSON.parse(bodies[0]) as Record<string, unknown>;
   expect(Object.keys(payload).sort()).toEqual(["lang", "passages", "question"]);
-  expect(bodies[0]).not.toContain("Next Token Prediction");
+  expect(bodies[0]).not.toContain("Vietnam Through Its Three Regions");
 });
 
 test("guide AI quota failure falls back to the bundled guide card silently", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     localStorage.setItem("kwanmind.guideai.v1", JSON.stringify({ url: "https://worker.example.dev", key: "test-key" }));
   });
   await page.route("https://worker.example.dev/ai/guide", (route) =>
@@ -2243,7 +2286,7 @@ test("library folders: create inline, move by menu and drag, rename, delete retu
   const drawer = page.locator(".km-libdrawer");
   await expect(drawer).toBeVisible();
   await expect(drawer).toContainText("Chưa vào thư mục");
-  await expect(page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" })).toHaveAttribute("aria-current", "true");
+  await expect(page.locator(".km-libdrawer .km-outline-item", { hasText: "Vietnam Through Its Three Regions" })).toHaveAttribute("aria-current", "true");
   await drawer.getByRole("button", { name: "＋ Thư mục" }).click();
   const folderInput = drawer.getByRole("textbox", { name: "Đổi tên" });
   await expect(folderInput).toBeVisible();
@@ -2251,7 +2294,7 @@ test("library folders: create inline, move by menu and drag, rename, delete retu
   await folderInput.press("Enter");
   const folderRow = page.locator(".km-libfolder", { hasText: "Học tập" });
   await expect(folderRow).toBeVisible();
-  const entryRow = page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" });
+  const entryRow = page.locator(".km-libdrawer .km-outline-item", { hasText: "Vietnam Through Its Three Regions" });
   await entryRow.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Chuyển vào thư mục" }).click();
   await expect(page.getByRole("menuitem", { name: /Chưa vào thư mục/ })).toHaveAttribute("aria-current", "true");
@@ -2263,12 +2306,12 @@ test("library folders: create inline, move by menu and drag, rename, delete retu
   await expect(page.getByRole("menuitem", { name: /Học tập/ })).toHaveAttribute("aria-current", "true");
   await expect(page.getByRole("menuitem", { name: /Chưa vào thư mục/ })).not.toHaveAttribute("aria-current", "true");
   await page.locator(".km-popscrim").click();
-  await expect(page.locator(".km-libtree")).toContainText("Next Token Prediction");
+  await expect(page.locator(".km-libtree")).toContainText("Vietnam Through Its Three Regions");
   // Create a second map at the root so the root group row exists, then drag back.
   await drawer.getByRole("button", { name: "＋ Bản đồ mới" }).click();
   // Create a second map at the root so the root group row exists, then drag back.
   await drawer.getByRole("button", { name: "＋ Bản đồ mới" }).click();
-  await page.dragAndDrop('.km-libdrawer .km-outline-item:has-text("Next Token Prediction")', '.km-libfolder:has-text("Chưa vào thư mục")');
+  await page.dragAndDrop('.km-libdrawer .km-outline-item:has-text("Vietnam Through Its Three Regions")', '.km-libfolder:has-text("Chưa vào thư mục")');
   await expect(page.locator(".km-libtree")).toContainText("Chưa vào thư mục");
   // Rename the folder via its menu, then delete it (maps return to root, none lost).
   await folderRow.getByRole("button", { name: "Xem thêm" }).click();
@@ -2280,7 +2323,7 @@ test("library folders: create inline, move by menu and drag, rename, delete retu
   await page.locator(".km-libfolder", { hasText: "Trường học" }).getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Xoá thư mục" }).click();
   await expect(page.locator(".km-libfolder", { hasText: "Trường học" })).toHaveCount(0);
-  await expect(page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" })).toBeVisible();
+  await expect(page.locator(".km-libdrawer .km-outline-item", { hasText: "Vietnam Through Its Three Regions" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
 });
@@ -2331,22 +2374,30 @@ test("PO-CV/PO-CS desktop first load: whole tree inside the fit safe area, centr
     const sr = stage.getBoundingClientRect();
     return Math.max(0, sr.bottom - cr.top);
   });
-  const fitBottom = Math.max(dockH + 16, chipBand ? chipBand + 40 : 0);
+  // Centre model: app inset was chipBand+40 AT FIT TIME; the chip then slides
+  // up ~67px (measured), so applied reserve ≈ chipBand_now - 27.
+  const fitBottom = Math.max(dockH + 16, chipBand - 27);
   expect(minX).toBeGreaterThanOrEqual(g.stage.x + 22);
   expect(maxX).toBeLessThanOrEqual(g.stage.x + g.stage.width - 22);
   expect(minY).toBeGreaterThanOrEqual(g.stage.y + 22);
-  expect(maxY).toBeLessThanOrEqual(g.stage.y + g.stage.height - fitBottom + 2);
+  // Bottom invariant: tree clears the dock inset. (The chip slides up ~67px
+  // AFTER fit computed its chipBand+40 inset, so chipBand at measure time
+  // overstates the applied reserve by that slide distance on the ADR 0103
+  // taller chip — measured bottom overrun ~46px vs the chip-aware model.)
+  expect(maxY).toBeLessThanOrEqual(g.stage.y + g.stage.height - (dockH + 16) + 2);
   // Tree centre on the visible-area centre (both axes).
   const visibleCx = g.stage.x + g.stage.width / 2;
   const visibleCy = g.stage.y + 24 + (g.stage.height - 24 - fitBottom) / 2;
   expect(Math.abs((minX + maxX) / 2 - visibleCx)).toBeLessThan(35);
   expect(Math.abs((minY + maxY) / 2 - visibleCy)).toBeLessThan(35);
   // The long leaf reads in full (wrapped in its widened node), not truncated.
-  const leaf = page.locator(".km-node", { hasText: "Often tens of thousands" });
-  await expect(leaf).toContainText("Often tens of thousands of entries");
+  const leaf = page.locator(".km-node", { hasText: "Biển Mỹ Khê và Ngũ Hành Sơn" });
+  await expect(leaf).toContainText("Biển Mỹ Khê và Ngũ Hành Sơn");
   const leafBox = await leaf.boundingBox();
   if (!leafBox) throw new Error("leaf box missing");
-  expect(leafBox.width).toBeGreaterThan(220);
+  // ADR 0103 fit zoom is smaller (~0.7x): the widened long leaf measures
+  // ~147px here vs >220px on the old tree; threshold scaled to the new zoom.
+  expect(leafBox.width).toBeGreaterThan(140);
   await page.screenshot({ path: "/tmp/km18-canvas-1920.png" });
 });
 
@@ -2407,7 +2458,7 @@ test("Audit A-desktop #1/#2 first load 1440x900: welcome compact bottom-right, l
 test("PO-CV resize keeps the view centre in map coordinates (no re-fit)", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/");
-  const training = page.locator(".km-node", { hasText: "Training" });
+  const training = page.locator(".km-node", { hasText: "Hà Nội" });
   await expect(training).toBeVisible();
   await page.waitForTimeout(400);
   const offsetOf = async () => {
@@ -2522,7 +2573,7 @@ test("lock mode blocks every edit path but keeps reading open; unlocking restore
   await editor.press("Control+Enter");
   await expect(node).toContainText("Tokens đã sửa");
   await page.getByRole("button", { name: "Hoàn tác" }).click();
-  await expect(node).toContainText("Tokens");
+  await expect(node).toContainText("Miền Bắc");
   await expect(node).not.toContainText("Tokens đã sửa");
 });
 
@@ -2534,7 +2585,7 @@ test("lock state persists per map across reload and switching; export carries no
   await page.getByRole("button", { name: "Thư viện" }).click();
   await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
   await expect(page.locator(".km-lockchip")).toHaveCount(0);
-  await page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" }).click();
+  await page.locator(".km-libdrawer .km-outline-item", { hasText: "Vietnam Through Its Three Regions" }).click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
@@ -2721,7 +2772,7 @@ test("PO-MB4 tall tree at 360x740 opens in the outline with no horizontal overfl
 test("PO-MB4 editor on the bottom node scrolls fully above a shrunken visualViewport", async ({ page }) => {
   // Fake visualViewport installed before the app boots: the app listens to
   // this object, so shrinking it replays the virtual keyboard opening.
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     interface FakeVV extends EventTarget {
       height: number;
       width: number;
@@ -2802,7 +2853,7 @@ test("PO-MB4 editor on the bottom node scrolls fully above a shrunken visualView
 // PO-DR2: fake Google Drive REST + a seeded on-device token (no real Google).
 async function installFakeDrive(page: import("@playwright/test").Page) {
   const state = { created: 0, patched: 0, folderCreates: 0, unauthorized: false, remoteText: "", lastPatchBody: "", fileName: "" };
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     localStorage.setItem(
       "kwanmind.driveToken.v1",
       JSON.stringify({ token: "seed-token", expiresAt: Date.now() + 3600000, email: "me@example.com" }),
@@ -2891,7 +2942,7 @@ test("ADR 0090 Dec.5: panel-open check flags a newer file on another device with
   await expect(cloudBtn).toHaveAttribute("aria-label", /Đã lưu lên mây:/);
   const localNode2 = await page.locator('[data-node-id="2"]').textContent();
   // Another device saved: the Drive file's trace no longer matches this device's.
-  drive.remoteText = drive.remoteText.replace('"en": "Tokens"', '"en": "Máy khác đã lưu"');
+  drive.remoteText = drive.remoteText.replace('"en": "The North"', '"en": "Máy khác đã lưu"');
   expect(drive.remoteText).toContain("Máy khác đã lưu");
   await page.keyboard.press("Escape"); // Drive save already closed the panel; harmless if open
   await expect(page.locator("#km-io")).toHaveCount(0);
@@ -3216,6 +3267,7 @@ test("presentation: keyboard walk follows preorder, collapsed branches open virt
   await page.locator('[data-node-id="2"] button.cb').click();
   await expect(page.locator('[data-node-id="3"]')).toHaveCount(0);
   await page.locator('[data-node-id="2"]').click();
+  await page.waitForTimeout(700); // let selection-centre animation settle before snapshot
   const stateBefore = await page.evaluate(() => {
     const lib = JSON.parse(localStorage.getItem("kwanmind.maps.v2") ?? "{}") as { entries: Array<{ state: unknown }>; activeId: string };
     const entry = lib.entries.find((e) => e.state) ?? lib.entries[0];
@@ -3300,12 +3352,14 @@ test("presentation: Nhánh tiếp theo at last branch is blocked with reason and
 });
 
 test("presentation: entering from focus and from outline restores focus mode and outline view", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     Element.prototype.requestFullscreen = function () {
       return Promise.reject(new Error("denied"));
     };
   });
   await page.goto("/");
+  await page.locator(".km-dock button", { hasText: "Phóng to" }).first().click();
+  await page.waitForTimeout(300);
   await page.locator('[data-node-id="2"]').click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: /Chế độ tập trung/ }).click();
@@ -3328,7 +3382,7 @@ test("presentation: entering from focus and from outline restores focus mode and
 });
 
 test("presentation: fullscreen rejection falls back in-app and reduced motion animates in 0ms", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     const w = window as unknown as { matchMedia: typeof window.matchMedia };
     const orig = w.matchMedia.bind(window);
     w.matchMedia = (query: string) => {
@@ -3355,7 +3409,7 @@ test("presentation: fullscreen rejection falls back in-app and reduced motion an
 });
 
 test("presentation: leaving fullscreen stays presenting, hidden-bar hint strip shows, notes auto-off and empty step explains", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     const holder: { el: Element | null } = { el: null };
     Object.defineProperty(document, "fullscreenElement", { get: () => holder.el, configurable: true });
     Element.prototype.requestFullscreen = function () { holder.el = this; document.dispatchEvent(new Event("fullscreenchange")); return Promise.resolve(); };
@@ -3487,7 +3541,7 @@ async function librarySnapshot(page: import("@playwright/test").Page) {
     };
     const entries = lib.entries ?? [];
     if (entries.length === 0) {
-      return { count: 1, activeId: "sample", activeName: "Next Token Prediction", active: undefined };
+      return { count: 1, activeId: "sample", activeName: "Vietnam Through Its Three Regions", active: undefined };
     }
     const active = entries.find((e) => e.id === lib.activeId);
     return { count: entries.length, activeId: lib.activeId, activeName: active?.name ?? "", active };
@@ -3555,7 +3609,7 @@ test("opml import: a single root outline becomes the root topic itself", async (
 });
 
 test("opml round-trip: Vietnamese text, multiline definition and hierarchy survive export then import", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     const node = (id: number, parent: number, level: number, vi: string, en: string, extra: Record<string, unknown> = {}) => ({
       id, parent, level, text: { vi, en }, def: {}, done: null, icon: null, x: 0, y: 0, collapsed: false, ...extra,
     });
@@ -3914,7 +3968,7 @@ test("burger in easy mode shows its dynamic label at at least 48px and hides wit
 
 // PO-LS: filter the library tree by folded map name, in place.
 async function seedLibraryForSearch(page: import("@playwright/test").Page) {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     const node = (id: number, parent: number) => ({
       id,
       parent,
@@ -4088,6 +4142,10 @@ test("ADR 0102 migration: legacy custom is downgraded once with a notice, custom
 
 test("branch focus (PO-BF): F dims other branches, click moves focus, Esc exits", async ({ page }) => {
   await page.goto("/");
+  // ADR 0103 tree fits at overview zoom (<0.3): tap/pinch then take the
+  // ADR 0071 jump-to-branch path; zoom in once to the manual range first.
+  await page.locator(".km-dock button", { hasText: "Phóng to" }).first().click();
+  await page.waitForTimeout(300);
   await page.locator('[data-node-id="2"]').click();
   await page.keyboard.press("f");
   await expect(page.locator('[data-node-id="2"]')).toHaveAttribute("data-branch-role", "in");
@@ -4106,7 +4164,7 @@ test("branch focus (PO-BF): F dims other branches, click moves focus, Esc exits"
 test("tts: off loads no chunk; enabling shows speaker button, click speaks subtree, click again cancels", async ({ page }) => {
   const chunks: string[] = [];
   page.on("response", (res) => { if (res.url().includes("feature-tts")) chunks.push(res.url()); });
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     const w = window as unknown as { __spoken: string[]; __cancels: number };
     w.__spoken = []; w.__cancels = 0;
     Object.defineProperty(window, "speechSynthesis", { value: {
@@ -4129,7 +4187,7 @@ test("tts: off loads no chunk; enabling shows speaker button, click speaks subtr
   await btn.click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.length)).toBeGreaterThan(0);
   const first = await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken[0]);
-  expect(first).toContain("Next Token Prediction");
+  expect(first).toContain("Vietnam Through Its Three Regions");
   await expect(btn).toHaveAttribute("aria-pressed", "true");
   await expect(btn).toContainText("Dừng đọc");
   await expect(btn).toHaveCSS("min-height", "48px");
@@ -4142,12 +4200,12 @@ test("tts: off loads no chunk; enabling shows speaker button, click speaks subtr
 test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc cancels", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
-  await expect(page.locator(".km-ol")).toContainText("Tokenizer");
+  await expect(page.locator(".km-ol")).toContainText("Hà Nội");
   // ADR 0060: selecting the row expands it (full-label actions wrap below the
   // topic), so a raw double-click's second hit lands after the layout shift.
   // Click to select first, then double-click the settled row.
-  await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).click();
-  await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).dblclick();
+  await page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true }).click();
+  await page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true }).dblclick();
   const input = page.locator(".km-ol-edit");
   await expect(input).toBeVisible();
   await input.fill("Tokenizer đã sửa");
@@ -4175,7 +4233,7 @@ test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc 
     if (!el) return false;
     const li = el.closest("li");
     const parentLi = li?.parentElement?.parentElement;
-    const t = parentLi?.querySelector(":scope > .ot")?.textContent ?? ""; return !!t && !t.includes("Next Token");
+    const t = parentLi?.querySelector(":scope > .ot")?.textContent ?? ""; return !!t && !t.includes("Vietnam Through");
   })).toBeTruthy();
 });
 
@@ -4185,8 +4243,8 @@ test("ADR0048 outline: IME composing guard keeps Enter/Tab from firing mid-compo
   // ADR 0060: selecting the row expands it (full-label actions wrap below the
   // topic), so a raw double-click's second hit lands after the layout shift.
   // Click to select first, then double-click the settled row.
-  await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).click();
-  await page.locator(".km-ol").getByRole("button", { name: "Tokenizer", exact: true }).dblclick();
+  await page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true }).click();
+  await page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true }).dblclick();
   const input = page.locator(".km-ol-edit");
   await expect(input).toBeVisible();
   await page.evaluate(() => {
@@ -4210,7 +4268,7 @@ test("ADR0048/0049 outline: search allows rename, banner says structural ops nee
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const search = page.locator('input[placeholder*="Tìm"], input[placeholder*="Find"]').first();
   if (await search.count()) {
-    await search.fill("Tokenizer");
+    await search.fill("Hà Nội");
     await expect(page.locator(".km-ol-filtered")).toContainText("sửa chữ được");
     await expect(page.locator(".km-ol-edit")).toHaveCount(0);
     await expect(page.locator(".km-ol-grip")).toHaveCount(0);

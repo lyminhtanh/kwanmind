@@ -27,6 +27,8 @@ test("narrow 360px: visible entries, FAB above dock, input font, node height (AD
   await page.emulateMedia({ media: "screen" });
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
+  // ADR 0103 tree opens in Dàn ý at 360px; switch to Bản đồ for canvas checks.
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   await page.locator(".km-node").first().waitFor();
 
   const lib = page.locator("header .km-libwrap > button");
@@ -99,6 +101,7 @@ test("narrow 360px: visible entries, FAB above dock, input font, node height (AD
 test("outline actions and grip are >=48px touch targets (ADR 0058)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   await page.locator(".km-node").first().waitFor();
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await page.locator(".km-ol li").first().click();
@@ -113,6 +116,7 @@ test("outline actions and grip are >=48px touch targets (ADR 0058)", async ({ pa
 test("audit B-mobile 360x740: floatbar inside viewport, drawer min(92vw,360px), lib ⋯ 44x44", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   await page.locator(".km-node").first().waitFor();
   // Open library drawer via burger (aria-label, icon-only at <400px).
   await page.locator("header .km-libwrap > button").click();
@@ -146,6 +150,7 @@ test("ADR 0079: mobile segmented shows words at 360+390, welcome close is square
   for (const w of [360, 390]) {
     await page.setViewportSize({ width: w, height: 844 });
     await page.goto("/");
+    await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
     await page.locator(".km-node").first().waitFor();
     const seg = page.locator(".km-top .km-seg");
     await expect(seg.locator(".km-seglabel").first()).toBeVisible();
@@ -194,6 +199,8 @@ test("EU vòng4 luồng6 điểm1: map-name cap widens only on wide headers, nar
 test("sample chip: close button hides it in-session and chip stays within 360px", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
+  // ADR 0103 tree opens in Dàn ý at 360px; the chip renders in Bản đồ view.
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   const chip = page.locator(".km-samplechip");
   await expect(chip).toBeVisible();
   const box = await chip.boundingBox();

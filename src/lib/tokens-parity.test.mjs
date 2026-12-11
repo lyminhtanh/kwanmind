@@ -86,10 +86,12 @@ test("CTA labels visible by default + 48px control token (ADR 0044)", () => {
   assert.match(globals, /@media \(max-width: 899px\) \{ \.km-top \.km-easy-label \{ display: none; \} \}/);
   assert.match(globals, /@container \(min-width: 1100px\)/);
   assert.doesNotMatch(globals, /^\.km-easy-label\s*\{[^}]*display:\s*none/m);
-  // Bare dock labels stay visible; ADR 0060 amended: floatbar labels also
-  // stay visible at <=480px (one token step smaller, bar stays one row, Easy Read larger).
+  // Bare dock labels stay visible; ADR 0060 amended by ADR 0104 slice 1:
+  // floatbar labels stay visible at <=480px at caption*0.875 (bar stays one
+  // row, Easy Read larger) and never break mid-word (overflow-wrap: normal).
   assert.doesNotMatch(globals, /\.km-floatbar \.km-docklab \{[^}]*display:\s*none/);
-  assert.match(globals, /@media \(max-width: 480px\) \{[\s\S]*?\.km-floatbar \.km-docklab \{ display: block; font-size: var\(--text-node-sub\)/);
+  assert.match(globals, /@media \(max-width: 480px\) \{[\s\S]*?\.km-floatbar \.km-docklab \{ display: block; font-size: calc\(var\(--text-caption\) \* 0\.875\);[^}]*overflow-wrap: normal/);
+  assert.doesNotMatch(globals, /\.km-floatbar \.km-docklab \{[^}]*overflow-wrap:\s*anywhere/);
   assert.match(globals, /html\.easy-read \.km-floatbar \.km-docklab/);
   // Audit B-mobile #4: collapse toggle is a real --control-min box (16px ring
   // drawn by ::before, negative margins keep the 16px layout footprint).

@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const measure = (page: Page) =>
   page.evaluate(() => {
-    const nodeEl = document.querySelector('[data-node-id="11"]') as HTMLElement;
+    const nodeEl = document.querySelector('[data-node-id="25"]') as HTMLElement;
     const barEl = document.querySelector(".km-floatbar") as HTMLElement;
     const node = nodeEl.getBoundingClientRect();
     const bar = barEl.getBoundingClientRect();
@@ -19,7 +19,7 @@ const measure = (page: Page) =>
       buttons: buttons.length, bar,
       nodeEdge: { top: node.top, bottom: node.bottom },
       overlapsNode: overlaps(bar, node),
-      centreHitsNode: hit?.closest('[data-node-id="11"]') === nodeEl || nodeEl.contains(hit),
+      centreHitsNode: hit?.closest('[data-node-id="25"]') === nodeEl || nodeEl.contains(hit),
       allButtonsHit: buttons.every((b) => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest("button") === b; }),
       opacity: parseFloat(getComputedStyle(barEl).opacity),
     };
@@ -33,9 +33,13 @@ const firePointer = (page: Page, type: string, id: number, x: number, y: number)
 test("ADR 0104 slice 2: floatbar anchors to node, centre stays clickable, dims while panning at 360px", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click().catch(() => {});
   const chipClose = page.locator(".km-samplechip-close");
   if (await chipClose.count()) await chipClose.first().click().catch(() => {});
-  await page.locator('[data-node-id="11"]').click({ force: true });
+  // Sync narrow480 (initial-mount race under the new sample; mq change fixes).
+  await page.setViewportSize({ width: 1000, height: 844 });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.locator('[data-node-id="25"]').click({ force: true });
   await expect(page.locator(".km-floatbar")).toBeVisible();
   await page.waitForTimeout(300);
 
@@ -46,8 +50,8 @@ test("ADR 0104 slice 2: floatbar anchors to node, centre stays clickable, dims w
   expect(m.centreHitsNode, "node centre point must hit the node, not the floatbar").toBe(true);
 
   // Clicking the node centre again is not swallowed by the floatbar.
-  const nodeIdBefore = await page.locator('[data-node-id="11"]').getAttribute("data-node-id");
-  expect(nodeIdBefore).toBe("11");
+  const nodeIdBefore = await page.locator('[data-node-id="25"]').getAttribute("data-node-id");
+  expect(nodeIdBefore).toBe("25");
 
   // Pan by touch on empty stage: floatbar dims (km-panning) mid-pan, restores after.
   const stage = await page.locator(".km-stage").boundingBox();

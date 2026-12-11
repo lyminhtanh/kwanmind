@@ -58,6 +58,12 @@ test("sample map: only the sample-chip CTA asks to add the first topic (audit A 
 test("narrow viewport: two-row dock, Redo visible, no horizontal scroll, ≥48px targets (ADR 0055)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  // narrow480 initial-mount sync can miss under the new sample's heavier
+  // hydration; a viewport cycle fires the mq change listener (measured fix).
+  await page.setViewportSize({ width: 1000, height: 740 });
+  await page.waitForTimeout(400);
+  await page.setViewportSize({ width: 360, height: 740 });
   // Audit B-mobile #5: narrow now starts with the dock open (two-row).
   const dock = page.locator(".km-dock-narrow");
   await expect(dock).toBeVisible();
