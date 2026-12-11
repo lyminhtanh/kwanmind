@@ -270,9 +270,11 @@ export function JsonPanel({
       <button type="button" onClick={() => inputRef.current?.click()}>
         {label}
       </button>
-      <span className="km-cloudname" title={chosen ?? undefined}>
-        {chosen ?? t.ioNoFileChosen}
-      </span>
+      {chosen ? (
+        <span className="km-cloudname" title={chosen}>
+          {chosen}
+        </span>
+      ) : null}
       <input
         ref={inputRef}
         type="file"

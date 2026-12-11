@@ -175,7 +175,13 @@ export function CommandPalette({ t, commands, topics = [], onSelectTopic, onClos
                 }}
               >
                 <span>{c.label}{c.disabled && c.disabledReason ? <span className="km-disabledreason">{" — "}{c.disabledReason}</span> : null}</span>
-                {c.shortcut ? <span className="km-palettekey">{c.shortcut}</span> : null}
+                {c.shortcut ? (
+                  <span className="km-palettekey" aria-label={c.shortcut}>
+                    {c.shortcut.split(/[+/]/).filter(Boolean).map((part, pi) => (
+                      <span key={pi}>{pi > 0 ? <span aria-hidden="true">{" + "}</span> : null}<kbd>{part}</kbd></span>
+                    ))}
+                  </span>
+                ) : null}
               </button>
             );
           })

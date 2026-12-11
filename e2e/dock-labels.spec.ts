@@ -34,9 +34,7 @@ test("dock, detail note and header status labels are visible by default", async 
 test("narrow viewport: two-row dock, Redo visible, no horizontal scroll, ≥48px targets (ADR 0055)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  // ADR 0070: narrow starts auto-compact; expand to reach the two-row dock under test.
-  await expect(page.locator(".km-dock-collapsed")).toBeVisible();
-  await page.getByRole("button", { name: /Hiện thanh công cụ/ }).click();
+  // Audit B-mobile #5: narrow now starts with the dock open (two-row).
   const dock = page.locator(".km-dock-narrow");
   await expect(dock).toBeVisible();
   // Row 1 always visible without scrolling the dock.

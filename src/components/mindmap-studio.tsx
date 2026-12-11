@@ -330,11 +330,16 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const { session, setSession, undo, redo, historyOpen, setHistoryOpen, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
+  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, historyOpen, setHistoryOpen, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
     locked: active.locked === true,
     noteLockAttempt: () => noteLockAttempt(),
     feedback: (msg, err) => ioFeedback(msg, err),
-    strings: () => ({ histPersistFailed: t.histPersistFailed, histCapNearToast: t.histCapNearToast }),
+    strings: () => ({ histPersistFailed: t.histPersistFailed, histCapNearToast: t.histCapNearToast, mediaNotCopied: t.mediaNotCopied }),
+    getCurLang: () => curLang,
+    clearCloudLastErrorKind: () => setCloudLastErrorKind((k) => (k === "relogin" ? k : null)),
+    getTopicClip: () => topicClip,
+    setClipNotice: (msg) => setClipNotice(msg),
+    probeSystemClip: () => { void probeSystemClip(); },
   });
   const { map, sel, multi, editing, editDraft: editText, editSelectAll, linkFrom } = session;
   const {
@@ -586,14 +591,15 @@ export function MindmapStudio() {
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
-  // ADR 0070: single mobile breakpoint (899px, same as the bottom sheet):
-  // first load / entry auto-compacts the dock to the pill; tap expands.
-  const [dockCollapsed, setDockCollapsed] = useState(() => narrow);
+  // Audit B-mobile #5: on mobile the dock starts OPEN (the learning user
+  // should not have to discover "Show toolbar"); the collapse button still
+  // folds it to the pill, and crossing the breakpoint re-opens it.
+  const [dockCollapsed, setDockCollapsed] = useState(false);
   const prevNarrowRef = useRef(narrow);
   useEffect(() => {
     if (prevNarrowRef.current === narrow) return;
     prevNarrowRef.current = narrow;
-    setDockCollapsed(narrow);
+    setDockCollapsed(false);
   }, [narrow]);
   const [dockH, setDockH] = useState(72);
   const dockHRef = useRef(72);
@@ -710,8 +716,6 @@ export function MindmapStudio() {
     ro.observe(stage);
     return () => ro.disconnect();
   }, [view]);
-  const finishingRef = useRef(false);
-
   const t = STR[ui];
   const {
     sharedMap, sharedCreatedAt, sharedError, sharedExpired,
@@ -937,11 +941,6 @@ export function MindmapStudio() {
     }
   }, []);
 
-  const commit = (next: MapState) => {
-    if (locked && !isCollapsedOnlyChange(map, next)) noteLockAttempt();
-    if (!isCollapsedOnlyChange(map, next)) setCloudLastErrorKind((k) => (k === "relogin" ? k : null));
-    setSession((s) => commitMap(s, next));
-  };
   const {
     guideInit, flow, guideOpen, setGuideOpen, guideSeed, openGuideWith,
     flowBusy, guideBtnRef, runFlow, guideReviewLines,
@@ -975,23 +974,6 @@ export function MindmapStudio() {
     }
     ttsStopKeyRef.current = key;
   }, [sel, locked, presentation]);
-
-  // Find-and-replace (PO-FR): one commitMap step via the session wrapper;
-  // the topic being edited is excluded there and counted as skipped.
-  const findReplaceAll = (query: string, replacement: string, exactMatch: boolean) => {
-    const result = replaceAllSession(session, curLang, query, replacement, exactMatch);
-    if (result.session !== session) setSession(result.session);
-    return result.stats;
-  };
-
-  const textOf = (n: Topic | undefined, lang = curLang): string => {
-    if (!n) return "";
-    return n.text[lang] ?? Object.values(n.text)[0] ?? "";
-  };
-
-  const pick = (id: number) => {
-    setSession((s) => pickTopic(s, id));
-  };
 
   // Right-click / long-press / Shift+F10 context menu (ADR 0049): select the
   // node first (keeping an existing multi-selection it belongs to), then open
@@ -1030,10 +1012,6 @@ export function MindmapStudio() {
     setEmptyCtxMenu({ x: clientX, y: clientY, cx: (clientX - rect.left) / zoomRef.current, cy: (clientY - rect.top) / zoomRef.current });
   };
 
-  const addChildAndEdit = (parentId: number, at?: { x: number; y: number }) => {
-    setSession((s) => addChildSession(s, parentId, curLang, at));
-  };
-
   // Topic clipboard (ADR 0052): system clipboard plain JSON + in-tab memory fallback.
   const [topicClipText, setTopicClipText] = useState<string | null>(null);
   const topicClip = topicClipText ? parseTopicClipboard(topicClipText) : null;
@@ -1049,25 +1027,8 @@ export function MindmapStudio() {
     setTopicClipText(text);
     try { void navigator.clipboard?.writeText(text).catch(() => {}); } catch { /* in-tab copy still works */ }
   };
-  const pasteTopicsTo = async (parentId: number, at?: { x: number; y: number }, insertAfterId?: number) => {
-    let payload = topicClip;
-    try { const sys = await navigator.clipboard?.readText(); const p = sys ? parseTopicClipboard(sys) : null; if (p) payload = p; } catch { /* use memory */ }
-    if (!payload) return;
-    if (hasMediaRefs(payload)) setClipNotice(t.mediaNotCopied);
-    setSession((sess) => pasteTopicSession(sess, payload!, parentId, at, insertAfterId));
-    void probeSystemClip();
-  };
-  const pasteSiblingOf = (nodeId: number) => { const node = getTopic(map, nodeId); if (!node || node.id === 1) { void pasteTopicsTo(nodeId); return; } void pasteTopicsTo(node.parent, undefined, node.id); };
   const clipRef = useRef({ map, multi, sel, locked });
   useEffect(() => { clipRef.current = { map, multi, sel, locked }; }, [map, multi, sel, locked]);
-
-  const addSiblingAndEdit = (id: number) => {
-    setSession((s) => addSiblingSession(s, id, curLang));
-  };
-
-  const deleteSelected = () => {
-    setSession(deleteSelectedSession);
-  };
 
   // --- Library (Thư viện): switch, create, rename, delete maps ---
 
@@ -1208,19 +1169,6 @@ export function MindmapStudio() {
     setTrashToast({ id, name: entry.name });
     if (trashToastTimerRef.current !== null) window.clearTimeout(trashToastTimerRef.current);
     trashToastTimerRef.current = window.setTimeout(() => setTrashToast(null), 8000);
-  };
-
-  const guardFinishing = () => {
-    finishingRef.current = true;
-    window.setTimeout(() => {
-      finishingRef.current = false;
-    }, 0);
-  };
-
-  const finishEdit = () => {
-    if (editing === null || finishingRef.current) return;
-    guardFinishing();
-    setSession((s) => finishEditSession(s, curLang));
   };
 
   const resizeEdit = (el: HTMLTextAreaElement | null) => {
@@ -1698,18 +1646,9 @@ export function MindmapStudio() {
   // width (push layout), so a view still sitting at the last Fit zoom re-fits
   // with the 24px FIT_INSETS. A manually zoomed/panned view is left alone, and
   // plain viewport resizes keep the PO-CV4 centre-preserve behaviour above.
-  const prevLibOpenRef = useRef(libOpen);
-  useEffect(() => {
-    const was = prevLibOpenRef.current;
-    prevLibOpenRef.current = libOpen;
-    if (was === libOpen || typeof window === "undefined" || !window.matchMedia("(min-width: 901px)").matches) return;
-    if (view !== "map" || presentation) return;
-    const lastFit = lastFitZoomRef.current;
-    if (lastFit === null || Math.abs(zoomRef.current - lastFit) > 1e-6) return;
-    const stage = stageRef.current;
-    if (stage) applyFitToStage(stage);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [libOpen]);
+  // Audit A#4 (minimal scope): opening/closing Thư viện must not change zoom.
+  // The ADR 0076 auto-refit on libOpen toggle is removed; the wide sidebar still
+  // pushes the canvas via CSS. Full modeless conversion remains out of scope.
 
   // Audit C-detail #1 (Cao): opening the Ngăn chi tiết docks a right column
   // (grid) and shrinks the stage, but the camera kept the full-stage fit, so
@@ -1893,6 +1832,12 @@ export function MindmapStudio() {
           setView("outline");
           return;
         }
+        // Audit B-mobile #3: at <=640px a tree wider than the viewport would
+        // be clipped by the root anchor; auto-Fit once on first open instead.
+        if (el.clientWidth <= 640 && treeBounds && treeBounds.width > el.clientWidth) {
+          applyFitToStage(el);
+          return;
+        }
         if (el.clientWidth > 480 && applyRootLevelFit(el)) return;
         const root = getTopic(displayMap, 1);
         if (root) {
@@ -1920,6 +1865,12 @@ export function MindmapStudio() {
       // frame, and the flag must survive so the remount can re-apply.
       outlineFirstPendingRef.current = false;
       const stage = stageRef.current;
+      // Audit B-mobile #3: same first-open Fit when returning from the
+      // outline-first view at <=640px with a tree wider than the viewport.
+      if (stage && stage.clientWidth <= 640 && treeBounds && treeBounds.width > stage.clientWidth) {
+        applyFitToStage(stage);
+        return;
+      }
       if (stage && stage.clientWidth > 480 && applyRootLevelFit(stage)) return;
       const root = getTopic(displayMap, 1);
       if (stage && root) {
@@ -4365,11 +4316,12 @@ export function MindmapStudio() {
                       {locked ? t.unlockEditing : t.lockEditing}
                     </button>
                   ) : null}
-                  {narrow480 ? (
-                    <button role="menuitem" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
-                      {cloudStatusLabel}
-                    </button>
-                  ) : null}
+                  <button role="menuitem" className="km-menu-narrowonly" aria-pressed={easyRead} onClick={() => { closeMore(); setEasyRead(!easyRead); }}>
+                    {`${t.easyRead} — ${easyRead ? t.easyReadOn : t.easyReadOff}`}
+                  </button>
+                  <button role="menuitem" className="km-menu-narrowonly" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
+                    {cloudStatusLabel}
+                  </button>
                 </div>
                 )}
               </div>
@@ -4841,7 +4793,7 @@ export function MindmapStudio() {
                               </>
                             )}
                           </div>
-                          {childrenOf(map, n.id).length ? (
+                          {!presentation && childrenOf(map, n.id).length ? (
                             <button
                               type="button"
                               className={n.collapsed ? "cb cb-count" : "cb"}
@@ -5146,7 +5098,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       </span>
                       <span>
                         {presentation.scopeKind === "whole" || presentation.scopeRootId === null
-                          ? t.presentScopeWhole
+                          ? (presentTopicId !== null
+                              ? t.presentStepTopic.replace("{name}", getTopic(presentation.snapshotState, presentTopicId)?.text[presentation.lang] ?? getTopic(presentation.snapshotState, presentTopicId)?.text[presentation.snapshotState.langs[0]] ?? "")
+                              : t.presentScopeWhole)
                           : (presentation.scopeKind === "branch" ? t.presentScopeBranch : t.presentScopeTopic).replace(
                               "{name}",
                               getTopic(presentation.snapshotState, presentation.scopeRootId)?.text[presentation.lang]
@@ -5209,6 +5163,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       </button>
                       <button
                         type="button"
+                        className="km-present-exit"
                         aria-label={t.presentExit}
                         title={t.presentExit}
                         data-km-present-exit="true"

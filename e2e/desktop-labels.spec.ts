@@ -32,8 +32,8 @@ test("wide desktop (ADR 0062): Trình bày on header, Bố cục in ⋯→Hiển
   await expect(page.getByRole("menuitem", { name: /Bố cục:/ })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Hiển thị" })).toBeVisible();
   await expect(page.locator(".km-cloudbadge")).toHaveCount(0);
-  // ADR 0067: above 1100px the functional cloud word is hidden again.
-  await expect(page.locator(".km-cloudword")).toBeHidden();
+  // Audit A#3: functional cloud word stays visible above 1100px.
+  await expect(page.locator(".km-cloudword")).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /Chế độ tập trung/ })).toBeVisible();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();

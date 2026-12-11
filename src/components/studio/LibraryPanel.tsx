@@ -731,7 +731,7 @@ export function LibraryPanel({
                 <div data-trash-purge-all-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                   <p>{t.purgeTrashAllConfirm.replace("{n}", String(trashedAll.length))}</p>
                   <button type="button" ref={keepAllRef} data-trash-purge-all-keep="true" style={{ minHeight: 48 }} onClick={() => setConfirmPurgeAll(false)}>{t.keepMap}</button>
-                  <button type="button" data-trash-purge-all="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => { setConfirmPurgeAll(false); setConfirmPurgeId(null); onPurgeAll?.(); }}>🗑 {t.purgeTrashAllAction}</button>
+                  <button type="button" data-trash-purge-all="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => { setConfirmPurgeAll(false); setConfirmPurgeId(null); onPurgeAll?.(); }}><span className="km-lib-trashicon" aria-hidden="true"><HeaderIcon id="trash" size={16} /></span>{t.purgeTrashAllAction}</button>
                 </div>
               ) : (
                 <button type="button" data-trash-purge-all="true" style={{ minHeight: 48 }} onClick={() => { setConfirmPurgeAll(true); setConfirmPurgeId(null); }}>{t.purgeTrashAll}</button>
@@ -752,7 +752,7 @@ export function LibraryPanel({
                         </span>
                       ) : null}
                     </span>
-                    <div style={{ display: "flex", flexDirection: "column" }}><button type="button" data-trash-restore="true" style={{ minHeight: 48 }} onClick={() => { setConfirmPurgeId(null); onRestore?.(e.id); }}>{t.restoreMap}</button><div style={{ borderTop: "1px solid var(--line)", marginTop: 24, paddingTop: 8 }}>{confirmPurgeId === e.id ? (<div data-trash-purge-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}><p>{t.deleteForeverConfirm.replace("{name}", e.name)}</p><button type="button" ref={keepRef} data-trash-keep="true" style={{ minHeight: 48 }} onClick={() => setConfirmPurgeId(null)}>{t.keepMap}</button><button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => { setConfirmPurgeId(null); onPurge?.(e.id); }}>🗑 {t.deleteForever}</button></div>) : (<button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => setConfirmPurgeId(e.id)}>🗑 {t.deleteForever}</button>)}<p>{t.trashNoRush}</p></div></div>
+                    <div style={{ display: "flex", flexDirection: "column" }}><button type="button" data-trash-restore="true" style={{ minHeight: 48 }} onClick={() => { setConfirmPurgeId(null); onRestore?.(e.id); }}>{t.restoreMap}</button><div style={{ borderTop: "1px solid var(--line)", marginTop: 24, paddingTop: 8 }}>{confirmPurgeId === e.id ? (<div data-trash-purge-confirm="true" style={{ display: "flex", flexDirection: "column", gap: 16 }}><p>{t.deleteForeverConfirm.replace("{name}", e.name)}</p><button type="button" ref={keepRef} data-trash-keep="true" style={{ minHeight: 48 }} onClick={() => setConfirmPurgeId(null)}>{t.keepMap}</button><button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => { setConfirmPurgeId(null); onPurge?.(e.id); }}><span className="km-lib-trashicon" aria-hidden="true"><HeaderIcon id="trash" size={16} /></span>{t.deleteForever}</button></div>) : (<button type="button" data-trash-purge="true" style={{ minHeight: 48, color: "var(--danger)" }} onClick={() => setConfirmPurgeId(e.id)}><span className="km-lib-trashicon" aria-hidden="true"><HeaderIcon id="trash" size={16} /></span>{t.deleteForever}</button>)}<p>{t.trashNoRush}</p></div></div>
                   </div>
                 );
               })}
@@ -814,6 +814,7 @@ export function LibraryPanel({
       <div className="km-libdrawerbtns">
         <button
           type="button"
+          className="km-lib-newmap"
           onClick={() => {
             if (filtering) clearSearch(false);
             onCreate();

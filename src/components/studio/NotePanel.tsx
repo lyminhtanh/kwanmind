@@ -304,7 +304,9 @@ export function NotePanel({
         />
         {definitionEmptyWarning ? <div className="km-lb" role="note" style={{ marginTop: 4 }}>{definitionEmptyWarning}</div> : null}
         {langs.length > 1 ? (
-          <div className="km-seg" role="group" aria-label={t.languageGroup} style={{ marginTop: 10 }}>
+          <>
+          <div className="km-lb" style={{ marginTop: 10, marginBottom: 4 }}>{t.languageGroup}: {curLang.toUpperCase()}</div>
+          <div className="km-seg" role="group" aria-label={t.languageGroup}>
             {langs.map((lang) => (
               <button
                 key={lang}
@@ -316,6 +318,7 @@ export function NotePanel({
               </button>
             ))}
           </div>
+          </>
         ) : null}
         <label className="km-lb">
           {t.level}{" "}
@@ -333,13 +336,14 @@ export function NotePanel({
             ))}
           </select>
         </label>
+        <div className="km-lb" role="note" data-testid="shown-depth-note" style={{ marginTop: 4 }}>{t.shownDepthNote}</div>
         {parentLevel > 1 && !selectedIsRoot ? <div className="km-lb" role="note" data-testid="level-below-parent-note" style={{ marginTop: 4 }}>{t.levelBelowParentLocked.replace("{parent}", String(parentLevel))}</div> : null}
         <button type="button" className={`km-info-btn${hintOpen ? " on" : ""}`} aria-label={t.hintLevel} title={t.hintLevel} aria-expanded={hintOpen} aria-controls="km-hint-level" onClick={() => setHintOpen((v) => !v)} style={{ marginTop: 2 }}><span aria-hidden="true">ⓘ</span> {t.explainLevel}</button>
         {hintOpen ? <div id="km-hint-level" className="km-lb" role="note" style={{ marginTop: 4 }}>{t.hintLevel}</div> : null}
         {onDueChange ? (
           <div style={{ marginTop: 10 }}>
             <span className="km-lb" id="km-due-label">{t.dueLabel}</span><div className="km-lb" style={{ marginTop: 4 }}>{dueIsMilestone ? t.dueMilestoneNote : t.dueExplainer}</div>
-            <div role="group" aria-labelledby="km-due-label" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
+            <div role="group" aria-labelledby="km-due-label" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4, alignItems: "stretch" }}>
               {duePicks.map((pick) => {
                 const pressed = dueValue === pick.value;
                 const label = pick.key === "today" ? t.dueToday : pick.key === "tomorrow" ? t.dueTomorrow : pick.key === "plus7" ? t.duePlus7 : t.dueWeekendSat;
@@ -348,7 +352,7 @@ export function NotePanel({
                 return (
                   <button key={pick.key} type="button" aria-pressed={pressed} disabled={locked}
                     onClick={() => { setDueError(false); setDueDraft(null); setDueFoldOpen(false); onDueChange(pick.value); }}
-                    style={{ minHeight: "var(--control-min)", whiteSpace: "normal", overflowWrap: "break-word" }}>
+                    style={{ minHeight: "var(--control-min)", height: "100%", whiteSpace: "normal", overflowWrap: "break-word" }}>
                     {label} ({dayLabel}){pressed ? ` ${t.dueSelected}` : ""}
                   </button>
                 );
