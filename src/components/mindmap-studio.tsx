@@ -247,6 +247,7 @@ import {
   subscribeStored,
 } from "./studio/storage";
 import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
+import { cloudFileSupport, ensureWritePermission, writeToHandle } from "./studio/cloudFile";
 import { useFeaturePanels, FEATURES_ENABLED_KEY } from "./studio/useFeaturePanels";
 import { useGuideFlow } from "./studio/useGuideFlow";
 import { usePresentation, type PresentationRestore, type PresentationSession } from "./studio/usePresentation";
@@ -275,11 +276,6 @@ function readHullPrefs(): Record<string, boolean> {
   return {};
 }
 
-function cloudFileSupport(): boolean {
-  if (typeof window === "undefined") return false;
-  const w = pickerWindow();
-  return typeof w.showOpenFilePicker === "function" && typeof w.showSaveFilePicker === "function";
-}
 // ADR 0083: header cloud status must not branch on window during render —
 // server snapshot is false, hydration swaps in the real support verdict.
 function readCloudHeaderSupported(): boolean {
@@ -2745,22 +2741,6 @@ export function MindmapStudio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- panel-open check keyed on map/file/trace, not every edit
   }, [ioOpen, active.id, activeDriveFileId, activeDriveTrace]);
 
-  const ensureWritePermission = async (handle: CloudHandleLike): Promise<boolean> => {
-    if (!handle.queryPermission && !handle.requestPermission) return true;
-    try {
-      const q = handle.queryPermission ? await handle.queryPermission({ mode: "readwrite" }) : "prompt";
-      if (q === "granted") return true;
-      if (q === "denied") return false;
-      return handle.requestPermission ? (await handle.requestPermission({ mode: "readwrite" })) === "granted" : false;
-    } catch {
-      return false;
-    }
-  };
-  const writeToHandle = async (handle: CloudHandleLike, content: string) => {
-    const w = await handle.createWritable();
-    await w.write(content);
-    await w.close();
-  };
   const confirmOverwrite = (fileName: string) =>
     new Promise<boolean>((resolve) => setCloudConfirm({ fileName, resolve }));
   const ioFeedback = (msg: string, err: boolean) => {
