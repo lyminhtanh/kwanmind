@@ -14,7 +14,6 @@ import {
   buildPresentationSteps,
   cloneState,
   presentationVirtualState,
-  type PresentationStep,
   addCrossLink,
   addLibraryEntry,
   autoLayout,
@@ -160,14 +159,7 @@ import { useViewport } from "./studio/useViewport";
 import { HeaderIcon } from "./studio/HeaderIcon";
 import { NodeActionsMenu } from "./studio/NodeActionsMenu";
 import { EmptyCanvasMenu } from "./studio/EmptyCanvasMenu";
-import {
-  loadFirstMap,
-  saveFirstMap,
-  type FirstMapEvent,
-  type FirstMapServices,
-  type FirstMapState as GuideFlowState,
-  type GoalId,
-} from "@/lib/guide/first-map";
+import type { GoalId } from "@/lib/guide/first-map";
 
 const GuidePanel = dynamic(
   () => import("./studio/GuidePanel").then((m) => m.GuidePanel),
@@ -259,32 +251,13 @@ import {
 } from "./studio/storage";
 import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
 import { useFeaturePanels, FEATURES_ENABLED_KEY } from "./studio/useFeaturePanels";
+import { useGuideFlow } from "./studio/useGuideFlow";
+import { usePresentation, type PresentationRestore, type PresentationSession } from "./studio/usePresentation";
+import { useSharedMap } from "./studio/useSharedMap";
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
 const TTS_MANIFEST = getFeatureManifest("tts") as FeatureManifest;
 const DUE_MANIFEST = getFeatureManifest("due-reminders") as FeatureManifest;
-interface PresentationSession {
-  snapshotState: MapState;
-  maxLevel: number;
-  collapsedAtEntry: number[];
-  lang: string;
-  steps: PresentationStep[];
-  scopeRootId: number | null;
-  scopeKind: "whole" | "branch" | "topic";
-  mode: LayoutMode;
-  restore: {
-    zoom: number;
-    scrollLeft: number;
-    scrollTop: number;
-    sel: number;
-    multi: number[];
-    view: "map" | "outline";
-    focusMode: boolean;
-    railOpen: boolean;
-    ui: UiLang;
-    curSel: string | null;
-  };
-}
 /** Per-Bản-đồ branch-hull toggle on this device only (ADR 0036): mapId → on.
  *  Absent = on (default). Never in the File bản đồ, undo, or cloud. */
 const HULL_KEY = "kwanmind.hull.v1";
@@ -464,45 +437,6 @@ export function MindmapStudio() {
   const tbBtnRef = useRef<HTMLButtonElement | null>(null);
   const [ioOpen, setIoOpen] = useState(false);
   const [ioInitialTab, setIoInitialTab] = useState<"file" | "cloud">("file");
-  // ADR 0037: shared-map read-only view decoded from `#map=`; never touches the library until explicit save.
-  const [sharedMap, setSharedMap] = useState<MapState | null>(null);
-  const [sharedCreatedAt, setSharedCreatedAt] = useState<number | undefined>(undefined);
-  const [sharedError, setSharedError] = useState(false);
-  const [sharedExpired, setSharedExpired] = useState(false);
-  // ADR 0093 Decision 1: sender-chosen share-link expiry; 0 = never (default,
-  // so links created before this choice behave exactly as before).
-  const [shareExpiryDays, setShareExpiryDays] = useState<0 | 1 | 7 | 30>(0);
-  useEffect(() => {
-    // Lazy (ADR 0045): share-link chunk loads only when a #map= link is opened.
-    if (!window.location.hash.startsWith("#map=")) return;
-    let cancelled = false;
-    void (async () => {
-      const { shareFragmentFromHash, decodeShareFragmentMeta } = await import("@/lib/share-link");
-      const frag = shareFragmentFromHash(window.location.hash);
-      if (!frag) return;
-      try { const { state: s, createdAt } = await decodeShareFragmentMeta(frag); if (!cancelled) { setSharedMap(s); setSharedCreatedAt(createdAt); } }
-      catch (e) {
-        if (cancelled) return;
-        if (e && typeof e === "object" && "code" in e && e.code === "expired") setSharedExpired(true);
-        else setSharedError(true);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
-  const saveSharedCopy = () => {
-    if (!sharedMap) return;
-    // eslint-disable-next-line react-hooks/purity -- event-handler id/timestamp, not render
-    const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
-    const flushed = withActiveState(lib, map, active.updatedAt);
-    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp, not render
-    setLibEdited(addLibraryEntry(flushed, { id: entryId, name: mapTitle(sharedMap), updatedAt: Date.now(), state: sharedMap, folderId: null }));
-    setSharedMap(null);
-    history.replaceState(null, "", window.location.pathname + window.location.search);
-    setIoOpen(true);
-    setIoText("");
-    setIoErr(false);
-    setIoMsg(t.shareSaved);
-  };
   const [libOpen, setLibOpen] = useState(false);
   // EU v5 flow6: rename the open Bản đồ straight from the topbar name,
   // through the same renameMap path the Thư viện uses.
@@ -623,17 +557,6 @@ export function MindmapStudio() {
   const [cloudRecords, setCloudRecords] = useState<Record<string, CloudLinkRecord>>({});
   const [cloudDiscover, setCloudDiscover] = useState<{ candidates: DriveCandidate[]; scanned: boolean }>({ candidates: [], scanned: false });
   const [cloudDiscoverScanning, setCloudDiscoverScanning] = useState(false);
-  const [guideInit] = useState(loadFirstMap);
-  const [flow, setFlow] = useState<GuideFlowState>(guideInit.state);
-  const [guideOpen, setGuideOpen] = useState(false);
-  const [guideSeed, setGuideSeed] = useState<string | null>(null);
-  const openGuideWith = (q: string) => { setGuideSeed(q); setGuideOpen(true); };
-  const [flowBusy, setFlowBusy] = useState(false);
-  const flowBusyRef = useRef(false);
-  const guideBtnRef = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    saveFirstMap(flow);
-  }, [flow]);
   const [libExpandedInit] = useState<string[] | null>(() => {
     try {
       const v = JSON.parse(window.localStorage.getItem("kwanmind.libFolders") ?? "null") as unknown;
@@ -705,28 +628,27 @@ export function MindmapStudio() {
   const moveToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trashToastTimerRef = useRef<number | null>(null);
   const pomodoroToastTimerRef = useRef<number | null>(null);
-  const [presentation, setPresentation] = useState<PresentationSession | null>(null);
   // Branch focus (PO-BF, ADR 0040): session-only view state, never stored.
   const [focusedBranchId, setFocusedBranchId] = useState<number | null>(null);
   const [bfEntryId, setBfEntryId] = useState(active.id);
   if (bfEntryId !== active.id) { setBfEntryId(active.id); setFocusedBranchId(null); }
-  const [presentIndex, setPresentIndex] = useState(0);
-  const [presentNotesOn, setPresentNotesOn] = useState(false);
-  const [presentChromeVisible, setPresentChromeVisible] = useState(true);
-  const [presentAnimMs, setPresentAnimMs] = useState(0);
-  const presentationRef = useRef<PresentationSession | null>(null);
-  const presentResumeEntryRef = useRef(active.id);
-  const presentResumeRef = useRef<Map<string, number | null>>(new Map());
-  useEffect(() => {
-    if (presentResumeEntryRef.current !== active.id) {
-      presentResumeEntryRef.current = active.id;
-      presentResumeRef.current.clear();
-    }
-  }, [active.id]);
-  const presentChromeTimerRef = useRef<number | null>(null);
-  const presentAnimTokenRef = useRef(0);
-  const presentTouchRef = useRef<{ x: number; y: number; id: number; onNode: boolean } | null>(null);
-  const presentRestoreScrollRef = useRef<{ left: number; top: number } | null>(null);
+  const {
+    presentation, setPresentation,
+    presentIndex, setPresentIndex,
+    presentNotesOn, setPresentNotesOn,
+    presentChromeVisible, setPresentChromeVisible,
+    presentAnimMs, setPresentAnimMs,
+    presentationRef, presentResumeRef, presentAnimTokenRef, presentTouchRef, presentRestoreScrollRef,
+    pokePresentChrome, goPresentStep, goPresentNextBranch, exitPresentation, handlePresentKey,
+  } = usePresentation({
+    activeId: active.id,
+    zoomLevel,
+    view,
+    stageRef,
+    frameStep: (index) => framePresentationStep(index),
+    restorePresentation: (restore) => restorePresentation(restore),
+  });
+  // restore scroll sau khi exitPresentation chạy ở effect trong usePresentation (presentRestoreScrollRef chung).
   useEffect(() => {
     let alive = true;
     listCloudLinks().then((rs) => {
@@ -788,6 +710,7 @@ export function MindmapStudio() {
   const [rootMargin, setRootMargin] = useState({ l: 0, t: 0 });
   const dragRef = useRef<DragState | null>(null);
   const dragAbortRef = useRef<(() => void) | null>(null);
+
   const stageSizeRef = useRef<{ w: number; h: number } | null>(null);
   const preserveCenterRef = useRef(false);
   const prevFocusRef = useRef(false);
@@ -899,6 +822,14 @@ export function MindmapStudio() {
   const finishingRef = useRef(false);
 
   const t = STR[ui];
+  const {
+    sharedMap, sharedCreatedAt, sharedError, sharedExpired,
+    shareExpiryDays, setShareExpiryDays, saveSharedCopy,
+  } = useSharedMap({
+    lib, map, activeUpdatedAt: active.updatedAt,
+    setLibEdited, setIoOpen, setIoText, setIoErr, setIoMsg,
+    shareSaved: t.shareSaved,
+  });
   const themeAutoLabel = systemDark ? t.themeAutoDark : t.themeAutoLight;
   const themeLabel =
     theme === "auto" ? themeAutoLabel : theme === "light" ? t.themeLight : theme === "dark" ? t.themeDark : t.themeContrast;
@@ -1120,6 +1051,19 @@ export function MindmapStudio() {
     if (!isCollapsedOnlyChange(map, next)) setCloudLastErrorKind((k) => (k === "relogin" ? k : null));
     setSession((s) => commitMap(s, next));
   };
+  const {
+    guideInit, flow, guideOpen, setGuideOpen, guideSeed, openGuideWith,
+    flowBusy, guideBtnRef, runFlow, guideReviewLines,
+  } = useGuideFlow({
+    map,
+    curLang,
+    locked,
+    lockedReviewHint: t.lockedReviewHint,
+    reviewRename: t.reviewRename,
+    reviewAdd: t.reviewAdd,
+    reviewNothing: t.reviewNothing,
+    commit,
+  });
   const pomodoroCommitRef = useRef(commit);
   useEffect(() => {
     pomodoroMapRef.current = map;
@@ -1128,7 +1072,6 @@ export function MindmapStudio() {
     pomodoroUiRef.current = ui;
     pomodoroLockedRef.current = locked;
     pomodoroCommitRef.current = commit;
-    presentationRef.current = presentation;
   });
 
   // Read-aloud (ADR 0047): stop speech when the selected topic changes,
@@ -1399,6 +1342,7 @@ export function MindmapStudio() {
 
   const restoreExpiringMaps = () => {
     const flushed = withActiveState(lib, map, active.updatedAt);
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const { lib: next, restoredIds } = restoreExpiringTrash(flushed, Date.now());
     if (!restoredIds.length) return;
     setLibEdited(next);
@@ -1435,6 +1379,7 @@ export function MindmapStudio() {
   const deleteMap = (id: string) => {
     const entry = lib.entries.find((e) => e.id === id);
     if (!entry || entry.trashedAt) return;
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     if (!window.confirm(t.deleteMapConfirm.replace("{name}", entry.name).replace("{expiry}", new Date(Date.now() + TRASH_RETENTION_MS).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US")))) return;
     // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const now = Date.now();
@@ -1544,49 +1489,7 @@ export function MindmapStudio() {
     frReturnRef.current?.focus();
   };
 
-  const pokePresentChrome = () => {
-    setPresentChromeVisible(true);
-    if (presentChromeTimerRef.current !== null) window.clearTimeout(presentChromeTimerRef.current);
-    presentChromeTimerRef.current = window.setTimeout(() => setPresentChromeVisible(false), 3000);
-  };
-
-  const goPresentStep = (next: number) => {
-    const sess = presentationRef.current;
-    if (!sess) return;
-    setPresentIndex(Math.max(0, Math.min(sess.steps.length, next)));
-    setPresentNotesOn(false); // notes are per-step (Ghi chú người trình bày); never leak to next step
-    pokePresentChrome();
-  };
-
-  const goPresentNextBranch = () => {
-    const sess = presentationRef.current;
-    if (!sess) return;
-    const idx = presentationNextBranchIndex(sess.snapshotState, sess.steps, presentIndex, sess.scopeRootId);
-    if (idx >= sess.steps.length) return; // last branch: blocked no-op, never ends the walk
-    goPresentStep(idx);
-  };
-
-  const exitPresentation = () => {
-    const sess = presentationRef.current;
-    if (!sess) return;
-    // ADR 0087 section 4: remember last topic step per map+scope, session-only.
-    const lastStep = sess.steps[Math.min(presentIndex, sess.steps.length - 1)];
-    presentResumeRef.current.set(
-      `${active.id}:${sess.scopeRootId ?? "all"}`,
-      lastStep?.kind === "topic" ? lastStep.topicId : null,
-    );
-    presentationRef.current = null;
-    presentAnimTokenRef.current += 1;
-    setPresentation(null);
-    setPresentNotesOn(false);
-    if (document.fullscreenElement) {
-      try {
-        void document.exitFullscreen().catch(() => undefined);
-      } catch {
-        // Already leaving fullscreen; state restore continues regardless.
-      }
-    }
-    const r = sess.restore;
+  const restorePresentation = (r: PresentationRestore) => {
     zoomRef.current = r.zoom;
     setZoomLevel(r.zoom);
     setSession((s) => ({ ...s, sel: r.sel, multi: r.multi, editing: null, editDraft: "" }));
@@ -1596,53 +1499,6 @@ export function MindmapStudio() {
     setUiOverride(r.ui);
     setCurSel(r.curSel);
     presentRestoreScrollRef.current = r.view === "map" ? { left: r.scrollLeft, top: r.scrollTop } : null;
-  };
-
-  const handlePresentKey = (e: KeyboardEvent) => {
-    const sess = presentationRef.current;
-    if (!sess) return;
-    pokePresentChrome();
-    if (e.key === "Escape") {
-      e.preventDefault();
-      // Leaving browser fullscreen (Esc) stays in presentation in-app; a second Esc (non-fullscreen) exits.
-      if (document.fullscreenElement) {
-        try { void document.exitFullscreen().catch(() => undefined); } catch { exitPresentation(); }
-        return;
-      }
-      exitPresentation();
-      return;
-    }
-    const ae = document.activeElement as HTMLElement | null;
-    if (
-      (e.key === " " || e.key === "Enter") &&
-      ae &&
-      (ae.dataset?.kmPresentExit !== undefined || ae.dataset?.kmPresentAgain !== undefined)
-    ) {
-      return;
-    }
-    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " " || e.key === "Enter") {
-      e.preventDefault();
-      goPresentStep(presentIndex + 1);
-    } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
-      e.preventDefault();
-      goPresentStep(presentIndex - 1);
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      goPresentStep(0);
-    } else if (e.key === "End") {
-      e.preventDefault();
-      goPresentStep(sess.steps.length - 1);
-    } else if ((e.key === "b" || e.key === "B") && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      e.preventDefault();
-      goPresentNextBranch();
-    } else if ((e.key === "n" || e.key === "N") && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      const step = sess.steps[Math.min(presentIndex, sess.steps.length - 1)];
-      if (step.kind === "topic") {
-        const topic = getTopic(sess.snapshotState, step.topicId);
-        const def = topic ? (topic.def[sess.lang] ?? topic.def[sess.snapshotState.langs[0]] ?? "").trim() : "";
-        void def; setPresentNotesOn((v) => !v);
-      }
-    }
   };
 
   // Keyboard editing of topics (mockup Shortcuts table).
@@ -2166,47 +2022,6 @@ export function MindmapStudio() {
       // No fullscreen here: the in-app stage below is the silent fallback.
     }
   };
-
-  useEffect(() => {
-    if (presentation) framePresentationStep(presentIndex);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presentation, presentIndex]);
-
-  useEffect(() => {
-    if (!presentation) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- show the bar immediately on entry, then the 3s timer owns it
-    pokePresentChrome();
-    const poke = () => pokePresentChrome();
-    window.addEventListener("pointermove", poke);
-    window.addEventListener("pointerdown", poke);
-    return () => {
-      window.removeEventListener("pointermove", poke);
-      window.removeEventListener("pointerdown", poke);
-      if (presentChromeTimerRef.current !== null) window.clearTimeout(presentChromeTimerRef.current);
-    };
-  }, [presentation]);
-
-  useEffect(() => {
-    const onFs = () => {
-      if (!presentationRef.current) return;
-      // Leaving fullscreen stays in presentation in-app (silent fallback stage); only Exit/Esc-outside-fullscreen ends it.
-      framePresentationStep(presentIndex);
-      pokePresentChrome();
-    };
-    document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presentation, presentIndex]);
-
-  useEffect(() => {
-    if (presentation) return;
-    const pend = presentRestoreScrollRef.current;
-    const stage = stageRef.current;
-    if (!pend || !stage) return;
-    stage.scrollLeft = pend.left;
-    stage.scrollTop = pend.top;
-    presentRestoreScrollRef.current = null;
-  }, [presentation, zoomLevel, view]);
 
   const fitDoneRef = useRef(false);
   // PO-MB3: a narrow first load of a large tree opens in the outline; the
@@ -3223,6 +3038,7 @@ export function MindmapStudio() {
   }, [ioOpen, map]);
   const createShareLink = async () => {
     const { encodeShareFragment, estimateShareLength, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, ShareLinkError } = await import("@/lib/share-link");
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const shareOpts = { expiryDays: shareExpiryDays, createdAt: Date.now() } as const;
     // Pre-flight (item #6): warn with the overage BEFORE the privacy confirm,
     // so an oversized map never dead-ends after the user already confirmed.
@@ -3773,6 +3589,7 @@ export function MindmapStudio() {
     const { next, title, warnings } = importConfirm;
     setImportConfirm(null);
     const flushed = withActiveState(lib, map, active.updatedAt);
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     setLibEdited(addLibraryEntry(flushed, { id: newMapId(), name: title, updatedAt: Date.now(), state: next, folderId: null }));
     setIoErr(false);
     setIoMsg(t.impAddedNew.replace("{title}", title) + warnings);
@@ -4082,54 +3899,6 @@ export function MindmapStudio() {
     driveConfigured: isGoogleDriveConfigured(),
     newerOnCloud: cloudNewerOnCloud,
   };
-
-  const guideServices: FirstMapServices = {
-    apply: async (payload, signal) => {
-      if (locked) throw new Error(t.lockedReviewHint);
-      if (signal.aborted) throw new Error("aborted");
-      let next = map;
-      const name = payload.centerName.trim();
-      const rootNow = getTopic(map, 1);
-      if (name && rootNow && name !== (rootNow.text[curLang] ?? "")) {
-        next = setText(next, 1, curLang, name);
-      }
-      for (const b of payload.branches) {
-        const nm = b.trim();
-        if (!nm) continue;
-        if (childrenOf(next, 1).some((c) => (c.text[curLang] ?? "").trim().toLowerCase() === nm.toLowerCase())) continue;
-        next = addTopic(next, 1, curLang, nm).state;
-      }
-      if (next !== map) commit(next);
-    },
-  };
-  const runFlow = (ev: FirstMapEvent) => {
-    if (flowBusyRef.current) return;
-    flowBusyRef.current = true;
-    setFlowBusy(true);
-    void (async () => {
-      const { runFirstMap } = await import("@/lib/guide/first-map-machine");
-      return runFirstMap(flow, ev, guideServices);
-    })()
-      .then((next) => setFlow(next))
-      .finally(() => {
-        flowBusyRef.current = false;
-        setFlowBusy(false);
-      });
-  };
-  const guideReviewLines: string[] = [];
-  if (flow.step === "review") {
-    const rootNow = getTopic(map, 1);
-    const nm = (flow.centerName ?? "").trim();
-    if (rootNow && nm && nm !== (rootNow.text[curLang] ?? "")) {
-      guideReviewLines.push(`${t.reviewRename}: ${rootNow.text[curLang] ?? ""} → ${nm}`);
-    }
-    for (const b of flow.branches) {
-      if (!childrenOf(map, 1).some((c) => (c.text[curLang] ?? "").trim().toLowerCase() === b.toLowerCase())) {
-        guideReviewLines.push(`${t.reviewAdd}: ${b}`);
-      }
-    }
-    if (!guideReviewLines.length) guideReviewLines.push(t.reviewNothing);
-  }
 
   const enterFocus = () => {
     setLibOpen(false);
