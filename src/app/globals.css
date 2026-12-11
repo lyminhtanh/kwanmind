@@ -693,3 +693,11 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-main:has(.km-dockw-collapsed) .km-floatbar { bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); }
 }
 .km-libdrawer .km-libmore { min-width: 44px; min-height: 44px; width: 44px; height: 44px; max-width: 44px; max-height: 44px; padding: 0; flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; }
+/* Audit B-mobile #1: at <=640px the top bar keeps only Library, the map name
+   and the Map/Outline segmented control; the Easy-Read toggle ("Off"/"On")
+   and the Cloud button move into the "…" menu (km-menu-narrowonly items). */
+.km-menu-narrowonly { display: none; }
+@media (max-width: 640px) {
+  .km-top .km-easybtn, .km-top .km-cloudbtn { display: none; }
+  .km-menu-narrowonly { display: block; width: 100%; }
+}

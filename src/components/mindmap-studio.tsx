@@ -590,14 +590,15 @@ export function MindmapStudio() {
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
-  // ADR 0070: single mobile breakpoint (899px, same as the bottom sheet):
-  // first load / entry auto-compacts the dock to the pill; tap expands.
-  const [dockCollapsed, setDockCollapsed] = useState(() => narrow);
+  // Audit B-mobile #5: on mobile the dock starts OPEN (the learning user
+  // should not have to discover "Show toolbar"); the collapse button still
+  // folds it to the pill, and crossing the breakpoint re-opens it.
+  const [dockCollapsed, setDockCollapsed] = useState(false);
   const prevNarrowRef = useRef(narrow);
   useEffect(() => {
     if (prevNarrowRef.current === narrow) return;
     prevNarrowRef.current = narrow;
-    setDockCollapsed(narrow);
+    setDockCollapsed(false);
   }, [narrow]);
   const [dockH, setDockH] = useState(72);
   const dockHRef = useRef(72);
@@ -1877,6 +1878,12 @@ export function MindmapStudio() {
           setView("outline");
           return;
         }
+        // Audit B-mobile #3: at <=640px a tree wider than the viewport would
+        // be clipped by the root anchor; auto-Fit once on first open instead.
+        if (el.clientWidth <= 640 && treeBounds && treeBounds.width > el.clientWidth) {
+          applyFitToStage(el);
+          return;
+        }
         if (el.clientWidth > 480 && applyRootLevelFit(el)) return;
         const root = getTopic(displayMap, 1);
         if (root) {
@@ -1904,6 +1911,12 @@ export function MindmapStudio() {
       // frame, and the flag must survive so the remount can re-apply.
       outlineFirstPendingRef.current = false;
       const stage = stageRef.current;
+      // Audit B-mobile #3: same first-open Fit when returning from the
+      // outline-first view at <=640px with a tree wider than the viewport.
+      if (stage && stage.clientWidth <= 640 && treeBounds && treeBounds.width > stage.clientWidth) {
+        applyFitToStage(stage);
+        return;
+      }
       if (stage && stage.clientWidth > 480 && applyRootLevelFit(stage)) return;
       const root = getTopic(displayMap, 1);
       if (stage && root) {
@@ -4380,11 +4393,12 @@ export function MindmapStudio() {
                       {locked ? t.unlockEditing : t.lockEditing}
                     </button>
                   ) : null}
-                  {narrow480 ? (
-                    <button role="menuitem" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
-                      {cloudStatusLabel}
-                    </button>
-                  ) : null}
+                  <button role="menuitem" className="km-menu-narrowonly" aria-pressed={easyRead} onClick={() => { closeMore(); setEasyRead(!easyRead); }}>
+                    {`${t.easyRead} — ${easyRead ? t.easyReadOn : t.easyReadOff}`}
+                  </button>
+                  <button role="menuitem" className="km-menu-narrowonly" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
+                    {cloudStatusLabel}
+                  </button>
                 </div>
                 )}
               </div>

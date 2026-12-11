@@ -1661,8 +1661,7 @@ test("find and replace while locked: dimmed blocked button, palette shows reason
 test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar consolidate into the ⋯ menus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  // ADR 0070: narrow starts auto-compact; expand to reach detail-level segment.
-  await page.getByRole("button", { name: /Hiện thanh công cụ/ }).click();
+  // Audit B-mobile #5: narrow starts with the dock open.
   await expect(page.getByRole("button", { name: "Chi tiết", exact: true })).toHaveAttribute("aria-pressed", "true");
   const stage = await page.locator(".km-stage").boundingBox();
   const root = await page.locator('[data-node-id="1"]').boundingBox();
@@ -2901,9 +2900,9 @@ test("drive at 390px: the cloud status lives in the ⋯ menu and saving works fr
   const drive = await installFakeDrive(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  // ADR 0067: at <=480px the cloud button stays visible with the word "Mây".
-  await expect(page.locator("header .km-cloudbtn")).toBeVisible();
-  await expect(page.locator(".km-cloudword")).toHaveText("Mây");
+  // Audit B-mobile #1: at <=640px the header Cloud button moves into the
+  // "…" menu; only the status dot may remain in the header.
+  await expect(page.locator("header .km-cloudbtn")).toBeHidden();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Chưa liên kết file mây" }).click();
   await expect(page.locator("#km-io")).toBeVisible();
