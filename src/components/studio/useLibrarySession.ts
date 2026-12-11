@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import type { LibraryEntry, TopicColor } from "@/lib/mindmap";
+import { getTopic, isCollapsedOnlyChange, type LibraryEntry, type MapState, type Topic, type TopicColor } from "@/lib/mindmap";
+import { hasMediaRefs, parseTopicClipboard, type TopicClipboardPayload } from "@/lib/topic-clipboard";
 import {
+  addChildSession,
+  addSiblingSession,
   applyStoredHistory,
+  commitMap,
   createSession,
+  deleteSelectedSession,
+  finishEditSession,
+  pasteTopicSession,
+  pickTopic,
+  replaceAllSession,
   historyCapStatus,
   redoSession,
   serializeHistory,
@@ -18,18 +27,24 @@ export type LibrarySessionArgs = {
   noteLockAttempt: () => void;
   feedback: (msg: string, err: boolean) => void;
   // Thunk: host strings (t) are defined after this hook is called.
-  strings: () => { histPersistFailed: string; histCapNearToast: string };
+  strings: () => { histPersistFailed: string; histCapNearToast: string; mediaNotCopied: string };
+  // Host state/effects the moved callbacks need; thunks because the host
+  // defines curLang/cloud/clipboard state after calling this hook.
+  getCurLang: () => string;
+  clearCloudLastErrorKind: () => void;
+  getTopicClip: () => TopicClipboardPayload | null;
+  setClipNotice: (msg: string) => void;
+  probeSystemClip: () => void;
 };
 import type { StudioStrings } from "./strings";
 
-// ADR 0097 L6 (lát 7): session state + self-contained session/history handlers
-// extracted verbatim from MindmapStudio in mindmap-studio.tsx. Behaviour,
-// localStorage keys and UI strings unchanged. The remaining session/history
-// surface stays in the host for a later slice: jumpToSession wiring and the
-// commit/edit/pick/paste callbacks (they depend on host state such as
-// curLang and many host setters). histWarnedRef/histQuotaRef, their
-// cap/quota toasts, and undo/redo moved here in the next slice via
-// LibrarySessionArgs (thunks avoid TDZ: host defines t/ioFeedback later).
+// ADR 0097 L6: session state + session/history handlers extracted verbatim
+// from MindmapStudio in mindmap-studio.tsx. Behaviour, localStorage keys and
+// UI strings unchanged. hist toasts + undo/redo moved in the previous slice;
+// commit/finishEdit/pick/paste/findReplaceAll/textOf (plus the named
+// add-child/add-sibling/delete wrappers) moved here via LibrarySessionArgs
+// thunks (host defines curLang/cloud/clipboard state after this hook runs).
+// Remaining in host: jumpToSession wiring and inline setSession call sites.
 
 export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs) {
   const [session, setSession] = useState<SessionState>(() => createSession(active.state, active.locked === true));
@@ -89,6 +104,57 @@ export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs
     }
     setSession(undoSession);
   };
+  const commit = (next: MapState) => {
+    if (args.locked && !isCollapsedOnlyChange(session.map, next)) args.noteLockAttempt();
+    if (!isCollapsedOnlyChange(session.map, next)) args.clearCloudLastErrorKind();
+    setSession((s) => commitMap(s, next));
+  };
+  // Find-and-replace (PO-FR): one commitMap step via the session wrapper;
+  // the topic being edited is excluded there and counted as skipped.
+  const findReplaceAll = (query: string, replacement: string, exactMatch: boolean) => {
+    const result = replaceAllSession(session, args.getCurLang(), query, replacement, exactMatch);
+    if (result.session !== session) setSession(result.session);
+    return result.stats;
+  };
+  const textOf = (n: Topic | undefined, lang = args.getCurLang()): string => {
+    if (!n) return "";
+    return n.text[lang] ?? Object.values(n.text)[0] ?? "";
+  };
+  const pick = (id: number) => {
+    setSession((s) => pickTopic(s, id));
+  };
+  const finishingRef = useRef(false);
+  const guardFinishing = () => {
+    finishingRef.current = true;
+    window.setTimeout(() => {
+      finishingRef.current = false;
+    }, 0);
+  };
+  const finishEdit = () => {
+    if (session.editing === null || finishingRef.current) return;
+    guardFinishing();
+    setSession((s) => finishEditSession(s, args.getCurLang()));
+  };
+  const pasteTopicsTo = async (parentId: number, at?: { x: number; y: number }, insertAfterId?: number) => {
+    let payload = args.getTopicClip();
+    try { const sys = await navigator.clipboard?.readText(); const p = sys ? parseTopicClipboard(sys) : null; if (p) payload = p; } catch { /* use memory */ }
+    if (!payload) return;
+    if (hasMediaRefs(payload)) args.setClipNotice(args.strings().mediaNotCopied);
+    setSession((sess) => pasteTopicSession(sess, payload!, parentId, at, insertAfterId));
+    args.probeSystemClip();
+  };
+  const pasteSiblingOf = (nodeId: number) => { const node = getTopic(session.map, nodeId); if (!node || node.id === 1) { void pasteTopicsTo(nodeId); return; } void pasteTopicsTo(node.parent, undefined, node.id); };
+  const addChildAndEdit = (parentId: number, at?: { x: number; y: number }) => {
+    const lang = args.getCurLang();
+    setSession((s) => addChildSession(s, parentId, lang, at));
+  };
+  const addSiblingAndEdit = (id: number) => {
+    const lang = args.getCurLang();
+    setSession((s) => addSiblingSession(s, id, lang));
+  };
+  const deleteSelected = () => {
+    setSession(deleteSelectedSession);
+  };
   const redo = () => {
     if (args.locked) {
       args.noteLockAttempt();
@@ -97,7 +163,8 @@ export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs
     setSession(redoSession);
   };
   return {
-    session, setSession, undo, redo,
+    session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, pasteTopicsTo, pasteSiblingOf,
+    findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected,
     historyOpen, setHistoryOpen,
     HistoryPanelComp,
     histPersistFailed, setHistPersistFailed,
