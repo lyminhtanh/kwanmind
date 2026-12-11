@@ -127,6 +127,7 @@ Bộ ảnh do agent vẽ bằng HTML/CSS (`docs/adr-0104-demo/index.html`, màu 
 - Mobile 390×844, đã chọn Chủ đề (breadcrumb + floatbar neo theo node, không che node, không vỡ chữ): [`02-mobile-selected.png`](../adr-0104-demo/02-mobile-selected.png)
 - Desktop 1440×900: [`03-desktop.png`](../adr-0104-demo/03-desktop.png)
 - So sánh trước/sau (trước = mô phỏng ảnh nguồn): [`04-before-after.png`](../adr-0104-demo/04-before-after.png)
+
 ## 7. CTA theo cách Kwantalk (đơn giản, sạch, vẫn dễ điều khiển) — bổ sung 2026-12-11, PO
 
 > Hình thức: **mục riêng trong ADR 0104 này, không lập ADR mới.** Lý do: đây là tinh chỉnh §3 (hệ CTA) của chính ADR 0104 — không thay quyết định neo/độ sâu của §2, không đổi hành vi (vẫn một hành động chính mỗi ngữ cảnh, vẫn 48px ADR 0044). Theo quy ước repo, ADR mới chỉ lập khi một quyết định cũ bị thay bằng quyết định ngược (vd ADR 0066 thay sàn chữ của 0061); ở đây chỉ thêm một tầng phong cách lên trên hệ đã chốt. Nếu implementing phát hiện phải đổi hành vi/thứ tự nút đã chốt ở lát 1–3 thì dừng, lập ADR amending riêng trước khi sửa code.

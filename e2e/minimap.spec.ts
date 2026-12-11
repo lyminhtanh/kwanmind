@@ -93,9 +93,28 @@ test("minimap hidden while presenting, back after exit (ADR 0094)", async ({ pag
   await expect(page.locator("[data-km-minimap]")).toBeVisible({ timeout: 15000 });
 });
 
-test("minimap absent at <=480px (ADR 0094)", async ({ page }) => {
+test("minimap visible shrunk at 360px after zoom (ADR 0104 slice 5 supersedes ADR 0094 <=480 hide)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  await page.waitForTimeout(600);
-  await expect(page.locator("[data-km-minimap]")).toHaveCount(0);
+  await page.waitForLoadState("load").catch(() => undefined);
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await page.setViewportSize({ width: 1000, height: 844 });
+  await page.waitForTimeout(300);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(page.locator("[data-km-stage]")).toBeVisible({ timeout: 15000 });
+  await page.waitForTimeout(500);
+  const dock = page.locator(".km-dock-narrow");
+  await dock.locator(".km-dock-more > button").click();
+  const pop = page.locator(".km-zoompop");
+  await expect(pop).toBeVisible();
+  const zoomIn = pop.getByRole("button", { name: "Phóng to" }).first();
+  for (let i = 0; i < 30; i++) {
+    if (await page.locator("[data-km-minimap]").count()) break;
+    await zoomIn.click();
+    await page.waitForTimeout(200);
+  }
+  await expect(page.locator("[data-km-minimap]")).toBeVisible();
+  const box = await page.locator("[data-km-minimap]").boundingBox();
+  if (!box) throw new Error("minimap missing");
+  expect(box.width).toBeLessThanOrEqual(130);
 });
