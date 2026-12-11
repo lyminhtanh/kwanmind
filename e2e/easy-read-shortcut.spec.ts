@@ -78,7 +78,8 @@ test("screen leaf measures 14px and branch 16px; Easy Read leaf floor ≥16px", 
 test("360px: header does not overflow with the shortcut", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
-  await expect(shortcut(page)).toBeVisible();
+  // Audit B-mobile #1: Easy-Read toggle leaves the header at <=640px (in the ... menu).
+  await expect(shortcut(page)).toBeHidden();
   const overflow = await page.locator("header.km-top").evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
@@ -99,7 +100,12 @@ test("narrow + Easy Read: hint shows, wide/off hides it; Lock reachable from ⋯
   await page.goto("/");
   const hint = page.getByTestId("easy-more-hint");
   await expect(hint).toHaveCount(0);
-  await shortcut(page).click();
+  // Audit B-mobile #1: toggle via the ... menu at narrow width.
+  const viaMenu = async () => {
+    await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+    await page.locator(".km-menu-narrowonly").first().click();
+  };
+  await viaMenu();
   await expect(hint).toBeVisible();
   await expect(hint).toContainText("Các nút khác nằm trong ⋯");
   // Lock is reachable from the ⋯ menu at narrow width (hint truth condition).
@@ -108,7 +114,7 @@ test("narrow + Easy Read: hint shows, wide/off hides it; Lock reachable from ⋯
   await expect(lockItem).toBeVisible();
   await page.keyboard.press("Escape");
   // Off again -> hint gone.
-  await shortcut(page).click();
+  await viaMenu();
   await expect(hint).toHaveCount(0);
   // Wide + Easy Read on -> no hint (nothing hidden).
   await page.setViewportSize({ width: 1280, height: 800 });

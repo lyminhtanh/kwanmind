@@ -2418,11 +2418,12 @@ test("PO-CV/PO-CS 390px: first load zoom 1.0 anchored on root; explicit Fit fram
   const g = await stageGeometry(page);
   expect(Math.abs(g.stage.width - 390)).toBeLessThanOrEqual(1);
   expect(Math.abs(g.stage.y + g.stage.height - 844)).toBeLessThanOrEqual(1);
-  // PO-M5 first load: zoom 1.0 (screen width == layout width), root anchored near the left edge.
-  expect(Math.abs(g.rootScreenW - g.rootOffsetW)).toBeLessThanOrEqual(2);
+  // Audit B-mobile #3: tree wider than the 390px viewport -> first open auto-Fits (zoom < 1).
+  expect(g.rootScreenW).toBeLessThan(g.rootOffsetW);
   const rootBox = await root.boundingBox();
   if (!rootBox) throw new Error("root box missing");
-  expect(Math.abs(rootBox.x - g.stage.x - 20)).toBeLessThanOrEqual(8);
+  expect(rootBox.x).toBeGreaterThanOrEqual(g.stage.x - 1);
+  expect(rootBox.x + rootBox.width).toBeLessThanOrEqual(g.stage.x + g.stage.width + 1);
   await page.screenshot({ path: "/tmp/km18-canvas-390.png" });
   // Explicit Fit at ≤480px overrides the first-load rule and frames the tree.
   await page.getByRole("button", { name: "Vừa khung" }).first().click();
@@ -2601,7 +2602,7 @@ test("PO-MB3 tall tree opens in the outline at 390px; first Bản đồ switch a
   await expect(page.locator(".km-stage")).toHaveCount(0);
   await expect(page.locator(".km-ol")).toContainText("Con 40");
   await page.screenshot({ path: "/tmp/km19-mobile-outline.png" });
-  // Manual switch to Bản đồ: PO-M5 applies now (zoom 1.0, root anchored).
+  // Manual switch to Bản đồ: Audit B #3 applies now (first-open Fit when wider than viewport).
   // Poll: the anchor scroll lands on the next frame after the stage mounts.
   await page.getByRole("button", { name: "Tới Bản đồ", exact: true }).click();
   await expect(page.locator(".km-stage")).toBeVisible();
@@ -2616,8 +2617,8 @@ test("PO-MB3 tall tree opens in the outline at 390px; first Bản đồ switch a
           const inner = stage.querySelector<HTMLElement>(".km-canvas > div");
           const scale = inner?.style.transform ?? "";
           return (
-            scale.includes("scale(1)") &&
-            rr.x >= sr.x &&
+            !scale.includes("scale(1)") &&
+            rr.x >= sr.x - 1 &&
             rr.x <= sr.x + 60 &&
             Math.abs(rr.y + rr.height / 2 - (sr.y + sr.height / 2)) <= sr.height / 2
           );
@@ -2655,11 +2656,9 @@ test("PO-MB3 small tree keeps the PO-M5 canvas first load at 390px", async ({ pa
       stageCY: sr.y + sr.height / 2,
     };
   });
-  expect(geo.scale).toContain("scale(1)");
-  // PO-M5 anchor: root pinned near the stage's left edge at zoom 1.0 (the
-  // vertical centre carries the flex-centring margin of a small canvas).
-  expect(geo.rootX).toBeGreaterThanOrEqual(geo.stageX);
-  expect(geo.rootX).toBeLessThanOrEqual(geo.stageX + 60);
+  // Audit B #3: even this tree is wider than 390px, so first open Fits (scale < 1, not scale(1)).
+  expect(geo.scale).not.toContain("scale(1)");
+  expect(geo.rootX).toBeGreaterThanOrEqual(geo.stageX - 1);
   // Poll the vertical anchor: the flex-centred small canvas settles a
   // frame or two after the stage mounts (root transiently ~37px above
   // its settled centre), so a one-shot read races that settle under load.

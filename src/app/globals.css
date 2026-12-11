@@ -637,7 +637,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-narrow-lockchip svg { width: 14px; height: 14px; }
   .km-narrow-clouddot { display: inline-flex; align-items: center; flex: none; margin-left: -4px; }
 .km-narrow-clouddot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; }
-  .km-guidefab { width: var(--control-min); height: var(--control-min); bottom: calc(210px + env(safe-area-inset-bottom, 0px)); }
+  .km-guidefab { width: var(--control-min); height: var(--control-min); bottom: calc(264px + env(safe-area-inset-bottom, 0px)); } /* Audit B#5: dock starts open (two-row, ~252px) — FAB must clear it, not the old collapsed pill. */
 }
 
 /* Synthesis #8: at ≤380px stack the Easy-read label over its pill so both words fit the header. */

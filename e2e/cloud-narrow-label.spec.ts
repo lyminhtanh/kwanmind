@@ -16,13 +16,12 @@ for (const width of [360, 390, 480, 640]) {
   test(`ADR 0067: ${width}px — cloud button visible with word "Mây", no header overflow, press opens panel`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");
-    const cloudBtn = page.locator("header .km-cloudbtn");
-    await expect(cloudBtn).toBeVisible();
-    await expect(page.locator(".km-cloudword")).toBeVisible();
-    await expect(page.locator(".km-cloudword")).toHaveText("Mây");
+    // Audit B-mobile #1: header Cloud button hidden at <=640px; opens from the ... menu.
+    await expect(page.locator("header .km-cloudbtn")).toBeHidden();
     const overflow = await page.locator("header.km-top").evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
-    await cloudBtn.click();
+    await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+    await page.locator(".km-menu-narrowonly[data-cloud-status]").click();
     await expect(page.locator("#km-io")).toBeVisible();
   });
 }
