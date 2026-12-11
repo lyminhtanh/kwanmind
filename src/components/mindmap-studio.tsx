@@ -130,7 +130,7 @@ import {
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
-import { minimapModel, minimapPointToMap, shouldShowMinimap } from "@/lib/minimap";
+import { minimapMaxForViewport, minimapModel, minimapPointToMap, shouldShowMinimap } from "@/lib/minimap";
 import { hasMediaRefs, parseTopicClipboard, serializeTopicBranch } from "@/lib/topic-clipboard";
 import { basePathUrl } from "@/lib/base-path";
 import { type ThemeMode } from "@/lib/theme";
@@ -1436,9 +1436,10 @@ export function MindmapStudio() {
       x: (stageView.x - mgn.x) / z, y: (stageView.y - mgn.y) / z,
       width: stageView.w / z, height: stageView.h / z,
     };
+    const mmMax = minimapMaxForViewport(typeof window !== "undefined" ? window.innerWidth : 1024);
     const model = minimapModel(
       visible.map((n, i) => ({ id: n.id, ...sizedVisible[i], color: normalizeTopicColor(n.color), role: branchRoles.get(n.id) ?? "in" })),
-      treeBounds, viewportMap,
+      treeBounds, viewportMap, mmMax.maxW, mmMax.maxH,
     );
     return { model, left: stageView.x + stageView.w - model.width - 16, top: stageView.y + 8 };
   })();
@@ -3933,7 +3934,25 @@ export function MindmapStudio() {
           className={`km-wrap${railOpen ? " rail-open" : ""}`}
           style={{ ["--rail-w" as string]: `${effRailWidth}px` } as React.CSSProperties}
         >
-          <div style={{ minWidth: 0, minHeight: 0, height: "100%" }}>
+          <div className="km-stagewrap" style={{ minWidth: 0, minHeight: 0, height: "100%" }}>
+            {view === "map" && !presentation && crumbs.length ? (
+              <nav className="km-mobilecrumbs" data-testid="mobile-crumbbar" aria-label={crumbs.join(" › ")}>
+                {crumbs.map((c, i) => {
+                  const id = crumbIds[i];
+                  const isLast = i === crumbs.length - 1;
+                  return (
+                    <span key={`${i}:${id ?? c}`} className="km-mcrumb-seg">
+                      {i > 0 ? <span aria-hidden="true" className="km-mcrumb-sep">{" › "}</span> : null}
+                      {!isLast && id !== undefined ? (
+                        <button type="button" className="km-crumb-btn km-mcrumb-btn" data-testid="mobile-crumb" onClick={() => goToTopic(id)}>{c}</button>
+                      ) : (
+                        <span aria-current={isLast ? "true" : undefined} className="km-mcrumb-cur">{c}</span>
+                      )}
+                    </span>
+                  );
+                })}
+              </nav>
+            ) : null}
             {view === "map" ? (
               <div
                 ref={stageCallbackRef}
