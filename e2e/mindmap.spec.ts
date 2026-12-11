@@ -253,7 +253,7 @@ test("pomodoro: timer chip stays visible in focus mode with exit, time-up toast 
   await page.locator('[data-node-id="2"]').click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
-  await page.getByTestId("study-toggle-pomodoro").evaluate((el) => el.click());
+  await page.getByTestId("study-toggle-pomodoro").click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Bắt đầu" }).click();
@@ -3249,7 +3249,7 @@ test("pomodoro panel at 390px is a bottom sheet without horizontal overflow", as
   await page.goto("/");
   await page.locator(".km-morebtn").click();
   await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
-  await page.getByTestId("study-toggle-pomodoro").click();
+  await page.getByTestId("study-toggle-pomodoro").evaluate((el) => (el as HTMLElement).click());
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   const box = await panel.boundingBox();
