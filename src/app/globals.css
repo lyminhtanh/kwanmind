@@ -68,6 +68,10 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-popwrap { position: relative; display: inline-flex; }
 .km-pop { position: absolute; top: calc(100% + var(--space-sm)); left: 0; width: min(320px, 90vw); max-height: calc(100dvh - 128px); overflow-y: auto; overscroll-behavior: contain; background: var(--bg); border-radius: var(--radius-pop); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-md); z-index: var(--z-pop); margin-bottom: 0; }
 .km-displaypop { left: auto; right: 0; width: min(300px, 90vw); }
+/* Fixed-anchored ctx/empty menus: cap height to the viewport minus token
+   margins so the whole pop (and every item, via inner scroll) stays reachable;
+   useMenus flips the anchor up when the capped pop would overflow bottom. */
+.km-ctxpop { max-height: calc(100dvh - var(--space-xl) * 3); overflow-y: auto; overscroll-behavior: contain; }
 .km-themepop { left: auto; right: 0; width: min(260px, 90vw); }
 .km-popseg { display: flex; flex-wrap: wrap; margin: 2px 0 calc(var(--space-xs) * 2.5); }
 .km-popscrim { position: fixed; inset: 0; z-index: 29; background: transparent; border-radius: 0; padding: 0; }
@@ -159,8 +163,8 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-rail { display: none; position: relative; height: 100%; max-height: none; overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-sheet); padding: var(--space-lg); background: var(--surface); }
 .km-railhead { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: var(--space-sm); background: var(--surface); padding: var(--space-xs) 0 calc(var(--space-xs) * 0.5); border-bottom: 1px solid var(--line); margin-bottom: var(--space-xs); }
 .km-railcrumbs { flex: 1; min-width: 0; }
-.km-crumb-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: var(--space-xs); min-height: var(--control-min); }
-.km-crumb-btn:hover, .km-crumb-btn:focus-visible { color: var(--accent); }
+.km-crumb-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: none; min-height: var(--control-min); overflow-wrap: anywhere; }
+.km-crumb-btn:hover, .km-crumb-btn:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: var(--space-xs); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .km-gripwrap { display: none; flex: 1; justify-content: center; }
 .km-railclose { min-width: var(--control-min); min-height: var(--control-min); padding: calc(var(--space-xs) * 1.5) var(--space-md); flex: none; }
 .km-railresize { position: absolute; left: 0; top: 0; bottom: 0; width: 14px; transform: translateX(-50%); cursor: col-resize; touch-action: none; z-index: 7; }
@@ -280,7 +284,10 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-samplechip-close { pointer-events: auto; width: var(--control-min); height: var(--control-min); min-width: var(--control-min); padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-control); background: transparent; color: var(--ink); font-size: var(--text-lg); line-height: 1; flex: none; }
 .km-samplechip-close:hover { background: var(--line); }
 .km-samplechip-btn { pointer-events: auto; min-width: var(--control-min); min-height: var(--control-min); padding: 2px calc(var(--space-xs) * 2.5); flex: none; font-size: var(--text-easy); background: var(--ink); color: var(--bg); }
-.km-floatbar { position: absolute; z-index: var(--z-floatbar); pointer-events: auto; display: flex; gap: var(--space-sm); align-items: center; background: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-xs); }
+.km-floatbar { transition: opacity var(--motion-fast) ease; position: absolute; z-index: var(--z-floatbar); pointer-events: auto; display: flex; gap: var(--space-sm); align-items: center; background: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-xs); }
+/* ADR 0104 slice 2: dim (never move) the floatbar while the stage is panned/pinched, restore on release. */
+.km-stage.km-panning .km-floatbar { opacity: var(--branch-dim); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .km-floatbar { transition: none; } }
 .km-floatbar > button, .km-floatbar .km-popwrap > button { width: auto; min-width: var(--control-min); min-height: var(--control-min); padding: calc(var(--space-xs) * 1.5) calc(var(--space-xs) * 2.5); position: relative; flex: none; }
 .km-floatbar .km-docklab { overflow-wrap: normal; }
 .km-badge { position: absolute; top: 3px; right: 5px; font-size: calc(var(--text-node-sub) * 0.73); color: var(--accent); pointer-events: none; }
@@ -319,6 +326,10 @@ html.easy-read .km-top .km-easy-label { display: block; }
   .km-floatbar > button, .km-floatbar .km-popwrap > button { width: auto; flex: 0 1 max-content; min-width: var(--control-min); min-height: var(--control-min); padding-inline: calc(var(--space-xs) * 1.5); }
   .km-floatbar .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); text-align: center; overflow-wrap: normal; white-space: normal; }
   html.easy-read .km-floatbar .km-docklab { font-size: calc(var(--text-caption) * 0.875 * var(--text-scale, 1)); }
+  /* Mobile floatbar is pinned above the dock near the viewport bottom, so its
+     popovers (More ⋯) must open UPWARD; cap height to the space above the bar
+     (dock+bar clearance + top margin, in tokens) and scroll inside the pop. */
+  .km-floatbar .km-pop { position: fixed; top: auto; bottom: calc(var(--space-xl) * 7 + var(--control-min) * 3 + env(safe-area-inset-bottom, 0px)); left: 50%; right: auto; transform: translateX(-50%); max-height: calc(100dvh - var(--space-xl) * 13 - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; }
 }
 .km-dock > button, .km-dock .km-seg button, .km-floatbar > button, .km-floatbar .km-popwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-detailcol { display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -425,10 +436,7 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   .km-dock-narrow .km-dock-more { order: 6; }
   .km-dock-narrow button, .km-dock-narrow .km-seg button { min-width: 48px; min-height: 48px; }
   .km-dock-narrow .km-zoompop button { min-width: 48px; min-height: 48px; }
-  /* ADR 0060: mobile contextual bar docks directly above the bottom dock. */
-  .km-floatbar { position: fixed; left: 50% !important; top: auto !important; bottom: calc(204px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); } /* Audit B#5: dock starts open (~196px tall) — bar hugs it, not the old collapsed pill. */
-  /* ADR 0070: when dock is auto/use-collapsed, floatbar sits just above the 1-row pill, not the 2-row dock. */
-  .km-main:has(.km-dockw-collapsed) .km-floatbar { bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); }
+  /* ADR 0104 slice 2 (supersedes ADR 0060 mobile docking): floatbar anchors to the selected node via inline left/top at every width; no fixed bottom offset. */
   /* PR #196: the wider zoom pill makes the expanded narrow dock taller; lift the sample chip clear of its collapse button. */
   .km-main:has(.km-dock-narrow) .km-samplechip { bottom: calc(var(--space-xl) * 7 + var(--control-min) * 3 + env(safe-area-inset-bottom, 0px)); }
   html.easy-read .km-top .km-guidebtn { display: none; }
@@ -468,7 +476,7 @@ html.easy-read .km-guide { font-size: calc(var(--text-easy) * var(--text-scale, 
 .km-guidehead .km-sprout { flex: none; }
 .km-drawerscrim { position: fixed; inset: 0; top: var(--km-top-h, 0px); z-index: 38; background: var(--scrim); border-radius: 0; padding: 0; min-height: 0; }
 .km-drawerscrim:hover { background: var(--scrim); }
-.km-libdrawer { position: fixed; left: 0; top: var(--km-top-h, 0px); bottom: 0; width: min(92vw, 360px); background: var(--bg); color: var(--ink); z-index: 39; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md) var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); }
+.km-libdrawer { overflow-y: auto; overscroll-behavior: contain; position: fixed; left: 0; top: var(--km-top-h, 0px); bottom: 0; width: min(92vw, 360px); background: var(--bg); color: var(--ink); z-index: 39; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md) var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); }
 /* ADR 0076: on wide screens the Thư viện is a sidebar below the topbar that
    pushes the canvas (and re-centres the dock over it) instead of covering both. */
 @media (min-width: 901px) {
@@ -488,7 +496,7 @@ html.easy-read .km-guide { font-size: calc(var(--text-easy) * var(--text-scale, 
 .km-libsearch input { flex: 1; min-width: 0; }
 .km-libsearch button { min-width: var(--control-min); min-height: var(--control-min); flex: none; }
 .km-libempty { color: var(--muted); font-size: var(--text-sm); margin: 0; }
-.km-libtree { overflow: auto; overscroll-behavior: contain; flex: 1; display: flex; flex-direction: column; gap: var(--space-xs); }
+.km-libtree { overflow: auto; overscroll-behavior: contain; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--space-xs); }
 .km-libfolder, .km-libentry { min-height: 44px; border-radius: var(--radius-control); position: relative; }
 html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }
 .km-libfolder.km-drop { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -703,8 +711,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-welcome .km-welcome-btn:not(.km-welcome-secondary):not(.km-welcome-close) { order: 1; align-self: stretch; }
   .km-welcome-autosave { order: 3; }
   .km-welcome-text { order: 0; overflow-wrap: anywhere; padding-right: calc(var(--control-min) + var(--space-xs)); }
-  .km-floatbar { max-width: calc(100vw - var(--space-md) * 2); bottom: calc(212px + env(safe-area-inset-bottom, 0px)); }
-  .km-main:has(.km-dockw-collapsed) .km-floatbar { bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); }
+  .km-floatbar { max-width: calc(100vw - var(--space-md) * 2); }
 }
 .km-libdrawer .km-libmore { min-width: 44px; min-height: 44px; width: 44px; height: 44px; max-width: 44px; max-height: 44px; padding: 0; flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; }
 /* Audit B-mobile #1: at <=640px the top bar keeps only Library, the map name
@@ -714,4 +721,20 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 @media (max-width: 640px) {
   .km-top .km-easybtn, .km-top .km-cloudbtn { display: none; }
   .km-menu-narrowonly { display: block; width: 100%; }
+}
+
+.km-rail-secondary-toggle { display: none; }
+.km-rail-langdepth { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.km-rail-langrow { min-width: 0; }
+.km-rail-level { display: inline-flex; align-items: center; gap: var(--space-xs); }
+@media (max-width: 640px) {
+  .km-rail-langdepth { flex-direction: column; align-items: stretch; }
+  .km-rail-langrow { width: 100%; }
+  .km-rail-seg { display: flex; width: 100%; }
+  .km-rail-seg button { flex: 1; }
+  .km-rail-level { display: flex; width: 100%; justify-content: space-between; flex-wrap: wrap; min-height: var(--control-min); }
+  .km-rail-level select { margin-left: auto; }
+  .km-rail-secondary-toggle { display: block; }
+  .km-rail-secondary { display: none; }
+  .km-rail-secondary.open { display: block; }
 }

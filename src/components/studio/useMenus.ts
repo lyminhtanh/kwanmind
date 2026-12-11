@@ -44,19 +44,25 @@ export function useMenus(args: UseMenusArgs) {
   };
   const nodeLongPressRef = useRef<{ id: number; nodeId: number; x: number; y: number; el: HTMLElement; timer: ReturnType<typeof setTimeout> } | null>(null);
   const ctxRef = useRef<HTMLDivElement | null>(null);
+  // Measure the pop itself, not the wrapper: the wrapper also holds the
+  // fixed full-viewport scrim, whose rect height would pin the menu to top:8
+  // instead of flipping it up from a bottom anchor (mobile ctx menu).
+  const popRect = () => ctxRef.current?.querySelector(".km-pop")?.getBoundingClientRect();
   useEffect(() => {
-    if (!ctxMenu || !ctxRef.current) return;
-    const r = ctxRef.current.getBoundingClientRect();
+    if (!ctxMenu) return;
+    const r = popRect();
+    if (!r) return;
     const ny = Math.max(8, Math.min(ctxMenu.y, window.innerHeight - r.height - 8));
     const nx = Math.max(8, Math.min(ctxMenu.x, window.innerWidth - r.width - 8));
-    if (ny !== ctxMenu.y || nx !== ctxMenu.x) setCtxMenu({ ...ctxMenu, x: nx, y: ny });
+    if (ny !== ctxMenu.y || nx !== ctxMenu.x) { const raf = requestAnimationFrame(() => setCtxMenu((cur) => (cur ? { ...cur, x: nx, y: ny } : cur))); return () => cancelAnimationFrame(raf); }
   }, [ctxMenu]);
   useEffect(() => {
-    if (!emptyCtxMenu || !ctxRef.current) return;
-    const r = ctxRef.current.getBoundingClientRect();
+    if (!emptyCtxMenu) return;
+    const r = popRect();
+    if (!r) return;
     const ny = Math.max(8, Math.min(emptyCtxMenu.y, window.innerHeight - r.height - 8));
     const nx = Math.max(8, Math.min(emptyCtxMenu.x, window.innerWidth - r.width - 8));
-    if (ny !== emptyCtxMenu.y || nx !== emptyCtxMenu.x) setEmptyCtxMenu({ ...emptyCtxMenu, x: nx, y: ny });
+    if (ny !== emptyCtxMenu.y || nx !== emptyCtxMenu.x) { const raf = requestAnimationFrame(() => setEmptyCtxMenu((cur) => (cur ? { ...cur, x: nx, y: ny } : cur))); return () => cancelAnimationFrame(raf); }
   }, [emptyCtxMenu]);
   useEffect(() => {
     if (!emptyCtxOpen) return;
