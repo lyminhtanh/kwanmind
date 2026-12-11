@@ -66,7 +66,7 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-actions button { min-height: var(--control-min); flex: none; }
 .km-sep { width: 1px; height: 22px; background: var(--line); flex: none; }
 .km-popwrap { position: relative; display: inline-flex; }
-.km-pop { position: absolute; top: calc(100% + 8px); left: 0; width: min(320px, 90vw); max-height: min(calc(100dvh - 120px), 640px); overflow-y: auto; overscroll-behavior: contain; background: var(--bg); border-radius: var(--radius-pop); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-md); z-index: var(--z-pop); margin-bottom: 0; }
+.km-pop { position: absolute; top: calc(100% + var(--space-sm)); left: 0; width: min(320px, 90vw); max-height: calc(100dvh - 128px); overflow-y: auto; overscroll-behavior: contain; background: var(--bg); border-radius: var(--radius-pop); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-md); z-index: var(--z-pop); margin-bottom: 0; }
 .km-displaypop { left: auto; right: 0; width: min(300px, 90vw); }
 .km-themepop { left: auto; right: 0; width: min(260px, 90vw); }
 .km-popseg { display: flex; flex-wrap: wrap; margin: 2px 0 calc(var(--space-xs) * 2.5); }
@@ -207,7 +207,9 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-iocard-t { margin: 0 0 var(--space-sm); font-size: var(--text-sm); color: var(--muted); }
 .km-iorest { border-top: 1px solid var(--line); margin-top: var(--space-md); padding-top: var(--space-sm); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs); }
 .km-iorest-label { color: var(--muted); font-size: var(--text-caption); letter-spacing: .04em; text-transform: uppercase; }
-.km-ioreset { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.km-ioreset { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+.km-iorestart-zone { border: 1px solid var(--danger); border-radius: var(--radius-md, 8px); background: color-mix(in srgb, var(--danger) 8%, transparent); padding: var(--space-md); }
+.km-iorestart-label { color: var(--danger); }
 .km-hint.err { color: var(--danger); }
 .km-hint.ok { color: var(--success); }
 #km-io textarea, .km-note textarea { width: 100%; resize: vertical; margin-top: calc(var(--space-xs) * 1.5); }
