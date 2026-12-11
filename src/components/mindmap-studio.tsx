@@ -4477,7 +4477,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       }}
                     >
                       <button className="km-popscrim" aria-label={t.moreActions} onClick={closeCtxMenu} />
-                      <div className="km-pop km-tbpop" style={{ position: "relative" }}>
+                      <div className="km-pop km-tbpop km-ctxpop" style={{ position: "relative" }}>
                         <NodeActionsMenu
                           labels={t}
                           actions={{
@@ -4527,7 +4527,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       }}
                     >
                       <button className="km-popscrim" aria-label={t.moreActions} onClick={closeEmptyCtxMenu} />
-                      <div className="km-pop km-tbpop" style={{ position: "relative" }}>
+                      <div className="km-pop km-tbpop km-ctxpop" style={{ position: "relative" }}>
                         <EmptyCanvasMenu
                           childLabel={t.child}
                           pasteLabel={canPasteAny ? (sel !== 1 ? t.pasteTopicChild : t.pasteTopicRoot) : undefined}

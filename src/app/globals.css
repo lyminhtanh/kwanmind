@@ -68,6 +68,10 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-popwrap { position: relative; display: inline-flex; }
 .km-pop { position: absolute; top: calc(100% + var(--space-sm)); left: 0; width: min(320px, 90vw); max-height: calc(100dvh - 128px); overflow-y: auto; overscroll-behavior: contain; background: var(--bg); border-radius: var(--radius-pop); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-md); z-index: var(--z-pop); margin-bottom: 0; }
 .km-displaypop { left: auto; right: 0; width: min(300px, 90vw); }
+/* Fixed-anchored ctx/empty menus: cap height to the viewport minus token
+   margins so the whole pop (and every item, via inner scroll) stays reachable;
+   useMenus flips the anchor up when the capped pop would overflow bottom. */
+.km-ctxpop { max-height: calc(100dvh - var(--space-xl) * 3); overflow-y: auto; overscroll-behavior: contain; }
 .km-themepop { left: auto; right: 0; width: min(260px, 90vw); }
 .km-popseg { display: flex; flex-wrap: wrap; margin: 2px 0 calc(var(--space-xs) * 2.5); }
 .km-popscrim { position: fixed; inset: 0; z-index: 29; background: transparent; border-radius: 0; padding: 0; }
@@ -319,6 +323,10 @@ html.easy-read .km-top .km-easy-label { display: block; }
   .km-floatbar > button, .km-floatbar .km-popwrap > button { width: auto; flex: 0 1 max-content; min-width: var(--control-min); min-height: var(--control-min); padding-inline: calc(var(--space-xs) * 1.5); }
   .km-floatbar .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); text-align: center; overflow-wrap: normal; white-space: normal; }
   html.easy-read .km-floatbar .km-docklab { font-size: calc(var(--text-caption) * 0.875 * var(--text-scale, 1)); }
+  /* Mobile floatbar is pinned above the dock near the viewport bottom, so its
+     popovers (More ⋯) must open UPWARD; cap height to the space above the bar
+     (dock+bar clearance + top margin, in tokens) and scroll inside the pop. */
+  .km-floatbar .km-pop { top: auto; bottom: calc(100% + var(--space-sm)); left: auto; right: 0; max-height: calc(100dvh - var(--space-xl) * 13 - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; }
 }
 .km-dock > button, .km-dock .km-seg button, .km-floatbar > button, .km-floatbar .km-popwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-detailcol { display: flex; flex-direction: column; align-items: center; gap: 2px; }
