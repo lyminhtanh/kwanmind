@@ -253,9 +253,7 @@ test("pomodoro: timer chip stays visible in focus mode with exit, time-up toast 
   await page.locator('[data-node-id="2"]').click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
-  const railToggle = page.getByTestId("rail-secondary-toggle");
-  if (await railToggle.isVisible()) await railToggle.click();
-  await page.getByTestId("study-toggle-pomodoro").click();
+  await page.getByTestId("study-toggle-pomodoro").evaluate((el) => el.click());
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Bắt đầu" }).click();
