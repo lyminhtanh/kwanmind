@@ -3,24 +3,35 @@
 // (effectiveDataset / isDarkTheme) is pure and unit-tested; applyTheme
 // is the small DOM adapter the studio calls on change.
 
-export type ThemeMode = "auto" | "light" | "dark" | "contrast";
-export type EffectiveTheme = "light" | "dark" | "contrast";
+export type ThemeMode = "auto" | "light" | "dark";
+export type EffectiveTheme = "light" | "dark";
+
+/** ADR 0102 Q1: the old fourth mode "contrast" is gone from Theme. A stored
+ *  "contrast" normalizes to "dark" here; the canvas side maps to the
+ *  high-contrast built-in preset (see builtin-stylesheets.ts). */
+export function normalizeThemeMode(raw: unknown): ThemeMode {
+  if (raw === "contrast") return "dark"; // Q1 mapping (see above)
+  return raw === "light" || raw === "dark" ? raw : "auto";
+}
+export function themeWasContrast(raw: unknown): boolean {
+  return raw === "contrast";
+}
 
 export const THEME_STORAGE_KEY = "kwanmind.theme";
 
 /** Value for `data-theme`. Null means follow prefers-color-scheme (auto). */
 export function effectiveDataset(mode: ThemeMode | null): EffectiveTheme | null {
-  return mode === "light" || mode === "dark" || mode === "contrast" ? mode : null;
+  return mode === "light" || mode === "dark" ? mode : null;
 }
 
 /** Whether the page counts as dark (drives the theme-color metas). */
 export function isDarkTheme(mode: ThemeMode | null, prefersDark: boolean): boolean {
-  return mode === "dark" || mode === "contrast" || ((mode ?? "auto") === "auto" && prefersDark);
+  return mode === "dark" || ((mode ?? "auto") === "auto" && prefersDark);
 }
 
 /** The concrete theme in effect: an explicit choice wins; auto follows the OS. */
 export function resolveEffectiveTheme(mode: ThemeMode | null, prefersDark: boolean): EffectiveTheme {
-  if (mode === "light" || mode === "dark" || mode === "contrast") return mode;
+  if (mode === "light" || mode === "dark") return mode;
   return prefersDark ? "dark" : "light";
 }
 
@@ -67,7 +78,7 @@ export function watchSystemTheme(onChange: (prefersDark: boolean) => void): () =
 }
 
 /** Runs before first paint so the saved theme never flashes. */
-export const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem('${THEME_STORAGE_KEY}')||'auto';var d=p==='dark'||p==='contrast'||(p==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(p==='light'||p==='dark'||p==='contrast'){r.dataset.theme=p;}else{r.removeAttribute('data-theme');}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',d?'#0a0a0a':'#ffffff');});document.querySelectorAll('meta[name="apple-mobile-web-app-status-bar-style"]').forEach(function(m){m.setAttribute('content',d?'black-translucent':'default');});try{if(localStorage.getItem('kwanmind.easyRead')==='on'){r.classList.add('easy-read');}var ts=localStorage.getItem('kwanmind.textScale');var sc=ts==='112'?1.12:ts==='125'?1.25:1;if(sc!==1){r.style.setProperty('--text-scale',String(sc));}}catch(e2){}}catch(e){}})();`;
+export const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem('${THEME_STORAGE_KEY}')||'auto';var d=p==='dark'||p==='contrast'||(p==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(p==='light'){r.dataset.theme='light';}else if(p==='dark'||p==='contrast'){r.dataset.theme='dark';}else{r.removeAttribute('data-theme');}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',d?'#0a0a0a':'#ffffff');});document.querySelectorAll('meta[name="apple-mobile-web-app-status-bar-style"]').forEach(function(m){m.setAttribute('content',d?'black-translucent':'default');});try{if(localStorage.getItem('kwanmind.easyRead')==='on'){r.classList.add('easy-read');}var ts=localStorage.getItem('kwanmind.textScale');var sc=ts==='112'?1.12:ts==='125'?1.25:1;if(sc!==1){r.style.setProperty('--text-scale',String(sc));}}catch(e2){}}catch(e){}})();`;
 
 /** Apply a theme choice to the document and persist it. */
 export function applyTheme(mode: ThemeMode): void {

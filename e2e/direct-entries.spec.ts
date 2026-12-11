@@ -15,7 +15,7 @@ test("header gam màu button opens a picker menu instead of cycling", async ({ p
   await expect(page.getByTestId("theme-pick-auto")).toBeVisible();
   await expect(page.getByTestId("theme-pick-light")).toBeVisible();
   await expect(page.getByTestId("theme-pick-dark")).toBeVisible();
-  await expect(page.getByTestId("theme-pick-contrast")).toBeVisible();
+  await expect(page.getByTestId("theme-pick-contrast")).toHaveCount(0);
   // Picking a mode applies it and closes the menu.
   await page.getByTestId("theme-pick-dark").click();
   await expect(page.getByRole("menu", { name: "Chọn gam màu" })).toBeHidden();

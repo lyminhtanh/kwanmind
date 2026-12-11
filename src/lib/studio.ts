@@ -31,6 +31,7 @@ import {
   setPosition,
   setText,
   type MapState,
+  type TopicShape,
 } from "./mindmap.ts";
 import { pasteTopicBranch, type TopicClipboardPayload } from "./topic-clipboard.ts";
 
@@ -454,9 +455,10 @@ export function addChildSession(
   parentId: number,
   lang: string,
   at?: { x: number; y: number },
+  shape?: TopicShape | null,
 ): SessionState {
   if (s.locked) return s;
-  const added = addTopic(s.map, parentId, lang);
+  const added = addTopic(s.map, parentId, lang, undefined, shape);
   if (added.id < 0) return s;
   const next = at
     ? setPosition(added.state, added.id, at.x - NODE_W / 2, at.y - NODE_H / 2)
@@ -483,9 +485,10 @@ export function addSiblingSession(
   s: SessionState,
   id: number,
   lang: string,
+  shape?: TopicShape | null,
 ): SessionState {
   if (s.locked) return s;
-  const added = addSibling(s.map, id, lang);
+  const added = addSibling(s.map, id, lang, undefined, shape);
   if (added.id < 0) return s;
   const committed = commitMap(s, added.state);
   return openedNewTopic(committed, added.id, lang);
@@ -495,10 +498,11 @@ export function commitAndAddChildSession(
   s: SessionState,
   lang: string,
   at?: { x: number; y: number },
+  shape?: TopicShape | null,
 ): SessionState {
-  if (s.editing === null) return addChildSession(s, s.sel, lang, at);
+  if (s.editing === null) return addChildSession(s, s.sel, lang, at, shape);
   const baseMap = draftCommittedMap(s, lang);
-  const added = addTopic(baseMap, s.editing, lang);
+  const added = addTopic(baseMap, s.editing, lang, undefined, shape);
   if (added.id < 0) return finishEditSession(s, lang);
   const next = at
     ? setPosition(added.state, added.id, at.x - NODE_W / 2, at.y - NODE_H / 2)
@@ -507,10 +511,10 @@ export function commitAndAddChildSession(
   return openedNewTopic(committed, added.id, lang);
 }
 
-export function commitAndAddSiblingSession(s: SessionState, lang: string): SessionState {
-  if (s.editing === null) return addSiblingSession(s, s.sel, lang);
+export function commitAndAddSiblingSession(s: SessionState, lang: string, shape?: TopicShape | null): SessionState {
+  if (s.editing === null) return addSiblingSession(s, s.sel, lang, shape);
   const baseMap = draftCommittedMap(s, lang);
-  const added = addSibling(baseMap, s.editing, lang);
+  const added = addSibling(baseMap, s.editing, lang, undefined, shape);
   if (added.id < 0) return finishEditSession(s, lang);
   const committed = commitMap({ ...s, editing: null, editSelectAll: false }, added.state);
   return openedNewTopic(committed, added.id, lang);

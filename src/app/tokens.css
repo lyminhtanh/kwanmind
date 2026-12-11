@@ -84,30 +84,6 @@
   --focus: var(--c-mint-accent-dark);
   color-scheme: dark;
 }
-:root[data-theme="contrast"] {
-  --bg: var(--c-black);
-  --surface: var(--c-black);
-  --ink: var(--c-white);
-  --muted: #ececec;
-  --line: var(--c-white);
-  --accent: var(--c-mint-contrast);
-  --on-accent: var(--bg);
-  --accent-soft: var(--c-mint-200);
-  --on-accent-soft: var(--c-ink-on-mint);
-  --chip: #1a1a1a;
-  --danger: #ff8a7d; /* ADR 0042: lightened from #ff7a6e (6.49:1 on dark chip) to >=7:1 */
-  --success: #3dd68c;
-  --shadow: none;
-  --scrim: rgba(0, 0, 0, 0.35);
-  --scrim-strong: rgba(0, 0, 0, 0.45);
-  --focus: var(--c-mint-contrast);
-  --topic-mint-bg: #000; --topic-mint-fg: #5af0d0; --topic-mint-border: #5af0d0;
-  --topic-blush-bg: #000; --topic-blush-fg: #ffb3c8; --topic-blush-border: #ffb3c8;
-  --topic-lavender-bg: #000; --topic-lavender-fg: #cfc4ff; --topic-lavender-border: #cfc4ff;
-  --topic-horn-bg: #000; --topic-horn-fg: #ffd970; --topic-horn-border: #ffd970;
-  --topic-neutral-bg: #000; --topic-neutral-fg: #fff; --topic-neutral-border: #fff;
-  color-scheme: dark;
-}
 
 :root {
   --shadow-node: 0 1px 2px rgba(0, 0, 0, 0.06);
