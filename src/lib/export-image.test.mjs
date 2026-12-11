@@ -18,8 +18,8 @@ test("buildMapSvg renders the visible sample map as a standalone SVG", () => {
   const svg = buildMapSvg(state, { lang: "en", maxLevel: 3, palette });
   assert.ok(svg.startsWith("<svg "));
   assert.ok(svg.includes('xmlns="http://www.w3.org/2000/svg"'));
-  assert.ok(svg.includes("Next Token Prediction"));
-  assert.ok(svg.includes("Tokenizer"));
+  assert.ok(svg.includes("Vietnam Through Its"));
+  assert.ok(svg.includes("Phở")); // leaf falls back to vi text under en (ADR 0101 §4)
   assert.ok(svg.includes("<path "));
   const viewBox = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
   assert.ok(viewBox);
@@ -30,12 +30,13 @@ test("buildMapSvg renders the visible sample map as a standalone SVG", () => {
 test("topics deeper than maxLevel stay out of the image", () => {
   const state = autoLayout(sampleState(), 3);
   const svg = buildMapSvg(state, { lang: "en", maxLevel: 1, palette });
-  assert.ok(svg.includes("Tokens"));
-  assert.ok(!svg.includes("Tokenizer"));
+  assert.ok(svg.includes("The North"));
+  assert.ok(!svg.includes("Hà Nội"));
 });
 
 test("a done checkbox draws its check; an open one does not", () => {
   let state = autoLayout(sampleState(), 3);
+  for (const n of state.nodes) state = setDone(state, n.id, null); // clear ADR 0101 seeded done leaves
   state = setDone(state, 2, true);
   state = setDone(state, 6, false);
   const svg = buildMapSvg(state, { lang: "en", maxLevel: 3, palette });
@@ -56,12 +57,13 @@ test("topic text is XML-escaped and labels truncate with an ellipsis", () => {
 
 test("a topic icon draws its paths, shifts text right 22px and truncates 3 chars sooner", () => {
   const state = autoLayout(sampleState(), 3);
-  const plain = buildMapSvg(state, { lang: "en", maxLevel: 3, palette });
-  const withIcon = buildMapSvg(setTopicIcon(state, 2, "star"), { lang: "en", maxLevel: 3, palette });
-  assert.ok(withIcon.includes(TOPIC_ICON_PATHS.star[0].d));
-  assert.ok(!plain.includes(TOPIC_ICON_PATHS.star[0].d));
-  const tokensPlain = plain.match(/<text x="([\d.]+)"[^>]*>Tokens<\/text>/)?.[1];
-  const tokensIcon = withIcon.match(/<text x="([\d.]+)"[^>]*>Tokens<\/text>/)?.[1];
+  // Node 2 (Miền Bắc) carries the ADR 0101 flag icon in the sample; clear it for the baseline.
+  const plain = buildMapSvg(setTopicIcon(state, 2, null), { lang: "en", maxLevel: 3, palette });
+  const withIcon = buildMapSvg(setTopicIcon(state, 2, "lightbulb"), { lang: "en", maxLevel: 3, palette });
+  assert.ok(withIcon.includes(TOPIC_ICON_PATHS.lightbulb[0].d));
+  assert.ok(!plain.includes(TOPIC_ICON_PATHS.lightbulb[0].d));
+  const tokensPlain = plain.match(/<text x="([\d.]+)"[^>]*>The North<\/text>/)?.[1];
+  const tokensIcon = withIcon.match(/<text x="([\d.]+)"[^>]*>The North<\/text>/)?.[1];
   assert.ok(tokensPlain && tokensIcon);
   assert.equal(Number(tokensIcon) - Number(tokensPlain), 22);
 });
@@ -80,7 +82,7 @@ test("buildMapSvg draws topic shape radius (PO-SH7 parity)", async () => {
 test("radial parity: exported SVG carries the displayed radial positions (incl. collapsed)", () => {
   const state = radialLayout(sampleState(), 3);
   const svg = buildMapSvg(state, { lang: "en", maxLevel: 3, palette, layout: "radial" });
-  assert.ok(svg.includes("Next Token Prediction"));
+  assert.ok(svg.includes("Vietnam Through Its Three Regions"));
   assert.ok(svg.includes("<path "));
 });
 

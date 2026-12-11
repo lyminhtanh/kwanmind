@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { test } from "node:test";
-import { SAMPLE_FILE, parseMindmapDetailed, parseMindmapTextDetailed, extractJsonText } from "./mindmap.ts";
+import { sampleState, serializeMindmap, parseMindmapTextDetailed, extractJsonText } from "./mindmap.ts";
 
 const root = new URL("../../", import.meta.url).pathname;
 const read = (p) => readFileSync(root + p, "utf8");
@@ -28,7 +28,9 @@ test("external-AI artifacts exist and pin the PO rules (ADR 0067)", () => {
 });
 
 test("the sample the prompts point at parses as a MindmapFile", () => {
-  const { state } = parseMindmapDetailed(SAMPLE_FILE);
+  // ADR 0101: SAMPLE_FILE seeds en only on root + regions; sampleState() is the
+  // parsed form (en filled for strict validation, stripped back off leaves).
+  const state = sampleState();
   assert.ok(state.nodes.length > 1);
   assert.ok(state.langs.includes("vi") && state.langs.includes("en"));
 });
@@ -89,7 +91,7 @@ test("EU round-2 flow-21: paste toggle != Preview, empty Preview explains, copy 
 });
 
 test("pasted AI output wrapped in ```json fences (with prose) parses", () => {
-  const json = JSON.stringify(SAMPLE_FILE);
+  const json = JSON.stringify(serializeMindmap(sampleState(), "vi").file);
   const wrapped = `Đây là bản đồ của bạn:\n\`\`\`json\n${json}\n\`\`\`\nMình đã tóm tắt ở trên nhé.`;
   assert.equal(extractJsonText(wrapped), json);
   const { state } = parseMindmapTextDetailed(wrapped);

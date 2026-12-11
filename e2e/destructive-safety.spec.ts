@@ -62,14 +62,14 @@ test("JSON import: cancel leaves map untouched; add-as-new creates a library ent
   await page.getByRole("button", { name: /Dán JSON thủ công/ }).click();
   const box = page.locator("#km-io textarea");
   await page.locator("#km-io").getByRole("button", { name: "Xuất ra ô" }).first().click();
-  const json = (await box.inputValue()).replace("Next Token Prediction", "Bản đồ nhập 0073");
+  const json = (await box.inputValue()).replace("Vietnam Through Its Three Regions", "Bản đồ nhập 0073");
   await box.fill(json);
   await page.locator("#km-io").getByRole("button", { name: "Nhập từ ô" }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("thay bản đồ hiện tại");
   await dialog.getByRole("button", { name: "Hủy" }).click();
-  await expect(page.locator(".km-mapname")).toContainText("Next Token Prediction");
+  await expect(page.locator(".km-mapname")).toContainText("Vietnam Through Its Three Regions");
   await page.locator("#km-io").getByRole("button", { name: "Nhập từ ô" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Thêm như bản đồ mới trong Thư viện" }).click();
   await expect(page.locator("#km-io")).toContainText("Đã thêm");
@@ -87,7 +87,7 @@ test("JSON file import: confirms before commit, cancel leaves map intact, same f
   await page.getByRole("button", { name: /Dán JSON thủ công/ }).click();
   const box = page.locator("#km-io textarea");
   await page.locator("#km-io").getByRole("button", { name: "Xuất ra ô" }).first().click();
-  const json = (await box.inputValue()).split("Next Token Prediction").join("Bản đồ nhập từ file");
+  const json = (await box.inputValue()).split("Vietnam Through Its Three Regions").join("Bản đồ nhập từ file");
   const input = page.locator('#km-io input[type="file"][accept*=".json"]');
   const payload = { name: "map.json", mimeType: "application/json", buffer: Buffer.from(json) };
   await input.first().setInputFiles(payload);
@@ -97,7 +97,7 @@ test("JSON file import: confirms before commit, cancel leaves map intact, same f
   // File input must release the picked file so the same file can be chosen again.
   await expect.poll(async () => input.first().inputValue()).toBe("");
   await dialog.getByRole("button", { name: "Hủy" }).click();
-  await expect(page.locator(".km-mapname")).toContainText("Next Token Prediction");
+  await expect(page.locator(".km-mapname")).toContainText("Vietnam Through Its Three Regions");
   // Re-pick the very same file: the confirm must appear again (not silently no-op).
   await input.first().setInputFiles(payload);
   await expect(page.getByRole("alertdialog")).toBeVisible();
@@ -107,7 +107,7 @@ test("JSON file import: confirms before commit, cancel leaves map intact, same f
   await expect(page.locator(".km-stage")).toContainText("Bản đồ nhập từ file");
   // One Undo restores the replaced map (it lives in Change history).
   await page.getByRole("button", { name: "Hoàn tác" }).click();
-  await expect(page.locator(".km-stage")).toContainText("Next Token Prediction");
+  await expect(page.locator(".km-stage")).toContainText("Vietnam Through Its Three Regions");
 });
 
 test("replace all at 1 occurrence confirms, Enter does nothing, one Undo restores (ADR 0073.4)", async ({ page }) => {

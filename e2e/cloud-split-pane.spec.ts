@@ -22,7 +22,7 @@ test("desktop: rail + detail, footer primary follows tab, warnings stay in their
   await expect(dialog).toBeVisible();
   // Initial focus lands inside the modal.
   await expect(dialog.getByRole("button", { name: "Đóng", exact: true }).first()).toBeFocused();
-  await expect(dialog).toContainText("Next Token Prediction");
+  await expect(dialog).toContainText("Vietnam Through Its Three Regions");
   // File tab is default; Export lives in the card only (no footer repeat, audit C).
   await expect(dialog.locator(".km-iocard")).toContainText("File và dán JSON");
   await expect(dialog.locator(".km-iofoot").getByRole("button", { name: "Tải file JSON" })).toHaveCount(0);

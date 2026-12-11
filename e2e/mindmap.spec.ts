@@ -16,10 +16,10 @@ test.beforeEach(async ({ page }) => {
 
 test("loads the sample map and adds a child topic", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".km-mapname")).toContainText("Next Token Prediction");
+  await expect(page.locator(".km-mapname")).toContainText("Vietnam Through Its Three Regions");
   // The bundled sample lesson map renders with its root topic.
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Dự đoán token kế tiếp");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Việt Nam ba miền");
 
   // Audit A mục 8: on the sample map the first-topic CTA lives on the
   // sample chip, not the root floatbar.
@@ -120,7 +120,7 @@ test("outline: Alt+Enter splits at the caret; clearing the line and blurring kee
 test("switches to the outline view", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
-  await expect(page.locator(".km-ol")).toContainText("Next Token Prediction");
+  await expect(page.locator(".km-ol")).toContainText("Vietnam Through Its Three Regions");
   await expect(page.locator(".km-ol")).toContainText("Tokenizer");
 });
 
@@ -195,9 +195,9 @@ test("library: create a map, then switch back to the sample", async ({ page }) =
   await expect(page.locator(".km-outline-item").filter({ hasText: "Bản đồ mới" })).toBeVisible();
   await page
     .locator(".km-outline-item")
-    .filter({ hasText: "Next Token Prediction" })
+    .filter({ hasText: "Vietnam Through Its Three Regions" })
     .click();
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
 });
 
 test("display popover groups theme, canvas style and language; layout in Hiển thị subpage via ⋯ (ADR 0062)", async ({ page }) => {
@@ -1147,13 +1147,13 @@ test("export PDF downloads an editable one-page vector PDF with Vietnamese text 
   const media = allText.match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
   expect(media).toBeTruthy();
   const fullText = extractPdfText(full.buf);
-  expect(fullText).toContain("Next Token Prediction");
-  expect(fullText).toContain("Dự đoán token kế tiếp");
+  expect(fullText).toContain("Vietnam Through Its Three Regions");
+  expect(fullText).toContain("Việt Nam ba miền");
   expect(fullText).not.toContain("The small pieces");
   await page.getByRole("button", { name: "Gọn", exact: true }).click();
   const gon = await downloadPdf();
   const gonText = extractPdfText(gon.buf);
-  expect(gonText).toContain("Next Token Prediction");
+  expect(gonText).toContain("Vietnam Through Its Three Regions");
   expect(gonText).not.toContain("Often tens of thousands");
 });
 
@@ -1488,13 +1488,13 @@ test("command palette topic results show the ancestor path under the label; comm
   await box.fill("Tokens");
   const topicItem = palette.locator(".km-paletteitem").first();
   await expect(topicItem).toContainText("Tokens");
-  await expect(topicItem.locator(".km-palettepath")).toContainText("Next Token Prediction");
+  await expect(topicItem.locator(".km-palettepath")).toContainText("Vietnam Through Its Three Regions");
   // Commands never carry a path line.
   await box.fill("dan y");
   await expect(palette.locator(".km-paletteitem").first()).toContainText("Dàn ý");
   await expect(palette.locator(".km-palettepath")).toHaveCount(0);
   // A root topic has no ancestors, so no path line either.
-  await box.fill("Next Token");
+  await box.fill("Vietnam Through");
   await expect(palette.locator(".km-paletteitem").first().locator(".km-palettepath")).toHaveCount(0);
 });
 
@@ -1508,7 +1508,7 @@ test("command palette topic search matches a word only in a Định nghĩa and n
   // never in a topic name — the palette must still find the Chủ đề (like Dàn ý).
   await box.fill("predicts");
   const topicItem = palette.locator(".km-paletteitem").first();
-  await expect(topicItem).toContainText("Next Token Prediction");
+  await expect(topicItem).toContainText("Vietnam Through Its Three Regions");
   await expect(topicItem.locator(".km-palettepath").filter({ hasText: "Khớp trong en — Định nghĩa" })).toHaveCount(1);
 });
 
@@ -1589,7 +1589,7 @@ test("find and replace: folded palette command opens panel, live count, replace-
   await expect(panel.getByRole("textbox", { name: "Thay bằng" })).toBeFocused();
   await panel.getByRole("textbox", { name: "Thay bằng" }).fill("XYZ");
   await panel.getByRole("textbox", { name: "Thay bằng" }).press("Enter");
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
   await panel.getByRole("button", { name: "Thay tất cả" }).click();
   await panel.getByRole("alertdialog").getByRole("button", { name: "Thay tất cả" }).click();
   await expect(panel).toContainText("Đã thay 3 chỗ trong 3 Chủ đề.");
@@ -1601,7 +1601,7 @@ test("find and replace: folded palette command opens panel, live count, replace-
   await panel.getByRole("textbox", { name: "Thay bằng" }).press("Escape");
   await expect(panel).toHaveCount(0);
   await page.getByRole("button", { name: "Hoàn tác" }).click();
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
   await expect(page.locator('[data-node-id="2"]')).toContainText("Tokens");
 });
 
@@ -1969,7 +1969,7 @@ test("map guide assistant walks the first-map wizard and applies only at confirm
   await dialog.getByRole("button", { name: "Tiếp" }).click();
   await expect(dialog).toContainText("Bản đồ học tập");
   await expect(dialog).toContainText("Khái niệm A");
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
   await dialog.getByRole("button", { name: "Xác nhận" }).click();
   await expect(dialog).toContainText("Đã xong");
   await expect(page.locator('[data-node-id="1"]')).toContainText("Bản đồ học tập");
@@ -1986,7 +1986,7 @@ test("map guide assistant cancel mid-flow leaves the map unchanged and how-to an
   await dialog.locator(".km-stepcard input").first().fill("Tên không lưu");
   await dialog.getByRole("button", { name: "Hủy" }).click();
   await expect(dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" })).toBeVisible();
-  await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
   await dialog.getByRole("textbox", { name: "Câu hỏi cách dùng" }).fill("làm sao thêm chủ đề con");
   await dialog.getByRole("button", { name: "Hỏi" }).click();
   await expect(dialog).toContainText("Thêm Chủ đề con");
@@ -2118,7 +2118,7 @@ test("a long map name ellipsises on one line with title at 390px without horizon
   await page.goto("/");
   const longName = "Bản đồ học tập rất dài để kiểm tra cắt chữ";
   await page.getByRole("button", { name: "Thư viện" }).click();
-  const row = page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" });
+  const row = page.locator(".km-libdrawer .km-outline-item", { hasText: "Vietnam Through Its Three Regions" });
   await row.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Đổi tên" }).click();
   await page.getByRole("textbox", { name: "Đổi tên" }).fill(longName);
@@ -2185,7 +2185,7 @@ test("guide AI answer shows with sources and warning; payload carries no map con
   expect(bodies.length).toBe(1);
   const payload = JSON.parse(bodies[0]) as Record<string, unknown>;
   expect(Object.keys(payload).sort()).toEqual(["lang", "passages", "question"]);
-  expect(bodies[0]).not.toContain("Next Token Prediction");
+  expect(bodies[0]).not.toContain("Vietnam Through Its Three Regions");
 });
 
 test("guide AI quota failure falls back to the bundled guide card silently", async ({ page }) => {
@@ -2234,7 +2234,7 @@ test("library folders: create inline, move by menu and drag, rename, delete retu
   const drawer = page.locator(".km-libdrawer");
   await expect(drawer).toBeVisible();
   await expect(drawer).toContainText("Chưa vào thư mục");
-  await expect(page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" })).toHaveAttribute("aria-current", "true");
+  await expect(page.locator(".km-libdrawer .km-outline-item", { hasText: "Vietnam Through Its Three Regions" })).toHaveAttribute("aria-current", "true");
   await drawer.getByRole("button", { name: "＋ Thư mục" }).click();
   const folderInput = drawer.getByRole("textbox", { name: "Đổi tên" });
   await expect(folderInput).toBeVisible();
@@ -2242,7 +2242,7 @@ test("library folders: create inline, move by menu and drag, rename, delete retu
   await folderInput.press("Enter");
   const folderRow = page.locator(".km-libfolder", { hasText: "Học tập" });
   await expect(folderRow).toBeVisible();
-  const entryRow = page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" });
+  const entryRow = page.locator(".km-libdrawer .km-outline-item", { hasText: "Vietnam Through Its Three Regions" });
   await entryRow.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Chuyển vào thư mục" }).click();
   await expect(page.getByRole("menuitem", { name: /Chưa vào thư mục/ })).toHaveAttribute("aria-current", "true");
@@ -2254,12 +2254,12 @@ test("library folders: create inline, move by menu and drag, rename, delete retu
   await expect(page.getByRole("menuitem", { name: /Học tập/ })).toHaveAttribute("aria-current", "true");
   await expect(page.getByRole("menuitem", { name: /Chưa vào thư mục/ })).not.toHaveAttribute("aria-current", "true");
   await page.locator(".km-popscrim").click();
-  await expect(page.locator(".km-libtree")).toContainText("Next Token Prediction");
+  await expect(page.locator(".km-libtree")).toContainText("Vietnam Through Its Three Regions");
   // Create a second map at the root so the root group row exists, then drag back.
   await drawer.getByRole("button", { name: "＋ Bản đồ mới" }).click();
   // Create a second map at the root so the root group row exists, then drag back.
   await drawer.getByRole("button", { name: "＋ Bản đồ mới" }).click();
-  await page.dragAndDrop('.km-libdrawer .km-outline-item:has-text("Next Token Prediction")', '.km-libfolder:has-text("Chưa vào thư mục")');
+  await page.dragAndDrop('.km-libdrawer .km-outline-item:has-text("Vietnam Through Its Three Regions")', '.km-libfolder:has-text("Chưa vào thư mục")');
   await expect(page.locator(".km-libtree")).toContainText("Chưa vào thư mục");
   // Rename the folder via its menu, then delete it (maps return to root, none lost).
   await folderRow.getByRole("button", { name: "Xem thêm" }).click();
@@ -2271,7 +2271,7 @@ test("library folders: create inline, move by menu and drag, rename, delete retu
   await page.locator(".km-libfolder", { hasText: "Trường học" }).getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Xoá thư mục" }).click();
   await expect(page.locator(".km-libfolder", { hasText: "Trường học" })).toHaveCount(0);
-  await expect(page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" })).toBeVisible();
+  await expect(page.locator(".km-libdrawer .km-outline-item", { hasText: "Vietnam Through Its Three Regions" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
 });
@@ -2525,7 +2525,7 @@ test("lock state persists per map across reload and switching; export carries no
   await page.getByRole("button", { name: "Thư viện" }).click();
   await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
   await expect(page.locator(".km-lockchip")).toHaveCount(0);
-  await page.locator(".km-libdrawer .km-outline-item", { hasText: "Next Token Prediction" }).click();
+  await page.locator(".km-libdrawer .km-outline-item", { hasText: "Vietnam Through Its Three Regions" }).click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
@@ -3478,7 +3478,7 @@ async function librarySnapshot(page: import("@playwright/test").Page) {
     };
     const entries = lib.entries ?? [];
     if (entries.length === 0) {
-      return { count: 1, activeId: "sample", activeName: "Next Token Prediction", active: undefined };
+      return { count: 1, activeId: "sample", activeName: "Vietnam Through Its Three Regions", active: undefined };
     }
     const active = entries.find((e) => e.id === lib.activeId);
     return { count: entries.length, activeId: lib.activeId, activeName: active?.name ?? "", active };
@@ -4142,7 +4142,7 @@ test("tts: off loads no chunk; enabling shows speaker button, click speaks subtr
   await btn.click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.length)).toBeGreaterThan(0);
   const first = await page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken[0]);
-  expect(first).toContain("Next Token Prediction");
+  expect(first).toContain("Vietnam Through Its Three Regions");
   await expect(btn).toHaveAttribute("aria-pressed", "true");
   await expect(btn).toContainText("Dừng đọc");
   await expect(btn).toHaveCSS("min-height", "48px");
@@ -4188,7 +4188,7 @@ test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc 
     if (!el) return false;
     const li = el.closest("li");
     const parentLi = li?.parentElement?.parentElement;
-    const t = parentLi?.querySelector(":scope > .ot")?.textContent ?? ""; return !!t && !t.includes("Next Token");
+    const t = parentLi?.querySelector(":scope > .ot")?.textContent ?? ""; return !!t && !t.includes("Vietnam Through");
   })).toBeTruthy();
 });
 

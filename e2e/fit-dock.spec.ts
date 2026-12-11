@@ -63,7 +63,7 @@ test("Về gốc centres root at current zoom; disabled with reason when centred
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto("/");
   await expect(page.locator(".km-dock")).toBeVisible();
-  const root = page.locator(".km-node", { hasText: "Next Token Prediction" }).first();
+  const root = page.locator(".km-node", { hasText: "Vietnam Through Its Three Regions" }).first();
   // Zoom in (deep-leaf work, as in PO screenshot): only then is root scroll-centrable.
   for (let i = 0; i < 11; i++) await page.locator(".km-dock button", { hasText: "Phóng to" }).first().click();
   await page.waitForTimeout(400);

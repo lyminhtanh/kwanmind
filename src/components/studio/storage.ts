@@ -6,6 +6,7 @@ import {
   type MapState,
 } from "../../lib/mindmap.ts";
 import { deleteCloudLink, type CloudHandleLike } from "../../lib/cloud-link.ts";
+import { localTodayISO } from "../../lib/due.ts";
 import { THEME_STORAGE_KEY, type ThemeMode } from "../../lib/theme.ts";
 import type { UiLang } from "./strings.ts";
 
@@ -16,6 +17,11 @@ export const RAIL_WIDTH_KEY = "kwanmind.railWidth";
 
 export function subscribeStored(): () => void {
   return () => undefined;
+}
+
+/** Client snapshot: today's local date; server snapshot null (no new Date() at prerender). */
+export function getTodaySnapshot(): string {
+  return localTodayISO();
 }
 
 export function getNullSnapshot(): null {
