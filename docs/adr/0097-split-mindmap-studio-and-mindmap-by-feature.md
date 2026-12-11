@@ -29,10 +29,20 @@ slice 21 extract `balancedLayoutOne` ([PR #326](https://github.com/lyminhtanh/kw
 L6 extract `useGuideFlow` hook ([PR #327](https://github.com/lyminhtanh/kwanmind/pull/327)),
 L6 extract `useSharedMap` hook ([PR #328](https://github.com/lyminhtanh/kwanmind/pull/328)),
 L6 extract `usePresentation` hook ([PR #329](https://github.com/lyminhtanh/kwanmind/pull/329));
-cập nhật Tiến độ trước đó ([PR #330](https://github.com/lyminhtanh/kwanmind/pull/330)).
-Đang mở: slice 22 extract `radialLayoutOne` ([PR #331](https://github.com/lyminhtanh/kwanmind/pull/331)),
+cập nhật Tiến độ trước đó ([PR #330](https://github.com/lyminhtanh/kwanmind/pull/330)),
+([PR #334](https://github.com/lyminhtanh/kwanmind/pull/334));
+slice 22 extract `radialLayoutOne` ([PR #331](https://github.com/lyminhtanh/kwanmind/pull/331)),
 L6 extract `useFeaturePanels` hook ([PR #332](https://github.com/lyminhtanh/kwanmind/pull/332)),
-L6 lát 1 extract `useLibrarySession` ([PR #333](https://github.com/lyminhtanh/kwanmind/pull/333)).
+L6 lát 1 extract `useLibrarySession` ([PR #333](https://github.com/lyminhtanh/kwanmind/pull/333)),
+slice 23 extract `stackRootLayouts` → `stack-layout.ts` ([PR #335](https://github.com/lyminhtanh/kwanmind/pull/335)),
+L6 lát 1 extract `useCloudLink` state slice ([PR #336](https://github.com/lyminhtanh/kwanmind/pull/336)),
+L7 lát 12 extract `useMenus` hook ([PR #337](https://github.com/lyminhtanh/kwanmind/pull/337)),
+L5 extract `useTemplates` hook ([PR #338](https://github.com/lyminhtanh/kwanmind/pull/338)).
+Đang mở (đọc lúc 2026-12-11T01:20Z): L6 lát 2 hist refs/toasts + undo/redo vào `useLibrarySession` ([PR #339](https://github.com/lyminhtanh/kwanmind/pull/339), CONFLICTING),
+L6 lát 2 extract cloud file helpers ([PR #340](https://github.com/lyminhtanh/kwanmind/pull/340), CONFLICTING);
+các PR audit không thuộc lát 0097 cũng đang mở: C-detail ([PR #341](https://github.com/lyminhtanh/kwanmind/pull/341)),
+B-mobile ([PR #342](https://github.com/lyminhtanh/kwanmind/pull/342)),
+A-desktop ([PR #343](https://github.com/lyminhtanh/kwanmind/pull/343)).
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 

@@ -27,9 +27,9 @@ for (const width of [360, 390, 480, 640]) {
   });
 }
 
-test("ADR 0067: 1200px — cloud word hidden (icon only, as before)", async ({ page }) => {
+test("Audit A#3: 1200px — cloud word visible (always labelled)", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto("/");
   await expect(page.locator("header .km-cloudbtn")).toBeVisible();
-  await expect(page.locator(".km-cloudword")).toBeHidden();
+  await expect(page.locator(".km-cloudword")).toBeVisible();
 });

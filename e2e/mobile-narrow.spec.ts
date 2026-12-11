@@ -156,12 +156,22 @@ test("ADR 0079: mobile segmented shows words at 360+390, welcome close is square
     if (await welcome.count()) {
       const close = welcome.locator(".km-welcome-close");
       await expect(close).toBeVisible();
-      const cb = await close.boundingBox();
+      const cb2 = await close.boundingBox();
       const wb = await welcome.boundingBox();
-      expect(cb!.width).toBeLessThanOrEqual(48);
-      expect(Math.abs(cb!.width - cb!.height)).toBeLessThanOrEqual(2);
-      expect(cb!.width).toBeLessThan(wb!.width / 2);
+      expect(cb2!.width).toBeLessThanOrEqual(48);
+      expect(Math.abs(cb2!.width - cb2!.height)).toBeLessThanOrEqual(2);
+      expect(cb2!.width).toBeLessThan(wb!.width / 2);
+      // Audit B-mobile #2: the whole welcome card (incl. its close button) stays
+      // inside the viewport — nothing is pushed past the right edge at 360/390px.
+      expect(wb!.x).toBeGreaterThanOrEqual(0);
+      expect(wb!.x + wb!.width).toBeLessThanOrEqual(w + 1);
+      expect(cb2!.x + cb2!.width).toBeLessThanOrEqual(w + 1);
     }
+    // Audit B-mobile #4: collapse/expand toggle hit area >=44px (ring stays 16px).
+    const toggle = page.locator(".km-node .cb").first();
+    const tBox = await toggle.boundingBox();
+    expect(tBox!.width, "collapse toggle width").toBeGreaterThanOrEqual(44);
+    expect(tBox!.height, "collapse toggle height").toBeGreaterThanOrEqual(44);
     const doc = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(doc).toBeLessThanOrEqual(w);
   }

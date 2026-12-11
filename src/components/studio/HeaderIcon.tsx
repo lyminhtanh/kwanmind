@@ -2,7 +2,7 @@
 
 import type { CloudStatus } from "@/lib/cloud-status";
 
-export type HeaderIconId = "burger" | "rail" | "guide" | "focus" | "more" | "lock" | "unlock" | "cloud";
+export type HeaderIconId = "burger" | "rail" | "guide" | "focus" | "more" | "lock" | "unlock" | "cloud" | "trash";
 
 export function HeaderIcon({ id, size = 20, cloudState = "unlinked" }: { id: HeaderIconId; size?: number; cloudState?: CloudStatus }) {
   return (
@@ -56,6 +56,11 @@ export function HeaderIcon({ id, size = 20, cloudState = "unlinked" }: { id: Hea
           {cloudState === "saving" ? <path className="km-cloudspin" d="M18.6 3.2 a3.1 3.1 0 1 1 -2.2 2.9" /> : null}
           {cloudState === "failed" ? <path d="M16.6 16.4 l4.2 4.2 M20.8 16.4 l-4.2 4.2" /> : null}
           {cloudState === "unsupported" || cloudState === "relogin" ? <path d="M4.6 19.4 L19.4 4.6" /> : null}
+        </>
+      ) : id === "trash" ? (
+        <>
+          <path d="M4 7h16" />
+          <path d="M9.5 7 V4.5 h5 V7 M6.5 7 l.8 12.2 a1.5 1.5 0 0 0 1.5 1.3 h6.4 a1.5 1.5 0 0 0 1.5-1.3 L17.5 7 M10 11 v5.5 M14 11 v5.5" />
         </>
       ) : (
         <>

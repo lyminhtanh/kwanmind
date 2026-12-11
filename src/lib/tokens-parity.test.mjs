@@ -90,5 +90,8 @@ test("CTA labels visible by default + 48px control token (ADR 0044)", () => {
   assert.doesNotMatch(globals, /\.km-floatbar \.km-docklab \{[^}]*display:\s*none/);
   assert.match(globals, /@media \(max-width: 480px\) \{[\s\S]*?\.km-floatbar \.km-docklab \{ display: block; font-size: var\(--text-node-sub\)/);
   assert.match(globals, /html\.easy-read \.km-floatbar \.km-docklab/);
-  assert.match(globals, /\.km-node \.cb::after/);
+  // Audit B-mobile #4: collapse toggle is a real --control-min box (16px ring
+  // drawn by ::before, negative margins keep the 16px layout footprint).
+  assert.match(globals, /\.km-node \.cb \{[^}]*min-width:\s*var\(--control-min\)/);
+  assert.match(globals, /\.km-node \.cb::before \{[^}]*width:\s*16px/);
 });
