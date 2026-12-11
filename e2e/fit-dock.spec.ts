@@ -18,6 +18,7 @@ for (const vp of [{ width: 1200, height: 800 }, { width: 360, height: 740 }]) {
   test(`after Fit lowest node clears dock @${vp.width}px (ADR 0067)`, async ({ page }) => {
     await page.setViewportSize(vp);
     await page.goto("/");
+    await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
     await expect(page.locator(".km-dock")).toBeVisible();
     await page.locator(".km-dock-fit").click();
     await page.waitForTimeout(600);

@@ -115,15 +115,15 @@ test("replace all at 1 occurrence confirms, Enter does nothing, one Undo restore
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await page.getByRole("button", { name: "Tìm và thay thế…" }).click();
   const panel = page.getByRole("dialog", { name: "Tìm và thay thế…" });
-  await panel.getByRole("textbox", { name: "Tìm" }).fill("Hà Nội");
-  await panel.getByRole("textbox", { name: "Thay bằng" }).fill("Bộ tách");
+  await panel.getByRole("textbox", { name: "Tìm" }).fill("Coast");
+  await panel.getByRole("textbox", { name: "Thay bằng" }).fill("Bờ biển");
   await panel.getByRole("textbox", { name: "Thay bằng" }).press("Enter");
-  await expect(page.locator(".km-ol")).toContainText("Hà Nội");
+  await expect(page.locator(".km-ol")).toContainText("The Central Coast");
   await panel.getByRole("button", { name: "Thay tất cả" }).click();
   await panel.getByRole("alertdialog").getByRole("button", { name: "Thay tất cả" }).click();
   await expect(panel).toContainText("Sai? Nhấn Hoàn tác (⌘Z).");
   await panel.getByRole("button", { name: /Hoàn tác/ }).click();
-  await expect(page.locator(".km-ol")).toContainText("Hà Nội");
+  await expect(page.locator(".km-ol")).toContainText("The Central Coast");
 });
 
 test("media remove: two-step confirm, Giữ lại focused, blob deleted only after Xóa hẳn (EU v3-11)", async ({ page }) => {

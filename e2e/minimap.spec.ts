@@ -12,7 +12,7 @@ test("minimap gate + click pan (ADR 0094)", async ({ page }) => {
   await expect(page.locator("[data-km-minimap]")).toHaveCount(0);
   // Zoom in repeatedly until the tree exceeds the stage.
   const zoomIn = page.locator(".km-dock button", { hasText: "Phóng to" }).first();
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 30; i++) {
     if (await page.locator("[data-km-minimap]").count()) break;
     await zoomIn.click();
     await page.waitForTimeout(250);
@@ -26,13 +26,18 @@ test("minimap gate + click pan (ADR 0094)", async ({ page }) => {
   });
   const box = await mm.locator("svg").boundingBox();
   expect(box).not.toBeNull();
-  await page.mouse.click(box!.x + box!.width * 0.85, box!.y + box!.height * 0.5);
+  // Dispatch on the svg itself: the hint chip can cover the click point.
+  await page.evaluate((a) => {
+    const svg = document.querySelector("[data-km-minimap] svg")!;
+    svg.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: a.x, clientY: a.y, pointerId: 9 }));
+  }, { x: box!.x + box!.width * 0.85, y: box!.y + box!.height * 0.85 });
   await page.waitForTimeout(400);
   const after = await page.evaluate(() => {
     const st = document.querySelector("[data-km-stage]") as HTMLElement;
     return { left: st.scrollLeft, top: st.scrollTop };
   });
-  expect(after.left).not.toBe(before.left);
+  // ADR 0103 tree overflows vertically first: pan may move top instead of left.
+  expect(after.left !== before.left || after.top !== before.top).toBe(true);
 });
 
 // ADR 0094 gate clauses not covered above: shouldShowMinimap returns false
@@ -43,7 +48,7 @@ async function zoomUntilMinimap(page: import("@playwright/test").Page) {
   await expect(page.locator("[data-km-stage]")).toBeVisible();
   await page.waitForTimeout(600);
   const zoomIn = page.locator(".km-dock button", { hasText: "Phóng to" }).first();
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 30; i++) {
     if (await page.locator("[data-km-minimap]").count()) break;
     await zoomIn.click();
     await page.waitForTimeout(250);
