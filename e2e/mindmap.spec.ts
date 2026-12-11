@@ -21,7 +21,9 @@ test("loads the sample map and adds a child topic", async ({ page }) => {
   await expect(page.locator('[data-node-id="1"]')).toContainText("Next Token Prediction");
   await expect(page.locator('[data-node-id="1"]')).toContainText("Dự đoán token kế tiếp");
 
-  await page.getByRole("button", { name: "＋ Chủ đề con" }).click();
+  // Audit A mục 8: on the sample map the first-topic CTA lives on the
+  // sample chip, not the root floatbar.
+  await page.locator(".km-samplechip-btn").click();
   // A new topic appears in edit mode, ready for text.
   const editor = page.locator(".km-node .edit");
   await expect(editor).toBeVisible();
@@ -227,12 +229,12 @@ test("focus mode hides chrome and exits on Escape", async ({ page }) => {
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: /Chế độ tập trung/ }).click();
   await expect(page.locator(".km-top")).toBeHidden();
-  await expect(page.getByRole("button", { name: "＋ Chủ đề con" })).toBeHidden();
+  await expect(page.locator(".km-samplechip-btn")).toBeHidden();
   await expect(page.locator('[data-node-id="1"]')).toBeVisible();
   await expect(page.getByRole("button", { name: "Thoát chế độ tập trung" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".km-top")).toBeVisible();
-  await expect(page.getByRole("button", { name: "＋ Chủ đề con" })).toBeVisible();
+  await expect(page.locator(".km-samplechip-btn")).toBeVisible();
 });
 
 test("pomodoro: timer chip stays visible in focus mode with exit, time-up toast breaks focus silence", async ({ page }) => {
@@ -551,12 +553,14 @@ test("typing: F2 and double-click open an existing topic with the caret at the e
   await editor.press("Control+Enter");
 });
 
-test("floating toolbar: root has only the child action; regular topic has no dead buttons", async ({ page }) => {
+test("floating toolbar: sample root defers first topic to sample chip; regular topic has no dead buttons", async ({ page }) => {
   await page.goto("/");
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
-  await expect(bar.getByRole("button")).toHaveCount(1);
-  await expect(bar.getByRole("button", { name: "＋ Chủ đề con" })).toBeVisible();
+  // Audit A mục 8: the sample root's only first-topic CTA is the sample
+  // chip; the root floatbar carries no competing child button.
+  await expect(bar.getByRole("button")).toHaveCount(0);
+  await expect(page.locator(".km-samplechip-btn")).toBeVisible();
   await page.locator('[data-node-id="2"]').click();
   await expect(bar.getByRole("button")).toHaveCount(6);
   await expect(bar.locator("button:disabled")).toHaveCount(0);
@@ -597,10 +601,11 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   await expect(nodeCb).toBeVisible();
   await expect(nodeCb).not.toBeChecked(); // Ô việc adds the checkbox; it never sets done=true
   await expect(cbBtn).toHaveAttribute("aria-pressed", "true");
-  // App always keeps a selection (root by default): returning to root shrinks
-  // the contextual bar to its root form (Con only), dock unchanged.
+  // App always keeps a selection (root by default): returning to the sample
+  // root shrinks the contextual bar to its root form (no buttons; the
+  // sample chip carries the first-topic CTA, audit A mục 8).
   await tapNode("1");
-  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(1);
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
 });
 

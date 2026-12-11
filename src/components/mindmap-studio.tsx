@@ -241,7 +241,7 @@ import { useGuideFlow } from "./studio/useGuideFlow";
 import { usePresentation, type PresentationRestore, type PresentationSession } from "./studio/usePresentation";
 import { useMenus } from "./studio/useMenus";
 import { useSharedMap } from "./studio/useSharedMap";
-import { useCloudLink } from "./studio/useCloudLink";
+import { useCloudLink, useCloudPanelNewerCheck } from "./studio/useCloudLink";
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
 const TTS_MANIFEST = getFeatureManifest("tts") as FeatureManifest;
@@ -471,7 +471,9 @@ export function MindmapStudio() {
     cloudSaving, setCloudSaving, cloudSavingRef,
     cloudLastErrorKind, setCloudLastErrorKind,
     cloudNewerCheck, setCloudNewerCheck,
-    applyCloudRecord, removeCloudRecord, forgetCloudRecords, scanCloudDiscover, importCloudDiscover,
+    applyCloudRecord, removeCloudRecord, forgetCloudRecords,
+    withCloudSaving, persistDriveMap, openFromCloud, saveToCloud,
+    scanCloudDiscover, importCloudDiscover,
   } = useCloudLink();
   const [libExpandedInit] = useState<string[] | null>(() => {
     try {
@@ -2538,35 +2540,9 @@ export function MindmapStudio() {
     JSON.stringify(serializeMindmap(m, m.langs[0]).file, null, 2);
   const normalizeCloudText = (text: string) =>
     serializeMap(parseMindmapTextDetailed(text).state);
-  // ADR 0090 Dec.5 (panel-open half; the before-save half already runs in
-  // persistDriveMap): when the Cloud panel opens on a Drive-linked map with
-  // a stored token, compare the cloud file with this device's trace. A
-  // difference means another device saved — never assert "clean" then. No
-  // token or a failed download keeps the old status (a 401 surfaces the
-  // existing relogin state); nothing is pulled or merged here.
   const activeDriveRec = cloudRecords[active.id]?.backend === "drive" ? (cloudRecords[active.id] as DriveCloudLinkRecord) : null;
-  const activeDriveTrace = activeDriveRec?.content ?? "";
-  const activeDriveFileId = activeDriveRec?.fileId ?? "";
-  useEffect(() => {
-    if (!ioOpen || !activeDriveFileId || !hasStoredDriveToken()) return;
-    let cancelled = false;
-    const checkKey = `${active.id}:${activeDriveFileId}:${activeDriveTrace}`;
-    void (async () => {
-      try {
-        const token = await getDriveToken();
-        const remoteText = await downloadDriveFileText(token, activeDriveFileId);
-        if (cancelled) return;
-        setCloudNewerCheck({ key: checkKey, value: normalizeCloudText(remoteText) !== activeDriveTrace });
-      } catch (err) {
-        if (!cancelled && err instanceof DriveReloginError) setDriveRelogin(true);
-      }
-    })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- panel-open check keyed on map/file/trace, not every edit
-  }, [ioOpen, active.id, activeDriveFileId, activeDriveTrace]);
+  useCloudPanelNewerCheck({ ioOpen, entryId: active.id, fileId: activeDriveRec?.fileId ?? "", trace: activeDriveRec?.content ?? "", normalizeCloudText, setDriveRelogin, setCloudNewerCheck });
 
-  const confirmOverwrite = (fileName: string) =>
-    new Promise<boolean>((resolve) => setCloudConfirm({ fileName, resolve }));
   const ioFeedback = (msg: string, err: boolean) => {
     setIoErr(err);
     setIoMsg(msg);
@@ -2575,162 +2551,6 @@ export function MindmapStudio() {
     lib, map, activeName: active.name, ui, t, userTemplates, setUserTemplates,
     setLibEdited, ioFeedback, markWelcome, newMapId, textOf,
   });
-  const cloudWriteError = (err: unknown, fileName: string) => {
-    const name = err instanceof Error ? err.name : "";
-    setCloudLastErrorKind("error");
-    if (name === "QuotaExceededError") ioFeedback(t.cloudQuota.replace("{name}", fileName), true);
-    else ioFeedback(t.cloudPermission.replace("{name}", fileName), true);
-  };
-  const driveFileNameFor = (entryId: string, mapName: string) => {
-    const id8 = (entryId.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8) || "00000000").padEnd(8, "0").slice(0, 8);
-    return `${slugMapName(mapName)}-${id8}.json`;
-  };
-  const withCloudSaving = async (fn: () => Promise<boolean>): Promise<boolean> => {
-    if (cloudSavingRef.current) return false;
-    cloudSavingRef.current = true;
-    setCloudSaving(true);
-    try {
-      return await fn();
-    } finally {
-      cloudSavingRef.current = false;
-      setCloudSaving(false);
-    }
-  };
-  /** Save/link the active Bản đồ on its Drive file. Throws nothing: failures
-   * land in ioFeedback + driveFailureRef (for the guide card) and return false. */
-  const persistDriveMap = async (content: string): Promise<boolean> => {
-    const entryId = active.id;
-    const rec = cloudRecords[entryId] ?? null;
-    try {
-      const token = await getDriveToken();
-      const folder = await ensureKwanmindDriveFolder(token);
-      const blob = new Blob([content], { type: "application/json" });
-      if (rec?.backend === "drive") {
-        let remoteText: string;
-        try {
-          remoteText = await downloadDriveFileText(token, rec.fileId);
-        } catch (err) {
-          if (err instanceof DriveReloginError) throw err;
-          if (err instanceof Error && /\b404\b/.test(err.message)) {
-            await removeCloudRecord(entryId);
-            setCloudLastErrorKind("error");
-            const msg = t.cloudMissing.replace("{name}", rec.fileName);
-            ioFeedback(msg, true);
-            driveFailureRef.current = msg;
-            return false;
-          }
-          throw err;
-        }
-        let normalized: string;
-        try {
-          normalized = normalizeCloudText(remoteText);
-        } catch (err) {
-          setCloudLastErrorKind("error");
-          const msg = t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err));
-          ioFeedback(msg, true);
-          driveFailureRef.current = msg;
-          return false;
-        }
-        if (normalized === content) {
-          await applyCloudRecord({ ...rec, content });
-          setCloudLastErrorKind(null);
-          ioFeedback(t.savedToCloud, false);
-          return true;
-        }
-        if (normalized !== rec.content) {
-          const ok = await confirmOverwrite(rec.fileName);
-          if (!ok) {
-            driveFailureRef.current = t.driveSaveCancelled;
-            return false;
-          }
-        }
-        const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: rec.fileName, content: blob, mimeType: "application/json", existingId: rec.fileId, appProperties: { kwanmindEntryId: entryId, kwanmindSavedAt: new Date().toISOString() } });
-        await applyCloudRecord({ ...rec, fileName: uploaded.name || rec.fileName, content });
-        setCloudLastErrorKind(null);
-        ioFeedback(t.savedToCloud, false);
-        return true;
-      }
-      const fileName = driveFileNameFor(entryId, active.name);
-      const uploaded = await uploadDriveFile(token, { folderId: folder.id, name: fileName, content: blob, mimeType: "application/json", appProperties: { kwanmindEntryId: entryId, kwanmindSavedAt: new Date().toISOString() } });
-      await applyCloudRecord({ backend: "drive", entryId, fileName: uploaded.name || fileName, content, fileId: uploaded.id });
-      setCloudLastErrorKind(null);
-      ioFeedback(t.savedToCloud, false);
-      return true;
-    } catch (err) {
-      if (err instanceof DriveReloginError) {
-        setDriveRelogin(true);
-        setCloudLastErrorKind("relogin");
-        ioFeedback(t.driveReloginMsg, true);
-        driveFailureRef.current = t.driveReloginMsg;
-        return false;
-      }
-      const msg = err instanceof Error ? err.message : String(err);
-      setCloudLastErrorKind("error");
-      ioFeedback(msg, true);
-      driveFailureRef.current = msg;
-      return false;
-    }
-  };
-  const openFromCloud = async () => {
-    const w = pickerWindow();
-    if (!w.showOpenFilePicker) return;
-    let handles: CloudHandleLike[];
-    try {
-      handles = await w.showOpenFilePicker({
-        types: [{ description: t.mapFileDesc, accept: { "application/json": [".json"] } }],
-        multiple: false,
-      });
-    } catch {
-      return;
-    }
-    const handle = handles[0];
-    if (!handle) return;
-    for (const rec of Object.values(cloudRecords)) {
-      if (rec.backend !== "fsa") continue;
-      // ADR 0053 #7: a trashed entry keeps its cloud link, but re-opening the
-      // same cloud file creates an independent new entry instead of switching
-      // to the trashed one.
-      if (lib.entries.find((e) => e.id === rec.entryId)?.trashedAt != null) continue;
-      let same = false;
-      try {
-        same = rec.handle.isSameEntry ? await rec.handle.isSameEntry(handle) : false;
-      } catch {
-        same = false;
-      }
-      if (same) {
-        setLibOpen(false);
-        switchToMap(rec.entryId);
-        return;
-      }
-    }
-    let parsed: ReturnType<typeof parseMindmapDetailed>;
-    try {
-      const text = await (await handle.getFile()).text();
-      parsed = parseMindmapTextDetailed(text);
-    } catch (err) {
-      setLibOpen(false);
-      setIoOpen(true);
-      setCloudLastErrorKind("error");
-      ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
-      return;
-    }
-    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
-    const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
-    const name = handle.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
-    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
-    const entry = { id: entryId, name, updatedAt: Date.now(), state: parsed.state, folderId: null };
-    const flushed = withActiveState(lib, map, active.updatedAt);
-    setLibEdited(addLibraryEntry(flushed, entry));
-    await applyCloudRecord({
-      backend: "fsa",
-      entryId,
-      fileName: handle.name,
-      content: serializeMap(parsed.state),
-      handle,
-    });
-    setCloudLastErrorKind(null);
-    setLibOpen(false);
-  };
   // Estimate in the Share tab as soon as the panel opens (item #6), so an
   // oversized map shows the overage + export button before any confirm.
   useEffect(() => {
@@ -2876,95 +2696,6 @@ export function MindmapStudio() {
     );
   };
 
-  const saveToCloud = async () => {
-    if (cloudSavingRef.current) return;
-    cloudSavingRef.current = true;
-    setCloudSaving(true);
-    try {
-      await saveToCloudInner();
-    } finally {
-      cloudSavingRef.current = false;
-      setCloudSaving(false);
-    }
-  };
-  const saveToCloudInner = async () => {
-    const w = pickerWindow();
-    const entryId = active.id;
-    const content = serializeMap(session.map);
-    const rec = cloudRecords[entryId] ?? null;
-    if (rec?.backend === "drive") {
-      await persistDriveMap(content);
-      return;
-    }
-    if (!rec) {
-      if (!w.showSaveFilePicker) return;
-      let handle: CloudHandleLike;
-      try {
-        handle = await w.showSaveFilePicker({
-          suggestedName: `${slugMapName(active.name)}.json`,
-          types: [{ description: t.mapFileDesc, accept: { "application/json": [".json"] } }],
-        });
-      } catch {
-        return;
-      }
-      if (!(await ensureWritePermission(handle))) {
-        setCloudLastErrorKind("error");
-        ioFeedback(t.cloudPermission.replace("{name}", handle.name), true);
-        return;
-      }
-      try {
-        await writeToHandle(handle, content);
-      } catch (err) {
-        cloudWriteError(err, handle.name);
-        return;
-      }
-      await applyCloudRecord({ backend: "fsa", entryId, fileName: handle.name, content, handle });
-      setCloudLastErrorKind(null);
-      ioFeedback(t.savedToCloud, false);
-      return;
-    }
-    if (!(await ensureWritePermission(rec.handle))) {
-      setCloudLastErrorKind("error");
-      ioFeedback(t.cloudPermission.replace("{name}", rec.fileName), true);
-      return;
-    }
-    let cloudText: string;
-    try {
-      cloudText = await (await rec.handle.getFile()).text();
-    } catch {
-      await removeCloudRecord(entryId);
-      setCloudLastErrorKind("error");
-      ioFeedback(t.cloudMissing.replace("{name}", rec.fileName), true);
-      return;
-    }
-    let normalized: string;
-    try {
-      normalized = normalizeCloudText(cloudText);
-    } catch (err) {
-      setCloudLastErrorKind("error");
-      ioFeedback(t.cloudInvalid.replace("{detail}", err instanceof Error ? err.message : String(err)), true);
-      return;
-    }
-    if (normalized === content) {
-      await applyCloudRecord({ ...rec, content });
-      setCloudLastErrorKind(null);
-      ioFeedback(t.savedToCloud, false);
-      return;
-    }
-    if (normalized !== rec.content) {
-      const ok = await confirmOverwrite(rec.fileName);
-      if (!ok) return;
-    }
-    try {
-      await writeToHandle(rec.handle, content);
-    } catch (err) {
-      cloudWriteError(err, rec.fileName);
-      return;
-    }
-    await applyCloudRecord({ ...rec, content });
-    setCloudLastErrorKind(null);
-    ioFeedback(t.savedToCloud, false);
-  };
   const unlinkCloud = () => {
     setCloudLastErrorKind(null);
     void removeCloudRecord(active.id);
@@ -2981,7 +2712,7 @@ export function MindmapStudio() {
       return result.email;
     },
     link: async () => {
-      const ok = await withCloudSaving(() => persistDriveMap(serializeMap(session.map)));
+      const ok = await withCloudSaving(() => persistDriveMap({ content: serializeMap(session.map), entryId: active.id, activeName: active.name, cloudRecords, t, ioFeedback, driveFailureRef, setDriveRelogin, normalizeCloudText, slugMapName }));
       if (!ok) throw new Error(driveFailureRef.current || t.driveSaveCancelled);
     },
     disconnect: async () => {
@@ -3009,7 +2740,7 @@ export function MindmapStudio() {
       openDriveCard();
       return;
     }
-    await withCloudSaving(() => persistDriveMap(serializeMap(session.map)));
+    await withCloudSaving(() => persistDriveMap({ content: serializeMap(session.map), entryId: active.id, activeName: active.name, cloudRecords, t, ioFeedback, driveFailureRef, setDriveRelogin, normalizeCloudText, slugMapName }));
   };
 
   const persistEnabledFeatures = (ids: Set<string>) => {
@@ -3480,23 +3211,28 @@ export function MindmapStudio() {
   // the old per-button estimate), so measure the real bar width and use it for
   // placement; at <=480px labels are hidden, leaving the icon-only bar.
   const fbRef = useRef<HTMLDivElement | null>(null);
-  const [fbMeasW, setFbMeasW] = useState(0);
-  const [fbMeasH, setFbMeasH] = useState(0);
+  const [fbMeas, setFbMeas] = useState<{ key: string; w: number; h: number }>({ key: "", w: 0, h: 0 });
+  const fbKey = `${selTopic?.id ?? ""}:${floatCount}:${ui}:${narrow480 ? 1 : 0}`;
   useEffect(() => {
     const el = fbRef.current;
     if (!showFloatbar || !el) return;
     const measure = () => {
       const r = el.getBoundingClientRect();
-      setFbMeasW(r.width);
-      setFbMeasH(r.height);
+      if (r.width > 0 && r.height > 0) setFbMeas({ key: fbKey, w: r.width, h: r.height });
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [showFloatbar, floatCount, selTopic?.id, ui]);
-  const fbEstW = fbMeasW > 0 ? fbMeasW : floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
-  const fbEstH = fbMeasH > 0 ? fbMeasH : fbButton + 26;
+  }, [showFloatbar, floatCount, selTopic?.id, ui, narrow480, fbKey]);
+  // Until the bar is measured for THIS selection it is placed from the
+  // previous bar's size/estimates and can land on the selected topic,
+  // swallowing the second click of a double-click edit (e2e mindmap.spec
+  // editing cluster). Render it non-interactive + transparent until the
+  // measurement for the current key arrives; placement then uses real size.
+  const fbMeasured = fbMeas.key === fbKey && fbMeas.w > 0;
+  const fbEstW = fbMeasured ? fbMeas.w : floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
+  const fbEstH = fbMeasured ? fbMeas.h : fbButton + 26;
   const selPos = selTopic ? posOf(selTopic) : null;
   let fbLeft = 0;
   let fbTop = 0;
@@ -3842,7 +3578,7 @@ export function MindmapStudio() {
                 onRestoreExpiringAll={restoreExpiringMaps}
                 cloudSupported={cloudFileSupport()}
                 cloudStatus={cloudStatus}
-                onOpenFromCloud={() => void openFromCloud()}
+                onOpenFromCloud={() => void openFromCloud({ entryId: active.id, activeUpdatedAt: active.updatedAt, lib, map, cloudRecords, t, ioFeedback, setLibEdited, setLibOpen, setIoOpen, switchToMap, serializeMap })}
                 onClose={() => setLibOpen(false)}
                 closeOnSelect={narrow}
                 initialExpanded={libExpandedInit}
@@ -4386,7 +4122,7 @@ export function MindmapStudio() {
             onFile={onIoFile}
             cloud={cloudPanelInfo}
             cloudDiscover={isGoogleDriveConfigured() ? { candidates: cloudDiscover.candidates, scanning: cloudDiscoverScanning, scanned: cloudDiscover.scanned, onScan: () => void scanCloudDiscover({ t, entryIds: lib.entries.map((e) => e.id), ioFeedback, setDriveRelogin }), onImport: (id) => void importCloudDiscover({ fileId: id, t, lib, map, activeUpdatedAt: active.updatedAt, setLibEdited, ioFeedback, setDriveRelogin, serializeMap }) } : undefined}
-            onSaveCloud={() => void saveToCloud()}
+            onSaveCloud={() => void saveToCloud({ entryId: active.id, activeName: active.name, cloudRecords, t, ioFeedback, driveFailureRef, setDriveRelogin, normalizeCloudText, slugMapName, serializeMap, sessionMap: session.map })}
             onSaveToDrive={() => void saveToDriveFromPanel()}
             onUnlinkCloud={unlinkCloud}
             onExportOpml={exportOpml}
@@ -4784,7 +4520,7 @@ export function MindmapStudio() {
                     <div
                       ref={fbRef}
                       className="km-floatbar"
-                      style={{ left: fbLeft, top: fbTop }}
+                      style={{ left: fbLeft, top: fbTop, opacity: fbMeasured ? undefined : 0, pointerEvents: fbMeasured ? undefined : "none" }}
                       onDoubleClick={(e) => e.stopPropagation()}
                     >
                       {showSampleChip && selTopic.id === 1 ? null : (
