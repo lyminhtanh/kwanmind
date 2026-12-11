@@ -426,8 +426,16 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   .km-top .km-seg button { padding: calc(var(--space-xs) * 0.75) var(--space-xs); font-size: var(--text-caption); }
   .km-mapname { min-width: 28px; }
   html.easy-read .km-dock { flex-wrap: wrap; justify-content: center; }
-  /* ADR 0055: narrow non-mini/easy dock = 2 rows, wrap (never horizontal scroll). */
-  .km-dock-narrow { flex-wrap: wrap; overflow-x: visible; justify-content: center; max-width: calc(100vw - var(--space-md) * 2); }
+  /* ADR 0104 lát 3: narrow dock = one row (detail level + zoom in the "…" popover). */
+  .km-dock-narrow { flex-wrap: nowrap; overflow-x: visible; justify-content: center; gap: var(--space-xs); padding-inline: var(--space-xs); max-width: calc(100vw - var(--space-xs) * 2); }
+  .km-dockw:has(.km-dock-narrow) { padding-inline: var(--space-xs); }
+  .km-dock-narrow > button, .km-dock-narrow .km-popwrap > button { padding-inline: var(--space-xs); }
+  .km-dock-narrow > button, .km-dock-narrow .km-popwrap > button { flex: 1 1 0; min-width: var(--control-min); }
+  .km-dock-narrow .km-docklab { max-width: calc(var(--space-md) * 3.5); text-align: center; overflow-wrap: normal; }
+  .km-dock-narrow .km-dock-more { flex: 1.5 1 0; }
+  .km-dock-narrow .km-dock-collapse { flex: 4 1 0; }
+  .km-dock-narrow .km-dock-collapse .km-docklab { max-width: calc(var(--space-md) * 10); }
+  .km-dock-narrow .km-dock-more .km-docklab { max-width: calc(var(--space-md) * 5); }
   .km-dock-narrow .km-dock-undo { order: 1; }
   .km-dock-narrow .km-dock-redo { order: 2; }
   .km-dock-narrow .km-dock-fit { order: 3; }
@@ -436,7 +444,11 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   .km-dock-narrow .km-dock-more { order: 6; }
   .km-dock-narrow button, .km-dock-narrow .km-seg button { min-width: 48px; min-height: 48px; }
   .km-dock-narrow .km-zoompop button { min-width: 48px; min-height: 48px; }
-  /* ADR 0104 slice 2 (supersedes ADR 0060 mobile docking): floatbar anchors to the selected node via inline left/top at every width; no fixed bottom offset. */
+  /* ADR 0104 lát 3: one-row dock (~88px incl. wrapper padding) — mobile bar hugs it; ADR 0070 collapsed-dock offset kept. ADR 0104 slice 2 node anchoring applies above this width / when inline left/top wins outside narrow dock. */
+  .km-floatbar { position: fixed; left: 50% !important; top: auto !important; bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
+  /* Slice 3 docked bar is centred in-viewport, so its pop can hang right:0 off the popwrap (the fixed-centred pop from #392 would centre on the transformed bar instead). */
+  .km-floatbar .km-pop { position: absolute; left: auto; right: 0; transform: none; bottom: calc(100% + var(--space-sm)); }
+  .km-main:has(.km-dockw-collapsed) .km-floatbar { bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); }
   /* PR #196: the wider zoom pill makes the expanded narrow dock taller; lift the sample chip clear of its collapse button. */
   .km-main:has(.km-dock-narrow) .km-samplechip { bottom: calc(var(--space-xl) * 7 + var(--control-min) * 3 + env(safe-area-inset-bottom, 0px)); }
   html.easy-read .km-top .km-guidebtn { display: none; }

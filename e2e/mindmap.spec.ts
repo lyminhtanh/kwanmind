@@ -1692,8 +1692,10 @@ test("find and replace while locked: dimmed blocked button, palette shows reason
 test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar consolidate into the ⋯ menus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  // Audit B-mobile #5: narrow starts with the dock open.
-  await expect(page.getByRole("button", { name: "Chi tiết", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // ADR 0104 slice 3: Chi tiet/zoom live in the dock more-popover on narrow; dock starts open.
+  await page.locator(".km-dock-more > button").click();
+  await expect(page.locator(".km-zoompop").getByRole("button", { name: "Chi tiết", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
   const stage = await page.locator(".km-stage").boundingBox();
   const root = await page.locator('[data-node-id="1"]').boundingBox();
   if (!stage || !root) throw new Error("stage/root missing");
