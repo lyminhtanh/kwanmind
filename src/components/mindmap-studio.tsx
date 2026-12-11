@@ -3212,23 +3212,28 @@ export function MindmapStudio() {
   // the old per-button estimate), so measure the real bar width and use it for
   // placement; at <=480px labels are hidden, leaving the icon-only bar.
   const fbRef = useRef<HTMLDivElement | null>(null);
-  const [fbMeasW, setFbMeasW] = useState(0);
-  const [fbMeasH, setFbMeasH] = useState(0);
+  const [fbMeas, setFbMeas] = useState<{ key: string; w: number; h: number }>({ key: "", w: 0, h: 0 });
+  const fbKey = `${selTopic?.id ?? ""}:${floatCount}:${ui}:${narrow480 ? 1 : 0}`;
   useEffect(() => {
     const el = fbRef.current;
     if (!showFloatbar || !el) return;
     const measure = () => {
       const r = el.getBoundingClientRect();
-      setFbMeasW(r.width);
-      setFbMeasH(r.height);
+      if (r.width > 0 && r.height > 0) setFbMeas({ key: fbKey, w: r.width, h: r.height });
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [showFloatbar, floatCount, selTopic?.id, ui]);
-  const fbEstW = fbMeasW > 0 ? fbMeasW : floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
-  const fbEstH = fbMeasH > 0 ? fbMeasH : fbButton + 26;
+  }, [showFloatbar, floatCount, selTopic?.id, ui, narrow480, fbKey]);
+  // Until the bar is measured for THIS selection it is placed from the
+  // previous bar's size/estimates and can land on the selected topic,
+  // swallowing the second click of a double-click edit (e2e mindmap.spec
+  // editing cluster). Render it non-interactive + transparent until the
+  // measurement for the current key arrives; placement then uses real size.
+  const fbMeasured = fbMeas.key === fbKey && fbMeas.w > 0;
+  const fbEstW = fbMeasured ? fbMeas.w : floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
+  const fbEstH = fbMeasured ? fbMeas.h : fbButton + 26;
   const selPos = selTopic ? posOf(selTopic) : null;
   let fbLeft = 0;
   let fbTop = 0;
@@ -4516,7 +4521,7 @@ export function MindmapStudio() {
                     <div
                       ref={fbRef}
                       className="km-floatbar"
-                      style={{ left: fbLeft, top: fbTop }}
+                      style={{ left: fbLeft, top: fbTop, opacity: fbMeasured ? undefined : 0, pointerEvents: fbMeasured ? undefined : "none" }}
                       onDoubleClick={(e) => e.stopPropagation()}
                     >
                       {showSampleChip && selTopic.id === 1 ? null : (
