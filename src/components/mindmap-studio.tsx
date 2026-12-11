@@ -434,6 +434,7 @@ export function MindmapStudio() {
   const [defFocused, setDefFocused] = useState(false);
   const [hintStore, setHintStore] = useState<HintStore>(readHintStore);
   // First-open welcome line (ADR 0049): device-local seen state, separate from hint counts.
+  const [sampleChipClosed, setSampleChipClosed] = useState(false);
   const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => {
     try { return welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY)); } catch { return false; }
   });
@@ -3148,7 +3149,7 @@ export function MindmapStudio() {
   // Sample-map signpost (#7): unlike the dismissible welcome line, this label
   // stays on the canvas while the bundled sample map is open, so nobody mistakes
   // it for their own finished map; its button adds a topic in one tap (no double-tap).
-  const showSampleChip = active.id === "sample" && view === "map" && !focusMode && !presentation;
+  const showSampleChip = !sampleChipClosed && active.id === "sample" && view === "map" && !focusMode && !presentation;
   const hintAvail = (id: HintId, sig: string) =>
     !suppressedSigs.includes(sig) && (canShowHint(id) || activeHint?.sig === sig);
   let candidate: { id: HintId; sig: string; text: string } | null = null;
@@ -5504,6 +5505,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           <span className="km-samplechip-text">{t.sampleMapLabel}</span>
           <button type="button" className="km-samplechip-btn" disabled={locked} onClick={() => { markWelcome("acted"); addChildAndEdit(sel); }}>
             {t.addFirstTopic}
+          </button>
+          <button type="button" className="km-samplechip-close" aria-label={t.closePanel} onClick={() => setSampleChipClosed(true)}>
+            {"×"}
           </button>
         </div>
       ) : null}
