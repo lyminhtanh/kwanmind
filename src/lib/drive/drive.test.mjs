@@ -14,6 +14,16 @@ test("only the production, Pages and local origins may sign in with Google", () 
   assert.equal(isDriveOriginSupported("example.com"), false);
 });
 
+test("no-arg call without window (static prerender) is safely unsupported, not a crash", () => {
+  const saved = globalThis.window;
+  delete globalThis.window;
+  try {
+    assert.equal(isDriveOriginSupported(), false);
+  } finally {
+    if (saved !== undefined) globalThis.window = saved;
+  }
+});
+
 test("stored drive token is reused with no expiry check; corrupt values give null", () => {
   const value = JSON.stringify({ token: "tok", expiresAt: 1, email: "a@b.c" });
   assert.deepEqual(parseStoredDriveToken(value), { token: "tok", expiresAt: 1, email: "a@b.c" });
