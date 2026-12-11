@@ -252,6 +252,7 @@ import {
 import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
 import { useGuideFlow } from "./studio/useGuideFlow";
 import { usePresentation, type PresentationRestore, type PresentationSession } from "./studio/usePresentation";
+import { useMenus } from "./studio/useMenus";
 import { useSharedMap } from "./studio/useSharedMap";
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
@@ -447,13 +448,7 @@ export function MindmapStudio() {
     setTopRenameMapId(active.id);
     setTopRenameDraft(null);
   }
-  const [morePage, setMorePage] = useState<"more" | "display" | null>(null);
-  const displayOpen = morePage === "display";
-  const moreOpen = morePage !== null;
-  const displayRowRef = useRef<HTMLButtonElement | null>(null);
-  const backBtnRef = useRef<HTMLButtonElement | null>(null);
-  const closeMore = () => setMorePage(null);
-  const backToMore = () => { setMorePage("more"); requestAnimationFrame(() => displayRowRef.current?.focus()); };
+  const { morePage, setMorePage, displayOpen, moreOpen, displayRowRef, backBtnRef, closeMore, backToMore, tbMenuSel, setTbMenuSel, tbMenuOpen, ctxMenu, setCtxMenu, ctxMenuOpen, closeCtxMenu, emptyCtxMenu, setEmptyCtxMenu, emptyCtxOpen, closeEmptyCtxMenu, emptyLongPressRef, cancelEmptyLongPress, nodeLongPressRef, ctxRef, iconPopSel, setIconPopSel, iconPopOpen, shapePopSel, setShapePopSel, shapePopOpen } = useMenus({ sel });
   const [focusMode, setFocusMode] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -461,56 +456,6 @@ export function MindmapStudio() {
   const [frFocusField, setFrFocusField] = useState<"find" | "replace">("find");
   const frReturnRef = useRef<HTMLElement | null>(null);
   const [defFocused, setDefFocused] = useState(false);
-  const [tbMenuSel, setTbMenuSel] = useState<number | null>(null);
-  const [ctxMenu, setCtxMenu] = useState<{ id: number; x: number; y: number; autoFocus: boolean } | null>(null);
-  const ctxMenuOpen = ctxMenu !== null;
-  const closeCtxMenu = () => setCtxMenu(null);
-  const [emptyCtxMenu, setEmptyCtxMenu] = useState<{ x: number; y: number; cx: number; cy: number } | null>(null);
-  const emptyCtxOpen = emptyCtxMenu !== null;
-  const closeEmptyCtxMenu = () => setEmptyCtxMenu(null);
-  const emptyLongPressRef = useRef<{ id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
-  const cancelEmptyLongPress = () => {
-    if (emptyLongPressRef.current) clearTimeout(emptyLongPressRef.current.timer);
-    emptyLongPressRef.current = null;
-  };
-  const nodeLongPressRef = useRef<{ id: number; nodeId: number; x: number; y: number; el: HTMLElement; timer: ReturnType<typeof setTimeout> } | null>(null);
-  const ctxRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!ctxMenu || !ctxRef.current) return;
-    const r = ctxRef.current.getBoundingClientRect();
-    const ny = Math.max(8, Math.min(ctxMenu.y, window.innerHeight - r.height - 8));
-    const nx = Math.max(8, Math.min(ctxMenu.x, window.innerWidth - r.width - 8));
-    if (ny !== ctxMenu.y || nx !== ctxMenu.x) setCtxMenu({ ...ctxMenu, x: nx, y: ny });
-  }, [ctxMenu]);
-  useEffect(() => {
-    if (!emptyCtxMenu || !ctxRef.current) return;
-    const r = ctxRef.current.getBoundingClientRect();
-    const ny = Math.max(8, Math.min(emptyCtxMenu.y, window.innerHeight - r.height - 8));
-    const nx = Math.max(8, Math.min(emptyCtxMenu.x, window.innerWidth - r.width - 8));
-    if (ny !== emptyCtxMenu.y || nx !== emptyCtxMenu.x) setEmptyCtxMenu({ ...emptyCtxMenu, x: nx, y: ny });
-  }, [emptyCtxMenu]);
-  useEffect(() => {
-    if (!emptyCtxOpen) return;
-    const close = () => setEmptyCtxMenu(null);
-    window.addEventListener("resize", close);
-    window.addEventListener("blur", close);
-    return () => { window.removeEventListener("resize", close); window.removeEventListener("blur", close); };
-  }, [emptyCtxOpen]);
-  useEffect(() => {
-    if (!ctxMenuOpen) return;
-    const close = () => setCtxMenu(null);
-    window.addEventListener("resize", close);
-    window.addEventListener("blur", close);
-    return () => {
-      window.removeEventListener("resize", close);
-      window.removeEventListener("blur", close);
-    };
-  }, [ctxMenuOpen]);
-  const [iconPopSel, setIconPopSel] = useState<number | null>(null);
-  const [shapePopSel, setShapePopSel] = useState<number | null>(null);
-  const iconPopOpen = iconPopSel !== null && iconPopSel === sel;
-  const shapePopOpen = shapePopSel !== null && shapePopSel === sel;
-  const tbMenuOpen = tbMenuSel !== null && tbMenuSel === sel;
   const [hintStore, setHintStore] = useState<HintStore>(readHintStore);
   // First-open welcome line (ADR 0049): device-local seen state, separate from hint counts.
   const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => {
