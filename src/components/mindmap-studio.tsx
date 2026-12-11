@@ -4283,7 +4283,7 @@ export function MindmapStudio() {
         </button>
         <button className="km-iconbtn km-presentbtn" aria-label={t.present} title={t.present} onClick={() => enterPresentation()}>{t.present}</button>
         <span className="km-popwrap">
-          <button ref={moreBtnRef} className="km-iconbtn km-morebtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { const open = morePage === null; setMorePage(open ? "more" : null); setLibOpen(false); if (open) { closeRail(); requestAnimationFrame(() => displayRowRef.current?.focus()); } }}>
+          <button ref={moreBtnRef} className="km-iconbtn km-morebtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { const open = morePage === null; setMorePage(open ? "more" : null); setLibOpen(false); if (open) requestAnimationFrame(() => displayRowRef.current?.focus()); }}>
             <HeaderIcon id="more" />
             <span className="km-easy-label">{t.moreActions}</span>
           </button>
