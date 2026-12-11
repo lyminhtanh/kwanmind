@@ -431,3 +431,7 @@ _Avoid_: gọi node theo level 1/2/3 là Branch/Leaf
 **Node role (Root / Branch / Leaf)**:
 Root is a root topic (`parent === 0`; a Bản đồ may have several — ADR 0068); Branch is a direct child of a Root; Leaf is every other node — derived from tree position, not the lesson level field. Leaf primary text is one step smaller (easy-read floor 16px) and branch hulls default off (ADR 0061).
 _Avoid_: calling level 1/2/3 nodes Branch/Leaf
+
+**Công cụ AI trên trình duyệt (WebMCP)** / **Browser AI tools (WebMCP)**:
+Ba tool in-browser (ADR 0050, lát v1) một agent AI của trình duyệt gọi trên Bản đồ đang mở khi người dùng bật toggle trong mục Học và tập trung (mặc định tắt, lưu máy `kwanmind.webmcp.v1`): đọc cây (`get_mindmap_context`, trần 300 node), đổi cách xem (`focus_and_view_map`, không Undo), và thêm/sửa Chủ đề (`upsert_topics`, tối đa 20/lần, đúng một `commit()` = một Hoàn tác). Không có WebMCP thì im lặng như cũ; Trợ lý trong app không tự gọi các tool này.
+_Avoid_: API cho AI ngoài ghi thẳng vào File bản đồ
