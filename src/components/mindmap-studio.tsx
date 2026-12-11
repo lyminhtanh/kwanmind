@@ -4841,7 +4841,7 @@ export function MindmapStudio() {
                               </>
                             )}
                           </div>
-                          {childrenOf(map, n.id).length ? (
+                          {!presentation && childrenOf(map, n.id).length ? (
                             <button
                               type="button"
                               className={n.collapsed ? "cb cb-count" : "cb"}
@@ -5146,7 +5146,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       </span>
                       <span>
                         {presentation.scopeKind === "whole" || presentation.scopeRootId === null
-                          ? t.presentScopeWhole
+                          ? (presentTopicId !== null
+                              ? t.presentStepTopic.replace("{name}", getTopic(presentation.snapshotState, presentTopicId)?.text[presentation.lang] ?? getTopic(presentation.snapshotState, presentTopicId)?.text[presentation.snapshotState.langs[0]] ?? "")
+                              : t.presentScopeWhole)
                           : (presentation.scopeKind === "branch" ? t.presentScopeBranch : t.presentScopeTopic).replace(
                               "{name}",
                               getTopic(presentation.snapshotState, presentation.scopeRootId)?.text[presentation.lang]
@@ -5209,6 +5211,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       </button>
                       <button
                         type="button"
+                        className="km-present-exit"
                         aria-label={t.presentExit}
                         title={t.presentExit}
                         data-km-present-exit="true"
