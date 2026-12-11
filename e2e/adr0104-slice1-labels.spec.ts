@@ -21,7 +21,7 @@ test("ADR 0104 slice 1: 360px floatbar labels intact, one row, inside viewport",
   await page.goto("/");
   // Real click on a node near the root (same selection path as floatbar-zoom.spec.ts);
   // synthetic pointer events on node 2 were flaky off-viewport at 360px in CI.
-  await page.locator('[data-node-id="11"]').click();
+  await page.locator('[data-node-id="11"]').click({ force: true });
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
   const labels = await bar.locator(".km-docklab").evaluateAll((els) =>
