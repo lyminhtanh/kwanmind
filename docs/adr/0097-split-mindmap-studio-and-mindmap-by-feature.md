@@ -57,10 +57,18 @@ audit B #6 ([PR #351](https://github.com/lyminhtanh/kwanmind/pull/351)),
 slice 24 move `radialLayout` wrapper → `radial-layout.ts` ([PR #353](https://github.com/lyminhtanh/kwanmind/pull/353));
 cập nhật Tiến độ trước đó ([PR #354](https://github.com/lyminhtanh/kwanmind/pull/354)).
 Đã gộp: L6 lát 4 extract cloud save/open/persist vào `useCloudLink` ([PR #355](https://github.com/lyminhtanh/kwanmind/pull/355)),
-cập nhật Tiến độ 14 ([PR #356](https://github.com/lyminhtanh/kwanmind/pull/356)).
-Đang mở (đọc lúc 2026-12-11T04:11Z):
+cập nhật Tiến độ 14 ([PR #356](https://github.com/lyminhtanh/kwanmind/pull/356)),
+cập nhật Tiến độ 15 ([PR #359](https://github.com/lyminhtanh/kwanmind/pull/359)),
+feat(deploy) Cloudflare Pages direct upload — ADR 0100 trên `main` ([PR #360](https://github.com/lyminhtanh/kwanmind/pull/360)),
+feat(telemetry) batch 1 errors-only + ADR 0099 ([PR #362](https://github.com/lyminhtanh/kwanmind/pull/362)),
+feat(telemetry) setup wizard + PO-Q1 (ADR 0099) ([PR #364](https://github.com/lyminhtanh/kwanmind/pull/364)),
+L6 lát 4 `useLibrarySession` jump/trim/clear history ([PR #358](https://github.com/lyminhtanh/kwanmind/pull/358)).
+Đang mở (đọc lúc 2026-12-11T05:25Z):
 test e2e hint-sequence guard trước extract `useHints` (L7) ([PR #357](https://github.com/lyminhtanh/kwanmind/pull/357)),
-L6 lát 4 `useLibrarySession` — jump/trim/clear history ([PR #358](https://github.com/lyminhtanh/kwanmind/pull/358)).
+cập nhật Tiến độ 16 ([PR #361](https://github.com/lyminhtanh/kwanmind/pull/361)),
+docs ADR Pomodoro miniapp ([PR #363](https://github.com/lyminhtanh/kwanmind/pull/363)) — lưu ý: số ADR Pomodoro trên PR #363/#366 đang trùng 0100 với ADR Cloudflare đã có trên `main`, chờ đổi số phía PR Pomodoro, Tiến độ này không gán số mới,
+refactor(0097-l7) move `openCtxMenu`/`openEmptyCtxMenu` vào `useMenus` ([PR #365](https://github.com/lyminhtanh/kwanmind/pull/365)),
+docs(glossary) Pomodoro drift ([PR #366](https://github.com/lyminhtanh/kwanmind/pull/366)).
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 
