@@ -60,7 +60,7 @@ Or do it by hand:
 ## GitHub Pages (parallel mirror, ADR 0019)
 
 Besides Vercel production, every push to `main` also deploys a static
-mirror to **https://lyminhtanh.github.io/kwanmind/** via
+mirror to **https://kwanmind.pages.dev/** via
 `.github/workflows/pages.yml` (`actions/upload-pages-artifact` +
 `actions/deploy-pages`, permissions `contents: read`, `pages: write`,
 `id-token: write`). Vercel is untouched: `ci.yml`, its secrets and the
@@ -115,7 +115,7 @@ Google Cloud console — there is no wizard script for this:
 1. In the owner's Google Cloud project, enable the **Google Drive API**.
 2. APIs & Services → Credentials → Create credentials → OAuth client ID →
    Web application. Authorized JavaScript origins:
-   `https://kwanmind.vercel.app`, `https://lyminhtanh.github.io`,
+   `https://kwanmind.pages.dev`,
    `http://localhost:3000`, `http://127.0.0.1:3000`. No redirect URI is
    needed for the GIS token popup.
 3. Copy the client ID (it is public by design, safe in git variables) and
