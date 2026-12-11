@@ -577,6 +577,7 @@ export function MindmapStudio() {
   const [dockH, setDockH] = useState(72);
   const dockHRef = useRef(72);
   const [stageScrollTick, setStageScrollTick] = useState(0);
+  const [panning, setPanning] = useState(false); // ADR 0104 slice 2: floatbar dims while panning/pinching
   const [rootMargin, setRootMargin] = useState({ l: 0, t: 0 });
   const dragRef = useRef<DragState | null>(null);
   const dragAbortRef = useRef<(() => void) | null>(null);
@@ -2090,6 +2091,7 @@ export function MindmapStudio() {
         dragAbortRef.current?.();
         cancelEmptyLongPress();
         panRef.current = null;
+        setPanning(true);
         const pts = [...stagePointersRef.current.entries()];
         const [a, b] = pts;
         const center = { x: (a[1].x + b[1].x) / 2, y: (a[1].y + b[1].y) / 2 };
@@ -2217,7 +2219,7 @@ export function MindmapStudio() {
     }
     const pan = panRef.current;
     if (pan && pan.id === e.pointerId && stage) {
-      if (Math.hypot(e.clientX - pan.startX, e.clientY - pan.startY) > 6) pan.moved = true;
+      if (Math.hypot(e.clientX - pan.startX, e.clientY - pan.startY) > 6) { pan.moved = true; setPanning(true); }
       stage.scrollLeft = pan.startScrollLeft - (e.clientX - pan.startX);
       stage.scrollTop = pan.startScrollTop - (e.clientY - pan.startY);
     }
@@ -2245,6 +2247,7 @@ export function MindmapStudio() {
     const pinch = pinchRef.current;
     if (pinch && pinch.ids.includes(e.pointerId)) {
       pinchRef.current = null;
+      setPanning(false);
       // eslint-disable-next-line react-hooks/purity
       suppressUntilRef.current = performance.now() + 600;
       const remainingId = pinch.ids.find((id) => id !== e.pointerId);
@@ -2285,6 +2288,7 @@ export function MindmapStudio() {
     const pan = panRef.current;
     if (pan && pan.id === e.pointerId) {
       panRef.current = null;
+      setPanning(false);
       // eslint-disable-next-line react-hooks/purity
       if (pan.moved) suppressUntilRef.current = performance.now() + 600;
     }
@@ -3148,8 +3152,15 @@ export function MindmapStudio() {
     // on it just above (fallback just below), clamped into the visible stage.
     const selCenterX = (selLeft + selRight) / 2;
     fbLeft = selCenterX - fbEstW / 2;
-    const aboveTop = selTop - fbEstH - 8;
-    fbTop = hasViewport && aboveTop < visTop ? selTop + selH + 8 : aboveTop;
+    // ADR 0104 slice 2: anchor above the selected node (--floatbar-gap = --space-sm = 8px),
+    // flip below when above would leave the visible stage, else use the roomier side.
+    const gap = 8;
+    const aboveTop = selTop - fbEstH - gap;
+    const belowTop = selTop + selH + gap;
+    if (!hasViewport) fbTop = aboveTop;
+    else if (aboveTop >= visTop) fbTop = aboveTop;
+    else if (belowTop + fbEstH <= visBottom) fbTop = belowTop;
+    else fbTop = selTop - visTop >= visBottom - (selTop + selH) ? aboveTop : belowTop;
     if (hasViewport) {
       const loX = Math.max(0, visLeft);
       const hiX = visRight - fbEstW;
@@ -3167,8 +3178,8 @@ export function MindmapStudio() {
     const overlapsSel =
       fbLeft < selRight && fbLeft + fbEstW > selLeft && fbTop < selTop + selH && fbTop + fbEstH > selTop;
     if (overlapsSel) {
-      const below = selTop + selH + 8;
-      fbTop = !hasViewport || below + fbEstH <= visBottom ? below : Math.max(0, selTop - fbEstH - 8);
+      const below = selTop + selH + gap;
+      fbTop = !hasViewport || below + fbEstH <= visBottom ? below : Math.max(0, selTop - fbEstH - gap);
     }
   }
   const cloudStatus: Record<string, { fileName: string; dirty: boolean }> = {};
@@ -4007,7 +4018,7 @@ export function MindmapStudio() {
             {view === "map" ? (
               <div
                 ref={stageCallbackRef}
-                className={`km-stage${presentation && !presentChromeShown ? " km-stage-present-hidecursor" : ""}`}
+                className={`km-stage${presentation && !presentChromeShown ? " km-stage-present-hidecursor" : ""}${panning ? " km-panning" : ""}`}
                 data-s={presetId}
                 data-km-stage=""
                 tabIndex={-1}

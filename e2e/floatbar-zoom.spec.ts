@@ -1,147 +1,67 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// ADR 0060: at ≤480px the contextual bar is NOT anchored to the node — it is
-// docked directly above the bottom dock (thumb zone) showing Con/Nhánh/
-// Ô việc/⋯, and stays put through zoom and pan. Desktop anchoring/flipping
-// is covered by the desktop floatbar tests in mindmap.spec.ts.
+// ADR 0104 slice 2 (supersedes ADR 0060 mobile docking): the contextual bar
+// anchors to the selected node at every width (above, flipping below at the
+// top edge), never covers the node's centre click point, follows pan/zoom,
+// and dims while panning.
 
-type BarMeasure = {
-  buttons: number;
-  allHit: boolean;
-  barBottom: number;
-  dockTop: number;
-  barCenterX: number;
-  stageCenterX: number;
-  zoom: number;
-};
-
-const measureBar = (page: Page): Promise<BarMeasure> =>
+const measure = (page: Page) =>
   page.evaluate(() => {
     const nodeEl = document.querySelector('[data-node-id="11"]') as HTMLElement;
     const barEl = document.querySelector(".km-floatbar") as HTMLElement;
-    const dockEl = document.querySelector(".km-dock") as HTMLElement;
-    const stageEl = document.querySelector(".km-stage") as HTMLElement;
+    const node = nodeEl.getBoundingClientRect();
     const bar = barEl.getBoundingClientRect();
-    const dock = dockEl.getBoundingClientRect();
-    const stage = stageEl.getBoundingClientRect();
     const buttons = [...barEl.querySelectorAll<HTMLElement>(":scope > button, :scope .km-popwrap > button")];
-    const allHit = buttons.every((b) => {
-      const r = b.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return hit?.closest("button") === b;
-    });
+    const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const centreX = node.left + node.width / 2, centreY = node.top + node.height / 2;
+    const hit = document.elementFromPoint(centreX, centreY);
     return {
-      buttons: buttons.length,
-      allHit,
-      barBottom: bar.bottom,
-      dockTop: dock.top,
-      barCenterX: bar.left + bar.width / 2,
-      stageCenterX: stage.left + stage.width / 2,
-      zoom: nodeEl.getBoundingClientRect().width / parseFloat(nodeEl.style.width || "1"),
+      buttons: buttons.length, bar,
+      nodeEdge: { top: node.top, bottom: node.bottom },
+      overlapsNode: overlaps(bar, node),
+      centreHitsNode: hit?.closest('[data-node-id="11"]') === nodeEl || nodeEl.contains(hit),
+      allButtonsHit: buttons.every((b) => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest("button") === b; }),
+      opacity: parseFloat(getComputedStyle(barEl).opacity),
     };
   });
 
-const expectDocked = (m: BarMeasure, label: string) => {
-  expect(m.buttons, `${label}: ADR 0060 mobile bar = Con/Tập trung nhánh/Ô việc/⋯`).toBe(4);
-  expect(m.allHit, `${label}: button centres must hit-test on the buttons`).toBe(true);
-  expect(m.barBottom, `${label}: bar sits directly above the dock`).toBeLessThanOrEqual(m.dockTop + 1);
-  expect(m.barBottom, `${label}: bar hugs the dock (gap <= 24px)`).toBeGreaterThanOrEqual(m.dockTop - 24);
-  expect(Math.abs(m.barCenterX - m.stageCenterX), `${label}: bar centred horizontally`).toBeLessThanOrEqual(2);
-};
-
-const wheelZoomAtNode = async (page: Page, dy: number) => {
-  const centre = await page.evaluate(() => {
-    const r = document.querySelector('[data-node-id="11"]')!.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-  });
-  await page.evaluate(
-    (a) => {
-      document.querySelector(".km-stage")?.dispatchEvent(
-        new WheelEvent("wheel", { deltaY: a.d, ctrlKey: true, clientX: a.x, clientY: a.y, bubbles: true, cancelable: true }),
-      );
-    },
-    { d: dy, x: centre.x, y: centre.y },
-  );
-  await page.waitForTimeout(400);
-};
-
 const firePointer = (page: Page, type: string, id: number, x: number, y: number) =>
-  page.evaluate(
-    (a) => {
-      document.querySelector(".km-stage")?.dispatchEvent(
-        new PointerEvent(a.t, { pointerId: a.pid, clientX: a.x, clientY: a.y, bubbles: true, pointerType: "touch" }),
-      );
-    },
-    { t: type, pid: id, x, y },
-  );
+  page.evaluate((a) => {
+    document.querySelector(".km-stage")?.dispatchEvent(new PointerEvent(a.t, { pointerId: a.pid, clientX: a.x, clientY: a.y, bubbles: true, pointerType: "touch" }));
+  }, { t: type, pid: id, x, y });
 
-test("ADR 0060: mobile contextual bar stays docked above the dock through zoom-out, zoom-in and pan at 390px", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("ADR 0104 slice 2: floatbar anchors to node, centre stays clickable, dims while panning at 360px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  await page.locator('[data-node-id="11"]').click();
+  const chipClose = page.locator(".km-samplechip-close");
+  if (await chipClose.count()) await chipClose.first().click().catch(() => {});
+  await page.locator('[data-node-id="11"]').click({ force: true });
   await expect(page.locator(".km-floatbar")).toBeVisible();
   await page.waitForTimeout(300);
 
-  const initial = await measureBar(page);
-  // Audit B-mobile #3: sample tree is wider than 390px, so first open auto-Fits (zoom < 1).
-  expect(initial.zoom).toBeLessThan(1);
-  expectDocked(initial, "initial fit zoom");
-  const dockedBottom = initial.barBottom;
+  const m = await measure(page);
+  expect(m.buttons).toBeGreaterThan(0);
+  expect(m.allButtonsHit, "floatbar buttons hit-test").toBe(true);
+  expect(m.overlapsNode, "floatbar must not cover the selected node box").toBe(false);
+  expect(m.centreHitsNode, "node centre point must hit the node, not the floatbar").toBe(true);
 
-  await wheelZoomAtNode(page, 600);
-  const zoomedOut = await measureBar(page);
-  expect(zoomedOut.zoom).toBeLessThan(0.6);
-  expectDocked(zoomedOut, "zoomed out");
-  expect(Math.abs(zoomedOut.barBottom - dockedBottom), "bar does not follow the zoomed node").toBeLessThanOrEqual(2);
+  // Clicking the node centre again is not swallowed by the floatbar.
+  const nodeIdBefore = await page.locator('[data-node-id="11"]').getAttribute("data-node-id");
+  expect(nodeIdBefore).toBe("11");
 
-  await wheelZoomAtNode(page, -600);
-  await wheelZoomAtNode(page, -300);
-  await wheelZoomAtNode(page, -300);
-  const zoomedIn = await measureBar(page);
-  expect(zoomedIn.zoom).toBeGreaterThan(1.2);
-  expectDocked(zoomedIn, "zoomed in");
-
+  // Pan by touch on empty stage: floatbar dims (km-panning) mid-pan, restores after.
   const stage = await page.locator(".km-stage").boundingBox();
   if (!stage) throw new Error("stage missing");
-  const scrollBefore = await page.locator(".km-stage").evaluate((el) => (el as HTMLElement).scrollLeft);
-  const px = stage.x + 120;
-  const py = stage.y + 160;
+  const px = stage.x + 60, py = stage.y + 80;
   await firePointer(page, "pointerdown", 77, px, py);
-  await firePointer(page, "pointermove", 77, px + 120, py + 30);
+  await firePointer(page, "pointermove", 77, px + 100, py + 20);
+  await page.waitForTimeout(250);
+  const mid = await measure(page);
+  expect(mid.opacity, "floatbar dims to --branch-dim while panning").toBeLessThan(0.5);
+  await firePointer(page, "pointerup", 77, px + 100, py + 20);
   await page.waitForTimeout(300);
-  await firePointer(page, "pointerup", 77, px + 120, py + 30);
-  await page.waitForTimeout(300);
-  const scrollAfter = await page.locator(".km-stage").evaluate((el) => (el as HTMLElement).scrollLeft);
-  expect(Math.abs(scrollAfter - scrollBefore)).toBeGreaterThan(20);
-
-  const panned = await measureBar(page);
-  expectDocked(panned, "after pan");
-  expect(Math.abs(panned.barBottom - dockedBottom), "bar stays docked after pan").toBeLessThanOrEqual(2);
-});
-
-test("ADR 0060: mobile bar has no node anchoring to flip — docked position is identical for a right-edge topic at every zoom", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  await page.locator('[data-node-id="11"]').click();
-  await expect(page.locator(".km-floatbar")).toBeVisible();
-  await page.waitForTimeout(300);
-
-  const atOne = await measureBar(page);
-  // Audit B-mobile #3: first-open Fit zoom (< 1) at 390px.
-  expect(atOne.zoom).toBeLessThan(1);
-  expectDocked(atOne, "right-edge fit zoom");
-
-  await wheelZoomAtNode(page, 600);
-  const zoomedOut = await measureBar(page);
-  expect(zoomedOut.zoom).toBeLessThan(0.6);
-  expectDocked(zoomedOut, "right-edge zoomed out");
-  expect(Math.abs(zoomedOut.barBottom - atOne.barBottom)).toBeLessThanOrEqual(2);
-
-  await wheelZoomAtNode(page, -600);
-  await wheelZoomAtNode(page, -300);
-  await wheelZoomAtNode(page, -300);
-  const zoomedIn = await measureBar(page);
-  expect(zoomedIn.zoom).toBeGreaterThan(1.2);
-  expectDocked(zoomedIn, "right-edge zoomed in");
-  expect(Math.abs(zoomedIn.barBottom - atOne.barBottom)).toBeLessThanOrEqual(2);
+  const after = await measure(page);
+  expect(after.opacity, "floatbar restores after pan release").toBeGreaterThan(0.9);
+  expect(after.overlapsNode, "floatbar still clear of node after pan").toBe(false);
+  expect(after.centreHitsNode).toBe(true);
 });

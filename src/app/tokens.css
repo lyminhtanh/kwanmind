@@ -115,6 +115,8 @@
   --tracking-title: -0.01em;
   --tracking-wide: 0.06em;
   --control-min: 48px;
+  --motion-fast: 150ms; /* ADR 0104 slice 2: floatbar fade while panning */
+  --floatbar-gap: var(--space-sm); /* ADR 0104 slice 2: gap between selected node and floatbar */
   --km-toast-clear: calc(var(--space-xl) * 3 + var(--space-md) + env(safe-area-inset-bottom, 0px)); /* toast bottom offset shared by .km-toast and outline scroll clearance */
   --io-rail: calc(var(--space-xl) * 9); /* ADR 0064 amend: split-pane rail ~215px from the space scale */
   --mapname-w: calc(var(--space-xl) * 8 + var(--space-sm)); /* 200px header map-name cap (default) */
