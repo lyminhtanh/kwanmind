@@ -4759,7 +4759,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             ]}
             studyLoadError={featureLoadError ? t.packageLoadError.replace("{name}", getFeatureManifest(featureLoadError.id)?.name[ui] ?? featureLoadError.id) : null}
             onStudyRetry={() => { const m = featureLoadError ? getFeatureManifest(featureLoadError.id) : null; if (m) void loadFeature(m).then((ok) => { if (ok && m.ports.includes("ui.openPanel")) { setPanelFeatureId(m.id); setPomodoroPanelOpen(true); } }); }}
-            definitionEmptyWarning={selected && !(selected.def[curLang] ?? "").trim() && map.langs.some((l) => l !== curLang && (selected.def[l] ?? "").trim()) ? t.defEmptyInLang.replace("{lang}", curLang.toUpperCase()) : null}
+            definitionOtherLang={selected && !(selected.def[curLang] ?? "").trim() ? (map.langs.find((l) => l !== curLang && (selected.def[l] ?? "").trim()) ?? null) : null}
+            definitionOtherLangName={(() => { const other = selected && !(selected.def[curLang] ?? "").trim() ? map.langs.find((l) => l !== curLang && (selected.def[l] ?? "").trim()) : undefined; if (!other) return null; return ui === "vi" ? (other === "vi" ? "tiếng Việt" : other === "en" ? "tiếng Anh" : other) : (other === "vi" ? "Vietnamese" : other === "en" ? "English" : other); })()}
             readAloud={
               loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
                 ? {
