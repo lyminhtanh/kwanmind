@@ -78,6 +78,8 @@ interface Props {
   blockedLockedReason?: string;
   blockedFilteredReason?: string;
   editHint?: string;
+  editAddChildLabel?: string;
+  editAddSiblingLabel?: string;
   editDoneLabel?: string;
   editCancelLabel?: string;
   editHintFiltered?: string;
@@ -245,7 +247,7 @@ export function OutlineView(p: Props) {
       return (
         <span className="km-ol-editwrap">
           <input
-            className="ot km-ol-edit" autoFocus value={draft} aria-label={p.editHint ?? textOf(n)}
+            className="ot km-ol-edit" autoFocus value={draft} aria-label={textOf(n)}
             onChange={(e) => setDraft(e.target.value)}
             onFocus={(e) => e.target.select()}
             onBlur={(e) => finish(e.currentTarget.value)}
@@ -283,10 +285,11 @@ export function OutlineView(p: Props) {
             }}
           />
           <span className="km-edit-actions">
+            {canEdit ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); beginFinish(n.id); const id = p.onAddChild?.(n.id, draft); if (id && id > 0) { setDraft(""); setEditing(id); } }}>{p.editAddChildLabel ?? "Thêm Chủ đề con"}</button> : null}
+            {canEdit && n.id !== 1 ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); beginFinish(n.id); const id = p.onAddSibling?.(n.id, draft); if (id && id > 0) { setDraft(""); setEditing(id); } }}>{p.editAddSiblingLabel ?? "Thêm Chủ đề cùng cấp"}</button> : null}
             <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); finish(draft); }}>{p.editDoneLabel ?? "Xong"}</button>
             <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); cancelEdit(); }}>{p.editCancelLabel ?? "Hủy"}</button>
           </span>
-          {p.editHint ? <span className="km-ol-hint">{filtered && p.editHintFiltered ? `${p.editHint} · ${p.editHintFiltered}` : p.editHint}</span> : null}
         </span>
       );
     }

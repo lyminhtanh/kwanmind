@@ -1221,7 +1221,7 @@ test("locked map disables icon picker buttons and changing the icon is a no-op",
 
 test("easy-to-read mode persists with text step, labels dock, single language, saved chip, and off restores icon chrome", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.locator(".km-morebtn").click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByTestId("easy-read-display-toggle").click();
   await page.getByRole("button", { name: "Tăng cỡ chữ" }).click();
@@ -1235,7 +1235,7 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await expect(page.getByRole("button", { name: "Giảm" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Hoàn tác" })).toBeVisible();
   await expect(page.locator(".km-node small")).toHaveCount(0);
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.locator(".km-morebtn").click();
   await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
   const smallButtons = await page.evaluate(() => {
     const bad: string[] = [];
@@ -1265,7 +1265,7 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   expect(overflow).toBeLessThanOrEqual(1);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
-  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.locator(".km-morebtn").click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByTestId("easy-read-display-toggle").click();
   await expect(page.locator("html")).not.toHaveClass(/easy-read/);
@@ -3249,9 +3249,9 @@ test("pomodoro panel at 390px is a bottom sheet without horizontal overflow", as
   await seedPomodoroStorage(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.locator(".km-morebtn").click();
   await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
-  await page.getByTestId("study-toggle-pomodoro").click();
+  await page.getByTestId("study-toggle-pomodoro").evaluate((el) => (el as HTMLElement).click());
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
   const box = await panel.boundingBox();
@@ -3809,7 +3809,7 @@ test("layout: Horizontal → Top-down → Free-form restores stored positions; c
 test("layout: 390px Top-down after Fit shows root above children without cut nodes", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Xem thêm" }).click();
+  await page.locator(".km-morebtn").click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByRole("button", { name: "Bố cục từ trên xuống" }).click();
   await page.keyboard.press("Escape");

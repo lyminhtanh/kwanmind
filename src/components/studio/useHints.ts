@@ -50,6 +50,12 @@ export interface UseHintsArgs {
   hasRootChildren: boolean;
   activeId: string;
   sel: number;
+  // Optional studio callbacks (thunks): welcome resolution (ADR 0049) and
+  // the balanced/radial first-frame fit stay in studio; the hook only
+  // decides when to invoke them. Order preserved: onLearnHint runs first.
+  onLearnHint?: (id: HintId) => void;
+  onResetHints?: () => void;
+  onBalancedFit?: () => void;
 }
 export interface HintCandidate { id: HintId; sig: string; text: string }
 
@@ -73,6 +79,8 @@ export function useHints(args: UseHintsArgs) {
   const prevEditingRef = useRef<number | null>(null);
   const prevLinkRef = useRef<number | null>(null);
   const prevViewRef = useRef<"map" | "outline">("map");
+  const lockAttemptedRef = useRef(false);
+  const balancedFitSeqRef = useRef(0);
   useEffect(() => {
     const mq = window.matchMedia("(pointer: coarse)");
     const sync = () => setIsTouchCoarse(mq.matches);
@@ -109,6 +117,7 @@ export function useHints(args: UseHintsArgs) {
   const hintAvail = (id: HintId, sig: string) =>
     !suppressedSigs.includes(sig) && (canShowHint(id) || activeHint?.sig === sig);
   const learnHint = (id: HintId) => {
+    args.onLearnHint?.(id);
     setActiveHint(null);
     setHintStore((st) => (st[id].off ? st : { ...st, [id]: { n: st[id].n, off: true } }));
   };
@@ -133,7 +142,14 @@ export function useHints(args: UseHintsArgs) {
     setSuppressedSigs([]);
     setActiveHint(null);
     handledSigRef.current = null;
+    args.onResetHints?.();
   };
+  const noteLockAttempt = () => {
+    if (!args.locked || lockAttemptedRef.current) return;
+    lockAttemptedRef.current = true;
+    setLockHintPending(true);
+  };
+  const resetLockAttempt = () => { lockAttemptedRef.current = false; };
 
   let candidate: HintCandidate | null = null;
   if (!args.focusMode && !args.showWelcome) {
@@ -184,6 +200,18 @@ export function useHints(args: UseHintsArgs) {
     // candidateSig identifies the episode; candidate itself is rebuilt each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [candidateSig]);
+  // Switching to Balanced/Radial frames the tree once (ADR 0034): fit it
+  // like a first load. The fit itself (stage/treeBounds) stays in studio
+  // via onBalancedFit; this decides once per pending seq.
+  useEffect(() => {
+    if ((args.mode !== "balanced" && args.mode !== "radial") || !modeHintPending || modeHintPending.mode !== args.mode) return;
+    if (balancedFitSeqRef.current === modeHintPending.seq) return;
+    balancedFitSeqRef.current = modeHintPending.seq;
+    args.onBalancedFit?.();
+    // onBalancedFit is rebuilt each render; modeHintPending only changes
+    // via armModeHint, which flips mode in the same commit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [args.mode, modeHintPending]);
   const armModeHint = (m: string) => {
     const seq = modeSeq + 1;
     setModeSeq(seq);
@@ -205,7 +233,7 @@ export function useHints(args: UseHintsArgs) {
     activeHint, setActiveHint,
     suppressedSigs, setSuppressedSigs,
     handledSigRef,
-    canShowHint, hintAvail, learnHint, dismissHint,
+    canShowHint, hintAvail, learnHint, dismissHint, noteLockAttempt, resetLockAttempt, lockAttemptedRef,
     endCrosslinkEpisode, bumpHintShown, retireActiveHint, resetHints,
   };
 }
