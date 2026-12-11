@@ -118,15 +118,12 @@ import {
   isImeComposing,
   normalizeEditDraft,
   pickTopic,
-  redoSession,
   replaceAllSession,
   setDefinitionDraft,
   setEditDraft,
   splitTopicSession,
   toggleLinkFrom,
-  undoSession,
   jumpToSession,
-  historyCapStatus,
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
@@ -239,6 +236,7 @@ import {
   subscribeStored,
 } from "./studio/storage";
 import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
+import { cloudFileSupport, ensureWritePermission, writeToHandle } from "./studio/cloudFile";
 import { useTemplates } from "./studio/useTemplates";
 import { useFeaturePanels, FEATURES_ENABLED_KEY } from "./studio/useFeaturePanels";
 import { useGuideFlow } from "./studio/useGuideFlow";
@@ -270,11 +268,6 @@ function readHullPrefs(): Record<string, boolean> {
   return {};
 }
 
-function cloudFileSupport(): boolean {
-  if (typeof window === "undefined") return false;
-  const w = pickerWindow();
-  return typeof w.showOpenFilePicker === "function" && typeof w.showSaveFilePicker === "function";
-}
 // ADR 0083: header cloud status must not branch on window during render —
 // server snapshot is false, hydration swaps in the real support verdict.
 function readCloudHeaderSupported(): boolean {
@@ -337,9 +330,12 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const { session, setSession, historyOpen, setHistoryOpen, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active);
-  const histWarnedRef = useRef<string | null>(null);
-  const histQuotaRef = useRef<string | null>(null);
+  const { session, setSession, undo, redo, historyOpen, setHistoryOpen, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
+    locked: active.locked === true,
+    noteLockAttempt: () => noteLockAttempt(),
+    feedback: (msg, err) => ioFeedback(msg, err),
+    strings: () => ({ histPersistFailed: t.histPersistFailed, histCapNearToast: t.histCapNearToast }),
+  });
   const { map, sel, multi, editing, editDraft: editText, editSelectAll, linkFrom } = session;
   const {
     ui, setUi, setUiOverride, easyRead, setEasyRead, textScale, setTextScale, savedChip,
@@ -980,22 +976,6 @@ export function MindmapStudio() {
     ttsStopKeyRef.current = key;
   }, [sel, locked, presentation]);
 
-  const undo = () => {
-    if (locked) {
-      noteLockAttempt();
-      return;
-    }
-    setSession(undoSession);
-  };
-
-  const redo = () => {
-    if (locked) {
-      noteLockAttempt();
-      return;
-    }
-    setSession(redoSession);
-  };
-
   // Find-and-replace (PO-FR): one commitMap step via the session wrapper;
   // the topic being edited is excluded there and counted as skipped.
   const findReplaceAll = (query: string, replacement: string, exactMatch: boolean) => {
@@ -1591,13 +1571,13 @@ export function MindmapStudio() {
   // stage bottom, so narrow canvases need extra bottom scroll room or the
   // lowest nodes can never be scrolled clear of the dock.
   // Narrow: the mobile floatbar docks above the dock (ADR 0060), so scroll room must clear both overlays.
-  const canvasBottomPad = dockH + 16 + (narrow480 ? 64 : 0);
+  const canvasBottomPad = dockH + 16 + (narrow480 ? 64 : 0) + (active.id === "sample" && view === "map" ? 160 : 0);
   const canvasH =
     Math.max(320, ...sizedVisible.map((n) => n.y + n.height + canvasBottomPad)) +
     (editing !== null ? kbInset : 0);
 
   const [minimapHintSeen, setMinimapHintSeen] = useState(false);
-  const minimapShow = view === "map" && shouldShowMinimap({
+  const minimapShow = view === "map" && !railOpen && shouldShowMinimap({
     treeBounds, stageW: stageView.w, stageH: stageView.h,
     viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024,
     zoom: zoomLevel, presenting: !!presentation, editing: editing !== null,
@@ -1629,7 +1609,24 @@ export function MindmapStudio() {
   const lastFitZoomRef = useRef<number | null>(null);
   const applyFitToStage = (stage: HTMLDivElement) => {
     if (!treeBounds) return;
-    const fit = fitView(treeBounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: dockHRef.current + 16 });
+    // Audit A-desktop #2: the persistent Bản mẫu chip sits above the dock at
+    // the bottom-left (globals.css: bottom space-xl*7), so a fit that only
+    // clears the dock still slides the lowest Nhánh under that chip on first
+    // load. While the Bản mẫu is open, reserve the chip's band (measured from
+    // the DOM, so it tracks the token-driven CSS) in the bottom inset; the
+    // matching canvasBottomPad room above keeps the fit scroll unclamped.
+    let bottomInset = dockHRef.current + 16;
+    if (active.id === "sample" && view === "map" && !focusMode && !presentation) {
+      const chip = stage.ownerDocument.querySelector(".km-samplechip");
+      if (chip) {
+        const sr = stage.getBoundingClientRect();
+        const cr = chip.getBoundingClientRect();
+        bottomInset = Math.max(bottomInset, sr.bottom - cr.top + 40);
+      } else {
+        bottomInset += 160;
+      }
+    }
+    const fit = fitView(treeBounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: bottomInset });
     lastFitZoomRef.current = fit.zoom;
     zoomRef.current = fit.zoom;
     pendingScrollRef.current = {
@@ -1701,18 +1698,28 @@ export function MindmapStudio() {
   // width (push layout), so a view still sitting at the last Fit zoom re-fits
   // with the 24px FIT_INSETS. A manually zoomed/panned view is left alone, and
   // plain viewport resizes keep the PO-CV4 centre-preserve behaviour above.
-  const prevLibOpenRef = useRef(libOpen);
+  // Audit A#4 (minimal scope): opening/closing Thư viện must not change zoom.
+  // The ADR 0076 auto-refit on libOpen toggle is removed; the wide sidebar still
+  // pushes the canvas via CSS. Full modeless conversion remains out of scope.
+
+  // Audit C-detail #1 (Cao): opening the Ngăn chi tiết docks a right column
+  // (grid) and shrinks the stage, but the camera kept the full-stage fit, so
+  // the Chủ đề gốc slid off-screen left. On wide screens, re-fit the whole
+  // visible tree into the remaining area whenever the panel opens; the rAF
+  // lets the grid commit first so stage.clientWidth is the remaining width.
+  const prevRailOpenRef = useRef(railOpen);
   useEffect(() => {
-    const was = prevLibOpenRef.current;
-    prevLibOpenRef.current = libOpen;
-    if (was === libOpen || typeof window === "undefined" || !window.matchMedia("(min-width: 901px)").matches) return;
+    const was = prevRailOpenRef.current;
+    prevRailOpenRef.current = railOpen;
+    if (was === railOpen || !railOpen || typeof window === "undefined" || !window.matchMedia("(min-width: 901px)").matches) return;
     if (view !== "map" || presentation) return;
-    const lastFit = lastFitZoomRef.current;
-    if (lastFit === null || Math.abs(zoomRef.current - lastFit) > 1e-6) return;
-    const stage = stageRef.current;
-    if (stage) applyFitToStage(stage);
+    const raf = window.requestAnimationFrame(() => {
+      const stage = stageRef.current;
+      if (stage) applyFitToStage(stage);
+    });
+    return () => window.cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [libOpen]);
+  }, [railOpen]);
 
   const animatePresentationTo = (targetZoom: number, targetX: number, targetY: number) => {
     const stage = stageRef.current;
@@ -2600,22 +2607,6 @@ export function MindmapStudio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- panel-open check keyed on map/file/trace, not every edit
   }, [ioOpen, active.id, activeDriveFileId, activeDriveTrace]);
 
-  const ensureWritePermission = async (handle: CloudHandleLike): Promise<boolean> => {
-    if (!handle.queryPermission && !handle.requestPermission) return true;
-    try {
-      const q = handle.queryPermission ? await handle.queryPermission({ mode: "readwrite" }) : "prompt";
-      if (q === "granted") return true;
-      if (q === "denied") return false;
-      return handle.requestPermission ? (await handle.requestPermission({ mode: "readwrite" })) === "granted" : false;
-    } catch {
-      return false;
-    }
-  };
-  const writeToHandle = async (handle: CloudHandleLike, content: string) => {
-    const w = await handle.createWritable();
-    await w.write(content);
-    await w.close();
-  };
   const confirmOverwrite = (fileName: string) =>
     new Promise<boolean>((resolve) => setCloudConfirm({ fileName, resolve }));
   const ioFeedback = (msg: string, err: boolean) => {
@@ -2626,22 +2617,6 @@ export function MindmapStudio() {
     lib, map, activeName: active.name, ui, t, userTemplates, setUserTemplates,
     setLibEdited, ioFeedback, markWelcome, newMapId, textOf,
   });
-  // ADR 0041 amend: quota-fail toast once per map/session; near-cap toast once until below 70%.
-  useEffect(() => {
-    if (!histPersistFailed) return;
-    const key = `quota:${active.id}`;
-    if (histQuotaRef.current === key) return;
-    histQuotaRef.current = key;
-    ioFeedback(t.histPersistFailed, true);
-  }, [histPersistFailed, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const st = historyCapStatus(session);
-    const key = `cap:${active.id}`;
-    if (st.steps < Math.floor(st.ramCap * 0.7) && histWarnedRef.current === key) histWarnedRef.current = null;
-    if (!st.near || histWarnedRef.current === key) return;
-    histWarnedRef.current = key;
-    ioFeedback(t.histCapNearToast.replace("{n}", String(st.steps)).replace("{cap}", String(st.ramCap)), true);
-  }, [session.undoStack.length, session.redoStack.length, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const cloudWriteError = (err: unknown, fileName: string) => {
     const name = err instanceof Error ? err.name : "";
     setCloudLastErrorKind("error");
@@ -2774,10 +2749,11 @@ export function MindmapStudio() {
         ioFeedback(t.cloudDiscoverLinked.replace("{name}", cand.name), false);
         return;
       }
-      // eslint-disable-next-line react-hooks/purity -- event-handler id/timestamp
+      /* eslint-disable react-hooks/purity -- event-handler id */
       const entryId = cand.entryId && !lib.entries.some((e) => e.id === cand.entryId)
         ? cand.entryId
         : (globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`);
+      /* eslint-enable react-hooks/purity */
       const name = cand.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
       const flushed = withActiveState(lib, map, active.updatedAt);
       // eslint-disable-next-line react-hooks/purity -- event-handler timestamp
@@ -3586,7 +3562,7 @@ export function MindmapStudio() {
   const ctxTopic = ctxMenu ? getTopic(map, ctxMenu.id) : undefined;
   const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
   const showFloatbar =
-    view === "map" && !presentation && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id);
+    view === "map" && !presentation && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id) && !ctxMenuOpen && !emptyCtxOpen;
   const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : narrow480 ? 4 : selChildren.length > 0 ? 6 : 5;
   // The floatbar is a child of .km-canvas but OUTSIDE the scale(zoomLevel)
   // world div, so its left/top are outer-canvas pixels (world coords times
@@ -5068,7 +5044,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       style={{
                         position: "fixed",
                         left: Math.max(8, Math.min(ctxMenu.x, vw - 248)),
-                        top: Math.max(8, Math.min(ctxMenu.y, Math.max(8, window.innerHeight - 500))),
+                        top: Math.max(8, ctxMenu.y),
                         zIndex: 80,
                       }}
                     >
@@ -5118,7 +5094,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       style={{
                         position: "fixed",
                         left: Math.max(8, Math.min(emptyCtxMenu.x, vw - 248)),
-                        top: Math.max(8, Math.min(emptyCtxMenu.y, Math.max(8, window.innerHeight - 500))),
+                        top: Math.max(8, emptyCtxMenu.y),
                         zIndex: 80,
                       }}
                     >
