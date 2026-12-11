@@ -1698,18 +1698,9 @@ export function MindmapStudio() {
   // width (push layout), so a view still sitting at the last Fit zoom re-fits
   // with the 24px FIT_INSETS. A manually zoomed/panned view is left alone, and
   // plain viewport resizes keep the PO-CV4 centre-preserve behaviour above.
-  const prevLibOpenRef = useRef(libOpen);
-  useEffect(() => {
-    const was = prevLibOpenRef.current;
-    prevLibOpenRef.current = libOpen;
-    if (was === libOpen || typeof window === "undefined" || !window.matchMedia("(min-width: 901px)").matches) return;
-    if (view !== "map" || presentation) return;
-    const lastFit = lastFitZoomRef.current;
-    if (lastFit === null || Math.abs(zoomRef.current - lastFit) > 1e-6) return;
-    const stage = stageRef.current;
-    if (stage) applyFitToStage(stage);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [libOpen]);
+  // Audit A#4 (minimal scope): opening/closing Thư viện must not change zoom.
+  // The ADR 0076 auto-refit on libOpen toggle is removed; the wide sidebar still
+  // pushes the canvas via CSS. Full modeless conversion remains out of scope.
 
   // Audit C-detail #1 (Cao): opening the Ngăn chi tiết docks a right column
   // (grid) and shrinks the stage, but the camera kept the full-stage fit, so
