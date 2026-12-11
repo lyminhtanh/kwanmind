@@ -204,13 +204,13 @@ test("display popover groups theme, canvas style and language; layout in Hiển 
   await page.goto("/");
   await page.getByRole("button", { name: "Xem thêm", exact: true }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await expect(page.getByRole("group", { name: "Phong cách canvas" })).toBeVisible();
-  await page.getByRole("button", { name: "Sky" }).click();
-  await expect(page.locator(".km-stage")).toHaveAttribute("data-s", "sky");
+  await expect(page.getByRole("group", { name: "Bảng phong cách" })).toBeVisible();
+  await page.locator(".km-sheet-pick", { hasText: "Bầu trời" }).click();
+  await expect(page.locator(".km-stage")).toHaveAttribute("data-s", "sky-blue");
   // ADR 0062: layout lives in the Hiển thị subpage (reached via ⋯ "Hiển thị ›" row; duplicate "Bố cục: …" row removed, synthesis #22).
   await expect(page.locator(".km-displaypop")).toContainText("Bố cục");
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("group", { name: "Phong cách canvas" })).toBeHidden();
+  await expect(page.getByRole("group", { name: "Bảng phong cách" })).toBeHidden();
   await page.keyboard.press("Escape");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
