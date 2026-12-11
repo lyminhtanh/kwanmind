@@ -83,3 +83,68 @@ test("right-click a Library row opens its existing ⋯ menu without switching th
   await expect(page.getByRole("menuitem", { name: "Đổi tên" })).toBeVisible();
   await expect(page.locator(".km-mapname").first()).toContainText(activeName!);
 });
+
+// Mobile regression (screenshot 2026-12-11): the floatbar ⋯ popover opened
+// downward from the bottom-pinned floatbar, spilling under the dock/browser
+// chrome with the last items unreachable. It must flip up, stay in the
+// viewport, scroll internally, and let Delete be tapped.
+for (const width of [360, 390]) {
+  test(`mobile ${width}px: floatbar ⋯ menu flips up, fits viewport, scrolls to Delete`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+    const node = page.locator('[data-node-id="2"]');
+    await expect(node).toBeVisible();
+    await node.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      el.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 91, clientX: cx, clientY: cy, bubbles: true, pointerType: "touch" }));
+      el.dispatchEvent(new PointerEvent("pointerup", { pointerId: 91, clientX: cx, clientY: cy, bubbles: true, pointerType: "touch" }));
+    });
+    const bar = page.locator(".km-floatbar");
+    await expect(bar).toBeVisible();
+    await bar.locator(".km-popwrap > button").click();
+    const pop = bar.locator(".km-pop").first();
+    await expect(pop).toBeVisible();
+    const vp = page.viewportSize()!;
+    const box = await pop.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(vp.width);
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(vp.height);
+    // Scroll inside the pop itself (not the page) to the last item, then tap it.
+    const del = pop.getByRole("menuitem", { name: /Xóa/ });
+    await del.scrollIntoViewIfNeeded();
+    await expect(del).toBeVisible();
+    const dbox = await del.boundingBox();
+    expect(dbox!.y).toBeGreaterThanOrEqual(0);
+    expect(dbox!.y + dbox!.height).toBeLessThanOrEqual(vp.height);
+    await del.click();
+    await expect(pop).toBeHidden();
+  });
+}
+
+test("mobile 360px: right-click ctx menu near the bottom stays in viewport and scrolls to Delete", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  const node = page.locator('[data-node-id="2"]');
+  await expect(node).toBeVisible();
+  await node.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
+  await node.click({ button: "right" });
+  const menu = page.locator("[data-ctxmenu]");
+  await expect(menu).toBeVisible();
+  const vp = page.viewportSize()!;
+  const pop = menu.locator(".km-pop");
+  const box = await pop.boundingBox();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(vp.height);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(vp.width);
+  const del = menu.getByRole("menuitem", { name: /Xóa/ });
+  await del.scrollIntoViewIfNeeded();
+  await expect(del).toBeVisible();
+  const dbox = await del.boundingBox();
+  expect(dbox!.y + dbox!.height).toBeLessThanOrEqual(vp.height);
+  await del.click();
+  await expect(menu).toBeHidden();
+});

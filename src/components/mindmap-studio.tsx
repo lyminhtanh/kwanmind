@@ -192,7 +192,7 @@ import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { useUiPrefs } from "./studio/useUiPrefs";
 import { useLibrarySession } from "./studio/useLibrarySession";
-import { useHints, type HintId } from "./studio/useHints";
+import { useHints } from "./studio/useHints";
 import { Sprout } from "./studio/Sprout";
 import { HintBanner } from "./studio/HintBanner";
 import {
@@ -666,13 +666,13 @@ export function MindmapStudio() {
     ro.observe(stage);
     return () => ro.disconnect();
   }, [view]);
-  const lockAttemptedRef = useRef(false);
   const lockDownRef = useRef<{ x: number; y: number } | null>(null);
   const t = STR[ui];
   const {
     activeHint, dismissHint, endCrosslinkEpisode,
-    resetHints: resetHintStore, learnHint: learnHintBase,
+    resetHints, learnHint,
     candidate, modeHintPending, armModeHint, armLevelHint, armLockHintPending, clearLockHintPending, bumpLockSeq, bumpGripSeq,
+    noteLockAttempt, resetLockAttempt, lockAttemptedRef,
   } = useHints({
     texts: {
       hintEdit: t.hintEdit, hintLink: t.hintLink, lockHint: t.lockHint, hintChild: t.hintChild,
@@ -687,6 +687,13 @@ export function MindmapStudio() {
     hasRootChildren: childrenOf(map, 1).length > 0,
     activeId: active.id,
     sel,
+    onLearnHint: (id) => { if (id === "edit" || id === "child") markWelcome("acted"); },
+    onResetHints: () => {
+      // "Show hints again" also brings back the first-open welcome line (ADR 0049).
+      try { window.localStorage.removeItem(WELCOME_KEY); } catch { /* preference only */ }
+      setWelcomeSeen(false);
+    },
+    onBalancedFit: () => { const stage = stageRef.current; if (stage) applyFitToStage(stage); },
   });
   const {
     sharedMap, sharedCreatedAt, sharedError, sharedExpired,
@@ -719,11 +726,6 @@ export function MindmapStudio() {
     setWelcomeSeen(true);
     try { window.localStorage.setItem(WELCOME_KEY, serializeWelcomeState(kind, new Date().toISOString())); } catch { /* device preference only */ }
   };
-  const learnHint = (id: HintId) => {
-    // Doing a hinted action (edit a Chủ đề, add a child) also resolves the welcome (ADR 0049).
-    if (id === "edit" || id === "child") markWelcome("acted");
-    learnHintBase(id);
-  };
   const toggleCrosslink = () => {
     if (linkFrom !== null) endCrosslinkEpisode(false);
     setSession(toggleLinkFrom);
@@ -746,11 +748,6 @@ export function MindmapStudio() {
   const collapseAllReason = collapseAllDisabled
     ? childrenOf(map, 1).length === 0 ? t.noBranchesYet : t.alreadyCollapsed
     : null;
-  const noteLockAttempt = () => {
-    if (!locked || lockAttemptedRef.current) return;
-    lockAttemptedRef.current = true;
-    armLockHintPending();
-  };
   const activeHintRefLock = activeHint?.id === "lock";
   const toggleLock = () => {
     const flushed = withActiveState(lib, map, active.updatedAt);
@@ -761,7 +758,7 @@ export function MindmapStudio() {
     if (locked) {
       if (activeHintRefLock) learnHint("lock");
       clearLockHintPending();
-      lockAttemptedRef.current = false;
+      resetLockAttempt();
     } else {
       bumpLockSeq();
     }
@@ -779,12 +776,6 @@ export function MindmapStudio() {
       setLibEdited(setLibraryEntryLayout(flushed, active.id, m));
       armModeHint(m);
     }
-  };
-  const resetHints = () => {
-    resetHintStore();
-    // "Show hints again" also brings back the first-open welcome line (ADR 0049).
-    try { window.localStorage.removeItem(WELCOME_KEY); } catch { /* preference only */ }
-    setWelcomeSeen(false);
   };
   const secondLangCode = map.langs.find((c) => c !== curLang) ?? null;
   const showSecondLine = (n: Topic): boolean =>
@@ -1107,13 +1098,24 @@ export function MindmapStudio() {
     const visibleBottom = kbInset > 0 ? vvBottom : stageRect.bottom;
     const bottomLimit = Math.min(stageRect.bottom, visibleBottom) - 12;
     if (rect.bottom > bottomLimit) {
-      stage.scrollTop += rect.bottom - bottomLimit;
+      const need = rect.bottom - bottomLimit;
+      stage.scrollTop += need;
+      const after = nodeEl.getBoundingClientRect();
+      if (after.bottom > bottomLimit) {
+        stage.style.paddingBottom = `${Math.ceil(after.bottom - bottomLimit + 24)}px`;
+        stage.scrollTop += after.bottom - bottomLimit;
+      }
     } else if (rect.top < stageRect.top + 8) {
       stage.scrollTop -= stageRect.top + 8 - rect.top;
     }
     // editText included: the auto-growing textarea can push the node's
     // bottom back under the keyboard as the person types.
   }, [editing, kbInset, vvBottom, editText]);
+  useEffect(() => {
+    if (editing !== null) return;
+    const stage = stageRef.current;
+    if (stage) stage.style.paddingBottom = "";
+  }, [editing]);
 
   const openPalette = () => {
     if (editing !== null) finishEdit();
@@ -1523,20 +1525,6 @@ export function MindmapStudio() {
     });
     return true;
   };
-
-  // Switching to Balanced frames the tree once (ADR 0034): the new
-  // arrangement has never been seen, so fit it like a first load.
-  const balancedFitSeqRef = useRef(0);
-  useEffect(() => {
-    if ((mode !== "balanced" && mode !== "radial") || !modeHintPending || modeHintPending.mode !== mode) return;
-    if (balancedFitSeqRef.current === modeHintPending.seq) return;
-    balancedFitSeqRef.current = modeHintPending.seq;
-    const stage = stageRef.current;
-    if (stage) applyFitToStage(stage);
-    // applyFitToStage reads the current render's treeBounds; modeHintPending
-    // only changes via chooseMode, which flips mode in the same commit.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, modeHintPending]);
 
   // ADR 0076: toggling the Thư viện sidebar on wide screens changes the stage
   // width (push layout), so a view still sitting at the last Fit zoom re-fits
@@ -4177,7 +4165,7 @@ export function MindmapStudio() {
                                 rows={1}
                                 autoFocus
                                 value={editText}
-                                aria-label={t.editHint}
+                                aria-label={textOf(n)}
                                 onChange={(e) => {
                                   setSession((s) => setEditDraft(s, e.target.value));
                                   resizeEdit(e.currentTarget);
@@ -4237,10 +4225,11 @@ export function MindmapStudio() {
                                 }}
                               />
                               <span className="km-edit-actions">
+                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => commitAndAddChildSession(s, curLang, undefined, activePreset.defaultShape)); }}>{t.editAddChild}</button>
+                                {n.id !== 1 ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => commitAndAddSiblingSession(s, curLang, activePreset.defaultShape)); }}>{t.editAddSibling}</button> : null}
                                 <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); finishEdit(); }}>{t.editDone}</button>
                                 <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => cancelEditSession(s)); }}>{t.cancel}</button>
                               </span>
-                              <span className="km-ol-hint">{t.editHint}</span>
                               </>
                             ) : (
                               <>
@@ -4488,7 +4477,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       }}
                     >
                       <button className="km-popscrim" aria-label={t.moreActions} onClick={closeCtxMenu} />
-                      <div className="km-pop km-tbpop" style={{ position: "relative" }}>
+                      <div className="km-pop km-tbpop km-ctxpop" style={{ position: "relative" }}>
                         <NodeActionsMenu
                           labels={t}
                           actions={{
@@ -4538,7 +4527,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       }}
                     >
                       <button className="km-popscrim" aria-label={t.moreActions} onClick={closeEmptyCtxMenu} />
-                      <div className="km-pop km-tbpop" style={{ position: "relative" }}>
+                      <div className="km-pop km-tbpop km-ctxpop" style={{ position: "relative" }}>
                         <EmptyCanvasMenu
                           childLabel={t.child}
                           pasteLabel={canPasteAny ? (sel !== 1 ? t.pasteTopicChild : t.pasteTopicRoot) : undefined}
@@ -4718,6 +4707,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 blockedFilteredReason={t.blockedFilteredReason}
                 filteredHint={t.outlineFilteredHint}
                 editHint={t.outlineEditHint}
+                editAddChildLabel={t.editAddChild}
+                editAddSiblingLabel={t.editAddSibling}
                 editDoneLabel={t.editDone}
                 editCancelLabel={t.cancel}
                 editHintFiltered={t.outlineFilteredEditHint}
@@ -4782,7 +4773,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             ]}
             studyLoadError={featureLoadError ? t.packageLoadError.replace("{name}", getFeatureManifest(featureLoadError.id)?.name[ui] ?? featureLoadError.id) : null}
             onStudyRetry={() => { const m = featureLoadError ? getFeatureManifest(featureLoadError.id) : null; if (m) void loadFeature(m).then((ok) => { if (ok && m.ports.includes("ui.openPanel")) { setPanelFeatureId(m.id); setPomodoroPanelOpen(true); } }); }}
-            definitionEmptyWarning={selected && !(selected.def[curLang] ?? "").trim() && map.langs.some((l) => l !== curLang && (selected.def[l] ?? "").trim()) ? t.defEmptyInLang.replace("{lang}", curLang.toUpperCase()) : null}
+            definitionOtherLang={selected && !(selected.def[curLang] ?? "").trim() ? (map.langs.find((l) => l !== curLang && (selected.def[l] ?? "").trim()) ?? null) : null}
+            definitionOtherLangName={(() => { const other = selected && !(selected.def[curLang] ?? "").trim() ? map.langs.find((l) => l !== curLang && (selected.def[l] ?? "").trim()) : undefined; if (!other) return null; return ui === "vi" ? (other === "vi" ? "tiếng Việt" : other === "en" ? "tiếng Anh" : other) : (other === "vi" ? "Vietnamese" : other === "en" ? "English" : other); })()}
             readAloud={
               loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
                 ? {

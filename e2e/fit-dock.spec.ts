@@ -26,7 +26,7 @@ for (const vp of [{ width: 1200, height: 800 }, { width: 360, height: 740 }]) {
   });
 }
 
-test("Audit B-mobile #5: 360px starts with the dock OPEN (two-row, >=48px); collapse folds to the pill, tap expands", async ({ page }) => {
+test("Audit B-mobile #5: 360px starts with the dock OPEN (one row, >=48px); collapse folds to the pill, tap expands", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
