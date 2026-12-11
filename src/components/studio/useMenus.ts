@@ -1,13 +1,28 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import type { SessionState } from "@/lib/studio";
 
 export interface CtxMenuState { id: number; x: number; y: number; autoFocus: boolean }
 export interface EmptyCtxMenuState { x: number; y: number; cx: number; cy: number }
 
-/** L7 menus: pure popover/menu state + open/close helpers (no session/presentation/clipboard logic). */
-export function useMenus(args: { sel: number }) {
-  const { sel } = args;
+export interface UseMenusArgs {
+  sel: number;
+  multi: number[];
+  editing: number | null;
+  presentation: unknown;
+  learnHint: (id: "longpress") => void;
+  probeSystemClip: () => void;
+  pick: (id: number) => void;
+  setSession: Dispatch<SetStateAction<SessionState>>;
+  canvasRef: MutableRefObject<HTMLDivElement | null>;
+  zoomRef: MutableRefObject<number>;
+  panRef: MutableRefObject<unknown>;
+}
+
+/** L7 menus: popover/menu state + context-menu openers. Session/presentation/clipboard/canvas deps are passed in as args (host defines them before calling this hook). */
+export function useMenus(args: UseMenusArgs) {
+  const { sel, multi, editing, presentation, learnHint, probeSystemClip, pick, setSession, canvasRef, zoomRef, panRef } = args;
   const [morePage, setMorePage] = useState<"more" | "display" | null>(null);
   const displayOpen = morePage === "display";
   const moreOpen = morePage !== null;
@@ -66,11 +81,48 @@ export function useMenus(args: { sel: number }) {
   const shapePopOpen = shapePopSel !== null && shapePopSel === sel;
   const tbMenuOpen = tbMenuSel !== null && tbMenuSel === sel;
 
+  // Right-click / long-press / Shift+F10 context menu (ADR 0049): select the
+  // node first (keeping an existing multi-selection it belongs to), then open
+  // the shared floatbar ⋯ command list anchored at the cursor.
+  const openCtxMenu = (id: number, x: number, y: number, autoFocus = false, viaGesture = false) => {
+    if (viaGesture) learnHint("longpress");
+    if (presentation || editing === id) return;
+    void probeSystemClip();
+    if (ctxMenu && ctxMenu.id === id) {
+      closeCtxMenu();
+      return;
+    }
+    if (multi.includes(id) && multi.length > 1) {
+      setSession((s) => (s.multi.includes(id) ? { ...s, sel: id } : s));
+    } else if (sel !== id) {
+      pick(id);
+    }
+    setTbMenuSel(null);
+    setIconPopSel(null);
+    setShapePopSel(null);
+    setCtxMenu({ id, x, y, autoFocus });
+  };
+
+  // Empty-canvas context menu (ADR 0050): same semantics as double-click on
+  // empty canvas (child of the selected topic, at the touch point in free mode).
+  const openEmptyCtxMenu = (clientX: number, clientY: number) => {
+    if (presentation || editing !== null) return;
+    void probeSystemClip();
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    cancelEmptyLongPress();
+    panRef.current = null;
+    setCtxMenu(null);
+    setTbMenuSel(null);
+    setEmptyCtxMenu({ x: clientX, y: clientY, cx: (clientX - rect.left) / zoomRef.current, cy: (clientY - rect.top) / zoomRef.current });
+  };
+
   return {
     morePage, setMorePage, displayOpen, moreOpen, displayRowRef, backBtnRef, closeMore, backToMore,
     tbMenuSel, setTbMenuSel, tbMenuOpen,
-    ctxMenu, setCtxMenu, ctxMenuOpen, closeCtxMenu,
-    emptyCtxMenu, setEmptyCtxMenu, emptyCtxOpen, closeEmptyCtxMenu,
+    ctxMenu, setCtxMenu, ctxMenuOpen, closeCtxMenu, openCtxMenu,
+    emptyCtxMenu, setEmptyCtxMenu, emptyCtxOpen, closeEmptyCtxMenu, openEmptyCtxMenu,
     emptyLongPressRef, cancelEmptyLongPress, nodeLongPressRef, ctxRef,
     iconPopSel, setIconPopSel, iconPopOpen,
     shapePopSel, setShapePopSel, shapePopOpen,
