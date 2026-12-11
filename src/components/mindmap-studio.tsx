@@ -14,7 +14,6 @@ import {
   buildPresentationSteps,
   cloneState,
   presentationVirtualState,
-  type PresentationStep,
   addCrossLink,
   addLibraryEntry,
   autoLayout,
@@ -252,33 +251,12 @@ import {
 } from "./studio/storage";
 import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
 import { useGuideFlow } from "./studio/useGuideFlow";
+import { usePresentation, type PresentationRestore, type PresentationSession } from "./studio/usePresentation";
 import { useSharedMap } from "./studio/useSharedMap";
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
 const TTS_MANIFEST = getFeatureManifest("tts") as FeatureManifest;
 const DUE_MANIFEST = getFeatureManifest("due-reminders") as FeatureManifest;
-interface PresentationSession {
-  snapshotState: MapState;
-  maxLevel: number;
-  collapsedAtEntry: number[];
-  lang: string;
-  steps: PresentationStep[];
-  scopeRootId: number | null;
-  scopeKind: "whole" | "branch" | "topic";
-  mode: LayoutMode;
-  restore: {
-    zoom: number;
-    scrollLeft: number;
-    scrollTop: number;
-    sel: number;
-    multi: number[];
-    view: "map" | "outline";
-    focusMode: boolean;
-    railOpen: boolean;
-    ui: UiLang;
-    curSel: string | null;
-  };
-}
 const FEATURES_ENABLED_KEY = "kwanmind.features.v1";
 /** Per-Bản-đồ branch-hull toggle on this device only (ADR 0036): mapId → on.
  *  Absent = on (default). Never in the File bản đồ, undo, or cloud. */
@@ -657,28 +635,27 @@ export function MindmapStudio() {
   const featureHandlesRef = useRef<Map<string, FeatureHandle>>(new Map());
   const pomodoroToastTimerRef = useRef<number | null>(null);
   const featureAutoLoadRef = useRef(false);
-  const [presentation, setPresentation] = useState<PresentationSession | null>(null);
   // Branch focus (PO-BF, ADR 0040): session-only view state, never stored.
   const [focusedBranchId, setFocusedBranchId] = useState<number | null>(null);
   const [bfEntryId, setBfEntryId] = useState(active.id);
   if (bfEntryId !== active.id) { setBfEntryId(active.id); setFocusedBranchId(null); }
-  const [presentIndex, setPresentIndex] = useState(0);
-  const [presentNotesOn, setPresentNotesOn] = useState(false);
-  const [presentChromeVisible, setPresentChromeVisible] = useState(true);
-  const [presentAnimMs, setPresentAnimMs] = useState(0);
-  const presentationRef = useRef<PresentationSession | null>(null);
-  const presentResumeEntryRef = useRef(active.id);
-  const presentResumeRef = useRef<Map<string, number | null>>(new Map());
-  useEffect(() => {
-    if (presentResumeEntryRef.current !== active.id) {
-      presentResumeEntryRef.current = active.id;
-      presentResumeRef.current.clear();
-    }
-  }, [active.id]);
-  const presentChromeTimerRef = useRef<number | null>(null);
-  const presentAnimTokenRef = useRef(0);
-  const presentTouchRef = useRef<{ x: number; y: number; id: number; onNode: boolean } | null>(null);
-  const presentRestoreScrollRef = useRef<{ left: number; top: number } | null>(null);
+  const {
+    presentation, setPresentation,
+    presentIndex, setPresentIndex,
+    presentNotesOn, setPresentNotesOn,
+    presentChromeVisible, setPresentChromeVisible,
+    presentAnimMs, setPresentAnimMs,
+    presentationRef, presentResumeRef, presentAnimTokenRef, presentTouchRef, presentRestoreScrollRef,
+    pokePresentChrome, goPresentStep, goPresentNextBranch, exitPresentation, handlePresentKey,
+  } = usePresentation({
+    activeId: active.id,
+    zoomLevel,
+    view,
+    stageRef,
+    frameStep: (index) => framePresentationStep(index),
+    restorePresentation: (restore) => restorePresentation(restore),
+  });
+  // restore scroll sau khi exitPresentation chạy ở effect trong usePresentation (presentRestoreScrollRef chung).
   useEffect(() => {
     let alive = true;
     listCloudLinks().then((rs) => {
@@ -740,6 +717,7 @@ export function MindmapStudio() {
   const [rootMargin, setRootMargin] = useState({ l: 0, t: 0 });
   const dragRef = useRef<DragState | null>(null);
   const dragAbortRef = useRef<(() => void) | null>(null);
+
   const stageSizeRef = useRef<{ w: number; h: number } | null>(null);
   const preserveCenterRef = useRef(false);
   const prevFocusRef = useRef(false);
@@ -1101,7 +1079,6 @@ export function MindmapStudio() {
     pomodoroUiRef.current = ui;
     pomodoroLockedRef.current = locked;
     pomodoroCommitRef.current = commit;
-    presentationRef.current = presentation;
   });
 
   // Read-aloud (ADR 0047): stop speech when the selected topic changes,
@@ -1519,49 +1496,7 @@ export function MindmapStudio() {
     frReturnRef.current?.focus();
   };
 
-  const pokePresentChrome = () => {
-    setPresentChromeVisible(true);
-    if (presentChromeTimerRef.current !== null) window.clearTimeout(presentChromeTimerRef.current);
-    presentChromeTimerRef.current = window.setTimeout(() => setPresentChromeVisible(false), 3000);
-  };
-
-  const goPresentStep = (next: number) => {
-    const sess = presentationRef.current;
-    if (!sess) return;
-    setPresentIndex(Math.max(0, Math.min(sess.steps.length, next)));
-    setPresentNotesOn(false); // notes are per-step (Ghi chú người trình bày); never leak to next step
-    pokePresentChrome();
-  };
-
-  const goPresentNextBranch = () => {
-    const sess = presentationRef.current;
-    if (!sess) return;
-    const idx = presentationNextBranchIndex(sess.snapshotState, sess.steps, presentIndex, sess.scopeRootId);
-    if (idx >= sess.steps.length) return; // last branch: blocked no-op, never ends the walk
-    goPresentStep(idx);
-  };
-
-  const exitPresentation = () => {
-    const sess = presentationRef.current;
-    if (!sess) return;
-    // ADR 0087 section 4: remember last topic step per map+scope, session-only.
-    const lastStep = sess.steps[Math.min(presentIndex, sess.steps.length - 1)];
-    presentResumeRef.current.set(
-      `${active.id}:${sess.scopeRootId ?? "all"}`,
-      lastStep?.kind === "topic" ? lastStep.topicId : null,
-    );
-    presentationRef.current = null;
-    presentAnimTokenRef.current += 1;
-    setPresentation(null);
-    setPresentNotesOn(false);
-    if (document.fullscreenElement) {
-      try {
-        void document.exitFullscreen().catch(() => undefined);
-      } catch {
-        // Already leaving fullscreen; state restore continues regardless.
-      }
-    }
-    const r = sess.restore;
+  const restorePresentation = (r: PresentationRestore) => {
     zoomRef.current = r.zoom;
     setZoomLevel(r.zoom);
     setSession((s) => ({ ...s, sel: r.sel, multi: r.multi, editing: null, editDraft: "" }));
@@ -1571,53 +1506,6 @@ export function MindmapStudio() {
     setUiOverride(r.ui);
     setCurSel(r.curSel);
     presentRestoreScrollRef.current = r.view === "map" ? { left: r.scrollLeft, top: r.scrollTop } : null;
-  };
-
-  const handlePresentKey = (e: KeyboardEvent) => {
-    const sess = presentationRef.current;
-    if (!sess) return;
-    pokePresentChrome();
-    if (e.key === "Escape") {
-      e.preventDefault();
-      // Leaving browser fullscreen (Esc) stays in presentation in-app; a second Esc (non-fullscreen) exits.
-      if (document.fullscreenElement) {
-        try { void document.exitFullscreen().catch(() => undefined); } catch { exitPresentation(); }
-        return;
-      }
-      exitPresentation();
-      return;
-    }
-    const ae = document.activeElement as HTMLElement | null;
-    if (
-      (e.key === " " || e.key === "Enter") &&
-      ae &&
-      (ae.dataset?.kmPresentExit !== undefined || ae.dataset?.kmPresentAgain !== undefined)
-    ) {
-      return;
-    }
-    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " " || e.key === "Enter") {
-      e.preventDefault();
-      goPresentStep(presentIndex + 1);
-    } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
-      e.preventDefault();
-      goPresentStep(presentIndex - 1);
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      goPresentStep(0);
-    } else if (e.key === "End") {
-      e.preventDefault();
-      goPresentStep(sess.steps.length - 1);
-    } else if ((e.key === "b" || e.key === "B") && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      e.preventDefault();
-      goPresentNextBranch();
-    } else if ((e.key === "n" || e.key === "N") && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      const step = sess.steps[Math.min(presentIndex, sess.steps.length - 1)];
-      if (step.kind === "topic") {
-        const topic = getTopic(sess.snapshotState, step.topicId);
-        const def = topic ? (topic.def[sess.lang] ?? topic.def[sess.snapshotState.langs[0]] ?? "").trim() : "";
-        void def; setPresentNotesOn((v) => !v);
-      }
-    }
   };
 
   // Keyboard editing of topics (mockup Shortcuts table).
@@ -2141,47 +2029,6 @@ export function MindmapStudio() {
       // No fullscreen here: the in-app stage below is the silent fallback.
     }
   };
-
-  useEffect(() => {
-    if (presentation) framePresentationStep(presentIndex);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presentation, presentIndex]);
-
-  useEffect(() => {
-    if (!presentation) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- show the bar immediately on entry, then the 3s timer owns it
-    pokePresentChrome();
-    const poke = () => pokePresentChrome();
-    window.addEventListener("pointermove", poke);
-    window.addEventListener("pointerdown", poke);
-    return () => {
-      window.removeEventListener("pointermove", poke);
-      window.removeEventListener("pointerdown", poke);
-      if (presentChromeTimerRef.current !== null) window.clearTimeout(presentChromeTimerRef.current);
-    };
-  }, [presentation]);
-
-  useEffect(() => {
-    const onFs = () => {
-      if (!presentationRef.current) return;
-      // Leaving fullscreen stays in presentation in-app (silent fallback stage); only Exit/Esc-outside-fullscreen ends it.
-      framePresentationStep(presentIndex);
-      pokePresentChrome();
-    };
-    document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presentation, presentIndex]);
-
-  useEffect(() => {
-    if (presentation) return;
-    const pend = presentRestoreScrollRef.current;
-    const stage = stageRef.current;
-    if (!pend || !stage) return;
-    stage.scrollLeft = pend.left;
-    stage.scrollTop = pend.top;
-    presentRestoreScrollRef.current = null;
-  }, [presentation, zoomLevel, view]);
 
   const fitDoneRef = useRef(false);
   // PO-MB3: a narrow first load of a large tree opens in the outline; the
