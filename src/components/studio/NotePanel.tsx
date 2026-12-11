@@ -79,6 +79,8 @@ interface Props {
   studyLoadError?: string | null;
   onStudyRetry?: () => void;
   definitionEmptyWarning?: string | null;
+  definitionOtherLang?: string | null;
+  definitionOtherLangName?: string | null;
 }
 
 export function NotePanel({
@@ -138,6 +140,8 @@ export function NotePanel({
   studyLoadError,
   onStudyRetry,
   definitionEmptyWarning,
+  definitionOtherLang,
+  definitionOtherLangName,
 }: Props) {
   const [urlError, setUrlError] = useState(false);
   const [pendingMediaRemove, setPendingMediaRemove] = useState<"image" | string | null>(null);
@@ -145,7 +149,8 @@ export function NotePanel({
   const keepMediaBtnRef = useRef<HTMLButtonElement | null>(null);
   const [pendingKey, setPendingKey] = useState("");
   const crumbsKey = crumbs.join(">") + "|" + definition;
-  if (pendingKey !== crumbsKey) { setPendingKey(crumbsKey); if (pendingMediaRemove !== null) setPendingMediaRemove(null); }
+  const [secondaryOpenMobile, setSecondaryOpenMobile] = useState(false);
+  if (pendingKey !== crumbsKey) { setPendingKey(crumbsKey); if (pendingMediaRemove !== null) setPendingMediaRemove(null); if (secondaryOpenMobile) setSecondaryOpenMobile(false); }
   useEffect(() => { if (pendingMediaRemove !== null) keepMediaBtnRef.current?.focus(); }, [pendingMediaRemove]);
   const [dueError, setDueError] = useState(false);
   const [dueReset, setDueReset] = useState(0);
@@ -190,7 +195,7 @@ export function NotePanel({
       return next;
     });
   };
-  useEffect(() => { measureRail(); }, [groupsOpen, outlineOpen, dueOpen, hintOpen]);
+  useEffect(() => { measureRail(); }, [groupsOpen, outlineOpen, dueOpen, hintOpen, secondaryOpenMobile]);
   useEffect(() => {
     const el = railRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -302,11 +307,12 @@ export function NotePanel({
           onChange={(e) => onDefinitionChange(e.target.value)}
           onKeyDown={onDefinitionKeyDown}
         />
-        {definitionEmptyWarning ? <div className="km-lb" role="note" style={{ marginTop: 4 }}>{definitionEmptyWarning}</div> : null}
+        {definitionOtherLang ? (() => { const code = definitionOtherLang.toUpperCase(); const langName = definitionOtherLangName ?? code; const msg = t.defInOtherLang.replace("{langName}", langName).replace("{code}", code); return (<div className="km-lb km-def-other" role="note" data-testid="def-other-lang-hint" style={{ marginTop: 4 }}>{msg}{" "}<button type="button" data-testid="def-other-lang-switch" aria-label={msg} onClick={() => onLangChange(definitionOtherLang)} style={{ minHeight: "var(--control-min)" }}>{code}</button></div>); })() : definitionEmptyWarning ? <div className="km-lb" role="note" style={{ marginTop: 4 }}>{definitionEmptyWarning}</div> : null}
+        <div className="km-rail-langdepth">
         {langs.length > 1 ? (
-          <>
+          <div className="km-rail-langrow">
           <div className="km-lb" style={{ marginTop: 10, marginBottom: 4 }}>{t.languageGroup}: {curLang.toUpperCase()}</div>
-          <div className="km-seg" role="group" aria-label={t.languageGroup}>
+          <div className="km-seg km-rail-seg" role="group" aria-label={t.languageGroup}>
             {langs.map((lang) => (
               <button
                 key={lang}
@@ -318,9 +324,9 @@ export function NotePanel({
               </button>
             ))}
           </div>
-          </>
+          </div>
         ) : null}
-        <label className="km-lb">
+        <label className="km-lb km-rail-level">
           {t.level}{" "}
           <select
             aria-label={t.levelSelectLabel}
@@ -336,8 +342,11 @@ export function NotePanel({
             ))}
           </select>
         </label>
+        </div>
         <div className="km-lb" role="note" data-testid="shown-depth-note" style={{ marginTop: 4 }}>{t.shownDepthNote}</div>
         {parentLevel > 1 && !selectedIsRoot ? <div className="km-lb" role="note" data-testid="level-below-parent-note" style={{ marginTop: 4 }}>{t.levelBelowParentLocked.replace("{parent}", String(parentLevel))}</div> : null}
+        <button type="button" className="km-rail-secondary-toggle" data-testid="rail-secondary-toggle" aria-expanded={secondaryOpenMobile} aria-controls="km-rail-secondary" onClick={() => setSecondaryOpenMobile((v) => !v)} style={{ minHeight: 48, width: "100%", marginTop: 8, textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>{t.moreActions}</button>
+        <div id="km-rail-secondary" className={`km-rail-secondary${secondaryOpenMobile ? " open" : ""}`}>
         <button type="button" className={`km-info-btn${hintOpen ? " on" : ""}`} aria-label={t.hintLevel} title={t.hintLevel} aria-expanded={hintOpen} aria-controls="km-hint-level" onClick={() => setHintOpen((v) => !v)} style={{ marginTop: 2 }}><span aria-hidden="true">ⓘ</span> {t.explainLevel}</button>
         {hintOpen ? <div id="km-hint-level" className="km-lb" role="note" style={{ marginTop: 4 }}>{t.hintLevel}</div> : null}
         {onDueChange ? (
@@ -592,6 +601,7 @@ export function NotePanel({
             </>) : null}
           </div>
         ) : null}
+        </div>
       </div>
       <button type="button" data-testid="rail-outline-toggle" aria-expanded={outlineOpen} aria-controls="km-rail-outline" onClick={() => setOutlineOpen((v) => !v)} style={{ minHeight: 48, width: "100%", textAlign: "left", marginTop: 16, whiteSpace: "normal", overflowWrap: "break-word" }}>
         {t.outlineAside.replace("{n}", String(rows.length))}

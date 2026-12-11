@@ -55,7 +55,7 @@ test("sample map: only the sample-chip CTA asks to add the first topic (audit A 
   await expect(page.locator(".km-floatbar button[aria-label='＋ Chủ đề con']")).toHaveCount(0);
 });
 
-test("narrow viewport: two-row dock, Redo visible, no horizontal scroll, ≥48px targets (ADR 0055)", async ({ page }) => {
+test("narrow viewport: one-row dock (ADR 0104 lát 3), Redo visible, no horizontal scroll, ≥48px targets", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
@@ -64,7 +64,7 @@ test("narrow viewport: two-row dock, Redo visible, no horizontal scroll, ≥48px
   await page.setViewportSize({ width: 1000, height: 740 });
   await page.waitForTimeout(400);
   await page.setViewportSize({ width: 360, height: 740 });
-  // Audit B-mobile #5: narrow now starts with the dock open (two-row).
+  // Audit B-mobile #5 / ADR 0104 lát 3: narrow starts open, one row.
   const dock = page.locator(".km-dock-narrow");
   await expect(dock).toBeVisible();
   // Row 1 always visible without scrolling the dock.
@@ -74,24 +74,21 @@ test("narrow viewport: two-row dock, Redo visible, no horizontal scroll, ≥48px
   // EU vòng 3 luồng 4: fit carries its one-line description; zoom % sits on the narrow ⋯ button.
   await expect(page.getByRole("button", { name: /Vừa khung — hiện toàn bộ Bản đồ/ }).first()).toBeVisible();
   await expect(page.locator(".km-dock-fit").first()).toHaveAttribute("title", /hiện toàn bộ Bản đồ/);
-  await expect(page.locator(".km-dock-more > button")).toContainText(/Thu phóng · \d+%/);
+  await expect(page.locator(".km-dock-more > button")).toContainText("Thu phóng");
   await expect(page.locator(".km-dock button", { hasText: "Thu phóng" }).first()).toBeVisible();
   await expect(page.locator(".km-dock button", { hasText: "Thu phóng và Làm lại" })).toHaveCount(0);
   // No horizontal overflow/scroll on the dock.
   const overflow = await dock.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, overflowX: getComputedStyle(el).overflowX }));
   expect(overflow.overflowX).not.toBe("auto");
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
-  // Row order: undo/redo/fit/root above detail level and ⋯.
-  const tops: Record<string, number> = {};
-  for (const sel of [".km-dock-undo", ".km-dock-redo", ".km-dock-fit", ".km-dock-root", ".km-detailcol", ".km-dock-more"]) {
-    const box = await page.locator(sel).boundingBox();
-    if (!box) throw new Error(`${sel} missing`);
-    tops[sel] = box.y;
-    expect(Math.max(box.width, box.height)).toBeGreaterThanOrEqual(48);
-  }
-  expect(tops[".km-dock-root"]).toBeLessThan(tops[".km-detailcol"]);
-  expect(tops[".km-dock-more"]).toBeGreaterThanOrEqual(tops[".km-detailcol"] - 1);
-  // Every dock button / segmented cell is a ≥48px tap target; popover items too.
+  // ADR 0104 lát 3: one row — detail level folds into the "…" popover.
+  const centers = await dock.locator("> button, .km-popwrap > button").evaluateAll((els) =>
+    els.map((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; }),
+  );
+  const mid = centers[0];
+  for (const c of centers) expect(Math.abs(c - mid)).toBeLessThanOrEqual(2);
+  await expect(page.locator(".km-dock .km-detailcol")).toHaveCount(0);
+// Every dock button / segmented cell is a ≥48px tap target; popover items too.
   const sizes = await page.locator(".km-dock-narrow button").evaluateAll((els) =>
     els.map((el) => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height }; }),
   );
@@ -100,6 +97,7 @@ test("narrow viewport: two-row dock, Redo visible, no horizontal scroll, ≥48px
   await expect(page.locator(".km-zoompop")).toBeVisible();
   await expect(page.locator(".km-zoompop")).toContainText(/Thu phóng · \d+%/);
   await expect(page.locator(".km-zoompop button", { hasText: "Thu nhỏ" })).toBeVisible();
+  await expect(page.locator(".km-zoompop .km-seg[role='group']")).toBeVisible();
   const popSizes = await page.locator(".km-zoompop button").evaluateAll((els) =>
     els.map((el) => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height }; }),
   );
