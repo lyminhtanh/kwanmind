@@ -474,7 +474,11 @@ html.easy-read .km-guide { font-size: calc(var(--text-easy) * var(--text-scale, 
   .km-main.lib-open .km-drawerscrim { left: min(92vw, 360px); }
   .km-main.lib-open .km-dockw { left: min(92vw, 360px); }
 }
-.km-libdrawerhead { display: flex; align-items: center; justify-content: space-between; }
+.km-libdrawerhead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+.km-libdrawerheadbtns { display: inline-flex; align-items: center; gap: var(--space-xs); flex: none; }
+.km-libtrashtoggle { display: inline-flex; align-items: center; gap: var(--space-xs); min-width: auto; padding-inline: var(--space-sm); }
+.km-libtrashbadge { font-size: var(--text-caption); }
+.km-libactive { font-size: var(--text-caption); }
 .km-libdrawerbtns { display: flex; gap: var(--space-sm); }
 .km-libsearch { display: flex; gap: var(--space-xs); align-items: center; }
 .km-libsearch input { flex: 1; min-width: 0; }
