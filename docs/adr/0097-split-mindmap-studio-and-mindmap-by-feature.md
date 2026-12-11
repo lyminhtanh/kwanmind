@@ -52,9 +52,9 @@ audit C mục 2/3/7/9 ([PR #346](https://github.com/lyminhtanh/kwanmind/pull/346
 audit B-mobile mục 1/3/5 ([PR #347](https://github.com/lyminhtanh/kwanmind/pull/347)),
 audit C low mục 4/6/11/12/13 ([PR #349](https://github.com/lyminhtanh/kwanmind/pull/349)),
 audit A mục 6-8 ([PR #350](https://github.com/lyminhtanh/kwanmind/pull/350)),
-audit B #6 ([PR #351](https://github.com/lyminhtanh/kwanmind/pull/351)).
-Đang mở (đọc lúc 2026-12-11T03:48Z): cập nhật Tiến độ trước đó ([PR #354](https://github.com/lyminhtanh/kwanmind/pull/354));
-refactor(0097) extract cloud save/open/persist vào `useCloudLink` (L6 lát 4) ([PR #355](https://github.com/lyminhtanh/kwanmind/pull/355)).
+audit B #6 ([PR #351](https://github.com/lyminhtanh/kwanmind/pull/351)),
+cập nhật Tiến độ trước đó ([PR #354](https://github.com/lyminhtanh/kwanmind/pull/354)).
+Đang mở (đọc lúc 2026-12-11T04:11Z): refactor(0097) extract cloud save/open/persist vào `useCloudLink` (L6 lát 4) ([PR #355](https://github.com/lyminhtanh/kwanmind/pull/355)).
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 
