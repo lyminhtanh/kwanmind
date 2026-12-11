@@ -24,21 +24,30 @@ test("ADR 0104 slice 1: 360px floatbar labels intact, one row, inside viewport",
     // Synthetic pointer selection on node 11 (in-view after first-open Fit at
   // 360px), waiting for layout to settle first: Playwright's click action
   // kept losing the element to re-render while scrolling it into view in CI.
-  await expect(page.locator('[data-node-id="11"]')).toBeVisible();
-  // Measure + dispatch in one evaluate: separate locator calls kept losing
-  // node 11 to re-render between steps in CI (detached / never resolved).
-  await page.evaluate(() => {
-    const el = document.querySelector('[data-node-id="11"]');
-    if (!el) throw new Error("node 11 missing");
-    const r = el.getBoundingClientRect();
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    el.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 91, clientX: cx, clientY: cy, bubbles: true, pointerType: "touch" }));
-    el.dispatchEvent(new PointerEvent("pointerup", { pointerId: 91, clientX: cx, clientY: cy, bubbles: true, pointerType: "touch" }));
-  });
+  // Node 11 appears/disappears between locator calls in CI at 360px (re-render
+  // during first-open Fit), so poll: each round measures + dispatches atomically
+  // in one evaluate when the node is present, until the floatbar shows labels.
   const bar = page.locator(".km-floatbar");
-  await expect(bar).toBeVisible();
-  await expect.poll(() => bar.locator(".km-docklab").count()).toBeGreaterThanOrEqual(3);
+  await expect
+    .poll(
+      async () => {
+        const selected = await page.evaluate(() => {
+          const el = document.querySelector('[data-node-id="11"]');
+          if (!el) return false;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0) return false;
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          el.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 91, clientX: cx, clientY: cy, bubbles: true, pointerType: "touch" }));
+          el.dispatchEvent(new PointerEvent("pointerup", { pointerId: 91, clientX: cx, clientY: cy, bubbles: true, pointerType: "touch" }));
+          return true;
+        });
+        if (!selected) return 0;
+        return bar.locator(".km-docklab").count().catch(() => 0);
+      },
+      { timeout: 20000, intervals: [500] },
+    )
+    .toBeGreaterThanOrEqual(3);
   const labels = await bar.locator(".km-docklab").evaluateAll((els) =>
     els.map((el) => {
       const r = el.getBoundingClientRect();
