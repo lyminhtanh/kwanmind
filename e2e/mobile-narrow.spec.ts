@@ -199,6 +199,8 @@ test("EU vòng4 luồng6 điểm1: map-name cap widens only on wide headers, nar
 test("sample chip: close button hides it in-session and chip stays within 360px", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
+  // ADR 0103 tree opens in Dàn ý at 360px; the chip renders in Bản đồ view.
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   const chip = page.locator(".km-samplechip");
   await expect(chip).toBeVisible();
   const box = await chip.boundingBox();
