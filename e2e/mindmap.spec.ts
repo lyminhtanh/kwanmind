@@ -1769,7 +1769,7 @@ test("ADR 0060: disabled expand/collapse rows show reason, stay focusable, click
   await expect(page.getByRole("option", { name: /đã mở hết/ })).toHaveAttribute("aria-disabled", "true");
 });
 
-test("mobile floatbar at a deep right-edge topic stays clear of its parent and its buttons hit-test on top", async ({
+test("mobile floatbar at a deep right-edge topic stays clear of the selected node and its buttons hit-test on top", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1791,10 +1791,13 @@ test("mobile floatbar at a deep right-edge topic stays clear of its parent and i
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return !!hit?.closest(".km-floatbar");
   });
+  // ADR 0104 slice 2 (supersedes ADR 0060 docking): the bar anchors above the
+  // selected node (25 at the right edge) and may extend over its parent (20);
+  // the invariant is that it never covers the selected node's own box.
   const probe = await page.evaluate(() => {
     const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const barRect = document.querySelector(".km-floatbar")!.getBoundingClientRect();
-    const parentRect = document.querySelector('[data-node-id="20"]')!.getBoundingClientRect();
+    const nodeRect = document.querySelector('[data-node-id="25"]')!.getBoundingClientRect();
     const buttons = [...document.querySelectorAll(".km-floatbar > button, .km-floatbar .km-popwrap > button")].map((b) => {
       const r = b.getBoundingClientRect();
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -1804,9 +1807,9 @@ test("mobile floatbar at a deep right-edge topic stays clear of its parent and i
         nodeId: hit?.closest("[data-node-id]")?.getAttribute("data-node-id") ?? null,
       };
     });
-    return { buttons, overlapsParent: overlaps(barRect, parentRect) };
+    return { buttons, overlapsNode: overlaps(barRect, nodeRect) };
   });
-  expect(probe.overlapsParent).toBe(false);
+  expect(probe.overlapsNode).toBe(false);
   for (const b of probe.buttons) {
     expect(b.inFloatbar, `${b.aria} center must hit the floatbar button`).toBe(true);
     expect(b.nodeId).toBeNull();
