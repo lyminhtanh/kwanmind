@@ -4,6 +4,7 @@ import {
   BUILTIN_STYLESHEETS,
   DEFAULT_PRESET_ID,
   builtinStylesheetById,
+  firstRunPresetId,
   isBuiltinStylesheetId,
   legacySelectionInfo,
   migrateCanvasStylesSelection,
@@ -87,6 +88,27 @@ test("migration: preset stays, old stage maps silently, gallery/sheet/custom dow
   assert.equal(migrateCanvasStylesSelection("custom:gone", customs).selected, DEFAULT_PRESET_ID);
   assert.equal(migrateCanvasStylesSelection(undefined).selected, DEFAULT_PRESET_ID);
   assert.deepEqual(legacySelectionInfo("gallery:forest", []), { bg: "#eef5ee", name: "Rừng" });
+});
+
+test("first run: default preset tone-matches effective theme; stored choice never rewritten", () => {
+  // No stored theme (System default) + dark OS -> dark preset; light OS -> light preset.
+  assert.equal(firstRunPresetId({ prefersDark: true, hasStoredStylesheet: false }), "night");
+  assert.equal(firstRunPresetId({ prefersDark: false, hasStoredStylesheet: false }), DEFAULT_PRESET_ID);
+  assert.equal(firstRunPresetId({ prefersDark: true, hasStoredStylesheet: false, storedTheme: "auto" }), "night");
+  // An explicit stored theme wins over the OS on first run.
+  assert.equal(firstRunPresetId({ prefersDark: true, hasStoredStylesheet: false, storedTheme: "light" }), DEFAULT_PRESET_ID);
+  assert.equal(firstRunPresetId({ prefersDark: false, hasStoredStylesheet: false, storedTheme: "dark" }), "night");
+  assert.equal(firstRunPresetId({ prefersDark: false, hasStoredStylesheet: false, storedTheme: "contrast" }), "night");
+  // Already stored stylesheet: no first-run default (ADR 0102 independence).
+  assert.equal(firstRunPresetId({ prefersDark: true, hasStoredStylesheet: true }), null);
+  assert.equal(firstRunPresetId({ prefersDark: false, hasStoredStylesheet: true, storedTheme: "dark" }), null);
+  // Migration path: nothing stored + dark OS -> night; stored preset untouched.
+  assert.equal(migrateCanvasStylesSelection(null, [], { prefersDark: true }).selected, "night");
+  assert.equal(migrateCanvasStylesSelection(null, [], { prefersDark: false }).selected, DEFAULT_PRESET_ID);
+  assert.equal(migrateCanvasStylesSelection("ember", [], { prefersDark: false }).selected, "ember");
+  // Both first-run defaults pass the shipped contrast gate by construction.
+  assert.equal(builtinStylesheetById(firstRunPresetId({ prefersDark: true, hasStoredStylesheet: false })).tone, "dark");
+  assert.equal(builtinStylesheetById(firstRunPresetId({ prefersDark: false, hasStoredStylesheet: false })).tone, "light");
 });
 
 test("ADR 0102 Q5/ac8: preset default shape applies to topics created in-app, existing/imported keep theirs", () => {
