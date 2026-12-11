@@ -2513,7 +2513,7 @@ test("lock mode blocks every edit path but keeps reading open; unlocking restore
   await editor.press("Control+Enter");
   await expect(node).toContainText("Tokens đã sửa");
   await page.getByRole("button", { name: "Hoàn tác" }).click();
-  await expect(node).toContainText("Tokens");
+  await expect(node).toContainText("Miền Bắc");
   await expect(node).not.toContainText("Tokens đã sửa");
 });
 
