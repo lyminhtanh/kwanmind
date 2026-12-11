@@ -137,11 +137,7 @@ import { type ThemeMode } from "@/lib/theme";
 import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import {
-  buildMapStateFromUserTemplate,
-  checkUserTemplateSave,
   loadUserTemplatesFromStorage,
-  saveUserTemplatesToStorage,
-  snapshotAsUserTemplate,
   type UserTemplate,
 } from "@/lib/templates/user-templates";
 import {
@@ -243,6 +239,7 @@ import {
   subscribeStored,
 } from "./studio/storage";
 import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
+import { useTemplates } from "./studio/useTemplates";
 import { useFeaturePanels, FEATURES_ENABLED_KEY } from "./studio/useFeaturePanels";
 import { useGuideFlow } from "./studio/useGuideFlow";
 import { usePresentation, type PresentationRestore, type PresentationSession } from "./studio/usePresentation";
@@ -1162,65 +1159,6 @@ export function MindmapStudio() {
     setLibEdited(addLibraryEntry(flushed, entry));
     ioFeedback(t.extAiSaved.replace("{name}", name), false);
     return true;
-  };
-
-  const createMapFromTemplate = async (templateId: string) => {
-    try {
-    const { loadTemplateBody, templateIndexEntry } = await import("@/lib/templates/templates");
-    const entry_meta = templateIndexEntry(templateId);
-    if (!entry_meta) return;
-    const body = await loadTemplateBody(templateId);
-    const { buildMapStateFromTemplate } = await import("@/lib/templates/build");
-    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
-    const flushed = withActiveState(lib, map, Date.now());
-    const entry = {
-      id: newMapId(),
-      name: entry_meta.name[ui],
-      // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
-      updatedAt: Date.now(),
-      state: buildMapStateFromTemplate(body, ui),
-      folderId: null,
-    };
-    setLibEdited(addLibraryEntry(flushed, entry));
-    markWelcome("acted");
-    } catch {
-      ioFeedback(t.templateCreateError, true);
-    }
-  };
-
-  const saveCurrentAsUserTemplate = () => {
-    const name = window.prompt(t.saveTemplateNamePrompt, textOf(map.nodes.find((n) => n.parent === 0) ?? map.nodes[0]) || active.name);
-    if (name === null) return;
-    if (!name.trim()) { ioFeedback(t.templateNameRequired, true); return; }
-    const candidate = snapshotAsUserTemplate(map, name, `ut-${Date.now()}`, Date.now()); // eslint-disable-line react-hooks/purity -- event-handler timestamp/id, not render
-    const check = checkUserTemplateSave(userTemplates, candidate);
-    if (!check.ok) {
-      ioFeedback(check.reason === "topics" ? t.templateTooManyTopics : check.reason === "count" ? t.templateShelfFull : check.reason === "name" ? t.templateNameRequired : t.templateTooManyTopics, true);
-      return;
-    }
-    const next = [...userTemplates, candidate];
-    if (!saveUserTemplatesToStorage(window.localStorage, next)) { ioFeedback(t.templateNoSpace, true); return; }
-    setUserTemplates(next);
-    ioFeedback(t.templateSaved.replace("{name}", candidate.name), false);
-  };
-
-  const createMapFromUserTemplate = (templateId: string) => {
-    const tpl = userTemplates.find((x) => x.id === templateId);
-    if (!tpl) return;
-    try {
-      const flushed = withActiveState(lib, map, Date.now()); // eslint-disable-line react-hooks/purity -- event-handler timestamp, not render
-      const entry = {
-        id: newMapId(), // eslint-disable-line react-hooks/purity -- event-handler id, not render
-        name: tpl.name,
-        updatedAt: Date.now(), // eslint-disable-line react-hooks/purity -- event-handler timestamp, not render
-        state: buildMapStateFromUserTemplate(tpl, ui),
-        folderId: null,
-      };
-      setLibEdited(addLibraryEntry(flushed, entry));
-      markWelcome("acted");
-    } catch {
-      ioFeedback(t.templateCreateError, true);
-    }
   };
 
   const renameMap = (id: string, name: string) => {
@@ -2684,6 +2622,10 @@ export function MindmapStudio() {
     setIoErr(err);
     setIoMsg(msg);
   };
+  const { createMapFromTemplate, saveCurrentAsUserTemplate, createMapFromUserTemplate } = useTemplates({
+    lib, map, activeName: active.name, ui, t, userTemplates, setUserTemplates,
+    setLibEdited, ioFeedback, markWelcome, newMapId, textOf,
+  });
   // ADR 0041 amend: quota-fail toast once per map/session; near-cap toast once until below 70%.
   useEffect(() => {
     if (!histPersistFailed) return;
