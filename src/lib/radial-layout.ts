@@ -1,12 +1,13 @@
 // ADR 0097 slice 22: radialLayoutOne (single-tree radial layout engine)
-// extracted verbatim from ./mindmap.ts. Behaviour unchanged; ./mindmap.ts
-// imports and re-exports it temporarily until the barrel-removal slice.
-// Other layout engines (auto/topdown/balanced) stay in ./mindmap.ts
-// (auto/topdown were extracted in slices 19/20).
+// extracted verbatim from ./mindmap.ts. Slice 24: the radialLayout
+// multi-root wrapper (via stackRootLayouts) moved here verbatim too.
+// Behaviour unchanged; ./mindmap.ts re-exports both temporarily until
+// the barrel-removal slice.
 
 import { getTopic, childrenOf } from "./tree.ts";
 import { AUTO_NODE_GAP_Y, nodeSizeFor, type NodeSize } from "./node-size.ts";
 import type { AutoLayoutOptions, MapState, Topic } from "./mindmap.ts";
+import { stackRootLayouts } from "./stack-layout.ts";
 
 /** Ring gap for radial layout (ADR 0035): 18px (AUTO_NODE_GAP_Y) between rings. */
 export const RADIAL_RING_GAP = AUTO_NODE_GAP_Y;
@@ -103,4 +104,10 @@ export function radialLayoutOne(state: MapState, maxLevel: number, opts: AutoLay
       return p ? { ...n, ...p } : n;
     }),
   };
+}
+
+/** Multi-root layout (ADR 0068): each root laid out separately, stacked
+ *  without overlap; a single root is identical to the pre-forest result. */
+export function radialLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
+  return stackRootLayouts(state, maxLevel, opts, "radial", (s, m, o, id) => radialLayoutOne(s, m, o, id));
 }

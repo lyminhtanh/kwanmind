@@ -38,11 +38,10 @@ export type { LayoutMode };
 // the barrel-removal slice.
 import { autoLayoutOne } from "./auto-layout.ts";
 export { autoLayoutOne };
-// ADR 0097 slice 22: radialLayoutOne/RADIAL_RING_GAP live in
-// ./radial-layout.ts; imported (still used by radialLayout below) and
-// re-exported here temporarily until the barrel-removal slice.
-import { radialLayoutOne, RADIAL_RING_GAP } from "./radial-layout.ts";
-export { radialLayoutOne, RADIAL_RING_GAP };
+// ADR 0097 slice 22/24: radialLayoutOne/RADIAL_RING_GAP and the radialLayout
+// wrapper live in ./radial-layout.ts; re-exported here temporarily until
+// the barrel-removal slice.
+export { radialLayoutOne, RADIAL_RING_GAP, radialLayout } from "./radial-layout.ts";
 // ADR 0097 slice 18: blankState/mapTitle/libraryFromMap/sampleLibrary/
 // SAMPLE_FILE/sampleState live in ./sample.ts; re-exported here
 // temporarily until the barrel-removal slice.
@@ -532,9 +531,6 @@ export function topDownLayout(state: MapState, maxLevel: number, opts: AutoLayou
 }
 export function balancedLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
   return stackRootLayouts(state, maxLevel, opts, "balanced", (s, m, o, id) => balancedLayoutOne(s, m, o, id));
-}
-export function radialLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
-  return stackRootLayouts(state, maxLevel, opts, "radial", (s, m, o, id) => radialLayoutOne(s, m, o, id));
 }
 
 /**
