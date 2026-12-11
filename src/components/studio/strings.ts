@@ -241,6 +241,13 @@ levelDetailNote: "Ẩn bớt Chủ đề ở cấp sâu hơn. Không xóa gì �
     display: "Hiển thị", focusMode: "Chế độ tập trung", focusTip: "Chế độ tập trung — ẩn giao diện, vẫn sửa được", exitFocus: "Thoát chế độ tập trung",
     themeGroup: "Gam màu", canvasStyle: "Phong cách canvas", layoutGroup: "Bố cục", languageGroup: "Ngôn ngữ",
     scopeThisMap: "Áp cho Bản đồ này", scopeThisDevice: "Áp cho máy này",
+    telemetryTitle: "Quyền riêng tư — gửi lỗi khi app bị lỗi",
+    telemetryErrors: "Khi app bị lỗi, gửi thông báo lỗi (không kèm nội dung bản đồ của bạn) để chúng tôi sửa nhanh hơn.",
+    telemetryFraming: "Bạn chọn từng mục. Không chọn thì app không gửi gì -- bạn vẫn dùng bình thường.",
+    telemetryOn: "Đang gửi", telemetryOff: "Không gửi",
+    errorTitle: "App vừa bị lỗi",
+    errorBody: "Bản đồ trên máy này vẫn còn. Hãy tải lại trang — nếu lỗi vẫn còn, bạn vẫn mở được Thư viện.",
+    errorReload: "Tải lại trang", errorHome: "Về Thư viện",
   },
   en: {
     h1: "Mind maps, soft and simple",
@@ -482,6 +489,13 @@ levelDetailNote: "Hides deeper-level topics. Nothing is deleted — it only chan
     display: "Display", focusMode: "Focus mode", focusTip: "Focus mode — hides the UI, you can still edit", exitFocus: "Exit focus mode",
     themeGroup: "Theme", canvasStyle: "Canvas style", layoutGroup: "Layout", languageGroup: "Language",
     scopeThisMap: "Applies to this map", scopeThisDevice: "Applies to this device",
+    telemetryTitle: "Privacy — send error reports when the app fails",
+    telemetryErrors: "When the app hits an error, send an error report (without your map content) so we can fix it faster.",
+    telemetryFraming: "You choose each item. If you don't choose, the app sends nothing -- and you use it normally.",
+    telemetryOn: "Sending", telemetryOff: "Not sending",
+    errorTitle: "The app just hit an error",
+    errorBody: "Your maps on this device are still there. Reload the page — if the error stays, your Library still opens.",
+    errorReload: "Reload page", errorHome: "Go to Library",
   },
 } as const;
 
