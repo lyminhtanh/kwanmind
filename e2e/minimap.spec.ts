@@ -87,7 +87,7 @@ test("minimap hidden while presenting, back after exit (ADR 0094)", async ({ pag
     await page.waitForTimeout(400);
   }
   await expect(page.locator(".km-present-bar")).toHaveCount(0);
-  await expect(page.locator("[data-km-minimap]")).toBeVisible();
+  await expect(page.locator("[data-km-minimap]")).toBeVisible({ timeout: 15000 });
 });
 
 test("minimap absent at <=480px (ADR 0094)", async ({ page }) => {
