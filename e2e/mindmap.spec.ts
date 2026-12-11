@@ -5,17 +5,21 @@ import { expect, test } from "@playwright/test";
 // Unrelated tests run as a returning user: the first-open welcome line (ADR 0049)
 // sits on the canvas until resolved and would intercept their first clicks.
 // The welcome tests below remove this key and reload to see the line.
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
+test.beforeEach(async ({ page }, testInfo) => {
+  // Hint-behaviour tests themselves need the live hint system.
+  const hintTest = testInfo.title.includes("smart hint") || testInfo.title.includes("lock mode blocks");
+  await page.addInitScript((hintTest) => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
       sessionStorage.setItem("seeded-welcome-seen", "1");
     }
     // Main's hint sequence (useHints) must not intercept unrelated tests:
     // seed every hint off, mirroring the welcome dismissal above.
-    const hintIds = ["child", "auto", "topdown", "balanced", "radial", "free", "edit", "crosslink", "outline", "level", "lock", "longpress", "doubletap", "grip"];
-    localStorage.setItem("kwanmind.hints.v1", JSON.stringify(Object.fromEntries(hintIds.map((id) => [id, { n: 99, off: true }]))));
-  });
+    if (!hintTest) {
+      const hintIds = ["child", "auto", "topdown", "balanced", "radial", "free", "edit", "crosslink", "outline", "level", "lock", "longpress", "doubletap", "grip"];
+      localStorage.setItem("kwanmind.hints.v1", JSON.stringify(Object.fromEntries(hintIds.map((id) => [id, { n: 99, off: true }]))));
+    }
+  }, hintTest);
 });
 
 test("loads the sample map and adds a child topic", async ({ page }) => {
@@ -1279,7 +1283,7 @@ test("delete removes a topic without confirmation and undo restores it", async (
 });
 
 async function installFakeCloud(page: import("@playwright/test").Page) {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     interface FakeWindow {
       __cloudContent: string;
       __written: string[];
@@ -1401,7 +1405,7 @@ test("cloud link: open creates a linked clean map, edits stay local until save, 
 });
 
 test("without File System Access there are no cloud buttons and the old panel still works", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     Object.defineProperty(window, "showOpenFilePicker", { value: undefined, configurable: true });
     Object.defineProperty(window, "showSaveFilePicker", { value: undefined, configurable: true });
   });
@@ -1631,7 +1635,7 @@ test("find and replace via Dàn ý button: Esc closes panel returning focus to t
 });
 
 test("find and replace over 20 spots asks first; Esc cancels the confirm before the panel", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     const node = (id: number, parent: number, level: number, x: number, y: number, text: string) => ({
       id, text: { vi: text }, def: {}, done: null, parent, level, x, y, collapsed: false, icon: null,
     });
@@ -2212,7 +2216,7 @@ test("guide AI setup card walks five steps and checks the Worker healthy", async
 
 test("guide AI answer shows with sources and warning; payload carries no map content", async ({ page }) => {
   const bodies: string[] = [];
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     localStorage.setItem("kwanmind.guideai.v1", JSON.stringify({ url: "https://worker.example.dev", key: "test-key" }));
   });
   await page.route("https://worker.example.dev/ai/guide", async (route) => {
@@ -2238,7 +2242,7 @@ test("guide AI answer shows with sources and warning; payload carries no map con
 });
 
 test("guide AI quota failure falls back to the bundled guide card silently", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     localStorage.setItem("kwanmind.guideai.v1", JSON.stringify({ url: "https://worker.example.dev", key: "test-key" }));
   });
   await page.route("https://worker.example.dev/ai/guide", (route) =>
@@ -2769,7 +2773,7 @@ test("PO-MB4 tall tree at 360x740 opens in the outline with no horizontal overfl
 test("PO-MB4 editor on the bottom node scrolls fully above a shrunken visualViewport", async ({ page }) => {
   // Fake visualViewport installed before the app boots: the app listens to
   // this object, so shrinking it replays the virtual keyboard opening.
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     interface FakeVV extends EventTarget {
       height: number;
       width: number;
@@ -2850,7 +2854,7 @@ test("PO-MB4 editor on the bottom node scrolls fully above a shrunken visualView
 // PO-DR2: fake Google Drive REST + a seeded on-device token (no real Google).
 async function installFakeDrive(page: import("@playwright/test").Page) {
   const state = { created: 0, patched: 0, folderCreates: 0, unauthorized: false, remoteText: "", lastPatchBody: "", fileName: "" };
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     localStorage.setItem(
       "kwanmind.driveToken.v1",
       JSON.stringify({ token: "seed-token", expiresAt: Date.now() + 3600000, email: "me@example.com" }),
@@ -3349,7 +3353,7 @@ test("presentation: Nhánh tiếp theo at last branch is blocked with reason and
 });
 
 test("presentation: entering from focus and from outline restores focus mode and outline view", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     Element.prototype.requestFullscreen = function () {
       return Promise.reject(new Error("denied"));
     };
@@ -3379,7 +3383,7 @@ test("presentation: entering from focus and from outline restores focus mode and
 });
 
 test("presentation: fullscreen rejection falls back in-app and reduced motion animates in 0ms", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     const w = window as unknown as { matchMedia: typeof window.matchMedia };
     const orig = w.matchMedia.bind(window);
     w.matchMedia = (query: string) => {
@@ -3406,7 +3410,7 @@ test("presentation: fullscreen rejection falls back in-app and reduced motion an
 });
 
 test("presentation: leaving fullscreen stays presenting, hidden-bar hint strip shows, notes auto-off and empty step explains", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     const holder: { el: Element | null } = { el: null };
     Object.defineProperty(document, "fullscreenElement", { get: () => holder.el, configurable: true });
     Element.prototype.requestFullscreen = function () { holder.el = this; document.dispatchEvent(new Event("fullscreenchange")); return Promise.resolve(); };
@@ -3606,7 +3610,7 @@ test("opml import: a single root outline becomes the root topic itself", async (
 });
 
 test("opml round-trip: Vietnamese text, multiline definition and hierarchy survive export then import", async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     const node = (id: number, parent: number, level: number, vi: string, en: string, extra: Record<string, unknown> = {}) => ({
       id, parent, level, text: { vi, en }, def: {}, done: null, icon: null, x: 0, y: 0, collapsed: false, ...extra,
     });
@@ -3965,7 +3969,7 @@ test("burger in easy mode shows its dynamic label at at least 48px and hides wit
 
 // PO-LS: filter the library tree by folded map name, in place.
 async function seedLibraryForSearch(page: import("@playwright/test").Page) {
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     const node = (id: number, parent: number) => ({
       id,
       parent,
@@ -4183,7 +4187,7 @@ test("branch focus (PO-BF): F dims other branches, click moves focus, Esc exits"
 test("tts: off loads no chunk; enabling shows speaker button, click speaks subtree, click again cancels", async ({ page }) => {
   const chunks: string[] = [];
   page.on("response", (res) => { if (res.url().includes("feature-tts")) chunks.push(res.url()); });
-  await page.addInitScript(() => {
+  await page.addInitScript((hintTest) => {
     const w = window as unknown as { __spoken: string[]; __cancels: number };
     w.__spoken = []; w.__cancels = 0;
     Object.defineProperty(window, "speechSynthesis", { value: {
