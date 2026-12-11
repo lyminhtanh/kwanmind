@@ -414,34 +414,6 @@ export function MindmapStudio() {
   const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => {
     try { return welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY)); } catch { return false; }
   });
-  const {
-    activeHint, setActiveHint, handledSigRef,
-    hintAvail, dismissHint, endCrosslinkEpisode,
-    bumpHintShown, retireActiveHint, resetHints: resetHintStore, learnHint: learnHintBase,
-  } = useHints();
-  const [modeHintPending, setModeHintPending] = useState<{ mode: LayoutMode; seq: number } | null>(null);
-  const [modeSeq, setModeSeq] = useState(0);
-  const [editSeq, setEditSeq] = useState(0);
-  const [armSeq, setArmSeq] = useState(0);
-  const [outlineSeq, setOutlineSeq] = useState(0);
-  const [isTouchCoarse, setIsTouchCoarse] = useState(false);
-  const [gripSeq, setGripSeq] = useState(0);
-  useEffect(() => {
-    const mq = window.matchMedia("(pointer: coarse)");
-    const sync = () => setIsTouchCoarse(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
-  }, []);
-  const levelSeqRef = useRef(0);
-  const [levelHintPending, setLevelHintPending] = useState<number | null>(null);
-  const [lockHintPending, setLockHintPending] = useState(false);
-  const [lockSeq, setLockSeq] = useState(0);
-  const lockAttemptedRef = useRef(false);
-  const lockDownRef = useRef<{ x: number; y: number } | null>(null);
-  const prevEditingRef = useRef<number | null>(null);
-  const prevLinkRef = useRef<number | null>(null);
-  const prevViewRef = useRef<"map" | "outline">("map");
   const locked = active.locked === true;
   const [lockedSync, setLockedSync] = useState(locked);
   if (lockedSync !== locked) {
@@ -713,7 +685,28 @@ export function MindmapStudio() {
     ro.observe(stage);
     return () => ro.disconnect();
   }, [view]);
+  const lockAttemptedRef = useRef(false);
+  const lockDownRef = useRef<{ x: number; y: number } | null>(null);
   const t = STR[ui];
+  const {
+    activeHint, dismissHint, endCrosslinkEpisode,
+    resetHints: resetHintStore, learnHint: learnHintBase,
+    candidate, modeHintPending, armModeHint, armLevelHint, armLockHintPending, clearLockHintPending, bumpLockSeq, bumpGripSeq,
+  } = useHints({
+    texts: {
+      hintEdit: t.hintEdit, hintLink: t.hintLink, lockHint: t.lockHint, hintChild: t.hintChild,
+      hintAutoMode: t.hintAutoMode, hintTopdownMode: t.hintTopdownMode, hintBalancedMode: t.hintBalancedMode,
+      hintRadialMode: t.hintRadialMode, hintFreeMode: t.hintFreeMode, hintOutline: t.hintOutline,
+      hintLevel: t.hintLevel, hintLongPress: t.hintLongPress, hintDoubleTap: t.hintDoubleTap, hintGrip: t.hintGrip,
+    },
+    editing, linkFrom, view, mode,
+    locked: active.locked === true,
+    focusMode,
+    showWelcome: !welcomeSeen && view === "map" && !focusMode && !presentation,
+    hasRootChildren: childrenOf(map, 1).length > 0,
+    activeId: active.id,
+    sel,
+  });
   const {
     sharedMap, sharedCreatedAt, sharedError, sharedExpired,
     shareExpiryDays, setShareExpiryDays, saveSharedCopy,
@@ -775,7 +768,7 @@ export function MindmapStudio() {
   const noteLockAttempt = () => {
     if (!locked || lockAttemptedRef.current) return;
     lockAttemptedRef.current = true;
-    setLockHintPending(true);
+    armLockHintPending();
   };
   const activeHintRefLock = activeHint?.id === "lock";
   const toggleLock = () => {
@@ -786,27 +779,24 @@ export function MindmapStudio() {
     });
     if (locked) {
       if (activeHintRefLock) learnHint("lock");
-      setLockHintPending(false);
+      clearLockHintPending();
       lockAttemptedRef.current = false;
     } else {
-      setLockSeq((n) => n + 1);
+      bumpLockSeq();
     }
   };
   const trackLevelChange = (v: number) => {
     if (v !== maxLevel) {
       if (activeHint?.id === "level") learnHint("level");
       setMaxLevel(v);
-      levelSeqRef.current += 1;
-      setLevelHintPending(levelSeqRef.current);
+      armLevelHint();
     }
   };
   const chooseMode = (m: LayoutMode) => {
     if (m !== mode) {
       const flushed = withActiveState(lib, map, active.updatedAt);
       setLibEdited(setLibraryEntryLayout(flushed, active.id, m));
-      const seq = modeSeq + 1;
-      setModeSeq(seq);
-      setModeHintPending({ mode: m, seq });
+      armModeHint(m);
     }
   };
   const resetHints = () => {
@@ -815,18 +805,6 @@ export function MindmapStudio() {
     try { window.localStorage.removeItem(WELCOME_KEY); } catch { /* preference only */ }
     setWelcomeSeen(false);
   };
-  useEffect(() => {
-    if (editing !== null && prevEditingRef.current === null) setEditSeq((n) => n + 1);
-    prevEditingRef.current = editing;
-  }, [editing]);
-  useEffect(() => {
-    if (linkFrom !== null && prevLinkRef.current === null) setArmSeq((n) => n + 1);
-    prevLinkRef.current = linkFrom;
-  }, [linkFrom]);
-  useEffect(() => {
-    if (view === "outline" && prevViewRef.current !== "outline") setOutlineSeq((n) => n + 1);
-    prevViewRef.current = view;
-  }, [view]);
   const secondLangCode = map.langs.find((c) => c !== curLang) ?? null;
   const showSecondLine = (n: Topic): boolean =>
     !!secondLangCode &&
@@ -2705,7 +2683,7 @@ export function MindmapStudio() {
         if (pomodoroLockedRef.current) {
           if (!lockAttemptedRef.current) {
             lockAttemptedRef.current = true;
-            setLockHintPending(true);
+            armLockHintPending();
           }
           return { ok: false, reason: "locked" };
         }
@@ -3074,57 +3052,6 @@ export function MindmapStudio() {
   // stays on the canvas while the bundled sample map is open, so nobody mistakes
   // it for their own finished map; its button adds a topic in one tap (no double-tap).
   const showSampleChip = !sampleChipClosed && active.id === "sample" && view === "map" && !focusMode && !presentation;
-  let candidate: { id: HintId; sig: string; text: string } | null = null;
-  if (!focusMode && !showWelcome) {
-    if (editing !== null && hintAvail("edit", `edit:${editSeq}`)) {
-      candidate = { id: "edit", sig: `edit:${editSeq}`, text: t.hintEdit };
-    } else if (linkFrom !== null && hintAvail("crosslink", `link:${armSeq}`)) {
-      candidate = { id: "crosslink", sig: `link:${armSeq}`, text: t.hintLink };
-    } else if (locked && lockHintPending && hintAvail("lock", `lock:${lockSeq}`)) {
-      candidate = { id: "lock", sig: `lock:${lockSeq}`, text: t.lockHint };
-    } else if (view === "map" && childrenOf(map, 1).length === 0 && hintAvail("child", `child:${active.id}`)) {
-      candidate = { id: "child", sig: `child:${active.id}`, text: t.hintChild };
-    } else if (
-      view === "map" &&
-      modeHintPending &&
-      modeHintPending.mode === mode &&
-      hintAvail(mode, `mode:${modeHintPending.seq}`)
-    ) {
-      candidate = {
-        id: mode,
-        sig: `mode:${modeHintPending.seq}`,
-        text: mode === "auto" ? t.hintAutoMode : mode === "topdown" ? t.hintTopdownMode : mode === "balanced" ? t.hintBalancedMode : mode === "radial" ? t.hintRadialMode : t.hintFreeMode,
-      };
-    } else if (view === "outline" && !isTouchCoarse && hintAvail("outline", `outline:${outlineSeq}`)) {
-      candidate = { id: "outline", sig: `outline:${outlineSeq}`, text: t.hintOutline };
-    } else if (levelHintPending !== null && hintAvail("level", `level:${levelHintPending}`)) {
-      candidate = { id: "level", sig: `level:${levelHintPending}`, text: t.hintLevel };
-    } else if (view === "map" && isTouchCoarse && sel !== 1 && hintAvail("longpress", `longpress:${active.id}`)) {
-      candidate = { id: "longpress", sig: `longpress:${active.id}`, text: t.hintLongPress };
-    } else if (view === "outline" && isTouchCoarse && sel !== 1 && hintAvail("doubletap", `doubletap:${outlineSeq}:${active.id}`)) {
-      candidate = { id: "doubletap", sig: `doubletap:${outlineSeq}:${active.id}`, text: t.hintDoubleTap };
-    } else if (view === "outline" && gripSeq > 0 && hintAvail("grip", `grip:${gripSeq}`)) {
-      candidate = { id: "grip", sig: `grip:${gripSeq}`, text: t.hintGrip };
-    }
-  }
-  const candidateSig = candidate ? `${candidate.id}:${candidate.sig}` : null;
-  useEffect(() => {
-    if (!candidate) return;
-    if (handledSigRef.current === candidate.sig) return;
-    handledSigRef.current = candidate.sig;
-    // One-time-per-episode activation; the guarded ref keeps this idempotent.
-    setActiveHint({ id: candidate.id, sig: candidate.sig });
-    if (candidate.id !== "crosslink") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      bumpHintShown(candidate.id);
-    }
-    const sig = candidate.sig;
-    const timer = window.setTimeout(() => retireActiveHint(sig), 6000);
-    return () => window.clearTimeout(timer);
-    // candidateSig identifies the episode; candidate itself is rebuilt each render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candidateSig]);
-
   const selTopic = selected;
   const ctxTopic = ctxMenu ? getTopic(map, ctxMenu.id) : undefined;
   const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
@@ -4874,7 +4801,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onOutdent={(id, value) => { if (locked) return false; const par = outlineOutdentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
                 onMove={(id, targetId) => { if (!locked) { commit(applyOutlineDrop(map, id, targetId)); learnHint("grip"); } }}
                 onEditStart={() => learnHint("doubletap")}
-                onGripEngage={() => setGripSeq((n) => n + 1)}
+                onGripEngage={() => bumpGripSeq()}
                 lockedNote={t.blockedLockedNote}
                 blockedLockedReason={t.blockedLockedReason}
                 blockedFilteredReason={t.blockedFilteredReason}
