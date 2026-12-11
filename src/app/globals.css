@@ -615,7 +615,7 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
 .km-ol .km-ol-editwrap { display: inline-flex; flex-direction: column; }
 .km-ol .km-ol-edit { min-height: 40px; min-width: 12rem; }
 .km-edit-actions { display: flex; gap: var(--space-sm); margin-top: var(--space-xs); flex-wrap: wrap; }
-.km-edit-btn { min-width: 44px; min-height: 44px; padding: var(--space-xs) var(--space-sm); touch-action: manipulation; }
+.km-edit-btn { min-width: var(--control-min); min-height: var(--control-min); padding: var(--space-xs) var(--space-sm); touch-action: manipulation; }
 .km-ol .km-ol-hint { font-size: var(--text-sm); color: var(--ink-soft); }
 .km-ol .km-ol-filtered { color: var(--ink-soft); font-size: var(--text-sm); }
 .km-hidden-count { display: flex; align-items: center; gap: var(--space-sm); color: var(--muted); font-size: var(--text-sm); padding: var(--space-xs) var(--space-sm); }

@@ -4166,7 +4166,7 @@ export function MindmapStudio() {
                                 rows={1}
                                 autoFocus
                                 value={editText}
-                                aria-label={t.editHint}
+                                aria-label={textOf(n)}
                                 onChange={(e) => {
                                   setSession((s) => setEditDraft(s, e.target.value));
                                   resizeEdit(e.currentTarget);
@@ -4226,10 +4226,11 @@ export function MindmapStudio() {
                                 }}
                               />
                               <span className="km-edit-actions">
+                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => commitAndAddChildSession(s, curLang, undefined, activePreset.defaultShape)); }}>{t.editAddChild}</button>
+                                {n.id !== 1 ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => commitAndAddSiblingSession(s, curLang, activePreset.defaultShape)); }}>{t.editAddSibling}</button> : null}
                                 <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); finishEdit(); }}>{t.editDone}</button>
                                 <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => cancelEditSession(s)); }}>{t.cancel}</button>
                               </span>
-                              <span className="km-ol-hint">{t.editHint}</span>
                               </>
                             ) : (
                               <>
@@ -4707,6 +4708,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 blockedFilteredReason={t.blockedFilteredReason}
                 filteredHint={t.outlineFilteredHint}
                 editHint={t.outlineEditHint}
+                editAddChildLabel={t.editAddChild}
+                editAddSiblingLabel={t.editAddSibling}
                 editDoneLabel={t.editDone}
                 editCancelLabel={t.cancel}
                 editHintFiltered={t.outlineFilteredEditHint}
