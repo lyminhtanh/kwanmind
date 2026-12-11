@@ -10,6 +10,8 @@ export { patch };
 import { topDownLayoutOne } from "./topdown-layout.ts";
 // ADR 0097 slice 21: balancedLayoutOne lives in ./balanced-layout.ts;
 import { balancedLayoutOne } from "./balanced-layout.ts";
+import { stackRootLayouts } from "./stack-layout.ts";
+export { stackRootLayouts };
 export { balancedLayoutOne };
 import { flattenOutline } from "./outline-flatten.ts";
 export { flattenOutline };
@@ -36,6 +38,11 @@ export type { LayoutMode };
 // the barrel-removal slice.
 import { autoLayoutOne } from "./auto-layout.ts";
 export { autoLayoutOne };
+// ADR 0097 slice 22: radialLayoutOne/RADIAL_RING_GAP live in
+// ./radial-layout.ts; imported (still used by radialLayout below) and
+// re-exported here temporarily until the barrel-removal slice.
+import { radialLayoutOne, RADIAL_RING_GAP } from "./radial-layout.ts";
+export { radialLayoutOne, RADIAL_RING_GAP };
 // ADR 0097 slice 18: blankState/mapTitle/libraryFromMap/sampleLibrary/
 // SAMPLE_FILE/sampleState live in ./sample.ts; re-exported here
 // temporarily until the barrel-removal slice.
@@ -514,171 +521,6 @@ export interface AutoLayoutOptions extends NodeSizeOptions {
  * between the centres of its first and last visible children. Only
  * visible topics move — hidden topics keep their stored positions.
  */
-type LayoutOneFn = (state: MapState, maxLevel: number, opts: AutoLayoutOptions, rootId: number) => MapState;
-
-/** Multi-root stacking (ADR 0068): lay out each root with the single-tree
- *  algorithm in its own frame, then stack the frames in root order with no
- *  overlap. Vertical stacking for auto/balanced/radial, horizontal for
- *  topdown. A single root returns the single-tree result untouched, so
- *  one-root maps lay out byte-identically to before. */
-function stackRootLayouts(
-  state: MapState,
-  maxLevel: number,
-  opts: AutoLayoutOptions,
-  mode: LayoutMode,
-  one: LayoutOneFn,
-): MapState {
-  const roots = rootsOf(state);
-  if (roots.length === 0) return state;
-  if (roots.length === 1) return one(state, maxLevel, opts, roots[0].id);
-  const horizontal = mode === "topdown";
-  const primaryLang = opts.primaryLang ?? state.langs[0];
-  const secondLang =
-    opts.secondLang === undefined ? (state.langs.find((c) => c !== primaryLang) ?? null) : opts.secondLang;
-  const sizeOf = (n: Topic): NodeSize => {
-    const parent = getTopic(state, n.parent);
-    return nodeSizeFor(n, {
-      primaryLang,
-      secondLang,
-      parentIsRoot: !!parent && parent.parent === 0,
-      showSecond:
-        secondLang !== null &&
-        (opts.showSecondFor ? opts.showSecondFor(n) : (opts.showSecond ?? maxLevel > 1)),
-    });
-  };
-  const positioned = new Map<number, { x: number; y: number }>();
-  let cursor = 24;
-  for (const root of roots) {
-    const laid = one(state, maxLevel, opts, root.id);
-    const ids = [root.id, ...descendantsOf(state, root.id)];
-    let min = Number.POSITIVE_INFINITY;
-    let max = Number.NEGATIVE_INFINITY;
-    for (const id of ids) {
-      const n = getTopic(laid, id);
-      if (!n) continue;
-      const s = sizeOf(n);
-      if (horizontal) {
-        min = Math.min(min, n.x);
-        max = Math.max(max, n.x + s.width);
-      } else {
-        min = Math.min(min, n.y);
-        max = Math.max(max, n.y + s.height);
-      }
-    }
-    if (!Number.isFinite(min)) continue;
-    const shift = cursor - min;
-    for (const id of ids) {
-      const n = getTopic(laid, id);
-      if (!n) continue;
-      positioned.set(id, horizontal ? { x: n.x + shift, y: n.y } : { x: n.x, y: n.y + shift });
-    }
-    cursor += max - min + ROOT_LAYOUT_GAP;
-  }
-  return {
-    ...state,
-    nodes: state.nodes.map((n) => {
-      const p = positioned.get(n.id);
-      return p ? { ...n, x: p.x, y: p.y } : n;
-    }),
-  };
-}
-
-/** Ring gap for radial layout (ADR 0035): 18px (AUTO_NODE_GAP_Y) between rings. */
-export const RADIAL_RING_GAP = AUTO_NODE_GAP_Y;
-
-/**
- * Lay topics out radially (PO radial, ADR 0035): root at centre, each
- * structural ring at radius r(d) = r(d-1) + ring diameter + 18px, where
- * ring diameter = max over visible nodes at depth d of max(width, height)
- * from nodeSizeFor. Each branch's arc is proportional to its visible-leaf
- * count (a collapsed branch counts as one leaf); deeper levels split the
- * parent's arc by the same proportion, preserving sibling order, arcs
- * contiguous. Arcs start at −90° (top) and sweep clockwise; a node sits
- * at its arc's mid-angle, box always horizontal (never rotated).
- * Visibility/sizing match autoLayout; hidden topics keep stored positions.
- * Normalised so the min corner is (24, 24). Known v1 limit: no cross-arc
- * collision pass — deep kits may overlap text (ADR 0035).
- */
-function radialLayoutOne(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}, rootId = 1): MapState {
-  const root = getTopic(state, rootId);
-  if (!root) return state;
-  const primaryLang = opts.primaryLang ?? state.langs[0];
-  const secondLang =
-    opts.secondLang === undefined
-      ? (state.langs.find((c) => c !== primaryLang) ?? null)
-      : opts.secondLang;
-  const sizeOf = (n: Topic): NodeSize =>
-    nodeSizeFor(n, {
-      primaryLang,
-      secondLang,
-      parentIsRoot: getTopic(state, n.parent)?.parent === 0,
-      showSecond:
-        secondLang !== null &&
-        (opts.showSecondFor ? opts.showSecondFor(n) : (opts.showSecond ?? maxLevel > 1)),
-    });
-  const kidsOf = (n: Topic): Topic[] =>
-    n.collapsed ? [] : childrenOf(state, n.id).filter((c) => c.level <= maxLevel);
-
-  const sizes = new Map<number, NodeSize>();
-  const ringDiam: number[] = [];
-  const collect = (n: Topic, depth: number) => {
-    const s = sizeOf(n);
-    sizes.set(n.id, s);
-    ringDiam[depth] = Math.max(ringDiam[depth] ?? 0, s.width, s.height);
-    kidsOf(n).forEach((c) => collect(c, depth + 1));
-  };
-  collect(root, 0);
-  const radius: number[] = [0];
-  for (let d = 1; d < ringDiam.length; d++) {
-    radius[d] = radius[d - 1] + ringDiam[d] + RADIAL_RING_GAP;
-  }
-
-  const leafWeight = (n: Topic): number => {
-    const kids = kidsOf(n);
-    if (!kids.length) return 1;
-    return kids.reduce((sum, c) => sum + leafWeight(c), 0);
-  };
-
-  const pos = new Map<number, { x: number; y: number }>();
-  const rootSize = sizes.get(root.id) ?? nodeSizeFor(root);
-  pos.set(root.id, { x: -rootSize.width / 2, y: -rootSize.height / 2 });
-
-  const place = (n: Topic, depth: number, start: number, sweep: number) => {
-    for (const kid of kidsOf(n)) {
-      const kids = kidsOf(n);
-      const total = kids.reduce((s, c) => s + leafWeight(c), 0) || 1;
-      const w = leafWeight(kid);
-      const kidSweep = (sweep * w) / total;
-      const mid = start + kidSweep / 2;
-      const kidSize = sizes.get(kid.id) ?? nodeSizeFor(kid);
-      const r = radius[depth + 1] ?? 0;
-      const cx = Math.cos(mid) * r;
-      const cy = Math.sin(mid) * r;
-      pos.set(kid.id, { x: cx - kidSize.width / 2, y: cy - kidSize.height / 2 });
-      place(kid, depth + 1, start, kidSweep);
-      start += kidSweep;
-    }
-  };
-  place(root, 0, -Math.PI / 2, Math.PI * 2);
-
-  let minX = Number.POSITIVE_INFINITY;
-  let minY = Number.POSITIVE_INFINITY;
-  for (const p of pos.values()) {
-    minX = Math.min(minX, p.x);
-    minY = Math.min(minY, p.y);
-  }
-  for (const p of pos.values()) {
-    p.x += 24 - minX;
-    p.y += 24 - minY;
-  }
-  return {
-    ...state,
-    nodes: state.nodes.map((n) => {
-      const p = pos.get(n.id);
-      return p ? { ...n, ...p } : n;
-    }),
-  };
-}
 
 /** Multi-root layout (ADR 0068): each root laid out separately, stacked
  *  without overlap; a single root is identical to the pre-forest result. */
