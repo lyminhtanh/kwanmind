@@ -571,8 +571,15 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto("/");
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
-  // Docked floatbar covers the bottom-centre stage; select via dispatch.
-  await page.locator('[data-node-id="2"]').dispatchEvent("click");
+  // Docked floatbar covers the bottom-centre stage; select via pointerdown dispatch.
+  // Selection is on pointerdown; fire at the node centre (dispatch click is ignored).
+  const tapNode = async (id: string) => {
+    const box = await page.locator(`[data-node-id="${id}"]`).boundingBox();
+    if (!box) throw new Error("node missing");
+    await firePointer(page, "pointerdown", 91, box.x + box.width / 2, box.y + box.height / 2, false, `[data-node-id="${id}"]`);
+    await firePointer(page, "pointerup", 91, box.x + box.width / 2, box.y + box.height / 2, false, `[data-node-id="${id}"]`);
+  };
+  await tapNode("2");
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
   await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(4);
@@ -591,7 +598,7 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   await expect(cbBtn).toHaveAttribute("aria-pressed", "true");
   // App always keeps a selection (root by default): returning to root shrinks
   // the contextual bar to its root form (Con only), dock unchanged.
-  await page.locator('[data-node-id="1"]').dispatchEvent("click");
+  await tapNode("1");
   await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(1);
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
 });
