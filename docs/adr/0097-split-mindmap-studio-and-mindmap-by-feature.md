@@ -80,10 +80,13 @@ docs dùng bộ ảnh mới `docs/images/` cho README ([PR #377](https://github.
 chore tạm bỏ Vercel deploy job ([PR #378](https://github.com/lyminhtanh/kwanmind/pull/378)),
 docs(adr) 0050 hosted folder sync thay Drive OAuth trên static hosts ([PR #379](https://github.com/lyminhtanh/kwanmind/pull/379)),
 feat(cloud) hosted folder sync per ADR 0050 ([PR #380](https://github.com/lyminhtanh/kwanmind/pull/380)),
-docs(adr) PO plan: điểm neo thị giác + premium mobile canvas ([PR #381](https://github.com/lyminhtanh/kwanmind/pull/381)).
+docs(adr) PO plan: điểm neo thị giác + premium mobile canvas ([PR #381](https://github.com/lyminhtanh/kwanmind/pull/381)),
+feat(settings) 2 section Theme + Stylesheet, 10 preset dựng sẵn, bỏ custom editor ([PR #373](https://github.com/lyminhtanh/kwanmind/pull/373)),
+cập nhật Tiến độ 18 ([PR #382](https://github.com/lyminhtanh/kwanmind/pull/382)).
 Đang mở (đọc lúc 2026-12-11, `gh`):
-feat(sample) bản đồ mẫu Việt Nam ba miền thay Next Token Prediction ([PR #372](https://github.com/lyminhtanh/kwanmind/pull/372)) — CI còn FAILURE,
-feat(settings) 2 section Theme + Stylesheet, 10 preset dựng sẵn, bỏ custom editor ([PR #373](https://github.com/lyminhtanh/kwanmind/pull/373)) — CI còn FAILURE.
+feat(sample) bản đồ mẫu Việt Nam ba miền thay Next Token Prediction ([PR #372](https://github.com/lyminhtanh/kwanmind/pull/372)),
+ADR 0104 lát 1: nhãn floatbar/dock không vỡ chữ ở 360px ([PR #383](https://github.com/lyminhtanh/kwanmind/pull/383)),
+refactor(studio): useHints slice 2 — candidate selection + activation effect ([PR #384](https://github.com/lyminhtanh/kwanmind/pull/384)).
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 
