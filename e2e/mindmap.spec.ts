@@ -3829,7 +3829,8 @@ test("burger: first header element opens the library drawer, Esc returns focus, 
   await expect(page.getByRole("button", { name: "Mở Thư viện" })).toBeFocused();
   await page.getByRole("button", { name: "Mở Thư viện" }).click();
   await expect(page.locator(".km-libdrawer")).toBeVisible();
-  await page.locator(".km-drawerscrim").click();
+  // Audit A#4: no scrim overlay on wide (>=901px); close via the header button.
+  await page.getByRole("button", { name: "Đóng Thư viện" }).click();
   await expect(page.locator(".km-libdrawer")).toHaveCount(0);
   await page.keyboard.press("Control+k");
   await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("Thư viện");
