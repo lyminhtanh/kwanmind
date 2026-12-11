@@ -2742,10 +2742,11 @@ export function MindmapStudio() {
         ioFeedback(t.cloudDiscoverLinked.replace("{name}", cand.name), false);
         return;
       }
-      // eslint-disable-next-line react-hooks/purity -- event-handler id/timestamp
+      /* eslint-disable react-hooks/purity -- event-handler id */
       const entryId = cand.entryId && !lib.entries.some((e) => e.id === cand.entryId)
         ? cand.entryId
         : (globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`);
+      /* eslint-enable react-hooks/purity */
       const name = cand.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
       const flushed = withActiveState(lib, map, active.updatedAt);
       // eslint-disable-next-line react-hooks/purity -- event-handler timestamp
