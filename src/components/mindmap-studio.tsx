@@ -413,7 +413,6 @@ export function MindmapStudio() {
     setTopRenameMapId(active.id);
     setTopRenameDraft(null);
   }
-  const { morePage, setMorePage, displayOpen, moreOpen, displayRowRef, backBtnRef, closeMore, backToMore, tbMenuSel, setTbMenuSel, tbMenuOpen, ctxMenu, setCtxMenu, ctxMenuOpen, closeCtxMenu, emptyCtxMenu, setEmptyCtxMenu, emptyCtxOpen, closeEmptyCtxMenu, emptyLongPressRef, cancelEmptyLongPress, nodeLongPressRef, ctxRef, iconPopSel, setIconPopSel, iconPopOpen, shapePopSel, setShapePopSel, shapePopOpen } = useMenus({ sel });
   const [focusMode, setFocusMode] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -976,49 +975,13 @@ export function MindmapStudio() {
     ttsStopKeyRef.current = key;
   }, [sel, locked, presentation]);
 
-  // Right-click / long-press / Shift+F10 context menu (ADR 0049): select the
-  // node first (keeping an existing multi-selection it belongs to), then open
-  // the shared floatbar ⋯ command list anchored at the cursor.
-  const openCtxMenu = (id: number, x: number, y: number, autoFocus = false, viaGesture = false) => {
-    if (viaGesture) learnHint("longpress");
-    if (presentation || editing === id) return;
-    void probeSystemClip();
-    if (ctxMenu && ctxMenu.id === id) {
-      closeCtxMenu();
-      return;
-    }
-    if (multi.includes(id) && multi.length > 1) {
-      setSession((s) => (s.multi.includes(id) ? { ...s, sel: id } : s));
-    } else if (sel !== id) {
-      pick(id);
-    }
-    setTbMenuSel(null);
-    setIconPopSel(null);
-    setShapePopSel(null);
-    setCtxMenu({ id, x, y, autoFocus });
-  };
-
-  // Empty-canvas context menu (ADR 0050): same semantics as double-click on
-  // empty canvas (child of the selected topic, at the touch point in free mode).
-  const openEmptyCtxMenu = (clientX: number, clientY: number) => {
-    if (presentation || editing !== null) return;
-    void probeSystemClip();
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    cancelEmptyLongPress();
-    panRef.current = null;
-    setCtxMenu(null);
-    setTbMenuSel(null);
-    setEmptyCtxMenu({ x: clientX, y: clientY, cx: (clientX - rect.left) / zoomRef.current, cy: (clientY - rect.top) / zoomRef.current });
-  };
-
   // Topic clipboard (ADR 0052): system clipboard plain JSON + in-tab memory fallback.
   const [topicClipText, setTopicClipText] = useState<string | null>(null);
   const topicClip = topicClipText ? parseTopicClipboard(topicClipText) : null;
   const [clipNotice, setClipNotice] = useState<string | null>(null);
   const [sysClipOk, setSysClipOk] = useState(false);
   const probeSystemClip = useCallback(async () => { try { const txt = await navigator.clipboard?.readText(); setSysClipOk(!!(txt && parseTopicClipboard(txt))); } catch { /* permission denied: rely on in-tab memory, no error */ } }, []);
+  const { morePage, setMorePage, displayOpen, moreOpen, displayRowRef, backBtnRef, closeMore, backToMore, tbMenuSel, setTbMenuSel, tbMenuOpen, ctxMenu, setCtxMenu, ctxMenuOpen, closeCtxMenu, openCtxMenu, emptyCtxMenu, setEmptyCtxMenu, emptyCtxOpen, closeEmptyCtxMenu, openEmptyCtxMenu, emptyLongPressRef, cancelEmptyLongPress, nodeLongPressRef, ctxRef, iconPopSel, setIconPopSel, iconPopOpen, shapePopSel, setShapePopSel, shapePopOpen } = useMenus({ sel, multi, editing, presentation, learnHint, probeSystemClip, pick, setSession, canvasRef, zoomRef, panRef });
   const canPasteAny = !!topicClip || sysClipOk;
   useEffect(() => { const onFocus = () => void probeSystemClip(); window.addEventListener("focus", onFocus); document.addEventListener("visibilitychange", onFocus); return () => { window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); }; }, [probeSystemClip]);
   useEffect(() => { if (!clipNotice) return; const id = setTimeout(() => setClipNotice(null), 4000); return () => clearTimeout(id); }, [clipNotice]);
