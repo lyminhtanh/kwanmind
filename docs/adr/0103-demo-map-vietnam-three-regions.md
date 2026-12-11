@@ -2,7 +2,7 @@
 status: proposed
 ---
 
-# 0101 — Bản đồ mẫu "Việt Nam ba miền": thay bản mẫu Next Token Prediction bằng bản đồ du lịch/văn hoá cho người mới
+# 0103 — Bản đồ mẫu "Việt Nam ba miền": thay bản mẫu Next Token Prediction bằng bản đồ du lịch/văn hoá cho người mới
 
 Phiên PO/thiết kế (docs-only, không sửa code mẫu trong phiên này). Người dùng phản hồi:
 bản đồ mẫu hiện tại (`SAMPLE_FILE`/`sampleState` trong `src/lib/sample.ts`, origin/main
