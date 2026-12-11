@@ -1,11 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { getTopic, isCollapsedOnlyChange, type LibraryEntry, type MapState, type Topic, type TopicColor } from "@/lib/mindmap";
+import { expandAncestors, getTopic, isCollapsedOnlyChange, treeNavTarget, type LibraryEntry, type MapState, type Topic, type TopicColor } from "@/lib/mindmap";
 import { hasMediaRefs, parseTopicClipboard, type TopicClipboardPayload } from "@/lib/topic-clipboard";
 import {
   addChildSession,
   addSiblingSession,
+  applyLassoSelect,
+  applyPointerSelect,
+  beginEditSession,
+  clearLinkFrom,
+  toggleLinkFrom,
   applyStoredHistory,
   commitMap,
   createSession,
@@ -46,8 +51,11 @@ import type { StudioStrings } from "./strings";
 // commit/finishEdit/pick/paste/findReplaceAll/textOf (plus the named
 // add-child/add-sibling/delete wrappers) moved here via LibrarySessionArgs
 // thunks (host defines curLang/cloud/clipboard state after this hook runs).
-// Remaining in host: inline setSession call sites that need host state
-// (locked/curLang/cloud/clipboard/refs) defined after this hook runs.
+// Remaining in host: inline setSession call sites that still need host
+// state defined after this hook runs (restorePresentation, clipboard
+// payload, JSX editing/definition-edit, drop/drag). This slice moved the
+// pure-transform sites via wrappers below: locked-sync, link toggle/clear,
+// pointer multi-select, lasso, expand-ancestors, keyboard begin-edit/pick.
 
 export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs) {
   const [session, setSession] = useState<SessionState>(() => createSession(active.state, active.locked === true));
@@ -126,6 +134,35 @@ export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs
   const pick = (id: number) => {
     setSession((s) => pickTopic(s, id));
   };
+  const syncLocked = (locked: boolean) => {
+    setSession((s) => (s.locked === locked ? s : { ...s, locked }));
+  };
+  const toggleLink = () => { setSession(toggleLinkFrom); };
+  const clearLink = () => { setSession(clearLinkFrom); };
+  const pointerSelect = (id: number, kind: "single" | "toggle" | "branch"): number[] => {
+    const r = applyPointerSelect(session, id, kind);
+    setSession(r.session);
+    return r.ids;
+  };
+  const lassoSelect = (rect: Parameters<typeof applyLassoSelect>[1], boxes: Parameters<typeof applyLassoSelect>[2], additive: boolean) => {
+    setSession((s) => applyLassoSelect(s, rect, boxes, additive));
+  };
+  const pickExpanded = (id: number) => {
+    setSession((s) => pickTopic({ ...s, map: expandAncestors(s.map, id) }, id));
+  };
+  const expandAncestorsOf = (id: number) => {
+    setSession((s) => ({ ...s, map: expandAncestors(s.map, id) }));
+  };
+  const beginEditTopic = (id: number) => {
+    const lang = args.getCurLang();
+    setSession((s) => beginEditSession(s, id, lang));
+  };
+  const beginEditSelected = () => {
+    setSession((s) => beginEditSession(s, s.sel, args.getCurLang()));
+  };
+  const pickByKeyboard = (key: "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown") => {
+    setSession((s) => pickTopic(s, treeNavTarget(s.map, s.sel, key)));
+  };
   const finishingRef = useRef(false);
   const guardFinishing = () => {
     finishingRef.current = true;
@@ -178,7 +215,7 @@ export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs
     setSession(redoSession);
   };
   return {
-    session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, pasteTopicsTo, pasteSiblingOf,
+    session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf,
     findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected,
     historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory,
     HistoryPanelComp,

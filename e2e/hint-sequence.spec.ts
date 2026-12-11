@@ -35,7 +35,7 @@ test("hint sequence: child -> edit (acted) -> outline (dismissed, persisted)", a
   const editor = page.locator(".km-node .edit");
   await expect(editor).toBeVisible();
   await expect(chip).toHaveCount(1);
-  await expect(chip).toContainText("Esc: hủy, giữ chữ cũ");
+  await expect(chip).toContainText("Bấm Thêm để tạo tiếp, Xong để kết thúc");
 
   // Finish the edit: edit hint is learned and disappears with the editor.
   await editor.fill("Chủ đề từ chuỗi gợi ý");

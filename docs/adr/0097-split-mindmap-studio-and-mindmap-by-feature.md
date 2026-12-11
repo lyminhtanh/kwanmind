@@ -85,12 +85,19 @@ feat(settings) 2 section Theme + Stylesheet, 10 preset dựng sẵn, bỏ custom
 cập nhật Tiến độ 18 ([PR #382](https://github.com/lyminhtanh/kwanmind/pull/382)),
 feat(sample) bản đồ mẫu Việt Nam ba miền thay Next Token Prediction ([PR #372](https://github.com/lyminhtanh/kwanmind/pull/372)),
 ADR 0104 lát 1: nhãn floatbar/dock không vỡ chữ ở 360px ([PR #383](https://github.com/lyminhtanh/kwanmind/pull/383)),
-refactor(studio) useHints slice 2 — candidate selection + activation effect (ADR 0097 L7) ([PR #384](https://github.com/lyminhtanh/kwanmind/pull/384)),
+refactor(studio): useHints slice 2 — candidate selection + activation effect ([PR #384](https://github.com/lyminhtanh/kwanmind/pull/384)),
 cập nhật Tiến độ 19 ([PR #385](https://github.com/lyminhtanh/kwanmind/pull/385)),
-fix(ssr) guard `isDriveOriginSupported` against prerender (no window) ([PR #388](https://github.com/lyminhtanh/kwanmind/pull/388)),
-refactor(studio) extract hint banner JSX — ADR 0097 L7 slice 3 ([PR #386](https://github.com/lyminhtanh/kwanmind/pull/386)).
+refactor(studio): extract hint banner JSX — ADR 0097 L7 slice 3 ([PR #386](https://github.com/lyminhtanh/kwanmind/pull/386)),
+feat(0104 slice 2): floatbar neo theo node, tự mở khi pan ([PR #387](https://github.com/lyminhtanh/kwanmind/pull/387)),
+fix(ssr): guard `isDriveOriginSupported` against prerender ([PR #388](https://github.com/lyminhtanh/kwanmind/pull/388)).
 Đang mở (đọc lúc 2026-12-11, `gh`):
-feat(0104 slice 2) floatbar neo theo node, tự mở khi pan ([PR #387](https://github.com/lyminhtanh/kwanmind/pull/387)).
+docs(adr): ADR 0097 progress 20 — PRs 383-388 ([PR #389](https://github.com/lyminhtanh/kwanmind/pull/389)),
+refactor(studio): useHints slice 4 — welcome learn/reset, lock attempt, balanced-fit effect ([PR #390](https://github.com/lyminhtanh/kwanmind/pull/390)),
+feat(0104 slice 3): dock mobile một hàng, mục chi tiết+zoom vào popover ([PR #391](https://github.com/lyminhtanh/kwanmind/pull/391)),
+fix(menus): keep node/empty-canvas menus inside mobile viewport ([PR #392](https://github.com/lyminhtanh/kwanmind/pull/392)),
+fix(library): template pill creates map and closes panel ([PR #393](https://github.com/lyminhtanh/kwanmind/pull/393)),
+fix(mobile): gọn Nhãn chi tiết trên điện thoại ([PR #394](https://github.com/lyminhtanh/kwanmind/pull/394)),
+fix(edit): touch Thêm Chủ đề con/cùng cấp buttons replace keyboard hint block ([PR #395](https://github.com/lyminhtanh/kwanmind/pull/395)).
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 

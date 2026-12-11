@@ -62,7 +62,6 @@ import {
   serializeMindmap,
   setActiveLibraryEntry,
   setCollapsed,
-  expandAncestors,
   setDone,
   setDue,
   setRecurrence,
@@ -90,7 +89,6 @@ import {
   renameLibraryFolder,
   parseMindmapDetailed, parseMindmapTextDetailed,
   visibleTopics,
-  treeNavTarget,
   withActiveState,
   type LibraryState,
   type MapState,
@@ -105,11 +103,7 @@ import {
   addChildSession,
   addSiblingSession,
   applyDrop,
-  applyLassoSelect,
-  applyPointerSelect,
   beginDefinitionEdit,
-  beginEditSession,
-  clearLinkFrom,
   cancelEditSession,
   commitAndAddChildSession,
   commitAndAddSiblingSession,
@@ -122,12 +116,10 @@ import {
   finishEditSession,
   isImeComposing,
   normalizeEditDraft,
-  pickTopic,
   replaceAllSession,
   setDefinitionDraft,
   setEditDraft,
   splitTopicSession,
-  toggleLinkFrom,
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
@@ -292,7 +284,7 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
+  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
     locked: active.locked === true,
     noteLockAttempt: () => noteLockAttempt(),
     feedback: (msg, err) => ioFeedback(msg, err),
@@ -399,7 +391,7 @@ export function MindmapStudio() {
   const [lockedSync, setLockedSync] = useState(locked);
   if (lockedSync !== locked) {
     setLockedSync(locked);
-    setSession((s) => (s.locked === locked ? s : { ...s, locked }));
+    syncLocked(locked);
   }
   const pomodoroMapRef = useRef(map);
   const pomodoroSelRef = useRef(sel);
@@ -733,7 +725,7 @@ export function MindmapStudio() {
   };
   const toggleCrosslink = () => {
     if (linkFrom !== null) endCrosslinkEpisode(false);
-    setSession(toggleLinkFrom);
+    toggleLink();
   };
   const expandAll = () => {
     let next = map;
@@ -1103,13 +1095,24 @@ export function MindmapStudio() {
     const visibleBottom = kbInset > 0 ? vvBottom : stageRect.bottom;
     const bottomLimit = Math.min(stageRect.bottom, visibleBottom) - 12;
     if (rect.bottom > bottomLimit) {
-      stage.scrollTop += rect.bottom - bottomLimit;
+      const need = rect.bottom - bottomLimit;
+      stage.scrollTop += need;
+      const after = nodeEl.getBoundingClientRect();
+      if (after.bottom > bottomLimit) {
+        stage.style.paddingBottom = `${Math.ceil(after.bottom - bottomLimit + 24)}px`;
+        stage.scrollTop += after.bottom - bottomLimit;
+      }
     } else if (rect.top < stageRect.top + 8) {
       stage.scrollTop -= stageRect.top + 8 - rect.top;
     }
     // editText included: the auto-growing textarea can push the node's
     // bottom back under the keyboard as the person types.
   }, [editing, kbInset, vvBottom, editText]);
+  useEffect(() => {
+    if (editing !== null) return;
+    const stage = stageRef.current;
+    if (stage) stage.style.paddingBottom = "";
+  }, [editing]);
 
   const openPalette = () => {
     if (editing !== null) finishEdit();
@@ -1357,14 +1360,14 @@ export function MindmapStudio() {
         !cloudConfirm
       ) {
         e.preventDefault();
-        setSession((s) => beginEditSession(s, s.sel, curLang));
+        beginEditSelected();
       } else if (
         view === "map" && inStage &&
         (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") &&
         !e.metaKey && !e.ctrlKey && !e.altKey
       ) {
         e.preventDefault();
-        setSession((s) => pickTopic(s, treeNavTarget(s.map, s.sel, e.key as "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown")));
+        pickByKeyboard(e.key as "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown");
       } else if (e.key === "Tab") {
         e.preventDefault();
         addChildAndEdit(sel);
@@ -1897,11 +1900,9 @@ export function MindmapStudio() {
     }
     if (locked) {
       if (e.ctrlKey || e.metaKey) {
-        const r = applyPointerSelect(session, node.id, "toggle");
-        setSession(r.session);
+        pointerSelect(node.id, "toggle");
       } else if (e.shiftKey) {
-        const r = applyPointerSelect(session, node.id, "branch");
-        setSession(r.session);
+        pointerSelect(node.id, "branch");
       } else if (!(multi.includes(node.id) && multi.length > 1)) {
         pick(node.id);
       }
@@ -1916,7 +1917,7 @@ export function MindmapStudio() {
       } else {
         endCrosslinkEpisode(false);
       }
-      setSession(clearLinkFrom);
+      clearLink();
       return;
     }
 
@@ -1935,13 +1936,9 @@ export function MindmapStudio() {
     }
     let dragIds: number[];
     if (e.ctrlKey || e.metaKey) {
-      const r = applyPointerSelect(session, node.id, "toggle");
-      setSession(r.session);
-      dragIds = r.ids;
+      dragIds = pointerSelect(node.id, "toggle");
     } else if (e.shiftKey) {
-      const r = applyPointerSelect(session, node.id, "branch");
-      setSession(r.session);
-      dragIds = r.ids;
+      dragIds = pointerSelect(node.id, "branch");
     } else if (multi.includes(node.id) && multi.length > 1) {
       dragIds = multi;
     } else {
@@ -2284,7 +2281,7 @@ export function MindmapStudio() {
           const sz = sizeOf(n);
           return { id: n.id, x: pp.x, y: pp.y, w: sz.width, h: sz.height };
         });
-        setSession((s) => applyLassoSelect(s, rect, boxes, lasso.additive));
+        lassoSelect(rect, boxes, lasso.additive);
         // eslint-disable-next-line react-hooks/purity
         suppressUntilRef.current = performance.now() + 600;
       }
@@ -2323,7 +2320,7 @@ export function MindmapStudio() {
   const goToSearchResult = (id: number) => {
     learnHint("outline");
     clearOutlineSearch();
-    setSession((s) => pickTopic({ ...s, map: expandAncestors(s.map, id) }, id));
+    pickExpanded(id);
     setView("map");
     window.setTimeout(() => {
       document
@@ -2340,7 +2337,7 @@ export function MindmapStudio() {
   const goToTopic = (id: number) => {
     if (view === "outline") learnHint("outline");
     // ADR 0084: a jump target hidden under a collapsed branch opens its ancestors first.
-    setSession((s) => ({ ...s, map: expandAncestors(s.map, id) }));
+    expandAncestorsOf(id);
     pick(id);
     if (view === "map") {
       window.setTimeout(() => {
@@ -4130,7 +4127,7 @@ export function MindmapStudio() {
                               return;
                             }
                             if ((e.target as HTMLElement).closest("input, textarea, button")) return;
-                            setSession((s) => beginEditSession(s, n.id, curLang));
+                            beginEditTopic(n.id);
                           }}
                           onKeyDown={(e) => {
                             if (presentation) return;
@@ -4140,7 +4137,7 @@ export function MindmapStudio() {
                             } else if (e.key === "F2" && editing === null) {
                               e.preventDefault();
                               e.stopPropagation();
-                              setSession((s) => beginEditSession(s, n.id, curLang));
+                              beginEditTopic(n.id);
                             }
                           }}
                         >
@@ -4200,7 +4197,7 @@ export function MindmapStudio() {
                                 rows={1}
                                 autoFocus
                                 value={editText}
-                                aria-label={t.editHint}
+                                aria-label={textOf(n)}
                                 onChange={(e) => {
                                   setSession((s) => setEditDraft(s, e.target.value));
                                   resizeEdit(e.currentTarget);
@@ -4260,10 +4257,11 @@ export function MindmapStudio() {
                                 }}
                               />
                               <span className="km-edit-actions">
+                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => commitAndAddChildSession(s, curLang, undefined, activePreset.defaultShape)); }}>{t.editAddChild}</button>
+                                {n.id !== 1 ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => commitAndAddSiblingSession(s, curLang, activePreset.defaultShape)); }}>{t.editAddSibling}</button> : null}
                                 <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); finishEdit(); }}>{t.editDone}</button>
                                 <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => cancelEditSession(s)); }}>{t.cancel}</button>
                               </span>
-                              <span className="km-ol-hint">{t.editHint}</span>
                               </>
                             ) : (
                               <>
@@ -4741,6 +4739,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 blockedFilteredReason={t.blockedFilteredReason}
                 filteredHint={t.outlineFilteredHint}
                 editHint={t.outlineEditHint}
+                editAddChildLabel={t.editAddChild}
+                editAddSiblingLabel={t.editAddSibling}
                 editDoneLabel={t.editDone}
                 editCancelLabel={t.cancel}
                 editHintFiltered={t.outlineFilteredEditHint}
@@ -4806,7 +4806,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             ]}
             studyLoadError={featureLoadError ? t.packageLoadError.replace("{name}", getFeatureManifest(featureLoadError.id)?.name[ui] ?? featureLoadError.id) : null}
             onStudyRetry={() => { const m = featureLoadError ? getFeatureManifest(featureLoadError.id) : null; if (m) void loadFeature(m).then((ok) => { if (ok && m.ports.includes("ui.openPanel")) { setPanelFeatureId(m.id); setPomodoroPanelOpen(true); } }); }}
-            definitionEmptyWarning={selected && !(selected.def[curLang] ?? "").trim() && map.langs.some((l) => l !== curLang && (selected.def[l] ?? "").trim()) ? t.defEmptyInLang.replace("{lang}", curLang.toUpperCase()) : null}
+            definitionOtherLang={selected && !(selected.def[curLang] ?? "").trim() ? (map.langs.find((l) => l !== curLang && (selected.def[l] ?? "").trim()) ?? null) : null}
+            definitionOtherLangName={(() => { const other = selected && !(selected.def[curLang] ?? "").trim() ? map.langs.find((l) => l !== curLang && (selected.def[l] ?? "").trim()) : undefined; if (!other) return null; return ui === "vi" ? (other === "vi" ? "tiếng Việt" : other === "en" ? "tiếng Anh" : other) : (other === "vi" ? "Vietnamese" : other === "en" ? "English" : other); })()}
             readAloud={
               loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
                 ? {
