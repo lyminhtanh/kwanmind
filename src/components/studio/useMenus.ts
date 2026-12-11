@@ -54,7 +54,7 @@ export function useMenus(args: UseMenusArgs) {
     if (!r) return;
     const ny = Math.max(8, Math.min(ctxMenu.y, window.innerHeight - r.height - 8));
     const nx = Math.max(8, Math.min(ctxMenu.x, window.innerWidth - r.width - 8));
-    if (ny !== ctxMenu.y || nx !== ctxMenu.x) setCtxMenu({ ...ctxMenu, x: nx, y: ny });
+    if (ny !== ctxMenu.y || nx !== ctxMenu.x) { const raf = requestAnimationFrame(() => setCtxMenu((cur) => (cur ? { ...cur, x: nx, y: ny } : cur))); return () => cancelAnimationFrame(raf); }
   }, [ctxMenu]);
   useEffect(() => {
     if (!emptyCtxMenu) return;
@@ -62,7 +62,7 @@ export function useMenus(args: UseMenusArgs) {
     if (!r) return;
     const ny = Math.max(8, Math.min(emptyCtxMenu.y, window.innerHeight - r.height - 8));
     const nx = Math.max(8, Math.min(emptyCtxMenu.x, window.innerWidth - r.width - 8));
-    if (ny !== emptyCtxMenu.y || nx !== emptyCtxMenu.x) setEmptyCtxMenu({ ...emptyCtxMenu, x: nx, y: ny });
+    if (ny !== emptyCtxMenu.y || nx !== emptyCtxMenu.x) { const raf = requestAnimationFrame(() => setEmptyCtxMenu((cur) => (cur ? { ...cur, x: nx, y: ny } : cur))); return () => cancelAnimationFrame(raf); }
   }, [emptyCtxMenu]);
   useEffect(() => {
     if (!emptyCtxOpen) return;
