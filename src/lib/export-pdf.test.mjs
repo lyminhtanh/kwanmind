@@ -64,7 +64,7 @@ test("auto-layout export bounds match PNG/PDF and the displayed variable node si
   const free = pdfPageBounds(state, 3);
   assert.notEqual(b.W, free.W);
   assert.ok(shown.some((s) => s.width > 200));
-  assert.ok(svg.includes("Often tens of thousands of entries"));
+  assert.ok(svg.includes("Chợ Bến Thành"));
 });
 
 test("topdown export bounds match PNG/PDF/displayed bounds and connector leaves the parent bottom", () => {

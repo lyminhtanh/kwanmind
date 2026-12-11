@@ -266,7 +266,7 @@ test("blankState is one root topic in the given language", () => {
 
 test("libraryFromMap names the entry from the map title or root", () => {
   const titled = libraryFromMap("a", 100, sampleState());
-  assert.equal(titled.entries[0].name, "Next Token Prediction");
+  assert.equal(titled.entries[0].name, "Vietnam Through Its Three Regions");
   assert.equal(titled.activeId, "a");
   const untitled = libraryFromMap("b", 100, parseMindmap(smallFile));
   assert.equal(untitled.entries[0].name, "Root");

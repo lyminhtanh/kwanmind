@@ -96,6 +96,7 @@ import {
   type Topic,
   TRASH_RETENTION_MS,
 } from "@/lib/mindmap";
+import { localTodayISO } from "@/lib/mindmap";
 import {
   CONSENT_KEY, clearBuffer, parseConsent, serializeConsent, setConsentTier, type ConsentRecord,
 } from "@/lib/telemetry";
@@ -205,6 +206,7 @@ import {
   get100Snapshot,
   getFalseSnapshot,
   getNullSnapshot,
+  getTodaySnapshot,
   getViSnapshot,
   pickerWindow,
   readStoredEasy,
@@ -269,7 +271,8 @@ interface DragState {
 export function MindmapStudio() {
   const storedLib = useSyncExternalStore(subscribeStored, readStoredLibrary, getNullSnapshot);
   const [libEdited, setLibEdited] = useState<LibraryState | null>(null);
-  const sampleLib = useMemo(() => sampleLibrary("sample", 0), []);
+  const sampleToday = useSyncExternalStore(subscribeStored, getTodaySnapshot, getNullSnapshot);
+  const sampleLib = useMemo(() => sampleLibrary("sample", 0, sampleToday), [sampleToday]);
   const lib = libEdited ?? storedLib ?? sampleLib;
   const active = activeEntry(lib);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -2948,7 +2951,7 @@ export function MindmapStudio() {
   };
 
   const resetSampleMap = () => {
-    const fresh = sampleState();
+    const fresh = sampleState(localTodayISO());
     commit(fresh);
     setCurLang(fresh.langs[0]);
     pick(1);

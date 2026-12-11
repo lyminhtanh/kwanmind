@@ -32,6 +32,13 @@ export function serializeMindmap(
         filledTranslations += 1;
       }
       if (n.def[lang]) def[lang] = n.def[lang];
+      else if (Object.keys(n.def).length) {
+        // Fill a missing Định nghĩa translation like text above: strict file
+        // validation requires every lang on t and d, so a partial-lang def
+        // (e.g. the ADR 0103 sample leaves) must not export an invalid file.
+        def[lang] = n.def[primaryLang] ?? Object.values(n.def)[0];
+        filledTranslations += 1;
+      }
     }
     if (!Object.keys(def).length && level <= 2) missingDefinitions += 1;
     const out: TopicInput = { t: text, l: level };
