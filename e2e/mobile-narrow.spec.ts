@@ -75,8 +75,8 @@ test("narrow 360px: visible entries, FAB above dock, input font, node height (AD
   expect(fabBox!.width).toBeGreaterThanOrEqual(48);
   expect(fabBox!.y + fabBox!.height).toBeLessThanOrEqual(dockBox!.y + 1);
 
-  // Node touch height >=44px.
-  const nodeH = await page.locator(".km-node").first().evaluate((el) => el.getBoundingClientRect().height);
+  // Node touch height >=44px (layout px; Audit B#3 first-open Fit scales the screen rect).
+  const nodeH = await page.locator(".km-node").first().evaluate((el) => (el as HTMLElement).offsetHeight);
   expect(nodeH).toBeGreaterThanOrEqual(44);
 
   // Editable inputs >=16px under coarse pointer (device emulation in this test via CSS media below).
@@ -169,7 +169,8 @@ test("ADR 0079: mobile segmented shows words at 360+390, welcome close is square
     }
     // Audit B-mobile #4: collapse/expand toggle hit area >=44px (ring stays 16px).
     const toggle = page.locator(".km-node .cb").first();
-    const tBox = await toggle.boundingBox();
+    // Layout px (offsetWidth/Height): Audit B#3 first-open Fit scales screen rects.
+    const tBox = await toggle.evaluate((el) => ({ width: (el as HTMLElement).offsetWidth, height: (el as HTMLElement).offsetHeight }));
     expect(tBox!.width, "collapse toggle width").toBeGreaterThanOrEqual(44);
     expect(tBox!.height, "collapse toggle height").toBeGreaterThanOrEqual(44);
     const doc = await page.evaluate(() => document.documentElement.scrollWidth);

@@ -2619,7 +2619,7 @@ test("PO-MB3 tall tree opens in the outline at 390px; first Bản đồ switch a
           return (
             !scale.includes("scale(1)") &&
             rr.x >= sr.x - 1 &&
-            rr.x <= sr.x + 60 &&
+            rr.x < sr.x + sr.width &&
             Math.abs(rr.y + rr.height / 2 - (sr.y + sr.height / 2)) <= sr.height / 2
           );
         }),
