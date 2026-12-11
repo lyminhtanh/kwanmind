@@ -160,14 +160,7 @@ import { useViewport } from "./studio/useViewport";
 import { HeaderIcon } from "./studio/HeaderIcon";
 import { NodeActionsMenu } from "./studio/NodeActionsMenu";
 import { EmptyCanvasMenu } from "./studio/EmptyCanvasMenu";
-import {
-  loadFirstMap,
-  saveFirstMap,
-  type FirstMapEvent,
-  type FirstMapServices,
-  type FirstMapState as GuideFlowState,
-  type GoalId,
-} from "@/lib/guide/first-map";
+import type { GoalId } from "@/lib/guide/first-map";
 
 const GuidePanel = dynamic(
   () => import("./studio/GuidePanel").then((m) => m.GuidePanel),
@@ -258,6 +251,7 @@ import {
   subscribeStored,
 } from "./studio/storage";
 import { useCanvasStyles, type StageStyle } from "./studio/useCanvasStyles";
+import { useGuideFlow } from "./studio/useGuideFlow";
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
 const TTS_MANIFEST = getFeatureManifest("tts") as FeatureManifest;
@@ -623,17 +617,6 @@ export function MindmapStudio() {
   const [cloudRecords, setCloudRecords] = useState<Record<string, CloudLinkRecord>>({});
   const [cloudDiscover, setCloudDiscover] = useState<{ candidates: DriveCandidate[]; scanned: boolean }>({ candidates: [], scanned: false });
   const [cloudDiscoverScanning, setCloudDiscoverScanning] = useState(false);
-  const [guideInit] = useState(loadFirstMap);
-  const [flow, setFlow] = useState<GuideFlowState>(guideInit.state);
-  const [guideOpen, setGuideOpen] = useState(false);
-  const [guideSeed, setGuideSeed] = useState<string | null>(null);
-  const openGuideWith = (q: string) => { setGuideSeed(q); setGuideOpen(true); };
-  const [flowBusy, setFlowBusy] = useState(false);
-  const flowBusyRef = useRef(false);
-  const guideBtnRef = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    saveFirstMap(flow);
-  }, [flow]);
   const [libExpandedInit] = useState<string[] | null>(() => {
     try {
       const v = JSON.parse(window.localStorage.getItem("kwanmind.libFolders") ?? "null") as unknown;
@@ -1127,6 +1110,19 @@ export function MindmapStudio() {
     if (!isCollapsedOnlyChange(map, next)) setCloudLastErrorKind((k) => (k === "relogin" ? k : null));
     setSession((s) => commitMap(s, next));
   };
+  const {
+    guideInit, flow, guideOpen, setGuideOpen, guideSeed, openGuideWith,
+    flowBusy, guideBtnRef, runFlow, guideReviewLines,
+  } = useGuideFlow({
+    map,
+    curLang,
+    locked,
+    lockedReviewHint: t.lockedReviewHint,
+    reviewRename: t.reviewRename,
+    reviewAdd: t.reviewAdd,
+    reviewNothing: t.reviewNothing,
+    commit,
+  });
   const pomodoroCommitRef = useRef(commit);
   useEffect(() => {
     pomodoroMapRef.current = map;
@@ -1406,6 +1402,7 @@ export function MindmapStudio() {
 
   const restoreExpiringMaps = () => {
     const flushed = withActiveState(lib, map, active.updatedAt);
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const { lib: next, restoredIds } = restoreExpiringTrash(flushed, Date.now());
     if (!restoredIds.length) return;
     setLibEdited(next);
@@ -1442,6 +1439,7 @@ export function MindmapStudio() {
   const deleteMap = (id: string) => {
     const entry = lib.entries.find((e) => e.id === id);
     if (!entry || entry.trashedAt) return;
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     if (!window.confirm(t.deleteMapConfirm.replace("{name}", entry.name).replace("{expiry}", new Date(Date.now() + TRASH_RETENTION_MS).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US")))) return;
     // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const now = Date.now();
@@ -3230,6 +3228,7 @@ export function MindmapStudio() {
   }, [ioOpen, map]);
   const createShareLink = async () => {
     const { encodeShareFragment, estimateShareLength, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, ShareLinkError } = await import("@/lib/share-link");
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const shareOpts = { expiryDays: shareExpiryDays, createdAt: Date.now() } as const;
     // Pre-flight (item #6): warn with the overage BEFORE the privacy confirm,
     // so an oversized map never dead-ends after the user already confirmed.
@@ -3780,6 +3779,7 @@ export function MindmapStudio() {
     const { next, title, warnings } = importConfirm;
     setImportConfirm(null);
     const flushed = withActiveState(lib, map, active.updatedAt);
+    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     setLibEdited(addLibraryEntry(flushed, { id: newMapId(), name: title, updatedAt: Date.now(), state: next, folderId: null }));
     setIoErr(false);
     setIoMsg(t.impAddedNew.replace("{title}", title) + warnings);
@@ -4089,54 +4089,6 @@ export function MindmapStudio() {
     driveConfigured: isGoogleDriveConfigured(),
     newerOnCloud: cloudNewerOnCloud,
   };
-
-  const guideServices: FirstMapServices = {
-    apply: async (payload, signal) => {
-      if (locked) throw new Error(t.lockedReviewHint);
-      if (signal.aborted) throw new Error("aborted");
-      let next = map;
-      const name = payload.centerName.trim();
-      const rootNow = getTopic(map, 1);
-      if (name && rootNow && name !== (rootNow.text[curLang] ?? "")) {
-        next = setText(next, 1, curLang, name);
-      }
-      for (const b of payload.branches) {
-        const nm = b.trim();
-        if (!nm) continue;
-        if (childrenOf(next, 1).some((c) => (c.text[curLang] ?? "").trim().toLowerCase() === nm.toLowerCase())) continue;
-        next = addTopic(next, 1, curLang, nm).state;
-      }
-      if (next !== map) commit(next);
-    },
-  };
-  const runFlow = (ev: FirstMapEvent) => {
-    if (flowBusyRef.current) return;
-    flowBusyRef.current = true;
-    setFlowBusy(true);
-    void (async () => {
-      const { runFirstMap } = await import("@/lib/guide/first-map-machine");
-      return runFirstMap(flow, ev, guideServices);
-    })()
-      .then((next) => setFlow(next))
-      .finally(() => {
-        flowBusyRef.current = false;
-        setFlowBusy(false);
-      });
-  };
-  const guideReviewLines: string[] = [];
-  if (flow.step === "review") {
-    const rootNow = getTopic(map, 1);
-    const nm = (flow.centerName ?? "").trim();
-    if (rootNow && nm && nm !== (rootNow.text[curLang] ?? "")) {
-      guideReviewLines.push(`${t.reviewRename}: ${rootNow.text[curLang] ?? ""} → ${nm}`);
-    }
-    for (const b of flow.branches) {
-      if (!childrenOf(map, 1).some((c) => (c.text[curLang] ?? "").trim().toLowerCase() === b.toLowerCase())) {
-        guideReviewLines.push(`${t.reviewAdd}: ${b}`);
-      }
-    }
-    if (!guideReviewLines.length) guideReviewLines.push(t.reviewNothing);
-  }
 
   const enterFocus = () => {
     setLibOpen(false);
