@@ -66,7 +66,7 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-actions button { min-height: var(--control-min); flex: none; }
 .km-sep { width: 1px; height: 22px; background: var(--line); flex: none; }
 .km-popwrap { position: relative; display: inline-flex; }
-.km-pop { position: absolute; top: calc(100% + 8px); left: 0; width: min(320px, 90vw); max-height: min(calc(100dvh - 120px), 640px); overflow-y: auto; overscroll-behavior: contain; background: var(--bg); border-radius: var(--radius-pop); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-md); z-index: var(--z-pop); margin-bottom: 0; }
+.km-pop { position: absolute; top: calc(100% + var(--space-sm)); left: 0; width: min(320px, 90vw); max-height: calc(100dvh - 128px); overflow-y: auto; overscroll-behavior: contain; background: var(--bg); border-radius: var(--radius-pop); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-md); z-index: var(--z-pop); margin-bottom: 0; }
 .km-displaypop { left: auto; right: 0; width: min(300px, 90vw); }
 .km-themepop { left: auto; right: 0; width: min(260px, 90vw); }
 .km-popseg { display: flex; flex-wrap: wrap; margin: 2px 0 calc(var(--space-xs) * 2.5); }
@@ -147,8 +147,10 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-node .tx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .km-node .tx small { font-size: var(--text-node-sub); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .km-node.auto .tx span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; text-overflow: ellipsis; }
-.km-node .cb { font-style: normal; font-size: var(--text-caption); border: 1px solid currentColor; border-radius: 50%; width: 16px; height: 16px; line-height: 14px; text-align: center; flex: none; background: transparent; padding: 0; }
-.km-node .cb.cb-count { width: auto; min-width: 16px; border-radius: 999px; padding-inline: 4px; white-space: nowrap; font-size: calc(var(--text-caption) * 0.85); }
+.km-node .cb { position: relative; font-style: normal; font-size: var(--text-caption); width: var(--control-min); height: var(--control-min); min-width: var(--control-min); min-height: var(--control-min); margin: calc((16px - var(--control-min)) / 2); line-height: 1; flex: none; background: transparent; border: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.km-node .cb::before { content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 16px; height: 16px; border: 1px solid currentColor; border-radius: 50%; }
+.km-node .cb.cb-count { width: auto; padding-inline: calc((var(--control-min) - 16px) / 2 + 4px); white-space: nowrap; font-size: calc(var(--text-caption) * 0.85); }
+.km-node .cb.cb-count::before { border-radius: 999px; width: calc(100% - (var(--control-min) - 16px)); }
 .km-node .pg { position: absolute; left: 12px; bottom: 3px; height: 4px; border-radius: calc(var(--space-xs) * 0.75); background: var(--progress); max-width: calc(100% - 24px); }
 .km-node .edit { flex: none; min-width: 0; width: 100%; background: transparent; padding: 2px var(--space-xs); border-radius: var(--space-xs); resize: none; overflow-x: hidden; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; line-height: var(--leading-node); max-height: calc(var(--leading-node) * 4 * var(--text-control) + 8px); }
 
@@ -205,7 +207,9 @@ html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--te
 .km-iocard-t { margin: 0 0 var(--space-sm); font-size: var(--text-sm); color: var(--muted); }
 .km-iorest { border-top: 1px solid var(--line); margin-top: var(--space-md); padding-top: var(--space-sm); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs); }
 .km-iorest-label { color: var(--muted); font-size: var(--text-caption); letter-spacing: .04em; text-transform: uppercase; }
-.km-ioreset { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.km-ioreset { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+.km-iorestart-zone { border: 1px solid var(--danger); border-radius: var(--radius-md, 8px); background: color-mix(in srgb, var(--danger) 8%, transparent); padding: var(--space-md); }
+.km-iorestart-label { color: var(--danger); }
 .km-hint.err { color: var(--danger); }
 .km-hint.ok { color: var(--success); }
 #km-io textarea, .km-note textarea { width: 100%; resize: vertical; margin-top: calc(var(--space-xs) * 1.5); }
@@ -317,8 +321,8 @@ html.easy-read .km-top .km-easy-label { display: block; }
 .km-detailcol { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .km-detailnote { display: block; max-width: 260px; text-align: center; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: var(--ink); }
 @media (max-width: 640px) { .km-detailnote { display: none; } }
-.km-node .cb { min-width: 16px; min-height: 16px; position: relative; }
-.km-node .cb::after { content: ""; position: absolute; inset: calc((16px - var(--control-min)) / 2); }
+/* Collapse toggle (.cb): the button box itself is --control-min (48px hit area);
+   negative margins keep its layout footprint at the 16px ring drawn by ::before. */
 html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-scaleval { display: flex; align-items: center; padding: calc(var(--space-xs) * 1.5) var(--space-sm); font-size: var(--text-sm); }
 .km-savedchip { position: fixed; left: 14px; bottom: var(--km-toast-clear); z-index: var(--z-pop); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 2.5) var(--space-lg); box-shadow: var(--shadow); font-size: var(--text-sm); }
@@ -681,8 +685,9 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-topright { min-width: 0; flex: none; }
   .km-topright > *, .km-top .km-libwrap, .km-top .km-seg { flex: none; }
   .km-top .km-morebtn { min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; }
-  .km-welcome { top: auto; bottom: calc(205px + env(safe-area-inset-bottom, 0px)); left: var(--space-sm); right: var(--space-sm); transform: none; width: auto; max-width: none; max-height: 38dvh; overflow-y: auto; flex-direction: column; align-items: stretch; justify-content: flex-start; border-radius: var(--radius-panel); text-align: left; pointer-events: none; }
-  .km-welcome button { pointer-events: auto; }
+  .km-welcome { top: auto; bottom: calc(205px + env(safe-area-inset-bottom, 0px)); left: var(--space-sm); right: var(--space-sm); transform: none; width: auto; max-width: calc(100vw - var(--space-sm) * 2); max-height: 38dvh; overflow-y: auto; overflow-x: hidden; flex-direction: column; align-items: stretch; justify-content: flex-start; border-radius: var(--radius-panel); text-align: left; pointer-events: none; }
+  .km-welcome > * { min-width: 0; max-width: 100%; }
+  .km-welcome button { pointer-events: auto; white-space: normal; overflow-wrap: anywhere; }
   /* Stack secondary actions (template / got-it) below the primary instead of hiding them:
      they are distinct from × (close). Full-width ≥48px, token spacing only. */
   .km-welcome .km-welcome-secondary { order: 2; align-self: stretch; min-height: var(--control-min); }

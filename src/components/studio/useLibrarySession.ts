@@ -1,24 +1,37 @@
 "use client";
 
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { LibraryEntry, TopicColor } from "@/lib/mindmap";
 import {
   applyStoredHistory,
   createSession,
+  historyCapStatus,
+  redoSession,
   serializeHistory,
+  undoSession,
   type SessionState,
   type StoredHistory,
 } from "@/lib/studio";
+
+export type LibrarySessionArgs = {
+  locked: boolean;
+  noteLockAttempt: () => void;
+  feedback: (msg: string, err: boolean) => void;
+  // Thunk: host strings (t) are defined after this hook is called.
+  strings: () => { histPersistFailed: string; histCapNearToast: string };
+};
 import type { StudioStrings } from "./strings";
 
 // ADR 0097 L6 (lát 7): session state + self-contained session/history handlers
 // extracted verbatim from MindmapStudio in mindmap-studio.tsx. Behaviour,
 // localStorage keys and UI strings unchanged. The remaining session/history
-// surface stays in the host for a later slice: histWarnedRef/histQuotaRef and
-// their cap/quota toasts, jumpToSession wiring, and all commit/undo/redo/edit
-// session callbacks (they depend on host state such as curLang/t).
+// surface stays in the host for a later slice: jumpToSession wiring and the
+// commit/edit/pick/paste callbacks (they depend on host state such as
+// curLang and many host setters). histWarnedRef/histQuotaRef, their
+// cap/quota toasts, and undo/redo moved here in the next slice via
+// LibrarySessionArgs (thunks avoid TDZ: host defines t/ioFeedback later).
 
-export function useLibrarySession(active: LibraryEntry) {
+export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs) {
   const [session, setSession] = useState<SessionState>(() => createSession(active.state, active.locked === true));
   const [sessionEntryId, setSessionEntryId] = useState(active.id);
   if (sessionEntryId !== active.id) {
@@ -51,8 +64,40 @@ export function useLibrarySession(active: LibraryEntry) {
   const [libSearchQuery, setLibSearchQuery] = useState("");
   const [libColorFilter, setLibColorFilter] = useState<TopicColor | null>(null);
   const [libSort, setLibSort] = useState<"recent" | "name">("recent");
+  const histWarnedRef = useRef<string | null>(null);
+  const histQuotaRef = useRef<string | null>(null);
+  // ADR 0041 amend: quota-fail toast once per map/session; near-cap toast once until below 70%.
+  useEffect(() => {
+    if (!histPersistFailed) return;
+    const key = `quota:${active.id}`;
+    if (histQuotaRef.current === key) return;
+    histQuotaRef.current = key;
+    args.feedback(args.strings().histPersistFailed, true);
+  }, [histPersistFailed, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const st = historyCapStatus(session);
+    const key = `cap:${active.id}`;
+    if (st.steps < Math.floor(st.ramCap * 0.7) && histWarnedRef.current === key) histWarnedRef.current = null;
+    if (!st.near || histWarnedRef.current === key) return;
+    histWarnedRef.current = key;
+    args.feedback(args.strings().histCapNearToast.replace("{n}", String(st.steps)).replace("{cap}", String(st.ramCap)), true);
+  }, [session.undoStack.length, session.redoStack.length, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const undo = () => {
+    if (args.locked) {
+      args.noteLockAttempt();
+      return;
+    }
+    setSession(undoSession);
+  };
+  const redo = () => {
+    if (args.locked) {
+      args.noteLockAttempt();
+      return;
+    }
+    setSession(redoSession);
+  };
   return {
-    session, setSession,
+    session, setSession, undo, redo,
     historyOpen, setHistoryOpen,
     HistoryPanelComp,
     histPersistFailed, setHistPersistFailed,
