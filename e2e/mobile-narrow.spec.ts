@@ -190,3 +190,16 @@ test("EU vòng4 luồng6 điểm1: map-name cap widens only on wide headers, nar
   const doc = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(doc).toBeLessThanOrEqual(360);
 });
+
+test("sample chip: close button hides it in-session and chip stays within 360px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  const chip = page.locator(".km-samplechip");
+  await expect(chip).toBeVisible();
+  const box = await chip.boundingBox();
+  if (!box) throw new Error("no chip box");
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(360);
+  await page.locator(".km-samplechip-close").click();
+  await expect(chip).toBeHidden();
+});

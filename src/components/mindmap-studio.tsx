@@ -158,6 +158,7 @@ import {
 } from "@/lib/cloud-link";
 import { deriveCloudStatus } from "@/lib/cloud-status";
 import { BUILTIN_STYLESHEETS, builtinStylesheetById } from "@/lib/builtin-stylesheets";
+import { detectSyncMode, readSyncModeOverride, resolveSyncMode, writeSyncModeOverride, type SyncMode } from "@/lib/sync-mode";
 import { buildOpml, parseOpml, OpmlError, OPML_MAX_BYTES } from "@/lib/opml";
 import { assignBranchColors } from "@/lib/style-sheet";
 import {
@@ -190,6 +191,7 @@ import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { useUiPrefs } from "./studio/useUiPrefs";
 import { useLibrarySession } from "./studio/useLibrarySession";
+import { useHints, type HintId } from "./studio/useHints";
 import { Sprout } from "./studio/Sprout";
 import {
   EASY_KEY,
@@ -215,7 +217,7 @@ import {
   subscribeStored,
 } from "./studio/storage";
 import { useCanvasStyles } from "./studio/useCanvasStyles";
-import { cloudFileSupport, ensureWritePermission, writeToHandle } from "./studio/cloudFile";
+import { cloudFileSupport, ensureWritePermission, folderSyncSupport, writeToHandle } from "./studio/cloudFile";
 import { useTemplates } from "./studio/useTemplates";
 import { useFeaturePanels, FEATURES_ENABLED_KEY } from "./studio/useFeaturePanels";
 import { useGuideFlow } from "./studio/useGuideFlow";
@@ -250,7 +252,7 @@ function readHullPrefs(): Record<string, boolean> {
 // ADR 0083: header cloud status must not branch on window during render —
 // server snapshot is false, hydration swaps in the real support verdict.
 function readCloudHeaderSupported(): boolean {
-  return cloudFileSupport() || (isGoogleDriveConfigured() && isDriveOriginSupported());
+  return cloudFileSupport() || folderSyncSupport() || (isGoogleDriveConfigured() && isDriveOriginSupported());
 }
 
 
@@ -262,30 +264,6 @@ interface DragState {
   dx: number;
   dy: number;
   moved: boolean;
-}
-
-type HintId = "child" | "auto" | "topdown" | "balanced" | "radial" | "free" | "edit" | "crosslink" | "outline" | "level" | "lock" | "longpress" | "doubletap" | "grip";
-interface HintRec { n: number; off: boolean }
-type HintStore = Record<HintId, HintRec>;
-const HINT_KEY = "kwanmind.hints.v1";
-const emptyHintRec = (): HintRec => ({ n: 0, off: false });
-function freshHintStore(): HintStore {
-  return { child: emptyHintRec(), auto: emptyHintRec(), topdown: emptyHintRec(), balanced: emptyHintRec(), radial: emptyHintRec(), free: emptyHintRec(), edit: emptyHintRec(), crosslink: emptyHintRec(), outline: emptyHintRec(), level: emptyHintRec(), lock: emptyHintRec(), longpress: emptyHintRec(), doubletap: emptyHintRec(), grip: emptyHintRec() };
-}
-function readHintStore(): HintStore {
-  try {
-    const raw = window.localStorage.getItem(HINT_KEY);
-    if (!raw) return freshHintStore();
-    const parsed = JSON.parse(raw) as Partial<HintStore>;
-    const base = freshHintStore();
-    (Object.keys(base) as HintId[]).forEach((k) => {
-      const r = parsed[k];
-      if (r && typeof r.n === "number") base[k] = { n: Math.max(0, r.n), off: !!r.off };
-    });
-    return base;
-  } catch {
-    return freshHintStore();
-  }
 }
 
 export function MindmapStudio() {
@@ -400,7 +378,6 @@ export function MindmapStudio() {
     setTopRenameMapId(active.id);
     setTopRenameDraft(null);
   }
-  const { morePage, setMorePage, displayOpen, moreOpen, displayRowRef, backBtnRef, closeMore, backToMore, tbMenuSel, setTbMenuSel, tbMenuOpen, ctxMenu, setCtxMenu, ctxMenuOpen, closeCtxMenu, emptyCtxMenu, setEmptyCtxMenu, emptyCtxOpen, closeEmptyCtxMenu, emptyLongPressRef, cancelEmptyLongPress, nodeLongPressRef, ctxRef, iconPopSel, setIconPopSel, iconPopOpen, shapePopSel, setShapePopSel, shapePopOpen } = useMenus({ sel });
   const [focusMode, setFocusMode] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -408,13 +385,16 @@ export function MindmapStudio() {
   const [frFocusField, setFrFocusField] = useState<"find" | "replace">("find");
   const frReturnRef = useRef<HTMLElement | null>(null);
   const [defFocused, setDefFocused] = useState(false);
-  const [hintStore, setHintStore] = useState<HintStore>(readHintStore);
   // First-open welcome line (ADR 0049): device-local seen state, separate from hint counts.
+  const [sampleChipClosed, setSampleChipClosed] = useState(false);
   const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => {
     try { return welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY)); } catch { return false; }
   });
-  const [activeHint, setActiveHint] = useState<{ id: HintId; sig: string } | null>(null);
-  const [suppressedSigs, setSuppressedSigs] = useState<string[]>([]);
+  const {
+    activeHint, setActiveHint, handledSigRef,
+    hintAvail, dismissHint, endCrosslinkEpisode,
+    bumpHintShown, retireActiveHint, resetHints: resetHintStore, learnHint: learnHintBase,
+  } = useHints();
   const [modeHintPending, setModeHintPending] = useState<{ mode: LayoutMode; seq: number } | null>(null);
   const [modeSeq, setModeSeq] = useState(0);
   const [editSeq, setEditSeq] = useState(0);
@@ -435,7 +415,6 @@ export function MindmapStudio() {
   const [lockSeq, setLockSeq] = useState(0);
   const lockAttemptedRef = useRef(false);
   const lockDownRef = useRef<{ x: number; y: number } | null>(null);
-  const handledSigRef = useRef<string | null>(null);
   const prevEditingRef = useRef<number | null>(null);
   const prevLinkRef = useRef<number | null>(null);
   const prevViewRef = useRef<"map" | "outline">("map");
@@ -462,7 +441,13 @@ export function MindmapStudio() {
     applyCloudRecord, removeCloudRecord, forgetCloudRecords,
     withCloudSaving, persistDriveMap, openFromCloud, saveToCloud,
     scanCloudDiscover, importCloudDiscover,
+    syncFolder, scheduleFolderSync, chooseSyncFolderAndLink,
   } = useCloudLink();
+  const [syncModeOverride, setSyncModeOverride] = useState<SyncMode | null>(() => readSyncModeOverride());
+  const [detectedSyncMode] = useState<SyncMode>(() => typeof window === "undefined" ? "folder" : detectSyncMode(window.location.hostname, { driveConfigured: isGoogleDriveConfigured() }));
+  const effectiveSyncMode = resolveSyncMode(detectedSyncMode, syncModeOverride);
+  const oauthAvailable = isGoogleDriveConfigured() && isDriveOriginSupported();
+  const setSyncMode = (mode: SyncMode | null) => { setSyncModeOverride(mode); writeSyncModeOverride(mode); };
   const [libExpandedInit] = useState<string[] | null>(() => {
     try {
       const v = JSON.parse(window.localStorage.getItem("kwanmind.libFolders") ?? "null") as unknown;
@@ -732,11 +717,6 @@ export function MindmapStudio() {
     rect: t.shapeRect,
     pill: t.shapePill,
   };
-  const canShowHint = (id: HintId) => {
-    const r = hintStore[id];
-    if (r.off) return false;
-    return id === "crosslink" ? r.n < 2 : r.n < 3;
-  };
   const markWelcome = (kind: WelcomeSeen) => {
     setWelcomeSeen(true);
     try { window.localStorage.setItem(WELCOME_KEY, serializeWelcomeState(kind, new Date().toISOString())); } catch { /* device preference only */ }
@@ -744,16 +724,7 @@ export function MindmapStudio() {
   const learnHint = (id: HintId) => {
     // Doing a hinted action (edit a Chủ đề, add a child) also resolves the welcome (ADR 0049).
     if (id === "edit" || id === "child") markWelcome("acted");
-    setActiveHint(null);
-    setHintStore((st) => (st[id].off ? st : { ...st, [id]: { n: st[id].n, off: true } }));
-  };
-  const dismissHint = (id: HintId) => learnHint(id);
-  const endCrosslinkEpisode = (completed: boolean) => {
-    setHintStore((st) => {
-      const n = st.crosslink.n + 1;
-      return { ...st, crosslink: { n, off: completed || n >= 2 || st.crosslink.off } };
-    });
-    if (completed) setActiveHint(null);
+    learnHintBase(id);
   };
   const toggleCrosslink = () => {
     if (linkFrom !== null) endCrosslinkEpisode(false);
@@ -815,21 +786,11 @@ export function MindmapStudio() {
     }
   };
   const resetHints = () => {
-    setHintStore(freshHintStore());
-    setSuppressedSigs([]);
-    setActiveHint(null);
-    handledSigRef.current = null;
+    resetHintStore();
     // "Show hints again" also brings back the first-open welcome line (ADR 0049).
     try { window.localStorage.removeItem(WELCOME_KEY); } catch { /* preference only */ }
     setWelcomeSeen(false);
   };
-  useEffect(() => {
-    try {
-      localStorage.setItem(HINT_KEY, JSON.stringify(hintStore));
-    } catch {
-      // Preference only.
-    }
-  }, [hintStore]);
   useEffect(() => {
     if (editing !== null && prevEditingRef.current === null) setEditSeq((n) => n + 1);
     prevEditingRef.current = editing;
@@ -963,49 +924,13 @@ export function MindmapStudio() {
     ttsStopKeyRef.current = key;
   }, [sel, locked, presentation]);
 
-  // Right-click / long-press / Shift+F10 context menu (ADR 0049): select the
-  // node first (keeping an existing multi-selection it belongs to), then open
-  // the shared floatbar ⋯ command list anchored at the cursor.
-  const openCtxMenu = (id: number, x: number, y: number, autoFocus = false, viaGesture = false) => {
-    if (viaGesture) learnHint("longpress");
-    if (presentation || editing === id) return;
-    void probeSystemClip();
-    if (ctxMenu && ctxMenu.id === id) {
-      closeCtxMenu();
-      return;
-    }
-    if (multi.includes(id) && multi.length > 1) {
-      setSession((s) => (s.multi.includes(id) ? { ...s, sel: id } : s));
-    } else if (sel !== id) {
-      pick(id);
-    }
-    setTbMenuSel(null);
-    setIconPopSel(null);
-    setShapePopSel(null);
-    setCtxMenu({ id, x, y, autoFocus });
-  };
-
-  // Empty-canvas context menu (ADR 0050): same semantics as double-click on
-  // empty canvas (child of the selected topic, at the touch point in free mode).
-  const openEmptyCtxMenu = (clientX: number, clientY: number) => {
-    if (presentation || editing !== null) return;
-    void probeSystemClip();
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    cancelEmptyLongPress();
-    panRef.current = null;
-    setCtxMenu(null);
-    setTbMenuSel(null);
-    setEmptyCtxMenu({ x: clientX, y: clientY, cx: (clientX - rect.left) / zoomRef.current, cy: (clientY - rect.top) / zoomRef.current });
-  };
-
   // Topic clipboard (ADR 0052): system clipboard plain JSON + in-tab memory fallback.
   const [topicClipText, setTopicClipText] = useState<string | null>(null);
   const topicClip = topicClipText ? parseTopicClipboard(topicClipText) : null;
   const [clipNotice, setClipNotice] = useState<string | null>(null);
   const [sysClipOk, setSysClipOk] = useState(false);
   const probeSystemClip = useCallback(async () => { try { const txt = await navigator.clipboard?.readText(); setSysClipOk(!!(txt && parseTopicClipboard(txt))); } catch { /* permission denied: rely on in-tab memory, no error */ } }, []);
+  const { morePage, setMorePage, displayOpen, moreOpen, displayRowRef, backBtnRef, closeMore, backToMore, tbMenuSel, setTbMenuSel, tbMenuOpen, ctxMenu, setCtxMenu, ctxMenuOpen, closeCtxMenu, openCtxMenu, emptyCtxMenu, setEmptyCtxMenu, emptyCtxOpen, closeEmptyCtxMenu, openEmptyCtxMenu, emptyLongPressRef, cancelEmptyLongPress, nodeLongPressRef, ctxRef, iconPopSel, setIconPopSel, iconPopOpen, shapePopSel, setShapePopSel, shapePopOpen } = useMenus({ sel, multi, editing, presentation, learnHint, probeSystemClip, pick, setSession, canvasRef, zoomRef, panRef });
   const canPasteAny = !!topicClip || sysClipOk;
   useEffect(() => { const onFocus = () => void probeSystemClip(); window.addEventListener("focus", onFocus); document.addEventListener("visibilitychange", onFocus); return () => { window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); }; }, [probeSystemClip]);
   useEffect(() => { if (!clipNotice) return; const id = setTimeout(() => setClipNotice(null), 4000); return () => clearTimeout(id); }, [clipNotice]);
@@ -3109,9 +3034,7 @@ export function MindmapStudio() {
   // Sample-map signpost (#7): unlike the dismissible welcome line, this label
   // stays on the canvas while the bundled sample map is open, so nobody mistakes
   // it for their own finished map; its button adds a topic in one tap (no double-tap).
-  const showSampleChip = active.id === "sample" && view === "map" && !focusMode && !presentation;
-  const hintAvail = (id: HintId, sig: string) =>
-    !suppressedSigs.includes(sig) && (canShowHint(id) || activeHint?.sig === sig);
+  const showSampleChip = !sampleChipClosed && active.id === "sample" && view === "map" && !focusMode && !presentation;
   let candidate: { id: HintId; sig: string; text: string } | null = null;
   if (!focusMode && !showWelcome) {
     if (editing !== null && hintAvail("edit", `edit:${editSeq}`)) {
@@ -3153,15 +3076,11 @@ export function MindmapStudio() {
     // One-time-per-episode activation; the guarded ref keeps this idempotent.
     setActiveHint({ id: candidate.id, sig: candidate.sig });
     if (candidate.id !== "crosslink") {
-      const id = candidate.id;
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setHintStore((st) => (st[id].off ? st : { ...st, [id]: { n: st[id].n + 1, off: st[id].off } }));
+      bumpHintShown(candidate.id);
     }
     const sig = candidate.sig;
-    const timer = window.setTimeout(() => {
-      setActiveHint((cur) => (cur?.sig === sig ? null : cur));
-      setSuppressedSigs((arr) => (arr.includes(sig) ? arr : [...arr, sig]));
-    }, 6000);
+    const timer = window.setTimeout(() => retireActiveHint(sig), 6000);
     return () => window.clearTimeout(timer);
     // candidateSig identifies the episode; candidate itself is rebuilt each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3306,6 +3225,14 @@ export function MindmapStudio() {
     if (!ioOpen) setIoInitialTab("cloud");
     setIoOpen((v) => !v);
   };
+  // ADR 0050 §3: folder-mode auto-sync (debounced inside scheduleFolderSync).
+  useEffect(() => {
+    if (effectiveSyncMode !== "folder") return;
+    if (cloudRecords[active.id]?.backend !== "folder") return;
+    scheduleFolderSync({ entryId: active.id, activeName: active.name, cloudRecords, t, ioFeedback, driveFailureRef, setDriveRelogin, normalizeCloudText, slugMapName, serializeMap, sessionMap: session.map, syncMode: "folder" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires on persisted-state-ish edits; hook debounces
+  }, [effectiveSyncMode, active.id, session.map, cloudRecords]);
+
   const cloudPanelInfo = {
     supported: fsaSupported,
     fileName: activeCloudRec?.fileName ?? null,
@@ -3313,6 +3240,11 @@ export function MindmapStudio() {
     backend: activeCloudRec?.backend ?? null,
     driveConfigured: isGoogleDriveConfigured(),
     newerOnCloud: cloudNewerOnCloud,
+    syncMode: effectiveSyncMode,
+    folderSupport: folderSyncSupport(),
+    syncFolderName: syncFolder?.name ?? (activeCloudRec?.backend === "folder" ? activeCloudRec.dirHandle.name : null),
+    oauthAvailable,
+    folderSyncFailed: cloudLastErrorKind === "error" && activeCloudRec?.backend === "folder",
   };
 
   const enterFocus = () => {
@@ -4041,7 +3973,9 @@ export function MindmapStudio() {
             onFile={onIoFile}
             cloud={cloudPanelInfo}
             cloudDiscover={isGoogleDriveConfigured() ? { candidates: cloudDiscover.candidates, scanning: cloudDiscoverScanning, scanned: cloudDiscover.scanned, onScan: () => void scanCloudDiscover({ t, entryIds: lib.entries.map((e) => e.id), ioFeedback, setDriveRelogin }), onImport: (id) => void importCloudDiscover({ fileId: id, t, lib, map, activeUpdatedAt: active.updatedAt, setLibEdited, ioFeedback, setDriveRelogin, serializeMap }) } : undefined}
-            onSaveCloud={() => void saveToCloud({ entryId: active.id, activeName: active.name, cloudRecords, t, ioFeedback, driveFailureRef, setDriveRelogin, normalizeCloudText, slugMapName, serializeMap, sessionMap: session.map })}
+            onSaveCloud={() => void saveToCloud({ entryId: active.id, activeName: active.name, cloudRecords, t, ioFeedback, driveFailureRef, setDriveRelogin, normalizeCloudText, slugMapName, serializeMap, sessionMap: session.map, syncMode: effectiveSyncMode })}
+            onChooseSyncFolder={() => void chooseSyncFolderAndLink({ entryId: active.id, activeName: active.name, cloudRecords, t, ioFeedback, driveFailureRef, setDriveRelogin, normalizeCloudText, slugMapName, serializeMap, sessionMap: session.map, syncMode: "folder" })}
+            onSyncModeChange={(mode) => setSyncMode(mode)}
             onSaveToDrive={() => void saveToDriveFromPanel()}
             onUnlinkCloud={unlinkCloud}
             onExportOpml={exportOpml}
@@ -5117,7 +5051,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           onRetry={() => runFlow({ type: "RETRY" })}
           locked={locked}
           seedQuery={guideSeed}
-          driveState={driveFlow}
+          driveState={effectiveSyncMode === "oauth" ? driveFlow : undefined}
           driveBusy={driveBusy}
           onDriveEvent={(event) => void runDriveEvent(event)}
           onShowHintsAgain={resetHints}
@@ -5260,6 +5194,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           <span className="km-samplechip-text">{t.sampleMapLabel}</span>
           <button type="button" className="km-samplechip-btn" disabled={locked} onClick={() => { markWelcome("acted"); addChildAndEdit(sel); }}>
             {t.addFirstTopic}
+          </button>
+          <button type="button" className="km-samplechip-close" aria-label={t.closePanel} onClick={() => setSampleChipClosed(true)}>
+            {"×"}
           </button>
         </div>
       ) : null}

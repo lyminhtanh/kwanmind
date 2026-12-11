@@ -1,4 +1,4 @@
-import type { CloudHandleLike } from "@/lib/cloud-link";
+import type { CloudHandleLike, CloudDirectoryHandleLike } from "@/lib/cloud-link";
 import { pickerWindow } from "./storage";
 
 /** L6/0097 slice 2 (cloudlink2): pure file-handle helpers extracted verbatim
@@ -27,4 +27,18 @@ export async function writeToHandle(handle: CloudHandleLike, content: string): P
   const w = await handle.createWritable();
   await w.write(content);
   await w.close();
+}
+
+/** ADR 0050: directory picker support (Chrome/Edge); false on Safari/Firefox. */
+export function folderSyncSupport(): boolean {
+  if (typeof window === "undefined") return false;
+  return typeof pickerWindow().showDirectoryPicker === "function";
+}
+
+export async function ensureDirectoryPermission(dir: CloudDirectoryHandleLike): Promise<boolean> {
+  return ensureWritePermission(dir as unknown as CloudHandleLike);
+}
+
+export async function getFileHandleInDir(dir: CloudDirectoryHandleLike, fileName: string, create = true): Promise<CloudHandleLike> {
+  return dir.getFileHandle(fileName, { create });
 }

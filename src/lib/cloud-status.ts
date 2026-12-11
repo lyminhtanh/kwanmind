@@ -3,7 +3,7 @@
 // module never serialises again and knows nothing about File System Access
 // or the Drive REST API — both are adapters behind the same link record.
 
-export type CloudBackendKind = "fsa" | "drive";
+export type CloudBackendKind = "fsa" | "drive" | "folder";
 export type CloudLastErrorKind = "error" | "relogin" | null;
 export type CloudStatus = "unlinked" | "clean" | "dirty" | "saving" | "failed" | "unsupported" | "relogin" | "newer";
 
