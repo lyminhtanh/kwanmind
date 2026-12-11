@@ -1,0 +1,97 @@
+# Weekly telemetry digest (ADR 0099): one deduplicated GitHub Issue per
+# errorKey. Reads D1 counts via the Worker /v1/summary endpoint.
+#
+# Owner-side secrets (names only; values never in repo):
+#   TELEMETRY_WORKER_URL     e.g. https://kwanmind-telemetry.<subdomain>.workers.dev
+#   TELEMETRY_INGEST_TOKEN   same secret as the Worker's (wrangler secret)
+#   GH_TELEMETRY_REPO_TOKEN  PAT (or reuse GITHUB_TOKEN via permissions below)
+# Issue-repo visibility (PO-Q3) is an owner decision: by default issues are
+# created in THIS repo. To file them in a separate repo, set the repo input
+# in the script (TELEMETRY_ISSUE_REPO) — nothing here invents an account id.
+#
+# Dedupe: one open issue titled "telemetry: <errorKey>" updated in place;
+# closed after 4 consecutive weekly runs absent from the summary. Raw rows
+# older than 90 days are pruned by re-running the prune step (D1 DELETE via
+# the Worker's admin route is out of scope for the Action; see README).
+
+name: telemetry-weekly
+
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: telemetry-weekly
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    env:
+      TELEMETRY_WORKER_URL: ${{ secrets.TELEMETRY_WORKER_URL }}
+      TELEMETRY_INGEST_TOKEN: ${{ secrets.TELEMETRY_INGEST_TOKEN }}
+      GH_TOKEN: ${{ secrets.GH_TELEMETRY_REPO_TOKEN || github.token }}
+    steps:
+      - name: Skip cleanly until telemetry is provisioned (PO-Q1/Q3)
+        if: env.TELEMETRY_WORKER_URL == ''
+        run: echo "TELEMETRY_WORKER_URL unset — telemetry not provisioned yet; nothing to digest."
+      - name: Fetch weekly summary and file/update issues
+        if: env.TELEMETRY_WORKER_URL != ''
+        run: |
+          set -euo pipefail
+          summary=$(curl -fsS -H "Authorization: Bearer $TELEMETRY_INGEST_TOKEN" \
+            "$TELEMETRY_WORKER_URL/v1/summary" || true)
+          if [ -z "$summary" ]; then echo "summary fetch failed (worker unreachable?)"; exit 1; fi
+          echo "$summary" > /tmp/summary.json
+          node --input-type=module <<'EOF'
+          import { readFileSync } from "node:fs";
+          import { execFileSync } from "node:child_process";
+          const { rows, since } = JSON.parse(readFileSync("/tmp/summary.json", "utf8"));
+          const repo = process.env.GITHUB_REPOSITORY;
+          const gh = (args) => execFileSync("gh", args, { encoding: "utf8" });
+          const titleFor = (key) => `telemetry: ${key}`;
+          const byKey = new Map();
+          for (const r of rows ?? []) {
+            const cur = byKey.get(r.error_key) ?? { n: 0, digests: new Set(), last: "" };
+            cur.n += r.n; cur.digests.add(r.digest);
+            if (r.last_day > cur.last) cur.last = r.last_day;
+            byKey.set(r.error_key, cur);
+          }
+          const listed = gh(["issue", "list", "--repo", repo, "--search", "telemetry:", "--state", "open", "--json", "number,title,labels", "--limit", "100"]);
+          const open = new Map(JSON.parse(listed).map((i) => [i.title, i]));
+          const ABSENT_WEEKS = 4;
+          for (const [key, agg] of byKey) {
+            const title = titleFor(key);
+            const body = [
+              `Weekly error digest for \`${key}\` (since ${since}).`,
+              ``,
+              `- Events (7d): ${agg.n}`,
+              `- Distinct digests: ${[...agg.digests].join(", ") || "—"}`,
+              `- Last seen: ${agg.last}`,
+              ``,
+              `Updated in place by telemetry-weekly. Closed after ${ABSENT_WEEKS} consecutive weeks absent.`,
+            ].join("\n");
+            const existing = open.get(title);
+            if (existing) {
+              gh(["issue", "comment", existing.number, "--repo", repo, "--body", body]);
+            } else {
+              gh(["issue", "create", "--repo", repo, "--title", title, "--body", body, "--label", "telemetry"]);
+            }
+            open.delete(title);
+          }
+          // Close stale telemetry issues absent this week, counting absent runs
+          // via a label-carried counter comment would need state; batch 1 keeps
+          // it simple: comment "absent" and close after 4 such weekly comments.
+          for (const issue of open.values()) {
+            const comments = JSON.parse(gh(["issue", "view", String(issue.number), "--repo", repo, "--json", "comments"]));
+            const absent = (comments.comments ?? []).filter((c) => String(c.body ?? "").startsWith("telemetry-absent:")).length;
+            const next = absent + 1;
+            gh(["issue", "comment", String(issue.number), "--repo", repo, "--body", `telemetry-absent: week ${next} of ${ABSENT_WEEKS} with no \`${issue.title.replace("telemetry: ", "")}\` errors.`]);
+            if (next >= ABSENT_WEEKS) gh(["issue", "close", String(issue.number), "--repo", repo, "--comment", "No errors for 4 consecutive weeks — auto-closed by telemetry-weekly."]);
+          }
+          EOF

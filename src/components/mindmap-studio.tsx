@@ -97,6 +97,9 @@ import {
   TRASH_RETENTION_MS,
 } from "@/lib/mindmap";
 import {
+  CONSENT_KEY, clearBuffer, parseConsent, serializeConsent, setConsentTier, type ConsentRecord,
+} from "@/lib/telemetry";
+import {
   addChildSession,
   addSiblingSession,
   applyDrop,
@@ -123,7 +126,6 @@ import {
   setEditDraft,
   splitTopicSession,
   toggleLinkFrom,
-  jumpToSession,
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
@@ -329,7 +331,7 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, historyOpen, setHistoryOpen, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
+  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
     locked: active.locked === true,
     noteLockAttempt: () => noteLockAttempt(),
     feedback: (msg, err) => ioFeedback(msg, err),
@@ -351,6 +353,15 @@ export function MindmapStudio() {
   const setCurLang = (lang: string) => setCurSel(lang);
   const mode: LayoutMode = normalizeLayoutMode(active.layout);
   const [hullPrefs, setHullPrefs] = useState<Record<string, boolean>>(() => readHullPrefs());
+  const [telemetryConsent, setTelemetryConsent] = useState<ConsentRecord>(() => {
+    try { return parseConsent(window.localStorage.getItem(CONSENT_KEY)); } catch { return parseConsent(null); }
+  });
+  const setTelemetryErrors = (on: boolean) => {
+    const next = setConsentTier(telemetryConsent, "errors", on, new Date().toISOString());
+    setTelemetryConsent(next);
+    try { window.localStorage.setItem(CONSENT_KEY, serializeConsent(next)); } catch { /* device storage may refuse */ }
+    if (!on) clearBuffer(); // withdrawal clears the local buffer (ADR 0099)
+  };
   const hullOn = hullPrefs[active.id] === true; // ADR 0061: hulls off by default, toggle kept
   const setHullOn = (on: boolean) => {
     setHullPrefs((prev) => {
@@ -3901,6 +3912,17 @@ export function MindmapStudio() {
                   <span className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
                 </button>
                 <div className="km-lb" data-testid="easy-read-desc">{t.easyReadDesc}</div>
+                <div className="km-lb">{t.telemetryTitle} · {t.scopeThisDevice}</div>
+                <button
+                  className={telemetryConsent.tiers.errors ? "on" : ""}
+                  aria-pressed={telemetryConsent.tiers.errors === true}
+                  data-testid="telemetry-errors-toggle"
+                  onClick={() => setTelemetryErrors(telemetryConsent.tiers.errors !== true)}
+                >
+                  <span>{t.telemetryErrors}</span>
+                  <span aria-hidden="true" className="km-togglepill">{telemetryConsent.tiers.errors ? t.telemetryOn : t.telemetryOff}</span>
+                </button>
+                <div className="km-lb" data-testid="telemetry-framing">{t.telemetryFraming}</div>
                 <div className="km-lb">{t.branchHull}</div>
                 <button
                   className={hullOn ? "on" : ""}
@@ -5575,9 +5597,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         zoomLevel={zoomLevel}
       />
       {historyOpen && HistoryPanelComp ? (
-        <HistoryPanelComp t={t} session={session} mapName={active.name} persistFailed={histPersistFailed} onJump={(i) => { setSession((s) => jumpToSession(s, i)); }}
-          onTrim={(ns) => setSession(ns)}
-          onClear={() => { try { window.localStorage.removeItem(`kwanmind.history.v1:${active.id}`); } catch {} setSession((s) => ({ ...s, undoStack: [], redoStack: [], stepAt: [], redoAt: [], currentAt: undefined })); setHistPersistFailed(false); setHistoryOpen(false); }}
+        <HistoryPanelComp t={t} session={session} mapName={active.name} persistFailed={histPersistFailed} onJump={jumpHistory}
+          onTrim={trimHistory}
+          onClear={clearHistory}
           onClose={() => setHistoryOpen(false)} />
       ) : null}
     </main>

@@ -15,6 +15,7 @@ import {
   pickTopic,
   replaceAllSession,
   historyCapStatus,
+  jumpToSession,
   redoSession,
   serializeHistory,
   undoSession,
@@ -44,7 +45,8 @@ import type { StudioStrings } from "./strings";
 // commit/finishEdit/pick/paste/findReplaceAll/textOf (plus the named
 // add-child/add-sibling/delete wrappers) moved here via LibrarySessionArgs
 // thunks (host defines curLang/cloud/clipboard state after this hook runs).
-// Remaining in host: jumpToSession wiring and inline setSession call sites.
+// Remaining in host: inline setSession call sites that need host state
+// (locked/curLang/cloud/clipboard/refs) defined after this hook runs.
 
 export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs) {
   const [session, setSession] = useState<SessionState>(() => createSession(active.state, active.locked === true));
@@ -155,6 +157,18 @@ export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs
   const deleteSelected = () => {
     setSession(deleteSelectedSession);
   };
+  const jumpHistory = (i: number) => {
+    setSession((s) => jumpToSession(s, i));
+  };
+  const trimHistory = (ns: SessionState) => {
+    setSession(ns);
+  };
+  const clearHistory = () => {
+    try { window.localStorage.removeItem(`kwanmind.history.v1:${active.id}`); } catch { /* quota/unavailable: clear RAM state anyway */ }
+    setSession((s) => ({ ...s, undoStack: [], redoStack: [], stepAt: [], redoAt: [], currentAt: undefined }));
+    setHistPersistFailed(false);
+    setHistoryOpen(false);
+  };
   const redo = () => {
     if (args.locked) {
       args.noteLockAttempt();
@@ -165,7 +179,7 @@ export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs
   return {
     session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, pasteTopicsTo, pasteSiblingOf,
     findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected,
-    historyOpen, setHistoryOpen,
+    historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory,
     HistoryPanelComp,
     histPersistFailed, setHistPersistFailed,
     libSearchText, setLibSearchText,
