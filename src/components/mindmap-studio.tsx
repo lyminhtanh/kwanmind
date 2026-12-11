@@ -112,7 +112,6 @@ import {
   commitAndOutdentSession,
   commitMap,
   pasteTopicSession,
-  createSession,
   deleteSelectedSession,
   endDefinitionEdit,
   finishEditSession,
@@ -127,10 +126,7 @@ import {
   toggleLinkFrom,
   undoSession,
   jumpToSession,
-  serializeHistory,
   historyCapStatus,
-  applyStoredHistory,
-  type StoredHistory,
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
@@ -225,6 +221,7 @@ import { ImageViewer } from "./studio/ImageViewer";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { useUiPrefs } from "./studio/useUiPrefs";
+import { useLibrarySession } from "./studio/useLibrarySession";
 import { Sprout } from "./studio/Sprout";
 import {
   EASY_KEY,
@@ -345,35 +342,9 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const [session, setSession] = useState<SessionState>(() => createSession(active.state, active.locked === true));
-  const [sessionEntryId, setSessionEntryId] = useState(active.id);
-  if (sessionEntryId !== active.id) {
-    setSessionEntryId(active.id);
-    let fresh = createSession(active.state, active.locked === true);
-    try {
-      const raw = window.localStorage.getItem(`kwanmind.history.v1:${active.id}`);
-      if (raw) fresh = applyStoredHistory(fresh, JSON.parse(raw) as StoredHistory);
-    } catch { /* corrupt/quota: start RAM-only */ }
-    setSession(fresh);
-  }
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [HistoryPanelComp, setHistoryPanelComp] = useState<React.ComponentType<{ t: StudioStrings; session: SessionState; mapName: string; persistFailed?: boolean; onJump: (i:number)=>void; onClear: ()=>void; onTrim: (s: SessionState)=>void; onClose: ()=>void }> | null>(null);
-  const [histPersistFailed, setHistPersistFailed] = useState(false);
+  const { session, setSession, historyOpen, setHistoryOpen, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active);
   const histWarnedRef = useRef<string | null>(null);
   const histQuotaRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!historyOpen || HistoryPanelComp) return;
-    let alive = true;
-    void import("./studio/HistoryPanel").then((m) => { if (alive) setHistoryPanelComp(() => m.default); });
-    return () => { alive = false; };
-  }, [historyOpen, HistoryPanelComp]);
-  // Device-local history persistence (ADR 0041 amend): quota fail is reported (once), RAM history continues.
-  useEffect(() => {
-    if (!session.undoStack.length && !session.redoStack.length) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- quota state mirrors the failed save
-    try { window.localStorage.setItem(`kwanmind.history.v1:${active.id}`, JSON.stringify(serializeHistory(session))); setHistPersistFailed(false); }
-    catch { setHistPersistFailed(true); }
-  }, [session.undoStack, session.redoStack, session.currentAt, active.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const { map, sel, multi, editing, editDraft: editText, editSelectAll, linkFrom } = session;
   const {
     ui, setUi, setUiOverride, easyRead, setEasyRead, textScale, setTextScale, savedChip,
@@ -572,11 +543,6 @@ export function MindmapStudio() {
       // Preference only.
     }
   };
-  // Thư viện search/filter/sort: session-only host state (unlike libFolders, no localStorage) so they survive panel unmount.
-  const [libSearchText, setLibSearchText] = useState("");
-  const [libSearchQuery, setLibSearchQuery] = useState("");
-  const [libColorFilter, setLibColorFilter] = useState<TopicColor | null>(null);
-  const [libSort, setLibSort] = useState<"recent" | "name">("recent");
   const [cloudConfirm, setCloudConfirm] = useState<{
     fileName: string;
     resolve: (ok: boolean) => void;
