@@ -21,7 +21,25 @@ test("ADR 0104 slice 1: 360px floatbar labels intact, one row, inside viewport",
   await page.goto("/");
   // Real click on a node near the root (same selection path as floatbar-zoom.spec.ts);
   // synthetic pointer events on node 2 were flaky off-viewport at 360px in CI.
-  await page.locator('[data-node-id="11"]').click({ force: true });
+    // Synthetic pointer selection on node 11 (in-view after first-open Fit at
+  // 360px), waiting for layout to settle first: Playwright's click action
+  // kept losing the element to re-render while scrolling it into view in CI.
+  const node = page.locator('[data-node-id="11"]');
+  await expect(node).toBeVisible();
+  await page.waitForTimeout(1000);
+  const box = await node.boundingBox();
+  if (!box) throw new Error("node missing");
+  await page.evaluate(
+    (a) => {
+      document.querySelector(a.sel)?.dispatchEvent(
+        new PointerEvent("pointerdown", { pointerId: 91, clientX: a.cx, clientY: a.cy, bubbles: true, pointerType: "touch" }),
+      );
+      document.querySelector(a.sel)?.dispatchEvent(
+        new PointerEvent("pointerup", { pointerId: 91, clientX: a.cx, clientY: a.cy, bubbles: true, pointerType: "touch" }),
+      );
+    },
+    { cx: box.x + box.width / 2, cy: box.y + box.height / 2, sel: '[data-node-id="11"]' },
+  );
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
   const labels = await bar.locator(".km-docklab").evaluateAll((els) =>
