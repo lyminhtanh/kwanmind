@@ -9,9 +9,10 @@ test("dock, detail note and header status labels are visible by default", async 
   // ADR 0056: on wide desktop Zoom −/+ with percent lives in the main dock (no ⋯ zoom popover).
   await expect(page.locator(".km-dock button", { hasText: "Phóng to" }).first()).toBeVisible();
   await expect(page.locator(".km-dock .km-scaleval")).toContainText("%");
-  // Detail-level footnote under the segmented control.
-  await expect(page.locator(".km-detailnote")).toContainText("Không xóa gì");
-  await expect(page.locator(".km-detailnote")).toBeVisible();
+  // Audit A mục 6: no persistent 2-line footnote; the reassurance lives in the
+  // tooltip (title) of the segmented control and each level button.
+  await expect(page.locator(".km-detailnote")).toHaveCount(0);
+  await expect(page.locator(".km-dock .km-seg[role='group']").first()).toHaveAttribute("title", /Không xóa gì/);
   // Full tooltips per level.
   await expect(page.locator(".km-dock .km-seg button").first()).toHaveAttribute("title", /Chủ đề cấp 1/);
   await expect(page.locator(".km-dock .km-seg button").nth(1)).toHaveAttribute("title", /cấp 1 và 2/);
@@ -29,6 +30,29 @@ test("dock, detail note and header status labels are visible by default", async 
   await expect(page.locator(".km-dock-redo")).toHaveAttribute("aria-disabled", "true");
   await page.locator(".km-dock-redo").click({ force: true });
   await expect(page.locator(".km-dock-blocked")).toContainText("Chưa có gì để làm lại");
+});
+
+test("overflow (⋯) menu stays inside a short viewport and scrolls internally (audit A mục 7)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto("/");
+  await page.locator(".km-morebtn").click();
+  const pop = page.locator(".km-displaypop");
+  await expect(pop).toBeVisible();
+  const box = await pop.boundingBox();
+  if (!box) throw new Error("overflow popover has no box");
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(480);
+  const overflowY = await pop.evaluate((el) => getComputedStyle(el).overflowY);
+  expect(overflowY).toBe("auto");
+});
+
+test("sample map: only the sample-chip CTA asks to add the first topic (audit A mục 8)", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".km-samplechip")).toBeVisible();
+  await expect(page.locator(".km-samplechip-btn")).toContainText(/Thêm chủ đề đầu tiên/);
+  // The root floatbar's competing "+ Add child topic" CTA stays hidden while
+  // the sample chip is shown; other topics keep theirs.
+  await expect(page.locator(".km-floatbar button[aria-label='＋ Chủ đề con']")).toHaveCount(0);
 });
 
 test("narrow viewport: two-row dock, Redo visible, no horizontal scroll, ≥48px targets (ADR 0055)", async ({ page }) => {

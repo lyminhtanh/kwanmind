@@ -4890,9 +4890,11 @@ export function MindmapStudio() {
                       style={{ left: fbLeft, top: fbTop }}
                       onDoubleClick={(e) => e.stopPropagation()}
                     >
+                      {showSampleChip && selTopic.id === 1 ? null : (
                       <button aria-label={t.child} title={t.child} disabled={locked} onClick={() => addChildAndEdit(sel)}>
                         <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.floatChild}</span>
                       </button>
+                      )}
                       {selTopic.id !== 1 ? (
                         <>
                           <button
@@ -5866,7 +5868,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           </button>
         </div>
       ) : null}
-      {activeHint && candidate?.sig === activeHint.sig && !focusMode ? (
+      {activeHint && candidate?.sig === activeHint.sig && !focusMode && !(showSampleChip && activeHint.id === "child") ? (
         <div className="km-smartchip" role="status">
           <span>
             {activeHint.id === "edit"

@@ -319,8 +319,6 @@ html.easy-read .km-top .km-easy-label { display: block; }
 }
 .km-dock > button, .km-dock .km-seg button, .km-floatbar > button, .km-floatbar .km-popwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-detailcol { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.km-detailnote { display: block; max-width: 260px; text-align: center; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: var(--ink); }
-@media (max-width: 640px) { .km-detailnote { display: none; } }
 /* Collapse toggle (.cb): the button box itself is --control-min (48px hit area);
    negative margins keep its layout footprint at the 16px ring drawn by ::before. */
 html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
