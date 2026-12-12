@@ -133,7 +133,9 @@ test("presetPreview paints a real mini-map from preset data only (bg, root, 3 br
   for (const s of BUILTIN_STYLESHEETS) {
     const pv = presetPreview(s);
     assert.equal(pv.bg, s.colors.bg, s.id);
-    assert.equal(pv.shape, s.defaultShape, s.id);
+  assert.equal(pv.shape, s.defaultShape, s.id);
+  // ADR 0110 §4: lantern-night is the only preset whose defaultShape changed.
+  if (s.id === "lantern-night") assert.equal(s.defaultShape, "pill");
     assert.equal(pv.root.bg, s.colors.nodeBg, s.id);
     assert.equal(pv.root.border, s.colors.root, s.id);
     assert.equal(pv.branches.length, 3, s.id);

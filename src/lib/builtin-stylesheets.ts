@@ -10,6 +10,7 @@ import { STYLE_GALLERY } from "./style-gallery.ts";
 import { STYLE_SHEETS } from "./style-sheet.ts";
 import type { TopicShape } from "./types.ts";
 import { normalizeThemeMode, resolveEffectiveTheme, type ThemeMode } from "./theme.ts";
+import { effectiveShape } from "./mindmap.ts";
 
 export type PresetTone = "light" | "dark";
 /** solid = single colour throughout; fill/outline/lines = per-branch paint;
@@ -110,7 +111,7 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
   // radii map to the nearest shape token (see ADR 0107 limitations).
   { id: "meadow-wind", nameVi: "Gió đồng", nameEn: "Meadow wind", tone: "light", defaultShape: "rounded", mode: "outline", branchColors: MEADOW_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3.4, jitter: true, labelOnLine: "all", labelMinDepth: 2 },
     colors: { bg: "#f1f5e6", nodeBg: "#ffffff", nodeText: "#26352e", line: "#809279", root: "#2f6b5e", progress: "#809279", hullLine: "#2f6b5e", hullFill: "#ddebd3" } },
-  { id: "lantern-night", nameVi: "Đèn lồng đêm", nameEn: "Lantern night", tone: "dark", defaultShape: "rounded", mode: "outline", branchColors: LANTERN_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3, jitter: true, family: "lantern", dashLeaf: true },
+  { id: "lantern-night", nameVi: "Đèn lồng đêm", nameEn: "Lantern night", tone: "dark", defaultShape: "pill", mode: "outline", branchColors: LANTERN_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3, jitter: true, family: "lantern", dashLeaf: true },
     colors: { bg: "#1c1626", nodeBg: "#2a2236", nodeText: "#f6ebd6", line: "#7c6a88", root: "#c8392f", progress: "#7c6a88", hullLine: "#c8392f", hullFill: "#3b2616" } },
   { id: "toy-room", nameVi: "Phòng đồ chơi", nameEn: "Toy room", tone: "light", defaultShape: "pill", mode: "outline", branchColors: TOY_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3, jitter: true, family: "toy" },
     colors: { bg: "#a9d4f5", nodeBg: "#ffffff", nodeText: "#1b2a5e", line: "#1b2a5e", root: "#1b2a5e", progress: "#1b2a5e", hullLine: "#1b2a5e", hullFill: "#d3e4fb" } },
@@ -175,7 +176,7 @@ export function presetPreview(preset: BuiltinStylesheet): PresetPreview {
       return { bg: c.nodeBg, text: c.nodeText, border: bc.bg, ...(onLine ? { labelOnLine: true } : {}) };
     return { bg: c.nodeBg, text: c.nodeText, border: c.line };
   });
-  return { bg: c.bg, shape: preset.defaultShape, root, branches };
+  return { bg: c.bg, shape: effectiveShape({ shape: null }, preset), root, branches };
 }
 
 export function builtinStylesheetById(id: unknown): BuiltinStylesheet | null {
