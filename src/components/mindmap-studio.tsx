@@ -7,7 +7,7 @@ import { parseStoredPomodoro } from "@/features/pomodoro/storage";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
 import type { MapState, Topic } from "@/lib/types";
-import { activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, withActiveState } from "@/lib/mindmap";
+import { activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, withActiveState, effectiveShape, normalizePresetStampedShapes } from "@/lib/mindmap";
 import {autoLayout} from "@/lib/auto-layout";
 import {topDownLayout} from "@/lib/topdown-layout";
 import {balancedLayout} from "@/lib/balanced-layout";
@@ -262,7 +262,8 @@ export function MindmapStudio() {
     migrationNotice, dismissMigrationNotice,
   } = useCanvasStyles({ ui, view });
   useEffect(() => {
-    newTopicShapeRef.current = activePreset.defaultShape;
+    // ADR 0110: new topics are created with shape null (follow preset).
+    newTopicShapeRef.current = null;
   }, [activePreset]);
   const composingRef = useRef(false);
   const editComposingRef = useRef(false);
@@ -308,6 +309,21 @@ export function MindmapStudio() {
     try { return welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY)); } catch { return false; }
   });
   const locked = active.locked === true;
+  // ADR 0110 §2: on the FIRST preset change after this fix, topics stamped
+  // with the old preset's defaultShape become null (one commit/Undo step,
+  // only when something changes). Flag is per-device; locked maps skip it.
+  const choosePresetWithNormalization = (id: string) => {
+    if (id !== presetId && !locked && typeof window !== "undefined") {
+      try {
+        if (!window.localStorage.getItem("kwanmind.presetShape0110Normalized")) {
+          const normalized = normalizePresetStampedShapes(map, activePreset.defaultShape);
+          if (normalized !== map) commit(normalized);
+          window.localStorage.setItem("kwanmind.presetShape0110Normalized", "1");
+        }
+      } catch { /* preference storage unavailable: preset still changes */ }
+    }
+    choosePreset(id);
+  };
   const [lockedSync, setLockedSync] = useState(locked);
   if (lockedSync !== locked) {
     setLockedSync(locked);
@@ -637,6 +653,7 @@ export function MindmapStudio() {
     rect: t.shapeRect,
     pill: t.shapePill,
   };
+  const shapeDefaultLabel = `${t.shapeDefault} (${ui === "vi" ? activePreset.nameVi : activePreset.nameEn})`;
   const markWelcome = (kind: WelcomeSeen) => {
     setWelcomeSeen(true);
     try { window.localStorage.setItem(WELCOME_KEY, serializeWelcomeState(kind, new Date().toISOString())); } catch { /* device preference only */ }
@@ -2339,6 +2356,7 @@ export function MindmapStudio() {
         showSecond: !easyRead && maxLevel > 1,
         nodeImageBytes: await (await import("@/lib/node-image")).loadImageBytes(displayMap),
         presetId: activePreset.id,
+        defaultShape: activePreset.defaultShape,
         branchStyle: activePreset.branchStyle ?? DEFAULT_BRANCH_STYLE,
       });
       const url = URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" }));
@@ -2687,6 +2705,7 @@ export function MindmapStudio() {
       showSecond: !easyRead && maxLevel > 1,
       nodeImages: await (await import("@/lib/node-image")).loadImageDataUrls(displayMap),
       presetId: activePreset.id,
+      defaultShape: activePreset.defaultShape,
       branchStyle: activePreset.branchStyle ?? DEFAULT_BRANCH_STYLE,
     });
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
@@ -3552,7 +3571,7 @@ export function MindmapStudio() {
                         className="km-sheet-pick"
                         aria-pressed={presetId === sh.id}
                         title={sh.nameEn === sh.nameVi ? sh.nameVi : `${sh.nameVi} / ${sh.nameEn}`}
-                        onClick={() => choosePreset(sh.id)}
+                        onClick={() => choosePresetWithNormalization(sh.id)}
                       >
                         <span
                           className="km-sheet-prev"
@@ -4058,7 +4077,7 @@ export function MindmapStudio() {
                             "km-node",
                             mode !== "free" ? "auto" : "",
                             n.parent === 0 ? "root" : "",
-                            n.shape === "rect" ? "km-node--rect" : n.shape === "pill" ? "km-node--pill" : "",
+                            effectiveShape(n, activePreset.defaultShape) === "rect" ? "km-node--rect" : effectiveShape(n, activePreset.defaultShape) === "pill" ? "km-node--pill" : "",
                             n.image ? "km-node--with-image" : "",
                             onLineIds.has(n.id) ? "km-node--on-line" : "",
                             branchRoles.get(n.id) === "out" ? "branch-out" : branchRoles.get(n.id) === "ancestor" ? "branch-ancestor" : "",
@@ -4179,8 +4198,8 @@ export function MindmapStudio() {
                                 onFinish={finishEdit}
                                 onCancel={() => { guardFinishing(); cancelEdit(); }}
                                 onSplit={(pos) => { guardFinishing(); splitEdit(pos); }}
-                                onCommitSibling={() => { guardFinishing(); commitEditAddSibling(activePreset.defaultShape); }}
-                                onCommitChild={() => { guardFinishing(); commitEditAddChild(activePreset.defaultShape); }}
+                                onCommitSibling={() => { guardFinishing(); commitEditAddSibling(null); }}
+                                onCommitChild={() => { guardFinishing(); commitEditAddChild(null); }}
                                 onIndent={() => { guardFinishing(); commitEditIndent(); }}
                                 onOutdent={() => { guardFinishing(); commitEditOutdent(); }}
                                 onLearnEdit={() => { learnHint("edit"); }}
@@ -4401,7 +4420,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                                   <ShapePicker
                                     labels={shapeLabels}
                                     value={selTopic.shape ?? null}
-                                    noneLabel={t.shapeDefault}
+                                    noneLabel={shapeDefaultLabel}
                                     locked={locked}
                                     onPick={(id) => {
                                       commit(setTopicShape(map, sel, id));
@@ -4651,7 +4670,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onAddSibling={(id, value) => { if (locked || id === 1) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addSibling(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
                 onSplit={(id, left, right) => { if (locked || id === 1) return -1; const l = left.trim(); const r = right.trim(); const base = l ? setText(map, id, curLang, l) : map; const added = addSibling(base, id, curLang, r || "Ý mới"); if (added.id < 0) return -1; commit(added.state); return added.id; }}
                 keptPreviousLabel={t.outlineKeptPreviousText}
-                onAddChild={(id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang, undefined, activePreset.defaultShape); if (r.id < 0) return -1; commit(r.state); return r.id; }}
+                onAddChild={(id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang, undefined, null); if (r.id < 0) return -1; commit(r.state); return r.id; }}
                 onIndent={(id, value) => { if (locked) return false; const par = outlineIndentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
                 onOutdent={(id, value) => { if (locked) return false; const par = outlineOutdentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
                 onMove={(id, targetId) => { if (!locked) { commit(applyOutlineDrop(map, id, targetId)); learnHint("grip"); } }}
@@ -4841,6 +4860,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             onAttachFile={attachFile}
             onRemoveAttachment={removeAttachmentById}
             shapeValue={selected?.shape ?? null}
+            shapeDefaultLabel={shapeDefaultLabel}
             shapeLabels={shapeLabels}
             onPickShape={(id) => {
               if (selected && !locked) commit(setTopicShape(map, selected.id, id));

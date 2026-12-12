@@ -4,7 +4,7 @@
 // and unit-testable without a browser.
 
 import { childrenOf, getTopic } from "./tree.ts";
-import { nodeRole, topicShapeInset, topicShapeRadius } from "./mindmap.ts";
+import { nodeRole, topicShapeInset, topicShapeRadius, effectiveShape } from "./mindmap.ts";
 import { wrapLines, type NodeSize } from "./node-size.ts";
 import { topicSize, type LayoutMode } from "./layout-mode.ts";
 import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";
@@ -83,6 +83,8 @@ export interface ExportOptions {
    *  jitter/width match the screen. Absent = DEFAULT_BRANCH_STYLE (2px). */
   presetId?: string;
   branchStyle?: BranchStyle;
+  /** ADR 0110: active preset's defaultShape for topics with shape null. */
+  defaultShape?: import("./types.ts").TopicShape | null;
 }
 
 /** Pure per-node sizes for an export, identical to the on-screen sizes
@@ -252,19 +254,20 @@ function nodeSvg(
   const autoLike = opts.layout === "auto" || opts.layout === "topdown" || opts.layout === "balanced" || opts.layout === "radial";
   const showSub = !!otherLang && (autoLike ? size.subLines > 0 : true);
   const hasCheckbox = n.done !== null;
-  const textX = x + 12 + topicShapeInset(n.shape) + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);
+  const effShape = effectiveShape(n, opts.defaultShape);
+  const textX = x + 12 + topicShapeInset(effShape) + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);
   const progress = progressOf(state, n.id, maxLevel);
   const hasKids = childrenOf(state, n.id).length > 0;
   const availChars = Math.max(
     8,
-    Math.floor((size.width - (textX - x) - 12 - topicShapeInset(n.shape) - (hasKids ? 18 : 0)) / 7),
+    Math.floor((size.width - (textX - x) - 12 - topicShapeInset(effShape) - (hasKids ? 18 : 0)) / 7),
   );
   const primaryLines = wrapLines(primary, availChars, autoLike ? 3 : 1);
   const blockH = primaryLines.length * 18 + (showSub ? 14 : 0);
   const imgH = size.imageHeight ?? 0;
   const blockTop = y + imgH + Math.max(4, (size.height - imgH - blockH) / 2);
 
-  let svg = onLine ? "" : `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, n.shape))}" fill="${paint.fill}" stroke="${paint.stroke}" stroke-width="${paint.width}"/>`;
+  let svg = onLine ? "" : `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, effShape))}" fill="${paint.fill}" stroke="${paint.stroke}" stroke-width="${paint.width}"/>`;
 
   const imgUrl = opts.nodeImages?.[n.id];
   if (imgUrl && imgH > 0) {

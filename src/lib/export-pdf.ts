@@ -4,7 +4,7 @@
 // load lazily on first export. Pure bounds helpers are unit-testable.
 
 import { childrenOf, getTopic } from "./tree.ts";
-import { nodeRole, topicShapeInset, topicShapeRadius } from "./mindmap.ts";
+import { nodeRole, topicShapeInset, topicShapeRadius, effectiveShape } from "./mindmap.ts";
 import { wrapLines, type NodeSize } from "./node-size.ts";
 import { type LayoutMode } from "./layout-mode.ts";
 import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";
@@ -310,12 +310,13 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const autoLike = opts.layout === "auto" || opts.layout === "topdown" || opts.layout === "balanced" || opts.layout === "radial";
     const showSub = !!otherLang && (autoLike ? size.subLines > 0 : true);
     const hasCheckbox = n.done !== null;
-    const textX = x + 12 + topicShapeInset(n.shape) + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);
+    const effShape = effectiveShape(n, opts.defaultShape);
+    const textX = x + 12 + topicShapeInset(effShape) + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);
     const progress = progressOf(state, n.id, maxLevel);
     const hasKids = childrenOf(state, n.id).length > 0;
     const availChars = Math.max(
       8,
-      Math.floor((size.width - (textX - x) - 12 - topicShapeInset(n.shape) - (hasKids ? 18 : 0)) / 7),
+      Math.floor((size.width - (textX - x) - 12 - topicShapeInset(effShape) - (hasKids ? 18 : 0)) / 7),
     );
     const primaryLines = wrapLines(primary, availChars, autoLike ? 3 : 1);
     const blockH = primaryLines.length * 18 + (showSub ? 14 : 0);
@@ -323,7 +324,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const blockTop = yTop + imgH + Math.max(4, (size.height - imgH - blockH) / 2);
     const tiltDeg = labelTiltFor(branchStyle, opts.presetId ?? "", n, depths.get(n.id) ?? 0);
 
-    if (!onLine) page.drawSvgPath(roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, n.shape)), {
+    if (!onLine) page.drawSvgPath(roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, effShape)), {
       color: nodeFillC,
       borderColor: nodeStrokeC,
       borderWidth: paint.width,

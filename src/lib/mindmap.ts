@@ -54,6 +54,25 @@ export function topicShapeRadius(width: number, height: number, shape: TopicShap
   if (shape === "pill") return Math.min(width, height) / 2;
   return Math.min(NODE_RADIUS, width / 2, height / 2);
 }
+/** ADR 0110: effective shape = topic's own shape if set, else the active
+ *  preset's defaultShape. Single source for screen, PNG and PDF. */
+export function effectiveShape(
+  topic: Pick<Topic, "shape"> | TopicShape | null | undefined,
+  preset: TopicShape | { defaultShape: TopicShape } | null | undefined,
+): TopicShape {
+  const own = topic && typeof topic === "object" ? topic.shape : topic;
+  if (own === "rounded" || own === "rect" || own === "pill") return own;
+  const dflt = preset && typeof preset === "object" ? preset.defaultShape : preset;
+  return dflt === "rect" || dflt === "pill" ? dflt : "rounded";
+}
+/** ADR 0110 section 2: one-time normalisation on first preset change after
+ *  the fix: topics stamped with shape === old preset's defaultShape become
+ *  null (follow-preset); any other explicit shape is kept. Idempotent; same
+ *  state reference when nothing matches. */
+export function normalizePresetStampedShapes(state: MapState, oldDefaultShape: TopicShape): MapState {
+  if (!oldDefaultShape || !state.nodes.some((n) => n.shape === oldDefaultShape)) return state;
+  return { ...state, nodes: state.nodes.map((n) => (n.shape === oldDefaultShape ? { ...n, shape: null } : n)) };
+}
 /** Extra horizontal inset for pill so text clears the curved ends. */
 export function topicShapeInset(shape: TopicShape | null | undefined): number {
   return shape === "pill" ? 14 : 0;

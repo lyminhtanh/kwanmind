@@ -50,6 +50,8 @@ interface Props {
   onRemoveIcon?: () => void;
   shapeValue?: TopicShape | null;
   shapeLabels?: Record<TopicShape, string>;
+  /** ADR 0110: "Default" label naming the active preset it follows. */
+  shapeDefaultLabel?: string;
   onPickShape?: (id: TopicShape) => void;
   onRemoveShape?: () => void;
   colorValue?: TopicColor | null;
@@ -114,6 +116,7 @@ export function NotePanel({
   onRemoveIcon,
   shapeValue = null,
   shapeLabels,
+  shapeDefaultLabel,
   onPickShape,
   onRemoveShape,
   colorValue = null,
@@ -447,7 +450,7 @@ export function NotePanel({
             <ShapePicker
               labels={shapeLabels}
               value={shapeValue}
-              noneLabel={t.shapeDefault}
+              noneLabel={shapeDefaultLabel ?? t.shapeDefault}
               locked={locked}
               onPick={onPickShape}
               onRemove={onRemoveShape}
