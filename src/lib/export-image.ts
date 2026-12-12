@@ -200,7 +200,7 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
     else parts.push(
       `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke-width="${fmt(g.width)}" opacity="0.7"${g.dash ? ` stroke-dasharray="0.1 6" stroke-linecap="round"` : ""}/>`,
     );
-    for (const j of g.joints ?? []) parts.push(`<circle cx="${fmt(j.x)}" cy="${fmt(j.y)}" r="${fmt(Math.max(3, g.width * 1.6))}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
+    for (const j of g.joints ?? []) parts.push(`<circle cx="${fmt(j.x)}" cy="${fmt(j.y)}" r="${fmt(Math.max(3.5, g.width * 1.7))}" fill="${g.jointColor ?? connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
     if (g.ornament?.kind === "star") parts.push(`<polygon points="${starPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
     else if (g.ornament?.kind === "diamond") parts.push(`<polygon points="${diamondPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
     else if (g.ornament) parts.push(`<circle cx="${fmt(g.ornament.at.x)}" cy="${fmt(g.ornament.at.y)}" r="${fmt(g.ornament.r)}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);

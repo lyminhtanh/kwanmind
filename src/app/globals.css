@@ -136,6 +136,11 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 html.easy-read .km-node[data-node-role="leaf"] { font-size: calc(16px * var(--text-scale, 1)); }
 html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--text-scale, 1)); } /* ADR 0104 slice 4 */
 .km-node.root { border-width: 2px; border-color: var(--root); font-weight: 600; gap: var(--space-sm); }
+/* ADR 0115: Headquarters root orb — round glowing root (screen). The layout
+   rect is unchanged (preset is studio-level, layout sizing is preset-blind),
+   so the orb is the node's own box at 50% radius with a radial lift + glow
+   ring in the preset's root/edge tokens; text stays centred. */
+.km-node.root.km-node--orb { border-radius: 50%; padding-left: calc(var(--space-md) + 18px); padding-right: calc(var(--space-md) + 18px); background: radial-gradient(circle at 35% 30%, var(--node-bg), var(--bg)); box-shadow: 0 0 22px 3px var(--edge), 0 0 6px 1px var(--root); }
 .km-node--rect { border-radius: 0; }
 .km-node--pill { border-radius: 999px; padding-left: calc(var(--space-md) + 14px); padding-right: calc(var(--space-md) + 14px); }
 .km-shapesample { display: block; width: 26px; height: 18px; border: 1.5px solid currentColor; border-radius: var(--radius-node); }
