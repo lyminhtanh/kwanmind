@@ -134,6 +134,9 @@ import { usePresentation, type PresentationSession } from "./studio/usePresentat
 import { useLasso } from "./studio/useLasso";
 import { useMenus } from "./studio/useMenus";
 import { useSharedMap } from "./studio/useSharedMap";
+import { useTopicClipboard } from "@/components/studio/useTopicClipboard";
+import { useDeleteMap } from "@/components/studio/useDeleteMap";
+import { useCreateShareLink } from "@/components/studio/useCreateShareLink";
 import { useCloudLink, useCloudPanelNewerCheck } from "./studio/useCloudLink";
 
 const POMODORO_MANIFEST = getFeatureManifest("pomodoro") as FeatureManifest;
@@ -817,8 +820,7 @@ export function MindmapStudio() {
     setTopicClipText(text);
     try { void navigator.clipboard?.writeText(text).catch(() => {}); } catch { /* in-tab copy still works */ }
   };
-  const clipRef = useRef({ map, multi, sel, locked });
-  useEffect(() => { clipRef.current = { map, multi, sel, locked }; }, [map, multi, sel, locked]);
+  const { handleTopicClipKey } = useTopicClipboard({ map, multi, sel, locked, topicClip, setTopicClipText, setClipNotice, mediaNotCopied: t.mediaNotCopied, pastePayloadAt, probeSystemClip });
 
   // --- Library (Thư viện): switch, create, rename, delete maps ---
 
@@ -941,25 +943,13 @@ export function MindmapStudio() {
     if (trashToast && purgedIds.includes(trashToast.id)) setTrashToast(null);
   };
 
-  const deleteMap = (id: string) => {
-    const entry = lib.entries.find((e) => e.id === id);
-    if (!entry || entry.trashedAt) return;
-    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
-    if (!window.confirm(t.deleteMapConfirm.replace("{name}", entry.name).replace("{expiry}", new Date(Date.now() + TRASH_RETENTION_MS).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US")))) return;
-    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
-    const now = Date.now();
-    const flushed = id === lib.activeId ? withActiveState(lib, map, now) : withActiveState(lib, map, active.updatedAt);
-    let next = trashLibraryEntry(flushed, id, now);
-    if (liveEntries(next).length === 0) {
-      // Floor (ADR 0053 #9): keep ≥1 live Bản đồ by opening a fresh blank.
-      const blank = { id: newMapId(), name: ui === "vi" ? "Bản đồ mới" : "New map", updatedAt: now, state: blankState(curLang), folderId: null };
-      next = addLibraryEntry(next, blank);
-    }
-    setLibEdited(next);
-    setTrashToast({ id, name: entry.name });
-    if (trashToastTimerRef.current !== null) window.clearTimeout(trashToastTimerRef.current);
-    trashToastTimerRef.current = window.setTimeout(() => setTrashToast(null), 8000);
-  };
+  const { deleteMap } = useDeleteMap({
+    lib, map, activeId: active.id, activeUpdatedAt: active.updatedAt,
+    locale: ui === "vi" ? "vi-VN" : "en-US",
+    deleteMapConfirm: t.deleteMapConfirm,
+    makeBlank: (now) => ({ id: newMapId(), name: ui === "vi" ? "Bản đồ mới" : "New map", updatedAt: now, state: blankState(curLang), folderId: null }),
+    setLibEdited, setTrashToast, trashToastTimerRef,
+  });
 
   const resizeEdit = (el: HTMLTextAreaElement | null) => {
     if (!el) return;
@@ -1117,22 +1107,7 @@ export function MindmapStudio() {
         return;
       }
       // Topic copy/paste (ADR 0052): editing/input guard above already returned, so text copy wins there.
-      if ((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === "c" || e.key.toLowerCase() === "v") && view === "map" && !presentation) {
-        const pasteAsSiblingKey = e.key.toLowerCase() === "v" && !e.shiftKey; // ADR 0052 amended: plain V pastes as sibling, Shift+V as child
-        e.preventDefault();
-        const cur = clipRef.current;
-        if (e.key.toLowerCase() === "c") {
-          const text = serializeTopicBranch(cur.map, cur.multi.length ? cur.multi : [cur.sel]);
-          if (text) { setTopicClipText(text); try { void navigator.clipboard?.writeText(text).catch(() => {}); } catch { /* memory fallback */ } }
-        } else if (!cur.locked) {
-          void (async () => {
-            let payload = topicClip;
-            try { const sys = await navigator.clipboard?.readText(); const pp = sys ? parseTopicClipboard(sys) : null; if (pp) payload = pp; } catch { /* memory */ }
-            if (payload) { if (hasMediaRefs(payload)) setClipNotice(t.mediaNotCopied); const selNode = getTopic(cur.map, cur.sel); const asSibling = pasteAsSiblingKey && selNode && selNode.id !== 1; pastePayloadAt(payload!, asSibling ? selNode!.parent : cur.sel, asSibling ? selNode!.id : undefined); void probeSystemClip(); }
-          })();
-        }
-        return;
-      }
+      if (((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === "c" || e.key.toLowerCase() === "v") && view === "map" && !presentation) && handleTopicClipKey(e)) return;
       if (e.key === "Escape" && lassoRef.current?.active) {
         cancelLasso();
         return;
@@ -2389,43 +2364,12 @@ export function MindmapStudio() {
       .catch(() => { if (!cancelled) setShareOver(null); });
     return () => { cancelled = true; };
   }, [ioOpen, map]);
-  const createShareLink = async () => {
-    const { encodeShareFragment, estimateShareLength, SHARE_HASH_PREFIX, SHARE_MAX_CHARS, ShareLinkError } = await import("@/lib/share-link");
-    // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
-    const shareOpts = { expiryDays: shareExpiryDays, createdAt: Date.now() } as const;
-    // Pre-flight (item #6): warn with the overage BEFORE the privacy confirm,
-    // so an oversized map never dead-ends after the user already confirmed.
-    try {
-      const est = await estimateShareLength(map, shareOpts);
-      if (!est.fits) {
-        setShareOver({ length: est.length, overBy: est.overBy, max: est.max });
-        ioFeedback(t.shareTooLargePrecheck.replace("{len}", String(est.length)).replace("{over}", String(est.overBy)).replace("{max}", String(est.max)), true);
-        return;
-      }
-      setShareOver(null);
-    } catch { /* unsupported browser: fall through to the confirm + encode path */ }
-    if (!window.confirm(t.sharePrivacy)) return;
-    try {
-      const frag = await encodeShareFragment(map, shareOpts);
-      const url = `${window.location.pathname}${window.location.search}${SHARE_HASH_PREFIX}${frag}`;
-      const full = new URL(url, window.location.href).href;
-      let copied = false;
-      try { await navigator.clipboard.writeText(full); copied = true; } catch { /* show in panel text */ }
-      setIoText(full);
-      // ADR 0093 Decision 3: remember this link on this device only.
-      try {
-        const { recordCreatedShareLink } = await import("@/lib/share-list");
-        const { shareExpiryFromDays } = await import("@/lib/share-link");
-        const expiresAt = shareExpiryFromDays(shareExpiryDays, shareOpts.createdAt) ?? undefined;
-        recordCreatedShareLink({ title: mapTitle(map), createdAt: shareOpts.createdAt, ...(expiresAt ? { expiresAt } : {}), url: full });
-        setShareListVersion((v) => v + 1);
-      } catch { /* storage unavailable: link still copied/shown */ }
-      ioFeedback(copied ? t.shareCopied : t.shareCopyFailed, !copied);
-    } catch (e) {
-      if (e instanceof ShareLinkError && e.code === "too-large") ioFeedback(t.shareTooLarge.replace("{max}", String(SHARE_MAX_CHARS)), true);
-      else ioFeedback(e instanceof Error ? e.message : String(e), true);
-    }
-  };
+  const { createShareLink } = useCreateShareLink({
+    map, shareExpiryDays,
+    shareTooLargePrecheck: t.shareTooLargePrecheck, sharePrivacy: t.sharePrivacy,
+    shareCopied: t.shareCopied, shareCopyFailed: t.shareCopyFailed, shareTooLarge: t.shareTooLarge,
+    setShareOver, setIoText, setShareListVersion, ioFeedback,
+  });
   const exportSharePage = async () => {
     try {
       const { buildStandaloneShareHtml } = await import("@/lib/share-view");
