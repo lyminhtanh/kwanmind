@@ -297,6 +297,8 @@ export function MindmapStudio() {
   // EU v5 flow6: rename the open Bản đồ straight from the topbar name,
   // through the same renameMap path the Thư viện uses.
   const [topRenameDraft, setTopRenameDraft] = useState<string | null>(null);
+  const [headerSaveState, setHeaderSaveState] = useState<"saved" | "saving" | "unsaved">("saved");
+  const [headerSavedAt, setHeaderSavedAt] = useState<number | null>(null);
   const topRenameCancelledRef = useRef(false);
   const [topRenameMapId, setTopRenameMapId] = useState(active.id);
   if (topRenameMapId !== active.id) {
@@ -834,12 +836,17 @@ export function MindmapStudio() {
   // entry (selection-only changes keep the stored reference and skip).
   useEffect(() => {
     if (session.map === active.state && libEdited === null) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- header save indicator mirrors the persist effect below
+    setHeaderSaveState("saving");
     try {
       const toSave =
         session.map === active.state ? lib : withActiveState(lib, session.map, Date.now());
       localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
       localStorage.removeItem(STORAGE_KEY_V1);
+      setHeaderSaveState("saved");
+      setHeaderSavedAt(Date.now());
     } catch {
+      setHeaderSaveState("unsaved");
       // Storage full or blocked: the maps live on in memory.
     }
   }, [session, lib, libEdited, active.state]);
@@ -3518,8 +3525,12 @@ export function MindmapStudio() {
             aria-label={`${t.rename}: ${active.name}`}
             title={active.name}
             onClick={() => { topRenameCancelledRef.current = false; setTopRenameDraft(active.name); }}
-          ><span className="km-mapname-text">{active.name}</span></button>
+          ><span className="km-mapname-text">{active.name}</span><span className="km-mapname-edit" aria-hidden="true">{"✎"}</span></button>
         )}
+        <span className="km-header-save" role="status" data-testid="header-save-state" data-save-state={headerSaveState}>
+          {headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort}
+          {headerSaveState === "saved" && headerSavedAt !== null ? <span className="km-header-save-time">{" "}{new Date(headerSavedAt).toLocaleTimeString(ui === "vi" ? "vi-VN" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span> : null}
+        </span>
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
           <button className={view === "map" ? "on" : ""} aria-label={t.map} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
             <span className="km-seglabel">{t.map}</span>
@@ -3593,7 +3604,7 @@ export function MindmapStudio() {
           <span className="km-narrow-clouddot" role="status" aria-label={`${t.cloudAttention}: ${cloudStatusLabel}`} title={cloudStatusLabel} data-cloud-attention={activeCloudStatus}>{cloudBadgeLabel ? <span className="km-cloudbadge">{cloudBadgeLabel}</span> : null}</span>
         ) : null}
         <button
-          className={`km-iconbtn km-lockbtn${locked ? " on" : ""}`}
+          className={`km-iconbtn km-lockbtn km-header-rare${locked ? " on" : ""}`}
           aria-label={locked ? t.unlockEditing : t.lockEditing}
           title={locked ? t.unlockEditing : t.lockEditing}
           aria-pressed={locked}
@@ -3604,7 +3615,7 @@ export function MindmapStudio() {
         </button>
         <button
           ref={guideBtnRef}
-          className={`km-iconbtn km-guidebtn${guideOpen ? " on" : ""}`}
+          className={`km-iconbtn km-guidebtn km-header-rare${guideOpen ? " on" : ""}`}
           aria-label={t.guideAssistant}
           title={t.guideAssistant}
           aria-pressed={guideOpen}
@@ -3617,7 +3628,7 @@ export function MindmapStudio() {
         <span className="km-popwrap">
           <button ref={moreBtnRef} className="km-iconbtn km-morebtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { const open = morePage === null; setMorePage(open ? "more" : null); setLibOpen(false); if (open) requestAnimationFrame(() => displayRowRef.current?.focus()); }}>
             <HeaderIcon id="more" />
-            <span className="km-easy-label">{t.moreActions}</span>
+            <span className="km-more-label">{t.moreActions}</span>
           </button>
           {morePage ? (
             <>
@@ -3837,7 +3848,7 @@ export function MindmapStudio() {
                   <button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
                     {t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
                   </button>
-                  <button role="menuitem" onClick={() => { setGuideOpen(true); closeMore(); }}>
+                  <button role="menuitem" data-testid="more-guide-assistant" onClick={() => { setGuideOpen(true); closeMore(); }}>
                     {t.help}
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
@@ -3864,11 +3875,12 @@ export function MindmapStudio() {
                   <button role="menuitem" data-save-template-menu="true" onClick={() => { closeMore(); saveCurrentAsUserTemplate(); }}>
                     {t.saveAsTemplate}
                   </button>
-                  {narrow480 ? (
-                    <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
-                      {locked ? t.unlockEditing : t.lockEditing}
-                    </button>
-                  ) : null}
+                  <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
+                    {locked ? t.unlockEditing : t.lockEditing}
+                  </button>
+                  <button role="menuitem" aria-pressed={guideOpen} onClick={() => { closeMore(); setGuideOpen((v) => !v); }}>
+                    {t.guideShort}
+                  </button>
                   <button role="menuitem" className="km-menu-narrowonly" aria-pressed={easyRead} onClick={() => { closeMore(); setEasyRead(!easyRead); }}>
                     {`${t.easyRead} — ${easyRead ? t.easyReadOn : t.easyReadOff}`}
                   </button>
