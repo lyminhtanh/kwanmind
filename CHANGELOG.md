@@ -13,6 +13,19 @@ Mọi thay đổi đáng chú ý của Kwanmind được ghi lại ở đây, th
   **Bảng phong cách** đang chọn, kể cả khi bạn đổi Bảng phong cách sau đó.
   Nếu bạn đã chọn rõ Sáng hoặc Tối trong Gam màu thì lựa chọn đó vẫn được giữ
   nguyên, Bảng phong cách chỉ đổi nền của Bản đồ.
+- **Thẻ ở mép màn hình giúp đi tới Chủ đề cha/con đã khuất** — sau khi bạn
+  chọn một Chủ đề, nếu Chủ đề cha hoặc Chủ đề con của nó nằm ngoài khung
+  nhìn, ở mép màn hình sẽ hiện tối đa hai thẻ nhỏ cho mỗi hướng; chạm vào
+  thẻ sẽ đưa khung nhìn tới Chủ đề đó mà không đổi mức phóng to hay lựa
+  chọn. Khi chưa chọn Chủ đề nào thì không hiện thẻ.
+- **Công tắc bật/tắt trong Ngăn chi tiết và menu Xem thêm dễ bấm hơn** —
+  các mục bật/tắt nay hiện thành hàng có nhãn rõ ràng, giúp bạn thấy trạng
+  thái đang bật hay tắt trước khi chạm.
+- **AI agent trên trình duyệt đồng bộ được Chủ đề song ngữ và đặt phiên
+  học tập** — các công cụ dành cho trợ lý AI chạy ngay trên trình duyệt
+  (WebMCP) nay đồng bộ được Chủ đề có nội dung hai ngôn ngữ và đặt được
+  phiên học tập (thời lượng, nhịp nhắc), bên cạnh việc sắp xếp lại nhánh
+  trên Bản đồ vốn đã có sau lần phát hành 1.2.0.
 
 ### Sửa lỗi và cải thiện
 
@@ -57,6 +70,22 @@ Mọi thay đổi đáng chú ý của Kwanmind được ghi lại ở đây, th
 - Nhiều sửa nhỏ trên điện thoại và màn hình lớn: nút dễ bấm hơn, chữ không bị
   tràn màn hình, menu không chồng lên nội dung.
 - Nhãn trong Cài đặt và Thư viện rõ nghĩa hơn để tìm đúng chỗ cần bấm.
+
+### Sau 1.2.0 (đã gộp, chưa phát hành)
+
+- **Bảng phong cách tự đổi Sáng/Tối cho cả app** — khi bạn chưa chọn cứng
+  Gam màu Sáng/Tối, chọn một Bảng phong cách sáng thì cả app theo sáng, chọn
+  Bảng phong cách tối thì cả app theo tối, kể cả khi đổi Bảng phong cách
+  sau này; nếu đã chọn cứng Sáng/Tối thì lựa chọn đó vẫn được ưu tiên (đã gộp).
+- **Các nút bật/tắt trong Ngăn chi tiết và menu Xem thêm gọn và đều hàng**
+  — mỗi mục bật/tắt nay nằm trên một hàng rõ ràng, dễ nhìn và dễ chạm hơn
+  trên điện thoại (đã gộp).
+- **Thanh lệnh nổi trên Bản đồ tự ẩn khi chạm ra ngoài** — chạm ra ngoài
+  Bản đồ hoặc mở một lớp khác sẽ tự ẩn thanh lệnh, đỡ che nội dung đang xem
+  (đã gộp).
+- **Xem trước Bảng phong cách thật hơn** — hình Bản đồ thu nhỏ khi chọn
+  Bảng phong cách nay vẽ đúng mẫu đó, và tên mẫu hiện đầy đủ ngay cả trên
+  màn hình hẹp 360px (đã gộp).
 
 ## Cách phát hành
 

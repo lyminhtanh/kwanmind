@@ -1,0 +1,84 @@
+import { useRef } from "react";
+import { isImeComposing, normalizeEditDraft } from "../../lib/studio";
+
+type Props = {
+  nodeId: number;
+  ariaLabel: string;
+  editText: string;
+  labels: { addChild: string; addSibling: string; done: string; cancel: string };
+  onDraftChange: (value: string, el: HTMLTextAreaElement) => void;
+  onFinish: () => void;
+  onCancel: () => void;
+  onSplit: (pos: number) => void;
+  onCommitSibling: () => void;
+  onCommitChild: () => void;
+  onIndent: () => void;
+  onOutdent: () => void;
+  onLearnEdit: () => void;
+  registerRef: (el: HTMLTextAreaElement | null) => void;
+};
+
+export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChange, onFinish, onCancel, onSplit, onCommitSibling, onCommitChild, onIndent, onOutdent, onLearnEdit, registerRef }: Props) {
+  const composingRef = useRef(false);
+  return (
+    <>
+      <textarea
+        ref={registerRef}
+        className="edit"
+        rows={1}
+        autoFocus
+        value={editText}
+        aria-label={ariaLabel}
+        onChange={(e) => onDraftChange(e.target.value, e.currentTarget)}
+        onBlur={onFinish}
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onCompositionStart={() => { composingRef.current = true; }}
+        onCompositionEnd={() => { composingRef.current = false; }}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (isImeComposing(e.nativeEvent) || composingRef.current) {
+            if (e.key === "Tab") e.preventDefault();
+            return;
+          }
+          if (e.key === "F2") return;
+          if (e.key === "Escape") {
+            // ADR 0072: Esc discards the draft on the Map too; guardFinishing wins over onBlur.
+            e.preventDefault();
+            onLearnEdit();
+            onCancel();
+          } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            onLearnEdit();
+            onFinish();
+          } else if (e.key === "Enter" && e.altKey) {
+            e.preventDefault();
+            if (nodeId !== 1) {
+              const pos = e.currentTarget.selectionStart ?? normalizeEditDraft(editText).length;
+              onLearnEdit();
+              onSplit(pos);
+            }
+          } else if (e.key === "Tab" && e.shiftKey) {
+            e.preventDefault();
+            onLearnEdit();
+            onOutdent();
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            onLearnEdit();
+            onCommitSibling();
+          } else if (e.key === "Tab") {
+            e.preventDefault();
+            onLearnEdit();
+            onIndent();
+          }
+        }}
+      />
+      <span className="km-edit-actions">
+        <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCommitChild(); }}>{labels.addChild}</button>
+        {nodeId !== 1 ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCommitSibling(); }}>{labels.addSibling}</button> : null}
+        <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onFinish(); }}>{labels.done}</button>
+        <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCancel(); }}>{labels.cancel}</button>
+      </span>
+    </>
+  );
+}
