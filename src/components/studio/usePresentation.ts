@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import {
   getTopic,
   presentationNextBranchIndex,
@@ -9,6 +9,7 @@ import {
   type PresentationStep,
 } from "../../lib/mindmap";
 import type { UiLang } from "./strings";
+import type { SessionState } from "../../lib/studio";
 
 export interface PresentationSession {
   snapshotState: MapState;
@@ -35,15 +36,40 @@ export interface PresentationRestore {
   curSel: string | null;
 }
 
+export interface PresentationRestoreDeps {
+  zoomRef: RefObject<number>;
+  setZoomLevel: Dispatch<SetStateAction<number>>;
+  setSession: Dispatch<SetStateAction<SessionState>>;
+  setView: Dispatch<SetStateAction<"map" | "outline">>;
+  setFocusMode: Dispatch<SetStateAction<boolean>>;
+  setRailOverride: (open: boolean) => void;
+  setUiOverride: (ui: UiLang) => void;
+  setCurSel: Dispatch<SetStateAction<string | null>>;
+  presentRestoreScrollRef: RefObject<{ left: number; top: number } | null>;
+}
+
+/** Teardown order is load-bearing: zoom+session+view setters, then scroll pending for the post-render effect. */
+export function applyPresentationRestore(r: PresentationRestore, d: PresentationRestoreDeps) {
+  (d.zoomRef as { current: number }).current = r.zoom;
+  d.setZoomLevel(r.zoom);
+  d.setSession((s) => ({ ...s, sel: r.sel, multi: r.multi, editing: null, editDraft: "" }));
+  d.setView(r.view);
+  d.setFocusMode(r.focusMode);
+  d.setRailOverride(r.railOpen);
+  d.setUiOverride(r.ui);
+  d.setCurSel(r.curSel);
+  d.presentRestoreScrollRef.current = r.view === "map" ? { left: r.scrollLeft, top: r.scrollTop } : null;
+}
+
 export function usePresentation(args: {
   activeId: string;
   zoomLevel: number;
   view: "map" | "outline";
   stageRef: RefObject<HTMLDivElement | null>;
   frameStep: (index: number) => void;
-  restorePresentation: (restore: PresentationRestore) => void;
+  restoreDeps: Omit<PresentationRestoreDeps, "presentRestoreScrollRef">;
 }) {
-const { activeId, zoomLevel, view, stageRef, frameStep, restorePresentation } = args;
+const { activeId, zoomLevel, view, stageRef, frameStep, restoreDeps } = args;
 const [presentation, setPresentation] = useState<PresentationSession | null>(null);
 const [presentIndex, setPresentIndex] = useState(0);
 const [presentNotesOn, setPresentNotesOn] = useState(false);
@@ -107,7 +133,7 @@ const exitPresentation = () => {
       // Already leaving fullscreen; state restore continues regardless.
     }
   }
-  restorePresentation(sess.restore);
+  applyPresentationRestore(sess.restore, { ...restoreDeps, presentRestoreScrollRef });
 };
 
 const handlePresentKey = (e: KeyboardEvent) => {

@@ -107,11 +107,6 @@ import {
   addChildSession,
   addSiblingSession,
   applyDrop,
-  cancelEditSession,
-  commitAndAddChildSession,
-  commitAndAddSiblingSession,
-  commitAndIndentSession,
-  commitAndOutdentSession,
   commitMap,
   pasteTopicSession,
   deleteSelectedSession,
@@ -119,8 +114,6 @@ import {
   isImeComposing,
   normalizeEditDraft,
   replaceAllSession,
-  setEditDraft,
-  splitTopicSession,
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
@@ -220,7 +213,8 @@ import { cloudFileSupport, ensureWritePermission, folderSyncSupport, writeToHand
 import { useTemplates } from "./studio/useTemplates";
 import { useFeaturePanels, FEATURES_ENABLED_KEY } from "./studio/useFeaturePanels";
 import { useGuideFlow } from "./studio/useGuideFlow";
-import { usePresentation, type PresentationRestore, type PresentationSession } from "./studio/usePresentation";
+import { usePresentation, type PresentationSession } from "./studio/usePresentation";
+import { useLasso } from "./studio/useLasso";
 import { useMenus } from "./studio/useMenus";
 import { useSharedMap } from "./studio/useSharedMap";
 import { useCloudLink, useCloudPanelNewerCheck } from "./studio/useCloudLink";
@@ -287,7 +281,7 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, beginDefinitionEditSession, endDefinitionEditSession, changeDefinitionDraft, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
+  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf, changeEditDraft, cancelEdit, splitEdit, commitEditIndent, commitEditOutdent, commitEditAddSibling, commitEditAddChild, pastePayloadAt, applyDropSession, restoreSelection, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, beginDefinitionEditSession, endDefinitionEditSession, changeDefinitionDraft, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
     locked: active.locked === true,
     noteLockAttempt: () => noteLockAttempt(),
     feedback: (msg, err) => ioFeedback(msg, err),
@@ -500,7 +494,7 @@ export function MindmapStudio() {
     view,
     stageRef,
     frameStep: (index) => framePresentationStep(index),
-    restorePresentation: (restore) => restorePresentation(restore),
+    restoreDeps: { zoomRef, setZoomLevel, setSession, setView, setFocusMode, setRailOverride, setUiOverride, setCurSel },
   });
   // restore scroll sau khi exitPresentation chạy ở effect trong usePresentation (presentRestoreScrollRef chung).
   const [stopState, setStopState] = useState<{ narrow: boolean; stop: "expanded" | "collapsed" }>({
@@ -583,21 +577,7 @@ export function MindmapStudio() {
     moved: boolean;
   } | null>(null);
   const suppressUntilRef = useRef(0);
-  const lassoRef = useRef<{
-    id: number;
-    startX: number;
-    startY: number;
-    cw: number;
-    ch: number;
-    additive: boolean;
-    active: boolean;
-  } | null>(null);
-  const [lassoRect, setLassoRectState] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const lassoRectRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
-  const setLassoRect = (r: { x: number; y: number; w: number; h: number } | null) => {
-    lassoRectRef.current = r;
-    setLassoRectState(r);
-  };
+  const { lassoRef, lassoRect, cancelLasso, beginLasso, moveLasso, finishLasso } = useLasso();
   const [dockZoomOpen, setDockZoomOpen] = useState(false);
   // Dock/palette zoom keeps the stage centre fixed in world coordinates
   // (shift: zoom around centre, not the top-left scroll origin).
@@ -1161,17 +1141,6 @@ export function MindmapStudio() {
     frReturnRef.current?.focus();
   };
 
-  const restorePresentation = (r: PresentationRestore) => {
-    zoomRef.current = r.zoom;
-    setZoomLevel(r.zoom);
-    setSession((s) => ({ ...s, sel: r.sel, multi: r.multi, editing: null, editDraft: "" }));
-    setView(r.view);
-    setFocusMode(r.focusMode);
-    setRailOverride(r.railOpen);
-    setUiOverride(r.ui);
-    setCurSel(r.curSel);
-    presentRestoreScrollRef.current = r.view === "map" ? { left: r.scrollLeft, top: r.scrollTop } : null;
-  };
 
   // Keyboard editing of topics (mockup Shortcuts table).
   useEffect(() => {
@@ -1248,14 +1217,13 @@ export function MindmapStudio() {
           void (async () => {
             let payload = topicClip;
             try { const sys = await navigator.clipboard?.readText(); const pp = sys ? parseTopicClipboard(sys) : null; if (pp) payload = pp; } catch { /* memory */ }
-            if (payload) { if (hasMediaRefs(payload)) setClipNotice(t.mediaNotCopied); const selNode = getTopic(cur.map, cur.sel); const asSibling = pasteAsSiblingKey && selNode && selNode.id !== 1; setSession((sess) => pasteTopicSession(sess, payload!, asSibling ? selNode!.parent : cur.sel, undefined, asSibling ? selNode!.id : undefined)); void probeSystemClip(); }
+            if (payload) { if (hasMediaRefs(payload)) setClipNotice(t.mediaNotCopied); const selNode = getTopic(cur.map, cur.sel); const asSibling = pasteAsSiblingKey && selNode && selNode.id !== 1; pastePayloadAt(payload!, asSibling ? selNode!.parent : cur.sel, asSibling ? selNode!.id : undefined); void probeSystemClip(); }
           })();
         }
         return;
       }
       if (e.key === "Escape" && lassoRef.current?.active) {
-        lassoRef.current = null;
-        setLassoRect(null);
+        cancelLasso();
         return;
       }
       if (e.key === "Escape" && paletteOpen) {
@@ -2125,16 +2093,14 @@ export function MindmapStudio() {
       if (moveToastTimer.current) clearTimeout(moveToastTimer.current);
       setMoveToast(true);
       moveToastTimer.current = setTimeout(() => setMoveToast(false), 8000);
-      setSession((s) =>
-        applyDrop(s, {
+      applyDropSession({
           ids: cur.ids,
           targetId: targetId || null,
           dx: cur.dx,
           dy: cur.dy,
           free: mode === "free",
           reorderBeforeId,
-        }),
-      );
+        });
     };
     dragAbortRef.current = abortDrag;
     window.addEventListener("pointermove", onMove);
@@ -2223,8 +2189,7 @@ export function MindmapStudio() {
     stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (stagePointersRef.current.size === 2 && !pinchRef.current) {
       if (editing === null && !anyPopoverOpen) {
-        lassoRef.current = null;
-        setLassoRect(null);
+        cancelLasso();
         dragAbortRef.current?.();
         cancelEmptyLongPress();
         panRef.current = null;
@@ -2259,15 +2224,7 @@ export function MindmapStudio() {
       canvasRef.current
     ) {
       const cr = canvasRef.current.getBoundingClientRect();
-      lassoRef.current = {
-        id: e.pointerId,
-        startX: e.clientX,
-        startY: e.clientY,
-        cw: (e.clientX - cr.left) / zoomLevel,
-        ch: (e.clientY - cr.top) / zoomLevel,
-        additive: e.shiftKey || e.ctrlKey || e.metaKey,
-        active: false,
-      };
+      beginLasso({ pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, canvasLeft: cr.left, canvasTop: cr.top, zoomLevel, additive: e.shiftKey || e.ctrlKey || e.metaKey });
     }
     if (
       stagePointersRef.current.size === 1 &&
@@ -2340,17 +2297,9 @@ export function MindmapStudio() {
       }
       return;
     }
-    const lasso = lassoRef.current;
-    if (lasso && lasso.id === e.pointerId && canvasRef.current) {
-      if (!lasso.active && Math.hypot(e.clientX - lasso.startX, e.clientY - lasso.startY) > 6) {
-        lasso.active = true;
-      }
-      if (lasso.active) {
-        const cr = canvasRef.current.getBoundingClientRect();
-        const cx = (e.clientX - cr.left) / zoomLevel;
-        const cy = (e.clientY - cr.top) / zoomLevel;
-        setLassoRect({ x: Math.min(lasso.cw, cx), y: Math.min(lasso.ch, cy), w: Math.abs(cx - lasso.cw), h: Math.abs(cy - lasso.ch) });
-      }
+    if (lassoRef.current && lassoRef.current.id === e.pointerId && canvasRef.current) {
+      const cr = canvasRef.current.getBoundingClientRect();
+      moveLasso({ pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, canvasLeft: cr.left, canvasTop: cr.top, zoomLevel, hasCanvas: true });
     }
     const pan = panRef.current;
     if (pan && pan.id === e.pointerId && stage) {
@@ -2400,24 +2349,15 @@ export function MindmapStudio() {
       }
       return;
     }
-    const lasso = lassoRef.current;
-    if (lasso && lasso.id === e.pointerId) {
-      lassoRef.current = null;
-      const rect = lassoRectRef.current;
-      setLassoRect(null);
-      lassoRectRef.current = null;
-      if (lasso.active && rect) {
-        const boxes = visible.map((n) => {
+    if (finishLasso(e.pointerId, () => visible.map((n) => {
           const el = canvasRef.current?.querySelector<HTMLElement>(`[data-node-id="${n.id}"]`);
           if (el) return { id: n.id, x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
           const pp = posOf(n);
           const sz = sizeOf(n);
           return { id: n.id, x: pp.x, y: pp.y, w: sz.width, h: sz.height };
-        });
-        lassoSelect(rect, boxes, lasso.additive);
+        }), (rect, boxes, additive) => { lassoSelect(rect, boxes, additive);
         // eslint-disable-next-line react-hooks/purity
-        suppressUntilRef.current = performance.now() + 600;
-      }
+        suppressUntilRef.current = performance.now() + 600; })) {
       return;
     }
     const pan = panRef.current;
@@ -4419,14 +4359,14 @@ export function MindmapStudio() {
                                 ariaLabel={textOf(n)}
                                 editText={editText}
                                 labels={{ addChild: t.editAddChild, addSibling: t.editAddSibling, done: t.editDone, cancel: t.cancel }}
-                                onDraftChange={(value, el) => { setSession((s) => setEditDraft(s, value)); resizeEdit(el); }}
+                                onDraftChange={(value, el) => { changeEditDraft(value); resizeEdit(el); }}
                                 onFinish={finishEdit}
-                                onCancel={() => { guardFinishing(); setSession((s) => cancelEditSession(s)); }}
-                                onSplit={(pos) => { guardFinishing(); setSession((s) => splitTopicSession(s, curLang, pos)); }}
-                                onCommitSibling={() => { guardFinishing(); setSession((s) => commitAndAddSiblingSession(s, curLang, activePreset.defaultShape)); }}
-                                onCommitChild={() => { guardFinishing(); setSession((s) => commitAndAddChildSession(s, curLang, undefined, activePreset.defaultShape)); }}
-                                onIndent={() => { guardFinishing(); setSession((s) => commitAndIndentSession(s, curLang)); }}
-                                onOutdent={() => { guardFinishing(); setSession((s) => commitAndOutdentSession(s, curLang)); }}
+                                onCancel={() => { guardFinishing(); cancelEdit(); }}
+                                onSplit={(pos) => { guardFinishing(); splitEdit(pos); }}
+                                onCommitSibling={() => { guardFinishing(); commitEditAddSibling(activePreset.defaultShape); }}
+                                onCommitChild={() => { guardFinishing(); commitEditAddChild(activePreset.defaultShape); }}
+                                onIndent={() => { guardFinishing(); commitEditIndent(); }}
+                                onOutdent={() => { guardFinishing(); commitEditOutdent(); }}
                                 onLearnEdit={() => { learnHint("edit"); }}
                                 registerRef={(el) => { editRef.current = el; if (el) resizeEdit(el); }}
                               />
