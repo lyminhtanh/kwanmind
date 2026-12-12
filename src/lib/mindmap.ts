@@ -17,7 +17,6 @@ export { balancedLayoutOne, balancedLayout } from "./balanced-layout.ts";
 import { flattenOutline } from "./outline-flatten.ts";
 export { flattenOutline };
 
-export { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText, rootsOf, cloneState };
 import { NODE_H, nodeSizeFor } from "./node-size.ts";
 import type { NodeSizeOptions } from "./node-size.ts";
 import { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank } from "./library-search.ts";
