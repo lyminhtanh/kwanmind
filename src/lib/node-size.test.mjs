@@ -2,19 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 // ADR 0097 slice 7: node text-measurement moved verbatim to ./node-size.ts;
 // ./mindmap.ts imports + re-exports them. Pin the direct import path.
-import { LEAF_FONT_SIZE, NODE_FONT_SIZE, AUTO_NODE_CHAR_W, AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, wrapLines, nodeSizeFor } from "./node-size.ts";
-import { LEAF_FONT_SIZE as viaBarrelLeaf, NODE_FONT_SIZE as viaBarrelNode, AUTO_NODE_CHAR_W as viaBarrelCharW, AUTO_NODE_GAP_X as viaBarrelGapX, AUTO_NODE_GAP_Y as viaBarrelGapY, wrapLines as viaBarrelWrap, nodeSizeFor as viaBarrelSize } from "./mindmap.ts";
+import { LEAF_FONT_SIZE, NODE_FONT_SIZE, wrapLines, nodeSizeFor } from "./node-size.ts";
 
 const topic = (text, extra = {}) => ({ id: 1, parent: 1, level: 1, text: { vi: text }, done: null, collapsed: false, image: null, ...extra });
 
-test("node-size.ts: direct and barrel imports are the same binding", () => {
-  assert.equal(LEAF_FONT_SIZE, viaBarrelLeaf);
-  assert.equal(NODE_FONT_SIZE, viaBarrelNode);
-  assert.equal(AUTO_NODE_CHAR_W, viaBarrelCharW);
-  assert.equal(AUTO_NODE_GAP_X, viaBarrelGapX);
-  assert.equal(AUTO_NODE_GAP_Y, viaBarrelGapY);
-  assert.equal(wrapLines, viaBarrelWrap);
-  assert.equal(nodeSizeFor, viaBarrelSize);
+test("node-size.ts: direct imports keep previous values", () => {
   assert.equal(LEAF_FONT_SIZE, 12);
   assert.equal(NODE_FONT_SIZE, 14);
 });

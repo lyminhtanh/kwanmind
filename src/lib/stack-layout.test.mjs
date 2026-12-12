@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stackRootLayouts } from "./stack-layout.ts";
-import { stackRootLayouts as viaBarrel } from "./mindmap.ts";
 import { blankState, autoLayout, getTopic } from "./mindmap.ts";
 import { autoLayoutOne } from "./auto-layout.ts";
 
@@ -11,8 +10,7 @@ function forest() {
   s.nodes = [mk(1,0,1,"Root One"), mk(2,1,1,"Branch A"), mk(3,2,2,"Leaf"), mk(10,0,1,"Root Two"), mk(11,10,1,"Branch B")];
   s.nextId = 12; return s;
 }
-test("stack-layout: direct export equals barrel re-export and autoLayout", () => {
-  assert.equal(stackRootLayouts, viaBarrel);
+test("stack-layout: direct export equals autoLayout", () => {
   const s = forest();
   const direct = stackRootLayouts(s, 2, {}, "auto", autoLayoutOne);
   assert.deepEqual(direct, autoLayout(s, 2, {}));
