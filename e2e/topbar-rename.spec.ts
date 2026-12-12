@@ -31,7 +31,7 @@ test("topbar name renames in place on Enter, Esc cancels, locked blocks with rea
   await expect(renameInput(page)).toHaveValue(original);
   await renameInput(page).fill("Topbar Đổi Tên");
   await renameInput(page).press("Enter");
-  await expect(nameBtn(page)).toHaveText("Topbar Đổi Tên");
+  await expect(nameBtn(page).locator(".km-mapname-text")).toHaveText("Topbar Đổi Tên");
   await expect(nameBtn(page)).toHaveAttribute("title", "Topbar Đổi Tên");
 
   // Esc cancels (blur after Esc must not save).
@@ -39,13 +39,13 @@ test("topbar name renames in place on Enter, Esc cancels, locked blocks with rea
   await renameInput(page).fill("Không Lưu Cái Này");
   await renameInput(page).press("Escape");
   await page.locator("header").getByRole("button", { name: "Bản đồ", exact: true }).click();
-  await expect(nameBtn(page)).toHaveText("Topbar Đổi Tên");
+  await expect(nameBtn(page).locator(".km-mapname-text")).toHaveText("Topbar Đổi Tên");
 
   // Blur saves.
   await nameBtn(page).click();
   await renameInput(page).fill("Blur Đã Lưu");
   await renameInput(page).blur();
-  await expect(nameBtn(page)).toHaveText("Blur Đã Lưu");
+  await expect(nameBtn(page).locator(".km-mapname-text")).toHaveText("Blur Đã Lưu");
 
   // Locked: no editor opens, reason rides on the name button.
   await page.locator("header").getByRole("button", { name: /Khóa sửa|Lock editing/ }).first().click();
