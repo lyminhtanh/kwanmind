@@ -1,0 +1,168 @@
+// Shared branch geometry (ADR 0108 §3–§5 lát A): one pure module computes
+// connector anchors, cubic control points, stroke width and jitter for the
+// screen, PNG and PDF alike — preview = export by construction. Endpoints
+// are the layout anchors; jitter only moves control points, so layout
+// positions (autoLayoutOne slotting) never change.
+
+export interface Pt { x: number; y: number }
+export interface Rect { x: number; y: number; width: number; height: number }
+
+/** Locked per-preset branch stroke (ADR 0108 §4), never stored in the map file. */
+export interface BranchStyle {
+  /** Minimum stroke width. */
+  wMin: number;
+  /** Base width at n=0 (no visible descendants). */
+  wBase: number;
+  /** Maximum stroke width (must not exceed the preset's node border). */
+  wMax: number;
+  /** Whether the per-edge jitter (§3) applies. */
+  jitter: boolean;
+}
+
+/** The ten original presets (ADR 0102): uniform 2px, no jitter — the exact
+ *  pre-0108 behaviour, so they never change appearance. */
+export const DEFAULT_BRANCH_STYLE: BranchStyle = { wMin: 2, wBase: 2, wMax: 2, jitter: false };
+
+/** Shared width step (§4): one constant, locked by tests, not a user token. */
+export const BRANCH_WIDTH_STEP = 0.35;
+
+export function branchWidth(style: BranchStyle, descendantCount: number): number {
+  const n = Math.max(0, Math.floor(descendantCount));
+  const w = style.wBase + BRANCH_WIDTH_STEP * Math.log2(1 + n);
+  return Math.min(style.wMax, Math.max(style.wMin, w));
+}
+
+/** Visible-descendant count per topic id (ADR 0108 §4: counted on the
+ *  `visible` set, so collapsed / max-level-hidden topics do not count). */
+export function visibleDescendantCounts(
+  visible: readonly { id: number; parent: number }[],
+): Map<number, number> {
+  const children = new Map<number, number[]>();
+  for (const t of visible) {
+    const arr = children.get(t.parent) ?? [];
+    arr.push(t.id);
+    children.set(t.parent, arr);
+  }
+  const counts = new Map<number, number>();
+  const visit = (id: number): number => {
+    let total = 0;
+    for (const c of children.get(id) ?? []) total += 1 + visit(c);
+    counts.set(id, total);
+    return total;
+  };
+  for (const t of visible) if (!counts.has(t.id)) visit(t.id);
+  return counts;
+}
+
+/** FNV-1a 32-bit hash of a string, in [0, 1). Pure — same on every machine. */
+export function hash01(seed: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0) / 0x100000000;
+}
+
+export interface BranchJitter {
+  /** Length factor in [0.8, 1.2]. */
+  len: number;
+  /** Angle in degrees in [-8, 8]. */
+  angDeg: number;
+  /** Sag factor in [0, 1) (Lantern, lat C); computed here so lat A locks it. */
+  sag: number;
+}
+
+/** Deterministic jitter from `${presetId}:${topicId}:len|ang|sag` (§3).
+ *  Stable across undo/redo/reload/export; adding other topics never changes it. */
+export function jitterFor(presetId: string, topicId: number): BranchJitter {
+  const base = `${presetId}:${topicId}`;
+  return {
+    len: 0.8 + 0.4 * hash01(`${base}:len`),
+    angDeg: -8 + 16 * hash01(`${base}:ang`),
+    sag: hash01(`${base}:sag`),
+  };
+}
+
+export interface ConnectorGeometry {
+  p0: Pt; p1: Pt; p2: Pt; p3: Pt;
+  width: number;
+  jitter: BranchJitter;
+}
+
+function jitteredControl(mid: Pt, c: Pt, j: BranchJitter): Pt {
+  const dx = (c.x - mid.x) * j.len;
+  const dy = (c.y - mid.y) * j.len;
+  const a = (j.angDeg * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  return { x: mid.x + dx * cos - dy * sin, y: mid.y + dx * sin + dy * cos };
+}
+
+/**
+ * Cubic connector for parent→child in map coordinates. Anchors are the same
+ * points the three renderers used before lat A (right/left edge for
+ * auto/balanced, bottom/top for topdown, centres for radial). When the style
+ * enables jitter, control points are scaled/rotated about the midpoint —
+ * endpoints (and therefore layout) are untouched.
+ */
+export function connectorGeometry(args: {
+  parent: Rect;
+  child: Rect;
+  /** "auto" (and any unknown/free mode) uses side anchors, like the renderers. */
+  mode: string;
+  childId: number;
+  descendantCount: number;
+  style: BranchStyle;
+  presetId: string;
+}): ConnectorGeometry {
+  const { parent: p, child: c, mode } = args;
+  let p0: Pt, p1: Pt, p2: Pt, p3: Pt;
+  if (mode === "topdown") {
+    p0 = { x: p.x + p.width / 2, y: p.y + p.height };
+    p3 = { x: c.x + c.width / 2, y: c.y };
+    const my = (p0.y + p3.y) / 2;
+    p1 = { x: p0.x, y: my };
+    p2 = { x: p3.x, y: my };
+  } else if (mode === "radial") {
+    p0 = { x: p.x + p.width / 2, y: p.y + p.height / 2 };
+    p3 = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
+    const mx = (p0.x + p3.x) / 2;
+    const my = (p0.y + p3.y) / 2;
+    p1 = { x: mx, y: my };
+    p2 = { x: mx, y: my };
+  } else {
+    const onLeft = mode === "balanced" && c.x < p.x;
+    p0 = { x: onLeft ? p.x : p.x + p.width, y: p.y + p.height / 2 };
+    p3 = { x: onLeft ? c.x + c.width : c.x, y: c.y + c.height / 2 };
+    const mx = (p0.x + p3.x) / 2;
+    p1 = { x: mx, y: p0.y };
+    p2 = { x: mx, y: p3.y };
+  }
+  const jitter = jitterFor(args.presetId, args.childId);
+  if (args.style.jitter) {
+    const mid = { x: (p0.x + p3.x) / 2, y: (p0.y + p3.y) / 2 };
+    p1 = jitteredControl(mid, p1, jitter);
+    p2 = jitteredControl(mid, p2, jitter);
+  }
+  return { p0, p1, p2, p3, width: branchWidth(args.style, args.descendantCount), jitter };
+}
+
+function fmt(n: number): string {
+  return String(Math.round(n * 10) / 10);
+}
+
+/** SVG path `d` for one connector (rounding matches the export builders). */
+export function connectorPath(g: ConnectorGeometry): string {
+  return `M${fmt(g.p0.x)} ${fmt(g.p0.y)}C${fmt(g.p1.x)} ${fmt(g.p1.y)} ${fmt(g.p2.x)} ${fmt(g.p2.y)} ${fmt(g.p3.x)} ${fmt(g.p3.y)}`;
+}
+
+/** Cubic Bézier point at t (PDF polyline sampling, shared with screen/PNG). */
+export function cubicPoint(g: ConnectorGeometry, t: number): Pt {
+  const u = 1 - t;
+  const a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+  return {
+    x: a * g.p0.x + b * g.p1.x + c * g.p2.x + d * g.p3.x,
+    y: a * g.p0.y + b * g.p1.y + c * g.p2.y + d * g.p3.y,
+  };
+}
