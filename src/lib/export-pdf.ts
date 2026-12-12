@@ -12,7 +12,7 @@ import type { MapState, Topic } from "./types.ts";
 import { branchAssignments, connectorStroke, exportNodeSizes, nodePaint, truncateLabel, type ExportOptions } from "./export-image.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { basePathUrl } from "./base-path.ts";
-import { connectorGeometry, cubicPoint, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE } from "./branch-geometry.ts";
+import { connectorGeometry, connectorPoints, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE } from "./branch-geometry.ts";
 
 export interface PdfBounds {
   W: number;
@@ -256,9 +256,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       labelOnLine: onLineIds.has(n.id),
       isLeaf: childrenOf(state, n.id).length === 0,
     });
-    const pts: Pt[] = [];
-    if (g.points) { for (const q of g.points) pts.push({ x: q.x, y: H - q.y }); }
-    else for (let i = 0; i <= 24; i++) { const q = cubicPoint(g, i / 24); pts.push({ x: q.x, y: H - q.y }); }
+    const pts: Pt[] = connectorPoints(g, 24).map((q) => ({ x: q.x, y: H - q.y }));
     const lineRgb = hexRgb(connectorStroke(palette, assigns?.get(n.id)));
     if (g.dash) dashPolyline(pts, lineRgb, g.width); // dotted-leaf approximated by dashed segments in PDF
     else strokePolyline(pts, lineRgb, g.width, 0.7);
