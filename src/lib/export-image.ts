@@ -10,6 +10,7 @@ import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";
 import type { MapState, Topic } from "./types.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { assignBranchColors, type BranchAssignment, type BranchColor, type StyleSheetMode } from "./style-sheet.ts";
+import { connectorGeometry, connectorPath, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, type BranchStyle } from "./branch-geometry.ts";
 
 export interface ExportPalette {
   bg: string;
@@ -75,6 +76,10 @@ export interface ExportOptions {
   showHulls?: boolean;
   /** topicId -> data URL of the resized node image (ADR 0038). */
   nodeImages?: Record<number, string>;
+  /** ADR 0108 lat A: active preset id + locked branch stroke, so PNG/PDF
+   *  jitter/width match the screen. Absent = DEFAULT_BRANCH_STYLE (2px). */
+  presetId?: string;
+  branchStyle?: BranchStyle;
 }
 
 /** Pure per-node sizes for an export, identical to the on-screen sizes
@@ -163,42 +168,24 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
     );
   }
 
+  const descCounts = visibleDescendantCounts(visible);
+  const branchStyle = opts.branchStyle ?? DEFAULT_BRANCH_STYLE;
   for (const n of visible) {
     const parent = getTopic(state, n.parent);
     if (!parent || !visibleIds.has(parent.id)) continue;
     const ps = sizeOf(parent);
     const ns = sizeOf(n);
-    if (opts.layout === "topdown") {
-      const x1 = X(parent.x + ps.width / 2);
-      const y1 = Y(parent.y + ps.height);
-      const x2 = X(n.x + ns.width / 2);
-      const y2 = Y(n.y);
-      const my = (y1 + y2) / 2;
-      parts.push(
-        `<path d="M${fmt(x1)} ${fmt(y1)}C${fmt(x1)} ${fmt(my)} ${fmt(x2)} ${fmt(my)} ${fmt(x2)} ${fmt(y2)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="2" opacity="0.7"/>`,
-      );
-      continue;
-    }
-    if (opts.layout === "radial") {
-      const x1 = X(parent.x + ps.width / 2);
-      const y1 = Y(parent.y + ps.height / 2);
-      const x2 = X(n.x + ns.width / 2);
-      const y2 = Y(n.y + ns.height / 2);
-      const mx = (x1 + x2) / 2;
-      const my = (y1 + y2) / 2;
-      parts.push(
-        `<path d="M${fmt(x1)} ${fmt(y1)}C${fmt(mx)} ${fmt(my)} ${fmt(mx)} ${fmt(my)} ${fmt(x2)} ${fmt(y2)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="2" opacity="0.7"/>`,
-      );
-      continue;
-    }
-    const leftSide = opts.layout === "balanced" && n.x < parent.x;
-    const x1 = X(leftSide ? parent.x : parent.x + ps.width);
-    const y1 = Y(parent.y + ps.height / 2);
-    const x2 = X(leftSide ? n.x + ns.width : n.x);
-    const y2 = Y(n.y + ns.height / 2);
-    const mx = (x1 + x2) / 2;
+    const g = connectorGeometry({
+      parent: { x: X(parent.x), y: Y(parent.y), width: ps.width, height: ps.height },
+      child: { x: X(n.x), y: Y(n.y), width: ns.width, height: ns.height },
+      mode: opts.layout ?? "free",
+      childId: n.id,
+      descendantCount: descCounts.get(n.id) ?? 0,
+      style: branchStyle,
+      presetId: opts.presetId ?? "",
+    });
     parts.push(
-      `<path d="M${fmt(x1)} ${fmt(y1)}C${fmt(mx)} ${fmt(y1)} ${fmt(mx)} ${fmt(y2)} ${fmt(x2)} ${fmt(y2)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="2" opacity="0.7"/>`,
+      `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="${fmt(g.width)}" opacity="0.7"/>`,
     );
   }
 

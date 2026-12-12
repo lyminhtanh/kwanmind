@@ -19,6 +19,7 @@ import { flattenOutline } from "@/lib/outline-flatten";
 import { serializeMindmap } from "@/lib/serialize";
 import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot } from "@/lib/presentation";
 import { branchHulls, progressOf, visibleTopics } from "@/lib/visibility";
+import { connectorGeometry, connectorPath, visibleDescendantCounts, DEFAULT_BRANCH_STYLE } from "@/lib/branch-geometry";
 import { setLibraryEntryLayout, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, liveEntries, setActiveLibraryEntry, MAX_LIBRARY_FOLDERS, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, TRASH_RETENTION_MS } from "@/lib/library";
 import { foldForSearch, searchOutline } from "@/lib/outline-search";
 import { localTodayISO } from "@/lib/due";
@@ -2331,6 +2332,8 @@ export function MindmapStudio() {
         showHulls: hullOn,
         showSecond: !easyRead && maxLevel > 1,
         nodeImageBytes: await (await import("@/lib/node-image")).loadImageBytes(displayMap),
+        presetId: activePreset.id,
+        branchStyle: activePreset.branchStyle ?? DEFAULT_BRANCH_STYLE,
       });
       const url = URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" }));
       const a = document.createElement("a");
@@ -2677,6 +2680,8 @@ export function MindmapStudio() {
       showHulls: hullOn,
       showSecond: !easyRead && maxLevel > 1,
       nodeImages: await (await import("@/lib/node-image")).loadImageDataUrls(displayMap),
+      presetId: activePreset.id,
+      branchStyle: activePreset.branchStyle ?? DEFAULT_BRANCH_STYLE,
     });
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
     try {
@@ -2857,7 +2862,9 @@ export function MindmapStudio() {
   }));
 
   const sheetAssigns = activeSheet ? assignBranchColors(displayMap.nodes, activeSheet) : null;
-  const lines: { d: string; id: number }[] = [];
+  const lines: { d: string; id: number; width: number }[] = [];
+  const descCounts = visibleDescendantCounts(visible);
+  const branchStyle = activePreset.branchStyle ?? DEFAULT_BRANCH_STYLE;
   for (const n of visible) {
     const parent = getTopic(displayMap, n.parent);
     if (!parent || !visibleIds.has(parent.id)) continue;
@@ -2865,33 +2872,16 @@ export function MindmapStudio() {
     const c = posOf(n);
     const pSize = sizeOf(parent);
     const cSize = sizeOf(n);
-    if (effectiveMode === "topdown") {
-      const x1 = p.x + pSize.width / 2;
-      const y1 = p.y + pSize.height;
-      const x2 = c.x + cSize.width / 2;
-      const my = (y1 + c.y) / 2;
-      lines.push({ d: `M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${c.y}`, id: n.id });
-      continue;
-    }
-    if (effectiveMode === "radial") {
-      const x1 = p.x + pSize.width / 2;
-      const y1 = p.y + pSize.height / 2;
-      const x2 = c.x + cSize.width / 2;
-      const y2 = c.y + cSize.height / 2;
-      const mx = (x1 + x2) / 2;
-      const my = (y1 + y2) / 2;
-      lines.push({ d: `M${x1} ${y1}C${mx} ${my} ${mx} ${my} ${x2} ${y2}`, id: n.id });
-      continue;
-    }
-    const onLeft = effectiveMode === "balanced" && c.x < p.x;
-    const x1 = onLeft ? p.x : p.x + pSize.width;
-    const x2 = onLeft ? c.x + cSize.width : c.x;
-    const y1 = p.y + pSize.height / 2;
-    const mx = (x1 + x2) / 2;
-    lines.push({
-      d: `M${x1} ${y1}C${mx} ${y1} ${mx} ${c.y + cSize.height / 2} ${x2} ${c.y + cSize.height / 2}`,
-      id: n.id,
+    const g = connectorGeometry({
+      parent: { x: p.x, y: p.y, width: pSize.width, height: pSize.height },
+      child: { x: c.x, y: c.y, width: cSize.width, height: cSize.height },
+      mode: effectiveMode,
+      childId: n.id,
+      descendantCount: descCounts.get(n.id) ?? 0,
+      style: branchStyle,
+      presetId: activePreset.id,
     });
+    lines.push({ d: connectorPath(g), id: n.id, width: g.width });
   }
   const crossPaths: string[] = [];
   for (const link of map.links) {
@@ -4006,6 +3996,7 @@ export function MindmapStudio() {
                           key={`l${i}`}
                           className="km-line"
                           d={l.d}
+                          strokeWidth={l.width}
                           style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { stroke: sheetAssigns.get(l.id)!.line } : undefined}
                         />
                       ))}
