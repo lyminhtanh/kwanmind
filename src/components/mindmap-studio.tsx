@@ -25,7 +25,7 @@ import { flattenOutline } from "@/lib/outline-flatten";
 import { serializeMindmap } from "@/lib/serialize";
 import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot } from "@/lib/presentation";
 import { branchHulls, progressOf, visibleTopics } from "@/lib/visibility";
-import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, shelfSegment, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE } from "@/lib/branch-geometry";
+import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, shelfSegment, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, resolveDepthPaint, cssRadii } from "@/lib/branch-geometry";
 import { setLibraryEntryLayout, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, liveEntries, setActiveLibraryEntry, MAX_LIBRARY_FOLDERS, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, TRASH_RETENTION_MS } from "@/lib/library";
 import { foldForSearch, searchOutline } from "@/lib/outline-search";
 import { localTodayISO } from "@/lib/due";
@@ -2378,7 +2378,7 @@ export function MindmapStudio() {
     // branch paint travels with it, preview = PNG = PDF.
     return {
       ...activePreset.colors,
-      sheet: { mode: activePreset.mode, branchColors: activePreset.branchColors },
+      sheet: { mode: activePreset.mode, branchColors: activePreset.branchColors, specExact: activePreset.branchStyle?.specExact },
     };
   };
   const slugMapName = (name: string) =>
@@ -4189,6 +4189,23 @@ export function MindmapStudio() {
                       const sz = sizeOf(n);
                       const progress = progressOf(displayMap, n.id, maxLevel);
                       const otherLang = map.langs.find((c) => c !== curLang);
+                      const depthSpec = resolveDepthPaint(branchStyle, depths.get(n.id) ?? 0, childrenOf(map, n.id).length === 0);
+                      const specAssign = sheetAssigns?.get(n.id);
+                      const specStyle = depthSpec.kind && specAssign && !onLineIds.has(n.id) ? {
+                        ...(depthSpec.kind === "tint" ? { background: specAssign.tint ?? specAssign.bg, color: activeSheet?.colors.nodeText } : {}),
+                        ...(depthSpec.kind === "solid" ? { background: specAssign.bg, color: specAssign.text } : {}),
+                        ...(depthSpec.kind === "nodeBg" ? { background: activeSheet?.colors.nodeBg, color: activeSheet?.colors.nodeText } : {}),
+                        ...(depthSpec.borderWidth !== undefined ? { borderWidth: depthSpec.borderWidth } : {}),
+                        ...(depthSpec.radii ? { borderRadius: cssRadii(depthSpec.radii) } : {}),
+                      } : {
+                        ...(depthSpec.borderWidth !== undefined && !onLineIds.has(n.id) ? { borderWidth: depthSpec.borderWidth } : {}),
+                        ...(depthSpec.radii && !onLineIds.has(n.id) ? { borderRadius: cssRadii(depthSpec.radii) } : {}),
+                      };
+                      const selRing = activePreset.colors.selectionColor && !presentation && multi.includes(n.id) ? {
+                        outline: `${activePreset.colors.selectionRing?.width ?? 2}px solid ${activePreset.colors.selectionColor}`,
+                        ...(activePreset.colors.selectionRing?.glow ? { boxShadow: `0 0 8px ${activePreset.colors.selectionColor}` } : {}),
+                        ...(activePreset.colors.selectionRing?.doubleRing ? { boxShadow: `0 0 0 2px ${activePreset.colors.selectionColor}, 0 0 0 4px ${activePreset.colors.nodeBg}` } : {}),
+                      } : {};
                       return (
                         <div
                           key={n.id}
@@ -4234,6 +4251,8 @@ export function MindmapStudio() {
                               : {}),
                             ...(onLineIds.has(n.id) ? { background: "transparent", borderColor: "transparent", color: activePreset.colors.nodeText } : {}),
                             ...(n.parent === 0 && activePreset.rootSolid ? { background: activePreset.rootSolid.bg, color: activePreset.rootSolid.text, borderColor: "transparent", borderRadius: 999 } : {}),
+                            ...specStyle,
+                            ...selRing,
                           }}
                           onPointerDown={(e) => onNodePointerDown(e, n)}
                           onContextMenu={(e) => {
@@ -4352,9 +4371,11 @@ export function MindmapStudio() {
                                   <small
                                     title={n.text[otherLang]}
                                     style={
-                                      mode === "free" && n.id === 1
-                                        ? { whiteSpace: "normal", overflow: "visible", textOverflow: "clip" }
-                                        : undefined
+                                      activePreset.colors.subColor
+                                        ? { color: activePreset.colors.subColor, ...(mode === "free" && n.id === 1 ? { whiteSpace: "normal" as const, overflow: "visible" as const, textOverflow: "clip" as const } : {}) }
+                                        : mode === "free" && n.id === 1
+                                          ? { whiteSpace: "normal", overflow: "visible", textOverflow: "clip" }
+                                          : undefined
                                     }
                                   >
                                     {n.text[otherLang]}

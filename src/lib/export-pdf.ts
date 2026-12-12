@@ -12,7 +12,7 @@ import type { MapState, Topic } from "./types.ts";
 import { branchAssignments, connectorStroke, exportNodeSizes, nodePaint, truncateLabel, type ExportOptions } from "./export-image.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { basePathUrl } from "./base-path.ts";
-import { connectorGeometry, connectorPoints, cubicPoint, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, taperPath } from "./branch-geometry.ts";
+import { connectorGeometry, connectorPoints, cubicPoint, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, taperPath, roundedRectPathAsym } from "./branch-geometry.ts";
 
 export interface PdfBounds {
   W: number;
@@ -305,7 +305,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const yBot = H - (yTop + size.height);
     const role = nodeRole(n, state);
     const root = role === "root";
-    const paint0 = nodePaint(palette, root, assigns?.get(n.id));
+    const paint0 = nodePaint(palette, root, assigns?.get(n.id), { style: opts.branchStyle, depth: depths.get(n.id) ?? 0, isLeaf: childrenOf(state, n.id).length === 0 });
     const onLine = onLineIds.has(n.id);
     const paint = onLine ? { ...paint0, text: palette.nodeText } : paint0;
     const nodeFillC = rgb(...Object.values(hexRgb(paint.fill)) as [number, number, number]);
@@ -330,7 +330,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const blockTop = yTop + imgH + Math.max(4, (size.height - imgH - blockH) / 2);
     const tiltDeg = labelTiltFor(branchStyle, opts.presetId ?? "", n, depths.get(n.id) ?? 0);
 
-    if (!onLine) page.drawSvgPath(roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, effShape)), {
+    if (!onLine) page.drawSvgPath(paint.radii ? roundedRectPathAsym(x, yBot, size.width, size.height, [paint.radii[3], paint.radii[2], paint.radii[1], paint.radii[0]]) : roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, effShape)), {
       color: nodeFillC,
       borderColor: nodeStrokeC,
       borderWidth: paint.width,
@@ -394,8 +394,8 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
         y: H - (blockTop + primaryLines.length * 18 + 11),
         size: 11,
         font,
-        color: nodeTextC,
-        opacity: 0.7,
+        color: paint.subColor ? rgb(...Object.values(hexRgb(paint.subColor)) as [number, number, number]) : nodeTextC,
+        ...(paint.subColor ? {} : { opacity: 0.7 }),
       });
     }
 

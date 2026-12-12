@@ -14,7 +14,7 @@ import type { StyleSheet } from "@/lib/style-sheet";
 import type { UiLang } from "./strings";
 import { applyChromeForPreset } from "@/lib/theme";
 
-const CANVAS_VARS: [string, Exclude<keyof CanvasStyleColors, "hullLine" | "hullFill">][] = [
+const CANVAS_VARS: [string, Exclude<keyof CanvasStyleColors, "hullLine" | "hullFill" | "subColor" | "selectionColor" | "selectionRing">][] = [
   ["--stage-bg", "bg"],
   ["--node-bg", "nodeBg"],
   ["--node-text", "nodeText"],
@@ -86,6 +86,7 @@ export function useCanvasStyles(args: { ui: UiLang; view: "map" | "outline" }) {
     mode: activePreset.mode,
     colors: activePreset.colors,
     branchColors: activePreset.branchColors,
+    specExact: activePreset.branchStyle?.specExact,
   };
 
   const choosePreset = (id: string) => {

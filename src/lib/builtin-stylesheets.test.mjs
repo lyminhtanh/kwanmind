@@ -146,3 +146,65 @@ test("presetPreview paints a real mini-map from preset data only (bg, root, 3 br
     }
   }
 });
+
+import { nodePaint, buildMapSvg } from "./export-image.ts";
+import { resolveDepthPaint, cssRadii, roundedRectPathAsym } from "./branch-geometry.ts";
+import { assignBranchColors } from "./style-sheet.ts";
+
+// ADR 0118 PR-0 snapshot: the 16 shipped presets carry NO depth-paint
+// fields, so nodePaint must reproduce the exact pre-PR-0 paint (fill /
+// stroke / width keyed by mode) for root, depth-1 and leaf nodes.
+test("ADR 0118: PR-0 leaves all 16 shipped presets' paint unchanged (snapshot)", () => {
+  for (const s of BUILTIN_STYLESHEETS) {
+    assert.equal(s.branchStyle?.fillByDepth, undefined, s.id);
+    assert.equal(s.branchStyle?.leafFill, undefined, s.id);
+    assert.equal(s.branchStyle?.radiiByDepth, undefined, s.id);
+    assert.equal(s.branchStyle?.borderWidthByDepth, undefined, s.id);
+    assert.equal(s.branchStyle?.specExact, undefined, s.id);
+    assert.equal(s.colors.subColor, undefined, s.id);
+    assert.equal(s.colors.selectionColor, undefined, s.id);
+    const c = s.colors;
+    const root = nodePaint({ ...c, sheet: { mode: s.mode, branchColors: s.branchColors } }, true, undefined);
+    assert.deepEqual([root.fill, root.text, root.stroke, root.width, root.radii], [c.nodeBg, c.nodeText, c.root, 2.5, undefined], `${s.id} root`);
+    if (!s.branchColors.length) continue;
+    const sheet = { id: "", nameVi: "", nameEn: "", mode: s.mode, colors: c, branchColors: s.branchColors };
+    const a = [...assignBranchColors([{ id: 1, parent: 0 }, { id: 2, parent: 1 }, { id: 3, parent: 2 }], sheet).values()][0];
+    const p = nodePaint({ ...c, sheet: { mode: s.mode, branchColors: s.branchColors } }, false, a);
+    const exp = s.mode === "fill" ? [a.bg, a.text, a.line, 1.5]
+      : s.mode === "outline" ? [c.nodeBg, c.nodeText, a.line, 2.5]
+      : s.mode === "lines" ? [c.nodeBg, c.nodeText, c.line, 1.5]
+      : [c.nodeBg, c.nodeText, c.line, 1.5];
+    assert.deepEqual([p.fill, p.text, p.stroke, p.width, p.radii], [...exp, undefined], `${s.id} d1`);
+  }
+});
+
+test("ADR 0118: spec-exact sample preset paints tint/radii/border by depth (screen resolver + export)", () => {
+  const style = {
+    wMin: 1, wBase: 1, wMax: 2, jitter: true, specExact: true,
+    fillByDepth: { 1: "tint", 2: "tint" }, leafFill: "nodeBg",
+    radiiByDepth: { 1: [18, 6, 13, 5], 2: [9, 4, 9, 4] },
+    borderWidthByDepth: { 1: 1.5, 2: 1.0 },
+  };
+  assert.deepEqual(resolveDepthPaint(style, 1, false), { kind: "tint", radii: [18, 6, 13, 5], borderWidth: 1.5 });
+  assert.deepEqual(resolveDepthPaint(style, 3, true).kind, "nodeBg");
+  assert.equal(cssRadii([18, 6, 13, 5]), "18px 6px 13px 5px");
+  assert.match(roundedRectPathAsym(0, 0, 100, 40, [18, 6, 13, 5]), /^M18 0H94A6 6/);
+  const palette = {
+    bg: "#f1f5e6", nodeBg: "#ffffff", nodeText: "#26352e", line: "#809279", root: "#2f6b5e", progress: "#809279",
+    subColor: "#5b6b61", selectionColor: "#e4572e",
+    sheet: { mode: "outline", specExact: true, branchColors: [{ bg: "#558e51", text: "#ffffff", tint: "#ddebd3" }] },
+  };
+  const nodes = [{ id: 1, parent: 0 }, { id: 2, parent: 1 }, { id: 3, parent: 2 }];
+  const a = assignBranchColors(nodes, { id: "", nameVi: "", nameEn: "", mode: "outline", colors: palette, branchColors: palette.sheet.branchColors, specExact: true }).get(2);
+  assert.equal(a.bg, "#558e51", "specExact: no shadeByLevel");
+  const p1 = nodePaint(palette, false, a, { style, depth: 1, isLeaf: false });
+  assert.deepEqual([p1.fill, p1.width, p1.radii, p1.subColor], ["#ddebd3", 1.5, [18, 6, 13, 5], "#5b6b61"]);
+  const p2 = nodePaint(palette, false, a, { style, depth: 2, isLeaf: false });
+  assert.equal(p2.width, 1.0, "depth2 border 0.5px thinner, same size (PO-S1)");
+  let st = blankState();
+  st = addTopic(st, 1, "Nhánh một").state;
+  const childId = Object.keys(st.nodes).map(Number).filter((id) => id !== 1).sort((a, b) => b - a)[0];
+  st = addTopic(st, childId, "Lá").state;
+  const svg = buildMapSvg(st, { lang: "vi", maxLevel: 3, palette, branchStyle: style, presetId: "sample", layout: "auto" });
+  assert.match(svg, /stroke-width="1\.5"/);
+});

@@ -17,6 +17,12 @@ export interface CanvasStyleColors {
   progress: string;
   hullLine?: string;
   hullFill?: string;
+  /** ADR 0118: optional per-preset subtitle colour; absent = nodeText at 0.7 opacity (legacy). */
+  subColor?: string;
+  /** ADR 0118: optional per-preset selection colour; absent = global --focus. */
+  selectionColor?: string;
+  /** ADR 0118: minimal selection ring params for future presets (e.g. Steamboat double ring). */
+  selectionRing?: { width?: number; glow?: boolean; doubleRing?: boolean };
 }
 
 export interface CanvasStylesState {
@@ -63,6 +69,18 @@ export function normalizeCanvasColors(
   if (hullLine && hullFill) {
     out.hullLine = hullLine;
     out.hullFill = hullFill;
+  }
+  const sub = normalizeHexColor(raw.subColor);
+  if (sub) out.subColor = sub;
+  const sel = normalizeHexColor(raw.selectionColor);
+  if (sel) out.selectionColor = sel;
+  const ring = raw.selectionRing as { width?: unknown; glow?: unknown; doubleRing?: unknown } | undefined;
+  if (ring && typeof ring === "object") {
+    const r: NonNullable<CanvasStyleColors["selectionRing"]> = {};
+    if (typeof ring.width === "number" && Number.isFinite(ring.width) && ring.width > 0) r.width = ring.width;
+    if (typeof ring.glow === "boolean") r.glow = ring.glow;
+    if (typeof ring.doubleRing === "boolean") r.doubleRing = ring.doubleRing;
+    if (Object.keys(r).length) out.selectionRing = r;
   }
   return out;
 }
