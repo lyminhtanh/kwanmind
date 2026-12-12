@@ -1,5 +1,5 @@
-// Canvas stylesheet state (ADR 0102): the device stores exactly one of the
-// 10 built-in presets. Legacy custom/gallery/sheet selections are migrated
+// Canvas stylesheet state (ADR 0102, count amended by ADR 0107 to 16): the device stores exactly one of the
+// built-in presets. Legacy custom/gallery/sheet selections are migrated
 // once by builtin-stylesheets.ts and never written back. Pure helpers +
 // localStorage adapter so the same rules run in unit tests without a browser.
 
