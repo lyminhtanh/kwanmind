@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
+import { applyRestructureBranches, WEBMCP_RESTRUCTURE_SCHEMA } from "@/lib/webmcp-restructure";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
 import {
@@ -1827,8 +1828,27 @@ export function MindmapStudio() {
       webmcpToastTimer.current = setTimeout(() => setWebmcpToast(null), 8000);
       return { ok: true, affectedTopicIds: r.affectedTopicIds, totalTopics: r.state.nodes.length };
     }});
+    // ADR 0050 §4/§6 lát C (v2): restructure is destructive (merge deletes nodes),
+    // so it NEVER runs straight — the person confirms the summary first (the
+    // app's existing confirm mechanism, window.confirm, same as delete/share).
+    // Pure logic validates/builds the next state; only after confirm is there
+    // exactly one commit() = one Undo.
+    reg({ name: "restructure_branches", description: "Restructure the open Bản đồ: move a topic under a new parent, merge topics into a surviving target (sources removed, their children move to the target), or split a topic by moving groups of its direct children into new sibling topics. DESTRUCTIVE: the person must confirm a summary card before anything is committed; declining commits nothing. One accepted call = one commit = one Undo. operations<=20. Root (id 1) can never be moved/merged/split. Fake ids are rejected per operation with nothing applied.", inputSchema: WEBMCP_RESTRUCTURE_SCHEMA, execute: (input?: unknown) => {
+      const L = live();
+      if (L.presentation) return { ok: false, error: "đang trình chiếu — hãy thoát trước khi sửa (presenting — exit before editing)" };
+      if (L.locked) return { ok: false, error: "Bản đồ đang khóa (map is locked)" };
+      const r = applyRestructureBranches(L.map, input);
+      if (!r.ok) return { ok: false, errors: r.errors, error: r.errors[0]?.error };
+      const confirmed = window.confirm(`${t.webmcpRestructureConfirm}\n\n${r.summary}`);
+      if (!confirmed) return { ok: false, cancelled: true, error: "cancelled by the user in the confirm dialog — nothing was changed" };
+      L.commit(r.state);
+      if (webmcpToastTimer.current) clearTimeout(webmcpToastTimer.current);
+      setWebmcpToast(r.affectedTopicIds.length);
+      webmcpToastTimer.current = setTimeout(() => setWebmcpToast(null), 8000);
+      return { ok: true, affectedTopicIds: r.affectedTopicIds, removedTopicIds: r.removedTopicIds, createdTopicIds: r.createdTopicIds, totalTopics: r.state.nodes.length };
+    }});
     return () => ctl.abort();
-  }, [webmcpEnabled]);
+  }, [webmcpEnabled, t.webmcpRestructureConfirm]);
 
   const centreRoot = () => {
     const stage = stageRef.current;
