@@ -6,7 +6,37 @@ Mọi thay đổi đáng chú ý của Kwanmind được ghi lại ở đây, th
 
 ## [Unreleased] — Chưa phát hành
 
+## [1.3.0] — 2026-12-12
+
 ### Tính năng mới và thay đổi đáng chú ý
+
+- **16 Bảng phong cách và nhánh bất đối xứng theo mẫu** — thêm 6 Bảng phong
+  cách designer (10 lên 16 preset, ADR 0107); các lát ADR 0108 A–D1 bổ sung
+  hình học nhánh chung theo số hậu duệ, nhãn trên đường nhánh, nhánh Steamboat
+  rung mực, họ Lantern/Toy/HQ (sao 5 cánh), độ thuôn Meadow trong trần 4px,
+  bead Lantern đặt đúng điểm thấp nhất và Steamboat L1 nghiêng.
+- **Hình Chủ đề theo Bảng phong cách (ADR 0110)** — preset shapes nay theo
+  hình Chủ đề gốc (null topic shape) thay cho một hình cố định.
+- **Dialog Thay đổi gần đây (ADR 0113)** — dialog hiện dữ liệu từ CHANGELOG,
+  chỉ hiện một lần theo phiên bản.
+- **Onboarding người dùng mới (ADR 0111)** — luồng giới thiệu cho người dùng
+  mới (PO-O1..O10).
+- **Dọn barrel L3 xong (ADR 0097)** — cắt toàn bộ nhóm còn lại khỏi mindmap
+  barrel (parse, layouts, library, tree, types, fit, node-size, runtime…);
+  import trực tiếp từ module nguồn.
+- **Xem trước Bảng phong cách rõ hơn, tên không bị cụt** — hình xem trước thu
+  nhỏ của từng Bảng phong cách nay vẽ đúng theo mẫu đó (màu nền, Chủ đề gốc
+  và các nhánh), thay cho chấm màu và tên viết tắt trước đây; tên Bảng phong
+  cách hiện đầy đủ kể cả trên màn hình điện thoại hẹp 360px.
+- **Ngăn trái Thư viện và Ngăn chi tiết bên phải theo audit** — nhãn luôn hiện,
+  mobile toàn khổ, tách nút đóng/thùng rác; right panel thành sheet, lớp menu,
+  switch và accordion rõ ràng; floatbar mobile căn giữa không tràn trái.
+
+### Sửa lỗi và cải thiện
+
+- **Gỡ Vercel khỏi workflow và ngắt liên kết Git** — xoá hoàn toàn liên kết
+  Vercel (script, secret/biến CI, tài liệu vận hành, origin OAuth) (#446);
+  Cloudflare Pages là deploy chính duy nhất, GitHub Pages vẫn là mirror.
 
 - **Bảng phong cách tự đổi sáng/tối cho lớp vỏ của app** — khi bạn chưa chọn
   rõ **Gam màu** (Sáng/Tối/Hệ thống), lớp vỏ của app sẽ sáng hoặc tối theo
@@ -30,10 +60,6 @@ Mọi thay đổi đáng chú ý của Kwanmind được ghi lại ở đây, th
 ### Sửa lỗi và cải thiện
 
 - **Gỡ hoàn toàn liên kết triển khai cũ khỏi repo** — xoá script liên kết cũ, các tham chiếu secret/biến cũ trong CI và tài liệu vận hành hiện hành, và origin triển khai cũ khỏi danh sách origin OAuth được phép (cùng các test origin tương ứng); Cloudflare Pages là deploy chính duy nhất, GitHub Pages vẫn là mirror.
-- **Xem trước Bảng phong cách rõ hơn, tên không bị cụt** — hình xem trước thu
-  nhỏ của từng Bảng phong cách nay vẽ đúng theo mẫu đó (màu nền, Chủ đề gốc
-  và các nhánh), thay cho chấm màu và tên viết tắt trước đây; tên Bảng phong
-  cách hiện đầy đủ kể cả trên màn hình điện thoại hẹp 360px.
 - **Thanh công cụ nổi tự ẩn khi không dùng** — thanh công cụ nổi của Chủ đề
   đang chọn nay tự ẩn khi bạn chạm ra ngoài, chạm vào một Chủ đề khác, hoặc
   mở một lớp phủ khác, để không che nội dung Bản đồ.

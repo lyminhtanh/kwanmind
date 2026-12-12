@@ -625,7 +625,7 @@ export function MindmapStudio() {
   const lockDownRef = useRef<{ x: number; y: number } | null>(null);
   // ADR 0113: "Thay đổi gần đây" — auto-show once per version/build stamp,
   // reopenable from Settings (the ⋯ → Hiển thị page). Closing saves last-seen.
-  const recentChangesVersion = process.env.NEXT_PUBLIC_APP_VERSION ?? "1.2.0";
+  const recentChangesVersion = process.env.NEXT_PUBLIC_APP_VERSION ?? "1.3.0";
   const recentChangesBuild = process.env.NEXT_PUBLIC_BUILD_ID ?? "";
   const recentChangesStampNow = recentChangesSeenStamp(recentChangesVersion, recentChangesBuild);
   const [recentChangesOpen, setRecentChangesOpen] = useState<boolean>(() => {

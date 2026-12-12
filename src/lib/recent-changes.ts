@@ -19,6 +19,10 @@ const d = (date: string, kind: RecentChangeKind, textVI: string, textEN: string)
 // Unreleased-on-main items carry the date this dialog shipped (2026-12-12);
 // 1.2.0 items carry the 1.2.0 release date from CHANGELOG.md (2026-12-11).
 export const RECENT_CHANGES: RecentChange[] = [
+  d("2026-12-12", "feature", "16 Bảng phong cách và nhánh bất đối xứng theo mẫu (ADR 0108/0110)", "16 Stylesheets with asymmetric preset branches (ADR 0108/0110)"),
+  d("2026-12-12", "feature", "Dialog Thay đổi gần đây hiện một lần theo phiên bản (ADR 0113)", "Recent changes dialog shown once per version (ADR 0113)"),
+  d("2026-12-12", "feature", "Onboarding người dùng mới (ADR 0111)", "New-user onboarding (ADR 0111)"),
+  d("2026-12-12", "fix", "Ngăn Thư viện trái và Ngăn chi tiết phải rõ nhãn, dễ bấm trên mobile", "Left Library and right detail panels: visible labels, easier on mobile"),
   d("2026-12-12", "feature", "Bảng phong cách tự đổi Sáng/Tối cho lớp vỏ app khi chưa chọn cứng Gam màu", "Stylesheet follows light/dark for the whole app until you pick a fixed Colour"),
   d("2026-12-12", "feature", "Thẻ ở mép màn hình đưa khung nhìn tới Chủ đề cha/con đã khuất khi đã chọn Chủ đề", "Edge cards jump the view to a selected topic's hidden parent/child"),
   d("2026-12-12", "feature", "Công tắc bật/tắt trong Ngăn chi tiết và menu Xem thêm dễ bấm hơn", "Toggles in the side panel and More menu are easier to tap"),
@@ -61,7 +65,7 @@ export const RECENT_CHANGES_RELEASE_DATE = RECENT_CHANGES.reduce((max, e) => (e.
  * when the deploy sets NEXT_PUBLIC_BUILD_ID; otherwise version + date only.
  */
 export function recentChangesStamp(opts: { version?: string; build?: string; dateISO: string }): string {
-  const version = opts.version?.trim() || "1.2.0";
+  const version = opts.version?.trim() || "1.3.0";
   const build = opts.build?.trim();
   return `Kwanmind · v${version}${build ? ` (${build})` : ""} · ${formatRecentChangeDate(opts.dateISO)}`;
 }
