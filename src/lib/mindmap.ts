@@ -6,10 +6,12 @@ import { TOPIC_ICON_IDS, type TopicIconId } from "./topic-icon-paths.ts";
 import { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText } from "./tree.ts";
 import { searchOutlineDetailed } from "./outline-search.ts";
 import { patch } from "./patch.ts";
+import { topDownLayoutOne } from "./topdown-layout.ts";
 export { patch };
 export { topDownLayoutOne, topDownLayout } from "./topdown-layout.ts";
 // ADR 0097 slice 21: balancedLayoutOne lives in ./balanced-layout.ts;
 import { stackRootLayouts } from "./stack-layout.ts";
+
 export { stackRootLayouts };
 export { balancedLayoutOne, balancedLayout } from "./balanced-layout.ts";
 import { flattenOutline } from "./outline-flatten.ts";
@@ -441,6 +443,9 @@ export interface AutoLayoutOptions extends NodeSizeOptions {
   /** Per-topic override for showing the second-language line (the studio
    *  passes its render rule: hidden in Easy mode, selected-only at Gọn). */
   showSecondFor?: (topic: Topic) => boolean;
+  /** Id of the topic being edited inline, if any: its layout slot reserves
+   *  the edit-action grid (see NodeSizeOptions.editing). */
+  editingId?: number | null;
 }
 
 /**
@@ -756,9 +761,6 @@ export function parseMindmapDetailed(input: unknown): {
   return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks, skippedShapes, skippedTopicColors, skippedImages, skippedAttachments, skippedDueDates, skippedRecurrences };
 }
 
-// ADR 0097 L1: serializeMindmap lives in ./serialize.ts; re-exported here
-// temporarily so existing imports from "@/lib/mindmap" keep working (barrel
-// removed in L3).
 // ADR 0097 slice 6: fit/zoom + outline-first helpers live in ./fit.ts; re-exported here temporarily (barrel removed in L3).
 export {
   FIT_INSETS,
@@ -776,6 +778,9 @@ export {
   stepManualZoom,
 } from "./fit.ts";
 export type { FitBounds, FitInsets, FitView, FitViewport } from "./fit.ts";
+// ADR 0097 L1: serializeMindmap lives in ./serialize.ts; re-exported here
+// temporarily so existing imports from "@/lib/mindmap" keep working (barrel
+// removed in L3).
 export { serializeMindmap } from "./serialize.ts";
 // ADR 0097 L4 (slice 4): node-media constants/sanitizers live in
 // ./node-media.ts; re-exported here temporarily (barrel removed in L3).

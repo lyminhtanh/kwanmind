@@ -40,7 +40,18 @@ export interface NodeSizeOptions {
   primaryLang?: string;
   secondLang?: string | null;
   showSecond?: boolean;
+  /** The topic currently being edited inline: reserve room for the textarea
+   *  plus the 2-row edit-action grid so the growing editor does not spill
+   *  over neighbouring topics (the layout slot grows with it, temporarily). */
+  editing?: boolean;
 }
+
+/** Editing chrome reserved below the textarea: margin-top token (4px) + two
+ *  --control-min (48px) button rows + one gap (8px), plus slack for a label
+ *  that wraps to a second line inside its pill. */
+export const EDIT_ACTIONS_H = 4 + 2 * 48 + 8 + 24;
+/** Minimum width of the editing node so the 2-column action grid fits. */
+export const EDIT_NODE_MIN_W = 320;
 
 export interface NodeSize {
   width: number;
@@ -115,18 +126,23 @@ export function nodeSizeFor(topic: Topic, opts: NodeSizeOptions = {}): NodeSize 
   const isBranchSizing = opts.parentIsRoot ?? topic.parent === 1;
   const charW =
     isRootSizing || isBranchSizing ? AUTO_NODE_CHAR_W_BRANCH : AUTO_NODE_CHAR_W;
+  const widthCap = isRootSizing ? AUTO_NODE_W_MAX_ROOT : AUTO_NODE_W_MAX;
   const width = Math.min(
-    isRootSizing ? AUTO_NODE_W_MAX_ROOT : AUTO_NODE_W_MAX,
-    Math.max(AUTO_NODE_W_MIN, AUTO_NODE_BASE_W + longest * charW),
+    widthCap,
+    Math.max(
+      AUTO_NODE_W_MIN,
+      AUTO_NODE_BASE_W + longest * charW,
+      opts.editing ? EDIT_NODE_MIN_W : 0,
+    ),
   );
   const charsPerLine = Math.max(1, Math.floor((width - AUTO_NODE_BASE_W) / charW));
   const lines = wrapLines(primary, charsPerLine, AUTO_NODE_MAX_LINES).length;
   const subLines =
-    opts.showSecond && opts.secondLang && topic.text[opts.secondLang] ? 1 : 0;
+    !opts.editing && opts.showSecond && opts.secondLang && topic.text[opts.secondLang] ? 1 : 0;
   const imageHeight = topic.image ? NODE_IMAGE_H : 0;
   const height = Math.max(
     NODE_H,
     15 + lines * AUTO_NODE_LINE_H + subLines * AUTO_NODE_SUB_H,
-  ) + imageHeight;
+  ) + imageHeight + (opts.editing ? EDIT_ACTIONS_H : 0);
   return imageHeight ? { width, height, lines, subLines, imageHeight } : { width, height, lines, subLines };
 }

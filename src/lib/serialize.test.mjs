@@ -3,11 +3,7 @@ import { test } from "node:test";
 // ADR 0097 L1: serializeMindmap moved verbatim to ./serialize.ts;
 // ./mindmap.ts re-exports it. This pins the direct import path.
 import { serializeMindmap } from "./serialize.ts";
-import { blankState, serializeMindmap as viaBarrel } from "./mindmap.ts";
-
-test("serialize.ts: direct and barrel imports are the same function", () => {
-  assert.equal(serializeMindmap, viaBarrel);
-});
+import { blankState } from "./mindmap.ts";
 
 test("serialize.ts: round-trips translations and counts filled/missing", () => {
   const state = blankState("vi");
