@@ -425,7 +425,6 @@ import { RECURRENCES, sanitizeRecurrence, nextDueDate, sanitizeDueDate, localTod
 // were cut from this barrel; import them direct from their modules.
 import { liveEntries } from "./library.ts";
 import type { LibraryEntry, LibraryState } from "./library.ts";
-export type { LibraryState };
 
 // --- Library: many maps in one place (Thư viện) ---
 
