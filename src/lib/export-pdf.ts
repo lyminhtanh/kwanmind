@@ -28,6 +28,9 @@ export interface PdfBoundsOptions {
   lang?: string;
   showSecond?: boolean;
   showHulls?: boolean;
+  /** ADR 0116: active preset branch style, threaded into exportNodeSizes so
+   *  page bounds grow with padded leaf widths exactly like the PNG/screen. */
+  branchStyle?: import("./branch-geometry.ts").BranchStyle;
 }
 
 /** Page size/offsets identical to buildMapSvg (same padding, minimums and
@@ -42,6 +45,7 @@ export function pdfPageBounds(
     maxLevel,
     layout: opts.layout,
     showSecond: opts.showSecond,
+    branchStyle: opts.branchStyle,
   });
   const visible = visibleTopics(state, maxLevel);
   let minX = 0;
@@ -176,6 +180,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     lang: opts.lang,
     showSecond: opts.showSecond,
     showHulls: opts.showHulls,
+    branchStyle: opts.branchStyle,
   });
   const X = (x: number) => x - minX + PAD;
   const Y = (y: number) => y - minY + PAD;
