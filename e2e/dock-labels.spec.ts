@@ -3,6 +3,15 @@ import { expect, test } from "@playwright/test";
 // PO feedback round 2 (ADR 0048): dock ⋯, Detail-level footnote/tooltips,
 // and header cloud/lock state labels must be visible text in the default mode.
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded-welcome-seen")) {
+      localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      sessionStorage.setItem("seeded-welcome-seen", "1");
+    }
+  });
+});
+
 test("dock, detail note and header status labels are visible by default", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".km-dock")).toBeVisible();

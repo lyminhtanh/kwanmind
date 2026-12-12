@@ -14,6 +14,15 @@ async function lowestNodeClearOfDock(page: import("@playwright/test").Page) {
   expect(r.maxBottom).toBeLessThanOrEqual(r.dockTop + 1);
 }
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded-welcome-seen")) {
+      localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      sessionStorage.setItem("seeded-welcome-seen", "1");
+    }
+  });
+});
+
 for (const vp of [{ width: 1200, height: 800 }, { width: 360, height: 740 }]) {
   test(`after Fit lowest node clears dock @${vp.width}px (ADR 0067)`, async ({ page }) => {
     await page.setViewportSize(vp);

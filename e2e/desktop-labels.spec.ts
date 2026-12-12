@@ -75,14 +75,11 @@ test("900px (ADR 0062): compact header, Zoom in dock, no header overflow", async
   expect(overflow).toBeLessThanOrEqual(1);
 });
 
-test("welcome line tells the truth about double-click (ADR 0057)", async ({ page }) => {
+test("first run shows onboarding instead of the welcome line (ADR 0111 supersedes ADR 0045/0049)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  await page.evaluate(() => localStorage.removeItem("kwanmind.welcome.v1"));
+  await page.evaluate(() => { localStorage.removeItem("kwanmind.welcome.v1"); localStorage.removeItem("kwanmind.onboarding.v1"); });
   await page.reload();
-  const welcome = page.locator(".km-welcome");
-  await expect(welcome).toBeVisible();
-  await expect(welcome).toContainText("Nhấp đúp vào chữ để sửa");
-  await expect(welcome).toContainText("Nhấp đúp chỗ trống để thêm ý");
-  await expect(welcome).not.toContainText("Bấm vào ô chữ để sửa");
+  await expect(page.getByTestId("onboarding-card")).toBeVisible();
+  await expect(page.locator(".km-welcome")).toHaveCount(0);
 });
