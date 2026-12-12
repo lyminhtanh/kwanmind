@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 // GitHub Pages gets a static export under /kwanmind (see .github/workflows/pages.yml);
-// every other build (Vercel production/preview, local dev) keeps the current
+// every other build (Cloudflare Pages production, local dev) keeps the current
 // standalone/root behaviour. The Pages workflow sets GITHUB_PAGES=true;
 // the Cloudflare Pages job sets STATIC_EXPORT=true (empty base path).
 const isGithubPages = process.env.GITHUB_PAGES === "true";

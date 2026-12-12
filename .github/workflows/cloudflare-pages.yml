@@ -4,7 +4,7 @@ name: cloudflare-pages
 # Separate workflow file (not pages.yml) so its permissions/secrets never
 # widen the GitHub Pages job and vice versa. Direct Upload via wrangler —
 # no Cloudflare Git integration, so the Pages Free 500 builds/month quota
-# is not consumed. Vercel (ci.yml) and GitHub Pages (pages.yml) unchanged.
+# is not consumed. GitHub Pages (pages.yml) is a separate mirror.
 
 on:
   push:

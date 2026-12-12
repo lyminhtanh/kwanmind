@@ -29,6 +29,7 @@ Mọi thay đổi đáng chú ý của Kwanmind được ghi lại ở đây, th
 
 ### Sửa lỗi và cải thiện
 
+- **Gỡ hoàn toàn liên kết triển khai cũ khỏi repo** — xoá script liên kết cũ, các tham chiếu secret/biến cũ trong CI và tài liệu vận hành hiện hành, và origin triển khai cũ khỏi danh sách origin OAuth được phép (cùng các test origin tương ứng); Cloudflare Pages là deploy chính duy nhất, GitHub Pages vẫn là mirror.
 - **Xem trước Bảng phong cách rõ hơn, tên không bị cụt** — hình xem trước thu
   nhỏ của từng Bảng phong cách nay vẽ đúng theo mẫu đó (màu nền, Chủ đề gốc
   và các nhánh), thay cho chấm màu và tên viết tắt trước đây; tên Bảng phong

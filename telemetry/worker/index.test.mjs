@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import worker from "./index.js";
 
-const ORIGIN = "https://kwanmind.vercel.app";
+const ORIGIN = "https://kwanmind.pages.dev";
 const TOKEN = "test-ingest-token";
 
 // Minimal in-memory D1 stand-in implementing only the statements the Worker uses.

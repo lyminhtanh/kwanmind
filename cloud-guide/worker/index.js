@@ -13,7 +13,7 @@
 // plus guide passages, and logs never include request bodies.
 
 const VERSION = 1;
-const DEFAULT_ORIGINS = ["https://kwanmind.vercel.app", "https://lyminhtanh.github.io"];
+const DEFAULT_ORIGINS = ["https://kwanmind.pages.dev", "https://lyminhtanh.github.io"];
 
 const GUIDE_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const GUIDE_MAX_PASSAGES = 3;

@@ -1,8 +1,8 @@
 name: pages
 
 # GitHub Pages mirror of main, built as a static export under /kwanmind.
-# Vercel production (ci.yml) is unchanged and remains the primary deploy;
-# see docs/devops.md and docs/adr/ for the boundary between the two.
+# Cloudflare Pages (cloudflare-pages.yml) is the primary deploy; this
+# GitHub Pages job is a mirror. See docs/devops.md.
 on:
   push:
     branches: [main]
