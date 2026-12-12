@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {autoLayout, topDownLayout, balancedLayout, blankState, buildPresentationSteps, descendantsOf, getTopic, nodeRole, nodeSizeFor, parseMindmap, rootsOf, branchHulls} from "./mindmap.ts";
-import {radialLayout} from "./radial-layout.ts";
-import {flattenOutline} from "./outline-flatten.ts";
-import {serializeMindmap} from "./serialize.ts";
-import {ROOT_LAYOUT_GAP} from "./layout-mode.ts";
+import { autoLayout, topDownLayout, balancedLayout, blankState, descendantsOf, getTopic, nodeRole, parseMindmap, rootsOf } from "./mindmap.ts";
+import { nodeSizeFor } from "./node-size.ts";
+import { radialLayout } from "./radial-layout.ts";
+import { flattenOutline } from "./outline-flatten.ts";
+import { serializeMindmap } from "./serialize.ts";
+import { ROOT_LAYOUT_GAP } from "./layout-mode.ts";
+import { buildPresentationSteps } from "./presentation.ts";
+import { branchHulls } from "./visibility.ts";
 import { buildOpml } from "./opml.ts";
 import { buildMapSvg, STAGE_EXPORT_PALETTES } from "./export-image.ts";
 

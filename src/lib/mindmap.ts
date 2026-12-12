@@ -4,7 +4,7 @@
 
 import { TOPIC_ICON_IDS, type TopicIconId } from "./topic-icon-paths.ts";
 import { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText } from "./tree.ts";
-import { foldForSearch, searchOutlineDetailed } from "./outline-search.ts";
+import { searchOutlineDetailed } from "./outline-search.ts";
 import { patch } from "./patch.ts";
 import { topDownLayoutOne } from "./topdown-layout.ts";
 export { patch };
@@ -803,61 +803,16 @@ export type {
   NodeImageRef,
   TopicInputImage,
 } from "./node-media.ts";
-import type { Recurrence, DueStatus } from "./due.ts";
-import { RECURRENCES, sanitizeRecurrence, nextDueDate, isValidDueDate, sanitizeDueDate, addDueDays, nextSaturdayISO, dueQuickPicks, localTodayISO, dueDayDiff, dueStatus, compareDue } from "./due.ts";
-export type { Recurrence, DueStatus };
-export { RECURRENCES, sanitizeRecurrence, nextDueDate, isValidDueDate, sanitizeDueDate, addDueDays, nextSaturdayISO, dueQuickPicks, localTodayISO, dueDayDiff, dueStatus, compareDue };// ADR 0097 L1 (slice 3): presentation steps live in ./presentation.ts; re-exported here.
-export {
-  buildPresentationSteps,
-  presentationNextBranchIndex,
-  presentationResumeIndex,
-  presentationStartIndex,
-  presentationVirtualState,
-  resolvePresentationBranchRoot,
-  type PresentationStep,
-} from "./presentation.ts";
-// ADR 0097 slice 9: outline-search + find/replace live in ./outline-search.ts; re-exported here temporarily (barrel removed in L3).
-export {
-  applyFindReplace,
-  countFindReplace,
-  foldForSearch,
-  highlightIntervals,
-  listFindMatches,
-  searchOutline,
-  searchOutlineDetailed,
-} from "./outline-search.ts";
-export type {
-  FindMatchTopic,
-  FindReplaceResult,
-  FindReplaceStats,
-  OutlineSearchHit,
-  OutlineSearchMatch,
-} from "./outline-search.ts";
+import type { Recurrence } from "./due.ts";
+import { RECURRENCES, sanitizeRecurrence, nextDueDate, sanitizeDueDate, localTodayISO } from "./due.ts";
 
-// ADR 0097 L3 (slice 8): visibility helpers live in ./visibility.ts;
 // re-exported here temporarily (barrel removed in a later slice).
-export {
-  HULL_PADDING,
-  branchHulls,
-  countTopicsHiddenByDetailLevel,
-  progressOf,
-  visibleTopics,
-  type BranchHull,
-} from "./visibility.ts";
 
-// ADR 0097 L2 (slice 11): library folders/trash live in ./library.ts;
 // re-exported here temporarily (barrel removed in a later slice).
+// ADR 0097 L3: due/presentation/outline-search/visibility/library groups
+// were cut from this barrel; import them direct from their modules.
 import { liveEntries } from "./library.ts";
 import type { LibraryEntry, LibraryFolder } from "./library.ts";
-export {
-  MAX_LIBRARY_FOLDERS, TRASH_RETENTION_MS, TRASH_EXPIRING_SOON_MS,
-  liveEntries, trashedEntries, setLibraryEntryLayout,
-  trashLibraryEntry, restoreLibraryEntry, expiringTrashEntries, restoreExpiringTrash,
-  purgeAllTrash, purgeExpiredTrash,
-  createLibraryFolder, renameLibraryFolder, removeLibraryFolder, moveLibraryEntry, setActiveLibraryEntry,
-  type LibraryFolder,
-  type LibraryEntry,
-} from "./library.ts";
 
 /** Clone a state so it can be kept on the undo stack. */
 export function cloneState(state: MapState): MapState {

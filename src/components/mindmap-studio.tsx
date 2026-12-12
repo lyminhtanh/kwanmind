@@ -6,13 +6,17 @@ import { applyStudyConfig, applySyncBilingualTopics, WEBMCP_STUDY_SCHEMA, WEBMCP
 import { parseStoredPomodoro } from "@/features/pomodoro/storage";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
-import {activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, buildPresentationSteps, cloneState, presentationVirtualState, addCrossLink, addLibraryEntry, autoLayout, branchHulls, topDownLayout, balancedLayout, setLibraryEntryLayout, blankState, childrenOf, hiddenDescendantCount, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot, foldForSearch, getTopic, treeNavTarget, topicSubtreeText, isCollapsedOnlyChange, libraryFromMap, mapTitle, progressOf, removeLibraryEntry, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, liveEntries, renameLibraryEntry, sampleLibrary, sampleState, searchOutline, setActiveLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicImage, addAttachment, removeAttachment, setTopicShape, setTopicColor, setTopicColorForBranch, normalizeTopicColor, topicColorDimmedIds, type TopicColor, setTopicUrl, nodeRole, rootsOf, MAX_LIBRARY_FOLDERS, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, parseMindmapDetailed, parseMindmapTextDetailed, visibleTopics, withActiveState, type LibraryState, type MapState, type Topic, TRASH_RETENTION_MS} from "@/lib/mindmap";
-import {boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, MANUAL_MIN_ZOOM, clampManualZoom, fitView, isOverviewZoom, shouldOpenOutlineFirst, stepManualZoom} from "@/lib/fit";
-import {radialLayout} from "@/lib/radial-layout";
-import {normalizeLayoutMode, type LayoutMode, topicSize} from "@/lib/layout-mode";
-import {flattenOutline} from "@/lib/outline-flatten";
-import {serializeMindmap} from "@/lib/serialize";
-import { localTodayISO } from "@/lib/mindmap";
+import { activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, cloneState, addCrossLink, addLibraryEntry, autoLayout, topDownLayout, balancedLayout, blankState, childrenOf, hiddenDescendantCount, MANUAL_MIN_ZOOM, clampManualZoom, stepManualZoom, isOverviewZoom, getTopic, treeNavTarget, topicSubtreeText, isCollapsedOnlyChange, libraryFromMap, mapTitle, removeLibraryEntry, renameLibraryEntry, sampleLibrary, sampleState, setCollapsed, setDone, setDue, setRecurrence, shouldOpenOutlineFirst, setLevel, setText, setTopicIcon, setTopicImage, addAttachment, removeAttachment, setTopicShape, setTopicColor, setTopicColorForBranch, normalizeTopicColor, topicColorDimmedIds, type TopicColor, setTopicUrl, nodeRole, rootsOf, parseMindmapDetailed, parseMindmapTextDetailed, withActiveState, type LibraryState, type MapState, type Topic } from "@/lib/mindmap";
+import { boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, fitView } from "@/lib/fit";
+import { radialLayout } from "@/lib/radial-layout";
+import { normalizeLayoutMode, topicSize, type LayoutMode } from "@/lib/layout-mode";
+import { flattenOutline } from "@/lib/outline-flatten";
+import { serializeMindmap } from "@/lib/serialize";
+import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot } from "@/lib/presentation";
+import { branchHulls, progressOf, visibleTopics } from "@/lib/visibility";
+import { setLibraryEntryLayout, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, liveEntries, setActiveLibraryEntry, MAX_LIBRARY_FOLDERS, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, TRASH_RETENTION_MS } from "@/lib/library";
+import { foldForSearch, searchOutline } from "@/lib/outline-search";
+import { localTodayISO } from "@/lib/due";
 import {
   CONSENT_KEY, clearBuffer, parseConsent, serializeConsent, setConsentTier, type ConsentRecord,
 } from "@/lib/telemetry";

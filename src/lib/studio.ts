@@ -6,8 +6,9 @@
 // are unit-testable without a browser. The component owns everything
 // browser-bound: rendering, pointer visuals, persistence, keyboard wiring.
 
-import { NODE_W, addSibling, addTopic, applyFindReplace, countFindReplace, type FindReplaceStats, listFindMatches, type FindMatchTopic, childrenOf, cloneState, descendantsOf, getTopic, isCollapsedOnlyChange, moveTopic, outlineIndentParentId, outlineOutdentParentId, removeTopics, reorderTopic, setCollapsed, setDefinition, setPosition, setText } from "./mindmap.ts";
+import { NODE_W, addSibling, addTopic, childrenOf, cloneState, descendantsOf, getTopic, isCollapsedOnlyChange, moveTopic, outlineIndentParentId, outlineOutdentParentId, removeTopics, reorderTopic, setCollapsed, setDefinition, setPosition, setText } from "./mindmap.ts";
 import { NODE_H } from "./node-size.ts";
+import { applyFindReplace, countFindReplace, type FindReplaceStats, listFindMatches, type FindMatchTopic } from "./outline-search.ts";
 import type { MapState, TopicShape } from "./types.ts";
 import { pasteTopicBranch, type TopicClipboardPayload } from "./topic-clipboard.ts";
 

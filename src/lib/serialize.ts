@@ -2,7 +2,8 @@
 // Behaviour, file format and error text are unchanged; ./mindmap.ts re-exports
 // serializeMindmap from here until the L3 barrel removal.
 
-import { childrenOf, getTopic, sanitizeDueDate, sanitizeRecurrence } from "./mindmap.ts";
+import { childrenOf, getTopic } from "./mindmap.ts";
+import { sanitizeDueDate, sanitizeRecurrence } from "./due.ts";
 import type { LangMap, MapState, MindmapFile, Topic, TopicInput } from "./types.ts";
 
 /** Write a state back to the file format, filling gaps with the primary lang. */

@@ -3,8 +3,11 @@ import { useRef, useState, type ReactNode } from "react";
 import { LinkIcon, TopicIcon } from "./TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 import { isImeComposing } from "@/lib/studio";
-import {childrenOf, foldForSearch, getTopic, highlightIntervals, countTopicsHiddenByDetailLevel, countHiddenSearchMatches, searchOutlineDetailed, type OutlineSearchMatch, type MapState, topicColorDimmedIds, topicColorsInState, normalizeTopicColor, localTodayISO, dueStatus, dueDayDiff, compareDue, type TopicColor, type Topic} from "@/lib/mindmap";
-import {flattenOutline} from "@/lib/outline-flatten";
+import { childrenOf, getTopic, countHiddenSearchMatches, type MapState, topicColorDimmedIds, topicColorsInState, normalizeTopicColor, type TopicColor, type Topic } from "@/lib/mindmap";
+import { flattenOutline } from "@/lib/outline-flatten";
+import { foldForSearch, highlightIntervals, searchOutlineDetailed, type OutlineSearchMatch } from "@/lib/outline-search";
+import { countTopicsHiddenByDetailLevel } from "@/lib/visibility";
+import { localTodayISO, dueStatus, dueDayDiff, compareDue } from "@/lib/due";
 
 interface Props {
   displayMap: MapState;

@@ -3,8 +3,9 @@
 // of Be Vietnam Pro so Vietnamese text stays selectable. pdf-lib/fontkit
 // load lazily on first export. Pure bounds helpers are unit-testable.
 
-import {branchHulls, childrenOf, getTopic, nodeRole, progressOf, topicShapeInset, topicShapeRadius, visibleTopics, wrapLines, type NodeSize} from "./mindmap.ts";
-import {type LayoutMode} from "./layout-mode.ts";
+import { childrenOf, getTopic, nodeRole, topicShapeInset, topicShapeRadius, wrapLines, type NodeSize } from "./mindmap.ts";
+import { type LayoutMode } from "./layout-mode.ts";
+import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";
 import type { MapState, Topic } from "./types.ts";
 import { branchAssignments, connectorStroke, exportNodeSizes, nodePaint, truncateLabel, type ExportOptions } from "./export-image.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";

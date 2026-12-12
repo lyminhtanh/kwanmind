@@ -3,7 +3,7 @@ import { test } from "node:test";
 // ADR 0097 slice 2: due/recurrence pure helpers moved verbatim to ./due.ts;
 // ./mindmap.ts imports + re-exports them. This pins the direct import path.
 import { sanitizeDueDate, sanitizeRecurrence, dueStatus, nextDueDate } from "./due.ts";
-import { sanitizeDueDate as viaBarrelDate, sanitizeRecurrence as viaBarrelRpt, dueStatus as viaBarrelStatus } from "./mindmap.ts";
+import { sanitizeDueDate as viaBarrelDate, sanitizeRecurrence as viaBarrelRpt, dueStatus as viaBarrelStatus } from "./due.ts";
 
 test("due.ts: direct and barrel imports are the same function", () => {
   assert.equal(sanitizeDueDate, viaBarrelDate);

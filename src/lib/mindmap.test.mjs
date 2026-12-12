@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {addCrossLink, addLibraryEntry, applyFindReplace, addSibling, addTopic, autoLayout, topDownLayout, balancedLayout, setLibraryEntryLayout, setTopicColor, setTopicColorForBranch, normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS, blankState, buildPresentationSteps, presentationVirtualState, childrenOf, hiddenDescendantCount, countFindReplace, listFindMatches, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot, expandAncestors, foldForSearch, highlightIntervals, getTopic, libraryFromMap, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, nodeSizeFor, parseMindmap, parseMindmapDetailed, setTopicShape, topicShapeRadius, topicShapeInset, progressOf, removeLibraryEntry, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, expiringTrashEntries, liveEntries, trashedEntries, TRASH_RETENTION_MS, removeTopics, renameLibraryEntry, reorderTopic, sampleLibrary, sampleState, searchOutline, searchOutlineDetailed, setActiveLibraryEntry, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, normalizeExternalUrl, setTopicUrl, wrapLines, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, MAX_LIBRARY_FOLDERS, setText, visibleTopics, countTopicsHiddenByDetailLevel, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
-import {boundsOfSized, FIT_MIN_ZOOM, OUTLINE_FIRST_HEIGHT_RATIO, OUTLINE_FIRST_WIDTH_RATIO, clampManualZoom, fitView, isOverviewZoom, shouldOpenOutlineFirst, stepManualZoom} from "./fit.ts";
-import {radialLayout, RADIAL_RING_GAP} from "./radial-layout.ts";
-import {normalizeLayoutMode, topicSize} from "./layout-mode.ts";
-import {flattenOutline} from "./outline-flatten.ts";
-import {librarySearchRank, LIBRARY_SEARCH_MAX_RESULTS} from "./library-search.ts";
-import {serializeMindmap} from "./serialize.ts";
+import { addCrossLink, addLibraryEntry, addSibling, addTopic, autoLayout, topDownLayout, balancedLayout, setTopicColor, setTopicColorForBranch, normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS, blankState, OUTLINE_FIRST_HEIGHT_RATIO, OUTLINE_FIRST_WIDTH_RATIO, childrenOf, hiddenDescendantCount, expandAncestors, getTopic, libraryFromMap, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, parseMindmap, parseMindmapDetailed, setTopicShape, topicShapeRadius, topicShapeInset, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, sampleLibrary, sampleState, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, normalizeExternalUrl, setTopicUrl, wrapLines, setText, countHiddenSearchMatches, withActiveState } from "./mindmap.ts";
+import { boundsOfSized, FIT_MIN_ZOOM, clampManualZoom, fitView, isOverviewZoom, shouldOpenOutlineFirst, stepManualZoom } from "./fit.ts";
+import { radialLayout, RADIAL_RING_GAP } from "./radial-layout.ts";
+import { normalizeLayoutMode, topicSize } from "./layout-mode.ts";
+import { flattenOutline } from "./outline-flatten.ts";
+import { nodeSizeFor } from "./node-size.ts";
+import { librarySearchRank, LIBRARY_SEARCH_MAX_RESULTS } from "./library-search.ts";
+import { serializeMindmap } from "./serialize.ts";
+import { applyFindReplace, countFindReplace, listFindMatches, foldForSearch, highlightIntervals, searchOutline, searchOutlineDetailed } from "./outline-search.ts";
+import { setLibraryEntryLayout, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, expiringTrashEntries, liveEntries, trashedEntries, TRASH_RETENTION_MS, setActiveLibraryEntry, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, MAX_LIBRARY_FOLDERS } from "./library.ts";
+import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot } from "./presentation.ts";
+import { progressOf, visibleTopics, countTopicsHiddenByDetailLevel } from "./visibility.ts";
 
 const smallFile = {
   langs: ["en", "vi"],

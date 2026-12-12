@@ -1,5 +1,5 @@
 // Due reminders engine (ADR 0045): pure counts, local-date only.
-import { dueDayDiff, dueStatus, localTodayISO, sanitizeDueDate } from "../../lib/mindmap.ts";
+import { dueDayDiff, dueStatus, localTodayISO, sanitizeDueDate } from "../../lib/due.ts";
 export interface DueTask { id: number; due: string | null; done: boolean | null; text?: string }
 export interface ListedDueTask extends DueTask { due: string; status: "overdue" | "today" }
 /** Overdue+today unfinished tasks, earliest due first (then id) for stable rendering. */

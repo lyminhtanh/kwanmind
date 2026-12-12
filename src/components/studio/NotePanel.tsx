@@ -8,7 +8,8 @@ const TopicColorPicker = lazy(() => import("./TopicColorPicker"));
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 
 const GROUPS_KEY = "kwanmind.railGroups";
-import { normalizeExternalUrl, type AttachmentRef, type Recurrence, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/mindmap";
+import { normalizeExternalUrl, type AttachmentRef } from "@/lib/mindmap";
+import { type Recurrence, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/due";
 
 export interface AsideRow {
   id: number;
