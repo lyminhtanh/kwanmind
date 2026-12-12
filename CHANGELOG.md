@@ -13,6 +13,19 @@ Mọi thay đổi đáng chú ý của Kwanmind được ghi lại ở đây, th
   **Bảng phong cách** đang chọn, kể cả khi bạn đổi Bảng phong cách sau đó.
   Nếu bạn đã chọn rõ Sáng hoặc Tối trong Gam màu thì lựa chọn đó vẫn được giữ
   nguyên, Bảng phong cách chỉ đổi nền của Bản đồ.
+- **Thẻ ở mép màn hình giúp đi tới Chủ đề cha/con đã khuất** — sau khi bạn
+  chọn một Chủ đề, nếu Chủ đề cha hoặc Chủ đề con của nó nằm ngoài khung
+  nhìn, ở mép màn hình sẽ hiện tối đa hai thẻ nhỏ cho mỗi hướng; chạm vào
+  thẻ sẽ đưa khung nhìn tới Chủ đề đó mà không đổi mức phóng to hay lựa
+  chọn. Khi chưa chọn Chủ đề nào thì không hiện thẻ.
+- **Công tắc bật/tắt trong Ngăn chi tiết và menu Xem thêm dễ bấm hơn** —
+  các mục bật/tắt nay hiện thành hàng có nhãn rõ ràng, giúp bạn thấy trạng
+  thái đang bật hay tắt trước khi chạm.
+- **AI agent trên trình duyệt đồng bộ được Chủ đề song ngữ và đặt phiên
+  học tập** — các công cụ dành cho trợ lý AI chạy ngay trên trình duyệt
+  (WebMCP) nay đồng bộ được Chủ đề có nội dung hai ngôn ngữ và đặt được
+  phiên học tập (thời lượng, nhịp nhắc), bên cạnh việc sắp xếp lại nhánh
+  trên Bản đồ vốn đã có sau lần phát hành 1.2.0.
 
 ### Sửa lỗi và cải thiện
 

@@ -107,11 +107,6 @@ import {
   addChildSession,
   addSiblingSession,
   applyDrop,
-  cancelEditSession,
-  commitAndAddChildSession,
-  commitAndAddSiblingSession,
-  commitAndIndentSession,
-  commitAndOutdentSession,
   commitMap,
   pasteTopicSession,
   deleteSelectedSession,
@@ -119,8 +114,6 @@ import {
   isImeComposing,
   normalizeEditDraft,
   replaceAllSession,
-  setEditDraft,
-  splitTopicSession,
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
@@ -189,6 +182,7 @@ import { useUiPrefs } from "./studio/useUiPrefs";
 import { useLibrarySession } from "./studio/useLibrarySession";
 import { useHints } from "./studio/useHints";
 import { Sprout } from "./studio/Sprout";
+import { NodeEditField } from "./studio/NodeEditField";
 import { HintBanner } from "./studio/HintBanner";
 import {
   EASY_KEY,
@@ -219,7 +213,8 @@ import { cloudFileSupport, ensureWritePermission, folderSyncSupport, writeToHand
 import { useTemplates } from "./studio/useTemplates";
 import { useFeaturePanels, FEATURES_ENABLED_KEY } from "./studio/useFeaturePanels";
 import { useGuideFlow } from "./studio/useGuideFlow";
-import { usePresentation, type PresentationRestore, type PresentationSession } from "./studio/usePresentation";
+import { usePresentation, type PresentationSession } from "./studio/usePresentation";
+import { useLasso } from "./studio/useLasso";
 import { useMenus } from "./studio/useMenus";
 import { useSharedMap } from "./studio/useSharedMap";
 import { useCloudLink, useCloudPanelNewerCheck } from "./studio/useCloudLink";
@@ -499,7 +494,7 @@ export function MindmapStudio() {
     view,
     stageRef,
     frameStep: (index) => framePresentationStep(index),
-    restorePresentation: (restore) => restorePresentation(restore),
+    restoreDeps: { zoomRef, setZoomLevel, setSession, setView, setFocusMode, setRailOverride, setUiOverride, setCurSel },
   });
   // restore scroll sau khi exitPresentation chạy ở effect trong usePresentation (presentRestoreScrollRef chung).
   const [stopState, setStopState] = useState<{ narrow: boolean; stop: "expanded" | "collapsed" }>({
@@ -582,21 +577,7 @@ export function MindmapStudio() {
     moved: boolean;
   } | null>(null);
   const suppressUntilRef = useRef(0);
-  const lassoRef = useRef<{
-    id: number;
-    startX: number;
-    startY: number;
-    cw: number;
-    ch: number;
-    additive: boolean;
-    active: boolean;
-  } | null>(null);
-  const [lassoRect, setLassoRectState] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const lassoRectRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
-  const setLassoRect = (r: { x: number; y: number; w: number; h: number } | null) => {
-    lassoRectRef.current = r;
-    setLassoRectState(r);
-  };
+  const { lassoRef, lassoRect, cancelLasso, beginLasso, moveLasso, finishLasso } = useLasso();
   const [dockZoomOpen, setDockZoomOpen] = useState(false);
   // Dock/palette zoom keeps the stage centre fixed in world coordinates
   // (shift: zoom around centre, not the top-left scroll origin).
@@ -1160,17 +1141,6 @@ export function MindmapStudio() {
     frReturnRef.current?.focus();
   };
 
-  const restorePresentation = (r: PresentationRestore) => {
-    zoomRef.current = r.zoom;
-    setZoomLevel(r.zoom);
-    restoreSelection(r);
-    setView(r.view);
-    setFocusMode(r.focusMode);
-    setRailOverride(r.railOpen);
-    setUiOverride(r.ui);
-    setCurSel(r.curSel);
-    presentRestoreScrollRef.current = r.view === "map" ? { left: r.scrollLeft, top: r.scrollTop } : null;
-  };
 
   // Keyboard editing of topics (mockup Shortcuts table).
   useEffect(() => {
@@ -1253,8 +1223,7 @@ export function MindmapStudio() {
         return;
       }
       if (e.key === "Escape" && lassoRef.current?.active) {
-        lassoRef.current = null;
-        setLassoRect(null);
+        cancelLasso();
         return;
       }
       if (e.key === "Escape" && paletteOpen) {
@@ -2220,8 +2189,7 @@ export function MindmapStudio() {
     stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (stagePointersRef.current.size === 2 && !pinchRef.current) {
       if (editing === null && !anyPopoverOpen) {
-        lassoRef.current = null;
-        setLassoRect(null);
+        cancelLasso();
         dragAbortRef.current?.();
         cancelEmptyLongPress();
         panRef.current = null;
@@ -2256,15 +2224,7 @@ export function MindmapStudio() {
       canvasRef.current
     ) {
       const cr = canvasRef.current.getBoundingClientRect();
-      lassoRef.current = {
-        id: e.pointerId,
-        startX: e.clientX,
-        startY: e.clientY,
-        cw: (e.clientX - cr.left) / zoomLevel,
-        ch: (e.clientY - cr.top) / zoomLevel,
-        additive: e.shiftKey || e.ctrlKey || e.metaKey,
-        active: false,
-      };
+      beginLasso({ pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, canvasLeft: cr.left, canvasTop: cr.top, zoomLevel, additive: e.shiftKey || e.ctrlKey || e.metaKey });
     }
     if (
       stagePointersRef.current.size === 1 &&
@@ -2337,17 +2297,9 @@ export function MindmapStudio() {
       }
       return;
     }
-    const lasso = lassoRef.current;
-    if (lasso && lasso.id === e.pointerId && canvasRef.current) {
-      if (!lasso.active && Math.hypot(e.clientX - lasso.startX, e.clientY - lasso.startY) > 6) {
-        lasso.active = true;
-      }
-      if (lasso.active) {
-        const cr = canvasRef.current.getBoundingClientRect();
-        const cx = (e.clientX - cr.left) / zoomLevel;
-        const cy = (e.clientY - cr.top) / zoomLevel;
-        setLassoRect({ x: Math.min(lasso.cw, cx), y: Math.min(lasso.ch, cy), w: Math.abs(cx - lasso.cw), h: Math.abs(cy - lasso.ch) });
-      }
+    if (lassoRef.current && lassoRef.current.id === e.pointerId && canvasRef.current) {
+      const cr = canvasRef.current.getBoundingClientRect();
+      moveLasso({ pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, canvasLeft: cr.left, canvasTop: cr.top, zoomLevel, hasCanvas: true });
     }
     const pan = panRef.current;
     if (pan && pan.id === e.pointerId && stage) {
@@ -2397,24 +2349,15 @@ export function MindmapStudio() {
       }
       return;
     }
-    const lasso = lassoRef.current;
-    if (lasso && lasso.id === e.pointerId) {
-      lassoRef.current = null;
-      const rect = lassoRectRef.current;
-      setLassoRect(null);
-      lassoRectRef.current = null;
-      if (lasso.active && rect) {
-        const boxes = visible.map((n) => {
+    if (finishLasso(e.pointerId, () => visible.map((n) => {
           const el = canvasRef.current?.querySelector<HTMLElement>(`[data-node-id="${n.id}"]`);
           if (el) return { id: n.id, x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
           const pp = posOf(n);
           const sz = sizeOf(n);
           return { id: n.id, x: pp.x, y: pp.y, w: sz.width, h: sz.height };
-        });
-        lassoSelect(rect, boxes, lasso.additive);
+        }), (rect, boxes, additive) => { lassoSelect(rect, boxes, additive);
         // eslint-disable-next-line react-hooks/purity
-        suppressUntilRef.current = performance.now() + 600;
-      }
+        suppressUntilRef.current = performance.now() + 600; })) {
       return;
     }
     const pan = panRef.current;
@@ -4411,82 +4354,22 @@ export function MindmapStudio() {
                           ) : null}
                           <div className="tx">
                             {editing === n.id ? (
-                              <>
-                              <textarea
-                                ref={(el) => {
-                                  editRef.current = el;
-                                  if (el) resizeEdit(el);
-                                }}
-                                className="edit"
-                                rows={1}
-                                autoFocus
-                                value={editText}
-                                aria-label={textOf(n)}
-                                onChange={(e) => {
-                                  changeEditDraft(e.target.value);
-                                  resizeEdit(e.currentTarget);
-                                }}
-                                onBlur={finishEdit}
-                                onClick={(e) => e.stopPropagation()}
-                                onPointerDown={(e) => e.stopPropagation()}
-                                onCompositionStart={() => {
-                                  editComposingRef.current = true;
-                                }}
-                                onCompositionEnd={() => {
-                                  editComposingRef.current = false;
-                                }}
-                                onKeyDown={(e) => {
-                                  e.stopPropagation();
-                                  if (isImeComposing(e.nativeEvent) || editComposingRef.current) {
-                                    if (e.key === "Tab") e.preventDefault();
-                                    return;
-                                  }
-                                  if (e.key === "F2") {
-                                    return;
-                                  }
-                                  if (e.key === "Escape") {
-                                    // ADR 0072: Esc discards the draft on the Map too; guardFinishing wins over onBlur.
-                                    e.preventDefault();
-                                    learnHint("edit");
-                                    guardFinishing();
-                                    cancelEdit();
-                                  } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                                    e.preventDefault();
-                                    learnHint("edit");
-                                    finishEdit();
-                                  } else if (e.key === "Enter" && e.altKey) {
-                                    e.preventDefault();
-                                    if (n.id !== 1) {
-                                      const pos = e.currentTarget.selectionStart ?? normalizeEditDraft(editText).length;
-                                      learnHint("edit");
-                                      guardFinishing();
-                                      splitEdit(pos);
-                                    }
-                                  } else if (e.key === "Tab" && e.shiftKey) {
-                                    e.preventDefault();
-                                    learnHint("edit");
-                                    guardFinishing();
-                                    commitEditOutdent();
-                                  } else if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    learnHint("edit");
-                                    guardFinishing();
-                                    commitEditAddSibling(activePreset.defaultShape);
-      } else if (e.key === "Tab") {
-                                    e.preventDefault();
-                                    learnHint("edit");
-                                    guardFinishing();
-                                    commitEditIndent();
-                                  }
-                                }}
+                              <NodeEditField
+                                nodeId={n.id}
+                                ariaLabel={textOf(n)}
+                                editText={editText}
+                                labels={{ addChild: t.editAddChild, addSibling: t.editAddSibling, done: t.editDone, cancel: t.cancel }}
+                                onDraftChange={(value, el) => { changeEditDraft(value); resizeEdit(el); }}
+                                onFinish={finishEdit}
+                                onCancel={() => { guardFinishing(); cancelEdit(); }}
+                                onSplit={(pos) => { guardFinishing(); splitEdit(pos); }}
+                                onCommitSibling={() => { guardFinishing(); commitEditAddSibling(activePreset.defaultShape); }}
+                                onCommitChild={() => { guardFinishing(); commitEditAddChild(activePreset.defaultShape); }}
+                                onIndent={() => { guardFinishing(); commitEditIndent(); }}
+                                onOutdent={() => { guardFinishing(); commitEditOutdent(); }}
+                                onLearnEdit={() => { learnHint("edit"); }}
+                                registerRef={(el) => { editRef.current = el; if (el) resizeEdit(el); }}
                               />
-                              <span className="km-edit-actions">
-                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); commitEditAddChild(activePreset.defaultShape); }}>{t.editAddChild}</button>
-                                {n.id !== 1 ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); commitEditAddSibling(activePreset.defaultShape); }}>{t.editAddSibling}</button> : null}
-                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); finishEdit(); }}>{t.editDone}</button>
-                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); cancelEdit(); }}>{t.cancel}</button>
-                              </span>
-                              </>
                             ) : (
                               <>
                                 <span
