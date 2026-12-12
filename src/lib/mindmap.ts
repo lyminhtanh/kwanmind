@@ -432,26 +432,7 @@ export interface AutoLayoutOptions extends NodeSizeOptions {
 // ADR 0097 L1: serializeMindmap lives in ./serialize.ts; re-exported here
 // temporarily so existing imports from "@/lib/mindmap" keep working (barrel
 // removed in L3).
-// ADR 0097 slice 6: fit/zoom + outline-first helpers live in ./fit.ts; re-exported here temporarily (barrel removed in L3).
-export {
-  FIT_INSETS,
-  FIT_MAX_ZOOM,
-  FIT_MIN_ZOOM,
-  MANUAL_MAX_ZOOM,
-  MANUAL_MIN_ZOOM,
-  OUTLINE_FIRST_HEIGHT_RATIO,
-  OUTLINE_FIRST_WIDTH_RATIO,
-  boundsOfSized,
-  clampManualZoom,
-  fitView,
-  isOverviewZoom,
-  shouldOpenOutlineFirst,
-  stepManualZoom,
-} from "./fit.ts";
-export type { FitBounds, FitInsets, FitView, FitViewport } from "./fit.ts";
-// ADR 0097 L1: serializeMindmap lives in ./serialize.ts; re-exported here
-// temporarily so existing imports from "@/lib/mindmap" keep working (barrel
-// removed in L3).
+// Fit/zoom helpers live in ./fit.ts and are imported directly (barrel cut, no re-export here).
 export { serializeMindmap } from "./serialize.ts";
 import { normalizeExternalUrl } from "./parse.ts";
 export { parseMindmap, parseMindmapDetailed, parseMindmapTextDetailed, extractJsonText, INVALID_MAP_JSON_MESSAGE, normalizeExternalUrl } from "./parse.ts";
