@@ -9,7 +9,7 @@ import { normalizeHexColor } from "./canvas-styles.ts";
 import { STYLE_GALLERY } from "./style-gallery.ts";
 import { STYLE_SHEETS } from "./style-sheet.ts";
 import type { TopicShape } from "./types.ts";
-import { normalizeThemeMode, resolveEffectiveTheme, type ThemeMode } from "./theme.ts";
+import { buildThemeInitScript, normalizeThemeMode, resolveEffectiveTheme, type ThemeMode } from "./theme.ts";
 import { effectiveShape } from "./mindmap.ts";
 
 export type PresetTone = "light" | "dark";
@@ -128,6 +128,13 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
 ];
 
 export const BUILTIN_STYLESHEET_IDS: readonly string[] = BUILTIN_STYLESHEETS.map((s) => s.id);
+/** ADR 0120: single source of preset tone — derived from each preset's `tone`. */
+export const PRESET_TONE_IDS: Record<PresetTone, readonly string[]> = {
+  light: BUILTIN_STYLESHEETS.filter((s) => s.tone === "light").map((s) => s.id),
+  dark: BUILTIN_STYLESHEETS.filter((s) => s.tone === "dark").map((s) => s.id),
+};
+/** Pre-paint init script; tone lists generated from PRESET_TONE_IDS (never hand-listed). */
+export const THEME_INIT_SCRIPT: string = buildThemeInitScript(PRESET_TONE_IDS.dark, PRESET_TONE_IDS.light);
 export const DEFAULT_PRESET_ID = "bright-white";
 export const FIRST_RUN_DARK_PRESET_ID = "night";
 
