@@ -108,7 +108,7 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
   // designer root fill is carried by `root` (the root border/line colour,
   // as in every preset above), sub/selected text use nodeText, and corner
   // radii map to the nearest shape token (see ADR 0107 limitations).
-  { id: "meadow-wind", nameVi: "Gió đồng", nameEn: "Meadow wind", tone: "light", defaultShape: "rounded", mode: "outline", branchColors: MEADOW_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3.4, jitter: true },
+  { id: "meadow-wind", nameVi: "Gió đồng", nameEn: "Meadow wind", tone: "light", defaultShape: "rounded", mode: "outline", branchColors: MEADOW_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3.4, jitter: true, labelOnLine: "all", labelMinDepth: 2 },
     colors: { bg: "#f1f5e6", nodeBg: "#ffffff", nodeText: "#26352e", line: "#809279", root: "#2f6b5e", progress: "#809279", hullLine: "#2f6b5e", hullFill: "#ddebd3" } },
   { id: "lantern-night", nameVi: "Đèn lồng đêm", nameEn: "Lantern night", tone: "dark", defaultShape: "rounded", mode: "outline", branchColors: LANTERN_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3, jitter: true },
     colors: { bg: "#1c1626", nodeBg: "#2a2236", nodeText: "#f6ebd6", line: "#7c6a88", root: "#c8392f", progress: "#7c6a88", hullLine: "#c8392f", hullFill: "#3b2616" } },
@@ -118,7 +118,7 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
     colors: { bg: "#16143a", nodeBg: "#221f52", nodeText: "#f0ecff", line: "#6f6bb0", root: "#ede7ff", progress: "#6f6bb0", hullLine: "#ffc83d", hullFill: "#3a3010" } },
   { id: "royal-twilight", nameVi: "Hoàng hôn hoàng gia", nameEn: "Royal twilight", tone: "dark", defaultShape: "rounded", mode: "lines", branchColors: ROYAL_BRANCH, branchStyle: { wMin: 1.2, wBase: 1.2, wMax: 2.1, jitter: true },
     colors: { bg: "#121c4a", nodeBg: "#1f2c6b", nodeText: "#fff7e0", line: "#c9a94b", root: "#f2c14e", progress: "#c9a94b", hullLine: "#c9a94b", hullFill: "#3d2150" } },
-  { id: "steamboat-ink", nameVi: "Mực tàu", nameEn: "Steamboat ink", tone: "light", defaultShape: "rect", mode: "fill", branchColors: STEAMBOAT_BRANCH, branchStyle: { wMin: 2.5, wBase: 2.5, wMax: 3.4, jitter: true },
+  { id: "steamboat-ink", nameVi: "Mực tàu", nameEn: "Steamboat ink", tone: "light", defaultShape: "rect", mode: "fill", branchColors: STEAMBOAT_BRANCH, branchStyle: { wMin: 2.5, wBase: 2.5, wMax: 3.4, jitter: true, labelOnLine: "leaf", labelMinDepth: 1 },
     colors: { bg: "#f4efe1", nodeBg: "#ffffff", nodeText: "#111111", line: "#111111", root: "#111111", progress: "#111111" } },
 ];
 
@@ -147,7 +147,7 @@ export function firstRunPresetId(args: {
   return effective === "dark" ? FIRST_RUN_DARK_PRESET_ID : DEFAULT_PRESET_ID;
 }
 
-export interface PresetPreviewNode { bg: string; text: string; border: string }
+export interface PresetPreviewNode { bg: string; text: string; border: string; labelOnLine?: boolean }
 export interface PresetPreview {
   bg: string;
   shape: TopicShape;
@@ -169,9 +169,10 @@ export function presetPreview(preset: BuiltinStylesheet): PresetPreview {
   const root: PresetPreviewNode = { bg: c.nodeBg, text: c.nodeText, border: c.root };
   const branches: PresetPreviewNode[] = [0, 1, 2].map((i) => {
     const bc = preset.branchColors.length ? preset.branchColors[i % preset.branchColors.length] : null;
-    if (preset.mode === "fill" && bc) return { bg: bc.bg, text: bc.text, border: bc.bg };
+    const onLine = !!preset.branchStyle?.labelOnLine;
+    if (preset.mode === "fill" && bc) return { bg: bc.bg, text: bc.text, border: bc.bg, ...(onLine ? { labelOnLine: true } : {}) };
     if ((preset.mode === "outline" || preset.mode === "lines") && bc)
-      return { bg: c.nodeBg, text: c.nodeText, border: bc.bg };
+      return { bg: c.nodeBg, text: c.nodeText, border: bc.bg, ...(onLine ? { labelOnLine: true } : {}) };
     return { bg: c.nodeBg, text: c.nodeText, border: c.line };
   });
   return { bg: c.bg, shape: preset.defaultShape, root, branches };

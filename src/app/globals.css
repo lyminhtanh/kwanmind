@@ -139,6 +139,10 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-shapesample--rect { border-radius: 0; }
 .km-shapesample--pill { border-radius: 999px; }
 .km-node.sel { box-shadow: var(--shadow-node-selected), 0 0 0 var(--node-selected-ring) var(--focus); } /* ADR 0104 slice 4 */
+/* ADR 0108 lat B label-on-the-line: no box, layout frame stays the hit
+   area; editing drops the class so the edit field keeps its box. */
+.km-node--on-line, .km-node--on-line[data-topic-color] { background: transparent; border-color: transparent; box-shadow: none; align-items: flex-start; }
+.km-node--on-line.sel { box-shadow: 0 0 0 var(--node-selected-ring) var(--focus); }
 .km-node.tg { animation: km-pulse 1s infinite alternate; }
 .km-node.dt { outline: 3px dashed var(--root); outline-offset: 3px; }
 @keyframes km-pulse { to { box-shadow: 0 0 0 3px var(--edge); } }

@@ -17,6 +17,54 @@ export interface BranchStyle {
   wMax: number;
   /** Whether the per-edge jitter (§3) applies. */
   jitter: boolean;
+  /** ADR 0108 §2 lat B: label-on-the-line variant, derived from the preset
+   *  only — never stored on a Topic / map file (ADR 0102). Absent = boxed. */
+  labelOnLine?: "all" | "leaf";
+  /** Minimum tree depth (root = 0) for the variant; Meadow keeps root and
+   *  level-1 branches boxed, so it locks 2 there. */
+  labelMinDepth?: number;
+}
+
+/** Tree depth per topic id (root = 0), following parent links in the set. */
+export function treeDepths(nodes: readonly { id: number; parent: number }[]): Map<number, number> {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const out = new Map<number, number>();
+  const depth = (n: { id: number; parent: number }, seen: Set<number>): number => {
+    const hit = out.get(n.id);
+    if (hit !== undefined) return hit;
+    if (n.parent === 0 || seen.has(n.id) || !byId.has(n.parent)) { out.set(n.id, 0); return 0; }
+    seen.add(n.id);
+    const d = depth(byId.get(n.parent)!, seen) + 1;
+    out.set(n.id, d);
+    return d;
+  };
+  for (const n of nodes) depth(n, new Set());
+  return out;
+}
+
+export interface LabelTopicLike {
+  parent: number;
+  done: boolean | null;
+  image?: unknown;
+  attachments?: readonly unknown[] | null;
+}
+
+/** ADR 0108 §2 eligibility: preset opts in AND the topic carries no Việc /
+ *  image / attachment (those force the boxed form). Root is always boxed. */
+export function isLabelOnLine(
+  style: BranchStyle,
+  topic: LabelTopicLike,
+  depth: number,
+  isLeaf: boolean,
+): boolean {
+  if (!style.labelOnLine) return false;
+  if (topic.parent === 0 || depth <= 0) return false;
+  if (depth < (style.labelMinDepth ?? 1)) return false;
+  if (style.labelOnLine === "leaf" && !isLeaf) return false;
+  if (topic.done !== null) return false;
+  if (topic.image) return false;
+  if (topic.attachments && topic.attachments.length > 0) return false;
+  return true;
 }
 
 /** The ten original presets (ADR 0102): uniform 2px, no jitter — the exact
@@ -88,6 +136,20 @@ export interface ConnectorGeometry {
   p0: Pt; p1: Pt; p2: Pt; p3: Pt;
   width: number;
   jitter: BranchJitter;
+  /** Lat B shelf under an on-the-line label (same module for all renderers);
+   *  absent unless the caller says this child renders on the line. */
+  shelf?: { x1: number; y1: number; x2: number; y2: number };
+}
+
+/** Shelf segment at the end of a branch (§2): under the label, length scaled
+ *  by the §3 length jitter and tilted by the angle jitter. Pure in
+ *  (child rect, jitter) — screen/PNG/PDF share it. */
+export function shelfSegment(child: Rect, j: BranchJitter): { x1: number; y1: number; x2: number; y2: number } {
+  const avail = Math.max(24, child.width - 24);
+  const len = Math.min(avail, Math.max(24, avail * 0.7 * j.len));
+  const x1 = child.x + 12;
+  const y1 = child.y + child.height - 8;
+  return { x1, y1, x2: x1 + len, y2: y1 + Math.tan((j.angDeg * Math.PI) / 180) * len };
 }
 
 function jitteredControl(mid: Pt, c: Pt, j: BranchJitter): Pt {
@@ -115,6 +177,8 @@ export function connectorGeometry(args: {
   descendantCount: number;
   style: BranchStyle;
   presetId: string;
+  /** Lat B: this child renders label-on-the-line (see isLabelOnLine). */
+  labelOnLine?: boolean;
 }): ConnectorGeometry {
   const { parent: p, child: c, mode } = args;
   let p0: Pt, p1: Pt, p2: Pt, p3: Pt;
@@ -145,7 +209,9 @@ export function connectorGeometry(args: {
     p1 = jitteredControl(mid, p1, jitter);
     p2 = jitteredControl(mid, p2, jitter);
   }
-  return { p0, p1, p2, p3, width: branchWidth(args.style, args.descendantCount), jitter };
+  const geo: ConnectorGeometry = { p0, p1, p2, p3, width: branchWidth(args.style, args.descendantCount), jitter };
+  if (args.labelOnLine) geo.shelf = shelfSegment(c, jitter);
+  return geo;
 }
 
 function fmt(n: number): string {

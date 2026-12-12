@@ -10,7 +10,8 @@
 
 import {childrenOf} from "./tree.ts";
 import {mapTitle} from "./sample.ts";
-import {autoLayout, MAX_LEVEL} from "./mindmap.ts";
+import {autoLayout} from "./auto-layout.ts";
+import {MAX_LEVEL} from "./mindmap.ts";
 import {cloneState, rootsOf} from "./tree.ts";
 import type { MapState, Topic } from "./types.ts";
 
