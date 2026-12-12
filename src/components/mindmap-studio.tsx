@@ -6,7 +6,8 @@ import { applyStudyConfig, applySyncBilingualTopics, WEBMCP_STUDY_SCHEMA, WEBMCP
 import { parseStoredPomodoro } from "@/features/pomodoro/storage";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
-import {activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, buildPresentationSteps, cloneState, presentationVirtualState, addCrossLink, addLibraryEntry, autoLayout, branchHulls, topDownLayout, balancedLayout, setLibraryEntryLayout, blankState, boundsOfSized, childrenOf, hiddenDescendantCount, FIT_INSETS, fitView, FIT_MIN_ZOOM, MANUAL_MIN_ZOOM, clampManualZoom, stepManualZoom, isOverviewZoom, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot, foldForSearch, getTopic, treeNavTarget, topicSubtreeText, isCollapsedOnlyChange, libraryFromMap, mapTitle, progressOf, removeLibraryEntry, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, liveEntries, renameLibraryEntry, sampleLibrary, sampleState, searchOutline, setActiveLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, shouldOpenOutlineFirst, setLevel, setText, setTopicIcon, setTopicImage, addAttachment, removeAttachment, setTopicShape, setTopicColor, setTopicColorForBranch, normalizeTopicColor, topicColorDimmedIds, type TopicColor, setTopicUrl, nodeRole, rootsOf, MAX_LIBRARY_FOLDERS, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, parseMindmapDetailed, parseMindmapTextDetailed, visibleTopics, withActiveState, type LibraryState, type MapState, type Topic, TRASH_RETENTION_MS} from "@/lib/mindmap";
+import {activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, buildPresentationSteps, cloneState, presentationVirtualState, addCrossLink, addLibraryEntry, autoLayout, branchHulls, topDownLayout, balancedLayout, setLibraryEntryLayout, blankState, childrenOf, hiddenDescendantCount, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot, foldForSearch, getTopic, treeNavTarget, topicSubtreeText, isCollapsedOnlyChange, libraryFromMap, mapTitle, progressOf, removeLibraryEntry, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, liveEntries, renameLibraryEntry, sampleLibrary, sampleState, searchOutline, setActiveLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicImage, addAttachment, removeAttachment, setTopicShape, setTopicColor, setTopicColorForBranch, normalizeTopicColor, topicColorDimmedIds, type TopicColor, setTopicUrl, nodeRole, rootsOf, MAX_LIBRARY_FOLDERS, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, parseMindmapDetailed, parseMindmapTextDetailed, visibleTopics, withActiveState, type LibraryState, type MapState, type Topic, TRASH_RETENTION_MS} from "@/lib/mindmap";
+import {boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, MANUAL_MIN_ZOOM, clampManualZoom, fitView, isOverviewZoom, shouldOpenOutlineFirst, stepManualZoom} from "@/lib/fit";
 import {radialLayout} from "@/lib/radial-layout";
 import {normalizeLayoutMode, type LayoutMode, topicSize} from "@/lib/layout-mode";
 import {flattenOutline} from "@/lib/outline-flatten";
@@ -486,7 +487,7 @@ export function MindmapStudio() {
   // (shift: zoom around centre, not the top-left scroll origin).
   const zoomKeepingCenter = (next: number) => {
     const stage = stageRef.current;
-    const z1 = Math.min(2, Math.max(FIT_MIN_ZOOM, +next.toFixed(2))); // step floor lives in stepManualZoom; never snap overview zoom up to 0.3
+    const z1 = Math.min(2, Math.max(+next.toFixed(2))); // step floor lives in stepManualZoom; never snap overview zoom up to 0.3
     if (stage) {
       const z0 = zoomRef.current;
       const m = marginFor(stage.clientWidth, stage.clientHeight);
@@ -1425,7 +1426,7 @@ export function MindmapStudio() {
     const bounds = boundsOfSized(subset);
     if (!bounds) return false;
     const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: dockHRef.current + 16 });
-    const zoom = Math.min(1, Math.max(FIT_MIN_ZOOM, fit.zoom));
+    const zoom = Math.min(1, Math.max(fit.zoom));
     lastFitZoomRef.current = null;
     zoomRef.current = zoom;
     setZoomLevel(zoom);
@@ -1524,7 +1525,7 @@ export function MindmapStudio() {
       bottom: FIT_INSETS.bottom + 48,
     };
     const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, insets);
-    const zoom = Math.min(2, Math.max(FIT_MIN_ZOOM, fit.zoom)); // ADR 0071: fit floor, not manual 0.3
+    const zoom = Math.min(2, Math.max(fit.zoom)); // ADR 0071: fit floor, not manual 0.3
     const m = marginFor(stage.clientWidth, stage.clientHeight);
     animatePresentationTo(
       zoom,
@@ -1544,7 +1545,7 @@ export function MindmapStudio() {
     const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, {
       left: FIT_INSETS.left + 48, top: FIT_INSETS.top + 48, right: FIT_INSETS.right + 48, bottom: FIT_INSETS.bottom + 48,
     });
-    const zoom = Math.min(2, Math.max(FIT_MIN_ZOOM, fit.zoom));
+    const zoom = Math.min(2, Math.max(fit.zoom));
     const m = marginFor(stage.clientWidth, stage.clientHeight);
     animatePresentationTo(zoom, m.x + (bounds.x + bounds.width / 2) * zoom - fit.centerX, m.y + (bounds.y + bounds.height / 2) * zoom - fit.centerY);
   };

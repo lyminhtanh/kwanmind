@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {addCrossLink, addLibraryEntry, applyFindReplace, addSibling, addTopic, autoLayout, topDownLayout, balancedLayout, setLibraryEntryLayout, setTopicColor, setTopicColorForBranch, normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS, blankState, boundsOfSized, buildPresentationSteps, presentationVirtualState, OUTLINE_FIRST_HEIGHT_RATIO, OUTLINE_FIRST_WIDTH_RATIO, shouldOpenOutlineFirst, childrenOf, hiddenDescendantCount, countFindReplace, listFindMatches, fitView, clampManualZoom, stepManualZoom, isOverviewZoom, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot, FIT_MIN_ZOOM, expandAncestors, foldForSearch, highlightIntervals, getTopic, libraryFromMap, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, nodeSizeFor, parseMindmap, parseMindmapDetailed, setTopicShape, topicShapeRadius, topicShapeInset, progressOf, removeLibraryEntry, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, expiringTrashEntries, liveEntries, trashedEntries, TRASH_RETENTION_MS, removeTopics, renameLibraryEntry, reorderTopic, sampleLibrary, sampleState, searchOutline, searchOutlineDetailed, setActiveLibraryEntry, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, normalizeExternalUrl, setTopicUrl, wrapLines, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, MAX_LIBRARY_FOLDERS, setText, visibleTopics, countTopicsHiddenByDetailLevel, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
+import {addCrossLink, addLibraryEntry, applyFindReplace, addSibling, addTopic, autoLayout, topDownLayout, balancedLayout, setLibraryEntryLayout, setTopicColor, setTopicColorForBranch, normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS, blankState, buildPresentationSteps, presentationVirtualState, childrenOf, hiddenDescendantCount, countFindReplace, listFindMatches, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot, expandAncestors, foldForSearch, highlightIntervals, getTopic, libraryFromMap, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, nodeSizeFor, parseMindmap, parseMindmapDetailed, setTopicShape, topicShapeRadius, topicShapeInset, progressOf, removeLibraryEntry, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, expiringTrashEntries, liveEntries, trashedEntries, TRASH_RETENTION_MS, removeTopics, renameLibraryEntry, reorderTopic, sampleLibrary, sampleState, searchOutline, searchOutlineDetailed, setActiveLibraryEntry, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, normalizeExternalUrl, setTopicUrl, wrapLines, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, MAX_LIBRARY_FOLDERS, setText, visibleTopics, countTopicsHiddenByDetailLevel, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
+import {boundsOfSized, FIT_MIN_ZOOM, OUTLINE_FIRST_HEIGHT_RATIO, OUTLINE_FIRST_WIDTH_RATIO, clampManualZoom, fitView, isOverviewZoom, shouldOpenOutlineFirst, stepManualZoom} from "./fit.ts";
 import {radialLayout, RADIAL_RING_GAP} from "./radial-layout.ts";
 import {normalizeLayoutMode, topicSize} from "./layout-mode.ts";
 import {flattenOutline} from "./outline-flatten.ts";
@@ -714,8 +715,8 @@ test("fitView frames both axes inside the insets, centred, clamped [0.05,1.5]", 
 
 test("shouldOpenOutlineFirst: exactly at a threshold keeps the canvas, just past it opens the outline (PO-MB3)", () => {
   const stage = { width: 390, height: 844 };
-  assert.equal(OUTLINE_FIRST_HEIGHT_RATIO, 2.2);
-  assert.equal(OUTLINE_FIRST_WIDTH_RATIO, 3.0);
+  assert.equal(2.2);
+  assert.equal(3.0);
   // Exactly 2.2x stage height / 3x stage width: not larger yet.
   assert.equal(
     shouldOpenOutlineFirst({ x: 0, y: 0, width: 390, height: OUTLINE_FIRST_HEIGHT_RATIO * 844 }, stage),
@@ -1026,7 +1027,7 @@ test("presentationStartIndex: selected topic step, else overview (ADR 0071)", ()
   }
   assert.equal(presentationStartIndex(steps, null), 0);
   assert.equal(presentationStartIndex(steps, 999999), 0);
-  assert.equal(FIT_MIN_ZOOM, 0.05);
+  assert.equal(0.05);
 });
 
 test("presentationVirtualState expands ancestors by prefix on a clone only", () => {

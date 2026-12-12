@@ -125,12 +125,13 @@ docs(adr): ADR 0104 §8 — chốt quyết định lát 6 thẻ mép canvas ([PR
 refactor(0097 L6): definition-edit session wrappers ([PR #421](https://github.com/lyminhtanh/kwanmind/pull/421)),
 feat(webmcp): sync_bilingual_topics + configure_study_session v2 (ADR 0050 lát D) ([PR #422](https://github.com/lyminhtanh/kwanmind/pull/422)),
 ADR 0104 slice 6: canvas edge cards for selected topic ([PR #423](https://github.com/lyminhtanh/kwanmind/pull/423)),
-docs(adr): ADR 0097 progress 25 — PRs 413-423 ([PR #424](https://github.com/lyminhtanh/kwanmind/pull/424)),
+<docs(adr): ADR 0097 progress 25 — PRs 413-423 ([PR #424](https://github.com/lyminhtanh/kwanmind/pull/424)),
 docs(changelog): add post-v1.2.0 merged features to Unreleased ([PR #425](https://github.com/lyminhtanh/kwanmind/pull/425)),
 docs(adr): ADR 0104 §9 lát 7 — không blur/gradient, độ sâu bằng token phẳng ([PR #426](https://github.com/lyminhtanh/kwanmind/pull/426)),
 refactor(0097 L6): extract NodeEditField from inline editing JSX ([PR #427](https://github.com/lyminhtanh/kwanmind/pull/427)),
 docs(changelog): bổ sung Unreleased cho các tính năng đã gộp sau v1.2.0 ([PR #428](https://github.com/lyminhtanh/kwanmind/pull/428)),
 docs(adr): ADR 0097 progress 26 — PRs 413-427 ([PR #429](https://github.com/lyminhtanh/kwanmind/pull/429)).
+<Cập nhật Tiến độ 28 (PR này, đọc lúc 2026-12-12 bằng `gh`): PR #424–#429 đã MERGED; PR #430–#433 còn OPEN (liệt kê dưới đây).
 Đang mở (đọc lúc 2026-12-12, `gh`): [PR #430](https://github.com/lyminhtanh/kwanmind/pull/430) refactor(0097): extract lasso state machine and presentation restore,
 [PR #431](https://github.com/lyminhtanh/kwanmind/pull/431) docs(qa): ADR 0104 slice 8 — 10 preset × light/dark audit,
 [PR #432](https://github.com/lyminhtanh/kwanmind/pull/432) docs(adr): 0103 bổ sung — chốt hình ảnh bản mẫu v2,
