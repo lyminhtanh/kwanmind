@@ -128,7 +128,7 @@ export function truncateLabel(text: string, max = 26): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 
-/** ADR 0118: subtitle lines for export renderers. Legacy = the single
+/** ADR 0119: subtitle lines for export renderers. Legacy = the single
  *  truncated line. Wrap2 (auto-like layouts only) = wrapLines capped at 2
  *  lines at the subtitle measure (availChars + 8); past line 2 the wrap
  *  ends line 2 with an ellipsis — the >60-char spirit of spec C15/R6. */

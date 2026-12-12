@@ -53,7 +53,7 @@ export interface NodeSizeOptions {
    *  the measured width grows by LEAF_PAD_W. Absent/false = no pad (all
    *  original presets, and every caller that does not thread it). */
   leafPad?: boolean;
-  /** ADR 0118: preset-locked (BranchStyle.subtitleWrap2) — when true and a
+  /** ADR 0119: preset-locked (BranchStyle.subtitleWrap2) — when true and a
    *  subtitle is shown, it may occupy a second line (height +AUTO_NODE_SUB_H
    *  only when it actually wraps). Absent/false = exactly 1 line as before. */
   subtitleWrap2?: boolean;
@@ -128,7 +128,7 @@ export function wrapLines(text: string, charsPerLine: number, maxLines: number):
   return cut;
 }
 
-/** ADR 0118: subtitle line count. Off = 1 (legacy, height unchanged). On =
+/** ADR 0119: subtitle line count. Off = 1 (legacy, height unchanged). On =
  *  wrapLines capped at 2 lines at the export subtitle measure
  *  (charsPerLine + 8, its smaller 11px font); overflow past line 2 ends
  *  line 2 with an ellipsis. Empty text = 0. */

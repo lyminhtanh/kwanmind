@@ -1,4 +1,4 @@
-# ADR 0118 — Subtitle wraps to 2 lines, designer presets only (opt-in)
+# ADR 0119 — Subtitle wraps to 2 lines, designer presets only (opt-in)
 
 Status: accepted. Spec source: PO C15 (6 designer stylesheets audit) — title wraps ≤3 lines, subtitle ≤2 lines, no ellipsis unless the text exceeds what 2 lines can hold (>60 characters in the spec's terms). This PR changes the subtitle path only; title behaviour is untouched. It is a separate PR from PR-0 (preset schema), and touches only the subtitle path so the two can merge in either order.
 

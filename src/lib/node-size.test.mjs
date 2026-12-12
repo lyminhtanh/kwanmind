@@ -45,7 +45,7 @@ test("ADR 0116 leafPad8: leaf width grows by exactly LEAF_PAD_W, non-leaf and pa
   assert.equal(nodeSizeFor(capped, { leafPad: true, isLeaf: true }).width, nodeSizeFor(capped, {}).width + 8);
 });
 
-test("ADR 0118 subtitleWrap2: off = 1 line/height unchanged; on = long subtitle wraps to 2 (+one sub line), short unchanged", () => {
+test("ADR 0119 subtitleWrap2: off = 1 line/height unchanged; on = long subtitle wraps to 2 (+one sub line), short unchanged", () => {
   const mk = (sub) => topic("Miền Bắc", { text: { vi: "Miền Bắc", en: sub } });
   const long = "Three regions of Vietnam are North Central South and delta";
   const base = { primaryLang: "vi", secondLang: "en", showSecond: true };

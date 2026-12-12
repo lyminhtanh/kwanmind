@@ -97,7 +97,7 @@ test("ADR 0061 SVG export leaf font 12, branch/root 14 (PDF parity counterpart)"
   assert.ok(svg.includes('data-role="root"') && svg.includes('data-role="leaf"'));
 });
 
-test("ADR 0118 subtitleExportLines: legacy 1 truncated line; wrap2 wraps to 2 and ellipsises line 2 only past 2 lines (>60 chars)", () => {
+test("ADR 0119 subtitleExportLines: legacy 1 truncated line; wrap2 wraps to 2 and ellipsises line 2 only past 2 lines (>60 chars)", () => {
   const long = "Three regions of Vietnam are North Central South and delta plus highlands coast islands heritage sites";
   assert.ok(long.length > 60);
   const legacy = subtitleExportLines(long, 19, false);
