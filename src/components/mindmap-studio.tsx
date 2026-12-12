@@ -43,6 +43,7 @@ import {
   flattenOutline,
   foldForSearch,
   getTopic,
+  treeNavTarget,
   topicSubtreeText,
   isCollapsedOnlyChange,
   libraryFromMap,
@@ -551,6 +552,11 @@ export function MindmapStudio() {
   const dockHRef = useRef(72);
   const [stageScrollTick, setStageScrollTick] = useState(0);
   const [panning, setPanning] = useState(false); // ADR 0104 slice 2: floatbar dims while panning/pinching
+  // Floatbar auto-hide (2026-12-12 screenshot): the bar shows only for the
+  // topic the user just acted on (node pointer-down / keyboard focus / jump).
+  // Tapping empty canvas or opening any other overlay clears the arm; the
+  // selection itself is untouched.
+  const [fbArmedId, setFbArmedId] = useState<number | null>(null);
   const [rootMargin, setRootMargin] = useState({ l: 0, t: 0 });
   const dragRef = useRef<DragState | null>(null);
   const dragAbortRef = useRef<(() => void) | null>(null);
@@ -1367,6 +1373,7 @@ export function MindmapStudio() {
         !e.metaKey && !e.ctrlKey && !e.altKey
       ) {
         e.preventDefault();
+        setFbArmedId(treeNavTarget(map, sel, e.key as "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown"));
         pickByKeyboard(e.key as "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown");
       } else if (e.key === "Tab") {
         e.preventDefault();
@@ -1883,6 +1890,7 @@ export function MindmapStudio() {
     }
     if (stagePointersRef.current.size >= 1 && !stagePointersRef.current.has(e.pointerId)) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    setFbArmedId(node.id); // floatbar auto-hide: acting on this node arms its bar
     if ((e.target as HTMLElement).closest("input, textarea, button")) return;
     if (editing === node.id) return;
     if (e.pointerType !== "mouse" && focusedBranchId === null) {
@@ -2033,6 +2041,15 @@ export function MindmapStudio() {
   };
 
   const anyPopoverOpen = libOpen || displayOpen || moreOpen || tbMenuOpen || ctxMenuOpen || emptyCtxOpen || iconPopOpen || dockZoomOpen;
+  // Overlays that are NOT the floatbar's own pops (⋯/icon/shape live inside
+  // the floatbar): opening any of these hides the floatbar and disarms it,
+  // so closing the overlay does not resurrect it (2026-12-12 screenshot).
+  const otherOverlayOpen =
+    moreOpen || libOpen || paletteOpen || railOpen || ioOpen || guideOpen ||
+    layoutOpen || frOpen || themeMenuOpen || dockZoomOpen || historyOpen;
+  // Adjust-during-render (cf. lockedSync above): opening another overlay
+  // disarms the floatbar permanently, not just while it is open.
+  if (otherOverlayOpen && fbArmedId !== null) setFbArmedId(null);
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -2096,6 +2113,12 @@ export function MindmapStudio() {
     // Floatbar ⋯/icon/shape pops share the same close-on-outside contract, but
     // their scrim sits under the canvas stacking context, so close them here.
     if ((tbMenuOpen || iconPopOpen || shapePopOpen) && !(e.target as HTMLElement).closest(".km-popwrap")) { setTbMenuSel(null); setIconPopSel(null); setShapePopSel(null); return; }
+    // Floatbar auto-hide: a press inside the floatbar itself is not
+    // "outside" (its buttons must stay clickable); a press anywhere else
+    // on the stage that is not on a node disarms the bar at once. Node
+    // presses arm via onNodePointerDown (child handler runs first).
+    if ((e.target as HTMLElement).closest(".km-floatbar")) return;
+    if (!(e.target as HTMLElement).closest(".km-node")) setFbArmedId(null);
     stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (stagePointersRef.current.size === 2 && !pinchRef.current) {
       if (editing === null && !anyPopoverOpen) {
@@ -2327,6 +2350,7 @@ export function MindmapStudio() {
     setCommittedQuery("");
   };
   const goToSearchResult = (id: number) => {
+    setFbArmedId(id); // floatbar auto-hide: a jump to a topic arms its bar
     learnHint("outline");
     clearOutlineSearch();
     pickExpanded(id);
@@ -2345,6 +2369,7 @@ export function MindmapStudio() {
   };
   const goToTopic = (id: number) => {
     if (view === "outline") learnHint("outline");
+    setFbArmedId(id); // floatbar auto-hide: a jump to a topic arms its bar
     // ADR 0084: a jump target hidden under a collapsed branch opens its ancestors first.
     expandAncestorsOf(id);
     pick(id);
@@ -3054,7 +3079,8 @@ export function MindmapStudio() {
   const ctxTopic = ctxMenu ? getTopic(map, ctxMenu.id) : undefined;
   const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
   const showFloatbar =
-    view === "map" && !presentation && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id) && !ctxMenuOpen && !emptyCtxOpen;
+    view === "map" && !presentation && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id) && !ctxMenuOpen && !emptyCtxOpen &&
+    fbArmedId === selTopic.id && !otherOverlayOpen;
   const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : narrow480 ? 4 : selChildren.length > 0 ? 6 : 5;
   // The floatbar is a child of .km-canvas but OUTSIDE the scale(zoomLevel)
   // world div, so its left/top are outer-canvas pixels (world coords times
@@ -4178,6 +4204,7 @@ export function MindmapStudio() {
                             if (presentation) return;
                             if (e.key === "Enter" && editing === null) {
                               e.preventDefault();
+                              setFbArmedId(n.id);
                               pick(n.id);
                             } else if (e.key === "F2" && editing === null) {
                               e.preventDefault();

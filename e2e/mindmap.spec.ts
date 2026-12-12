@@ -570,6 +570,8 @@ test("typing: F2 and double-click open an existing topic with the caret at the e
 
 test("floating toolbar: sample root defers first topic to sample chip; regular topic has no dead buttons", async ({ page }) => {
   await page.goto("/");
+  // Floatbar auto-hide: nothing shows until the user acts on a topic.
+  await page.locator('[data-node-id="1"]').click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
   // Audit A mục 8: the sample root's only first-topic CTA is the sample
@@ -660,6 +662,7 @@ test("outline density: second-language line under topic name, no row padding, bo
 
 test("floating toolbar hides in outline, while editing, and in focus mode", async ({ page }) => {
   await page.goto("/");
+  await page.locator('[data-node-id="1"]').click();
   await expect(page.locator(".km-floatbar")).toBeVisible();
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator(".km-floatbar")).toHaveCount(0);
@@ -1190,6 +1193,11 @@ test("topic icon picker in the detail panel and floating toolbar sets, changes a
   await page.locator(".km-iconpicker").getByRole("button", { name: "Quan trọng", exact: true }).click();
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toBeVisible();
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Quan trọng", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // Floatbar auto-hide: with Ngăn chi tiết open the floatbar stays hidden;
+  // close the rail and re-tap the node to bring it back.
+  await page.getByRole("button", { name: "Đóng ngăn chi tiết" }).click();
+  await page.locator('[data-node-id="2"]').click();
+  await expect(page.locator(".km-floatbar")).toBeVisible();
   await page.locator(".km-floatbar").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Biểu tượng" }).click();
   await expect(page.locator(".km-iconpop")).toBeVisible();
@@ -1200,6 +1208,11 @@ test("topic icon picker in the detail panel and floating toolbar sets, changes a
   await page.locator(".km-iconpop").getByRole("button", { name: "Mốc chính" }).click();
   await expect(page.locator(".km-iconpop")).toHaveCount(0);
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveAttribute("title", "Mốc chính");
+  // Reopen Ngăn chi tiết for the rail-picker half of this test.
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  const styleToggle = page.getByTestId("rail-style-toggle");
+  if ((await styleToggle.getAttribute("aria-expanded")) !== "true") await styleToggle.click();
   await page.locator(".km-iconpicker").getByRole("button", { name: "Không gắn", exact: true }).click();
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveCount(0);
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Không gắn", exact: true })).toBeDisabled();
