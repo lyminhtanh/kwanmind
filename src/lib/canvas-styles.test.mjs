@@ -63,7 +63,7 @@ test("first run: nothing stored -> preset tone-matches OS; corrupt/stored untouc
   assert.equal(parseCanvasStylesWithMigration("not json", null, true).state.selected, "bright-white");
 });
 
-test("selectCanvasStyle accepts only the 10 presets", () => {
+test("selectCanvasStyle accepts only the built-in presets (ADR 0107: 16)", () => {
   const st = { v: 1, selected: "bright-white", styles: [] };
   assert.equal(selectCanvasStyle(st, "ember").selected, "ember");
   assert.equal(selectCanvasStyle(st, "custom:x"), st);

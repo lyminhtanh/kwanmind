@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildMapSvg, STAGE_EXPORT_PALETTES } from "./export-image.ts";
 import { pdfPageBounds } from "./export-pdf.ts";
+import {autoLayout, topDownLayout, balancedLayout} from "./mindmap.ts";
 import {blankState, sampleState} from "./sample.ts";
-import {autoLayout, topDownLayout, balancedLayout, visibleTopics} from "./mindmap.ts";
 import { nodeSizeFor } from "./node-size.ts";
+import { visibleTopics } from "./visibility.ts";
 
 test("pdfPageBounds matches the SVG size for the same visible map", () => {
   const state = sampleState();

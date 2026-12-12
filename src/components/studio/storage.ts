@@ -1,6 +1,7 @@
+import {type LibraryState, type MapState} from "../../lib/mindmap.ts";
 import {libraryFromMap} from "../../lib/sample.ts";
-import {purgeExpiredTrash, type LibraryState, type MapState} from "../../lib/mindmap.ts";
-import {normalizeLayoutMode} from "../../lib/layout-mode.ts";
+import { purgeExpiredTrash } from "../../lib/library.ts";
+import { normalizeLayoutMode } from "../../lib/layout-mode.ts";
 import { deleteCloudLink, type CloudHandleLike } from "../../lib/cloud-link.ts";
 import { localTodayISO } from "../../lib/due.ts";
 import { THEME_STORAGE_KEY, type ThemeMode } from "../../lib/theme.ts";

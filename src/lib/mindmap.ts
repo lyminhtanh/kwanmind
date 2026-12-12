@@ -3,8 +3,8 @@
 // The file format is the lesson-mindmap JSON shape (ADR 0003).
 
 import { TOPIC_ICON_IDS, type TopicIconId } from "./topic-icon-paths.ts";
-import { getTopic, childrenOf, descendantsOf } from "./tree.ts";
-import { foldForSearch, searchOutlineDetailed } from "./outline-search.ts";
+import { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText } from "./tree.ts";
+import { searchOutlineDetailed } from "./outline-search.ts";
 import { patch } from "./patch.ts";
 import { topDownLayoutOne } from "./topdown-layout.ts";
 export { patch };
@@ -16,6 +16,7 @@ export { stackRootLayouts };
 export { balancedLayoutOne, balancedLayout } from "./balanced-layout.ts";
 import { flattenOutline } from "./outline-flatten.ts";
 export { flattenOutline };
+
 
 import {
   NODE_H, AUTO_NODE_W_MIN, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT, LEAF_FONT_SIZE, NODE_FONT_SIZE, AUTO_NODE_CHAR_W, AUTO_NODE_CHAR_W_BRANCH,
@@ -42,13 +43,20 @@ export { autoLayoutOne, autoLayout };
 // wrapper live in ./radial-layout.ts; re-exported here temporarily until
 // the barrel-removal slice.
 export { radialLayoutOne, RADIAL_RING_GAP, radialLayout } from "./radial-layout.ts";
+// ADR 0097 slice 18: blankState/mapTitle/libraryFromMap/sampleLibrary/
+// SAMPLE_FILE/sampleState live in ./sample.ts; re-exported here
+// temporarily until the barrel-removal slice.
 import {
+  ATTACHMENTS_MAX_PER_TOPIC,
+  NODE_IMAGE_H,
   sanitizeAttachments,
+  sanitizeAttachment,
   sanitizeNodeImage,
 } from "./node-media.ts";
 import type {
   AttachmentRef,
   NodeImageRef,
+  TopicInputImage,
 } from "./node-media.ts";
 
 // ADR 0097 L3: shared types live in ./types.ts; imported for internal use
@@ -61,9 +69,14 @@ export type { TopicIconId };
 
 import {
   TOPIC_COLOR_IDS,
+  DEFAULT_TOPIC_COLOR,
   normalizeTopicColor,
+  topicColorsInState,
+  topicColorDimmedIds,
+  stateHasTopicColor,
 } from "./topic-color.ts";
 import type { TopicColor } from "./topic-color.ts";
+
 export const NODE_RADIUS = 14;
 /** Pure outline radius for (w,h,shape): rounded=token, rect=0, pill=min/2. */
 export function topicShapeRadius(width: number, height: number, shape: TopicShape | null | undefined): number {
@@ -762,62 +775,22 @@ export {
   stepManualZoom,
 } from "./fit.ts";
 export type { FitBounds, FitInsets, FitView, FitViewport } from "./fit.ts";
-// ADR 0097 L3 (mid1): node-media constants/sanitizers live in ./node-media.ts; consumers import there directly.
-import type { Recurrence, DueStatus } from "./due.ts";
-import { RECURRENCES, sanitizeRecurrence, nextDueDate, isValidDueDate, sanitizeDueDate, addDueDays, nextSaturdayISO, dueQuickPicks, localTodayISO, dueDayDiff, dueStatus, compareDue } from "./due.ts";
-export type { Recurrence, DueStatus };
-export { RECURRENCES, sanitizeRecurrence, nextDueDate, isValidDueDate, sanitizeDueDate, addDueDays, nextSaturdayISO, dueQuickPicks, localTodayISO, dueDayDiff, dueStatus, compareDue };// ADR 0097 L1 (slice 3): presentation steps live in ./presentation.ts; re-exported here.
-export {
-  buildPresentationSteps,
-  presentationNextBranchIndex,
-  presentationResumeIndex,
-  presentationStartIndex,
-  presentationVirtualState,
-  resolvePresentationBranchRoot,
-  type PresentationStep,
-} from "./presentation.ts";
-// ADR 0097 slice 9: outline-search + find/replace live in ./outline-search.ts; re-exported here temporarily (barrel removed in L3).
-export {
-  applyFindReplace,
-  countFindReplace,
-  foldForSearch,
-  highlightIntervals,
-  listFindMatches,
-  searchOutline,
-  searchOutlineDetailed,
-} from "./outline-search.ts";
-export type {
-  FindMatchTopic,
-  FindReplaceResult,
-  FindReplaceStats,
-  OutlineSearchHit,
-  OutlineSearchMatch,
-} from "./outline-search.ts";
+// ADR 0097 L1: serializeMindmap lives in ./serialize.ts; re-exported here
+// temporarily so existing imports from "@/lib/mindmap" keep working (barrel
+// removed in L3).
+export { serializeMindmap } from "./serialize.ts";
+// ADR 0097 L4 (slice 4): node-media constants/sanitizers live in
+// ./node-media.ts; re-exported here temporarily (barrel removed in L3).
+import type { Recurrence } from "./due.ts";
+import { RECURRENCES, sanitizeRecurrence, nextDueDate, sanitizeDueDate, localTodayISO } from "./due.ts";
 
-// ADR 0097 L3 (slice 8): visibility helpers live in ./visibility.ts;
 // re-exported here temporarily (barrel removed in a later slice).
-export {
-  HULL_PADDING,
-  branchHulls,
-  countTopicsHiddenByDetailLevel,
-  progressOf,
-  visibleTopics,
-  type BranchHull,
-} from "./visibility.ts";
 
-// ADR 0097 L2 (slice 11): library folders/trash live in ./library.ts;
 // re-exported here temporarily (barrel removed in a later slice).
+// ADR 0097 L3: due/presentation/outline-search/visibility/library groups
+// were cut from this barrel; import them direct from their modules.
 import { liveEntries } from "./library.ts";
 import type { LibraryEntry, LibraryFolder } from "./library.ts";
-export {
-  MAX_LIBRARY_FOLDERS, TRASH_RETENTION_MS, TRASH_EXPIRING_SOON_MS,
-  liveEntries, trashedEntries, setLibraryEntryLayout,
-  trashLibraryEntry, restoreLibraryEntry, expiringTrashEntries, restoreExpiringTrash,
-  purgeAllTrash, purgeExpiredTrash,
-  createLibraryFolder, renameLibraryFolder, removeLibraryFolder, moveLibraryEntry, setActiveLibraryEntry,
-  type LibraryFolder,
-  type LibraryEntry,
-} from "./library.ts";
 
 /** Clone a state so it can be kept on the undo stack. */
 export function cloneState(state: MapState): MapState {

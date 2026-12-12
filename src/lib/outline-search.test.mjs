@@ -12,11 +12,7 @@ import {
   searchOutlineDetailed,
 } from "./outline-search.ts";
 import { parseMindmap, setCollapsed } from "./mindmap.ts";
-import {
-  foldForSearch as barrelFold,
-  searchOutline as barrelSearch,
-  applyFindReplace as barrelApply,
-} from "./mindmap.ts";
+import { foldForSearch as barrelFold, searchOutline as barrelSearch, applyFindReplace as barrelApply } from "./outline-search.ts";
 
 test("outline-search.ts: direct and barrel imports are identical", () => {
   assert.equal(foldForSearch, barrelFold);

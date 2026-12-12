@@ -1,4 +1,4 @@
-// Built-in stylesheets (ADR 0102): exactly 10 shipped presets lock all five
+// Built-in stylesheets (ADR 0102, count amended by ADR 0107 to 16): shipped presets lock all five
 // axes (canvas tone, palette, default topic shape, line/border paint, map
 // style). Theme (app chrome) and stylesheet (canvas) are independent (§4).
 // Legacy gallery/sheet/custom data is read ONLY here for one-time migration.
@@ -46,6 +46,35 @@ const EMBER_BRANCH: BranchColor[] = [
   { bg: "#9a3412", text: W }, { bg: "#7c2d12", text: W }, { bg: "#8c1d18", text: W },
   { bg: "#9d174d", text: W }, { bg: "#713f0a", text: W },
 ];
+// ADR 0107 designer presets: branch colours are the designer hues darkened
+// (uniform RGB scale, white text) only as far as the 7:1 gate at level 1
+// requires — see ADR 0107 for the before/after table. Meadow/Lantern/Toy/
+// Headquarters ship as outline (branch colour = border on nodeBg fill),
+// matching the designer preview image: tinted level-1 nodes with saturated
+// borders — the brief's colour pairs are accent/tint, and a per-branch tint
+// fill is not representable (single nodeBg). Steamboat stays fill (solid
+// branch nodes in the image); Royal stays lines. Dark text can never
+// pass at level 4 (shadeByLevel darkens ×0.46; even pure black on the
+// level-4 shade of pure white is 4.56:1), so white text + darkened bg is
+// the minimal-change route the gate allows.
+const MEADOW_BRANCH: BranchColor[] = [
+  { bg: "#3a6137", text: W }, { bg: "#305d77", text: W }, { bg: "#7c4d37", text: W }, { bg: "#6e5517", text: W },
+];
+const LANTERN_BRANCH: BranchColor[] = [
+  { bg: "#794f25", text: W }, { bg: "#2a615d", text: W }, { bg: "#894152", text: W }, { bg: "#56518b", text: W },
+];
+const TOY_BRANCH: BranchColor[] = [
+  { bg: "#a62921", text: W }, { bg: "#2456a6", text: W }, { bg: "#20652a", text: W }, { bg: "#6943a9", text: W },
+];
+const HQ_BRANCH: BranchColor[] = [
+  { bg: "#6c551a", text: W }, { bg: "#345990", text: W }, { bg: "#9d3426", text: W }, { bg: "#6c4698", text: W }, { bg: "#2f632e", text: W },
+];
+const ROYAL_BRANCH: BranchColor[] = [
+  { bg: "#7e485d", text: W }, { bg: "#395c6f", text: W }, { bg: "#27624e", text: W }, { bg: "#5f4e8f", text: W },
+];
+const STEAMBOAT_BRANCH: BranchColor[] = [
+  { bg: "#ac1e18", text: W }, { bg: "#6f5402", text: W }, { bg: "#2a4b7c", text: W }, { bg: "#645643", text: W },
+];
 
 export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
   { id: "bright-white", nameVi: "Trắng sáng", nameEn: "Bright white", tone: "light", defaultShape: "rounded", mode: "solid", branchColors: [],
@@ -68,6 +97,24 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
     colors: { bg: "#1c0f0a", nodeBg: "#2e1a12", nodeText: "#fbe3d3", line: "#e07a3f", root: "#c55e26", progress: "#e07a3f", hullLine: "#e07a3f", hullFill: "#42261a" } },
   { id: "high-contrast", nameVi: "Tương phản cao", nameEn: "High contrast", tone: "dark", defaultShape: "rect", mode: "singleOutline", branchColors: [],
     colors: { bg: "#000000", nodeBg: "#000000", nodeText: "#ffffff", line: "#ffffff", root: "#ffffff", progress: "#ffffff", hullLine: "#ffffff", hullFill: "#333333" } },
+  // ADR 0107: six designer presets appended; the original ten are unchanged.
+  // Field mapping: CanvasStyleColors has no root-fill/root-text, sub-text or
+  // selected-colour field, and TopicShape is only rounded|rect|pill — the
+  // designer root fill is carried by `root` (the root border/line colour,
+  // as in every preset above), sub/selected text use nodeText, and corner
+  // radii map to the nearest shape token (see ADR 0107 limitations).
+  { id: "meadow-wind", nameVi: "Gió đồng", nameEn: "Meadow wind", tone: "light", defaultShape: "rounded", mode: "outline", branchColors: MEADOW_BRANCH,
+    colors: { bg: "#f1f5e6", nodeBg: "#ffffff", nodeText: "#26352e", line: "#809279", root: "#2f6b5e", progress: "#809279", hullLine: "#2f6b5e", hullFill: "#ddebd3" } },
+  { id: "lantern-night", nameVi: "Đèn lồng đêm", nameEn: "Lantern night", tone: "dark", defaultShape: "rounded", mode: "outline", branchColors: LANTERN_BRANCH,
+    colors: { bg: "#1c1626", nodeBg: "#2a2236", nodeText: "#f6ebd6", line: "#7c6a88", root: "#c8392f", progress: "#7c6a88", hullLine: "#c8392f", hullFill: "#3b2616" } },
+  { id: "toy-room", nameVi: "Phòng đồ chơi", nameEn: "Toy room", tone: "light", defaultShape: "pill", mode: "outline", branchColors: TOY_BRANCH,
+    colors: { bg: "#a9d4f5", nodeBg: "#ffffff", nodeText: "#1b2a5e", line: "#1b2a5e", root: "#1b2a5e", progress: "#1b2a5e", hullLine: "#1b2a5e", hullFill: "#d3e4fb" } },
+  { id: "headquarters", nameVi: "Trụ sở", nameEn: "Headquarters", tone: "dark", defaultShape: "pill", mode: "outline", branchColors: HQ_BRANCH,
+    colors: { bg: "#16143a", nodeBg: "#221f52", nodeText: "#f0ecff", line: "#6f6bb0", root: "#ede7ff", progress: "#6f6bb0", hullLine: "#ffc83d", hullFill: "#3a3010" } },
+  { id: "royal-twilight", nameVi: "Hoàng hôn hoàng gia", nameEn: "Royal twilight", tone: "dark", defaultShape: "rounded", mode: "lines", branchColors: ROYAL_BRANCH,
+    colors: { bg: "#121c4a", nodeBg: "#1f2c6b", nodeText: "#fff7e0", line: "#c9a94b", root: "#f2c14e", progress: "#c9a94b", hullLine: "#c9a94b", hullFill: "#3d2150" } },
+  { id: "steamboat-ink", nameVi: "Mực tàu", nameEn: "Steamboat ink", tone: "light", defaultShape: "rect", mode: "fill", branchColors: STEAMBOAT_BRANCH,
+    colors: { bg: "#f4efe1", nodeBg: "#ffffff", nodeText: "#111111", line: "#111111", root: "#111111", progress: "#111111" } },
 ];
 
 export const BUILTIN_STYLESHEET_IDS: readonly string[] = BUILTIN_STYLESHEETS.map((s) => s.id);

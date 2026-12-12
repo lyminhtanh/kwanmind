@@ -3,14 +3,15 @@ import type { StudioStrings } from "./strings";
 import { IconPicker } from "./IconPicker";
 import { ShapePicker } from "./ShapePicker";
 import { ImageViewer } from "./ImageViewer";
+import {TopicShape} from "@/lib/mindmap";
 import {TopicColor} from "@/lib/topic-color";
-import type {TopicShape} from "@/lib/mindmap";
 const TopicColorPicker = lazy(() => import("./TopicColorPicker"));
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 
 const GROUPS_KEY = "kwanmind.railGroups";
+import {normalizeExternalUrl} from "@/lib/mindmap";
 import {type AttachmentRef} from "@/lib/node-media";
-import {normalizeExternalUrl, type Recurrence, dueQuickPicks, isValidDueDate, localTodayISO} from "@/lib/mindmap";
+import { type Recurrence, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/due";
 
 export interface AsideRow {
   id: number;

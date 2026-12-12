@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import {autoLayout, balancedLayout, setCollapsed, topDownLayout} from "./mindmap.ts";
 import {sampleState} from "./sample.ts";
-import {autoLayout, balancedLayout, branchHulls, setCollapsed, topDownLayout} from "./mindmap.ts";
-import {radialLayout} from "./radial-layout.ts";
-import {topicSize} from "./layout-mode.ts";
+import { radialLayout } from "./radial-layout.ts";
+import { topicSize } from "./layout-mode.ts";
+import { branchHulls } from "./visibility.ts";
 import { buildMapSvg, STAGE_EXPORT_PALETTES } from "./export-image.ts";
 import { pdfPageBounds } from "./export-pdf.ts";
 

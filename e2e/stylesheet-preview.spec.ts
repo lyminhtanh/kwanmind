@@ -50,7 +50,7 @@ test("360px: preset names untruncated, previews painted from preset data, Theme 
       height: e.getBoundingClientRect().height,
     }));
   });
-  expect(names.length).toBe(10);
+  expect(names.length).toBe(16); // ADR 0107: 10 original + 6 designer presets
   for (const n of names) {
     expect(n.text, n.text ?? "").toBeTruthy();
     expect(n.clipped, `clipped: ${n.text}`).toBe(false);

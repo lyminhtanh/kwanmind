@@ -2,7 +2,7 @@
 import type { FeatureHandle, FeatureModule, FeaturePorts } from "../../lib/features/ports";
 import type { StudioStrings } from "../../components/studio/strings";
 import { summariseDue, dueBannerText, dueRowLabel, listDueTasks, type DueTask } from "./engine";
-import { localTodayISO } from "../../lib/mindmap";
+import { localTodayISO } from "../../lib/due";
 
 export function createDueRemindersFeature(ports: FeaturePorts): FeatureHandle {
   let disposed = false; let notifiedDay = "";

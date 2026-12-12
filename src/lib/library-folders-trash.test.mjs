@@ -3,7 +3,7 @@ import { test } from "node:test";
 // ADR 0097 slice 11: folders/trash moved verbatim to ./library.ts;
 // ./mindmap.ts imports + re-exports them. Pin the direct import path.
 import { liveEntries, trashedEntries, createLibraryFolder, removeLibraryFolder, moveLibraryEntry, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, TRASH_RETENTION_MS } from "./library.ts";
-import { liveEntries as bLive, trashedEntries as bTrashed, createLibraryFolder as bCreate, removeLibraryFolder as bRemove, moveLibraryEntry as bMove, trashLibraryEntry as bTrash, restoreLibraryEntry as bRestore, purgeExpiredTrash as bPurge } from "./mindmap.ts";
+import { liveEntries as bLive, trashedEntries as bTrashed, createLibraryFolder as bCreate, removeLibraryFolder as bRemove, moveLibraryEntry as bMove, trashLibraryEntry as bTrash, restoreLibraryEntry as bRestore, purgeExpiredTrash as bPurge } from "./library.ts";
 
 const entry = (id, folderId = null, trashedAt = undefined) => ({ id, name: id, updatedAt: 1, state: {}, folderId, trashedAt });
 const lib = () => ({ entries: [entry("a"), entry("b")], activeId: "a", folders: [] });

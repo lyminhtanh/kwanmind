@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import {type MapState} from "../../lib/mindmap";
 import {getTopic} from "../../lib/tree.ts";
-import {presentationNextBranchIndex, type MapState, type PresentationStep} from "../../lib/mindmap";
-import {type LayoutMode} from "../../lib/layout-mode.ts";
+import { type LayoutMode } from "../../lib/layout-mode.ts";
+import { presentationNextBranchIndex, type PresentationStep } from "../../lib/presentation";
 import type { UiLang } from "./strings";
 import type { SessionState } from "../../lib/studio";
 

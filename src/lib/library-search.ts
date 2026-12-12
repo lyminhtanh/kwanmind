@@ -7,7 +7,7 @@
 // They are re-exported below so existing direct imports from this module keep
 // resolving to that same binding.
 
-import type { LibraryEntry } from "./mindmap.ts";
+import type { LibraryEntry } from "./library.ts";
 
 import { foldForSearch } from "./outline-search.ts";
 
