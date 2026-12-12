@@ -128,7 +128,7 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
 ];
 
 export const BUILTIN_STYLESHEET_IDS: readonly string[] = BUILTIN_STYLESHEETS.map((s) => s.id);
-/** ADR 0120: single source of preset tone — derived from each preset's `tone`. */
+/** ADR 0121: single source of preset tone — derived from each preset's `tone`. */
 export const PRESET_TONE_IDS: Record<PresetTone, readonly string[]> = {
   light: BUILTIN_STYLESHEETS.filter((s) => s.tone === "light").map((s) => s.id),
   dark: BUILTIN_STYLESHEETS.filter((s) => s.tone === "dark").map((s) => s.id),
