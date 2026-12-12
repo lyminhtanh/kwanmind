@@ -9,7 +9,6 @@ import { patch } from "./patch.ts";
 // ADR 0097 slice 21: balancedLayoutOne lives in ./balanced-layout.ts;
 
 
-export { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText, rootsOf, cloneState };
 import { NODE_H, nodeSizeFor } from "./node-size.ts";
 import type { NodeSizeOptions } from "./node-size.ts";
 // ADR 0097 slice 13: LayoutMode/normalizeLayoutMode/topicSize live in
