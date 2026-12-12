@@ -4,12 +4,27 @@ Mọi thay đổi đáng chú ý của Kwanmind được ghi lại ở đây, th
 [Keep a Changelog](https://keepachangelog.com/) và
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] — bản nháp 1.2.0
+## [Unreleased] — Chưa phát hành
 
-> **Trạng thái:** bản nháp để chuẩn bị phát hành 1.2.0 — **chưa tạo tag/release**.
-> Chỉ khi các PR đang mở (liệt kê ở cuối file này khi mở PR) đã gộp xong mới
-> được tăng `version` trong `package.json` từ `1.0.0` lên `1.2.0` và tạo tag.
-> Lần này không đổi `package.json`.
+### Tính năng mới và thay đổi đáng chú ý
+
+- **Bảng phong cách tự đổi sáng/tối cho lớp vỏ của app** — khi bạn chưa chọn
+  rõ **Gam màu** (Sáng/Tối/Hệ thống), lớp vỏ của app sẽ sáng hoặc tối theo
+  **Bảng phong cách** đang chọn, kể cả khi bạn đổi Bảng phong cách sau đó.
+  Nếu bạn đã chọn rõ Sáng hoặc Tối trong Gam màu thì lựa chọn đó vẫn được giữ
+  nguyên, Bảng phong cách chỉ đổi nền của Bản đồ.
+
+### Sửa lỗi và cải thiện
+
+- **Xem trước Bảng phong cách rõ hơn, tên không bị cụt** — hình xem trước thu
+  nhỏ của từng Bảng phong cách nay vẽ đúng theo mẫu đó (màu nền, Chủ đề gốc
+  và các nhánh), thay cho chấm màu và tên viết tắt trước đây; tên Bảng phong
+  cách hiện đầy đủ kể cả trên màn hình điện thoại hẹp 360px.
+- **Thanh công cụ nổi tự ẩn khi không dùng** — thanh công cụ nổi của Chủ đề
+  đang chọn nay tự ẩn khi bạn chạm ra ngoài, chạm vào một Chủ đề khác, hoặc
+  mở một lớp phủ khác, để không che nội dung Bản đồ.
+
+## [1.2.0] — 2026-12-11
 
 ### Tính năng mới
 
@@ -59,12 +74,12 @@ Mọi thay đổi đáng chú ý của Kwanmind được ghi lại ở đây, th
   Bảng phong cách nay vẽ đúng mẫu đó, và tên mẫu hiện đầy đủ ngay cả trên
   màn hình hẹp 360px (đã gộp).
 
-## Cách phát hành (khi đủ điều kiện)
+## Cách phát hành
 
 1. Gộp hết các PR đang mở còn chặn việc tạo tag/release.
-2. Tăng `version` trong `package.json` lên `1.2.0`, đổi mục trên thành
-   `## [1.2.0] — <ngày gộp>` và thêm mục `[Unreleased]` trống ở trên.
-3. Tạo tag/release `v1.2.0` từ `main` sau khi CI xanh.
+2. Tăng `version` trong `package.json`, đổi mục `[Unreleased]` trên thành
+   `## [x.y.z] — <ngày gộp>` và thêm mục `[Unreleased]` trống mới ở trên.
+3. Tạo tag/release từ `main` sau khi CI xanh.
 
 Quy ước phát hành hiện có trong `docs/devops.md` chỉ mô tả luồng
 worktree → PR → CI `test` xanh → gộp `main` → deploy; chưa có quy ước riêng
