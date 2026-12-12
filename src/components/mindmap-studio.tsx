@@ -3322,7 +3322,7 @@ export function MindmapStudio() {
         : kbInset > 0
           ? `${Math.round(vvHeight * 0.45)}px`
           : sheetStop === "expanded"
-            ? "85dvh"
+            ? "58dvh"
             : "30dvh";
 
 

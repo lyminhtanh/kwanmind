@@ -296,7 +296,7 @@ export function NotePanel({
           title={t.closeRail}
           onClick={onClose}
         >
-          <span aria-hidden="true">{"×"}</span>
+          <span aria-hidden="true">{"×"}</span> <span>{t.closeShort}</span>
         </button>
       </div>
       <div className="km-note">
@@ -305,7 +305,7 @@ export function NotePanel({
         </label>
         <textarea
           readOnly={locked}
-          rows={2}
+          rows={3}
           value={definition}
           placeholder={`${t.definition} (${curLang})`}
           onFocus={() => { setOutlineOpen(false); onDefinitionFocus(); }}
@@ -317,7 +317,7 @@ export function NotePanel({
         <div className="km-rail-langdepth">
         {langs.length > 1 ? (
           <div className="km-rail-langrow">
-          <div className="km-lb" style={{ marginTop: 10, marginBottom: 4 }}>{t.languageGroup}: {curLang.toUpperCase()}</div>
+          <div className="km-lb" style={{ marginTop: 10, marginBottom: 4 }}>{t.languageGroup}</div>
           <div className="km-seg km-rail-seg" role="group" aria-label={t.languageGroup}>
             {langs.map((lang) => (
               <button
@@ -351,7 +351,7 @@ export function NotePanel({
         </div>
         <div className="km-lb" role="note" data-testid="shown-depth-note" style={{ marginTop: 4 }}>{t.shownDepthNote}</div>
         {parentLevel > 1 && !selectedIsRoot ? <div className="km-lb" role="note" data-testid="level-below-parent-note" style={{ marginTop: 4 }}>{t.levelBelowParentLocked.replace("{parent}", String(parentLevel))}</div> : null}
-        <button type="button" className="km-rail-secondary-toggle" data-testid="rail-secondary-toggle" aria-expanded={secondaryOpenMobile} aria-controls="km-rail-secondary" onClick={() => setSecondaryOpenMobile((v) => !v)} style={{ minHeight: 48, width: "100%", marginTop: 8, textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>{t.moreActions}</button>
+        <button type="button" className="km-rail-secondary-toggle" data-testid="rail-secondary-toggle" aria-expanded={secondaryOpenMobile} aria-controls="km-rail-secondary" onClick={() => setSecondaryOpenMobile((v) => !v)} style={{ minHeight: 48, width: "100%", marginTop: 8, textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}> {t.moreActions} <span aria-hidden="true" className={`km-acc-chev${secondaryOpenMobile ? " open" : ""}`}>▾</span></button>
         <div id="km-rail-secondary" className={`km-rail-secondary${secondaryOpenMobile ? " open" : ""}`}>
         <button type="button" className={`km-info-btn${hintOpen ? " on" : ""}`} aria-label={t.hintLevel} title={t.hintLevel} aria-expanded={hintOpen} aria-controls="km-hint-level" onClick={() => setHintOpen((v) => !v)} style={{ marginTop: 2 }}><span aria-hidden="true">ⓘ</span> {t.explainLevel}</button>
         {hintOpen ? <div id="km-hint-level" className="km-lb" role="note" style={{ marginTop: 4 }}>{t.hintLevel}</div> : null}
@@ -417,7 +417,7 @@ export function NotePanel({
             {studyToggles.map((item) => (
               <button key={item.id} type="button" className="km-togrow" data-testid={`study-toggle-${item.id}`} aria-pressed={item.pressed} onClick={item.onToggle}>
                 <span className="km-togrow-main"><span className="km-togrow-label">{item.label}</span>{item.desc ? <span className="km-togrow-desc" {...(item.id === "due" ? { "data-testid": "due-open-only-note" } : {})}>{item.desc}</span> : null}</span>
-                <span aria-hidden="true" className={`km-togglepill${item.pressed ? " on" : ""}`}>{item.pressed ? t.featureOn : t.featureOff}</span>
+                <span className="km-switchwrap"><span aria-hidden="true" className={`km-switch${item.pressed ? " on" : ""}`}><span className="km-switch-thumb" /></span><span className="km-switch-state">{item.pressed ? t.featureOn : t.featureOff}</span></span>
               </button>
             ))}
             {studyLoadError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{studyLoadError}{onStudyRetry ? <> <button type="button" onClick={onStudyRetry} style={{ minHeight: 48 }}>{t.retryLoad}</button></> : null}</div> : null}
@@ -426,8 +426,9 @@ export function NotePanel({
         {showStyleGroup ? (
           <div style={{ marginTop: 10 }}>
             <button type="button" data-testid="rail-style-toggle" aria-expanded={groupsOpen.style} aria-controls="km-rail-style" onClick={() => toggleGroup("style")} style={{ minHeight: 48, width: "100%", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
-              {t.styleGroup}{styleHasParts.length ? ` · ${t.moreHas.replace("{parts}", styleHasParts.join(", "))}` : ""}
+              {t.styleGroup} <span aria-hidden="true" className={`km-acc-chev${groupsOpen.style ? " open" : ""}`}>▾</span>
             </button>
+            {styleHasParts.length ? <div className="km-lb" style={{ marginTop: 4 }}>{t.moreHas.replace("{parts}", styleHasParts.join(", "))}</div> : null}
             <div className="km-lb" data-testid="rail-style-desc" style={{ marginTop: 4 }}>{t.styleGroupDesc}</div>
             {groupsOpen.style ? (<>
               <div className="km-lb" style={{ marginTop: 4 }}>{t.moreHint}</div>
@@ -470,8 +471,9 @@ export function NotePanel({
         {showMediaGroup ? (
           <div style={{ marginTop: 10 }}>
             <button type="button" data-testid="rail-media-toggle" aria-expanded={groupsOpen.media} aria-controls="km-rail-media" onClick={() => toggleGroup("media")} style={{ minHeight: 48, width: "100%", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
-              {t.mediaGroup}{mediaHasParts.length ? ` · ${t.moreHas.replace("{parts}", mediaHasParts.join(", "))}` : ""}
+              {t.mediaGroup} <span aria-hidden="true" className={`km-acc-chev${groupsOpen.media ? " open" : ""}`}>▾</span>
             </button>
+            {mediaHasParts.length ? <div className="km-lb" style={{ marginTop: 4 }}>{t.moreHas.replace("{parts}", mediaHasParts.join(", "))}</div> : null}
             <div className="km-lb" data-testid="rail-media-desc" style={{ marginTop: 4 }}>{t.mediaGroupDesc}</div>
             {groupsOpen.media ? (<>
               <div className="km-lb" style={{ marginTop: 4 }}>{t.moreHint}</div>
