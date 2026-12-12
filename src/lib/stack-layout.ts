@@ -5,7 +5,7 @@
 // ./topdown-layout.ts, ./balanced-layout.ts; radial still in ./mindmap.ts)
 // are passed in as LayoutOneFn.
 
-import { getTopic, descendantsOf } from "./tree.ts";
+import { childrenOf, getTopic, descendantsOf } from "./tree.ts";
 import { nodeSizeFor, type NodeSize } from "./node-size.ts";
 import { ROOT_LAYOUT_GAP, type LayoutMode } from "./layout-mode.ts";
 import {type AutoLayoutOptions} from "./mindmap.ts";
@@ -42,6 +42,8 @@ export function stackRootLayouts(
       showSecond:
         secondLang !== null &&
         (opts.showSecondFor ? opts.showSecondFor(n) : (opts.showSecond ?? maxLevel > 1)),
+      leafPad: opts.leafPad,
+      isLeaf: childrenOf(state, n.id).length === 0,
     });
   };
   const positioned = new Map<number, { x: number; y: number }>();

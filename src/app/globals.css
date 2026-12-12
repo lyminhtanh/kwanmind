@@ -226,7 +226,7 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-ol ul { list-style: none; margin: 0; padding-left: calc(var(--space-xs) * 5.5); }
 .km-ol > ul { padding: 0; }
 .km-ol li { padding: 0; }
-.km-ol .km-ol-second { flex: 1 1 100%; color: var(--ink-soft); font-size: var(--text-sm); line-height: 1.25; margin: 0 0 calc(var(--space-xs) / 2) var(--space-xl); min-width: 0; overflow-wrap: anywhere; }
+.km-ol .km-ol-second { flex: 0 1 auto; color: var(--ink-soft); font-size: var(--text-sm); line-height: 1.25; margin: 0 0 calc(var(--space-xs) / 2) var(--space-xl); min-width: 0; overflow-wrap: anywhere; }
 .km-ol input { margin-right: var(--space-sm); accent-color: var(--ink); }
 .km-ol .ot { cursor: pointer; }
 .km-ol .ot:hover { text-decoration: underline dotted; }
@@ -940,3 +940,19 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 .km-helpwrap { top: var(--km-top-h, 4rem); }
 
 @media (max-width: 480px) { .km-top .km-mapname { min-width: 0; } .km-top .km-seg { flex: none; } .km-top .km-seg button { padding-inline: calc(var(--space-xs) * 0.75); } }
+/* Audit Outline 2026-12-12: selected row, branch toggles, guide lines, mobile toolbar */
+.km-ol li.km-ol-sel { background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); }
+.km-ol li.km-ol-sel > ul { background: var(--surface); }
+.km-ol li.km-ol-sel > ul li.km-ol-sel { background: var(--accent-soft); }
+.km-ol .km-ol-branchbtn { min-width: 48px; min-height: 48px; flex: none; background: transparent; border: none; color: var(--ink-soft); font-size: var(--text-base); cursor: pointer; }
+.km-ol .km-ol-branchspacer { min-width: 48px; flex: none; }
+.km-ol .km-ol-morechildren { min-height: 48px; margin-left: calc(var(--space-xs) * 12); color: var(--accent); background: transparent; border: none; cursor: pointer; font-weight: 600; }
+.km-ol > ul > li > ul, .km-ol li > ul { border-left: 1px solid var(--line); margin-left: calc(var(--space-xs) * 6); padding-left: calc(var(--space-xs) * 7.5); }
+.km-ol .km-ol-keyshint, .km-ol .km-ol-selectedline { margin: var(--space-xs) 0; }
+.km-ol-toolbar { max-width: 100%; }
+@media (max-width: 480px) {
+  .km-ol-toolbar { flex-wrap: wrap; }
+  .km-ol-toolbar .km-searchbox { flex: 1 1 100%; min-width: 0; }
+  .km-ol-toolbar > button, .km-ol-toolbar > select { flex: 0 1 auto; }
+  .km-ol ul { padding-left: calc(var(--space-xs) * 7.5); }
+}
