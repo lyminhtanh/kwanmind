@@ -924,7 +924,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 .km-mapname-btn .km-mapname-text { min-width: 0; }
 .km-mapname-edit { flex: none; font-size: var(--text-caption); color: var(--muted); }
 .km-morebtn { min-width: var(--control-min); min-height: var(--control-min); }
-@media (max-width: 899px) { .km-top .km-morebtn .km-more-label { display: none; } }
+@container (max-width: 1099px) { .km-top .km-morebtn .km-more-label { display: none; } }
 .km-more-label { display: block; font-size: var(--text-easy); line-height: var(--leading-tight); white-space: nowrap; }
 .km-top .km-seg button { font-size: var(--text-easy); }
 .km-top .km-seg button.on { font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent), 0 0 0 1px var(--accent); }
