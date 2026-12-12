@@ -17,7 +17,7 @@ export type PresetTone = "light" | "dark";
  *  singleOutline = one border colour only. */
 export type PresetMode = "solid" | "fill" | "outline" | "lines" | "singleOutline";
 
-export interface BranchColor { bg: string; text: string }
+export interface BranchColor { bg: string; text: string; /** ADR 0118 tint fill for spec-exact presets. */ tint?: string }
 
 export interface BuiltinStylesheet {
   id: string;

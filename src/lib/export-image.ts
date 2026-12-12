@@ -11,7 +11,7 @@ import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";
 import type { MapState, Topic } from "./types.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { assignBranchColors, type BranchAssignment, type BranchColor, type StyleSheetMode } from "./style-sheet.ts";
-import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, type BranchStyle } from "./branch-geometry.ts";
+import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, resolveDepthPaint, roundedRectPathAsym, type BranchStyle, type CornerRadii } from "./branch-geometry.ts";
 
 export interface ExportPalette {
   bg: string;
@@ -24,8 +24,12 @@ export interface ExportPalette {
    *  fall back to `line` (fill drawn at low opacity). */
   hullLine?: string;
   hullFill?: string;
+  /** ADR 0118 optional subtitle/selection colours (absent = legacy). */
+  subColor?: string;
+  selectionColor?: string;
+  selectionRing?: { width?: number; glow?: boolean; doubleRing?: boolean };
   /** Style-sheet branch paint (ADR 0069); absent = one-colour connectors. */
-  sheet?: { mode: StyleSheetMode; branchColors: BranchColor[] };
+  sheet?: { mode: StyleSheetMode; branchColors: BranchColor[]; specExact?: boolean };
 }
 
 /** Per-topic branch assignment for a sheet palette, or null without one. */
@@ -33,21 +37,38 @@ export function branchAssignments(state: MapState, palette: ExportPalette): Map<
   if (!palette.sheet) return null;
   return assignBranchColors(state.nodes, {
     id: "", nameVi: "", nameEn: "", mode: palette.sheet.mode,
-    colors: palette, branchColors: palette.sheet.branchColors,
+    colors: palette, branchColors: palette.sheet.branchColors, specExact: palette.sheet.specExact,
   });
 }
 
 /** Node fill/text/stroke for one topic under export palette (ADR 0069 parity). */
-export function nodePaint(palette: ExportPalette, root: boolean, a: BranchAssignment | undefined): { fill: string; text: string; stroke: string; width: number } {
-  if (root || !a || !palette.sheet) return { fill: palette.nodeBg, text: palette.nodeText, stroke: root ? palette.root : palette.line, width: root ? 2.5 : 1.5 };
-  switch (palette.sheet.mode) {
-    case "fill": return { fill: a.bg, text: a.text, stroke: a.line, width: 1.5 };
-    case "outline": return { fill: palette.nodeBg, text: palette.nodeText, stroke: a.line, width: 2.5 };
-    case "lines": return { fill: palette.nodeBg, text: palette.nodeText, stroke: palette.line, width: 1.5 };
-    case "slate": return { fill: palette.nodeBg, text: palette.nodeText, stroke: a.line, width: 1.5 };
-    case "singleOutline": return { fill: palette.nodeBg, text: palette.nodeText, stroke: palette.line, width: 2.5 };
-    case "solid": return { fill: palette.nodeBg, text: palette.nodeText, stroke: palette.line, width: 1.5 };
+export interface NodePaintResult { fill: string; text: string; stroke: string; width: number; radii?: CornerRadii; subColor?: string; selectionColor?: string; selectionRing?: ExportPalette["selectionRing"] }
+/** ADR 0118: legacy paint by default; opts.style depth fields override fill kind / radii / border width when present. PO-S1: no depth scale field exists. */
+export function nodePaint(palette: ExportPalette, root: boolean, a: BranchAssignment | undefined, opts?: { style?: BranchStyle; depth?: number; isLeaf?: boolean }): NodePaintResult {
+  const base: NodePaintResult = (() => {
+    if (root || !a || !palette.sheet) return { fill: palette.nodeBg, text: palette.nodeText, stroke: root ? palette.root : palette.line, width: root ? 2.5 : 1.5 };
+    switch (palette.sheet.mode) {
+      case "fill": return { fill: a.bg, text: a.text, stroke: a.line, width: 1.5 };
+      case "outline": return { fill: palette.nodeBg, text: palette.nodeText, stroke: a.line, width: 2.5 };
+      case "lines": return { fill: palette.nodeBg, text: palette.nodeText, stroke: palette.line, width: 1.5 };
+      case "slate": return { fill: palette.nodeBg, text: palette.nodeText, stroke: a.line, width: 1.5 };
+      case "singleOutline": return { fill: palette.nodeBg, text: palette.nodeText, stroke: palette.line, width: 2.5 };
+      case "solid": return { fill: palette.nodeBg, text: palette.nodeText, stroke: palette.line, width: 1.5 };
+    }
+  })();
+  if (palette.subColor) base.subColor = palette.subColor;
+  if (palette.selectionColor) base.selectionColor = palette.selectionColor;
+  if (palette.selectionRing) base.selectionRing = palette.selectionRing;
+  const spec = resolveDepthPaint(opts?.style, opts?.depth ?? (root ? 0 : 1), opts?.isLeaf ?? false);
+  if (spec.borderWidth !== undefined) base.width = spec.borderWidth;
+  if (spec.radii) base.radii = spec.radii;
+  if (spec.kind && a) {
+    if (spec.kind === "tint") { base.fill = a.tint ?? a.bg; base.text = palette.nodeText; }
+    else if (spec.kind === "solid") { base.fill = a.bg; base.text = a.text; }
+    else if (spec.kind === "nodeBg") { base.fill = palette.nodeBg; base.text = palette.nodeText; }
+    // "none" handled by caller's onLine/boxed logic; paint unchanged here.
   }
+  return base;
 }
 
 /** Connector stroke for a child topic (ADR 0069): branch line, else palette line.
@@ -236,7 +257,7 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
   }
 
   for (const n of visible) {
-    parts.push(nodeSvg(state, n, opts, X, Y, sizeOf(n), onLineIds.has(n.id), labelTiltFor(branchStyle, opts.presetId ?? "", n, depths.get(n.id) ?? 0)));
+    parts.push(nodeSvg(state, n, opts, X, Y, sizeOf(n), onLineIds.has(n.id), labelTiltFor(branchStyle, opts.presetId ?? "", n, depths.get(n.id) ?? 0), depths.get(n.id) ?? 0));
   }
 
   parts.push("</svg>");
@@ -252,13 +273,14 @@ function nodeSvg(
   size: NodeSize,
   onLine = false,
   tiltDeg = 0,
+  depth = 0,
 ): string {
   const { lang, maxLevel, palette } = opts;
   const x = X(n.x);
   const y = Y(n.y);
   const role = nodeRole(n, state);
   const root = role === "root";
-  const paint0 = nodePaint(palette, root, palette.sheet ? assignBranchColors(state.nodes, { id: "", nameVi: "", nameEn: "", mode: palette.sheet.mode, colors: palette, branchColors: palette.sheet.branchColors }).get(n.id) : undefined);
+  const paint0 = nodePaint(palette, root, palette.sheet ? assignBranchColors(state.nodes, { id: "", nameVi: "", nameEn: "", mode: palette.sheet.mode, colors: palette, branchColors: palette.sheet.branchColors, specExact: palette.sheet.specExact }).get(n.id) : undefined, { style: opts.branchStyle, depth, isLeaf: childrenOf(state, n.id).length === 0 });
   // Lat B: on-the-line text sits on the canvas — paint against palette.bg
   // (nodeText), never the boxed fill (fill mode would put white on canvas).
   const paint = onLine ? { ...paint0, text: palette.nodeText } : paint0;
@@ -282,7 +304,12 @@ function nodeSvg(
   const imgH = size.imageHeight ?? 0;
   const blockTop = y + imgH + Math.max(4, (size.height - imgH - blockH) / 2);
 
-  let svg = onLine ? "" : `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, effShape))}" fill="${paint.fill}" stroke="${paint.stroke}" stroke-width="${paint.width}"/>`;
+  let svg = "";
+  if (!onLine) {
+    svg = paint.radii
+      ? `<path d="${roundedRectPathAsym(x, y, size.width, size.height, paint.radii)}" fill="${paint.fill}" stroke="${paint.stroke}" stroke-width="${paint.width}"/>`
+      : `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, effShape))}" fill="${paint.fill}" stroke="${paint.stroke}" stroke-width="${paint.width}"/>`;
+  }
 
   const imgUrl = opts.nodeImages?.[n.id];
   if (imgUrl && imgH > 0) {
@@ -318,7 +345,9 @@ function nodeSvg(
     svg += `<text${tiltAttr} x="${fmt(textX)}" y="${fmt(blockTop + 13 + i * 18)}" font-size="${role !== "leaf" ? 14 : 12}" data-role="${role}" fill="${paint.text}">${escXml(line)}</text>`;
   });
   subLinesArr.forEach((line, i) => {
-    svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + primaryLines.length * 18 + 11 + i * 14)}" font-size="11" fill="${paint.text}" opacity="0.7">${escXml(line)}</text>`;
+    svg += paint.subColor
+      ? `<text x="${fmt(textX)}" y="${fmt(blockTop + primaryLines.length * 18 + 11 + i * 14)}" font-size="11" fill="${paint.subColor}">${escXml(line)}</text>`
+      : `<text x="${fmt(textX)}" y="${fmt(blockTop + primaryLines.length * 18 + 11 + i * 14)}" font-size="11" fill="${paint.text}" opacity="0.7">${escXml(line)}</text>`;
   });
 
   if (hasKids) {

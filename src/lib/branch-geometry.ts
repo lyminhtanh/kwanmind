@@ -56,6 +56,53 @@ export interface BranchStyle {
    *  on line 2 when it exceeds them). Preset-locked, designer presets only;
    *  absent = the original single-line subtitle, height unchanged. */
   subtitleWrap2?: boolean;
+  // ---- ADR 0118 PR-0 foundation (all optional; absent = exact legacy paint) ----
+  /** Spec-exact preset: shadeByLevel must NOT be applied implicitly (legacy presets only). */
+  specExact?: boolean;
+  /** Fill kind by tree depth (root=0). "tint" = branch tint colour, "solid" = branch bg, "nodeBg" = palette nodeBg, "none" = label-on-line (no box; only where renderer already omits box). */
+  fillByDepth?: Partial<Record<number, DepthFillKind>>;
+  /** Leaf fill kind override (any depth). */
+  leafFill?: DepthFillKind;
+  /** Asymmetric corner radii [TL,TR,BR,BL] by depth. */
+  radiiByDepth?: Partial<Record<number, CornerRadii>>;
+  /** Border width by depth. Depth 2 = depth1 - 0.5 in the new presets (PO-S1: no 90% scale). */
+  borderWidthByDepth?: Partial<Record<number, number>>;
+  /** Data-only tilt (deg) for Steamboat geometric tilt; renderers in PR-0 do not rotate boxes by this field alone. */
+  tiltDeg?: number;
+}
+
+export type DepthFillKind = "tint" | "solid" | "nodeBg" | "none";
+/** Corner radii in CSS order [top-left, top-right, bottom-right, bottom-left]. */
+export type CornerRadii = readonly [number, number, number, number];
+
+export interface ResolvedDepthPaint {
+  kind?: DepthFillKind;
+  radii?: CornerRadii;
+  borderWidth?: number;
+}
+
+/** Pure (preset style, depth, isLeaf) -> paint spec. Absent fields = legacy behaviour. Shape decisions are pure functions of (presetId, topicId, depth, rect) per PO-S2; depth itself is preset-locked here. */
+export function resolveDepthPaint(style: BranchStyle | undefined, depth: number, isLeaf: boolean): ResolvedDepthPaint {
+  if (!style) return {};
+  const kind = isLeaf && style.leafFill !== undefined ? style.leafFill : style.fillByDepth?.[depth];
+  const radii = style.radiiByDepth?.[depth];
+  const borderWidth = style.borderWidthByDepth?.[depth];
+  const out: ResolvedDepthPaint = {};
+  if (kind !== undefined) out.kind = kind;
+  if (radii !== undefined) out.radii = radii;
+  if (borderWidth !== undefined) out.borderWidth = borderWidth;
+  return out;
+}
+
+/** CSS border-radius string from corner tuple (TL TR BR BL). */
+export function cssRadii(r: CornerRadii): string { return `${r[0]}px ${r[1]}px ${r[2]}px ${r[3]}px`; }
+
+/** SVG path for an asymmetric rounded rect (y-down), radii clamped to min(w,h)/2. */
+export function roundedRectPathAsym(x: number, y: number, w: number, h: number, r: CornerRadii): string {
+  const m = Math.min(w, h) / 2;
+  const [tl, tr, br, bl] = r.map((v) => Math.max(0, Math.min(m, v)));
+  const f = (n: number) => String(Math.round(n * 10) / 10);
+  return `M${f(x + tl)} ${f(y)}H${f(x + w - tr)}A${f(tr)} ${f(tr)} 0 0 1 ${f(x + w)} ${f(y + tr)}V${f(y + h - br)}A${f(br)} ${f(br)} 0 0 1 ${f(x + w - br)} ${f(y + h)}H${f(x + bl)}A${f(bl)} ${f(bl)} 0 0 1 ${f(x)} ${f(y + h - bl)}V${f(y + tl)}A${f(tl)} ${f(tl)} 0 0 1 ${f(x + tl)} ${f(y)}Z`;
 }
 
 /** Steamboat L1 tag tilt (deg), seeded `${presetId}:${topicId}:tilt` in

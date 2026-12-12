@@ -12,6 +12,8 @@ export type StyleSheetMode = "fill" | "outline" | "lines" | "slate" | "solid" | 
 export interface BranchColor {
   /** Branch fill (also the connector colour in fill/outline/lines modes). */
   bg: string;
+  /** ADR 0118: per-branch tint fill colour (depth 1/2 in spec-exact presets); absent = bg. */
+  tint?: string;
   /** Text on `bg`; every shipped pair passes the 7:1 gate (ADR 0042/0069). */
   text: string;
 }
@@ -23,6 +25,8 @@ export interface StyleSheet {
   mode: StyleSheetMode;
   colors: CanvasStyleColors;
   branchColors: BranchColor[];
+  /** ADR 0118: spec-exact presets keep exact bg (no shadeByLevel). Legacy presets shade by level. */
+  specExact?: boolean;
 }
 
 const WHITE = "#ffffff";
@@ -114,6 +118,8 @@ export function lineColorFor(bg: string, stage: string): string {
 export interface BranchAssignment {
   /** 0-based index into the sheet palette (sequential over top-level branches). */
   branchIndex: number;
+  /** ADR 0118 tint colour for this branch (unshaded when tint set). */
+  tint?: string;
   /** Depth below the branch head: 1 = top-level branch, +1 per generation. */
   level: number;
   bg: string;
@@ -156,8 +162,8 @@ export function assignBranchColors(
     if (!head || !branchIndexByHead.has(head.id)) continue;
     const branchIndex = branchIndexByHead.get(head.id)!;
     const base = sheet.branchColors[branchIndex % sheet.branchColors.length];
-    const bg = sheet.mode === "slate" || sheet.mode === "singleOutline" ? base.bg : shadeByLevel(base.bg, level);
-    out.set(n.id, { branchIndex, level, bg, text: base.text, line: lineColorFor(bg, sheet.colors.bg) });
+    const bg = sheet.mode === "slate" || sheet.mode === "singleOutline" || sheet.specExact ? base.bg : shadeByLevel(base.bg, level);
+    out.set(n.id, { branchIndex, level, bg, text: base.text, line: lineColorFor(bg, sheet.colors.bg), tint: base.tint ?? base.bg });
   }
   return out;
 }
