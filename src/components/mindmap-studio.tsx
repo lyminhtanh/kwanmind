@@ -6,7 +6,10 @@ import { applyStudyConfig, applySyncBilingualTopics, WEBMCP_STUDY_SCHEMA, WEBMCP
 import { parseStoredPomodoro } from "@/features/pomodoro/storage";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
-import {activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, autoLayout, topDownLayout, balancedLayout, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, parseMindmapDetailed, parseMindmapTextDetailed, withActiveState, type LibraryState, type MapState, type Topic} from "@/lib/mindmap";
+import {autoLayout} from "@/lib/auto-layout";
+import {topDownLayout} from "@/lib/topdown-layout";
+import {balancedLayout} from "@/lib/balanced-layout";
+import {activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, parseMindmapDetailed, parseMindmapTextDetailed, withActiveState, type LibraryState, type MapState, type Topic} from "@/lib/mindmap";
 import {cloneState, rootsOf} from "@/lib/tree";
 import {blankState, libraryFromMap, mapTitle, sampleLibrary, sampleState} from "@/lib/sample";
 import {childrenOf, hiddenDescendantCount, getTopic, treeNavTarget, topicSubtreeText} from "@/lib/tree";
