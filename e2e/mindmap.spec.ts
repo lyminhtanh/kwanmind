@@ -4340,7 +4340,7 @@ test("ADR0060 outline row at 360px wraps full labels below the topic without ove
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await page.locator(".km-ol .ot").nth(1).click();
   const actions = page.locator(".km-ol-actions").first();
-  await expect(actions.getByRole("button")).toHaveCount(7);
+  await expect(actions.getByRole("button")).toHaveCount(8);
   const boxes = await page.evaluate(() => {
     const rowEl = document.querySelector('.km-ol li[aria-current="true"]') as HTMLElement;
     const ot = rowEl.querySelector(".ot") as HTMLElement;
