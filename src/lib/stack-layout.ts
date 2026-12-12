@@ -43,6 +43,7 @@ export function stackRootLayouts(
         secondLang !== null &&
         (opts.showSecondFor ? opts.showSecondFor(n) : (opts.showSecond ?? maxLevel > 1)),
       leafPad: opts.leafPad,
+      subtitleWrap2: opts.subtitleWrap2,
       isLeaf: childrenOf(state, n.id).length === 0,
     });
   };
