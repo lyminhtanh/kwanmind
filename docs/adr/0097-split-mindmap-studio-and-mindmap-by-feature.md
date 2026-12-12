@@ -96,14 +96,25 @@ fix(menus) keep node/empty-canvas menus inside mobile viewport ([PR #392](https:
 fix(library) template pill creates map and closes panel ([PR #393](https://github.com/lyminhtanh/kwanmind/pull/393)),
 fix(mobile) gọn Ngăn chi tiết trên điện thoại ([PR #394](https://github.com/lyminhtanh/kwanmind/pull/394)),
 fix(edit) touch Thêm Chủ đề con/cùng cấp buttons replace keyboard hint block ([PR #395](https://github.com/lyminhtanh/kwanmind/pull/395)),
-feat(0104 slice 3) dock mobile một hàng, mục chi tiết+zoom vào popover ([PR #391](https://github.com/lyminhtanh/kwanmind/pull/391)).
-Đang mở (đọc lúc 2026-12-11, `gh`):
-docs(adr) ADR 0097 progress 21 — PRs 383-395 ([PR #396](https://github.com/lyminhtanh/kwanmind/pull/396), CONFLICTING),
-feat(0104 slice 4) phân cấp theo cấp độ + neo lựa chọn sâu hơn (token-only) ([PR #397](https://github.com/lyminhtanh/kwanmind/pull/397), MERGEABLE),
-refactor(0097 L6) pure-transform setSession sites into useLibrarySession ([PR #398](https://github.com/lyminhtanh/kwanmind/pull/398), MERGEABLE),
-fix(theme) mặc định lần đầu khớp hệ thống, tiêu đề Bản đồ luôn đọc được ([PR #399](https://github.com/lyminhtanh/kwanmind/pull/399), MERGEABLE),
-docs(adr) ADR 0050 — WebMCP tools cho AI agent (PO) ([PR #400](https://github.com/lyminhtanh/kwanmind/pull/400), MERGEABLE),
-feat(webmcp) WebMCP tools v1 cho AI agent trên trình duyệt (ADR 0050) ([PR #401](https://github.com/lyminhtanh/kwanmind/pull/401), CONFLICTING).
+feat(0104 slice 3) dock mobile một hàng, mục chi tiết+zoom vào popover ([PR #391](https://github.com/lyminhtanh/kwanmind/pull/391)),
+docs(adr) ADR 0097 progress 21 — PRs 383-395 ([PR #396](https://github.com/lyminhtanh/kwanmind/pull/396)),
+feat(0104 slice 4) phân cấp theo cấp độ + neo lựa chọn sâu hơn (token-only) ([PR #397](https://github.com/lyminhtanh/kwanmind/pull/397)),
+refactor(0097 L6) pure-transform setSession sites into useLibrarySession ([PR #398](https://github.com/lyminhtanh/kwanmind/pull/398)),
+fix(theme) mặc định lần đầu khớp hệ thống, tiêu đề Bản đồ luôn đọc được ([PR #399](https://github.com/lyminhtanh/kwanmind/pull/399)),
+docs(adr) ADR 0050 — WebMCP tools cho AI agent (PO) ([PR #400](https://github.com/lyminhtanh/kwanmind/pull/400)),
+feat(webmcp) WebMCP tools v1 cho AI agent trên trình duyệt (ADR 0050) ([PR #401](https://github.com/lyminhtanh/kwanmind/pull/401)),
+docs(changelog) bổ sung bản nháp 1.2.0 với các tính năng đã gộp sau PR #374 ([PR #402](https://github.com/lyminhtanh/kwanmind/pull/402)),
+cập nhật Tiến độ 22 ([PR #403](https://github.com/lyminhtanh/kwanmind/pull/403)),
+docs(adr-0104) PO plan — CTA theo cách Kwantalk ([PR #404](https://github.com/lyminhtanh/kwanmind/pull/404)),
+feat(0104 lát 5) breadcrumb + minimap luôn hiện trên mobile ([PR #405](https://github.com/lyminhtanh/kwanmind/pull/405)),
+feat(0104) CTA-1 floatbar — một pill Chính đậm, các nút còn lại Phụ chip ([PR #406](https://github.com/lyminhtanh/kwanmind/pull/406)),
+fix(menus) click outside closes node ctx menu ([PR #407](https://github.com/lyminhtanh/kwanmind/pull/407)),
+chore(release) bump version to 1.2.0 ([PR #408](https://github.com/lyminhtanh/kwanmind/pull/408)),
+fix(display) real mini-map preset previews, full names at 360px ([PR #409](https://github.com/lyminhtanh/kwanmind/pull/409)),
+fix(floatbar) auto-hide on outside tap and other overlays ([PR #410](https://github.com/lyminhtanh/kwanmind/pull/410)),
+docs(adr) 0106 preset drives chrome unless explicit Theme ([PR #411](https://github.com/lyminhtanh/kwanmind/pull/411)),
+feat(theme) preset drives chrome unless explicit Theme (ADR 0106) ([PR #412](https://github.com/lyminhtanh/kwanmind/pull/412)).
+Đang mở (đọc lúc 2026-12-12, `gh`): không có PR nào đang mở.
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 

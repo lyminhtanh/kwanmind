@@ -437,6 +437,14 @@ html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
   .km-top .km-seg { padding: 2px; }
   .km-topright { gap: 2px; }
 }
+/* ADR 0104 §7 CTA-3: clean toggle rows — label+muted desc left, Bật/Tắt pill right, even rhythm, >=48px, no crush at 360px. */
+.km-togrow { display: flex; align-items: center; gap: var(--space-md); width: 100%; min-height: var(--control-min); padding: var(--space-sm) var(--space-md); text-align: left; background: transparent; border-bottom: 1px solid var(--line); border-radius: var(--radius-control); white-space: normal; }
+.km-togrow:hover { background: var(--chip); }
+button.on.km-togrow, button.on.km-togrow:hover { background: var(--chip); color: var(--ink); }
+.km-togrow-main { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.km-togrow-label { display: block; font-weight: 600; overflow-wrap: break-word; }
+.km-togrow-desc { display: block; color: var(--muted); font-size: var(--text-sm); font-weight: 400; margin-top: var(--space-xs); overflow-wrap: break-word; }
+.km-togrow .km-togglepill { flex: none; margin-left: auto; }
 .km-toggleitem { min-height: var(--control-min); }
 .km-cloudrow { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; margin: 0 0 calc(var(--space-xs) * 2.5); }
 .km-cloudname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-sm); }

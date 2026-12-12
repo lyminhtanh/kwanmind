@@ -3758,34 +3758,32 @@ export function MindmapStudio() {
                 </div>
                 <span className="km-sep km-seph" aria-hidden="true" />
                 <button
-                  className={easyRead ? "on" : ""}
+                  className={`km-togrow${easyRead ? " on" : ""}`}
                   aria-pressed={easyRead}
                   data-testid="easy-read-display-toggle"
                   onClick={() => setEasyRead(!easyRead)}
                 >
-                  <span>{t.easyRead}</span>
+                  <span className="km-togrow-main"><span className="km-togrow-label">{t.easyRead}</span><span className="km-togrow-desc" data-testid="easy-read-desc">{t.easyReadDesc}</span></span>
                   <span className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
                 </button>
-                <div className="km-lb" data-testid="easy-read-desc">{t.easyReadDesc}</div>
                 <div className="km-lb">{t.telemetryTitle} · {t.scopeThisDevice}</div>
                 <button
-                  className={telemetryConsent.tiers.errors ? "on" : ""}
+                  className={`km-togrow${telemetryConsent.tiers.errors ? " on" : ""}`}
                   aria-pressed={telemetryConsent.tiers.errors === true}
                   data-testid="telemetry-errors-toggle"
                   onClick={() => setTelemetryErrors(telemetryConsent.tiers.errors !== true)}
                 >
-                  <span>{t.telemetryErrors}</span>
-                  <span aria-hidden="true" className="km-togglepill">{telemetryConsent.tiers.errors ? t.telemetryOn : t.telemetryOff}</span>
+                  <span className="km-togrow-main"><span className="km-togrow-label">{t.telemetryErrors}</span><span className="km-togrow-desc" data-testid="telemetry-framing">{t.telemetryFraming}</span></span>
+                  <span aria-hidden="true" className={`km-togglepill${telemetryConsent.tiers.errors ? " on" : ""}`}>{telemetryConsent.tiers.errors ? t.telemetryOn : t.telemetryOff}</span>
                 </button>
-                <div className="km-lb" data-testid="telemetry-framing">{t.telemetryFraming}</div>
                 <div className="km-lb">{t.branchHull}</div>
                 <button
-                  className={hullOn ? "on" : ""}
+                  className={`km-togrow${hullOn ? " on" : ""}`}
                   aria-pressed={hullOn}
                   data-testid="hull-toggle"
                   onClick={() => setHullOn(!hullOn)}
                 >
-                  <span>{t.branchHull}</span>
+                  <span className="km-togrow-main"><span className="km-togrow-label">{t.branchHull}</span></span>
                   <span aria-hidden="true" className={`km-togglepill${hullOn ? " on" : ""}`}>{hullOn ? t.featureOn : t.featureOff}</span>
                 </button>
                 <div className="km-lb">{t.textSize} · {t.scopeThisDevice}</div>
@@ -3823,8 +3821,8 @@ export function MindmapStudio() {
                     </button>
                   ) : null}
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO side-panel toggle state */}
-                  <button role="menuitem" aria-pressed={railOpen} onClick={() => { closeMore(); toggleRail(); }}>
-                    <span>{t.railToggle}</span>
+                  <button role="menuitem" className="km-togrow" aria-pressed={railOpen} onClick={() => { closeMore(); toggleRail(); }}>
+                    <span className="km-togrow-main"><span className="km-togrow-label">{t.railToggle}</span></span>
                     <span aria-hidden="true" className={`km-togglepill${railOpen ? " on" : ""}`}>{railOpen ? t.featureOn : t.featureOff}</span>
                   </button>
                   <button role="menuitem" onClick={() => { closeMore(); enterFocus(); }}>
@@ -3852,8 +3850,8 @@ export function MindmapStudio() {
                     <span>{t.moreStudyHint}</span>
                   </button>
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO read-aloud toggle state */}
-                  <button role="menuitem" data-testid="more-read-aloud" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
-                    <span>{t.readAloudMenu}</span>
+                  <button role="menuitem" className="km-togrow" data-testid="more-read-aloud" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
+                    <span className="km-togrow-main"><span className="km-togrow-label">{t.readAloudMenu}</span></span>
                     <span aria-hidden="true" className={`km-togglepill${enabledFeatures.has(TTS_MANIFEST.id) ? " on" : ""}`}>{enabledFeatures.has(TTS_MANIFEST.id) ? t.featureOn : t.featureOff}</span>
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
@@ -4886,7 +4884,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               { id: "pomodoro", label: t.pomodoroTitle, pressed: enabledFeatures.has(POMODORO_MANIFEST.id), onToggle: () => { void toggleFeature(POMODORO_MANIFEST); } },
               { id: "tts", label: t.ttsTitle, pressed: enabledFeatures.has(TTS_MANIFEST.id), onToggle: () => { void toggleFeature(TTS_MANIFEST); } },
               { id: "webmcp", label: t.webmcpTitle, pressed: webmcpEnabled, onToggle: () => setWebmcpOn(!webmcpEnabled) },
-              { id: "due", label: t.dueTitle, pressed: enabledFeatures.has(DUE_MANIFEST.id), onToggle: () => { const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); } },
+              { id: "due", label: t.dueTitle, desc: t.dueOpenOnlyNote, pressed: enabledFeatures.has(DUE_MANIFEST.id), onToggle: () => { const on = !enabledFeatures.has(DUE_MANIFEST.id); try { window.localStorage.setItem(DUE_MANIFEST.storageNamespace, JSON.stringify({ enabled: on })); } catch {} void toggleFeature(DUE_MANIFEST); } },
             ]}
             studyLoadError={featureLoadError ? t.packageLoadError.replace("{name}", getFeatureManifest(featureLoadError.id)?.name[ui] ?? featureLoadError.id) : null}
             onStudyRetry={() => { const m = featureLoadError ? getFeatureManifest(featureLoadError.id) : null; if (m) void loadFeature(m).then((ok) => { if (ok && m.ports.includes("ui.openPanel")) { setPanelFeatureId(m.id); setPomodoroPanelOpen(true); } }); }}
