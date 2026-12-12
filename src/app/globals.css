@@ -359,7 +359,7 @@ html.easy-read .km-top .km-easy-label { display: block; }
   /* Mobile floatbar is pinned above the dock near the viewport bottom, so its
      popovers (More ⋯) must open UPWARD; cap height to the space above the bar
      (dock+bar clearance + top margin, in tokens) and scroll inside the pop. */
-  .km-floatbar .km-pop { position: fixed; top: auto; bottom: calc(var(--space-xl) * 7 + var(--control-min) * 3 + env(safe-area-inset-bottom, 0px)); left: 50%; right: auto; transform: translateX(-50%); max-height: calc(100dvh - var(--space-xl) * 13 - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; }
+  .km-floatbar .km-pop { position: fixed; top: auto; bottom: calc(var(--space-xl) * 7 + var(--control-min) * 3 + env(safe-area-inset-bottom, 0px)); left: 50%; right: auto; transform: translateX(-50%); max-width: calc(100vw - var(--space-md) * 2); max-height: calc(100dvh - var(--space-xl) * 13 - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; }
 }
 .km-dock > button, .km-dock .km-seg button, .km-floatbar > button, .km-floatbar .km-popwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-detailcol { display: flex; flex-direction: column; align-items: center; gap: 2px; }
