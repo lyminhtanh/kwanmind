@@ -145,6 +145,20 @@ Cập nhật Tiến độ 30 (PR này, đọc lúc 2026-12-12 bằng `gh`): PR #
 [PR #446](https://github.com/lyminhtanh/kwanmind/pull/446) chore: remove Vercel linkage completely,
 [PR #448](https://github.com/lyminhtanh/kwanmind/pull/448) refactor(0097-l6): tach clipboard paste, deleteMap, createShareLink khoi mindmap-studio.
 [PR #447](https://github.com/lyminhtanh/kwanmind/pull/447) refactor(0097 L3 mid1): cut tree/sample/node-media/topic-color from mindmap barrel đã CLOSED chưa merged.
+Cập nhật Tiến độ 32 (đọc lúc 2026-12-12 bằng `gh`/`git log` trên `origin/main` `8a04ae4`; Tiến độ 31 là [PR #460](https://github.com/lyminhtanh/kwanmind/pull/460), lúc đọc vẫn OPEN nên chưa có trên `main`): đã MERGED sau mốc Tiến độ 31 —
+[PR #456](https://github.com/lyminhtanh/kwanmind/pull/456) refactor: cut fit group from mindmap barrel,
+[PR #457](https://github.com/lyminhtanh/kwanmind/pull/457) refactor(0097): cat barrel L3 - nhom zero-consumer và
+[PR #464](https://github.com/lyminhtanh/kwanmind/pull/464) test(e2e): poll boundingBox after reload in layout test.
+Đang OPEN lúc đọc (chưa khẳng định đã merge): [PR #458](https://github.com/lyminhtanh/kwanmind/pull/458) feat(preset): ADR 0108 lat B — label-on-the-line + shelf jitter,
+[PR #459](https://github.com/lyminhtanh/kwanmind/pull/459) refactor(0097): cat barrel L3 - nhom parse,
+[PR #460](https://github.com/lyminhtanh/kwanmind/pull/460) docs(adr): ADR 0097 progress 31 — PRs 449-456,
+[PR #461](https://github.com/lyminhtanh/kwanmind/pull/461) refactor(0097): cut auto/balanced/topdown layouts from mindmap barrel,
+[PR #462](https://github.com/lyminhtanh/kwanmind/pull/462) docs: refresh barrel remaining inventory on latest main,
+[PR #463](https://github.com/lyminhtanh/kwanmind/pull/463) ADR 0108 lat C: Lantern/Toy/HQ branch families (stacked on #458),
+[PR #465](https://github.com/lyminhtanh/kwanmind/pull/465) refactor(0097): cut tree.ts group from mindmap barrel,
+[PR #466](https://github.com/lyminhtanh/kwanmind/pull/466) refactor(0097): cut library.ts group from mindmap barrel,
+[PR #467](https://github.com/lyminhtanh/kwanmind/pull/467) refactor(0097 L3): cut types group from mindmap barrel.
+Barrel `src/lib/mindmap.ts` trên `origin/main` `8a04ae4` lúc đọc (480 dòng, đo bằng grep/regex trên `export {...}`): **36 symbol re-export còn lại** — trực tiếp `export {...} from ...`: 10 gồm `./parse.ts` 6 (`parseMindmap`, `parseMindmapDetailed`, `parseMindmapTextDetailed`, `extractJsonText`, `INVALID_MAP_JSON_MESSAGE`, `normalizeExternalUrl`), `./topdown-layout.ts` 2 (`topDownLayoutOne`, `topDownLayout`), `./balanced-layout.ts` 2 (`balancedLayoutOne`, `balancedLayout`); gián tiếp `export {...}` (symbol import từ module khác rồi export lại tại chỗ): 26 gồm nhóm cây từ `./tree.ts` 8 (`getTopic`, `childrenOf`, `treeNavTarget`, `descendantsOf`, `hiddenDescendantCount`, `topicSubtreeText`, `rootsOf`, `cloneState`), `./auto-layout.ts` 2 (`autoLayoutOne`, `autoLayout`), `./types.ts` 15 (giá trị `TOPIC_SHAPE_IDS` + 14 type: `LangMap`, `TopicShape`, `TopicInput`, `TopicInputAttachment`, `MindmapFile`, `Topic`, `CrossLink`, `MapState`, `NodeRole`, `SkippedIcon`, `SkippedShape`, `SkippedTopicColor`, `SkippedExternalLink`, `SkippedImage`) và type `LibraryState` 1.
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 
