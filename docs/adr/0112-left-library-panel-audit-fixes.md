@@ -1,4 +1,4 @@
-# 0111 — Left Library panel audit fixes (2026-12-12 panel audit A)
+# 0112 — Left Library panel audit fixes (2026-12-12 panel audit A)
 
 ## Context
 Panel audit A (IBM Carbon lens, live site) scored the left Thư viện panel 5/10:
