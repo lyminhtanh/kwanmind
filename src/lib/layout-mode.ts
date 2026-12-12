@@ -6,8 +6,7 @@
 
 import type { Topic } from "./types.ts";
 import { NODE_W } from "./mindmap.ts";
-
-import { NODE_H, nodeSizeFor, type NodeSize, type NodeSizeOptions } from "./node-size.ts";
+import { EDIT_ACTIONS_H, EDIT_NODE_MIN_W, NODE_H, nodeSizeFor, type NodeSize, type NodeSizeOptions } from "./node-size.ts";
 import { NODE_IMAGE_H } from "./node-media.ts";
 
 /** Per-Bản-đồ arrangement (PO-LAY, ADR 0030): "auto" is the existing
@@ -30,7 +29,7 @@ export function topicSize(
   mode: LayoutMode,
   opts: NodeSizeOptions = {},
 ): NodeSize {
-  if (mode === "free") { const ih = topic.image ? NODE_IMAGE_H : 0; return ih ? { width: NODE_W, height: NODE_H + ih, lines: 1, subLines: 0, imageHeight: ih } : { width: NODE_W, height: NODE_H, lines: 1, subLines: 0 }; }
+  if (mode === "free") { const ih = topic.image ? NODE_IMAGE_H : 0; const ew = opts.editing ? Math.max(NODE_W, EDIT_NODE_MIN_W) : NODE_W; const eh = (opts.editing ? EDIT_ACTIONS_H : 0) + ih; return eh ? { width: ew, height: NODE_H + eh, lines: 1, subLines: 0, ...(ih ? { imageHeight: ih } : {}) } : { width: ew, height: NODE_H, lines: 1, subLines: 0 }; }
   return nodeSizeFor(topic, opts);
 }
 
