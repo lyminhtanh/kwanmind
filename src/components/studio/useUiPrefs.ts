@@ -189,8 +189,11 @@ export function useUiPrefs(sessionMap: MapState) {
   );
   useEffect(() => watchSystemTheme(setSystemDark), []);
   useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
+    // Do not persist the pre-hydration "auto" fallback over a stored explicit
+    // Theme before useSyncExternalStore has read it (ADR 0106 preset-driven
+    // chrome made that overwrite visible within one frame).
+    applyTheme(theme, themeOverride !== null || storedTheme !== null);
+  }, [theme, themeOverride, storedTheme]);
 
   return {
     ui, setUi, setUiOverride,
