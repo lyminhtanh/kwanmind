@@ -10,16 +10,9 @@ import {
   topicColorDimmedIds as directDimmed,
   stateHasTopicColor as directHas,
 } from "./topic-color.ts";
-import {
-  TOPIC_COLOR_IDS as BARREL_IDS,
-  DEFAULT_TOPIC_COLOR as BARREL_DEFAULT,
-  normalizeTopicColor as barrelNormalize,
-  topicColorsInState as barrelCounts,
-  topicColorDimmedIds as barrelDimmed,
-  stateHasTopicColor as barrelHas,
-  blankState,
-  addTopic,
-} from "./mindmap.ts";
+import {TOPIC_COLOR_IDS as BARREL_IDS, DEFAULT_TOPIC_COLOR as BARREL_DEFAULT, normalizeTopicColor as barrelNormalize, topicColorsInState as barrelCounts, topicColorDimmedIds as barrelDimmed, stateHasTopicColor as barrelHas} from "./topic-color.ts";
+import {blankState} from "./sample.ts";
+import {addTopic} from "./mindmap.ts";
 
 function buildState() {
   let s = blankState("en");

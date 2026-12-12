@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { addTopic, childrenOf, getTopic, setText, type MapState } from "@/lib/mindmap";
+import {childrenOf, getTopic} from "@/lib/tree";
+import {addTopic, setText, type MapState} from "@/lib/mindmap";
 import {
   loadFirstMap,
   saveFirstMap,

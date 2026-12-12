@@ -3,7 +3,7 @@ import { test } from "node:test";
 // ADR 0097 slice 5: tree-lookup helpers moved verbatim to ./tree.ts;
 // ./mindmap.ts imports + re-exports them. Pin the direct import path.
 import { getTopic, childrenOf, descendantsOf, hiddenDescendantCount, topicSubtreeText, treeNavTarget } from "./tree.ts";
-import { getTopic as viaBarrelTopic, childrenOf as viaBarrelChildren, descendantsOf as viaBarrelDesc, topicSubtreeText as viaBarrelText, treeNavTarget as viaBarrelNav, hiddenDescendantCount as viaBarrelCount } from "./mindmap.ts";
+import {getTopic as viaBarrelTopic, childrenOf as viaBarrelChildren, descendantsOf as viaBarrelDesc, topicSubtreeText as viaBarrelText, treeNavTarget as viaBarrelNav, hiddenDescendantCount as viaBarrelCount} from "./tree.ts";
 
 const T = (id, parent, level, text) => ({ id, parent, level, text: { vi: text }, done: false, collapsed: false });
 const state = { id: "m", title: "M", langs: ["vi"], nodes: [

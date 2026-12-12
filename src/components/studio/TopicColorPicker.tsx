@@ -1,4 +1,4 @@
-import { TOPIC_COLOR_IDS, type TopicColor } from "@/lib/mindmap";
+import {TOPIC_COLOR_IDS, type TopicColor} from "@/lib/topic-color";
 interface Props { labels: Record<TopicColor, string>; value: TopicColor | null; noneLabel: string; locked?: boolean; onPick: (id: TopicColor) => void; onRemove: () => void; applyBranchLabel?: string; onApplyBranch?: () => void; }
 export function TopicColorPicker({ labels, value, noneLabel, locked = false, onPick, onRemove, applyBranchLabel, onApplyBranch }: Props) {
   return (<div className="km-colorpicker"><div className="km-iconrow" role="radiogroup">

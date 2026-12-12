@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { blankState, libraryFromMap, mapTitle, sampleLibrary, sampleState, SAMPLE_FILE } from "./sample.ts";
-import { blankState as viaMindmap, sampleState as sampleViaMindmap } from "./mindmap.ts";
+import {blankState as viaMindmap, sampleState as sampleViaMindmap} from "./sample.ts";
 
 test("sample.ts: blankState is one root topic in the given language", () => {
   const state = blankState("vi");

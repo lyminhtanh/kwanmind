@@ -3,7 +3,7 @@
 // The file format is the lesson-mindmap JSON shape (ADR 0003).
 
 import { TOPIC_ICON_IDS, type TopicIconId } from "./topic-icon-paths.ts";
-import { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText } from "./tree.ts";
+import { getTopic, childrenOf, descendantsOf } from "./tree.ts";
 import { foldForSearch, searchOutlineDetailed } from "./outline-search.ts";
 import { patch } from "./patch.ts";
 import { topDownLayoutOne } from "./topdown-layout.ts";
@@ -17,7 +17,6 @@ export { balancedLayoutOne, balancedLayout } from "./balanced-layout.ts";
 import { flattenOutline } from "./outline-flatten.ts";
 export { flattenOutline };
 
-export { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText };
 import {
   NODE_H, AUTO_NODE_W_MIN, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT, LEAF_FONT_SIZE, NODE_FONT_SIZE, AUTO_NODE_CHAR_W, AUTO_NODE_CHAR_W_BRANCH,
   AUTO_NODE_BASE_W, AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, AUTO_NODE_LINE_H,
@@ -43,24 +42,15 @@ export { autoLayoutOne, autoLayout };
 // wrapper live in ./radial-layout.ts; re-exported here temporarily until
 // the barrel-removal slice.
 export { radialLayoutOne, RADIAL_RING_GAP, radialLayout } from "./radial-layout.ts";
-// ADR 0097 slice 18: blankState/mapTitle/libraryFromMap/sampleLibrary/
-// SAMPLE_FILE/sampleState live in ./sample.ts; re-exported here
-// temporarily until the barrel-removal slice.
-export { blankState, libraryFromMap, mapTitle, sampleLibrary, sampleState, SAMPLE_FILE } from "./sample.ts";
 import {
-  ATTACHMENTS_MAX_PER_TOPIC,
-  NODE_IMAGE_H,
   sanitizeAttachments,
-  sanitizeAttachment,
   sanitizeNodeImage,
 } from "./node-media.ts";
 import type {
   AttachmentRef,
   NodeImageRef,
-  TopicInputImage,
 } from "./node-media.ts";
 
-export { setTopicImage, mediaBytesOf, addAttachment, removeAttachment } from "./node-media.ts";
 // ADR 0097 L3: shared types live in ./types.ts; imported for internal use
 // and re-exported here temporarily so barrel imports keep working.
 import { TOPIC_SHAPE_IDS, type LangMap, type TopicShape, type TopicInput, type TopicInputAttachment, type MindmapFile, type Topic, type CrossLink, type MapState, type NodeRole, type SkippedIcon, type SkippedShape, type SkippedTopicColor, type SkippedExternalLink, type SkippedImage } from "./types.ts";
@@ -71,15 +61,9 @@ export type { TopicIconId };
 
 import {
   TOPIC_COLOR_IDS,
-  DEFAULT_TOPIC_COLOR,
   normalizeTopicColor,
-  topicColorsInState,
-  topicColorDimmedIds,
-  stateHasTopicColor,
 } from "./topic-color.ts";
 import type { TopicColor } from "./topic-color.ts";
-export { TOPIC_COLOR_IDS, DEFAULT_TOPIC_COLOR, normalizeTopicColor, topicColorsInState, topicColorDimmedIds, stateHasTopicColor };
-export type { TopicColor, TopicColorCounts } from "./topic-color.ts";
 export const NODE_RADIUS = 14;
 /** Pure outline radius for (w,h,shape): rounded=token, rect=0, pill=min/2. */
 export function topicShapeRadius(width: number, height: number, shape: TopicShape | null | undefined): number {
@@ -778,31 +762,7 @@ export {
   stepManualZoom,
 } from "./fit.ts";
 export type { FitBounds, FitInsets, FitView, FitViewport } from "./fit.ts";
-// ADR 0097 L1: serializeMindmap lives in ./serialize.ts; re-exported here
-// temporarily so existing imports from "@/lib/mindmap" keep working (barrel
-// removed in L3).
-export { serializeMindmap } from "./serialize.ts";
-// ADR 0097 L4 (slice 4): node-media constants/sanitizers live in
-// ./node-media.ts; re-exported here temporarily (barrel removed in L3).
-export {
-  ATTACHMENTS_MAX_PER_TOPIC,
-  ATTACHMENT_MAX_BYTES,
-  ATTACHMENT_MIMES,
-  NODE_IMAGE_H,
-  NODE_IMAGE_MAX_BYTES,
-  NODE_IMAGE_MAX_EDGE,
-  NODE_IMAGE_REF_RE,
-  sanitizeAttachments,
-  sanitizeAttachment,
-  sanitizeNodeImage,
-} from "./node-media.ts";
-export type {
-  AttachmentKind,
-  AttachmentMime,
-  AttachmentRef,
-  NodeImageRef,
-  TopicInputImage,
-} from "./node-media.ts";
+// ADR 0097 L3 (mid1): node-media constants/sanitizers live in ./node-media.ts; consumers import there directly.
 import type { Recurrence, DueStatus } from "./due.ts";
 import { RECURRENCES, sanitizeRecurrence, nextDueDate, isValidDueDate, sanitizeDueDate, addDueDays, nextSaturdayISO, dueQuickPicks, localTodayISO, dueDayDiff, dueStatus, compareDue } from "./due.ts";
 export type { Recurrence, DueStatus };
