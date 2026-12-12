@@ -45,7 +45,6 @@ import {
   outlineOutdentParentId,
   applyOutlineDrop,
   outlineMoveByStep,
-  nodeSizeFor,
   parseMindmap,
   parseMindmapDetailed,
   setTopicShape,
@@ -78,7 +77,6 @@ import {
   normalizeExternalUrl,
   setTopicUrl,
   topicSize,
-  wrapLines,
   createLibraryFolder,
   moveLibraryEntry,
   removeLibraryFolder,
@@ -91,6 +89,7 @@ import {
   countHiddenSearchMatches,
   withActiveState,
 } from "./mindmap.ts";
+import { nodeSizeFor, wrapLines } from "./node-size.ts";
 
 const smallFile = {
   langs: ["en", "vi"],
@@ -1461,7 +1460,8 @@ test("ADR 0061 nodeRole from tree position, not level field", async () => {
   }
 });
 test("ADR 0061 root auto width ceiling 420, others 320, free unchanged", async () => {
-  const { nodeSizeFor, topicSize, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT } = await import("./mindmap.ts");
+  const { topicSize } = await import("./mindmap.ts");
+  const { nodeSizeFor, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT } = await import("./node-size.ts");
   const s = sampleState();
   const long = "x".repeat(80);
   const root = { ...s.nodes[0], text: { en: long } };
@@ -1471,7 +1471,7 @@ test("ADR 0061 root auto width ceiling 420, others 320, free unchanged", async (
   assert.equal(topicSize(root, "free").width, 200);
 });
 test("ADR 0062 export fonts stay 12/14; auto width measures branch at 8px/char, leaf at 7px/char", async () => {
-  const { nodeSizeFor, LEAF_FONT_SIZE, NODE_FONT_SIZE, AUTO_NODE_CHAR_W_BRANCH } = await import("./mindmap.ts");
+  const { nodeSizeFor, LEAF_FONT_SIZE, NODE_FONT_SIZE, AUTO_NODE_CHAR_W_BRANCH } = await import("./node-size.ts");
   assert.equal(LEAF_FONT_SIZE, 12);
   assert.equal(NODE_FONT_SIZE, 14);
   assert.equal(AUTO_NODE_CHAR_W_BRANCH, 8);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { autoLayoutOne } from "./auto-layout.ts";
-import { autoLayoutOne as viaBarrelAutoLayoutOne, autoLayout, parseMindmap } from "./mindmap.ts";
+import { autoLayout, parseMindmap } from "./mindmap.ts";
 
 const state = () =>
   parseMindmap({
@@ -17,9 +17,8 @@ const state = () =>
     },
   });
 
-test("autoLayoutOne: direct import matches barrel re-export and single-root autoLayout", () => {
+test("autoLayoutOne: direct import matches single-root autoLayout", () => {
   const s = state();
-  assert.equal(autoLayoutOne, viaBarrelAutoLayoutOne);
   assert.deepEqual(autoLayoutOne(s, 2), autoLayout(s, 2));
   const laid = autoLayoutOne(s, 2);
   assert.equal(laid.nodes.find((n) => n.id === 1).x, 24);

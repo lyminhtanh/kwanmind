@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { balancedLayoutOne } from "./balanced-layout.ts";
-import { balancedLayoutOne as viaBarrelBalancedLayoutOne, balancedLayout, parseMindmap } from "./mindmap.ts";
+import { balancedLayout, parseMindmap } from "./mindmap.ts";
 
 const state = () =>
   parseMindmap({
@@ -18,9 +18,8 @@ const state = () =>
     },
   });
 
-test("balancedLayoutOne: direct import matches barrel re-export and single-root balancedLayout", () => {
+test("balancedLayoutOne: direct import matches single-root balancedLayout", () => {
   const s = state();
-  assert.equal(balancedLayoutOne, viaBarrelBalancedLayoutOne);
   assert.deepEqual(balancedLayoutOne(s, 2), balancedLayout(s, 2));
   const laid = balancedLayoutOne(s, 2);
   const minX = Math.min(...laid.nodes.map((n) => n.x));
