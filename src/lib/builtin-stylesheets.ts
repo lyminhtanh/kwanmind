@@ -46,9 +46,14 @@ const EMBER_BRANCH: BranchColor[] = [
   { bg: "#9a3412", text: W }, { bg: "#7c2d12", text: W }, { bg: "#8c1d18", text: W },
   { bg: "#9d174d", text: W }, { bg: "#713f0a", text: W },
 ];
-// ADR 0107 designer presets: branch fills are the designer hues darkened
+// ADR 0107 designer presets: branch colours are the designer hues darkened
 // (uniform RGB scale, white text) only as far as the 7:1 gate at level 1
-// requires — see ADR 0107 for the before/after table. Dark text can never
+// requires — see ADR 0107 for the before/after table. Meadow/Lantern/Toy/
+// Headquarters ship as outline (branch colour = border on nodeBg fill),
+// matching the designer preview image: tinted level-1 nodes with saturated
+// borders — the brief's colour pairs are accent/tint, and a per-branch tint
+// fill is not representable (single nodeBg). Steamboat stays fill (solid
+// branch nodes in the image); Royal stays lines. Dark text can never
 // pass at level 4 (shadeByLevel darkens ×0.46; even pure black on the
 // level-4 shade of pure white is 4.56:1), so white text + darkened bg is
 // the minimal-change route the gate allows.
@@ -98,13 +103,13 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
   // designer root fill is carried by `root` (the root border/line colour,
   // as in every preset above), sub/selected text use nodeText, and corner
   // radii map to the nearest shape token (see ADR 0107 limitations).
-  { id: "meadow-wind", nameVi: "Gió đồng", nameEn: "Meadow wind", tone: "light", defaultShape: "rounded", mode: "fill", branchColors: MEADOW_BRANCH,
+  { id: "meadow-wind", nameVi: "Gió đồng", nameEn: "Meadow wind", tone: "light", defaultShape: "rounded", mode: "outline", branchColors: MEADOW_BRANCH,
     colors: { bg: "#f1f5e6", nodeBg: "#ffffff", nodeText: "#26352e", line: "#809279", root: "#2f6b5e", progress: "#809279", hullLine: "#2f6b5e", hullFill: "#ddebd3" } },
-  { id: "lantern-night", nameVi: "Đèn lồng đêm", nameEn: "Lantern night", tone: "dark", defaultShape: "rounded", mode: "fill", branchColors: LANTERN_BRANCH,
+  { id: "lantern-night", nameVi: "Đèn lồng đêm", nameEn: "Lantern night", tone: "dark", defaultShape: "rounded", mode: "outline", branchColors: LANTERN_BRANCH,
     colors: { bg: "#1c1626", nodeBg: "#2a2236", nodeText: "#f6ebd6", line: "#7c6a88", root: "#c8392f", progress: "#7c6a88", hullLine: "#c8392f", hullFill: "#3b2616" } },
-  { id: "toy-room", nameVi: "Phòng đồ chơi", nameEn: "Toy room", tone: "light", defaultShape: "pill", mode: "fill", branchColors: TOY_BRANCH,
+  { id: "toy-room", nameVi: "Phòng đồ chơi", nameEn: "Toy room", tone: "light", defaultShape: "pill", mode: "outline", branchColors: TOY_BRANCH,
     colors: { bg: "#a9d4f5", nodeBg: "#ffffff", nodeText: "#1b2a5e", line: "#1b2a5e", root: "#1b2a5e", progress: "#1b2a5e", hullLine: "#1b2a5e", hullFill: "#d3e4fb" } },
-  { id: "headquarters", nameVi: "Trụ sở", nameEn: "Headquarters", tone: "dark", defaultShape: "pill", mode: "fill", branchColors: HQ_BRANCH,
+  { id: "headquarters", nameVi: "Trụ sở", nameEn: "Headquarters", tone: "dark", defaultShape: "pill", mode: "outline", branchColors: HQ_BRANCH,
     colors: { bg: "#16143a", nodeBg: "#221f52", nodeText: "#f0ecff", line: "#6f6bb0", root: "#ede7ff", progress: "#6f6bb0", hullLine: "#ffc83d", hullFill: "#3a3010" } },
   { id: "royal-twilight", nameVi: "Hoàng hôn hoàng gia", nameEn: "Royal twilight", tone: "dark", defaultShape: "rounded", mode: "lines", branchColors: ROYAL_BRANCH,
     colors: { bg: "#121c4a", nodeBg: "#1f2c6b", nodeText: "#fff7e0", line: "#c9a94b", root: "#f2c14e", progress: "#c9a94b", hullLine: "#c9a94b", hullFill: "#3d2150" } },
