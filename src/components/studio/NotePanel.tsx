@@ -75,7 +75,7 @@ interface Props {
   resizeHandle?: ReactNode;
   sheetHandle?: ReactNode;
   readAloud?: { label: string; speaking?: boolean; paused?: boolean; pauseSupported?: boolean; pauseLabel?: string; onToggle: () => void; onPauseToggle?: () => void; rate?: number; rates?: readonly number[]; onRate?: (rate: number) => void; speedLabel?: string; speedTitle?: string } | null;
-  studyToggles?: { id: string; label: string; pressed: boolean; onToggle: () => void }[];
+  studyToggles?: { id: string; label: string; desc?: string; pressed: boolean; onToggle: () => void }[];
   studyLoadError?: string | null;
   onStudyRetry?: () => void;
   definitionEmptyWarning?: string | null;
@@ -409,15 +409,10 @@ export function NotePanel({
           <div style={{ marginTop: 10 }} data-testid="study-focus-group" tabIndex={-1}>
             <div className="km-lb">{t.moreGroupStudy}</div>
             {studyToggles.map((item) => (
-              <div key={item.id}>
-              <button type="button" data-testid={`study-toggle-${item.id}`} aria-pressed={item.pressed}
-                onClick={item.onToggle}
-                style={{ display: "block", width: "100%", marginTop: 4, minHeight: "var(--control-min)", textAlign: "left", whiteSpace: "normal", overflowWrap: "break-word" }}>
-                <span>{item.label}</span>
+              <button key={item.id} type="button" className="km-togrow" data-testid={`study-toggle-${item.id}`} aria-pressed={item.pressed} onClick={item.onToggle}>
+                <span className="km-togrow-main"><span className="km-togrow-label">{item.label}</span>{item.desc ? <span className="km-togrow-desc" {...(item.id === "due" ? { "data-testid": "due-open-only-note" } : {})}>{item.desc}</span> : null}</span>
                 <span aria-hidden="true" className={`km-togglepill${item.pressed ? " on" : ""}`}>{item.pressed ? t.featureOn : t.featureOff}</span>
               </button>
-              {item.id === "due" ? <div className="km-lb" data-testid="due-open-only-note" style={{ marginTop: 4 }}>{t.dueOpenOnlyNote}</div> : null}
-              </div>
             ))}
             {studyLoadError ? <div className="km-lb" role="alert" style={{ marginTop: 4 }}>{studyLoadError}{onStudyRetry ? <> <button type="button" onClick={onStudyRetry} style={{ minHeight: 48 }}>{t.retryLoad}</button></> : null}</div> : null}
           </div>

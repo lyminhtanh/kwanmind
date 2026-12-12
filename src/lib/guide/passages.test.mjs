@@ -81,6 +81,24 @@ test("EU vòng 6 luồng 2: familiar tag/metadata words expand to Nhãn màu pas
   assert.ok(!/tag|metadata/i.test(byId["style-sheets"].bodyVi));
 });
 
+test("ADR 0050: guide says static hosts use the device Drive folder, not in-app sign-in (VI+EN)", () => {
+  const byId = Object.fromEntries(GUIDE_PASSAGES.map((p) => [p.id, p]));
+  for (const id of ["save-map", "cloud-panel"]) {
+    assert.match(byId[id].bodyVi, /pages\.dev/);
+    assert.match(byId[id].bodyVi, /thư mục Google Drive trên máy này/);
+    assert.match(byId[id].bodyVi, /tự đồng bộ khi bạn sửa/);
+    assert.match(byId[id].bodyEn, /pages\.dev/);
+    assert.match(byId[id].bodyEn, /Google Drive folder on this device/);
+    assert.match(byId[id].bodyEn, /syncs itself when you edit/);
+    // The device folder is never the API-created Thư mục Kwanmind trên Drive.
+    assert.ok(!byId[id].bodyVi.includes("thư mục Kwanmind trên Drive ("));
+  }
+  // Manual-save wording stays scoped to the non-folder link types.
+  assert.match(byId["save-map"].bodyVi, /Ở các cách liên kết khác, bấm Lưu lên mây mới ghi/);
+  assert.match(byId["cloud-panel"].bodyEn, /With the other types of link, Save to cloud writes only when you press Save/);
+  assert.ok(searchGuide("đồng bộ google drive thư mục trên máy", "vi").some((h) => h.passage.id === "cloud-panel" || h.passage.id === "save-map"));
+});
+
 test("nearestGuideTitles returns 3 titles for no-match questions", () => {
   const titles = nearestGuideTitles("xyzzy plover", "en", 3);
   assert.equal(titles.length, 3);

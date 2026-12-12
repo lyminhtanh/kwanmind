@@ -99,6 +99,50 @@ test("webmcp restructure: move, merge and split each need confirm, then one Undo
   expect(bad.ok).toBe(false);
 });
 
+test("webmcp study v2: sync_bilingual_topics one commit/one Undo; configure_study_session writes real keys only", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => {
+    const t = (window as unknown as { __webmcpTools?: Map<string, unknown> }).__webmcpTools;
+    return t?.has("sync_bilingual_topics") && t?.has("configure_study_session");
+  });
+  const call = (fn: string, arg: unknown) => page.evaluate(([f, a]) => {
+    const tools = (window as unknown as { __webmcpTools: Map<string, (i?: unknown) => unknown> }).__webmcpTools;
+    return Promise.resolve(tools.get(f)!(a));
+  }, [fn, arg] as const);
+  type Ctx = { ok: boolean; tree: { id: number; text?: Record<string, string>; children: Ctx["tree"][] } };
+  const ctx = (await call("get_mindmap_context", { maxDepth: 2 })) as Ctx;
+  assertOk(ctx);
+  const topicId = ctx.tree.children[0].id;
+  const enBefore = ctx.tree.children[0].text?.en;
+
+  // Caller-supplied translation applied in one commit; toast Undo removes it.
+  assertOk(await call("sync_bilingual_topics", { items: [{ topicId, titleEn: "Synced EN" }] }));
+  await expect(page.getByTestId("webmcp-toast")).toBeVisible();
+  const after = (await call("get_mindmap_context", { maxDepth: 2 })) as { tree: { children: { id: number; text: Record<string, string> }[] } };
+  expect(after.tree.children.find((c) => c.id === topicId)?.text.en).toBe("Synced EN");
+  await page.getByTestId("webmcp-toast").getByRole("button").click();
+  const undone = (await call("get_mindmap_context", { maxDepth: 2 })) as { tree: { children: { id: number; text: Record<string, string> }[] } };
+  expect(undone.tree.children.find((c) => c.id === topicId)?.text.en).toBe(enBefore);
+
+  // Fake id → ok:false, nothing committed.
+  const bad = await call("sync_bilingual_topics", { items: [{ topicId: 999999, titleEn: "x" }] }) as { ok: boolean };
+  expect(bad.ok).toBe(false);
+
+  // configure: real pomodoro bounds + due-reminders key; out-of-range rejected.
+  const cfg = await call("configure_study_session", { dueRemindersEnabled: true, pomodoro: { workMin: 30, breakMin: 10 } }) as { ok: boolean; pomodoroSettings?: { workMin: number } };
+  assertOk(cfg);
+  expect(cfg.pomodoroSettings?.workMin).toBe(30);
+  const stored = await page.evaluate(() => ({
+    pomodoro: JSON.parse(localStorage.getItem("kwanmind.pomodoro.v1") ?? "null"),
+    due: JSON.parse(localStorage.getItem("kwanmind.duereminders.v1") ?? "null"),
+  }));
+  expect(stored.pomodoro.settings.workMin).toBe(30);
+  expect(stored.pomodoro.settings.breakMin).toBe(10);
+  expect(stored.due.enabled).toBe(true);
+  const badCfg = await call("configure_study_session", { pomodoro: { workMin: 5 } }) as { ok: boolean };
+  expect(badCfg.ok).toBe(false);
+});
+
 function assertOk(v: unknown) {
   if (!(v as { ok?: boolean })?.ok) throw new Error(`expected ok:true, got ${JSON.stringify(v)}`);
   return v;
