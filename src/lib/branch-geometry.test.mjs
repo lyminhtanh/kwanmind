@@ -87,12 +87,9 @@ test("ADR 0108 §4: visible descendant counts respect the visible set", () => {
   assert.equal(c.get(5), 0);
 });
 
-test("ADR 0108: only the 6 designer presets carry branchStyle; 10 originals unchanged", () => {
+test("ADR 0108 + asym follow-up: all 16 presets carry branchStyle; originals jitter+subtree width", () => {
   const withStyle = BUILTIN_STYLESHEETS.filter((s) => s.branchStyle);
-  assert.deepEqual(
-    withStyle.map((s) => s.id).sort(),
-    ["headquarters", "lantern-night", "meadow-wind", "royal-twilight", "steamboat-ink", "toy-room"],
-  );
+  assert.equal(withStyle.length, 16);
   for (const s of withStyle) {
     assert.ok(s.branchStyle.wMin <= s.branchStyle.wBase && s.branchStyle.wBase <= s.branchStyle.wMax, s.id);
     assert.equal(s.branchStyle.jitter, true);
@@ -100,7 +97,8 @@ test("ADR 0108: only the 6 designer presets carry branchStyle; 10 originals unch
   assert.equal(builtinStylesheetById("headquarters").branchStyle.wBase, 1.5);
   assert.equal(builtinStylesheetById("royal-twilight").branchStyle.wBase, 1.2);
   assert.equal(builtinStylesheetById("steamboat-ink").branchStyle.wBase, 2.5);
-  assert.equal(builtinStylesheetById("bright-white").branchStyle, undefined);
+  assert.equal(builtinStylesheetById("bright-white").branchStyle.jitter, true);
+  assert.ok(builtinStylesheetById("bright-white").branchStyle.wMax > builtinStylesheetById("bright-white").branchStyle.wBase);
 });
 
 function contrast(fg, bg) {
@@ -243,9 +241,9 @@ test("ADR 0108 lat C: Headquarters straight + star at midpoint; Royal/Steamboat 
   assert.equal(dense.ornament, undefined); assert.equal(dense.kind, "straight");
   for (const [id, w] of [["royal-twilight",1.2]]) {
     const st = builtinStylesheetById(id).branchStyle;
-    assert.equal(st.family, undefined, id);
+    assert.equal(st.family, "royal", id);
     const gg = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:9, descendantCount:0, style:st, presetId:id });
-    assert.equal(gg.kind, "cubic"); assert.equal(gg.width, w); assert.equal(gg.ornament, undefined); assert.ok(!gg.dash);
+    assert.equal(gg.kind, "cubic"); assert.equal(gg.width, w); assert.ok(!gg.dash);
   }
   // presets outside lat C families are unaffected
   for (const id of ["bright-white","meadow-wind","forest"]) {
@@ -363,6 +361,7 @@ test("ADR 0108 gap: HQ depth-1 neutral line, deeper/other presets keep branch li
     if (s.id === "headquarters") continue;
     const st = s.branchStyle ?? DEFAULT_BRANCH_STYLE;
     assert.ok(!st.neutralRootLine, s.id);
-    assert.equal(connectorLineColor(st, 1, "#branch", s.colors.line), "#branch", s.id);
+    if (s.branchStyle?.goldLine) assert.equal(connectorLineColor(st, 1, "#branch", s.colors.line), s.colors.line, s.id);
+    else assert.equal(connectorLineColor(st, 1, "#branch", s.colors.line), "#branch", s.id);
   }
 });

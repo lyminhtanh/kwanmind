@@ -145,6 +145,9 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 /* ADR 0108 lat B label-on-the-line: no box, layout frame stays the hit
    area; editing drops the class so the edit field keeps its box. */
 .km-node--on-line, .km-node--on-line[data-topic-color] { background: transparent; border-color: transparent; box-shadow: none; align-items: flex-start; }
+/* Steamboat ink (audit C): hard offset ink shadow, no blur; Royal: big top root radius. */
+.km-node[data-preset="steamboat-ink"]:not(.km-node--on-line):not(.sel) { box-shadow: 4px 4px 0 var(--edge); }
+.km-node[data-preset="royal-twilight"][data-node-role="root"] { border-radius: calc(var(--radius-node-root) + 18px) calc(var(--radius-node-root) + 18px) var(--radius-node-leaf) var(--radius-node-leaf); }
 .km-node--on-line.sel { box-shadow: 0 0 0 var(--node-selected-ring) var(--focus); }
 .km-node.tg { animation: km-pulse 1s infinite alternate; }
 .km-node.dt { outline: 3px dashed var(--root); outline-offset: 3px; }

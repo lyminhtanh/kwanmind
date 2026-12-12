@@ -81,27 +81,29 @@ const ROYAL_BRANCH: BranchColor[] = [
 const STEAMBOAT_BRANCH: BranchColor[] = [
   { bg: "#ac1e18", text: W }, { bg: "#6f5402", text: W }, { bg: "#2a4b7c", text: W }, { bg: "#645643", text: W },
 ];
+/** 10 original presets: seeded asym jitter + subtree width (colours unchanged). */
+const ORIGINAL_ASYM: BranchStyle = { wMin: 1.8, wBase: 2, wMax: 2.7, jitter: true };
 
 export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
-  { id: "bright-white", nameVi: "Trắng sáng", nameEn: "Bright white", tone: "light", defaultShape: "rounded", mode: "solid", branchColors: [],
+  { id: "bright-white", nameVi: "Trắng sáng", nameEn: "Bright white", tone: "light", defaultShape: "rounded", mode: "solid", branchColors: [], branchStyle: ORIGINAL_ASYM,
     colors: { bg: "#ffffff", nodeBg: "#ffffff", nodeText: "#111827", line: "#475569", root: "#1f2937", progress: "#475569", hullLine: "#475569", hullFill: "#e5e7eb" } },
-  { id: "warm-paper", nameVi: "Giấy ấm", nameEn: "Warm paper", tone: "light", defaultShape: "rounded", mode: "solid", branchColors: [],
+  { id: "warm-paper", nameVi: "Giấy ấm", nameEn: "Warm paper", tone: "light", defaultShape: "rounded", mode: "solid", branchColors: [], branchStyle: ORIGINAL_ASYM,
     colors: { bg: "#fff6e8", nodeBg: "#fffdf8", nodeText: "#3d2708", line: "#9a5a12", root: "#8a4d0f", progress: "#9a5a12", hullLine: "#9a5a12", hullFill: "#fbeed3" } },
-  { id: "sky-blue", nameVi: "Bầu trời", nameEn: "Sky blue", tone: "light", defaultShape: "pill", mode: "solid", branchColors: [],
+  { id: "sky-blue", nameVi: "Bầu trời", nameEn: "Sky blue", tone: "light", defaultShape: "pill", mode: "solid", branchColors: [], branchStyle: ORIGINAL_ASYM,
     colors: { bg: "#e8f2f8", nodeBg: "#ffffff", nodeText: "#0f2c44", line: "#1f6391", root: "#1a5276", progress: "#1f6391", hullLine: "#1f6391", hullFill: "#d3e7f2" } },
-  { id: "forest", nameVi: "Rừng", nameEn: "Forest", tone: "light", defaultShape: "rect", mode: "fill", branchColors: GREEN_BRANCH,
+  { id: "forest", nameVi: "Rừng", nameEn: "Forest", tone: "light", defaultShape: "rect", mode: "fill", branchColors: GREEN_BRANCH, branchStyle: ORIGINAL_ASYM,
     colors: { bg: "#eef5ee", nodeBg: "#ffffff", nodeText: "#1d3a24", line: "#2e6b3e", root: "#1d3a24", progress: "#2e6b3e", hullLine: "#2e6b3e", hullFill: "#dcefe0" } },
-  { id: "lavender", nameVi: "Oải hương", nameEn: "Lavender", tone: "light", defaultShape: "rounded", mode: "lines", branchColors: PURPLE_BRANCH,
+  { id: "lavender", nameVi: "Oải hương", nameEn: "Lavender", tone: "light", defaultShape: "rounded", mode: "lines", branchColors: PURPLE_BRANCH, branchStyle: ORIGINAL_ASYM,
     colors: { bg: "#f2eef8", nodeBg: "#ffffff", nodeText: "#2a1a44", line: "#5f439e", root: "#55358a", progress: "#5f439e", hullLine: "#5f439e", hullFill: "#e4dcf3" } },
-  { id: "night", nameVi: "Đêm", nameEn: "Night", tone: "dark", defaultShape: "rounded", mode: "solid", branchColors: [],
+  { id: "night", nameVi: "Đêm", nameEn: "Night", tone: "dark", defaultShape: "rounded", mode: "solid", branchColors: [], branchStyle: ORIGINAL_ASYM,
     colors: { bg: "#10151c", nodeBg: "#1b2430", nodeText: "#e3edf5", line: "#7fd4b8", root: "#58c4a2", progress: "#58c4a2", hullLine: "#58c4a2", hullFill: "#16302a" } },
-  { id: "graphite", nameVi: "Than chì", nameEn: "Graphite", tone: "dark", defaultShape: "rect", mode: "outline", branchColors: BRANCH,
+  { id: "graphite", nameVi: "Than chì", nameEn: "Graphite", tone: "dark", defaultShape: "rect", mode: "outline", branchColors: BRANCH, branchStyle: ORIGINAL_ASYM,
     colors: { bg: "#14161a", nodeBg: "#22262d", nodeText: "#e2e7ee", line: "#8fa3b8", root: "#6d8299", progress: "#8fa3b8", hullLine: "#8fa3b8", hullFill: "#2e353f" } },
-  { id: "deep-teal", nameVi: "Ngọc đậm", nameEn: "Deep teal", tone: "dark", defaultShape: "pill", mode: "solid", branchColors: [],
+  { id: "deep-teal", nameVi: "Ngọc đậm", nameEn: "Deep teal", tone: "dark", defaultShape: "pill", mode: "solid", branchColors: [], branchStyle: ORIGINAL_ASYM,
     colors: { bg: "#07211f", nodeBg: "#0f3330", nodeText: "#d2f0ea", line: "#3fbfae", root: "#2a9c8c", progress: "#3fbfae", hullLine: "#3fbfae", hullFill: "#123f3a" } },
-  { id: "ember", nameVi: "Than lửa", nameEn: "Ember", tone: "dark", defaultShape: "rounded", mode: "lines", branchColors: EMBER_BRANCH,
+  { id: "ember", nameVi: "Than lửa", nameEn: "Ember", tone: "dark", defaultShape: "rounded", mode: "lines", branchColors: EMBER_BRANCH, branchStyle: ORIGINAL_ASYM,
     colors: { bg: "#1c0f0a", nodeBg: "#2e1a12", nodeText: "#fbe3d3", line: "#e07a3f", root: "#c55e26", progress: "#e07a3f", hullLine: "#e07a3f", hullFill: "#42261a" } },
-  { id: "high-contrast", nameVi: "Tương phản cao", nameEn: "High contrast", tone: "dark", defaultShape: "rect", mode: "singleOutline", branchColors: [],
+  { id: "high-contrast", nameVi: "Tương phản cao", nameEn: "High contrast", tone: "dark", defaultShape: "rect", mode: "singleOutline", branchColors: [], branchStyle: ORIGINAL_ASYM,
     colors: { bg: "#000000", nodeBg: "#000000", nodeText: "#ffffff", line: "#ffffff", root: "#ffffff", progress: "#ffffff", hullLine: "#ffffff", hullFill: "#333333" } },
   // ADR 0107: six designer presets appended; the original ten are unchanged.
   // Field mapping: CanvasStyleColors has no root-fill/root-text, sub-text or
@@ -117,9 +119,9 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
     colors: { bg: "#a9d4f5", nodeBg: "#ffffff", nodeText: "#1b2a5e", line: "#1b2a5e", root: "#1b2a5e", progress: "#1b2a5e", hullLine: "#1b2a5e", hullFill: "#d3e4fb" } },
   { id: "headquarters", nameVi: "Trụ sở", nameEn: "Headquarters", tone: "dark", defaultShape: "pill", mode: "outline", branchColors: HQ_BRANCH, branchStyle: { wMin: 1.5, wBase: 1.5, wMax: 2.4, jitter: true, family: "headquarters", neutralRootLine: true },
     colors: { bg: "#16143a", nodeBg: "#221f52", nodeText: "#f0ecff", line: "#6f6bb0", root: "#ede7ff", progress: "#6f6bb0", hullLine: "#ffc83d", hullFill: "#3a3010" } },
-  { id: "royal-twilight", nameVi: "Hoàng hôn hoàng gia", nameEn: "Royal twilight", tone: "dark", defaultShape: "rounded", mode: "lines", branchColors: ROYAL_BRANCH, branchStyle: { wMin: 1.2, wBase: 1.2, wMax: 2.1, jitter: true },
+  { id: "royal-twilight", nameVi: "Hoàng hôn hoàng gia", nameEn: "Royal twilight", tone: "dark", defaultShape: "rounded", mode: "lines", branchColors: ROYAL_BRANCH, branchStyle: { wMin: 1.2, wBase: 1.2, wMax: 2.1, jitter: true, family: "royal", goldLine: true, royalRootTop: true },
     colors: { bg: "#121c4a", nodeBg: "#1f2c6b", nodeText: "#fff7e0", line: "#c9a94b", root: "#f2c14e", progress: "#c9a94b", hullLine: "#c9a94b", hullFill: "#3d2150" } },
-  { id: "steamboat-ink", nameVi: "Mực tàu", nameEn: "Steamboat ink", tone: "light", defaultShape: "rect", mode: "fill", branchColors: STEAMBOAT_BRANCH, branchStyle: { wMin: 2.5, wBase: 2.5, wMax: 3.4, jitter: true, labelOnLine: "leaf", labelMinDepth: 1, wobble: true, level1Tilt: true },
+  { id: "steamboat-ink", nameVi: "Mực tàu", nameEn: "Steamboat ink", tone: "light", defaultShape: "rect", mode: "fill", branchColors: STEAMBOAT_BRANCH, branchStyle: { wMin: 2.5, wBase: 2.5, wMax: 3.4, jitter: true, labelOnLine: "leaf", labelMinDepth: 1, wobble: true, level1Tilt: true, hardShadow: true },
     colors: { bg: "#f4efe1", nodeBg: "#ffffff", nodeText: "#111111", line: "#111111", root: "#111111", progress: "#111111" } },
 ];
 
