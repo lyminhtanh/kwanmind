@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
+import { shouldCheckForUpdate, shouldReloadOnUpdate, shouldSendRefresh } from "@/lib/pwa-update";
 import { applyRestructureBranches, WEBMCP_RESTRUCTURE_SCHEMA } from "@/lib/webmcp-restructure";
 import { applyStudyConfig, applySyncBilingualTopics, WEBMCP_STUDY_SCHEMA, WEBMCP_SYNC_SCHEMA } from "@/lib/webmcp-study";
 import { parseStoredPomodoro } from "@/features/pomodoro/storage";
@@ -858,11 +859,104 @@ export function MindmapStudio() {
   }, [session, lib, libEdited, active.state]);
 
   // Offline shell, production builds only (dev keeps HMR uncached).
+  // ADR 0119: an installed PWA resumed from recents/home screen runs no
+  // navigation, so the in-memory JS would serve the old build forever.
+  // Check for a new SW when the page becomes visible/focused (throttled
+  // 1/min), skip-wait it, and reload once the new controller takes over --
+  // but only when nothing unsaved can be lost (not editing, save finished);
+  // otherwise the reload is deferred until that becomes true.
+  const pwaPendingReloadRef = useRef(false);
+  const pwaReloadedRef = useRef(false);
+  const pwaHandledRef = useRef(false);
+  const pwaEditingRef = useRef(editing);
+  const pwaSaveStateRef = useRef(headerSaveState);
   useEffect(() => {
-    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.register(basePathUrl("/sw.js")).catch(() => undefined);
-    }
+    pwaEditingRef.current = editing;
+    pwaSaveStateRef.current = headerSaveState;
+  }, [editing, headerSaveState]);
+  const tryPwaReload = useCallback(() => {
+    const reloadedAt = Number(sessionStorage.getItem("kwanmind-pwa-reloaded-at") ?? 0);
+    if (!shouldReloadOnUpdate({
+      editing: pwaEditingRef.current !== null,
+      saveState: pwaSaveStateRef.current,
+      // Loop guard across the reload itself, time-bounded so a later deploy
+      // in the same tab session can still reload.
+      alreadyReloaded: pwaReloadedRef.current || Date.now() - reloadedAt < 60_000,
+      alreadyHandled: false,
+    })) return;
+    pwaReloadedRef.current = true;
+    pwaPendingReloadRef.current = false;
+    try { sessionStorage.setItem("kwanmind-pwa-reloaded-at", String(Date.now())); } catch { /* private mode */ }
+    window.location.reload();
   }, []);
+  // A deferred reload fires as soon as editing ends and the save finishes.
+  useEffect(() => {
+    if (pwaPendingReloadRef.current) tryPwaReload();
+  }, [editing, headerSaveState, tryPwaReload]);
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    let lastCheck = 0;
+    let disposed = false;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const sendRefresh = () => {
+      if (shouldSendRefresh(navigator.onLine)) {
+        navigator.serviceWorker.controller?.postMessage({ type: "KWANMIND_REFRESH" });
+      }
+    };
+    const checkForUpdate = (registration: ServiceWorkerRegistration) => {
+      const now = Date.now();
+      if (!shouldCheckForUpdate(now, lastCheck)) return;
+      lastCheck = now;
+      registration.update().catch(() => undefined);
+      sendRefresh();
+    };
+    navigator.serviceWorker.register(basePathUrl("/sw.js")).then((registration) => {
+      if (disposed) return;
+      const onUpdateFound = () => {
+        const installing = registration.installing;
+        installing?.addEventListener("statechange", () => {
+          // New SW installed while an old controller serves this page:
+          // activate it now; controllerchange below does the reload.
+          if (installing.state === "installed" && navigator.serviceWorker.controller) {
+            installing.postMessage({ type: "SKIP_WAITING" });
+          }
+        });
+      };
+      registration.addEventListener("updatefound", onUpdateFound);
+      const onControllerChange = () => {
+        if (pwaHandledRef.current) return;
+        pwaHandledRef.current = true;
+        pwaPendingReloadRef.current = true;
+        tryPwaReload();
+      };
+      navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+      const onVisible = () => { if (document.visibilityState === "visible") checkForUpdate(registration); };
+      const onFocus = () => checkForUpdate(registration);
+      document.addEventListener("visibilitychange", onVisible);
+      window.addEventListener("focus", onFocus);
+      // First check now; refresh the cached shell in the background shortly
+      // after load (online only, per shouldSendRefresh).
+      checkForUpdate(registration);
+      refreshTimer = setTimeout(sendRefresh, 10_000);
+      return () => {
+        registration.removeEventListener("updatefound", onUpdateFound);
+        navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+        document.removeEventListener("visibilitychange", onVisible);
+        window.removeEventListener("focus", onFocus);
+      };
+    }).catch(() => undefined).then((cleanup) => {
+      if (disposed && typeof cleanup === "function") cleanup();
+    });
+    // registration.update() also finds a waiting SW on the next check;
+    // additionally skip-wait any already-waiting worker right away.
+    navigator.serviceWorker.getRegistration().then((registration) => {
+      if (!disposed) registration?.waiting?.postMessage({ type: "SKIP_WAITING" });
+    }).catch(() => undefined);
+    return () => {
+      disposed = true;
+      if (refreshTimer) clearTimeout(refreshTimer);
+    };
+  }, [tryPwaReload]);
 
   const {
     guideInit, flow, guideOpen, setGuideOpen, guideSeed, openGuideWith,
