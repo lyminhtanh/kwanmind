@@ -6,7 +6,11 @@ import { applyStudyConfig, applySyncBilingualTopics, WEBMCP_STUDY_SCHEMA, WEBMCP
 import { parseStoredPomodoro } from "@/features/pomodoro/storage";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
-import {activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, autoLayout, topDownLayout, balancedLayout, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, parseMindmapDetailed, parseMindmapTextDetailed, withActiveState, type MapState, type Topic} from "@/lib/mindmap";
+import {autoLayout} from "@/lib/auto-layout";
+import {topDownLayout} from "@/lib/topdown-layout";
+import {balancedLayout} from "@/lib/balanced-layout";
+import {activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, withActiveState, type MapState, type Topic} from "@/lib/mindmap";
+import {parseMindmapDetailed, parseMindmapTextDetailed} from "@/lib/parse";
 import {type LibraryState} from "@/lib/library";
 import {cloneState, rootsOf} from "@/lib/tree";
 import {blankState, libraryFromMap, mapTitle, sampleLibrary, sampleState} from "@/lib/sample";
@@ -20,7 +24,7 @@ import { flattenOutline } from "@/lib/outline-flatten";
 import { serializeMindmap } from "@/lib/serialize";
 import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot } from "@/lib/presentation";
 import { branchHulls, progressOf, visibleTopics } from "@/lib/visibility";
-import { connectorGeometry, connectorPath, visibleDescendantCounts, DEFAULT_BRANCH_STYLE } from "@/lib/branch-geometry";
+import { connectorGeometry, connectorPath, starPoints, isLabelOnLine, shelfSegment, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE } from "@/lib/branch-geometry";
 import { setLibraryEntryLayout, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, liveEntries, setActiveLibraryEntry, MAX_LIBRARY_FOLDERS, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, TRASH_RETENTION_MS } from "@/lib/library";
 import { foldForSearch, searchOutline } from "@/lib/outline-search";
 import { localTodayISO } from "@/lib/due";
@@ -2863,9 +2867,15 @@ export function MindmapStudio() {
   }));
 
   const sheetAssigns = activeSheet ? assignBranchColors(displayMap.nodes, activeSheet) : null;
-  const lines: { d: string; id: number; width: number }[] = [];
+  const lines: { d: string; id: number; width: number; shelf?: string; dash?: boolean; joints?: {x:number;y:number;r:number}[]; ornament?: {kind:string;x:number;y:number;r:number;points?:string} }[] = [];
   const descCounts = visibleDescendantCounts(visible);
   const branchStyle = activePreset.branchStyle ?? DEFAULT_BRANCH_STYLE;
+  const depths = treeDepths(visible);
+  const onLineIds = new Set(
+    visible
+      .filter((n) => editing !== n.id && isLabelOnLine(branchStyle, n, depths.get(n.id) ?? 0, childrenOf(displayMap, n.id).length === 0))
+      .map((n) => n.id),
+  );
   for (const n of visible) {
     const parent = getTopic(displayMap, n.parent);
     if (!parent || !visibleIds.has(parent.id)) continue;
@@ -2881,8 +2891,11 @@ export function MindmapStudio() {
       descendantCount: descCounts.get(n.id) ?? 0,
       style: branchStyle,
       presetId: activePreset.id,
+      labelOnLine: onLineIds.has(n.id),
+      isLeaf: childrenOf(displayMap, n.id).length === 0,
     });
-    lines.push({ d: connectorPath(g), id: n.id, width: g.width });
+    const shelf = g.shelf ? `M${shelfSegment({ x: c.x, y: c.y, width: cSize.width, height: cSize.height }, g.jitter).x1} ${shelfSegment({ x: c.x, y: c.y, width: cSize.width, height: cSize.height }, g.jitter).y1}L${g.shelf.x2} ${g.shelf.y2}` : undefined;
+    lines.push({ d: connectorPath(g), id: n.id, width: g.width, shelf, dash: g.dash, joints: g.joints?.map((pt) => ({ x: pt.x, y: pt.y, r: Math.max(3, g.width * 1.6) })), ornament: g.ornament ? { kind: g.ornament.kind, x: g.ornament.at.x, y: g.ornament.at.y, r: g.ornament.r, ...(g.ornament.kind==="star" ? {points: starPoints(g.ornament.at, g.ornament.r).map(q=>`${Math.round(q.x*10)/10},${Math.round(q.y*10)/10}`).join(" ")} : {}) } : undefined });
   }
   const crossPaths: string[] = [];
   for (const link of map.links) {
@@ -3561,7 +3574,7 @@ export function MindmapStudio() {
                               <span
                                 key={i}
                                 className={`km-sheet-node km-sheet-leafnode km-sheet-node-${pv.shape}`}
-                                style={{ background: bn.bg, color: bn.text, borderColor: bn.border }}
+                                style={bn.labelOnLine ? { background: "transparent", color: sh.colors.nodeText, borderColor: "transparent", borderBottomColor: bn.border } : { background: bn.bg, color: bn.text, borderColor: bn.border }}
                               />
                             ))}
                           </span>
@@ -3992,14 +4005,19 @@ export function MindmapStudio() {
                             />
                           ))
                         : null}
-                      {lines.map((l, i) => (
+                      {lines.flatMap((l, i) => (
+                        [
                         <path
                           key={`l${i}`}
-                          className="km-line"
+                          className={l.dash ? "km-line dash" : "km-line"}
                           d={l.d}
                           strokeWidth={l.width}
                           style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { stroke: sheetAssigns.get(l.id)!.line } : undefined}
-                        />
+                        />,
+                        ...(l.shelf ? [<path key={`s${i}`} className="km-line km-shelf" d={l.shelf} strokeWidth={l.width} strokeLinecap="round" opacity={1} style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { stroke: sheetAssigns.get(l.id)!.line } : undefined} />] : []),
+                        ...(l.joints ? l.joints.map((j, jj) => <circle key={`j${i}-${jj}`} className="km-joint" cx={j.x} cy={j.y} r={j.r} style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { fill: sheetAssigns.get(l.id)!.line } : undefined} />) : []),
+                        ...(l.ornament ? [l.ornament.kind === "star" && l.ornament.points ? <polygon key={`o${i}`} className="km-star" points={l.ornament.points} style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { fill: sheetAssigns.get(l.id)!.line } : undefined} /> : <circle key={`o${i}`} className="km-bead" cx={l.ornament.x} cy={l.ornament.y} r={l.ornament.r} style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { fill: sheetAssigns.get(l.id)!.line } : undefined} />] : []),
+                        ]
                       ))}
                       {crossPaths.map((d, i) => (
                         <path key={`x${i}`} className="km-line x" d={d} />
@@ -4036,6 +4054,7 @@ export function MindmapStudio() {
                             n.parent === 0 ? "root" : "",
                             n.shape === "rect" ? "km-node--rect" : n.shape === "pill" ? "km-node--pill" : "",
                             n.image ? "km-node--with-image" : "",
+                            onLineIds.has(n.id) ? "km-node--on-line" : "",
                             branchRoles.get(n.id) === "out" ? "branch-out" : branchRoles.get(n.id) === "ancestor" ? "branch-ancestor" : "",
                             !presentation && multi.includes(n.id) ? "sel" : "",
                             topicColorFilter && topicColorDimmedIds(map, topicColorFilter).has(n.id) ? "color-dim" : "",
@@ -4058,6 +4077,7 @@ export function MindmapStudio() {
                                     ? { borderColor: activeSheet.colors.line, borderWidth: 2 }
                                     : {}
                               : {}),
+                            ...(onLineIds.has(n.id) ? { background: "transparent", borderColor: "transparent", color: activePreset.colors.nodeText } : {}),
                           }}
                           onPointerDown={(e) => onNodePointerDown(e, n)}
                           onContextMenu={(e) => {

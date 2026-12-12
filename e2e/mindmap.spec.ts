@@ -3798,9 +3798,18 @@ test("layout: Horizontal → Top-down → Free-form restores stored positions; c
   });
   expect(storedLayout).toContain("topdown");
   await page.reload();
-  const rootBox2 = await page.locator('[data-node-id="1"]').boundingBox();
-  const childBox2 = await page.locator('[data-node-id="2"]').boundingBox();
-  if (!rootBox2 || !childBox2) throw new Error("node boxes missing after reload");
+  // Flake fix (same pattern as the settle poll above): boundingBox() returns
+  // null until the node is attached/rendered after reload — poll for boxes.
+  type Box2 = NonNullable<Awaited<ReturnType<ReturnType<typeof page.locator>["boundingBox"]>>>;
+  let boxes2!: { root: Box2; child: Box2 } | null;
+  await expect.poll(async () => {
+    const r = await page.locator('[data-node-id="1"]').boundingBox();
+    const c = await page.locator('[data-node-id="2"]').boundingBox();
+    boxes2 = r && c ? { root: r, child: c } : null;
+    return boxes2 !== null;
+  }, { message: "node boxes missing after reload" }).toBe(true);
+  if (!boxes2) throw new Error("node boxes missing after reload");
+  const { root: rootBox2, child: childBox2 } = boxes2;
   expect(rootBox2.y).toBeLessThan(childBox2.y);
   // Free-form restores the exact stored coordinates seen under Auto layout.
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
