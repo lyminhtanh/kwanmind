@@ -29,16 +29,8 @@ import {
   setLibraryEntryLayout,
   type LayoutMode,
   blankState,
-  boundsOfSized,
   childrenOf,
   hiddenDescendantCount,
-  FIT_INSETS,
-  fitView,
-  FIT_MIN_ZOOM,
-  MANUAL_MIN_ZOOM,
-  clampManualZoom,
-  stepManualZoom,
-  isOverviewZoom,
   presentationStartIndex,
   presentationResumeIndex,
   presentationNextBranchIndex,
@@ -69,7 +61,6 @@ import {
   setDone,
   setDue,
   setRecurrence,
-  shouldOpenOutlineFirst,
   setLevel,
   setText,
   setTopicIcon,
@@ -99,6 +90,7 @@ import {
   type Topic,
   TRASH_RETENTION_MS,
 } from "@/lib/mindmap";
+import { FIT_INSETS, FIT_MIN_ZOOM, MANUAL_MIN_ZOOM, boundsOfSized, clampManualZoom, fitView, isOverviewZoom, shouldOpenOutlineFirst, stepManualZoom } from "@/lib/fit";
 import { localTodayISO } from "@/lib/mindmap";
 import {
   CONSENT_KEY, clearBuffer, parseConsent, serializeConsent, setConsentTier, type ConsentRecord,

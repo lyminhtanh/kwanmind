@@ -759,23 +759,6 @@ export function parseMindmapDetailed(input: unknown): {
 // ADR 0097 L1: serializeMindmap lives in ./serialize.ts; re-exported here
 // temporarily so existing imports from "@/lib/mindmap" keep working (barrel
 // removed in L3).
-// ADR 0097 slice 6: fit/zoom + outline-first helpers live in ./fit.ts; re-exported here temporarily (barrel removed in L3).
-export {
-  FIT_INSETS,
-  FIT_MAX_ZOOM,
-  FIT_MIN_ZOOM,
-  MANUAL_MAX_ZOOM,
-  MANUAL_MIN_ZOOM,
-  OUTLINE_FIRST_HEIGHT_RATIO,
-  OUTLINE_FIRST_WIDTH_RATIO,
-  boundsOfSized,
-  clampManualZoom,
-  fitView,
-  isOverviewZoom,
-  shouldOpenOutlineFirst,
-  stepManualZoom,
-} from "./fit.ts";
-export type { FitBounds, FitInsets, FitView, FitViewport } from "./fit.ts";
 export { serializeMindmap } from "./serialize.ts";
 // ADR 0097 L4 (slice 4): node-media constants/sanitizers live in
 // ./node-media.ts; re-exported here temporarily (barrel removed in L3).

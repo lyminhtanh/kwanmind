@@ -15,25 +15,16 @@ import {
   setLibraryEntryLayout,
   setTopicColor, setTopicColorForBranch, normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS,
   blankState,
-  boundsOfSized,
   buildPresentationSteps,
   presentationVirtualState,
-  OUTLINE_FIRST_HEIGHT_RATIO,
-  OUTLINE_FIRST_WIDTH_RATIO,
-  shouldOpenOutlineFirst,
   childrenOf,
   hiddenDescendantCount,
   countFindReplace,
   listFindMatches,
-  fitView,
-  clampManualZoom,
-  stepManualZoom,
-  isOverviewZoom,
   presentationStartIndex,
   presentationResumeIndex,
   presentationNextBranchIndex,
   resolvePresentationBranchRoot,
-  FIT_MIN_ZOOM,
   flattenOutline,
   expandAncestors,
   foldForSearch, librarySearchRank, LIBRARY_SEARCH_MAX_RESULTS,
@@ -91,6 +82,7 @@ import {
   countHiddenSearchMatches,
   withActiveState,
 } from "./mindmap.ts";
+import { boundsOfSized, OUTLINE_FIRST_HEIGHT_RATIO, OUTLINE_FIRST_WIDTH_RATIO, shouldOpenOutlineFirst, fitView, clampManualZoom, stepManualZoom, isOverviewZoom, FIT_MIN_ZOOM } from "./fit.ts";
 
 const smallFile = {
   langs: ["en", "vi"],
