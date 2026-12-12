@@ -112,7 +112,7 @@ test("ADR 0108 lat B: label-on-line eligibility by preset, depth, leaf, accessor
   const meadow = builtinStylesheetById("meadow-wind").branchStyle;
   const steam = builtinStylesheetById("steamboat-ink").branchStyle;
   const plain = { parent: 1, done: null };
-  // Meadow (ADR 0111): depth >= 1 any node on the line; root stays boxed/solid
+  // Meadow (ADR 0114): depth >= 1 any node on the line; root stays boxed/solid
   assert.equal(isLabelOnLine(meadow, { parent: 0, done: null }, 0, false), false);
   assert.equal(isLabelOnLine(meadow, plain, 1, false), true);
   assert.equal(isLabelOnLine(meadow, plain, 2, false), true);
@@ -175,7 +175,7 @@ test("ADR 0108 lat B: variant is preset data only, never a Topic field", () => {
   }
 });
 
-test("ADR 0111 lat C: Lantern drooping swag + bead at lowest point + dotted leaf, endpoints fixed", () => {
+test("ADR 0114 lat C: Lantern drooping swag + bead at lowest point + dotted leaf, endpoints fixed", () => {
   const st = builtinStylesheetById("lantern-night").branchStyle;
   assert.equal(st.family, "lantern"); assert.equal(st.dashLeaf, true);
   const base = { parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:11, descendantCount:0, style:st, presetId:"lantern-night" };
@@ -186,7 +186,7 @@ test("ADR 0111 lat C: Lantern drooping swag + bead at lowest point + dotted leaf
   assert.deepEqual(leaf.p0, plain.p0); assert.deepEqual(leaf.p3, plain.p3);
   assert.ok(leaf.p1.y > plain.p1.y || leaf.p2.y > plain.p2.y, "sag moves controls down");
   assert.ok(leaf.jitter.sag >= 0 && leaf.jitter.sag < 1);
-  // bead at cubic lowest point (ADR 0111), guarded away from endpoints
+  // bead at cubic lowest point (ADR 0114), guarded away from endpoints
   const low = cubicLowestPoint(leaf);
   assert.ok(low.t >= 0.15 && low.t <= 0.85);
   assert.deepEqual(leaf.ornament.at, low.at);
@@ -260,7 +260,7 @@ test("ADR 0108 lat C: Headquarters straight + star at midpoint; Royal/Steamboat 
 const MEADOW = builtinStylesheetById("meadow-wind").branchStyle;
 const longGeo = (extra={}) => connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:300,y:80,width:100,height:40}, mode:"auto", childId:7, descendantCount:0, style:MEADOW, presetId:"meadow-wind", childDepth:1, ...extra });
 
-test("ADR 0111: taper root 12px -> tip ~2px filled path, uneven edges", () => {
+test("ADR 0114: taper root 12px -> tip ~2px filled path, uneven edges", () => {
   assert.equal(MEADOW.taper, true);
   assert.equal(taperRootWidth(2), 12); assert.equal(taperRootWidth(9), TAPER_MAX_WIDTH);
   let prev=Infinity; for(let i=0;i<=24;i++){const w=taperWidthAt(12,2,i/24); assert.ok(w<=prev && w>=2); prev=w;}
@@ -320,7 +320,7 @@ test("ADR 0108 lat D1: Steamboat wobble only, seeded, endpoints fixed, ~2 quadra
   assert.deepEqual(connectorPoints(plain,4)[0], plain.p0);
 });
 
-test("ADR 0111 gap: bead at lowest point when asymmetric (seed-determined)", () => {
+test("ADR 0114 gap: bead at lowest point when asymmetric (seed-determined)", () => {
   const st = builtinStylesheetById("lantern-night").branchStyle;
   let found = null;
   for (let id = 1; id <= 200 && !found; id++) {

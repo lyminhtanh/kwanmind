@@ -38,7 +38,7 @@ export interface BranchStyle {
   /** Headquarters only (ADR 0108 gap): depth-1 connector uses the preset's
    *  neutral line colour instead of the branch colour. */
   neutralRootLine?: boolean;
-  /** ADR 0111: amplify seeded control-point jitter so asymmetry is visible by eye. Endpoints/layout untouched. */
+  /** ADR 0114: amplify seeded control-point jitter so asymmetry is visible by eye. Endpoints/layout untouched. */
   asym?: boolean;
 }
 
@@ -69,7 +69,7 @@ export function connectorLineColor(
   return style.neutralRootLine && depth === 1 ? neutralLine : branchLine;
 }
 
-/** ADR 0111 taper constants (amends ADR 0109's ~4px ceiling per designer mockup). */
+/** ADR 0114 taper constants (amends ADR 0109's ~4px ceiling per designer mockup). */
 export const TAPER_MAX_WIDTH = 12.0;
 export const TAPER_ROOT_BONUS = 1.2;
 export const TAPER_ROOT_WIDTH = 12.0;

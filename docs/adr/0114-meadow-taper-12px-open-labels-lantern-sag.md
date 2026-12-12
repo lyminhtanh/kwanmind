@@ -1,4 +1,4 @@
-# ADR 0111: Meadow brush taper 12px + no-box level-1, Lantern visible sag — amends ADR 0108/0109
+# ADR 0114: Meadow brush taper 12px + no-box level-1, Lantern visible sag — amends ADR 0108/0109
 
 Status: Accepted (audit-stylesheets-2026-12-12/A-meadow-lantern, designer mockup)
 

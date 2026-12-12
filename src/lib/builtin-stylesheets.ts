@@ -32,7 +32,7 @@ export interface BuiltinStylesheet {
    *  which keep the pre-0108 behaviour (2px, no jitter) via
    *  DEFAULT_BRANCH_STYLE in branch-geometry.ts. */
   branchStyle?: BranchStyle;
-  /** ADR 0111: solid oval root paint (bg+text). Absent = legacy root paint. */
+  /** ADR 0114: solid oval root paint (bg+text). Absent = legacy root paint. */
   rootSolid?: { bg: string; text: string };
 }
 
