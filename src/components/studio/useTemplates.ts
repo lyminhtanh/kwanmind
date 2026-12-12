@@ -1,7 +1,8 @@
 "use client";
 
 import type { Dispatch, SetStateAction } from "react";
-import { addLibraryEntry, withActiveState, type LibraryState, type MapState, type Topic } from "@/lib/mindmap";
+import { addLibraryEntry, withActiveState, type MapState, type Topic } from "@/lib/mindmap";
+import {type LibraryState} from "@/lib/library";
 import type { WelcomeSeen } from "@/lib/welcome";
 import {
   buildMapStateFromUserTemplate,
