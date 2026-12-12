@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {addCrossLink, addLibraryEntry, addSibling, addTopic, autoLayout, topDownLayout, balancedLayout, setTopicColor, setTopicColorForBranch, OUTLINE_FIRST_HEIGHT_RATIO, OUTLINE_FIRST_WIDTH_RATIO, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, parseMindmap, parseMindmapDetailed, setTopicShape, topicShapeRadius, topicShapeInset, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, normalizeExternalUrl, setTopicUrl, setText, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
+import {addCrossLink, addLibraryEntry, addSibling, addTopic, autoLayout, topDownLayout, balancedLayout, setTopicColor, setTopicColorForBranch, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, parseMindmap, parseMindmapDetailed, setTopicShape, topicShapeRadius, topicShapeInset, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, normalizeExternalUrl, setTopicUrl, setText, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
 import {normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS} from "./topic-color.ts";
 import {blankState, libraryFromMap, sampleLibrary, sampleState} from "./sample.ts";
 import {childrenOf, hiddenDescendantCount, getTopic} from "./tree.ts";
-import { boundsOfSized, FIT_MIN_ZOOM, clampManualZoom, fitView, isOverviewZoom, shouldOpenOutlineFirst, stepManualZoom } from "./fit.ts";
+import { boundsOfSized, FIT_MIN_ZOOM, clampManualZoom, fitView, isOverviewZoom, shouldOpenOutlineFirst, stepManualZoom, OUTLINE_FIRST_HEIGHT_RATIO, OUTLINE_FIRST_WIDTH_RATIO } from "./fit.ts";
 import { radialLayout, RADIAL_RING_GAP } from "./radial-layout.ts";
 import { normalizeLayoutMode, topicSize } from "./layout-mode.ts";
 import { flattenOutline } from "./outline-flatten.ts";
