@@ -39,6 +39,7 @@ export function balancedLayoutOne(state: MapState, maxLevel: number, opts: AutoL
         (opts.showSecondFor ? opts.showSecondFor(n) : (opts.showSecond ?? maxLevel > 1)),
       editing: opts.editingId === n.id,
       leafPad: opts.leafPad,
+      subtitleWrap2: opts.subtitleWrap2,
       isLeaf: childrenOf(state, n.id).length === 0,
     });
   const kidsOf = (n: Topic): Topic[] =>

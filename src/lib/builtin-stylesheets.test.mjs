@@ -147,6 +147,11 @@ test("presetPreview paints a real mini-map from preset data only (bg, root, 3 br
   }
 });
 
+test("ADR 0119 subtitleWrap2 locks on exactly the six designer presets (original ten keep 1-line subtitle)", async () => {
+  const { BUILTIN_STYLESHEETS: sheets } = await import("./builtin-stylesheets.ts");
+  const on = sheets.filter((s) => s.branchStyle?.subtitleWrap2).map((s) => s.id).sort();
+  assert.deepEqual(on, ["headquarters", "lantern-night", "meadow-wind", "royal-twilight", "steamboat-ink", "toy-room"]);
+});
 import { nodePaint, buildMapSvg } from "./export-image.ts";
 import { resolveDepthPaint, cssRadii, roundedRectPathAsym } from "./branch-geometry.ts";
 import { assignBranchColors } from "./style-sheet.ts";

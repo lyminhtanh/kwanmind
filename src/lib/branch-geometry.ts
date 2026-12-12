@@ -52,6 +52,10 @@ export interface BranchStyle {
   hardShadow?: boolean;
   /** Asym presets: leaf nodes get +8px width where the renderer sizes by label. */
   leafPad8?: boolean;
+  /** ADR 0119: second-language subtitle wraps to at most 2 lines (ellipsis
+   *  on line 2 when it exceeds them). Preset-locked, designer presets only;
+   *  absent = the original single-line subtitle, height unchanged. */
+  subtitleWrap2?: boolean;
   // ---- ADR 0118 PR-0 foundation (all optional; absent = exact legacy paint) ----
   /** Spec-exact preset: shadeByLevel must NOT be applied implicitly (legacy presets only). */
   specExact?: boolean;

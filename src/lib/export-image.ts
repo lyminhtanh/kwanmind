@@ -125,6 +125,7 @@ export function exportNodeSizes(
         parentIsRoot: getTopic(state, n.parent)?.parent === 0,
         showSecond: opts.showSecond ?? opts.maxLevel > 1,
         leafPad: "branchStyle" in opts ? opts.branchStyle?.leafPad8 : undefined,
+        subtitleWrap2: "branchStyle" in opts ? opts.branchStyle?.subtitleWrap2 : undefined,
         isLeaf: childrenOf(state, n.id).length === 0,
       }),
     );
@@ -146,6 +147,15 @@ function escXml(s: string): string {
 /** One-line label: truncate with an ellipsis past `max` characters. */
 export function truncateLabel(text: string, max = 26): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+/** ADR 0119: subtitle lines for export renderers. Legacy = the single
+ *  truncated line. Wrap2 (auto-like layouts only) = wrapLines capped at 2
+ *  lines at the subtitle measure (availChars + 8); past line 2 the wrap
+ *  ends line 2 with an ellipsis — the >60-char spirit of spec C15/R6. */
+export function subtitleExportLines(text: string, availChars: number, wrap2: boolean): string[] {
+  if (!wrap2) return [truncateLabel(text, Math.max(8, availChars + 8))];
+  return wrapLines(text, Math.max(8, availChars + 8), 2);
 }
 
 function fmt(n: number): string {
@@ -288,7 +298,9 @@ function nodeSvg(
     Math.floor((size.width - (textX - x) - 12 - topicShapeInset(effShape) - (hasKids ? 18 : 0)) / 7),
   );
   const primaryLines = wrapLines(primary, availChars, autoLike ? 3 : 1);
-  const blockH = primaryLines.length * 18 + (showSub ? 14 : 0);
+  const subWrap2 = autoLike && !!opts.branchStyle?.subtitleWrap2;
+  const subLinesArr = showSub && otherLang ? subtitleExportLines(n.text[otherLang], availChars, subWrap2) : [];
+  const blockH = primaryLines.length * 18 + subLinesArr.length * 14;
   const imgH = size.imageHeight ?? 0;
   const blockTop = y + imgH + Math.max(4, (size.height - imgH - blockH) / 2);
 
@@ -332,11 +344,11 @@ function nodeSvg(
   primaryLines.forEach((line, i) => {
     svg += `<text${tiltAttr} x="${fmt(textX)}" y="${fmt(blockTop + 13 + i * 18)}" font-size="${role !== "leaf" ? 14 : 12}" data-role="${role}" fill="${paint.text}">${escXml(line)}</text>`;
   });
-  if (showSub && otherLang) {
+  subLinesArr.forEach((line, i) => {
     svg += paint.subColor
-      ? `<text x="${fmt(textX)}" y="${fmt(blockTop + primaryLines.length * 18 + 11)}" font-size="11" fill="${paint.subColor}">${escXml(truncateLabel(n.text[otherLang], Math.max(8, availChars + 8)))}</text>`
-      : `<text x="${fmt(textX)}" y="${fmt(blockTop + primaryLines.length * 18 + 11)}" font-size="11" fill="${paint.text}" opacity="0.7">${escXml(truncateLabel(n.text[otherLang], Math.max(8, availChars + 8)))}</text>`;
-  }
+      ? `<text x="${fmt(textX)}" y="${fmt(blockTop + primaryLines.length * 18 + 11 + i * 14)}" font-size="11" fill="${paint.subColor}">${escXml(line)}</text>`
+      : `<text x="${fmt(textX)}" y="${fmt(blockTop + primaryLines.length * 18 + 11 + i * 14)}" font-size="11" fill="${paint.text}" opacity="0.7">${escXml(line)}</text>`;
+  });
 
   if (hasKids) {
     svg += `<circle cx="${fmt(x + size.width - 11)}" cy="${fmt(y + size.height / 2)}" r="7" fill="none" stroke="${paint.text}" stroke-width="1" opacity="0.7"/>`;
