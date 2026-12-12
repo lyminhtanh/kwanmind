@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { patch } from "./patch.ts";
-import { blankState } from "./mindmap.ts";
+import {blankState} from "./sample.ts";
 
 test("patch applies changes to matching node only, immutably", () => {
   const s = blankState("T");

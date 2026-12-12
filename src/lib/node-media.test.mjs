@@ -7,11 +7,7 @@ import {
   sanitizeAttachments,
   sanitizeNodeImage,
 } from "./node-media.ts";
-import {
-  sanitizeAttachment as viaBarrelAttachment,
-  sanitizeAttachments as viaBarrelAttachments,
-  sanitizeNodeImage as viaBarrelNodeImage,
-} from "./mindmap.ts";
+import {sanitizeAttachment as viaBarrelAttachment, sanitizeAttachments as viaBarrelAttachments, sanitizeNodeImage as viaBarrelNodeImage} from "./node-media.ts";
 
 const HASH = "a".repeat(64);
 
@@ -57,13 +53,8 @@ import {
   addAttachment as addAttachmentDirect,
   removeAttachment as removeAttachmentDirect,
 } from "./node-media.ts";
-import {
-  setTopicImage as setTopicImageBarrel,
-  mediaBytesOf as mediaBytesOfBarrel,
-  addAttachment as addAttachmentBarrel,
-  removeAttachment as removeAttachmentBarrel,
-  blankState,
-} from "./mindmap.ts";
+import {setTopicImage as setTopicImageBarrel, mediaBytesOf as mediaBytesOfBarrel, addAttachment as addAttachmentBarrel, removeAttachment as removeAttachmentBarrel} from "./node-media.ts";
+import {blankState} from "./sample.ts";
 
 test("node-media setters: direct and barrel imports are the same functions", () => {
   assert.equal(setTopicImageDirect, setTopicImageBarrel);

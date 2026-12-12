@@ -131,14 +131,20 @@ docs(adr): ADR 0104 §9 lát 7 — không blur/gradient, độ sâu bằng token
 refactor(0097 L6): extract NodeEditField from inline editing JSX ([PR #427](https://github.com/lyminhtanh/kwanmind/pull/427)),
 docs(changelog): bổ sung Unreleased cho các tính năng đã gộp sau v1.2.0 ([PR #428](https://github.com/lyminhtanh/kwanmind/pull/428)),
 docs(adr): ADR 0097 progress 26 — PRs 413-427 ([PR #429](https://github.com/lyminhtanh/kwanmind/pull/429)).
-Cập nhật Tiến độ 29 (PR này, đọc lúc 2026-12-12 bằng `gh`): PR #424–#435 đã MERGED,
-[PR #437](https://github.com/lyminhtanh/kwanmind/pull/437) 0097 L6: tach node-drag listeners (applyDrop) và
-[PR #440](https://github.com/lyminhtanh/kwanmind/pull/440) refactor(0097 L3): extract shared types to src/lib/types.ts cũng đã MERGED.
-Đang mở (đọc lúc 2026-12-12, `gh`): [PR #436](https://github.com/lyminhtanh/kwanmind/pull/436) refactor(0097 slice25): move auto/topDown/balanced wrappers to engine files,
+Cập nhật Tiến độ 30 (PR này, đọc lúc 2026-12-12 bằng `gh`): PR #424–#443 đã MERGED, gồm
+[PR #436](https://github.com/lyminhtanh/kwanmind/pull/436) refactor(0097 slice25): move auto/topDown/balanced wrappers to engine files,
+[PR #437](https://github.com/lyminhtanh/kwanmind/pull/437) 0097 L6: tach node-drag listeners (applyDrop),
 [PR #438](https://github.com/lyminhtanh/kwanmind/pull/438) refactor(0097-l3) direct fit imports, drop fit barrel re-export,
 [PR #439](https://github.com/lyminhtanh/kwanmind/pull/439) fix(edit): keep edit actions inside the editing node slot,
+[PR #440](https://github.com/lyminhtanh/kwanmind/pull/440) refactor(0097 L3): extract shared types to src/lib/types.ts,
 [PR #441](https://github.com/lyminhtanh/kwanmind/pull/441) refactor(0097 L3): drop zero-consumer barrel re-exports from mindmap.ts,
-[PR #442](https://github.com/lyminhtanh/kwanmind/pull/442) refactor(0097 L3): cut small-consumer groups from mindmap barrel.
+[PR #442](https://github.com/lyminhtanh/kwanmind/pull/442) refactor(0097 L3): cut small-consumer groups from mindmap barrel và
+[PR #443](https://github.com/lyminhtanh/kwanmind/pull/443) docs(adr): ADR 0097 progress 29 — PRs 424-442.
+Đang mở (đọc lúc 2026-12-12, `gh`): [PR #444](https://github.com/lyminhtanh/kwanmind/pull/444) refactor(0097 L3): cut due/presentation/outline-search/visibility/library groups from mindmap barrel,
+[PR #445](https://github.com/lyminhtanh/kwanmind/pull/445) feat(theme): thêm 6 preset designer, 10 lên 16 preset (ADR 0107),
+[PR #446](https://github.com/lyminhtanh/kwanmind/pull/446) chore: remove Vercel linkage completely,
+[PR #448](https://github.com/lyminhtanh/kwanmind/pull/448) refactor(0097-l6): tach clipboard paste, deleteMap, createShareLink khoi mindmap-studio.
+[PR #447](https://github.com/lyminhtanh/kwanmind/pull/447) refactor(0097 L3 mid1): cut tree/sample/node-media/topic-color from mindmap barrel đã CLOSED chưa merged.
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 

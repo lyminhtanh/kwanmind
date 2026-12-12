@@ -8,7 +8,10 @@
 // Attachments (ADR 0042): only attachmentRefs (relative names) likewise;
 // import leaves attachments empty, bytes never travel in OPML.
 
-import { autoLayout, childrenOf, cloneState, mapTitle, MAX_LEVEL, rootsOf } from "./mindmap.ts";
+import {childrenOf} from "./tree.ts";
+import {mapTitle} from "./sample.ts";
+import {autoLayout, MAX_LEVEL} from "./mindmap.ts";
+import {cloneState, rootsOf} from "./tree.ts";
 import type { MapState, Topic } from "./types.ts";
 
 export const OPML_MAX_BYTES = 2 * 1024 * 1024;

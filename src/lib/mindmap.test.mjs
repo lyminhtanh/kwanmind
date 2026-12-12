@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addCrossLink, addLibraryEntry, addSibling, addTopic, autoLayout, topDownLayout, balancedLayout, setTopicColor, setTopicColorForBranch, normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS, blankState, OUTLINE_FIRST_HEIGHT_RATIO, OUTLINE_FIRST_WIDTH_RATIO, childrenOf, hiddenDescendantCount, expandAncestors, getTopic, libraryFromMap, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, parseMindmap, parseMindmapDetailed, setTopicShape, topicShapeRadius, topicShapeInset, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, sampleLibrary, sampleState, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, normalizeExternalUrl, setTopicUrl, wrapLines, setText, countHiddenSearchMatches, withActiveState } from "./mindmap.ts";
+import {addCrossLink, addLibraryEntry, addSibling, addTopic, autoLayout, topDownLayout, balancedLayout, setTopicColor, setTopicColorForBranch, OUTLINE_FIRST_HEIGHT_RATIO, OUTLINE_FIRST_WIDTH_RATIO, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, parseMindmap, parseMindmapDetailed, setTopicShape, topicShapeRadius, topicShapeInset, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, normalizeExternalUrl, setTopicUrl, setText, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
+import {normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS} from "./topic-color.ts";
+import {blankState, libraryFromMap, sampleLibrary, sampleState} from "./sample.ts";
+import {childrenOf, hiddenDescendantCount, getTopic} from "./tree.ts";
 import { boundsOfSized, FIT_MIN_ZOOM, clampManualZoom, fitView, isOverviewZoom, shouldOpenOutlineFirst, stepManualZoom } from "./fit.ts";
 import { radialLayout, RADIAL_RING_GAP } from "./radial-layout.ts";
 import { normalizeLayoutMode, topicSize } from "./layout-mode.ts";
 import { flattenOutline } from "./outline-flatten.ts";
-import { nodeSizeFor } from "./node-size.ts";
+import { nodeSizeFor, wrapLines } from "./node-size.ts";
 import { librarySearchRank, LIBRARY_SEARCH_MAX_RESULTS } from "./library-search.ts";
 import { serializeMindmap } from "./serialize.ts";
 import { applyFindReplace, countFindReplace, listFindMatches, foldForSearch, highlightIntervals, searchOutline, searchOutlineDetailed } from "./outline-search.ts";
@@ -1382,7 +1385,7 @@ test("ADR 0061 nodeRole from tree position, not level field", async () => {
   }
 });
 test("ADR 0061 root auto width ceiling 420, others 320, free unchanged", async () => {
-  const { nodeSizeFor, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT } = await import("./mindmap.ts");
+  const { nodeSizeFor, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT } = await import("./node-size.ts");
   const { topicSize } = await import("./layout-mode.ts");
   const s = sampleState();
   const long = "x".repeat(80);
@@ -1403,7 +1406,7 @@ test("ADR 0062 export fonts stay 12/14; auto width measures branch at 8px/char, 
   assert.equal(nodeSizeFor({ id: 1, parent: 0, text: { en: long } }).width, 48 + 30 * 8);
 });
 test("treeNavTarget: → first child, ← parent, ↑/↓ siblings, edges stay", async () => {
-  const { treeNavTarget } = await import("./mindmap.ts");
+  const { treeNavTarget } = await import("./tree.ts");
   const s = sampleState();
   const kids = childrenOf(s, 1);
   assert.ok(kids.length >= 2);

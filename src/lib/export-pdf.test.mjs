@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildMapSvg, STAGE_EXPORT_PALETTES } from "./export-image.ts";
 import { pdfPageBounds } from "./export-pdf.ts";
-import { autoLayout, blankState, sampleState, topDownLayout, balancedLayout } from "./mindmap.ts";
+import {autoLayout, topDownLayout, balancedLayout} from "./mindmap.ts";
+import {blankState, sampleState} from "./sample.ts";
 import { nodeSizeFor } from "./node-size.ts";
 import { visibleTopics } from "./visibility.ts";
 

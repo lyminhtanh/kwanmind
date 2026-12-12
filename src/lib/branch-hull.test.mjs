@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoLayout, balancedLayout, sampleState, setCollapsed, topDownLayout } from "./mindmap.ts";
+import {autoLayout, balancedLayout, setCollapsed, topDownLayout} from "./mindmap.ts";
+import {sampleState} from "./sample.ts";
 import { radialLayout } from "./radial-layout.ts";
 import { topicSize } from "./layout-mode.ts";
 import { branchHulls } from "./visibility.ts";
