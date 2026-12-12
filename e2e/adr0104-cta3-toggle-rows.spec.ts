@@ -92,6 +92,9 @@ test("CTA-3: ⋯ menu toggle rows (Ngăn chi tiết, Đọc to) are clean rows a
 test("CTA-3: detail panel study toggles are clean rows and still toggle", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 844 });
   await page.goto("/");
+  // Seed opens in Outline; on mobile the detail rail is not shown over the
+  // Outline (outline-audit mục 6), so exercise the rail from the Map view.
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
   const group = page.getByTestId("study-focus-group");

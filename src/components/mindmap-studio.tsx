@@ -494,6 +494,8 @@ export function MindmapStudio() {
     setDragSheetH(null);
   };
   const toggleRail = () => (railOpen ? closeRail() : openRail());
+  // Audit Outline mục 6: trên mobile Dàn ý chiếm toàn bộ chiều cao xem, Ngăn chi tiết không hiện đè nửa dưới cây (rail-open bị kìm ở nơi render).
+  const railShown = railOpen && !(view === "outline" && narrow480);
   const gripMovedRef = useRef(false);
   const [ioText, setIoText] = useState("");
   const [shareOver, setShareOver] = useState<{ length: number; overBy: number; max: number } | null>(null);
@@ -3895,7 +3897,7 @@ export function MindmapStudio() {
       <section className="km-section" aria-label="Kwanmind studio">
         {focusMode ? null : (<>
         {view === "outline" ? (
-          <div className="km-bar km-actions">
+          <div className="km-bar km-actions km-ol-toolbar">
             <span className="km-searchbox">
               <input
                 ref={searchInputRef}
@@ -4025,7 +4027,7 @@ export function MindmapStudio() {
         </>)}
 
         <div
-          className={`km-wrap${railOpen ? " rail-open" : ""}`}
+          className={`km-wrap${railShown ? " rail-open" : ""}`}
           style={{ ["--rail-w" as string]: `${effRailWidth}px` } as React.CSSProperties}
         >
           <div className="km-stagewrap" style={{ minWidth: 0, minHeight: 0, height: "100%" }}>
@@ -4781,6 +4783,15 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 hiddenSearchLabel={t.hiddenSearchMatches}
                 expandDetailLabel={t.expandDetailOne}
                 onExpandDetail={() => trackLevelChange(Math.min(3, maxLevel + 1))}
+                showAllLevelsLabel={t.showAllLevels}
+                onShowAllLevels={() => trackLevelChange(3)}
+                childCountLabel={t.outlineChildCount}
+                collapseBranchLabel={t.outlineCollapseBranch}
+                expandBranchLabel={t.outlineExpandBranch}
+                editTopicLabel={t.outlineEditTopic}
+                keysHint={t.outlineKeysHint}
+                searchResultsLabel={t.outlineSearchResults}
+                selectedTopicLabel={t.outlineSelectedTopic}
                 selectedId={sel}
                 locked={locked}
                 onSelect={pick}
@@ -4837,7 +4848,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
 
           </div>
 
-          {railOpen ? (
+          {railShown ? (
             <button
               className="km-scrim"
               aria-label={t.closeRail}
