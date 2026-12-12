@@ -1,5 +1,5 @@
 // Public base path, inlined at build time from next.config.ts:
-// "" on Vercel (served at the domain root) and "/kwanmind" on GitHub
+// "" on Cloudflare Pages (served at the domain root) and "/kwanmind" on GitHub
 // Pages (served under the repo subpath). Absolute public URLs built
 // with basePathUrl() therefore work on both deployments unchanged.
 const raw = process.env.NEXT_PUBLIC_BASE_PATH ?? "";

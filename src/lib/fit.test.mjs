@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 // ADR 0097 slice 6: fit/zoom + outline-first helpers moved verbatim to
-// ./fit.ts; ./mindmap.ts re-exports them. This pins the direct path.
+// ./fit.ts directly (barrel re-export removed in L3 fit slice).
 import {
   FIT_INSETS,
   boundsOfSized,
@@ -11,17 +11,7 @@ import {
   shouldOpenOutlineFirst,
   stepManualZoom,
 } from "./fit.ts";
-import {
-  FIT_INSETS as barrelInsets,
-  boundsOfSized as viaBarrelBounds,
-  fitView as viaBarrelFit,
-} from "./mindmap.ts";
 
-test("fit.ts: direct and barrel imports are identical", () => {
-  assert.equal(fitView, viaBarrelFit);
-  assert.equal(boundsOfSized, viaBarrelBounds);
-  assert.equal(FIT_INSETS, barrelInsets);
-});
 
 test("fit.ts: clampManualZoom clamps to [0.3, 2]", () => {
   assert.equal(clampManualZoom(0.1), 0.3);

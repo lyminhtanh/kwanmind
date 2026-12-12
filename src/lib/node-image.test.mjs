@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  sanitizeNodeImage, serializeMindmap, parseMindmapDetailed, setTopicImage,
-  topicSize, mediaBytesOf, NODE_IMAGE_H, NODE_IMAGE_MAX_BYTES,
-} from "./mindmap.ts";
+import {sanitizeNodeImage, parseMindmapDetailed, setTopicImage, mediaBytesOf, NODE_IMAGE_H, NODE_IMAGE_MAX_BYTES} from "./mindmap.ts";
+import {serializeMindmap} from "./serialize.ts";
+import {topicSize} from "./layout-mode.ts";
 import { buildOpml } from "./opml.ts";
 
 // node-image.ts browser adapter is exercised via sanitizeNodeImage (shared

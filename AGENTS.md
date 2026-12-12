@@ -34,8 +34,8 @@
 
 ## Secrets
 
-- Never commit `.env*` or tokens. Vercel secrets live in GitHub Actions
-  secrets (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
+- Never commit `.env*` or tokens. Deploy secrets live only in GitHub
+  Actions secrets for Cloudflare Pages; never commit them.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

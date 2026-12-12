@@ -25,7 +25,7 @@
 
 const VERSION = 1;
 const SCHEMA_VERSION = 1;
-const DEFAULT_ORIGINS = ["https://kwanmind.vercel.app", "https://lyminhtanh.github.io"];
+const DEFAULT_ORIGINS = ["https://kwanmind.pages.dev", "https://lyminhtanh.github.io"];
 const MAX_BATCH = 20;
 const MAX_EVENT_BYTES = 2048;
 const DAILY_CAP_PER_ERROR_KEY = 1000;
