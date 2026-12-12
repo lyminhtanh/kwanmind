@@ -285,6 +285,7 @@ test("ADR 0109: self-intersecting hairpin outline detected (fallback predicate)"
   assert.equal(outlineSelfIntersects(o.points), true);
   const g=longGeo(); assert.equal(outlineSelfIntersects(g.taper.points), false);
   assert.ok(cubicLength(hairpin)>=TAPER_MIN_LENGTH);
+});
 test("ADR 0108 lat D1: Steamboat wobble only, seeded, endpoints fixed, ~2 quadratic segs", () => {
   const st = builtinStylesheetById("steamboat-ink").branchStyle;
   assert.equal(st.wobble, true); assert.equal(st.wBase, 2.5);

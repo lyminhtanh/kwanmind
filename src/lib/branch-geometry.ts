@@ -409,6 +409,7 @@ export function outlineSelfIntersects(points: readonly Pt[]): boolean {
     if (segsCross(points[i], points[(i + 1) % n], points[j], points[(j + 1) % n])) return true;
   }
   return false;
+}
 /** Sampled polyline for PDF (shared geometry): straight/jointed use their
  *  points, wobbly samples its two quadratics, cubic samples the Bézier. */
 export function connectorPoints(g: ConnectorGeometry, segments = 24): Pt[] {
