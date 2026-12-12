@@ -169,6 +169,72 @@ tỉnh quê mình, gắn ảnh thật), không phải bài giảng phải đọc
 4. `done` sẵn ở 2 lá (§5): giữ nguyên cả hai, hay chỉ một để bản mẫu trông "chưa học"
    hơn với người mới hoàn toàn?
 
+## 8. Bổ sung (chốt ở phiên PO hình ảnh v2): giữ không ảnh chụp trong bản mẫu v2
+
+Phiên PO này (docs-only) chốt câu hỏi mở §7.1 cho phạm vi **v2**; đối chiếu code
+hiện tại trên `origin/main` (`src/lib/sample.ts`, `src/lib/node-media.ts`,
+`src/lib/node-image.ts`, `src/lib/export-image.ts`, `src/lib/export-pdf.ts`).
+
+### 8.1 Bằng chứng kỹ thuật (đã kiểm chứng trong code)
+
+- **Ảnh trong node không đi trong File bản đồ.** `SAMPLE_FILE` là JSON thuần; trường
+  `im:{r,h,b,w,ht,m}` chỉ là ref tương đối, blob sống trong IndexedDB
+  `kwanmind-media` của từng máy (ADR 0038). Gán `im` vào mẫu mà không có cơ chế seed
+  sẽ ra "node không ảnh" trên mọi máy mới — đúng hành vi hiện tại, nhưng là ảnh
+  hỏng trá hình ở lần mở đầu.
+- **Định dạng ảnh node bị khoá cứng:** `sanitizeNodeImage` (`node-media.ts`) chỉ
+  chấp nhận `image/jpeg` | `image/webp`, mỗi ảnh ≤ 2 MB (`NODE_IMAGE_MAX_BYTES`),
+  cạnh dài ≤ 1600px (`NODE_IMAGE_MAX_EDGE`), ref là tên file trần. SVG vẽ trong
+  repo và PNG đều **không lọt** vào đường ảnh node hiện tại; muốn dùng phải có bước
+  raster hoá sang JPEG/WebP ở thời điểm seed (một cơ chế mới, không tồn tại).
+- **Ngân sách media toàn bản đồ** là 50 MB (`MEDIA_BUDGET_BYTES`, `node-image.ts`)
+  cho ảnh + đính kèm cộng lại — ảnh mẫu seeded sẽ ăn vào ngân sách của người dùng
+  thật nếu không đặt trần riêng.
+- **Export đã sẵn sàng:** PNG (`export-image.ts`, `nodeImages` data URL) và PDF
+  (`export-pdf.ts`, pdf-lib `drawImage`) đều nhúng ảnh node khi có. Tức là nếu một
+  ngày có seed thật, ảnh sẽ xuất hiện trên PNG/PDF mà không cần sửa export — và
+  ngược lại, hiện tại không có ảnh nào đểexport, đúng thiết kế v1.
+
+### 8.2 Quyết định cho v2 (chốt)
+
+1. **Giữ nguyên §3: bản mẫu v2 không có ảnh chụp, không có ảnh tự sinh.** "Hình
+   ảnh" của v2 = Biểu tượng (`flag/star/heart/people/target`, tập đóng ADR 0010) +
+   Nhãn màu 3 miền (§2), dùng chung cho canvas/Dàn ý/PNG/PDF như hiện tại. Node
+   nào cũng **không** gắn ảnh — kể cả các địa danh chính. Ngăn chi tiết ›
+   "Ảnh & liên kết" để trống đúng sự thật (§3).
+2. **Không tải ảnh từ mạng** cho bản mẫu ở bất kỳ phiên nào chưa chốt nguồn: chưa
+   có nguồn nào trong tầm soát được (tên tác giả/giấy phép từng ảnh, tính ổn định
+   của file, offline) để đưa vào một hằng số trong repo. Hotlink bị cấm (§3).
+3. **Lý do giữ không ảnh ở v2** (không phải "chưa có thời gian vẽ"):
+   (a) đường ảnh node không nhận SVG/PNG nên ảnh tự sinh trong repo vẫn cần một
+   cơ chế seed blob JPEG/WebP mới (đếm hash, ghi IndexedDB, xử lý máy đã có bản
+   mẫu cũ, SSR bỏ qua) — đó là một ADR + PR code riêng, không phải việc của bản
+   mẫu; (b) seed chạy đúng lúc mở app lần đầu, mọi chậm trễ/giật ở đó đều tính
+   vào ấn tượng đầu — trong khi giá trị chính của bản mẫu (§6) là mở ngay và
+   hiểu trong 1 phút; (c) nguồn ảnh hợp lệ duy nhất hiện nay, tự vẽ trong repo,
+   chưa tồn tại dưới dạng asset (chỉ có icon nét đóng, không có minh hoạ địa
+   danh). Chốt v2 không ảnh là chốt "không giả vờ", không phải chốt "không bao
+   giờ".
+
+### 8.3 Điều kiện xét lại (đóng §7.1 thành backlog có điều kiện)
+
+Chỉ mở lại khi đủ cả bốn điều kiện, trong một ADR riêng về seed media:
+
+1. Có cơ chế seed blob lúc tạo bản mẫu lần đầu (ghi `im` + blob JPEG/WebP đã
+   raster hoá vào `kwanmind-media`, idempotent trên máy đã có bản mẫu cũ, bỏ qua
+   an toàn ở SSR), kèm test neo cây mẫu như §Consequences.
+2. Nguồn ảnh đóng gói trong repo, tự vẽ hoặc giấy phép rõ từng file, chạy offline
+   hoàn toàn; **không** hotlink, không tải lúc chạy.
+3. Trần dung lượng riêng cho mẫu: **≤ 6 ảnh, mỗi ảnh ≤ 150 KB sau raster, tổng
+   ≤ 1 MB** (nằm trong ngân sách 50 MB sẵn có, không cạnh tranh với ảnh người
+   dùng tự thêm). Nếu vượt trần này thì cắt số lượng node, không tăng trần.
+4. Danh sách node ứng viên nếu xét lại (địa danh chính trước, đặc sản/lễ hội
+   sau): Vịnh Hạ Long, Phố cổ và hồ Hoàn Kiếm, Cố đô Huế, Biển Mỹ Khê và Ngũ
+   Hành Sơn, Chợ Bến Thành và Nhà thờ Đức Bà, Chợ nổi Cái Răng. Ảnh (khi có)
+   mặc nhiên xuất hiện trên PNG/PDF export theo §8.1, không cần cờ riêng.
+
+§7.1 đóng ở mức trên; §7.2–§7.4 không đổi.
+
 ## Consequences
 
 - Việc thay `SAMPLE_FILE` (và các test đang neo vào cây "Next Token Prediction" như
