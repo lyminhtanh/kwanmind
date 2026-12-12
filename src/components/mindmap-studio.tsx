@@ -763,6 +763,7 @@ export function MindmapStudio() {
         const idx = Math.min(presentIndex, presentation.steps.length - 1);
         const virtual = presentationVirtualState(presentation.snapshotState, presentation.steps, idx, presentation.scopeRootId);
         const layoutOpts = {
+          editingId: editing,
           primaryLang: presentation.lang,
           secondLang: presentation.snapshotState.langs.find((c) => c !== presentation.lang) ?? null,
           showSecondFor: showSecondLine,
@@ -781,6 +782,7 @@ export function MindmapStudio() {
   const displayMap = presentLayoutMap
     ?? (mode === "auto" || mode === "topdown" || mode === "balanced" || mode === "radial"
       ? (mode === "auto" ? autoLayout : mode === "topdown" ? topDownLayout : mode === "balanced" ? balancedLayout : radialLayout)(map, maxLevel, {
+          editingId: editing,
           primaryLang: curLang,
           secondLang: secondLangCode,
           showSecondFor: showSecondLine,
@@ -793,6 +795,7 @@ export function MindmapStudio() {
       secondLang: secondLangCode,
       parentIsRoot: getTopic(displayMap, n.parent)?.parent === 0,
       showSecond: showSecondLine(n),
+      editing: editing === n.id,
     });
   const visible = visibleTopics(displayMap, presentation ? presentation.maxLevel : maxLevel);
   const visibleIds = new Set(visible.map((n) => n.id));
@@ -4172,6 +4175,7 @@ export function MindmapStudio() {
                             topicColorFilter && topicColorDimmedIds(map, topicColorFilter).has(n.id) ? "color-dim" : "",
                             presentation && n.id === presentTopicId ? "present-target" : "",
                             presentation && presentTopicId !== null && !presentAtEnd && n.id !== presentTopicId ? "present-dim" : "",
+                            editing === n.id ? "editing" : "",
                             drag && drag.moved && drag.ids.includes(n.id) ? "km-dragging" : "",
                             linkFrom !== null && n.id !== linkFrom ? "tg" : "",
                           ]
