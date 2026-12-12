@@ -33,6 +33,38 @@ export interface BranchStyle {
    *  segments (~2px marker) offset perpendicular to the cubic by the
    *  seeded jitter; endpoints fixed. Steamboat only. */
   wobble?: boolean;
+  /** Steamboat only (ADR 0108 gap): level-1 tag tilted slightly, seeded. */
+  level1Tilt?: boolean;
+  /** Headquarters only (ADR 0108 gap): depth-1 connector uses the preset's
+   *  neutral line colour instead of the branch colour. */
+  neutralRootLine?: boolean;
+}
+
+/** Steamboat L1 tag tilt (deg), seeded `${presetId}:${topicId}:tilt` in
+ *  [-2, 2]. Only depth 1, only when the style opts in, and never for a node
+ *  carrying Việc/ảnh/đính kèm (those keep their boxed form untilted). */
+export function labelTiltFor(
+  style: BranchStyle,
+  presetId: string,
+  topic: LabelTopicLike,
+  depth: number,
+): number {
+  if (!style.level1Tilt || depth !== 1) return 0;
+  if (topic.done !== null) return 0;
+  if (topic.image) return 0;
+  if (topic.attachments && topic.attachments.length > 0) return 0;
+  return -2 + 4 * hash01(`${presetId}:${topic.id ?? 0}:tilt`);
+}
+
+/** HQ depth-1 neutral line: preset neutral `line` at depth 1 only; every
+ *  other depth/preset keeps its branch line. One pure path for all renderers. */
+export function connectorLineColor(
+  style: BranchStyle,
+  depth: number | undefined,
+  branchLine: string,
+  neutralLine: string,
+): string {
+  return style.neutralRootLine && depth === 1 ? neutralLine : branchLine;
 }
 
 /** ADR 0109 locked taper constants (geometry, not user tokens). */
@@ -72,6 +104,7 @@ export function treeDepths(nodes: readonly { id: number; parent: number }[]): Ma
 }
 
 export interface LabelTopicLike {
+  id?: number;
   parent: number;
   done: boolean | null;
   image?: unknown;
@@ -318,7 +351,7 @@ export function connectorGeometry(args: {
     wobble = { c1: off(at(0.25), o1), mid: off(at(0.5), oMid), c2: off(at(0.75), o2) };
   }
   const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, ornament, points, wobble, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
-  if (geo.ornament?.kind === "bead") geo.ornament.at = cubicPoint(geo, 0.5);
+  if (geo.ornament?.kind === "bead") geo.ornament.at = cubicLowestPoint(geo).at;
   if (args.style.taper && args.presetId === MEADOW_TAPER_PRESET && args.childDepth === 1 && geo.kind === "cubic") {
     const wTip = width;
     const wRoot = taperRootWidth(wTip);
@@ -364,6 +397,24 @@ export function cubicPoint(g: ConnectorGeometry, t: number): Pt {
     x: a * g.p0.x + b * g.p1.x + c * g.p2.x + d * g.p3.x,
     y: a * g.p0.y + b * g.p1.y + c * g.p2.y + d * g.p3.y,
   };
+}
+
+/** Lowest point (max screen y) of a cubic: scan 24 samples, then refine
+ *  around the best sample with the exact cubic formula. Pure/shared by all
+ *  renderers (Lantern bead). */
+export function cubicLowestPoint(g: ConnectorGeometry, samples = 24): { t: number; at: Pt } {
+  let bestT = 0; let bestY = -Infinity;
+  for (let i = 0; i <= samples; i++) {
+    const t = i / samples; const y = cubicPoint(g, t).y;
+    if (y > bestY) { bestY = y; bestT = t; }
+  }
+  let lo = Math.max(0, bestT - 1 / samples), hi = Math.min(1, bestT + 1 / samples);
+  for (let i = 0; i < 40; i++) {
+    const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+    if (cubicPoint(g, m1).y < cubicPoint(g, m2).y) lo = m1; else hi = m2;
+  }
+  const t = (lo + hi) / 2;
+  return { t, at: cubicPoint(g, t) };
 }
 
 /** Estimated cubic length by fixed sampling (ADR 0109 fallback gate). */
