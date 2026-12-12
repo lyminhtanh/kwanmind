@@ -1,4 +1,4 @@
-# ADR 0114: Toy room khớp nối chéo + Headquarters orb/sao gốc — sửa theo audit 2026-12-12
+# ADR 0115: Toy room khớp nối chéo + Headquarters orb/sao gốc — sửa theo audit 2026-12-12
 
 Amend ADR 0108 §5 lát C cho hai preset Toy room và Headquarters, theo audit
 `audit-stylesheets-2026-12-12/B-toy-headquarters/report.md` (Toy 4/10, HQ 6/10

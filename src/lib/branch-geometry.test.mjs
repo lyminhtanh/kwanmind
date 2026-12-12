@@ -204,7 +204,7 @@ test("ADR 0108 lat C: Lantern drooping swag + bead at t=0.5 + dotted leaf, endpo
   assert.equal(dense.ornament, undefined); assert.equal(dense.dash, true);
 });
 
-test("ADR 0114: Toy jointed arms — diagonal knee or straight, gold joint, 4px/3px widths", () => {
+test("ADR 0115: Toy jointed arms — diagonal knee or straight, gold joint, 4px/3px widths", () => {
   const st = builtinStylesheetById("toy-room").branchStyle;
   const base = { parent:{x:0,y:0,width:100,height:40}, mode:"auto", style:st, presetId:"toy-room" };
   const child = {x:220,y:90,width:120,height:44};
@@ -241,7 +241,7 @@ test("ADR 0108 lat C: Headquarters straight + star at midpoint; Royal/Steamboat 
   assert.equal(g.kind, "straight");
   assert.deepEqual(g.points, [g.p0, g.p3]);
   assert.equal(g.ornament.kind, "star");
-  // ADR 0114: anchors stay on the node edges but shift along them (seeded),
+  // ADR 0115: anchors stay on the node edges but shift along them (seeded),
   // breaking the even fan; star only at depth 1 (below).
   assert.ok(g.p0.y >= 0 && g.p0.y <= 40, "p0 stays on parent edge");
   assert.ok(g.p3.y >= 90 && g.p3.y <= 90 + 44, "p3 stays on child edge");
@@ -267,7 +267,7 @@ test("ADR 0108 lat C: Headquarters straight + star at midpoint; Royal/Steamboat 
   assert.ok(!connectorPath(g).includes("C"));
   const dense = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:5, descendantCount:99, style:hq, presetId:"headquarters", childDepth:1 });
   assert.equal(dense.ornament, undefined); assert.equal(dense.kind, "straight");
-  // ADR 0114: no star below depth 1 (mockup marks only root->level-1 links)
+  // ADR 0115: no star below depth 1 (mockup marks only root->level-1 links)
   const deep = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:5, descendantCount:0, style:hq, presetId:"headquarters", childDepth:2 });
   assert.equal(deep.ornament, undefined); assert.equal(deep.kind, "straight");
   for (const [id, w] of [["royal-twilight",1.2]]) {

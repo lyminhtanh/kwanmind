@@ -40,7 +40,7 @@ export interface BranchStyle {
   neutralRootLine?: boolean;
   /** Toy only: gold ball-joint fill at the knee (mockup), preset-locked. */
   jointColor?: string;
-  /** Headquarters only (ADR 0114): root renders as a glowing orb. */
+  /** Headquarters only (ADR 0115): root renders as a glowing orb. */
   orbRoot?: boolean;
 }
 
@@ -207,7 +207,7 @@ export interface ConnectorGeometry {
   shelf?: { x1: number; y1: number; x2: number; y2: number };
   /** Lat C shape: cubic (default/lat A-B), straight (HQ), jointed polyline (Toy). */
   kind: "cubic" | "straight" | "jointed" | "wobbly";
-  /** Toy ball joints: the knee point(s) only (ADR 0114); gold when jointColor set. */
+  /** Toy ball joints: the knee point(s) only (ADR 0115); gold when jointColor set. */
   joints?: Pt[];
   jointColor?: string;
   /** Lantern bead / HQ star at the cubic/straight midpoint (t=0.5). */
@@ -318,7 +318,7 @@ export function connectorGeometry(args: {
     // pushed it to an endpoint on near-vertical branches (hidden by nodes).
     if (!dense) ornament = { kind: "bead", at: cubicPoint({ p0, p1, p2, p3, width, jitter, kind: "cubic" }, 0.5), r: Math.max(3, width * 1.6) };
   } else if (args.style.family === "toy") {
-    // ADR 0114 (audit 2026-12-12): jointed toy arms — diagonal straight
+    // ADR 0115 (audit 2026-12-12): jointed toy arms — diagonal straight
     // segments with ONE seeded knee, replacing the 90° elbow (p1,p2 of the
     // cubic anchors) that read as a grid. ~30% of branches (seeded by node
     // id) stay straight with no knee; the rest get a knee whose split point,
@@ -354,7 +354,7 @@ export function connectorGeometry(args: {
     }
   } else if (args.style.family === "headquarters") {
     kind = "straight";
-    // ADR 0114: break the even fan — shift each anchor along its node edge
+    // ADR 0115: break the even fan — shift each anchor along its node edge
     // (seeded by node id, ±32% of the edge) so the straight line's angle
     // varies per branch without leaving the node rect; endpoints stay ON
     // the nodes, layout positions untouched. Radial anchors are centres.
@@ -372,7 +372,7 @@ export function connectorGeometry(args: {
     // keep p1/p2 as midpoints so cubicPoint callers are harmless; path uses straight.
     p1 = { x: (p0.x + p3.x) / 2, y: (p0.y + p3.y) / 2 };
     p2 = { ...p1 };
-    // ADR 0114: the star now marks ONLY the root->depth-1 links (mockup);
+    // ADR 0115: the star now marks ONLY the root->depth-1 links (mockup);
     // deeper branches stay bare. Longitudinal position follows the length
     // jitter (t in 0.4..0.6) instead of always the midpoint.
     if (!dense && args.childDepth === 1) {
