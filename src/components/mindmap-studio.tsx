@@ -107,7 +107,6 @@ import {
   addChildSession,
   addSiblingSession,
   applyDrop,
-  beginDefinitionEdit,
   cancelEditSession,
   commitAndAddChildSession,
   commitAndAddSiblingSession,
@@ -116,12 +115,10 @@ import {
   commitMap,
   pasteTopicSession,
   deleteSelectedSession,
-  endDefinitionEdit,
   finishEditSession,
   isImeComposing,
   normalizeEditDraft,
   replaceAllSession,
-  setDefinitionDraft,
   setEditDraft,
   splitTopicSession,
   type SessionState,
@@ -289,7 +286,7 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
+  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, beginDefinitionEditSession, endDefinitionEditSession, changeDefinitionDraft, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
     locked: active.locked === true,
     noteLockAttempt: () => noteLockAttempt(),
     feedback: (msg, err) => ioFeedback(msg, err),
@@ -5098,12 +5095,12 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             }}
             onDefinitionFocus={() => {
               setDefFocused(true);
-              setSession(beginDefinitionEdit);
+              beginDefinitionEditSession();
               if (narrow) setSheetStop("expanded");
             }}
             onDefinitionBlur={() => {
               setDefFocused(false);
-              setSession(endDefinitionEdit);
+              endDefinitionEditSession();
             }}
             onDefinitionKeyDown={(e) => {
               if (e.key === "Escape") {
@@ -5113,7 +5110,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               }
             }}
             onDefinitionChange={(value) => {
-              if (selected) setSession((s) => setDefinitionDraft(s, curLang, value));
+              if (selected) changeDefinitionDraft(value);
             }}
             onLangChange={setCurLang}
             onJump={goToTopic}
