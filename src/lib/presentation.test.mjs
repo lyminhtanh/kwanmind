@@ -10,7 +10,7 @@ import {
   presentationVirtualState,
   resolvePresentationBranchRoot,
 } from "./presentation.ts";
-import { parseMindmap } from "./mindmap.ts";
+import {parseMindmap} from "./parse.ts";
 import { buildPresentationSteps as viaBarrelSteps, presentationVirtualState as viaBarrelVirtual } from "./presentation.ts";
 
 const smallFile = {

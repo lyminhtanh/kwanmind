@@ -454,7 +454,6 @@ export type { FitBounds, FitInsets, FitView, FitViewport } from "./fit.ts";
 // removed in L3).
 export { serializeMindmap } from "./serialize.ts";
 import { normalizeExternalUrl } from "./parse.ts";
-export { parseMindmap, parseMindmapDetailed, parseMindmapTextDetailed, extractJsonText, INVALID_MAP_JSON_MESSAGE, normalizeExternalUrl } from "./parse.ts";
 // ADR 0097 L4 (slice 4): node-media constants/sanitizers live in
 // ./node-media.ts; re-exported here temporarily (barrel removed in L3).
 import type { Recurrence } from "./due.ts";

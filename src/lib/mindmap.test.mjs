@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {addCrossLink, addLibraryEntry, addSibling, addTopic, autoLayout, topDownLayout, balancedLayout, setTopicColor, setTopicColorForBranch, OUTLINE_FIRST_HEIGHT_RATIO, OUTLINE_FIRST_WIDTH_RATIO, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, parseMindmap, parseMindmapDetailed, setTopicShape, topicShapeRadius, topicShapeInset, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, normalizeExternalUrl, setTopicUrl, setText, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
+import {addCrossLink, addLibraryEntry, addSibling, addTopic, autoLayout, topDownLayout, balancedLayout, setTopicColor, setTopicColorForBranch, OUTLINE_FIRST_HEIGHT_RATIO, OUTLINE_FIRST_WIDTH_RATIO, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, setTopicShape, topicShapeRadius, topicShapeInset, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, setTopicUrl, setText, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
+import {parseMindmap, parseMindmapDetailed, normalizeExternalUrl} from "./parse.ts";
 import {normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS} from "./topic-color.ts";
 import {blankState, libraryFromMap, sampleLibrary, sampleState} from "./sample.ts";
 import {childrenOf, hiddenDescendantCount, getTopic} from "./tree.ts";

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {childrenOf} from "@/lib/tree";
 import {mapTitle} from "@/lib/sample";
-import {parseMindmapTextDetailed, type MapState} from "@/lib/mindmap";
+import {type MapState} from "@/lib/mindmap";
+import {parseMindmapTextDetailed} from "@/lib/parse";
 import {rootsOf} from "@/lib/tree";
 import type { PreviewLine } from "@/lib/templates/templates";
 import { TreePreview } from "./TreePreview";
