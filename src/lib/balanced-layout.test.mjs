@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { balancedLayoutOne } from "./balanced-layout.ts";
-import { balancedLayout, parseMindmap } from "./mindmap.ts";
+import {balancedLayout} from "./mindmap.ts";
+import {parseMindmap} from "./parse.ts";
 
 const state = () =>
   parseMindmap({
@@ -38,7 +39,7 @@ test("balancedLayout: direct import matches barrel re-export and stackRootLayout
   const { stackRootLayouts } = await import("./stack-layout.ts");
   const barrel = await import("./mindmap.ts");
   assert.equal(engine.balancedLayout, barrel.balancedLayout);
-  const s = (await import("./mindmap.ts")).parseMindmap({
+  const s = (await import("./parse.ts")).parseMindmap({
     langs: ["en"],
     root: { t: { en: "Root" }, d: { en: "r" }, l: 1, c: [{ t: { en: "A" }, d: { en: "a" }, l: 1 }] },
   });

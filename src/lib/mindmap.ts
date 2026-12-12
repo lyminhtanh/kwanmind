@@ -419,7 +419,6 @@ export interface AutoLayoutOptions extends NodeSizeOptions {
 
 // Fit/zoom helpers live in ./fit.ts and are imported directly (barrel cut, no re-export here).
 import { normalizeExternalUrl } from "./parse.ts";
-export { parseMindmap, parseMindmapDetailed, parseMindmapTextDetailed, extractJsonText, INVALID_MAP_JSON_MESSAGE, normalizeExternalUrl } from "./parse.ts";
 // ADR 0097 L4 (slice 4): node-media constants/sanitizers live in
 // ./node-media.ts; re-exported here temporarily (barrel removed in L3).
 import type { Recurrence } from "./due.ts";

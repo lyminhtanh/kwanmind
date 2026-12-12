@@ -3,7 +3,7 @@
 // Thư viện. Pure helpers + parse/write adapter để test không cần browser.
 
 import {normalizeTopicColor} from "../topic-color.ts";
-import {normalizeExternalUrl} from "../mindmap.ts";
+import {normalizeExternalUrl} from "../parse.ts";
 import { TOPIC_SHAPE_IDS } from "../types.ts";
 import type { CrossLink, MapState, Topic } from "../types.ts";
 import { TOPIC_ICON_IDS, type TopicIconId } from "../topic-icon-paths.ts";
