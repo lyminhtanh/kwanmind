@@ -107,11 +107,6 @@ import {
   addChildSession,
   addSiblingSession,
   applyDrop,
-  cancelEditSession,
-  commitAndAddChildSession,
-  commitAndAddSiblingSession,
-  commitAndIndentSession,
-  commitAndOutdentSession,
   commitMap,
   pasteTopicSession,
   deleteSelectedSession,
@@ -119,8 +114,6 @@ import {
   isImeComposing,
   normalizeEditDraft,
   replaceAllSession,
-  setEditDraft,
-  splitTopicSession,
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
@@ -288,7 +281,7 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, beginDefinitionEditSession, endDefinitionEditSession, changeDefinitionDraft, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
+  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf, changeEditDraft, cancelEdit, splitEdit, commitEditIndent, commitEditOutdent, commitEditAddSibling, commitEditAddChild, pastePayloadAt, applyDropSession, restoreSelection, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, beginDefinitionEditSession, endDefinitionEditSession, changeDefinitionDraft, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
     locked: active.locked === true,
     noteLockAttempt: () => noteLockAttempt(),
     feedback: (msg, err) => ioFeedback(msg, err),
@@ -1224,7 +1217,7 @@ export function MindmapStudio() {
           void (async () => {
             let payload = topicClip;
             try { const sys = await navigator.clipboard?.readText(); const pp = sys ? parseTopicClipboard(sys) : null; if (pp) payload = pp; } catch { /* memory */ }
-            if (payload) { if (hasMediaRefs(payload)) setClipNotice(t.mediaNotCopied); const selNode = getTopic(cur.map, cur.sel); const asSibling = pasteAsSiblingKey && selNode && selNode.id !== 1; setSession((sess) => pasteTopicSession(sess, payload!, asSibling ? selNode!.parent : cur.sel, undefined, asSibling ? selNode!.id : undefined)); void probeSystemClip(); }
+            if (payload) { if (hasMediaRefs(payload)) setClipNotice(t.mediaNotCopied); const selNode = getTopic(cur.map, cur.sel); const asSibling = pasteAsSiblingKey && selNode && selNode.id !== 1; pastePayloadAt(payload!, asSibling ? selNode!.parent : cur.sel, asSibling ? selNode!.id : undefined); void probeSystemClip(); }
           })();
         }
         return;
@@ -2100,16 +2093,14 @@ export function MindmapStudio() {
       if (moveToastTimer.current) clearTimeout(moveToastTimer.current);
       setMoveToast(true);
       moveToastTimer.current = setTimeout(() => setMoveToast(false), 8000);
-      setSession((s) =>
-        applyDrop(s, {
+      applyDropSession({
           ids: cur.ids,
           targetId: targetId || null,
           dx: cur.dx,
           dy: cur.dy,
           free: mode === "free",
           reorderBeforeId,
-        }),
-      );
+        });
     };
     dragAbortRef.current = abortDrag;
     window.addEventListener("pointermove", onMove);
@@ -4368,14 +4359,14 @@ export function MindmapStudio() {
                                 ariaLabel={textOf(n)}
                                 editText={editText}
                                 labels={{ addChild: t.editAddChild, addSibling: t.editAddSibling, done: t.editDone, cancel: t.cancel }}
-                                onDraftChange={(value, el) => { setSession((s) => setEditDraft(s, value)); resizeEdit(el); }}
+                                onDraftChange={(value, el) => { changeEditDraft(value); resizeEdit(el); }}
                                 onFinish={finishEdit}
-                                onCancel={() => { guardFinishing(); setSession((s) => cancelEditSession(s)); }}
-                                onSplit={(pos) => { guardFinishing(); setSession((s) => splitTopicSession(s, curLang, pos)); }}
-                                onCommitSibling={() => { guardFinishing(); setSession((s) => commitAndAddSiblingSession(s, curLang, activePreset.defaultShape)); }}
-                                onCommitChild={() => { guardFinishing(); setSession((s) => commitAndAddChildSession(s, curLang, undefined, activePreset.defaultShape)); }}
-                                onIndent={() => { guardFinishing(); setSession((s) => commitAndIndentSession(s, curLang)); }}
-                                onOutdent={() => { guardFinishing(); setSession((s) => commitAndOutdentSession(s, curLang)); }}
+                                onCancel={() => { guardFinishing(); cancelEdit(); }}
+                                onSplit={(pos) => { guardFinishing(); splitEdit(pos); }}
+                                onCommitSibling={() => { guardFinishing(); commitEditAddSibling(activePreset.defaultShape); }}
+                                onCommitChild={() => { guardFinishing(); commitEditAddChild(activePreset.defaultShape); }}
+                                onIndent={() => { guardFinishing(); commitEditIndent(); }}
+                                onOutdent={() => { guardFinishing(); commitEditOutdent(); }}
                                 onLearnEdit={() => { learnHint("edit"); }}
                                 registerRef={(el) => { editRef.current = el; if (el) resizeEdit(el); }}
                               />
