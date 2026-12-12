@@ -32,6 +32,8 @@ export interface BuiltinStylesheet {
    *  which keep the pre-0108 behaviour (2px, no jitter) via
    *  DEFAULT_BRANCH_STYLE in branch-geometry.ts. */
   branchStyle?: BranchStyle;
+  /** ADR 0114: solid oval root paint (bg+text). Absent = legacy root paint. */
+  rootSolid?: { bg: string; text: string };
 }
 
 const W = "#ffffff";
@@ -111,9 +113,9 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
   // designer root fill is carried by `root` (the root border/line colour,
   // as in every preset above), sub/selected text use nodeText, and corner
   // radii map to the nearest shape token (see ADR 0107 limitations).
-  { id: "meadow-wind", nameVi: "Gió đồng", nameEn: "Meadow wind", tone: "light", defaultShape: "rounded", mode: "outline", branchColors: MEADOW_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3.4, jitter: true, labelOnLine: "all", labelMinDepth: 2, taper: true },
+  { id: "meadow-wind", nameVi: "Gió đồng", nameEn: "Meadow wind", tone: "light", defaultShape: "rounded", mode: "outline", branchColors: MEADOW_BRANCH, branchStyle: { wMin: 1.5, wBase: 1.5, wMax: 3.4, jitter: true, labelOnLine: "all", labelMinDepth: 1, taper: true, asym: true }, rootSolid: { bg: "#1f4d3a", text: "#ffffff" },
     colors: { bg: "#f1f5e6", nodeBg: "#ffffff", nodeText: "#26352e", line: "#809279", root: "#2f6b5e", progress: "#809279", hullLine: "#2f6b5e", hullFill: "#ddebd3" } },
-  { id: "lantern-night", nameVi: "Đèn lồng đêm", nameEn: "Lantern night", tone: "dark", defaultShape: "pill", mode: "outline", branchColors: LANTERN_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3, jitter: true, family: "lantern", dashLeaf: true },
+  { id: "lantern-night", nameVi: "Đèn lồng đêm", nameEn: "Lantern night", tone: "dark", defaultShape: "pill", mode: "outline", branchColors: LANTERN_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3, jitter: true, family: "lantern", dashLeaf: true, asym: true },
     colors: { bg: "#1c1626", nodeBg: "#2a2236", nodeText: "#f6ebd6", line: "#7c6a88", root: "#c8392f", progress: "#7c6a88", hullLine: "#c8392f", hullFill: "#3b2616" } },
   { id: "toy-room", nameVi: "Phòng đồ chơi", nameEn: "Toy room", tone: "light", defaultShape: "pill", mode: "outline", branchColors: TOY_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3, jitter: true, family: "toy" },
     colors: { bg: "#a9d4f5", nodeBg: "#ffffff", nodeText: "#1b2a5e", line: "#1b2a5e", root: "#1b2a5e", progress: "#1b2a5e", hullLine: "#1b2a5e", hullFill: "#d3e4fb" } },
