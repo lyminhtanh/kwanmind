@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { autoLayoutOne } from "./auto-layout.ts";
 import {autoLayout} from "./auto-layout.ts";
-import {parseMindmap} from "./mindmap.ts";
+import {parseMindmap} from "./parse.ts";
 
 const state = () =>
   parseMindmap({
@@ -33,7 +33,7 @@ test("autoLayoutOne: missing root returns state untouched", () => {
 test("autoLayout: direct import matches stackRootLayouts wrapper", async () => {
   const engine = await import("./auto-layout.ts");
   const { stackRootLayouts } = await import("./stack-layout.ts");
-  const s = (await import("./mindmap.ts")).parseMindmap({
+  const s = (await import("./parse.ts")).parseMindmap({
     langs: ["en"],
     root: { t: { en: "Root" }, d: { en: "r" }, l: 1, c: [{ t: { en: "A" }, d: { en: "a" }, l: 1 }] },
   });

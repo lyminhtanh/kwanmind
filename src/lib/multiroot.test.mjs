@@ -1,9 +1,10 @@
+import {parseMindmap} from "./parse.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {autoLayout} from "./auto-layout.ts";
 import {topDownLayout} from "./topdown-layout.ts";
 import {balancedLayout} from "./balanced-layout.ts";
-import {nodeRole, parseMindmap} from "./mindmap.ts";
+import {nodeRole} from "./mindmap.ts";
 import {rootsOf} from "./tree.ts";
 import {blankState} from "./sample.ts";
 import {descendantsOf, getTopic} from "./tree.ts";
