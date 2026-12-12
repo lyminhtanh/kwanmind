@@ -6,11 +6,8 @@ import { TOPIC_ICON_IDS, type TopicIconId } from "./topic-icon-paths.ts";
 import { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText, rootsOf, cloneState } from "./tree.ts";
 import { searchOutlineDetailed } from "./outline-search.ts";
 import { patch } from "./patch.ts";
-import { topDownLayoutOne } from "./topdown-layout.ts";
-export { topDownLayoutOne, topDownLayout } from "./topdown-layout.ts";
 // ADR 0097 slice 21: balancedLayoutOne lives in ./balanced-layout.ts;
 
-export { balancedLayoutOne, balancedLayout } from "./balanced-layout.ts";
 
 export { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText, rootsOf, cloneState };
 import { NODE_H, nodeSizeFor } from "./node-size.ts";
@@ -21,8 +18,6 @@ import type { NodeSizeOptions } from "./node-size.ts";
 // ADR 0097 slice 19: autoLayoutOne lives in ./auto-layout.ts; imported
 // (still used by autoLayout below) and re-exported here temporarily until
 // the barrel-removal slice.
-import { autoLayout, autoLayoutOne } from "./auto-layout.ts";
-export { autoLayoutOne, autoLayout };
 // ADR 0097 slice 22/24: radialLayoutOne/RADIAL_RING_GAP and the radialLayout
 // wrapper live in ./radial-layout.ts; re-exported here temporarily until
 // the barrel-removal slice.

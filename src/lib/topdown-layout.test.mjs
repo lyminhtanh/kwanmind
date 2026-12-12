@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { topDownLayoutOne } from "./topdown-layout.ts";
 import {getTopic} from "./tree.ts";
-import {topDownLayout} from "./mindmap.ts";
+import {topDownLayout} from "./topdown-layout.ts";
 import {parseMindmap} from "./parse.ts";
 
 test("topDownLayoutOne: root on top, parent centred, matches topDownLayout", () => {
@@ -24,11 +24,9 @@ test("topDownLayoutOne: root on top, parent centred, matches topDownLayout", () 
   assert.equal(topDownLayoutOne(state, 3, {}, 999), state);
 });
 
-test("topDownLayout: direct import matches barrel re-export and stackRootLayouts wrapper", async () => {
+test("topDownLayout: direct import matches stackRootLayouts wrapper", async () => {
   const engine = await import("./topdown-layout.ts");
   const { stackRootLayouts } = await import("./stack-layout.ts");
-  const barrel = await import("./mindmap.ts");
-  assert.equal(engine.topDownLayout, barrel.topDownLayout);
   const s = (await import("./parse.ts")).parseMindmap({
     langs: ["en"],
     root: { t: { en: "Root" }, d: { en: "r" }, l: 1, c: [{ t: { en: "A" }, d: { en: "a" }, l: 1 }] },
