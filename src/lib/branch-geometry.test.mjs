@@ -10,6 +10,10 @@ import {
   shelfSegment,
   treeDepths,
   visibleDescendantCounts,
+  connectorPath,
+  cubicPoint,
+  starPoints,
+  ORNAMENT_MAX_DESCENDANTS,
 } from "./branch-geometry.ts";
 import { BUILTIN_STYLESHEETS, builtinStylesheetById, hexLuminance, presetPreview } from "./builtin-stylesheets.ts";
 
@@ -167,5 +171,77 @@ test("ADR 0108 lat B: variant is preset data only, never a Topic field", () => {
   assert.ok(!topicKeys.includes("labelOnLine") && !topicKeys.includes("variant"));
   for (const s of BUILTIN_STYLESHEETS) {
     if (s.branchStyle?.labelOnLine) assert.ok(["meadow-wind", "steamboat-ink"].includes(s.id), s.id);
+  }
+});
+
+test("ADR 0108 lat C: Lantern drooping swag + bead at t=0.5 + dotted leaf, endpoints fixed", () => {
+  const st = builtinStylesheetById("lantern-night").branchStyle;
+  assert.equal(st.family, "lantern"); assert.equal(st.dashLeaf, true);
+  const base = { parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:11, descendantCount:0, style:st, presetId:"lantern-night" };
+  const leaf = connectorGeometry({...base, isLeaf:true});
+  const inner = connectorGeometry({...base, isLeaf:false});
+  const plain = connectorGeometry({...base, style:{...st, family:undefined, dashLeaf:false}, isLeaf:true});
+  assert.equal(leaf.kind, "cubic");
+  assert.deepEqual(leaf.p0, plain.p0); assert.deepEqual(leaf.p3, plain.p3);
+  assert.ok(leaf.p1.y > plain.p1.y || leaf.p2.y > plain.p2.y, "sag moves controls down");
+  assert.ok(leaf.jitter.sag >= 0 && leaf.jitter.sag < 1);
+  assert.deepEqual(leaf.ornament.at, cubicPoint(leaf, 0.5));
+  assert.equal(leaf.ornament.kind, "bead");
+  assert.equal(leaf.dash, true); assert.equal(inner.dash, false);
+  // deterministic: same seed -> same geometry
+  assert.deepEqual(connectorGeometry({...base, isLeaf:true}), leaf);
+  // dense stop condition: ornament dropped, shape/dash remain
+  const dense = connectorGeometry({...base, descendantCount: ORNAMENT_MAX_DESCENDANTS + 1, isLeaf:true});
+  assert.equal(dense.ornament, undefined); assert.equal(dense.dash, true);
+});
+
+test("ADR 0108 lat C: Toy jointed polyline + ball joints at origin/elbows", () => {
+  const st = builtinStylesheetById("toy-room").branchStyle;
+  const g = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:3, descendantCount:2, style:st, presetId:"toy-room" });
+  assert.equal(g.kind, "jointed");
+  assert.deepEqual(g.points, [g.p0, g.p1, g.p2, g.p3]);
+  assert.deepEqual(g.joints, [g.p0, g.p1, g.p2]);
+  assert.ok(connectorPath(g).startsWith("M") && (connectorPath(g).match(/L/g) ?? []).length === 3);
+  assert.ok(!connectorPath(g).includes("C"));
+  assert.equal(g.ornament, undefined); assert.ok(!g.dash);
+});
+
+test("ADR 0108 lat C: Headquarters straight + star at midpoint; Royal/Steamboat width-only cubic", () => {
+  const hq = builtinStylesheetById("headquarters").branchStyle;
+  const g = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:5, descendantCount:0, style:hq, presetId:"headquarters" });
+  assert.equal(g.kind, "straight");
+  assert.deepEqual(g.points, [g.p0, g.p3]);
+  assert.equal(g.ornament.kind, "star");
+  // QA lat C: star enlarged (r>=7, was 2.5) and shifted perpendicular off
+  // the midpoint (up side) so corner buttons cannot cover it, while its
+  // projection stays at the midpoint and endpoints are untouched.
+  assert.equal(g.ornament.r, Math.max(7, g.width * 3.2));
+  const mid = { x:(g.p0.x+g.p3.x)/2, y:(g.p0.y+g.p3.y)/2 };
+  const off = { x:g.ornament.at.x-mid.x, y:g.ornament.at.y-mid.y };
+  const dir = { x:g.p3.x-g.p0.x, y:g.p3.y-g.p0.y };
+  assert.ok(Math.abs(Math.hypot(off.x,off.y) - (g.ornament.r+3)) < 1e-9, "star offset r+3 from midpoint");
+  assert.ok(Math.abs(off.x*dir.x + off.y*dir.y) < 1e-9, "offset is perpendicular (projection stays at midpoint)");
+  assert.ok(off.y <= 0, "star shifts to the up side of the line");
+  // star is a real 5-point polygon centred on ornament.at with outer radius r
+  const sp = starPoints(g.ornament.at, g.ornament.r);
+  assert.equal(sp.length, 10, "5 outer + 5 inner vertices");
+  const cx = sp.reduce((a,q)=>a+q.x,0)/sp.length, cy = sp.reduce((a,q)=>a+q.y,0)/sp.length;
+  assert.ok(Math.abs(cx-g.ornament.at.x)<1e-9 && Math.abs(cy-g.ornament.at.y)<1e-9, "centred on ornament.at");
+  for(let i=0;i<10;i++){ const d=Math.hypot(sp[i].x-g.ornament.at.x, sp[i].y-g.ornament.at.y); assert.ok(Math.abs(d-(i%2===0?g.ornament.r:g.ornament.r*0.45))<1e-9, `vertex ${i} radius`); }
+  assert.ok(sp[0].y < g.ornament.at.y, "first outer point up");
+  assert.ok(!connectorPath(g).includes("C"));
+  const dense = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:5, descendantCount:99, style:hq, presetId:"headquarters" });
+  assert.equal(dense.ornament, undefined); assert.equal(dense.kind, "straight");
+  for (const [id, w] of [["royal-twilight",1.2],["steamboat-ink",2.5]]) {
+    const st = builtinStylesheetById(id).branchStyle;
+    assert.equal(st.family, undefined, id);
+    const gg = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:9, descendantCount:0, style:st, presetId:id });
+    assert.equal(gg.kind, "cubic"); assert.equal(gg.width, w); assert.equal(gg.ornament, undefined); assert.ok(!gg.dash);
+  }
+  // presets outside lat C families are unaffected
+  for (const id of ["bright-white","meadow-wind","forest"]) {
+    const st = builtinStylesheetById(id).branchStyle ?? { wMin:2,wBase:2,wMax:2,jitter:false };
+    const gg = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:9, descendantCount:0, style:st, presetId:id, isLeaf:true });
+    assert.equal(gg.kind, "cubic", id); assert.equal(gg.ornament, undefined, id); assert.ok(!gg.dash, id);
   }
 });
