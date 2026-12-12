@@ -131,11 +131,14 @@ docs(adr): ADR 0104 §9 lát 7 — không blur/gradient, độ sâu bằng token
 refactor(0097 L6): extract NodeEditField from inline editing JSX ([PR #427](https://github.com/lyminhtanh/kwanmind/pull/427)),
 docs(changelog): bổ sung Unreleased cho các tính năng đã gộp sau v1.2.0 ([PR #428](https://github.com/lyminhtanh/kwanmind/pull/428)),
 docs(adr): ADR 0097 progress 26 — PRs 413-427 ([PR #429](https://github.com/lyminhtanh/kwanmind/pull/429)).
-<Cập nhật Tiến độ 28 (PR này, đọc lúc 2026-12-12 bằng `gh`): PR #424–#429 đã MERGED; PR #430–#433 còn OPEN (liệt kê dưới đây).
-Đang mở (đọc lúc 2026-12-12, `gh`): [PR #430](https://github.com/lyminhtanh/kwanmind/pull/430) refactor(0097): extract lasso state machine and presentation restore,
-[PR #431](https://github.com/lyminhtanh/kwanmind/pull/431) docs(qa): ADR 0104 slice 8 — 10 preset × light/dark audit,
-[PR #432](https://github.com/lyminhtanh/kwanmind/pull/432) docs(adr): 0103 bổ sung — chốt hình ảnh bản mẫu v2,
-[PR #433](https://github.com/lyminhtanh/kwanmind/pull/433) docs(adr): ADR 0097 progress 27 — PRs 413-431.
+Cập nhật Tiến độ 29 (PR này, đọc lúc 2026-12-12 bằng `gh`): PR #424–#435 đã MERGED,
+[PR #437](https://github.com/lyminhtanh/kwanmind/pull/437) 0097 L6: tach node-drag listeners (applyDrop) và
+[PR #440](https://github.com/lyminhtanh/kwanmind/pull/440) refactor(0097 L3): extract shared types to src/lib/types.ts cũng đã MERGED.
+Đang mở (đọc lúc 2026-12-12, `gh`): [PR #436](https://github.com/lyminhtanh/kwanmind/pull/436) refactor(0097 slice25): move auto/topDown/balanced wrappers to engine files,
+[PR #438](https://github.com/lyminhtanh/kwanmind/pull/438) refactor(0097-l3) direct fit imports, drop fit barrel re-export,
+[PR #439](https://github.com/lyminhtanh/kwanmind/pull/439) fix(edit): keep edit actions inside the editing node slot,
+[PR #441](https://github.com/lyminhtanh/kwanmind/pull/441) refactor(0097 L3): drop zero-consumer barrel re-exports from mindmap.ts,
+[PR #442](https://github.com/lyminhtanh/kwanmind/pull/442) refactor(0097 L3): cut small-consumer groups from mindmap barrel.
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 
