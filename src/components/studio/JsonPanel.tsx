@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { childrenOf, mapTitle, parseMindmapTextDetailed, rootsOf, type MapState } from "@/lib/mindmap";
+import {childrenOf} from "@/lib/tree";
+import {mapTitle} from "@/lib/sample";
+import {parseMindmapTextDetailed, type MapState} from "@/lib/mindmap";
+import {rootsOf} from "@/lib/tree";
 import type { PreviewLine } from "@/lib/templates/templates";
 import { TreePreview } from "./TreePreview";
 import { forgetShareLink, isShareEntryExpired, loadShareList, type ShareListEntry } from "@/lib/share-list";

@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { flattenOutline as directFlatten } from "./outline-flatten.ts";
-import { blankState, addTopic, setDone } from "./mindmap.ts";
+import {blankState} from "./sample.ts";
+import {addTopic, setDone} from "./mindmap.ts";
 
 function buildState() {
   let s = blankState("en");

@@ -1,4 +1,5 @@
-import { getTopic, setDefinition, setText } from "./mindmap.ts";
+import {getTopic} from "./tree.ts";
+import {setDefinition, setText} from "./mindmap.ts";
 import type { LangMap, MapState } from "./types.ts";
 import { WEBMCP_MAX_DEF, WEBMCP_MAX_ITEMS, WEBMCP_MAX_TEXT } from "./webmcp.ts";
 import { BREAK_MAX, BREAK_MIN, WORK_MAX, WORK_MIN, type PomodoroSettings } from "../features/pomodoro/engine.ts";

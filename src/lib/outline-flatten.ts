@@ -3,7 +3,7 @@
 // it temporarily until the barrel-removal slice.
 
 import { childrenOf } from "./tree.ts";
-import { rootsOf } from "./mindmap.ts";
+import {rootsOf} from "./tree.ts";
 import type { MapState, Topic } from "./types.ts";
 
 /**

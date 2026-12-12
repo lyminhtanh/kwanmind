@@ -3,7 +3,7 @@
 // bytes live here, keyed by ref. Pure validation lives in mindmap.ts so it
 // stays node-testable; everything below needs a browser.
 
-import { sanitizeNodeImage, sanitizeAttachment, ATTACHMENT_MAX_BYTES, NODE_IMAGE_MAX_EDGE, NODE_IMAGE_MAX_BYTES, type AttachmentRef, type NodeImageRef } from "./mindmap.ts";
+import {sanitizeNodeImage, sanitizeAttachment, ATTACHMENT_MAX_BYTES, NODE_IMAGE_MAX_EDGE, NODE_IMAGE_MAX_BYTES, type AttachmentRef, type NodeImageRef} from "./node-media.ts";
 import type { MapState } from "./types.ts";
 
 export const MEDIA_BUDGET_BYTES = 50 * 1024 * 1024;

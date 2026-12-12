@@ -1,7 +1,8 @@
 "use client";
 
 import type { Dispatch, SetStateAction } from "react";
-import { mapTitle, type MapState } from "@/lib/mindmap";
+import {type MapState} from "@/lib/mindmap";
+import {mapTitle} from "@/lib/sample";
 
 /** Create a share link: over-size pre-flight, then the synchronous privacy
  *  window.confirm, then encode + copy + remember on this device (ADR 0093). */

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { topDownLayoutOne } from "./topdown-layout.ts";
-import { parseMindmap, getTopic, topDownLayout } from "./mindmap.ts";
+import {getTopic} from "./tree.ts";
+import {parseMindmap, topDownLayout} from "./mindmap.ts";
 
 test("topDownLayoutOne: root on top, parent centred, matches topDownLayout", () => {
   const state = parseMindmap({

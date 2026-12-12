@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { expandAncestors, getTopic, isCollapsedOnlyChange, treeNavTarget, type MapState, type Topic, type TopicColor } from "@/lib/mindmap";
+import {expandAncestors, isCollapsedOnlyChange, type MapState, type Topic} from "@/lib/mindmap";
+import {getTopic, treeNavTarget} from "@/lib/tree";
+import {type TopicColor} from "@/lib/topic-color";
 import { type LibraryEntry } from "@/lib/library";
 import { hasMediaRefs, parseTopicClipboard, type TopicClipboardPayload } from "@/lib/topic-clipboard";
 import {

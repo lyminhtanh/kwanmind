@@ -8,7 +8,8 @@
 import { getTopic, descendantsOf } from "./tree.ts";
 import { nodeSizeFor, type NodeSize } from "./node-size.ts";
 import { ROOT_LAYOUT_GAP, type LayoutMode } from "./layout-mode.ts";
-import { rootsOf, type AutoLayoutOptions } from "./mindmap.ts";
+import {type AutoLayoutOptions} from "./mindmap.ts";
+import {rootsOf} from "./tree.ts";
 import type { MapState, Topic } from "./types.ts";
 
 export type LayoutOneFn = (state: MapState, maxLevel: number, opts: AutoLayoutOptions, rootId: number) => MapState;

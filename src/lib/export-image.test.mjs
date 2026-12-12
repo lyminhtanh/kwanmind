@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {autoLayout, sampleState, setDone, setText, setTopicIcon} from "./mindmap.ts";
+import {sampleState} from "./sample.ts";
+import {autoLayout, setDone, setText, setTopicIcon} from "./mindmap.ts";
 import {radialLayout} from "./radial-layout.ts";
 import { TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { buildMapSvg, truncateLabel } from "./export-image.ts";
