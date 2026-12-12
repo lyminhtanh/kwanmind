@@ -13,8 +13,6 @@ import { balancedLayoutOne } from "./balanced-layout.ts";
 import { stackRootLayouts } from "./stack-layout.ts";
 export { stackRootLayouts };
 export { balancedLayoutOne };
-import { flattenOutline } from "./outline-flatten.ts";
-export { flattenOutline };
 
 export { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText };
 import {
@@ -25,23 +23,11 @@ import {
 import type { NodeSize, NodeSizeOptions } from "./node-size.ts";
 export { NODE_H, AUTO_NODE_W_MIN, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT, LEAF_FONT_SIZE, NODE_FONT_SIZE, AUTO_NODE_CHAR_W, AUTO_NODE_CHAR_W_BRANCH, AUTO_NODE_BASE_W, AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, AUTO_NODE_LINE_H, AUTO_NODE_SUB_H, AUTO_NODE_MAX_LINES, wrapLines, nodeSizeFor };
 export type { NodeSizeOptions, NodeSize } from "./node-size.ts";
-import { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank } from "./library-search.ts";
-export { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank };
-// ADR 0097 slice 13: LayoutMode/normalizeLayoutMode/topicSize live in
-// ./layout-mode.ts; imported (still used below) and re-exported here
-// temporarily until the barrel-removal slice.
-import { normalizeLayoutMode, topicSize, ROOT_LAYOUT_GAP, type LayoutMode } from "./layout-mode.ts";
-export { normalizeLayoutMode, topicSize, ROOT_LAYOUT_GAP };
-export type { LayoutMode };
 // ADR 0097 slice 19: autoLayoutOne lives in ./auto-layout.ts; imported
 // (still used by autoLayout below) and re-exported here temporarily until
 // the barrel-removal slice.
 import { autoLayoutOne } from "./auto-layout.ts";
 export { autoLayoutOne };
-// ADR 0097 slice 22/24: radialLayoutOne/RADIAL_RING_GAP and the radialLayout
-// wrapper live in ./radial-layout.ts; re-exported here temporarily until
-// the barrel-removal slice.
-export { radialLayoutOne, RADIAL_RING_GAP, radialLayout } from "./radial-layout.ts";
 // ADR 0097 slice 18: blankState/mapTitle/libraryFromMap/sampleLibrary/
 // SAMPLE_FILE/sampleState live in ./sample.ts; re-exported here
 // temporarily until the barrel-removal slice.
@@ -768,9 +754,6 @@ export function parseMindmapDetailed(input: unknown): {
   return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks, skippedShapes, skippedTopicColors, skippedImages, skippedAttachments, skippedDueDates, skippedRecurrences };
 }
 
-// ADR 0097 L1: serializeMindmap lives in ./serialize.ts; re-exported here
-// temporarily so existing imports from "@/lib/mindmap" keep working (barrel
-// removed in L3).
 // ADR 0097 slice 6: fit/zoom + outline-first helpers live in ./fit.ts; re-exported here temporarily (barrel removed in L3).
 export {
   FIT_INSETS,
@@ -788,7 +771,6 @@ export {
   stepManualZoom,
 } from "./fit.ts";
 export type { FitBounds, FitInsets, FitView, FitViewport } from "./fit.ts";
-export { serializeMindmap } from "./serialize.ts";
 // ADR 0097 L4 (slice 4): node-media constants/sanitizers live in
 // ./node-media.ts; re-exported here temporarily (barrel removed in L3).
 export {

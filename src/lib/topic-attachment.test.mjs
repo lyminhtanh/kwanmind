@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sanitizeAttachment, serializeMindmap, parseMindmapDetailed, addAttachment, removeAttachment, ATTACHMENT_MAX_BYTES, ATTACHMENTS_MAX_PER_TOPIC } from "./mindmap.ts";
+import {sanitizeAttachment, parseMindmapDetailed, addAttachment, removeAttachment, ATTACHMENT_MAX_BYTES, ATTACHMENTS_MAX_PER_TOPIC} from "./mindmap.ts";
+import {serializeMindmap} from "./serialize.ts";
 import { buildOpml } from "./opml.ts";
 const goodAt = { i: "a-1", r: "att-0123456789abcdef.pdf", k: "pdf", n: "report.pdf", m: "application/pdf", b: 12345, h: "b".repeat(64), c: "2026-01-01T00:00:00.000Z" };
 const imgAt = { i: "a-2", r: "att-0123456789abcdef.png", k: "image", n: "photo.png", m: "image/png", b: 999, h: "c".repeat(64) };

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { flattenOutline as directFlatten } from "./outline-flatten.ts";
-import { flattenOutline as barrelFlatten, blankState, addTopic, setDone } from "./mindmap.ts";
+import { blankState, addTopic, setDone } from "./mindmap.ts";
 
 function buildState() {
   let s = blankState("en");
@@ -14,9 +14,8 @@ function buildState() {
   return s;
 }
 
-test("flattenOutline: depth-first, barrel identical", () => {
+test("flattenOutline: depth-first order", () => {
   const s = buildState();
-  assert.deepEqual(directFlatten(s, 3), barrelFlatten(s, 3));
   assert.deepEqual(directFlatten(s, 3).map((n) => n.text.en).slice(1), ["A", "A1", "A2", "B"]);
 });
 

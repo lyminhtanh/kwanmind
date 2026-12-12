@@ -8,13 +8,8 @@ import {
   progressOf,
   visibleTopics,
 } from "./visibility.ts";
-import {
-  autoLayout,
-  sampleState,
-  setCollapsed,
-  setDone,
-  topicSize,
-} from "./mindmap.ts";
+import {autoLayout, sampleState, setCollapsed, setDone} from "./mindmap.ts";
+import {topicSize} from "./layout-mode.ts";
 
 const sizeOf = (mode) => (n) => topicSize(n, mode, { primaryLang: "en", secondLang: "vi", showSecond: true });
 
