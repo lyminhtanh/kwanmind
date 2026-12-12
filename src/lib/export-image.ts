@@ -11,7 +11,7 @@ import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";
 import type { MapState, Topic } from "./types.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { assignBranchColors, type BranchAssignment, type BranchColor, type StyleSheetMode } from "./style-sheet.ts";
-import { connectorGeometry, connectorPath, connectorLineColor, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, type BranchStyle } from "./branch-geometry.ts";
+import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, type BranchStyle } from "./branch-geometry.ts";
 
 export interface ExportPalette {
   bg: string;
@@ -202,6 +202,7 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
     );
     for (const j of g.joints ?? []) parts.push(`<circle cx="${fmt(j.x)}" cy="${fmt(j.y)}" r="${fmt(Math.max(3.5, g.width * 1.7))}" fill="${g.jointColor ?? connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
     if (g.ornament?.kind === "star") parts.push(`<polygon points="${starPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
+    else if (g.ornament?.kind === "diamond") parts.push(`<polygon points="${diamondPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
     else if (g.ornament) parts.push(`<circle cx="${fmt(g.ornament.at.x)}" cy="${fmt(g.ornament.at.y)}" r="${fmt(g.ornament.r)}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
     if (g.shelf) parts.push(`<line x1="${fmt(g.shelf.x1)}" y1="${fmt(g.shelf.y1)}" x2="${fmt(g.shelf.x2)}" y2="${fmt(g.shelf.y2)}" stroke="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke-width="${fmt(g.width)}" stroke-linecap="round"/>`);
   }

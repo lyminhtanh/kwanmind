@@ -25,7 +25,7 @@ import { flattenOutline } from "@/lib/outline-flatten";
 import { serializeMindmap } from "@/lib/serialize";
 import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot } from "@/lib/presentation";
 import { branchHulls, progressOf, visibleTopics } from "@/lib/visibility";
-import { connectorGeometry, connectorPath, connectorLineColor, labelTiltFor, starPoints, isLabelOnLine, shelfSegment, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE } from "@/lib/branch-geometry";
+import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, shelfSegment, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE } from "@/lib/branch-geometry";
 import { setLibraryEntryLayout, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, liveEntries, setActiveLibraryEntry, MAX_LIBRARY_FOLDERS, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, TRASH_RETENTION_MS } from "@/lib/library";
 import { foldForSearch, searchOutline } from "@/lib/outline-search";
 import { localTodayISO } from "@/lib/due";
@@ -2994,7 +2994,7 @@ export function MindmapStudio() {
       childDepth: depths.get(n.id) ?? 0,
     });
     const shelf = g.shelf ? `M${shelfSegment({ x: c.x, y: c.y, width: cSize.width, height: cSize.height }, g.jitter).x1} ${shelfSegment({ x: c.x, y: c.y, width: cSize.width, height: cSize.height }, g.jitter).y1}L${g.shelf.x2} ${g.shelf.y2}` : undefined;
-    lines.push({ taperD: g.taper?.d, d: connectorPath(g), id: n.id, width: g.width, shelf, dash: g.dash, lineColor: activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(n.id) ? connectorLineColor(branchStyle, depths.get(n.id) ?? 0, sheetAssigns.get(n.id)!.line, activeSheet.colors.line) : undefined, joints: g.joints?.map((pt) => ({ x: pt.x, y: pt.y, r: Math.max(3.5, g.width * 1.7) })), jointColor: g.jointColor, ornament: g.ornament ? { kind: g.ornament.kind, x: g.ornament.at.x, y: g.ornament.at.y, r: g.ornament.r, ...(g.ornament.kind==="star" ? {points: starPoints(g.ornament.at, g.ornament.r).map(q=>`${Math.round(q.x*10)/10},${Math.round(q.y*10)/10}`).join(" ")} : {}) } : undefined });
+    lines.push({ taperD: g.taper?.d, d: connectorPath(g), id: n.id, width: g.width, shelf, dash: g.dash, lineColor: activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(n.id) ? connectorLineColor(branchStyle, depths.get(n.id) ?? 0, sheetAssigns.get(n.id)!.line, activeSheet.colors.line) : undefined, joints: g.joints?.map((pt) => ({ x: pt.x, y: pt.y, r: Math.max(3.5, g.width * 1.7) })), jointColor: g.jointColor, ornament: g.ornament ? { kind: g.ornament.kind, x: g.ornament.at.x, y: g.ornament.at.y, r: g.ornament.r, ...(g.ornament.kind==="diamond" ? {points: diamondPoints(g.ornament.at, g.ornament.r).map(q=>`${Math.round(q.x*10)/10},${Math.round(q.y*10)/10}`).join(" ")} : g.ornament.kind==="star" ? {points: starPoints(g.ornament.at, g.ornament.r).map(q=>`${Math.round(q.x*10)/10},${Math.round(q.y*10)/10}`).join(" ")} : {}) } : undefined });
   }
   const crossPaths: string[] = [];
   for (const link of map.links) {
@@ -4175,6 +4175,7 @@ export function MindmapStudio() {
                       return (
                         <div
                           key={n.id}
+                          data-preset={activePreset.id}
                           data-node-id={n.id}
                           data-branch-role={branchRoles.get(n.id) ?? "in"}
                           data-topic-color={normalizeTopicColor(n.color)}
@@ -4209,12 +4210,13 @@ export function MindmapStudio() {
                               ? activeSheet.mode === "fill"
                                 ? { background: sheetAssigns.get(n.id)!.bg, color: sheetAssigns.get(n.id)!.text, borderColor: sheetAssigns.get(n.id)!.line }
                                 : activeSheet.mode === "outline"
-                                  ? { background: activeSheet.colors.nodeBg, borderColor: sheetAssigns.get(n.id)!.line, borderWidth: 2 }
+                                  ? { background: activeSheet.colors.nodeBg, color: activeSheet.colors.nodeText, borderColor: sheetAssigns.get(n.id)!.line, borderWidth: 2 }
                                   : activeSheet.mode === "singleOutline"
                                     ? { borderColor: activeSheet.colors.line, borderWidth: 2 }
                                     : {}
                               : {}),
                             ...(onLineIds.has(n.id) ? { background: "transparent", borderColor: "transparent", color: activePreset.colors.nodeText } : {}),
+                            ...(n.parent === 0 && activePreset.rootSolid ? { background: activePreset.rootSolid.bg, color: activePreset.rootSolid.text, borderColor: "transparent", borderRadius: 999 } : {}),
                           }}
                           onPointerDown={(e) => onNodePointerDown(e, n)}
                           onContextMenu={(e) => {

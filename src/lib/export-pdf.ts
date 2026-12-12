@@ -12,7 +12,7 @@ import type { MapState, Topic } from "./types.ts";
 import { branchAssignments, connectorStroke, exportNodeSizes, nodePaint, truncateLabel, type ExportOptions } from "./export-image.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { basePathUrl } from "./base-path.ts";
-import { connectorGeometry, connectorPoints, cubicPoint, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, taperPath } from "./branch-geometry.ts";
+import { connectorGeometry, connectorPoints, cubicPoint, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, taperPath } from "./branch-geometry.ts";
 
 export interface PdfBounds {
   W: number;
@@ -264,6 +264,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     else strokePolyline(pts, lineRgb, g.width, 0.7);
     for (const j of g.joints ?? []) { const jr = g.jointColor ? hexRgb(g.jointColor) : lineRgb; page.drawCircle({ x: j.x, y: H - j.y, size: Math.max(3.5, g.width * 1.7), color: rgb(jr.r, jr.g, jr.b), opacity: 0.9 }); }
     if (g.ornament?.kind === "star") { const sp = starPoints(g.ornament.at, g.ornament.r); const d = sp.map((q,i)=>`${i?"L":"M"}${q.x.toFixed(1)} ${(H-q.y).toFixed(1)}`).join("") + "Z"; page.drawSvgPath(d, { color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 }); }
+    else if (g.ornament?.kind === "diamond") { const dp = diamondPoints(g.ornament.at, g.ornament.r); const d = dp.map((q,i)=>`${i?"L":"M"}${q.x.toFixed(1)} ${(H-q.y).toFixed(1)}`).join("") + "Z"; page.drawSvgPath(d, { color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 }); }
     else if (g.ornament) page.drawCircle({ x: g.ornament.at.x, y: H - g.ornament.at.y, size: g.ornament.r, color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 });
     if (g.shelf) strokePolyline([{ x: g.shelf.x1, y: H - g.shelf.y1 }, { x: g.shelf.x2, y: H - g.shelf.y2 }], hexRgb(connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)), g.width, 1);
   }

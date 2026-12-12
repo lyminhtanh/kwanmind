@@ -24,7 +24,7 @@ export interface BranchStyle {
    *  level-1 branches boxed, so it locks 2 there. */
   labelMinDepth?: number;
   /** ADR 0108 §5 lat C family (locked per preset). Absent = cubic (lat A/B). */
-  family?: "lantern" | "toy" | "headquarters";
+  family?: "lantern" | "toy" | "headquarters" | "royal";
   /** Lantern only: leaf branches render dotted. */
   dashLeaf?: boolean;
   /** ADR 0109: Meadow filled brush taper (root->depth 1 only). Locked per preset. */
@@ -42,6 +42,16 @@ export interface BranchStyle {
   jointColor?: string;
   /** Headquarters only (ADR 0115): root renders as a glowing orb. */
   orbRoot?: boolean;
+  /** ADR 0114: amplify seeded control-point jitter so asymmetry is visible by eye. Endpoints/layout untouched. */
+  asym?: boolean;
+  /** Royal only: every connector uses the preset gold line colour. */
+  goldLine?: boolean;
+  /** Royal only: big top root radius (CSS in mindmap-studio). */
+  royalRootTop?: boolean;
+  /** Steamboat only: hard offset ink shadow, no blur. */
+  hardShadow?: boolean;
+  /** Asym presets: leaf nodes get +8px width where the renderer sizes by label. */
+  leafPad8?: boolean;
 }
 
 /** Steamboat L1 tag tilt (deg), seeded `${presetId}:${topicId}:tilt` in
@@ -57,7 +67,9 @@ export function labelTiltFor(
   if (topic.done !== null) return 0;
   if (topic.image) return 0;
   if (topic.attachments && topic.attachments.length > 0) return 0;
-  return -2 + 4 * hash01(`${presetId}:${topic.id ?? 0}:tilt`);
+  // Seeded discrete set incl. mockup signs (-1.5/+1.2/-1): guaranteed visible.
+  const tilts = [-1.5, -1.2, -1.0, 1.2, 1.5];
+  return tilts[Math.floor(hash01(`${presetId}:${topic.id ?? 0}:tilt`) * tilts.length) % tilts.length];
 }
 
 /** HQ depth-1 neutral line: preset neutral `line` at depth 1 only; every
@@ -68,12 +80,15 @@ export function connectorLineColor(
   branchLine: string,
   neutralLine: string,
 ): string {
+  if (style.goldLine) return neutralLine;
   return style.neutralRootLine && depth === 1 ? neutralLine : branchLine;
 }
 
-/** ADR 0109 locked taper constants (geometry, not user tokens). */
-export const TAPER_MAX_WIDTH = 4.0;
+/** ADR 0114 taper constants (amends ADR 0109's ~4px ceiling per designer mockup). */
+export const TAPER_MAX_WIDTH = 12.0;
 export const TAPER_ROOT_BONUS = 1.2;
+export const TAPER_ROOT_WIDTH = 12.0;
+export const TAPER_TIP_WIDTH = 2.0;
 export const TAPER_MIN_LENGTH = 40;
 export const TAPER_SAMPLES = 24;
 export const MEADOW_TAPER_PRESET = "meadow-wind";
@@ -82,7 +97,8 @@ export function taperWidthAt(wRoot: number, wTip: number, t: number): number {
   return wRoot + (wTip - wRoot) * t;
 }
 export function taperRootWidth(wTip: number): number {
-  return Math.min(TAPER_MAX_WIDTH, wTip + TAPER_ROOT_BONUS);
+  void wTip;
+  return TAPER_ROOT_WIDTH;
 }
 
 /** Lat C stop condition (§5): mid ornaments are omitted once a branch carries
@@ -211,7 +227,9 @@ export interface ConnectorGeometry {
   joints?: Pt[];
   jointColor?: string;
   /** Lantern bead / HQ star at the cubic/straight midpoint (t=0.5). */
-  ornament?: { kind: "bead" | "star"; at: Pt; r: number };
+  ornament?: { kind: "bead" | "star" | "diamond"; at: Pt; r: number };
+  /** Royal scroll curl: spiral loop near `at`. */
+  curl?: { at: Pt; r: number; dir: number };
   /** True when this (leaf) branch renders dotted (Lantern). */
   dash?: boolean;
   /** Polyline points for straight/jointed kinds (PDF); absent for cubic. */
@@ -235,7 +253,7 @@ export interface TaperOutline {
  *  (child rect, jitter) — screen/PNG/PDF share it. */
 export function shelfSegment(child: Rect, j: BranchJitter): { x1: number; y1: number; x2: number; y2: number } {
   const avail = Math.max(24, child.width - 24);
-  const len = Math.min(avail, Math.max(24, avail * 0.7 * j.len));
+  const len = Math.min(avail, Math.max(24, avail * Math.min(1, 0.85 * j.len + 0.1)));
   const x1 = child.x + 12;
   const y1 = child.y + child.height - 8;
   return { x1, y1, x2: x1 + len, y2: y1 + Math.tan((j.angDeg * Math.PI) / 180) * len };
@@ -299,8 +317,11 @@ export function connectorGeometry(args: {
   const jitter = jitterFor(args.presetId, args.childId);
   if (args.style.jitter) {
     const mid = { x: (p0.x + p3.x) / 2, y: (p0.y + p3.y) / 2 };
-    p1 = jitteredControl(mid, p1, jitter);
-    p2 = jitteredControl(mid, p2, jitter);
+    const jEff: BranchJitter = args.style.asym
+      ? { ...jitter, len: 1 + (jitter.len - 1) * 1.8, angDeg: jitter.angDeg * 1.6 }
+      : jitter;
+    p1 = jitteredControl(mid, p1, jEff);
+    p2 = jitteredControl(mid, p2, jEff);
   }
   let width = branchWidth(args.style, args.descendantCount);
   let kind: ConnectorGeometry["kind"] = "cubic";
@@ -311,12 +332,17 @@ export function connectorGeometry(args: {
   if (args.style.family === "lantern") {
     // Drooping swag: sag control points down (+y screen) by jitter.sag.
     const dist = Math.hypot(p3.x - p0.x, p3.y - p0.y);
-    const sagAmt = dist * (0.06 + 0.2 * jitter.sag);
+    const sagAmt = dist * (0.22 + 0.38 * jitter.sag);
     p1 = { ...p1, y: p1.y + sagAmt };
     p2 = { ...p2, y: p2.y + sagAmt };
     // ADR 0108 lat C: bead at cubic t=0.5 (midpoint). Using y-max instead
     // pushed it to an endpoint on near-vertical branches (hidden by nodes).
-    if (!dense) ornament = { kind: "bead", at: cubicPoint({ p0, p1, p2, p3, width, jitter, kind: "cubic" }, 0.5), r: Math.max(3, width * 1.6) };
+    if (!dense) {
+      const probe: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind: "cubic" };
+      const low = cubicLowestPoint(probe);
+      const at = low.t >= 0.15 && low.t <= 0.85 ? low.at : cubicPoint(probe, 0.5);
+      ornament = { kind: "bead", at, r: Math.max(4.5, width * 2) };
+    }
   } else if (args.style.family === "toy") {
     // ADR 0115 (audit 2026-12-12): jointed toy arms — diagonal straight
     // segments with ONE seeded knee, replacing the 90° elbow (p1,p2 of the
@@ -389,6 +415,17 @@ export function connectorGeometry(args: {
       ornament = { kind: "star", at: { x: p0.x + dx * tt + nx * (r + 3), y: p0.y + dy * tt + ny * (r + 3) }, r };
     }
   }
+  let curl: ConnectorGeometry["curl"];
+  if (args.style.family === "royal" && !dense) {
+    const hCurl = hash01(`${args.presetId}:${args.childId}:curl`);
+    const hDia = hash01(`${args.presetId}:${args.childId}:diamond`);
+    const tmpG: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind: "cubic" };
+    if (hCurl < 0.38 && cubicLength(tmpG) >= 40) {
+      curl = { at: cubicPoint(tmpG, 0.38), r: Math.max(5, Math.min(9, width * 4)), dir: hCurl < 0.19 ? 1 : -1 };
+    } else if (hDia < 0.5) {
+      ornament = { kind: "diamond", at: cubicPoint(tmpG, 0.5), r: Math.max(5, width * 3.2) };
+    }
+  }
   let wobble: ConnectorGeometry["wobble"];
   if (args.style.wobble) {
     kind = "wobbly";
@@ -398,16 +435,17 @@ export function connectorGeometry(args: {
     const seeded = (k: string) => hash01(`${args.presetId}:${args.childId}:wob${k}`);
     const tmp: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind: "cubic" };
     const at = (tt: number) => cubicPoint(tmp, tt);
-    const amp = Math.min(6, Math.max(2, dist * 0.05));
-    const o1 = (seeded("1") - 0.3) * amp; // mostly one side
-    const oMid = (seeded("m") - 0.5) * amp * 0.6;
-    const o2 = -(seeded("2") - 0.3) * amp; // opposite side -> alternating
+    const amp = Math.min(9, Math.max(3.5, dist * 0.09));
+    const s1 = seeded("1") < 0.5 ? -1 : 1;
+    const o1 = s1 * (0.55 + 0.45 * seeded("1a")) * amp;
+    const oMid = (seeded("m") - 0.5) * amp * 0.4;
+    const o2 = -s1 * (0.55 + 0.45 * seeded("2")) * amp;
     const off = (q: Pt, o: number): Pt => ({ x: q.x + nx * o, y: q.y + ny * o });
     wobble = { c1: off(at(0.25), o1), mid: off(at(0.5), oMid), c2: off(at(0.75), o2) };
   }
-  const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, jointColor: args.style.family === "toy" ? args.style.jointColor : undefined, ornament, points, wobble, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
+  const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, jointColor: args.style.family === "toy" ? args.style.jointColor : undefined, ornament, points, wobble, curl, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
   if (args.style.taper && args.presetId === MEADOW_TAPER_PRESET && args.childDepth === 1 && geo.kind === "cubic") {
-    const wTip = width;
+    const wTip = Math.max(TAPER_TIP_WIDTH, Math.min(width, 2.6));
     const wRoot = taperRootWidth(wTip);
     if (cubicLength(geo) >= TAPER_MIN_LENGTH) {
       const outline = taperOutline(geo, wRoot, wTip);
@@ -422,8 +460,35 @@ function fmt(n: number): string {
   return String(Math.round(n * 10) / 10);
 }
 
+/** Spiral loop points inserted into a Royal curl connector. */
+export function curlLoopPoints(g: ConnectorGeometry, steps = 18): Pt[] {
+  if (!g.curl) return [];
+  const pts: Pt[] = [];
+  const { at, r, dir } = g.curl;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const a = dir * t * Math.PI * 3;
+    const rad = r * (1 - t * 0.85);
+    pts.push({ x: at.x + rad * Math.cos(a), y: at.y + rad * Math.sin(a) });
+  }
+  return pts;
+}
+export function diamondPoints(at: Pt, r: number): Pt[] {
+  return [{ x: at.x, y: at.y - r }, { x: at.x + r * 0.7, y: at.y }, { x: at.x, y: at.y + r }, { x: at.x - r * 0.7, y: at.y }];
+}
+/** Sampled polyline incl. curl loop (PDF + curl screen path share it). */
+export function connectorSamplePoints(g: ConnectorGeometry, segments = 32): Pt[] {
+  const out: Pt[] = [];
+  for (let i = 0; i <= segments; i++) out.push(cubicPoint(g, i / segments));
+  if (!g.curl) return out;
+  const atIdx = Math.round(segments * 0.38);
+  const loop = curlLoopPoints(g);
+  return [...out.slice(0, atIdx), loop[0], ...loop, out[atIdx]];
+}
+
 /** SVG path `d` for one connector (rounding matches the export builders). */
 export function connectorPath(g: ConnectorGeometry): string {
+  if (g.curl) return connectorSamplePoints(g).map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
   if (g.kind === "wobbly" && g.wobble) return `M${fmt(g.p0.x)} ${fmt(g.p0.y)}Q${fmt(g.wobble.c1.x)} ${fmt(g.wobble.c1.y)} ${fmt(g.wobble.mid.x)} ${fmt(g.wobble.mid.y)}Q${fmt(g.wobble.c2.x)} ${fmt(g.wobble.c2.y)} ${fmt(g.p3.x)} ${fmt(g.p3.y)}`;
   if (g.kind === "straight" && g.points) return g.points.map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
   if (g.kind === "jointed" && g.points) return g.points.map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
@@ -492,8 +557,9 @@ export function taperOutline(g: ConnectorGeometry, wRoot: number, wTip: number, 
     const len = Math.hypot(dv.x, dv.y) || 1;
     const hw = taperWidthAt(wRoot, wTip, t) / 2;
     const nx = -dv.y / len, ny = dv.x / len;
-    left.push({ x: c.x + nx * hw, y: c.y + ny * hw });
-    right.push({ x: c.x - nx * hw, y: c.y - ny * hw });
+    const swell = 1 + 0.3 * Math.sin(t * Math.PI * 2 + 0.7);
+    left.push({ x: c.x + nx * hw * swell, y: c.y + ny * hw * swell });
+    right.push({ x: c.x - nx * hw * swell, y: c.y - ny * hw * swell });
   }
   const points = [...left, ...right.reverse()];
   return { wRoot, wTip, samples, points, d: taperPath(points) };
@@ -527,7 +593,5 @@ export function connectorPoints(g: ConnectorGeometry, segments = 24): Pt[] {
     for (let i = 1; i <= half; i++) out.push(q(g.wobble.mid, g.wobble.c2, g.p3, i / half));
     return out;
   }
-  const out: Pt[] = [];
-  for (let i = 0; i <= segments; i++) out.push(cubicPoint(g, i / segments));
-  return out;
+  return connectorSamplePoints(g, segments);
 }
