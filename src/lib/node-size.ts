@@ -3,7 +3,7 @@
 // ./mindmap.ts imports and re-exports them temporarily until the barrel-removal slice.
 // Avoids the fit/zoom region owned by PR #292 (feat/0097-split-slice6).
 
-import type { Topic } from "./mindmap.ts";
+import type { Topic } from "./types.ts";
 import { NODE_IMAGE_H } from "./node-media.ts";
 
 export const NODE_H = 38;

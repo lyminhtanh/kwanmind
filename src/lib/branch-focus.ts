@@ -1,4 +1,4 @@
-import type { MapState } from "./mindmap.ts";
+import type { MapState } from "./types.ts";
 
 /** Branch-focus dimming (PO-BF, ADR 0040): classify every topic relative
  *  to the focused branch root. "in" = root + descendants, "ancestor" =

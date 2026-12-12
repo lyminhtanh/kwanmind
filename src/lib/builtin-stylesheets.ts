@@ -7,7 +7,7 @@ import type { CanvasStyleColors } from "./canvas-styles.ts";
 import { normalizeHexColor } from "./canvas-styles.ts";
 import { STYLE_GALLERY } from "./style-gallery.ts";
 import { STYLE_SHEETS } from "./style-sheet.ts";
-import type { TopicShape } from "./mindmap.ts";
+import type { TopicShape } from "./types.ts";
 import { normalizeThemeMode, resolveEffectiveTheme, type ThemeMode } from "./theme.ts";
 
 export type PresetTone = "light" | "dark";

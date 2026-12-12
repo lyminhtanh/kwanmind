@@ -1,11 +1,14 @@
 // ADR 0097 slice 19: autoLayoutOne (single-tree left-to-right layout engine)
+// ADR 0097 slice 25: the autoLayout multi-root wrapper (via stackRootLayouts) moved here verbatim.
 // extracted verbatim from ./mindmap.ts. Behaviour unchanged; ./mindmap.ts
 // imports and re-exports it temporarily until the barrel-removal slice.
 // Other layout engines (topdown/balanced/radial) stay in ./mindmap.ts.
 
 import { getTopic, childrenOf } from "./tree.ts";
 import { AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, nodeSizeFor, type NodeSize } from "./node-size.ts";
-import type { AutoLayoutOptions, MapState, Topic } from "./mindmap.ts";
+import type { AutoLayoutOptions } from "./mindmap.ts";
+import type { MapState, Topic } from "./types.ts";
+import { stackRootLayouts } from "./stack-layout.ts";
 
 export function autoLayoutOne(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}, rootId = 1): MapState {
   const root = getTopic(state, rootId);
@@ -98,4 +101,8 @@ export function autoLayoutOne(state: MapState, maxLevel: number, opts: AutoLayou
       return p ? { ...n, ...p } : n;
     }),
   };
+}
+
+export function autoLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
+  return stackRootLayouts(state, maxLevel, opts, "auto", (s, m, o, id) => autoLayoutOne(s, m, o, id));
 }

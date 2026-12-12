@@ -2,7 +2,8 @@
 // (LibraryFolder, trash lifecycle, folder CRUD). Behaviour unchanged; ./mindmap.ts
 // imports and re-exports them temporarily until the barrel-removal slice.
 
-import type { LibraryState, LayoutMode, MapState } from "./mindmap.ts";
+import type { LibraryState, LayoutMode } from "./mindmap.ts";
+import type { MapState } from "./types.ts";
 
 export interface LibraryFolder {
   id: string;

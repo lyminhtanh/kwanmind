@@ -3,7 +3,7 @@
 // topicSubtreeText). Behaviour unchanged; ./mindmap.ts imports and
 // re-exports them temporarily until the barrel-removal slice.
 
-import type { MapState, Topic } from "./mindmap.ts";
+import type { MapState, Topic } from "./types.ts";
 
 export function getTopic(state: MapState, id: number): Topic | undefined {
   return state.nodes.find((n) => n.id === id);

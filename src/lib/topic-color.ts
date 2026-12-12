@@ -5,7 +5,7 @@
 // until the barrel-removal slice.
 
 import { childrenOf } from "./tree.ts";
-import type { MapState, Topic } from "./mindmap.ts";
+import type { MapState, Topic } from "./types.ts";
 
 /** Nhãn màu Chủ đề (ADR 0042): semantic token in the File ("col"), never hex. */
 export const TOPIC_COLOR_IDS = ["mint", "blush", "lavender", "horn", "neutral"] as const;

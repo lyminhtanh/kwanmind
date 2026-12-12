@@ -6,7 +6,7 @@
 // ./mindmap.ts re-exports them temporarily until the barrel-removal slice.
 
 import { getTopic } from "./tree.ts";
-import type { MapState } from "./mindmap.ts";
+import type { MapState } from "./types.ts";
 import { patch as patchTopic } from "./patch.ts";
 
 export interface TopicInputImage {

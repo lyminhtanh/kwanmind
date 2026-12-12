@@ -3,7 +3,7 @@
 // no network, no script: the file renders anywhere a browser opens it.
 // Payload is the ADR 0037 share payload (text only, never progress/keys).
 // Loaded only via dynamic import() when the user chooses export (ADR 0027).
-import type { LangMap, MapState } from "./mindmap.ts";
+import type { LangMap, MapState } from "./types.ts";
 import { buildSharePayload } from "./share-link.ts";
 
 export interface StandaloneShareOptions {
