@@ -12,7 +12,7 @@ import type { MapState, Topic } from "./types.ts";
 import { branchAssignments, connectorStroke, exportNodeSizes, nodePaint, truncateLabel, type ExportOptions } from "./export-image.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { basePathUrl } from "./base-path.ts";
-import { connectorGeometry, cubicPoint, visibleDescendantCounts, DEFAULT_BRANCH_STYLE } from "./branch-geometry.ts";
+import { connectorGeometry, cubicPoint, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE } from "./branch-geometry.ts";
 
 export interface PdfBounds {
   W: number;
@@ -236,6 +236,10 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
 
   const descCounts = visibleDescendantCounts(visible);
   const branchStyle = opts.branchStyle ?? DEFAULT_BRANCH_STYLE;
+  const depths = treeDepths(visible);
+  const onLineIds = new Set(
+    visible.filter((n) => isLabelOnLine(branchStyle, n, depths.get(n.id) ?? 0, childrenOf(state, n.id).length === 0)).map((n) => n.id),
+  );
   for (const n of visible) {
     const parent = getTopic(state, n.parent);
     if (!parent || !visibleIds.has(parent.id)) continue;
@@ -249,6 +253,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       descendantCount: descCounts.get(n.id) ?? 0,
       style: branchStyle,
       presetId: opts.presetId ?? "",
+      labelOnLine: onLineIds.has(n.id),
     });
     const pts: Pt[] = [];
     for (let i = 0; i <= 24; i++) {
@@ -256,6 +261,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       pts.push({ x: q.x, y: H - q.y });
     }
     strokePolyline(pts, hexRgb(connectorStroke(palette, assigns?.get(n.id))), g.width, 0.7);
+    if (g.shelf) strokePolyline([{ x: g.shelf.x1, y: H - g.shelf.y1 }, { x: g.shelf.x2, y: H - g.shelf.y2 }], hexRgb(connectorStroke(palette, assigns?.get(n.id))), g.width, 1);
   }
 
   for (const link of state.links) {
@@ -289,7 +295,9 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const yBot = H - (yTop + size.height);
     const role = nodeRole(n, state);
     const root = role === "root";
-    const paint = nodePaint(palette, root, assigns?.get(n.id));
+    const paint0 = nodePaint(palette, root, assigns?.get(n.id));
+    const onLine = onLineIds.has(n.id);
+    const paint = onLine ? { ...paint0, text: palette.nodeText } : paint0;
     const nodeFillC = rgb(...Object.values(hexRgb(paint.fill)) as [number, number, number]);
     const nodeTextC = rgb(...Object.values(hexRgb(paint.text)) as [number, number, number]);
     const nodeStrokeC = rgb(...Object.values(hexRgb(paint.stroke)) as [number, number, number]);
@@ -310,7 +318,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const imgH = size.imageHeight ?? 0;
     const blockTop = yTop + imgH + Math.max(4, (size.height - imgH - blockH) / 2);
 
-    page.drawSvgPath(roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, n.shape)), {
+    if (!onLine) page.drawSvgPath(roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, n.shape)), {
       color: nodeFillC,
       borderColor: nodeStrokeC,
       borderWidth: paint.width,

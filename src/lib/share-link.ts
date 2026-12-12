@@ -5,7 +5,7 @@
 // is honoured by the receiving app only — there is no server, so it is NOT
 // revocation/access control; the UI must say so plainly.
 import type { CrossLink, LangMap, MapState, Topic } from "./types.ts";
-import { normalizeExternalUrl } from "./mindmap.ts";
+import {normalizeExternalUrl} from "./parse.ts";
 
 
 export const SHARE_FORMAT_VERSION = 1;

@@ -9,7 +9,7 @@ const TopicColorPicker = lazy(() => import("./TopicColorPicker"));
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 
 const GROUPS_KEY = "kwanmind.railGroups";
-import {normalizeExternalUrl} from "@/lib/mindmap";
+import {normalizeExternalUrl} from "@/lib/parse";
 import {type AttachmentRef} from "@/lib/node-media";
 import { type Recurrence, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/due";
 

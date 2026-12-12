@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"; import { test } from "node:test";
-import { parseMindmapDetailed, setDue, setDone } from "./mindmap.ts";
+import {setDue, setDone} from "./mindmap.ts";
+import {parseMindmapDetailed} from "./parse.ts";
 import { serializeMindmap } from "./serialize.ts";
 import { dueStatus, compareDue, isValidDueDate, addDueDays, nextSaturdayISO, dueQuickPicks } from "./due.ts";
 const file = (due) => ({ langs:["vi"], root:{ t:{vi:"Gốc"}, d:{vi:"đ"}, c:[{t:{vi:"Việc A"}, d:{vi:"đ"}, due}] } });
