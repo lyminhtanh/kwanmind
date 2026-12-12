@@ -12,17 +12,14 @@ import { patch } from "./patch.ts";
 import { NODE_H, nodeSizeFor } from "./node-size.ts";
 import type { NodeSizeOptions } from "./node-size.ts";
 // ADR 0097 slice 13: LayoutMode/normalizeLayoutMode/topicSize live in
-// ./layout-mode.ts; imported (still used below) and re-exported here
-// temporarily until the barrel-removal slice.
-// ADR 0097 slice 19: autoLayoutOne lives in ./auto-layout.ts; imported
-// (still used by autoLayout below) and re-exported here temporarily until
-// the barrel-removal slice.
+// ./layout-mode.ts; import them from there (no re-export here).
+// ADR 0097 slice 19: autoLayoutOne lives in ./auto-layout.ts; import it
+// from there (no re-export here).
 // ADR 0097 slice 22/24: radialLayoutOne/RADIAL_RING_GAP and the radialLayout
-// wrapper live in ./radial-layout.ts; re-exported here temporarily until
-// the barrel-removal slice.
+// wrapper live in ./radial-layout.ts; import them from there (no re-export here).
 // ADR 0097 slice 18: blankState/mapTitle/libraryFromMap/sampleLibrary/
-// SAMPLE_FILE/sampleState live in ./sample.ts; re-exported here
-// temporarily until the barrel-removal slice.
+// SAMPLE_FILE/sampleState live in ./sample.ts; import them from there
+// (no re-export here).
 import {
   ATTACHMENTS_MAX_PER_TOPIC,
   NODE_IMAGE_H,
@@ -430,13 +427,10 @@ export interface AutoLayoutOptions extends NodeSizeOptions {
 // Fit/zoom helpers live in ./fit.ts and are imported directly (barrel cut, no re-export here).
 import { normalizeExternalUrl } from "./parse.ts";
 // ADR 0097 L4 (slice 4): node-media constants/sanitizers live in
-// ./node-media.ts; re-exported here temporarily (barrel removed in L3).
+// ./node-media.ts and are imported directly above (no re-export here).
 import type { Recurrence } from "./due.ts";
 import { RECURRENCES, sanitizeRecurrence, nextDueDate, sanitizeDueDate, localTodayISO } from "./due.ts";
 
-// re-exported here temporarily (barrel removed in a later slice).
-
-// re-exported here temporarily (barrel removed in a later slice).
 // ADR 0097 L3: due/presentation/outline-search/visibility/library groups
 // were cut from this barrel; import them direct from their modules.
 import { liveEntries } from "./library.ts";
