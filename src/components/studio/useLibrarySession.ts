@@ -8,8 +8,11 @@ import {
   addSiblingSession,
   applyLassoSelect,
   applyPointerSelect,
+  beginDefinitionEdit,
   beginEditSession,
   clearLinkFrom,
+  endDefinitionEdit,
+  setDefinitionDraft,
   toggleLinkFrom,
   applyStoredHistory,
   commitMap,
@@ -195,6 +198,11 @@ export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs
   const deleteSelected = () => {
     setSession(deleteSelectedSession);
   };
+  const beginDefinitionEditSession = () => { setSession(beginDefinitionEdit); };
+  const endDefinitionEditSession = () => { setSession(endDefinitionEdit); };
+  const changeDefinitionDraft = (value: string) => {
+    setSession((s) => setDefinitionDraft(s, args.getCurLang(), value));
+  };
   const jumpHistory = (i: number) => {
     setSession((s) => jumpToSession(s, i));
   };
@@ -217,6 +225,7 @@ export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs
   return {
     session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf,
     findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected,
+    beginDefinitionEditSession, endDefinitionEditSession, changeDefinitionDraft,
     historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory,
     HistoryPanelComp,
     histPersistFailed, setHistPersistFailed,
