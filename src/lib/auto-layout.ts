@@ -5,7 +5,8 @@
 
 import { getTopic, childrenOf } from "./tree.ts";
 import { AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, nodeSizeFor, type NodeSize } from "./node-size.ts";
-import type { AutoLayoutOptions, MapState, Topic } from "./mindmap.ts";
+import type { AutoLayoutOptions } from "./mindmap.ts";
+import type { MapState, Topic } from "./types.ts";
 
 export function autoLayoutOne(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}, rootId = 1): MapState {
   const root = getTopic(state, rootId);

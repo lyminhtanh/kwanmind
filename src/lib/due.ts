@@ -3,7 +3,7 @@
 // until the mutate-core slice). Behaviour is unchanged; ./mindmap.ts imports
 // and re-exports these from here until the L3 barrel removal.
 
-import type { Topic } from "./mindmap.ts";
+import type { Topic } from "./types.ts";
 
 export type Recurrence = "daily" | "weekly" | "monthly";
 export const RECURRENCES: readonly Recurrence[] = ["daily", "weekly", "monthly"];

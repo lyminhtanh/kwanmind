@@ -5,22 +5,9 @@
 // the device media store, so paste on another device keeps metadata and
 // simply shows no image/file — never an error.
 
-import {
-  MAX_LEVEL,
-  TOPIC_SHAPE_IDS,
-  childrenOf,
-  getTopic,
-  normalizeExternalUrl,
-  sanitizeAttachments,
-  sanitizeDueDate,
-  sanitizeRecurrence,
-  sanitizeNodeImage,
-  type AttachmentRef,
-  type LangMap,
-  type MapState,
-  type Topic,
-  type TopicInput,
-} from "./mindmap.ts";
+import { MAX_LEVEL, childrenOf, getTopic, normalizeExternalUrl, sanitizeAttachments, sanitizeDueDate, sanitizeRecurrence, sanitizeNodeImage, type AttachmentRef } from "./mindmap.ts";
+import { TOPIC_SHAPE_IDS } from "./types.ts";
+import type { LangMap, MapState, Topic, TopicInput } from "./types.ts";
 import { TOPIC_ICON_IDS } from "./topic-icon-paths.ts";
 
 export const TOPIC_CLIPBOARD_APP = "kwanmind";

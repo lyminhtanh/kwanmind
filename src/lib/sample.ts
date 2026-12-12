@@ -1,7 +1,8 @@
 // ADR 0097 slice 18: blankState/mapTitle/libraryFromMap/sampleLibrary/
 // SAMPLE_FILE/sampleState extracted verbatim from ./mindmap.ts.
 import { getTopic } from "./tree.ts";
-import { parseMindmap, type LibraryState, type MapState, type MindmapFile } from "./mindmap.ts";
+import { parseMindmap, type LibraryState } from "./mindmap.ts";
+import type { MapState, MindmapFile } from "./types.ts";
 
 /** A blank map: one root topic, ready to grow. */
 export function blankState(lang: string): MapState {
@@ -57,7 +58,7 @@ export function sampleLibrary(id: string, updatedAt: number, todayISO?: string |
 // (Địa danh star / Đặc sản heart / Lễ hội & văn hoá people). Không ảnh chụp (ADR
 // 0103 §3), không màu cho tỉnh/thành/lá, không hardcode hex. Định nghĩa tiếng Việt
 // đầy đủ dấu ở mọi Chủ đề; en chỉ có ở gốc + 3 miền.
-import type { TopicInput } from "./mindmap.ts";
+import type { TopicInput } from "./types.ts";
 import { addDueDays } from "./due.ts";
 
 const leaf = (vi: string, defVi: string, icon: string): TopicInput => ({
