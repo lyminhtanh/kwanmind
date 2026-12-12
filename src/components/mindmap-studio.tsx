@@ -2868,7 +2868,7 @@ export function MindmapStudio() {
   }));
 
   const sheetAssigns = activeSheet ? assignBranchColors(displayMap.nodes, activeSheet) : null;
-  const lines: { d: string; id: number; width: number; shelf?: string; dash?: boolean; joints?: {x:number;y:number;r:number}[]; ornament?: {kind:string;x:number;y:number;r:number;points?:string} }[] = [];
+  const lines: { taperD?: string; d: string; id: number; width: number; shelf?: string; dash?: boolean; joints?: {x:number;y:number;r:number}[]; ornament?: {kind:string;x:number;y:number;r:number;points?:string} }[] = [];
   const descCounts = visibleDescendantCounts(visible);
   const branchStyle = activePreset.branchStyle ?? DEFAULT_BRANCH_STYLE;
   const depths = treeDepths(visible);
@@ -2894,9 +2894,10 @@ export function MindmapStudio() {
       presetId: activePreset.id,
       labelOnLine: onLineIds.has(n.id),
       isLeaf: childrenOf(displayMap, n.id).length === 0,
+      childDepth: depths.get(n.id) ?? 0,
     });
     const shelf = g.shelf ? `M${shelfSegment({ x: c.x, y: c.y, width: cSize.width, height: cSize.height }, g.jitter).x1} ${shelfSegment({ x: c.x, y: c.y, width: cSize.width, height: cSize.height }, g.jitter).y1}L${g.shelf.x2} ${g.shelf.y2}` : undefined;
-    lines.push({ d: connectorPath(g), id: n.id, width: g.width, shelf, dash: g.dash, joints: g.joints?.map((pt) => ({ x: pt.x, y: pt.y, r: Math.max(3, g.width * 1.6) })), ornament: g.ornament ? { kind: g.ornament.kind, x: g.ornament.at.x, y: g.ornament.at.y, r: g.ornament.r, ...(g.ornament.kind==="star" ? {points: starPoints(g.ornament.at, g.ornament.r).map(q=>`${Math.round(q.x*10)/10},${Math.round(q.y*10)/10}`).join(" ")} : {}) } : undefined });
+    lines.push({ taperD: g.taper?.d, d: connectorPath(g), id: n.id, width: g.width, shelf, dash: g.dash, joints: g.joints?.map((pt) => ({ x: pt.x, y: pt.y, r: Math.max(3, g.width * 1.6) })), ornament: g.ornament ? { kind: g.ornament.kind, x: g.ornament.at.x, y: g.ornament.at.y, r: g.ornament.r, ...(g.ornament.kind==="star" ? {points: starPoints(g.ornament.at, g.ornament.r).map(q=>`${Math.round(q.x*10)/10},${Math.round(q.y*10)/10}`).join(" ")} : {}) } : undefined });
   }
   const crossPaths: string[] = [];
   for (const link of map.links) {
@@ -4008,13 +4009,17 @@ export function MindmapStudio() {
                         : null}
                       {lines.flatMap((l, i) => (
                         [
+                        l.taperD ? (
+                          <path key={`l${i}`} className="km-taper" d={l.taperD} style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { fill: sheetAssigns.get(l.id)!.line } : undefined} />
+                        ) : (
                         <path
                           key={`l${i}`}
                           className={l.dash ? "km-line dash" : "km-line"}
                           d={l.d}
                           strokeWidth={l.width}
                           style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { stroke: sheetAssigns.get(l.id)!.line } : undefined}
-                        />,
+                        />
+                        ),
                         ...(l.shelf ? [<path key={`s${i}`} className="km-line km-shelf" d={l.shelf} strokeWidth={l.width} strokeLinecap="round" opacity={1} style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { stroke: sheetAssigns.get(l.id)!.line } : undefined} />] : []),
                         ...(l.joints ? l.joints.map((j, jj) => <circle key={`j${i}-${jj}`} className="km-joint" cx={j.x} cy={j.y} r={j.r} style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { fill: sheetAssigns.get(l.id)!.line } : undefined} />) : []),
                         ...(l.ornament ? [l.ornament.kind === "star" && l.ornament.points ? <polygon key={`o${i}`} className="km-star" points={l.ornament.points} style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { fill: sheetAssigns.get(l.id)!.line } : undefined} /> : <circle key={`o${i}`} className="km-bead" cx={l.ornament.x} cy={l.ornament.y} r={l.ornament.r} style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { fill: sheetAssigns.get(l.id)!.line } : undefined} />] : []),
