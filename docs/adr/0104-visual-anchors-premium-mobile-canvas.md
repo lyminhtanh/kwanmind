@@ -91,7 +91,7 @@ Thứ tự: lát không đổi vị trí/hành vi trước (chữ, token), lát 
 - **Điều kiện dừng**: nếu minimap luôn-hiện che node ở góc trên-phải tại 360px thì dừng, xin PO chốt minimap thu thành nút tròn "Tổng quan" mở lên khi chạm (thay vì luôn mở).
 
 ### Các lát sau (chưa chi tiết đến mức implementer không cần invent — cần PO chốt trước khi làm)
-- **Lát 6 — Mũi chỉ hướng ra ngoài khung**: thẻ ở mép canvas khi Nhánh của node đang chọn nằm ngoài viewport. Cần chốt: hiện khi nào, bấm vào thẻ làm gì (pan một bước hay fit nhánh).
+- **Lát 6 — Mũi chỉ hướng ra ngoài khung**: thẻ ở mép canvas khi Nhánh của node đang chọn nằm ngoài viewport. Đã chốt ở §8 (hiện theo Chủ đề đang chọn; bấm = pan một bước; tối đa 2 thẻ/né minimap+floatbar; mất neo có điều kiện) + Q7 mở cho người dùng.
 - **Lát 7 — Độ sâu nền stage theo preset**: đã chốt ở §9 (Q2): **không** gradient/blur; độ sâu bằng nền phẳng `--stage-bg` của preset + `--shadow-raised` cho dock/floatbar + opacity `--branch-dim` cho vùng ngoài focus (đã có ở lát 4).
 - **Lát 8 — Rà soát toàn bộ preset**: chạy đủ 10 preset × sáng/tối × 360/390/desktop, đối chiếu tương phản và ảnh audit; cập nhật README screenshots nếu đổi giao diện rõ rệt.
 
@@ -197,6 +197,63 @@ Thứ tự rủi ro tăng dần, mỗi lát một PR riêng, merge khi `test` xa
 - **Không làm trong đợt này:** nút Chính trên hàng Thư viện, đổi danh sách lệnh floatbar/menu, đổi vị trí neo của lát 2 hay cấu trúc một hàng của lát 3, thêm màu/token đen-tuyền kiểu Kwantalk.
 
 Nếu PO không duyệt cầu thang Chính/Phụ này thì giữ nguyên hiện trạng lát 1–3 — mục §7 chỉ là kế hoạch, không tự triển khai.
+
+## 8. Lát 6 — Thẻ ở mép canvas chỉ hướng ra ngoài khung: quyết định chốt (bổ sung 2026-12-12, PO)
+
+> Hình thức: **mục riêng trong ADR 0104 này, không lập ADR mới** — cùng lý do §7: §8 chỉ cụ thể hoá dòng “Lát 6” đã có ở §4 (mục “Các lát sau”) và neo lối ra §2.1, không thay quyết định nào của §2–§7. Đánh giá trước đó ghi lát 6 “chưa đủ sạch” vì thiếu ba quyết định (a) hiện khi nào, (b) bấm thẻ làm gì, (c) một thẻ mỗi hướng hay một thẻ tổng; mục này chốt cả ba, cộng (d) hệ quả mất neo theo dõi. Nếu implementing phát hiện phải đổi hành vi đã chốt ở lát 1–5 thì dừng, lập ADR amending riêng trước khi sửa code (quy ước §7).
+
+“Thẻ mép” dưới đây = thẻ nhỏ ở mép canvas (§2.1 “Neo lối ra ngoài khung”), phân biệt với minimap (lát 5) và breadcrumb: thẻ mép trả lời “nhánh của Chủ đề đang chọn còn đi tiếp hướng nào ngoài khung”, minimap trả lời “tôi đang ở đâu trong toàn Bản đồ”, breadcrumb trả lời “đường về gốc”. Ba neo này không thay nhau.
+
+### 8.1 (a) Hiện khi nào — chỉ theo Chủ đề đang chọn, không theo mọi nhánh ngoài view
+
+**Quyết định: thẻ mép chỉ hiện khi ĐÃ có Chủ đề đang chọn, và chỉ cho nhánh/đường nối của chính Chủ đề đó (hoặc tổ tiên trực tiếp của nó) cắt ra ngoài viewport.** Cụ thể, một thẻ hiện ở một mép khi đường nối từ Chủ đề đang chọn tới (i) một Chủ đề con còn ngoài khung, hoặc (ii) Chủ đề cha/điểm neo về gốc nằm ngoài khung — tính theo hướng mép mà đường nối đó đi qua. Chưa chọn Chủ đề nào → không thẻ mép nào (kể cả khi có nhánh ngoài khung). Nhánh không thuộc đường dẫn của Chủ đề đang chọn → không thẻ, dù nằm ngoài khung.
+
+Lý do (neo thị giác + premium): thẻ mép là neo của *lựa chọn hiện tại*, cùng họ với breadcrumb/floatbar — cả hai đã chỉ tồn tại khi có Chủ đề chọn (§2.1, lát 2, lát 5). Hiện thẻ cho mọi nhánh ngoài view biến mép canvas thành hàng chỉ báo nhiễu vĩnh viễn, tranh chỗ với minimap và phá cảm giác “canvas sạch” của ảnh nguồn; người dùng chưa chọn gì mà đã bị bốn mép chỉ tay đi khắp nơi thì không neo nào còn là neo. Ngược lại, gắn thẻ với Chủ đề đang chọn giữ đúng một câu hỏi duy nhất tại một thời điểm: “từ chỗ tôi đang đứng, còn đi tiếp được hướng nào?”.
+
+- **Tiêu chí chấp nhận đo được:** e2e 360px — (1) không chọn Chủ đề nào, pan tới khi có nhánh ngoài khung: số thẻ mép = 0; (2) chọn Chủ đề có Chủ đề con ngoài khung bên phải: đúng 1 thẻ mép ở mép phải, không thẻ ở mép trái/trên/dưới không liên quan; (3) chọn Chủ đề mà cha nằm ngoài khung bên trái và con ngoài khung bên phải: đúng 2 thẻ (mỗi thẻ một hướng liên quan); (4) pan cho tới khi nhánh vào hết trong khung: thẻ biến mất (không hiện thẻ “hết” giả).
+- **Điều kiện dừng:** nếu implementer thấy phải hiện cho nhánh không thuộc Chủ đề đang chọn thì mới đỡ mất hướng (vd Bản đồ mới mở chưa chọn gì) thì dừng, báo PO — đây là đổi quyết định (a), không tự mở rộng. Trường hợp “chưa chọn gì” đã có minimap + nút Về gốc/Vừa khung của dock làm neo, không cần thẻ mép.
+
+### 8.2 (b) Bấm thẻ làm gì — pan một bước theo hướng tới nhánh đó, giữ nguyên độ phóng và Chủ đề đang chọn
+
+**Quyết định: bấm thẻ mép = pan một bước theo hướng của thẻ** (một `step` = một phần có nghĩa của viewport, implementer chốt bằng token/hằng hiện có dùng cho pan của breadcrumb nếu có; ở lát này ghi rõ bước đó trong PR, không sáng chế hằng mới ngoài token). Pan **giữ nguyên độ phóng (zoom)**, **giữ nguyên Chủ đề đang chọn**, không đổi Mức chi tiết, không fit. Bấm lặp lại = đi tiếp từng bước cho tới khi nhánh vào khung thì thẻ tự biến mất theo §8.1(4). Nhấn giữ không làm gì thêm (không tăng tốc, không fit khi giữ lâu).
+
+**Không fit toàn bộ nhánh.** Lý do: fit là hành động phá neo — nó thu nhỏ toàn bộ nhánh vừa hiện ra và đẩy Chủ đề đang chọn (neo lựa chọn, §2.2) ra ngoài hoặc thu nhỏ tới mức mất dấu, đổi cả độ phóng người dùng đang dùng tay; cảm giác premium của lát 5 (breadcrumb/minimap) dựa trên việc viewport thay đổi có thể dự đoán từng bước nhỏ. Pan một bước giữ nguyên cả ba neo (chọn, đường dẫn, độ phóng) và bỏ neo cũ theo từng bước có kiểm soát — người dùng luôn thấy đường nối dẫn mình đi, đúng cơ chế “đường nối đi ra ngoài khung” đã nêu ở §2.1. Việc “tới tận nơi” của nhánh dài do người dùng bấm lặp hoặc tự pan/zoom, không phải thẻ mép tự đưa đi xa. Fit vẫn ở nút “Vừa khung” của dock như hiện tại — thẻ mép không lặp hành động đó.
+
+- **Tiêu chí chấp nhận đo được:** e2e 360px — chọn Chủ đề có con ngoài khung bên phải, bấm thẻ phải 1 lần: (1) tâm viewport dịch sang phải đúng một bước đã khai trong PR và **không đổi** tỉ lệ zoom (đassert `data-zoom`/tỉ lệ hiện có không đổi); (2) Chủ đề vẫn đang chọn (vòng neo §2.2 còn, floatbar còn neo theo nó nếu nó còn trong khung; nếu nó ra khỏi khung, xem §8.4); (3) bấm tiếp cho tới khi con vào khung: thẻ phải biến mất; (4) trên desktop thẻ mép cũng pan theo chiều ngang theo cùng quy tắc (không đổi hành vi theo breakpoint trừ vị trí đặt thẻ).
+- **Điều kiện dừng:** nếu “một bước” theo hằng pan hiện có lớn tới mức Chủ đề đang chọn bị đẩy khỏi khung ngay ở lần bấm đầu (§8.4) thì dừng, báo PO chọn bước nhỏ hơn bằng token — không tự đổi sang fit và không tự thêm tuỳ chọn độ dài bước vào UI.
+
+### 8.3 (c) Số thẻ tối đa và cách né minimap góc trên-phải + floatbar
+
+**Quyết định:**
+
+- **Tối đa 2 thẻ mép cùng lúc** — một cho mỗi hướng (mép) có liên quan theo §8.1, và trần cứng là 2 kể cả khi cả 4 mép đều có liên quan (vd Chủ đề chọn ở giữa, cha ngoài trái, con ngoài phải, nhánh ngang hàng…— hai hướng ưu tiên theo thứ tự dưới đây, các hướng còn lại không hiện thẻ mà vẫn tới được bằng pan tay/minimap). **Một thẻ mỗi mép, không một “thẻ tổng” gom nhiều hướng:** thẻ tổng (“còn nhánh ở lối khác ↗”) không cho biết hướng để pan theo §8.2 và phá tiêu chí §8.1(2). Thứ tự ưu tiên khi phải cắt xuống 2: (1) hướng tới Chủ đề cha/gốc (đường về neo gốc), (2) hướng tới Chủ đề con của Chủ đề đang chọn, (3) các hướng còn lại theo đường nối của chính Chủ đề đang chọn. Trong một mép, nếu nhiều nhánh cùng hướng đó thì vẫn đúng **một** thẻ cho mép đó (thẻ chỉ hướng, không liệt kê nhánh — xem điều kiện dừng).
+- **Vị trí — né cả hai vùng cấm:** thẻ đặt ở **điểm giữa của mép** tương ứng (trái/giữa-phải, trên/giữa-ngang, dưới/giữa-ngang), trừ: (i) mép trên — thẻ đặt ở giữa-ngang nhưng **không** vào dải ngang của breadcrumb dưới header và **không** vào ô minimap góc trên-phải (lát 5): nếu điểm giữa mép trên bị breadcrumb chiếm thì thẻ trên chuyển xuống ngay dưới dải breadcrumb, vẫn giữa-ngang; (ii) mép phải — thẻ đặt giữa-dọc, và khi nó sẽ đè lên minimap góc trên-phải (hiếm vì minimap ở trên, thẻ ở giữa) thì dịch xuống dưới minimap theo nhịp `--space-*`; (iii) mọi mép — thẻ không đặt vào vùng floatbar của Chủ đề đang chọn: nếu điểm giữa mép rơi vào khung+biên của floatbar (lát 2) thì thẻ dịch dọc theo mép ra ngoài khung floatbar một nhịp `--space-md`, vẫn trên cùng mép đó. Thẻ ≥ `--control-min` cả hai chiều vùng chạm, chữ tình huống bằng token (`--text-control`/caption), mũi tên hướng + nhãn ngắn tối đa một dòng theo GLOSSARY (implementer dùng chuỗi sẵn có nếu có, không sáng chế từ mới ngoài GLOSSARY). Màu/xanh đậm của thẻ lấy từ `--accent`/`--edge`/token preset hiện có (§2.1), không hex mới.
+- **Tiêu chí chấp nhận đo được:** e2e 360px và 390px — (1) dựng tình huống cả 4 mép có liên quan: số phần tử thẻ mép hiển thị ≤ 2 và đúng 2 hướng ưu tiên §8.3; (2) chụp audit B-mobile: bounding box của thẻ mép không giao với bounding box của minimap và của floatbar của Chủ đề đang chọn; (3) bấm được mọi thẻ ở 360px (bounding box không bị minimap/floatbar/breadcrumb phủ điểm giữa); (4) desktop: thẻ vẫn ≤ 2, không đè lên rail/icon góc nào đã có (kiểm bằng ảnh audit desktop).
+- **Điều kiện dừng:** nếu ở 360px không còn điểm trên mép nào trống cho cả 2 thẻ mà không giao minimap/floatbar/breadcrumb thì dừng, báo PO (phương án xoay về đúng 1 thẻ ưu tiên cao nhất) — không tự thu thẻ xuống `< --control-min`, không tự đặt thẻ nổi giữa canvas.
+
+### 8.4 (d) Mất neo theo dõi hiện tại khi bấm thẻ — chấp nhận có điều kiện, không mất âm thầm
+
+**Quyết định: chấp nhận việc Chủ đề đang chọn có thể ra khỏi khung sau vài bước pan, nhưng không chấp nhận mất neo âm thầm.** Ba điều kiện đi kèm, thiếu một là chưa đạt lát 6:
+
+1. **Neo chọn không bị xoá:** bấm thẻ không bỏ chọn Chủ đề (§8.2). Nếu sau khi pan Chủ đề đang chọn nằm ngoài khung, breadcrumb (lát 5) vẫn hiện đủ đường dẫn với segment cuối là Chủ đề đó, và vòng neo trong minimap (viewport rect) vẫn cho thấy Chủ đề đang ở đâu ngoài khung — người dùng còn neo đường dẫn để quay lại bằng một chạm breadcrumb, không phải mò lại từ đầu. Không có breadcrumb/minimap vì lát 5 chưa land thì lát 6 không merge trước lát 5.
+2. **Floatbar tôn trọng lát 2:** khi Chủ đề đang chọn ra khỏi khung, floatbar ẩn (như quy tắc lát 2 khi không có node trong khung để neo) thay vì neo vào điểm ngoài màn hình hoặc trôi về vị trí cố định cũ; pan tiếp bằng thẻ vẫn làm được vì thẻ mép độc lập với floatbar (§8.3 đã né floatbar).
+3. **Không nhảy cóc mất đường nối:** mỗi lần bấm chỉ pan một bước (§8.2) nên đường nối của Chủ đề đang chọn không “nhảy” qua khỏi khung mà không từng thấy nó rời — nếu một bước pan làm đường nối rời khung ở cả hai đầu cùng lúc (mất cả hướng về lẫn hướng tới) thì đó là dấu hiệu bước quá lớn, xử lý theo điều kiện dừng §8.2, không chấp nhận như hiện trạng cuối.
+
+Lý do: hệ neo của đợt này (§2) được thiết kế lớp-che-lớp — mất neo chọn trực tiếp (vòng viền) nhưng còn neo đường dẫn (breadcrumb) + neo vị trí (minimap) thì người dùng không mất phương hướng, đúng than phiền gốc. Điều *không* chấp nhận là mất chọn + mất đường dẫn + mất vị trí cùng lúc, vì khi đó thẻ mép đã phá đúng thứ nó được sinh ra để neo.
+
+- **Tiêu chí chấp nhận đo được:** e2e 360px — bấm thẻ liên tục cho tới khi Chủ đề đang chọn ngoài khung: (1) Chủ đề vẫn đang chọn (kiểm state/ARIA hiện có, breadcrumb segment cuối vẫn là Chủ đề đó); (2) floatbar không còn thấy; (3) bấm segment cha trên breadcrumb là về được Chủ đề (pan tới nó) trong một chạm; (4) reduced-motion: pan theo thẻ không có chuyển động trượt (tức thời) như §3.
+- **Điều kiện dừng:** nếu phụ thuộc breadcrumb/minimap (lát 5) chưa có mặt trên branch đích thì dừng và merge lát 5 trước — không merge lát 6 ở trạng thái mất neo âm thầm rồi “bù sau”.
+
+### 8.5 Câu hỏi còn mở cho người dùng (PO không tự chốt)
+
+- **Q7 (chỉ một điểm) — Thẻ mép có nên hiện khi chưa chọn Chủ đề nào không?** Quyết định §8.1 chốt “không”, với lý do trên. PO đề xuất giữ “không”. Nếu người dùng muốn thẻ cả khi chưa chọn (để khám phá Bản đồ mới pan dở), đó là đổi (a) và phải chốt lại số thẻ tối đa/mép trống ở §8.3 trước khi implement — không làm chui trong lát 6. Chưa có câu trả lời thì giữ §8.1, không tự mở rộng.
+- Ngoài Q7, lát 6 không còn điểm nào cần người dùng chốt trực tiếp trước khi implement: (a)–(d) ở trên là quyết định PO đủ để implementer không invent, kèm điều kiện dừng cho từng điểm.
+
+### 8.6 Tiêu chí chấp nhận bổ sung riêng lát 6 (kế thừa §6, không thay thế)
+
+1. Các tiêu chí (a)–(d) đo được ở §8.1–§8.4 ở 360px/390px và desktop (thẻ ≤ 2; không giao minimap/floatbar/breadcrumb; zoom và lựa chọn giữ nguyên sau một lần bấm; breadcrumb đưa về lại được Chủ đề đã pan ra ngoài khung).
+2. Tương phản thẻ ở mọi preset đã chụp audit ≥ cổng ADR 0042 cho chữ phi nền (§6.5); không hex mới ngoài token/preset; `grep` hex trong component không phát sinh literal mới.
+3. Chạy lại audit B-mobile 360px (selected + đã pan ra ngoài khung) và một ảnh desktop; lint/typecheck/unit/e2e xanh theo AGENTS.md trước PR lát 6; không sửa dữ liệu File bản đồ (thay đổi hiển thị thuần như §6.8).
 
 ## 9. Lát 7 — Độ sâu nền stage: quyết định chốt Q2 blur/gradient/highlight (bổ sung 2026-12-12, PO)
 

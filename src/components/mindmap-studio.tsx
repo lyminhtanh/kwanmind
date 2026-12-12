@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
+import { applyRestructureBranches, WEBMCP_RESTRUCTURE_SCHEMA } from "@/lib/webmcp-restructure";
+import { applyStudyConfig, applySyncBilingualTopics, WEBMCP_STUDY_SCHEMA, WEBMCP_SYNC_SCHEMA } from "@/lib/webmcp-study";
+import { parseStoredPomodoro } from "@/features/pomodoro/storage";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
 import {
@@ -104,7 +107,6 @@ import {
   addChildSession,
   addSiblingSession,
   applyDrop,
-  beginDefinitionEdit,
   cancelEditSession,
   commitAndAddChildSession,
   commitAndAddSiblingSession,
@@ -113,18 +115,17 @@ import {
   commitMap,
   pasteTopicSession,
   deleteSelectedSession,
-  endDefinitionEdit,
   finishEditSession,
   isImeComposing,
   normalizeEditDraft,
   replaceAllSession,
-  setDefinitionDraft,
   setEditDraft,
   splitTopicSession,
   type SessionState,
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
 import { minimapMaxForViewport, minimapModel, minimapPointToMap, shouldShowMinimap } from "@/lib/minimap";
+import { computeEdgeCards, edgePanStep, rectIntersects, type EdgeCard, type EdgeRect } from "@/lib/edge-cards";
 import { hasMediaRefs, parseTopicClipboard, serializeTopicBranch } from "@/lib/topic-clipboard";
 import { basePathUrl } from "@/lib/base-path";
 import { presetChromeMismatch, resolveChromeTheme, type ThemeMode } from "@/lib/theme";
@@ -285,7 +286,7 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
+  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, beginDefinitionEditSession, endDefinitionEditSession, changeDefinitionDraft, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
     locked: active.locked === true,
     noteLockAttempt: () => noteLockAttempt(),
     feedback: (msg, err) => ioFeedback(msg, err),
@@ -1454,6 +1455,37 @@ export function MindmapStudio() {
     );
     return { model, left: stageView.x + stageView.w - model.width - 16, top: stageView.y + 8 };
   })();
+  // ADR 0104 slice 6 (§8): edge cards for the SELECTED topic only, gated on an
+  // explicit pick (fbArmedId — no pick yet, no cards, §8.1/Q7). Pan keeps zoom
+  // and selection; one step = half the stage axis (edgePanStep).
+  const edgeViewportMap: EdgeRect | null = stageView.w > 0 && stageView.h > 0 ? (() => {
+    const z = zoomLevel;
+    const mgn = { x: Math.max(0, (stageView.w - canvasW * z) / 2), y: Math.max(0, (stageView.h - canvasH * z) / 2) };
+    return { x: (stageView.x - mgn.x) / z, y: (stageView.y - mgn.y) / z, width: stageView.w / z, height: stageView.h / z };
+  })() : null;
+  const rectById = new Map<number, EdgeRect>(visible.map((n, i) => [n.id, sizedVisible[i]]));
+  const selRectNow = rectById.get(sel);
+  const selInViewport = !edgeViewportMap || !selRectNow || rectIntersects(selRectNow, edgeViewportMap);
+  const edgeCards: EdgeCard[] = (() => {
+    if (view !== "map" || presentation || focusMode || editing !== null || !edgeViewportMap || fbArmedId !== sel) return [];
+    const targets: { id: number; rect: EdgeRect | undefined; kind: "parent" | "child" | "other" }[] = [];
+    const selNow = getTopic(map, sel);
+    if (selNow && selNow.parent !== 0) targets.push({ id: selNow.parent, rect: rectById.get(selNow.parent), kind: "parent" });
+    if (selNow && selNow.id !== 1 && selNow.parent !== 1) targets.push({ id: 1, rect: rectById.get(1), kind: "parent" });
+    for (const c of selNow ? childrenOf(map, selNow.id) : []) targets.push({ id: c.id, rect: rectById.get(c.id), kind: "child" });
+    return computeEdgeCards(targets, edgeViewportMap);
+  })();
+  const panEdgeCard = (card: EdgeCard) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const step = edgePanStep(stage.clientWidth, stage.clientHeight, card.edge);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    stage.scrollBy({
+      left: card.edge === "right" ? step : card.edge === "left" ? -step : 0,
+      top: card.edge === "bottom" ? step : card.edge === "top" ? -step : 0,
+      behavior: reduced ? "auto" : "smooth",
+    });
+  };
   const panMinimapTo = (clientX: number, clientY: number, el: Element) => {
     const stage = stageRef.current;
     if (!stage || !treeBounds || !minimap) return;
@@ -1789,8 +1821,28 @@ export function MindmapStudio() {
     if (stage) applyFitToStage(stage);
   };
   // ADR 0050: WebMCP tools read live state via refs (never a frozen closure).
-  const webmcpLiveRef = useRef({ map, sel, view, maxLevel, curLang, locked, presentation: null as unknown, focusedBranchId, enterPresentation, exitPresentation, fitZoom, pick, setView, trackLevelChange, commit, undo });
-  useEffect(() => { webmcpLiveRef.current = { map, sel, view, maxLevel, curLang, locked, presentation, focusedBranchId, enterPresentation, exitPresentation, fitZoom, pick, setView, trackLevelChange, commit, undo }; });
+  // ADR 0050 §6 lát D (v2): configure_study_session writes only the real
+  // per-package storage keys, then routes feature toggles through the same
+  // enabled-features state the ⋯ menu uses (its effect persists + loads).
+  const applyStudyConfigLive = (input: unknown) => {
+    let featuresEnabled: Record<string, boolean> = {};
+    let pomodoro = parseStoredPomodoro(null);
+    let dueRemindersEnabled = false;
+    try {
+      const p = JSON.parse(window.localStorage.getItem(FEATURES_ENABLED_KEY) ?? "{}") as Record<string, unknown>;
+      featuresEnabled = Object.fromEntries(Object.entries(p).filter(([, v]) => v === true).map(([k]) => [k, true]));
+    } catch { /* corrupt → defaults, same as useFeaturePanels */ }
+    try { pomodoro = parseStoredPomodoro(JSON.parse(window.localStorage.getItem("kwanmind.pomodoro.v1") ?? "null")); } catch { /* defaults */ }
+    try { dueRemindersEnabled = (JSON.parse(window.localStorage.getItem("kwanmind.duereminders.v1") ?? "null") as { enabled?: unknown } | null)?.enabled === true; } catch { /* default off */ }
+    const r = applyStudyConfig({ featuresEnabled, pomodoro, dueRemindersEnabled }, input, { pomodoroLoaded: loadedFeatures.has("pomodoro") });
+    if (!r.ok) return r;
+    try { window.localStorage.setItem("kwanmind.pomodoro.v1", JSON.stringify(r.snapshot.pomodoro)); } catch { /* preference only */ }
+    try { window.localStorage.setItem("kwanmind.duereminders.v1", JSON.stringify({ enabled: r.snapshot.dueRemindersEnabled })); } catch { /* preference only */ }
+    setEnabledFeatures(new Set(Object.keys(r.snapshot.featuresEnabled)));
+    return r;
+  };
+  const webmcpLiveRef = useRef({ map, sel, view, maxLevel, curLang, locked, presentation: null as unknown, focusedBranchId, enterPresentation, exitPresentation, fitZoom, pick, setView, trackLevelChange, commit, undo, applyStudyConfigLive });
+  useEffect(() => { webmcpLiveRef.current = { map, sel, view, maxLevel, curLang, locked, presentation, focusedBranchId, enterPresentation, exitPresentation, fitZoom, pick, setView, trackLevelChange, commit, undo, applyStudyConfigLive }; });
   useEffect(() => {
     if (!webmcpEnabled) return;
     const api = detectModelContext();
@@ -1827,8 +1879,49 @@ export function MindmapStudio() {
       webmcpToastTimer.current = setTimeout(() => setWebmcpToast(null), 8000);
       return { ok: true, affectedTopicIds: r.affectedTopicIds, totalTopics: r.state.nodes.length };
     }});
+    // ADR 0050 §4/§6 lát C (v2): restructure is destructive (merge deletes nodes),
+    // so it NEVER runs straight — the person confirms the summary first (the
+    // app's existing confirm mechanism, window.confirm, same as delete/share).
+    // Pure logic validates/builds the next state; only after confirm is there
+    // exactly one commit() = one Undo.
+    reg({ name: "restructure_branches", description: "Restructure the open Bản đồ: move a topic under a new parent, merge topics into a surviving target (sources removed, their children move to the target), or split a topic by moving groups of its direct children into new sibling topics. DESTRUCTIVE: the person must confirm a summary card before anything is committed; declining commits nothing. One accepted call = one commit = one Undo. operations<=20. Root (id 1) can never be moved/merged/split. Fake ids are rejected per operation with nothing applied.", inputSchema: WEBMCP_RESTRUCTURE_SCHEMA, execute: (input?: unknown) => {
+      const L = live();
+      if (L.presentation) return { ok: false, error: "đang trình chiếu — hãy thoát trước khi sửa (presenting — exit before editing)" };
+      if (L.locked) return { ok: false, error: "Bản đồ đang khóa (map is locked)" };
+      const r = applyRestructureBranches(L.map, input);
+      if (!r.ok) return { ok: false, errors: r.errors, error: r.errors[0]?.error };
+      const confirmed = window.confirm(`${t.webmcpRestructureConfirm}\n\n${r.summary}`);
+      if (!confirmed) return { ok: false, cancelled: true, error: "cancelled by the user in the confirm dialog — nothing was changed" };
+      L.commit(r.state);
+      if (webmcpToastTimer.current) clearTimeout(webmcpToastTimer.current);
+      setWebmcpToast(r.affectedTopicIds.length);
+      webmcpToastTimer.current = setTimeout(() => setWebmcpToast(null), 8000);
+      return { ok: true, affectedTopicIds: r.affectedTopicIds, removedTopicIds: r.removedTopicIds, createdTopicIds: r.createdTopicIds, totalTopics: r.state.nodes.length };
+    }});
+    // ADR 0050 §6 lát D (v2): sync applies caller-supplied translations to
+    // existing topics in ONE commit = one Undo (never translates, never creates).
+    reg({ name: "sync_bilingual_topics", description: "Apply translations YOU supply (text/definition LangMaps, or titleVi/titleEn/definitionVi/definitionEn) to EXISTING topics only. Never translates by itself and never creates topics. One call = one commit = one Undo; any invalid item rejects the whole call. items<=20, text<=140 chars/language, definition<=2000.", inputSchema: WEBMCP_SYNC_SCHEMA, execute: (input?: unknown) => {
+      const L = live();
+      if (L.presentation) return { ok: false, error: "đang trình chiếu — hãy thoát trước khi sửa (presenting — exit before editing)" };
+      if (L.locked) return { ok: false, error: "Bản đồ đang khóa (map is locked)" };
+      const r = applySyncBilingualTopics(L.map, input);
+      if (!r.ok) return { ok: false, errors: r.errors, error: r.errors[0]?.error };
+      L.commit(r.state);
+      if (webmcpToastTimer.current) clearTimeout(webmcpToastTimer.current);
+      setWebmcpToast(r.affectedTopicIds.length);
+      webmcpToastTimer.current = setTimeout(() => setWebmcpToast(null), 8000);
+      return { ok: true, affectedTopicIds: r.affectedTopicIds, totalTopics: r.state.nodes.length };
+    }});
+    // ADR 0050 §6 lát D (v2): configure only real study settings — pomodoro
+    // workMin 10-50/breakMin 1-15/sound/vibrate, package toggles, due reminders.
+    // Writes the same storage keys the UI uses; no commit, no Undo (not map content).
+    reg({ name: "configure_study_session", description: "Configure study settings that really exist: pomodoroEnabled/ttsEnabled/dueRemindersEnabled package toggles and pomodoro settings {workMin 10-50, breakMin 1-15, sound, vibrate}. Out-of-range values are rejected, never clamped; pomodoro settings are rejected while the pomodoro package is loaded/open. Does not change map content.", inputSchema: WEBMCP_STUDY_SCHEMA, execute: (input?: unknown) => {
+      const r = live().applyStudyConfigLive(input);
+      if (!r.ok) return { ok: false, error: r.error };
+      return { ok: true, changed: r.changed, pomodoroSettings: r.snapshot.pomodoro.settings, featuresEnabled: Object.keys(r.snapshot.featuresEnabled), dueRemindersEnabled: r.snapshot.dueRemindersEnabled };
+    }});
     return () => ctl.abort();
-  }, [webmcpEnabled]);
+  }, [webmcpEnabled, t.webmcpRestructureConfirm]);
 
   const centreRoot = () => {
     const stage = stageRef.current;
@@ -3087,7 +3180,7 @@ export function MindmapStudio() {
   const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
   const showFloatbar =
     view === "map" && !presentation && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id) && !ctxMenuOpen && !emptyCtxOpen &&
-    fbArmedId === selTopic.id && !otherOverlayOpen;
+    fbArmedId === selTopic.id && !otherOverlayOpen && selInViewport;
   const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : narrow480 ? 4 : selChildren.length > 0 ? 6 : 5;
   // The floatbar is a child of .km-canvas but OUTSIDE the scale(zoomLevel)
   // world div, so its left/top are outer-canvas pixels (world coords times
@@ -3444,6 +3537,35 @@ export function MindmapStudio() {
             : "30dvh";
 
 
+  // ADR 0104 slice 6: edge-card screen positions (stage coords), shifted off
+  // the minimap / floatbar / mobile breadcrumb boxes when they would collide.
+  const edgeCardPlaces: { card: EdgeCard; left: number; top: number }[] = (() => {
+    if (!edgeCards.length || stageView.w <= 0) return [];
+    const W = stageView.w, H = stageView.h;
+    const visL = stageView.x - Math.max(0, (W - canvasW * zoomLevel) / 2);
+    const visT = stageView.y - Math.max(0, (H - canvasH * zoomLevel) / 2);
+    const forbidden: EdgeRect[] = [];
+    if (minimap) forbidden.push({ x: minimap.left - visL, y: minimap.top - visT, width: minimap.model.width + 16, height: minimap.model.height + (W > 560 ? 44 : 16) });
+    if (showFloatbar) forbidden.push(narrow480
+      ? { x: (W - fbEstW) / 2, y: H - 102 - fbEstH, width: fbEstW, height: fbEstH }
+      : { x: fbLeft - visL, y: fbTop - visT, width: fbEstW, height: fbEstH });
+    if (W <= 560 && crumbs.length) forbidden.push({ x: 4, y: 4, width: W - 140, height: 56 });
+    const cw = 132, ch = 58;
+    return edgeCards.map((card) => {
+      const edge = card.edge;
+      const x = edge === "left" ? 4 : edge === "right" ? W - 4 - cw : W / 2 - cw / 2;
+      const y = edge === "top" ? (W <= 560 && crumbs.length ? 64 : 4) : edge === "bottom" ? Math.max(4, H - dockH - 62) : H / 2 - ch / 2;
+      const horiz = edge === "top" || edge === "bottom";
+      for (const along of [0, -72, 72, -144, 144, -216, 216]) {
+        for (const perp of [0, -72, 72]) {
+          const cx = Math.min(Math.max(horiz ? x + along : x + perp, 4), Math.max(4, W - 4 - cw));
+          const cy = Math.min(Math.max(horiz ? y + perp : y + along, 4), Math.max(4, H - 4 - ch));
+          if (!forbidden.some((f) => rectIntersects({ x: cx, y: cy, width: cw, height: ch }, f))) return { card, left: cx, top: cy };
+        }
+      }
+      return { card, left: x, top: y };
+    });
+  })();
   return (
     <main
       className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}`}
@@ -4046,6 +4168,28 @@ export function MindmapStudio() {
                   );
                 })}
               </nav>
+            ) : null}
+            {edgeCardPlaces.length ? (
+              <div className="km-edgecards">
+                {edgeCardPlaces.map(({ card: c, left, top }) => (
+                  <button
+                    key={c.edge}
+                    type="button"
+                    className="km-edgecard"
+                    data-testid="edge-card"
+                    data-edge={c.edge}
+                    data-kind={c.kind}
+                    style={{ left, top }}
+                    aria-label={c.kind === "child" ? t.edgeToChild : c.targetId === 1 ? t.edgeToRoot : t.edgeToParent}
+                    title={t.edgePanTip}
+                    onClick={() => panEdgeCard(c)}
+                    onPointerDown={(e) => e.stopPropagation()}
+                  >
+                    <span className="km-edgecard-arrow" aria-hidden="true">{{ left: "\u2190", right: "\u2192", top: "\u2191", bottom: "\u2193" }[c.edge]}</span>
+                    <span>{c.kind === "child" ? t.edgeToChild : c.targetId === 1 ? t.edgeToRoot : t.edgeToParent}</span>
+                  </button>
+                ))}
+              </div>
             ) : null}
             {view === "map" ? (
               <div
@@ -4951,12 +5095,12 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             }}
             onDefinitionFocus={() => {
               setDefFocused(true);
-              setSession(beginDefinitionEdit);
+              beginDefinitionEditSession();
               if (narrow) setSheetStop("expanded");
             }}
             onDefinitionBlur={() => {
               setDefFocused(false);
-              setSession(endDefinitionEdit);
+              endDefinitionEditSession();
             }}
             onDefinitionKeyDown={(e) => {
               if (e.key === "Escape") {
@@ -4966,7 +5110,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               }
             }}
             onDefinitionChange={(value) => {
-              if (selected) setSession((s) => setDefinitionDraft(s, curLang, value));
+              if (selected) changeDefinitionDraft(value);
             }}
             onLangChange={setCurLang}
             onJump={goToTopic}
