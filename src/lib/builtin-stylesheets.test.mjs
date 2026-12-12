@@ -124,3 +124,20 @@ test("ADR 0102 Q5/ac8: preset default shape applies to topics created in-app, ex
   const after = addTopic(withShape, 1, "vi", "Thêm", "pill").state;
   assert.equal(after.nodes.find((n) => n.text.vi === "Có hình").shape, "rect");
 });
+
+test("presetPreview paints a real mini-map from preset data only (bg, root, 3 branches, mode paint, shape)", async () => {
+  const { presetPreview } = await import("./builtin-stylesheets.ts");
+  for (const s of BUILTIN_STYLESHEETS) {
+    const pv = presetPreview(s);
+    assert.equal(pv.bg, s.colors.bg, s.id);
+    assert.equal(pv.shape, s.defaultShape, s.id);
+    assert.equal(pv.root.bg, s.colors.nodeBg, s.id);
+    assert.equal(pv.root.border, s.colors.root, s.id);
+    assert.equal(pv.branches.length, 3, s.id);
+    for (const [i, bn] of pv.branches.entries()) {
+      if (s.mode === "fill") assert.equal(bn.bg, s.branchColors[i].bg, `${s.id} fill ${i}`);
+      else if (s.mode === "outline" || s.mode === "lines") assert.equal(bn.border, s.branchColors[i].bg, `${s.id} ${s.mode} ${i}`);
+      else assert.equal(bn.border, s.colors.line, `${s.id} ${s.mode} ${i}`);
+    }
+  }
+});

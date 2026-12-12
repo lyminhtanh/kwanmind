@@ -95,6 +95,36 @@ export function firstRunPresetId(args: {
   return effective === "dark" ? FIRST_RUN_DARK_PRESET_ID : DEFAULT_PRESET_ID;
 }
 
+export interface PresetPreviewNode { bg: string; text: string; border: string }
+export interface PresetPreview {
+  bg: string;
+  shape: TopicShape;
+  root: PresetPreviewNode;
+  branches: PresetPreviewNode[];
+}
+
+/**
+ * Mini-map preview model for one preset (ADR 0102 §4/§6.1: the preview must
+ * paint the preset's own canvas truthfully so nobody is surprised.
+ * Pure and data-derived only: canvas bg, root/branch node paint per the
+ * preset's mode (fill = branch colour fill, outline/lines = branch-colour
+ * border on nodeBg, solid/singleOutline = nodeBg with the preset line),
+ * and the preset's default topic shape. Always 3 branch nodes so every
+ * preset — solid ones included — previews as a real little map.
+ */
+export function presetPreview(preset: BuiltinStylesheet): PresetPreview {
+  const c = preset.colors;
+  const root: PresetPreviewNode = { bg: c.nodeBg, text: c.nodeText, border: c.root };
+  const branches: PresetPreviewNode[] = [0, 1, 2].map((i) => {
+    const bc = preset.branchColors.length ? preset.branchColors[i % preset.branchColors.length] : null;
+    if (preset.mode === "fill" && bc) return { bg: bc.bg, text: bc.text, border: bc.bg };
+    if ((preset.mode === "outline" || preset.mode === "lines") && bc)
+      return { bg: c.nodeBg, text: c.nodeText, border: bc.bg };
+    return { bg: c.nodeBg, text: c.nodeText, border: c.line };
+  });
+  return { bg: c.bg, shape: preset.defaultShape, root, branches };
+}
+
 export function builtinStylesheetById(id: unknown): BuiltinStylesheet | null {
   return typeof id === "string" ? BUILTIN_STYLESHEETS.find((s) => s.id === id) ?? null : null;
 }
