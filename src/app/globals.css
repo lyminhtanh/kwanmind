@@ -254,6 +254,7 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-dockw { flex-wrap: wrap; align-items: flex-end; }
 .km-dock-blocked { pointer-events: auto; flex-basis: 100%; text-align: center; color: var(--ink-soft); font-size: var(--text-sm); margin-bottom: var(--space-xs); }
 .km-dock button[aria-disabled="true"] { opacity: 0.45; }
+.km-dock button:disabled { opacity: 0.45; cursor: default; }
 .km-dock { pointer-events: auto; display: flex; align-items: center; gap: var(--space-sm); max-width: 100%; overflow-x: auto; padding: var(--space-sm) calc(var(--space-xs) * 2.5); border-radius: var(--radius-pill); background: var(--bg); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
 .km-dock > * { flex: none; }
 .km-dock-collapse,.km-dock-expand{min-width:48px;min-height:48px}
@@ -279,6 +280,8 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-layoutdesc { display:block; font-size: var(--text-xs, 0.75rem); opacity: 0.75; margin-top: 2px; white-space: normal; }
 .km-moregroup { color: var(--muted); font-size: var(--text-sm); padding: var(--space-sm) 0 var(--space-xs); }
 .km-backbtn { min-height: var(--control-min); width: 100%; text-align: left; margin-bottom: var(--space-sm); }
+.km-main:has(.km-zoompop) .km-dockw { z-index: calc(var(--z-sheet) + 1); }
+.km-main:has(.km-zoompop) .km-ob-card, .km-main:has(.km-zoompop) .km-ob-bar { display: none; }
 .km-zoompop { position: fixed; left: auto; right: 14px; top: auto; bottom: 86px; width: max-content; min-width: 170px; z-index: var(--z-pop); }
 .km-helpwrap { position: fixed; inset: 0; z-index: var(--z-help); display: grid; place-items: center; padding: var(--space-lg); }
 .km-helpscrim { position: absolute; inset: 0; background: var(--scrim-strong); border-radius: 0; padding: 0; min-height: 0; }
@@ -320,7 +323,7 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-ob-foot { margin-top: var(--space-xs); }
 .km-ob-btn { min-width: 48px; min-height: 48px; padding: var(--space-xs) var(--space-md); font-size: 17px; border-radius: var(--radius-pill); flex: none; }
 .km-ob-bar { position: fixed; left: var(--space-sm); bottom: calc(264px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); min-height: 48px; padding: var(--space-xs) var(--space-md); font-size: 17px; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow); }
-@media (min-width: 900px) { .km-ob-card { right: auto; width: min(560px, calc(100vw - var(--space-sm) * 2)); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } .km-ob-bar { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } }
+@media (min-width: 900px) { .km-ob-card { right: auto; width: min(560px, calc(100vw - var(--space-sm) * 2)); bottom: calc(var(--control-min) + 96px + env(safe-area-inset-bottom, 0px)); } .km-ob-bar { bottom: calc(var(--control-min) + 96px + env(safe-area-inset-bottom, 0px)); } }
 .km-samplechip { position: fixed; left: var(--space-sm); bottom: calc(var(--space-xl) * 7); z-index: var(--z-pop); display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; background: var(--chip); color: var(--ink); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-sm) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow), 0 0 0 1px var(--line); max-width: min(calc(100vw - var(--space-sm) * 2), 560px); font-size: var(--text-easy); pointer-events: none; }
 .km-samplechip-close { pointer-events: auto; width: var(--control-min); height: var(--control-min); min-width: var(--control-min); padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-control); background: transparent; color: var(--ink); font-size: var(--text-lg); line-height: 1; flex: none; }
 .km-samplechip-close:hover { background: var(--line); }
@@ -371,6 +374,7 @@ html.easy-read .km-node .cb { min-width: 48px; min-height: 48px; }
 html.easy-read .km-top .km-easy-label { display: block; }
 .km-topright .km-presentbtn { white-space: nowrap; }
 .km-topright > button, .km-top .km-libwrap > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.km-dock .km-docklab { display: block; font-size: var(--text-sm); line-height: var(--leading-tight); color: inherit; overflow-wrap: normal; }
 .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; overflow-wrap: normal; }
 /* ADR 0060 amended; ADR 0104 lát 1: at <=480px floatbar labels stay visible (GLOSSARY: CTA label seen immediately) - one token step smaller, bar stays one row instead of hiding text; targets keep --control-min. Easy Read keeps its larger label size. Labels never break mid-word (normal, not anywhere): each button sizes to its label (min-width only), wrapping at word boundaries in at most 2 lines. */
 @media (max-width: 480px) {
