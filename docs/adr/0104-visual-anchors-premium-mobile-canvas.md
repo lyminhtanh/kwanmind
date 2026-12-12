@@ -49,7 +49,7 @@ Mọi giá trị mới là **CSS variable trong `src/app/tokens.css`** (semantic
 
 ## 3. Cảm giác cao cấp theo token (không hardcode)
 
-- **Độ sâu/phông nền**: stage giữ `--stage-bg` của preset (10 preset ADR 0102) nhưng thêm một lớp bóng rời rất nhẹ dưới dock/floatbar/minimap bằng `--shadow` hiện có tách thành hai bậc: `--shadow-raised` (dock, floatbar, minimap) và `--shadow-node`/`--shadow-node-selected` (node). Không dùng blur nền trừ khi Q2 chốt (xem §5).
+- **Độ sâu/phông nền**: stage giữ `--stage-bg` của preset (10 preset ADR 0102) nhưng thêm một lớp bóng rời rất nhẹ dưới dock/floatbar/minimap bằng `--shadow` hiện có tách thành hai bậc: `--shadow-raised` (dock, floatbar, minimap) và `--shadow-node`/`--shadow-node-selected` (node). Không dùng blur nền (Q2 đã chốt “không” ở §9).
 - **Bo tròn có hệ thống**: chỉ dùng thang `--radius-control:12px`, `--radius-node:14px`, `--radius-pop:18px`, `--radius-panel:20px`, `--radius-sheet:24px`, `--radius-pill:999px` hiện có (`tokens.css:114-120`); pill chỉ còn cho segmented và nút tròn icon, không cho toàn bộ dock/floatbar khi mở hai hàng (dock một hàng được giữ pill).
 - **Khoảng cách thoáng**: mọi khoảng cách trong dock/floatbar/minimap/breadcrumb dùng `--space-xs/sm/md/lg/xl`; mục tiêu chạm `--control-min:48px` giữ nguyên (ADR 0044-cta 48px), nhưng chữ trong nút không được ép vào 48px — label dài thì nút rộng theo chữ (`min-width` giữ 48, `width:auto`), xem lát 1.
 - **Chữ theo cấp**: tokens `--text-caption/sm/control/base/node-sub/node-branch/node-leaf/lg/easy` hiện có; easy-read nhân `--text-scale` như hiện tại. Chữ nút floatbar tối thiểu `--text-node-sub`, cấm vỡ dọc bằng `overflow-wrap:anywhere` trên label (thay bằng `normal` + không ép chiều rộng).
@@ -92,13 +92,13 @@ Thứ tự: lát không đổi vị trí/hành vi trước (chữ, token), lát 
 
 ### Các lát sau (chưa chi tiết đến mức implementer không cần invent — cần PO chốt trước khi làm)
 - **Lát 6 — Mũi chỉ hướng ra ngoài khung**: thẻ ở mép canvas khi Nhánh của node đang chọn nằm ngoài viewport. Cần chốt: hiện khi nào, bấm vào thẻ làm gì (pan một bước hay fit nhánh).
-- **Lát 7 — Độ sâu nền stage theo preset**: gradient/điểm mờ nền stage bằng màu preset (chỉ khi Q2 chốt) và bóng rời cho dock/floatbar tách khỏi `--shadow` chung.
+- **Lát 7 — Độ sâu nền stage theo preset**: đã chốt ở §9 (Q2): **không** gradient/blur; độ sâu bằng nền phẳng `--stage-bg` của preset + `--shadow-raised` cho dock/floatbar + opacity `--branch-dim` cho vùng ngoài focus (đã có ở lát 4).
 - **Lát 8 — Rà soát toàn bộ preset**: chạy đủ 10 preset × sáng/tối × 360/390/desktop, đối chiếu tương phản và ảnh audit; cập nhật README screenshots nếu đổi giao diện rõ rệt.
 
 ## 5. Câu hỏi mở (cần người dùng/PO chốt — không invent)
 
 - **Q1 — Neo lựa chọn sâu tới đâu?** Vòng `--focus` dày bao nhiêu và bóng `--shadow-node-selected` sâu cỡ nào (ví dụ độ lệch/độ mờ)? Chỉnh trong lát 4 cần một con số hoặc một ảnh mẫu đã duyệt.
-- **Q2 — Có dùng blur/gradient nền không?** Dock/floatbar mờ nền (backdrop blur) và/hoặc gradient nền stage theo preset có được dùng không, hay giữ phẳng tuyệt đối theo token hiện có? Ảnh hưởng hiệu năng mobile yếu.
+- **Q2 — Có dùng blur/gradient nền không?** Đã chốt ở §9 (lát 7): **không** — giữ phẳng bằng token hiện có; đổi quyết định này cần spike đo hiệu năng theo §9.5 trước, không làm chui trong lát nào.
 - **Q3 — Thứ tự nút khi dock một hàng?** Lát 3 đề xuất hàng chính: Ẩn thanh công cụ, Hoàn tác, Làm lại, Vừa khung, Về gốc, "…". Mức chi tiết + zoom vào popover "…". Cần duyệt thứ tự này và xác nhận không nhãn trạng thái nào bắt buộc thấy ngay (ADR 0048).
 - **Q4 — Minimap mobile luôn mở hay nút tròn?** Lát 5 đề xuất luôn mở thu nhỏ; phương án thay thế là nút tròn mở khi chạm. Cần chốt trước lát 5.
 - **Q5 — Floatbar khi node ở mép dưới cùng?** Mặc định lật xuống dưới, che dock, hay thu thành nút tròn? Cần chốt trong lát 2 nếu trường hợp không có phía hợp lệ xảy ra.
@@ -197,3 +197,57 @@ Thứ tự rủi ro tăng dần, mỗi lát một PR riêng, merge khi `test` xa
 - **Không làm trong đợt này:** nút Chính trên hàng Thư viện, đổi danh sách lệnh floatbar/menu, đổi vị trí neo của lát 2 hay cấu trúc một hàng của lát 3, thêm màu/token đen-tuyền kiểu Kwantalk.
 
 Nếu PO không duyệt cầu thang Chính/Phụ này thì giữ nguyên hiện trạng lát 1–3 — mục §7 chỉ là kế hoạch, không tự triển khai.
+
+## 9. Lát 7 — Độ sâu nền stage: quyết định chốt Q2 blur/gradient/highlight (bổ sung 2026-12-12, PO)
+
+> Hình thức: **mục riêng trong ADR 0104 này, không lập ADR mới** — cùng lý do §7/§8: §9 chỉ chốt dòng “Lát 7” + Q2 đã có ở §3/§4/§5, không thay quyết định neo/CTA của §2–§8. Lưu ý thứ tự hợp nhất: tại thời điểm viết (origin/main `e5cdc16`), §8 (lát 6, commit `577ab37`) chưa có trên main — số §9 được dành trước để không va nhau khi §8 land; nếu §8 land trước thì §9 đứng ngay sau §8 như đánh số hiện tại. Nếu implementing phát hiện phải đổi hành vi đã chốt lát 1–6 thì dừng, lập ADR amending riêng trước khi sửa code.
+
+### 9.1 Quyết định chung — KHÔNG dùng (a) backdrop blur cho dock/floatbar, (b) gradient nền stage, (c) blur highlight quanh vùng focus
+
+| Ứng viên | Chốt | Thay bằng | Lý do ngắn |
+|---|---|---|---|
+| `backdrop-filter: blur()` sau dock/floatbar/minimap | **Không** | Nền đặc `--bg` + viền `--line` + bóng `--shadow-raised` (token đã có, `tokens.css:91`; dock/floatbar hiện đã dùng `--shadow` cùng giá trị) | Blur nền là chi phí vẽ lại theo từng khung khi canvas pan/zoom liên tục (vùng blur phải lấy mẫu lại cảnh sau lưng mỗi lần stage dịch chuyển) — đúng thao tác nặng nhất trên mobile yếu, còn lợi ích thị giác chỉ là “mềm” ở mép chrome. Độ sâu cần thiết tách chrome khỏi canvas đã có bằng bóng rời + viền, không cần mẫu nền sau lưng. |
+| Gradient nền stage theo màu preset (sáng tâm/tối mép, v.v.) | **Không** | `--stage-bg` phẳng của preset (`tokens.css:143,153,163,173` — 10 preset ADR 0102) | Gradient đổi màu nền theo vị trí nên đổi tương phản cục bộ của chữ node ở mọi điểm (cổng ADR 0042 kiểm trên màu đặc, không kiểm trên gradient) và bắt buộc kiểm lại 10 preset × 3 breakpoint. Nó cũng không neo thêm được gì cho §2 (gốc/đường dẫn/lựa chọn/điều hướng đã có neo riêng) — chỉ trang trí nền. |
+| Làm mờ (filter blur)/highlight hào quang quanh node đang chọn hoặc vùng ngoài focus | **Không** | Vòng `--focus` + `--shadow-node-selected` cho node chọn (lát 4, đã land) và opacity `--branch-dim:0.25` / `--branch-dim-ancestor:0.55` cho vùng ngoài đường dẫn (token đã có, `globals.css:100,120-121`) | “Ngoài focus mờ đi” đã đạt bằng opacity đặc của chính node (chi phí một thuộc tính, không phải mẫu/blur toàn cảnh); thêm blur lên node ngoài focus lại là chi phí theo từng node × mỗi khung pan, và mờ chữ của node ngoài focus làm chúng khó đọc thay vì chỉ “lùi lại” — người dùng lớn tuổi (đối tượng chính) cần chữ ngoài focus vẫn đọc được khi liếc qua. |
+
+Ngoại lệ chức năng duy nhất giữ nguyên: `mask-image: linear-gradient(...)` đang dùng làm mép mờ có chủ đích cho dải dính của rail (`.km-rail.km-rail-can-down`, `globals.css:251`) — đây là mặt nạ cắt nội dung cuộn, không phải gradient trang trí nền stage và không áp cho canvas. Ngoại lệ này không mở rộng sang stage/node/chrome ở lát 7.
+
+### 9.2 Độ sâu “premium” đạt bằng cách nào nếu không blur/gradient
+
+Ba lớp đã có trong token, lát 7 chỉ việc dùng đúng mức đã chốt ở các lát trước, không thêm token mới:
+
+1. **Chrome nổi trên canvas** — dock/floatbar/minimap/popover: nền đặc `--bg`, viền `0 0 0 1px var(--line)`, bóng `--shadow-raised` (đổi từ `--shadow` sang `--shadow-raised` nếu implementer thấy khác biệt giá trị ở theme tối — hai token hiện có giá trị riêng ở `tokens.css:56,81,91`, đây là việc đổi tham chiếu, không phải token mới).
+2. **Canvas phẳng theo preset** — `--stage-bg` đặc từng preset; độ sâu trong canvas đến từ phân cấp node lát 4 (`--shadow-node` < `--shadow-node-selected`, bo góc theo Mức) chứ không từ nền.
+3. **Vùng ngoài focus lùi bằng opacity** — `--branch-dim`/`--branch-dim-ancestor` như hiện tại; không một lớp phủ mờ toàn cảnh (scrim) nào thêm vào khi đang pan (floatbar tự mờ ở lát 2 là mờ chính nó, không mờ canvas).
+
+### 9.3 Hiệu năng mobile yếu — nguyên tắc, không số liệu chưa đo
+
+Quyết định “không blur/gradient” dựa trên bản chất chi phí (lấy mẫu + làm mờ lại vùng nền mỗi khung pan/zoom, áp lên toàn bộ canvas khi đổi nền) chứ **không** dựa trên con số fps cụ thể — PO không ghi số fps/ms nào trong mục này vì chưa có phép đo trên máy thật. Hệ quả thiết kế: lát 7 không thêm bất kỳ thao tác vẽ theo khung nào (không `backdrop-filter`, không `filter: blur`, không gradient vẽ lại theo preset); chi phí của phương án thay thế §9.2 là một lần vẽ tĩnh (nền đặc + bóng đã có). Nếu sau này có người đề xuất thử lại blur, §9.5 là đường duy nhất.
+
+### 9.4 (Nếu thử lại sau này) Điều kiện bắt buộc cho mọi backdrop-filter — fallback và điều kiện tắt
+
+Các điều kiện này **không áp dụng ở lát 7** (vì không dùng blur); ghi sẵn để quyết định sau không phải invent:
+
+- Chỉ thử trên **một** bề mặt nhỏ (floatbar), không cả dock+minimap+stage; không áp lên vùng canvas có pan liên tục.
+- Fallback bắt buộc khi trình duyệt/máy không hỗ trợ hoặc tắt blur: nền đặc `--bg` như §9.2(1) — tính năng không được thay đổi hình dạng/chữ khi blur tắt (`@supports not (backdrop-filter: …)`).
+- Tự tắt khi: `prefers-reduced-motion` (đã là cổng của §6.7 cho chuyển động; mở rộng sang hiệu ứng thị giác), nhiệt/khi đang pan (stage có lớp dragging — như floatbar tự mờ lát 2), và khi người dùng bật tiết kiệm dữ liệu/năng lượng nếu app có tín hiệu đó.
+- Mọi cặp chữ trên nền blur vẫn phải đạt cổng tương phản ADR 0042 tính trên nền đặc tương đương (không tính trên ảnh canvas sau lưng, vì canvas thay đổi liên tục).
+
+### 9.5 Kế hoạch đo trước khi được phép đổi quyết định (thay cho mọi con số hiệu năng tự invent)
+
+1. Spike riêng trên branch thử (không merge): bật blur cho floatbar ở 360px, đo bằng trace của trình duyệt trên một máy yếu thật hoặc mô phỏng CPU bị bóp (throttle 4×) — ghi rõ máy/mô hình đo trong PR spike.
+2. Kịch bản đo cố định: pan tay liên tiếp 10 giây qua vùng có nhiều node + bấm thẻ mép + kéo thả một node; đo cùng kịch bản với nền đặc `--bg` (baseline §9.2) và với blur — hai lượt liên tiếp, lấy trung vị 3 lượt.
+3. Chỉ số ghi và cổng qua: fps trung vị + khung dài nhất trong lúc pan, số long-task >50ms, và ảnh chụp 360px để PO duyệt độ mềm có thật sự đáng. Chưa có bộ ba số này thì giữ nguyên quyết định §9.1.
+4. Điều kiện dừng của spike: nếu blur làm fps pan giảm rõ rệt so baseline trên cùng máy đo, hoặc PO nhìn ảnh 360px không thấy khác biệt đáng kể, spike đóng và §9.1 đứng nguyên — không hạ cổng để cho qua.
+
+### 9.6 Tiêu chí chấp nhận đo được của lát 7 (kế thừa §6, không thay thế)
+
+1. **Không có blur/gradient trang trí mới:** `grep` trong `src/app/globals.css` và component không phát sinh `backdrop-filter`, `filter: blur`, hay `linear-gradient` trên stage/node/chrome ngoài ngoại lệ mặt nạ rail đã nêu ở §9.1 (mặt nạ đó giữ nguyên, `globals.css:251`).
+2. **Ảnh 360px/390px:** audit B-mobile mỗi lát như §6 — canvas phẳng theo preset, chrome nền đặc có bóng rời phân biệt được với node bằng mắt thường ở cả preset sáng nhất và tối; node đang chọn vẫn nổi bật nhất (vòng + bóng lát 4), vùng ngoài đường dẫn vẫn đọc được chữ (opacity `--branch-dim`, không mờ thêm).
+3. **Tương phản giữ cổng ADR 0042:** `contrast.test.mjs` và token-parity xanh; không token màu mới, không hex literal mới ngoài `tokens.css` (kế thừa §6.5/§6.6).
+4. **Không thêm chi phí theo khung:** lát 7 nếu chỉ đổi tham chiếu `--shadow`→`--shadow-raised` thì không đổi số phần tử/cấu trúc DOM; e2e pan hiện có xanh không cần ngưỡng fps mới (vì không có phép đo fps trong đợt này — xem §9.3).
+5. **Điều kiện dừng:** nếu PO duyệt ảnh audit mà độ sâu phẳng bị đánh giá là “chưa đủ tách chrome khỏi canvas” thì dừng lại ở ảnh, báo PO — phương án tiếp theo là spike §9.5 có số đo, không tự thêm blur/gradient vào lát 7.
+
+### 9.7 Câu hỏi còn mở
+
+Không còn câu hỏi mở cần người dùng chốt cho lát 7: Q2 đã chốt “không” ở §9.1 kèm đường mở lại duy nhất là spike đo được §9.5. Nếu người dùng muốn thử blur thì đó là quyết định mới sau khi xem số đo spike cùng ảnh 360px tương ứng, không phải phần việc còn thiếu của lát này.
