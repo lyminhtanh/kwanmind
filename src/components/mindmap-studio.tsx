@@ -3381,7 +3381,7 @@ export function MindmapStudio() {
         : kbInset > 0
           ? `${Math.round(vvHeight * 0.45)}px`
           : sheetStop === "expanded"
-            ? "85dvh"
+            ? "58dvh"
             : "30dvh";
 
 
@@ -3426,13 +3426,14 @@ export function MindmapStudio() {
         <span className="km-popwrap km-libwrap">
           <button ref={burgerBtnRef} className={libOpen ? "on" : ""} aria-label={libOpen ? t.closeLibrary : t.openLibrary} title={libOpen ? t.closeLibrary : t.openLibrary} aria-expanded={libOpen} onClick={() => { libOpenerRef.current = "burger"; setLibOpen((v) => !v); closeMore(); }}>
             <HeaderIcon id="burger" />
-            <span className="km-easy-label">{libOpen ? t.closeLibrary : t.openLibrary}</span>
+            <span className="km-easy-label km-libwrap-full">{libOpen ? t.closeLibrary : t.openLibrary}</span><span className="km-easy-label km-libwrap-short" aria-hidden="true">{t.library}</span>
           </button>
           {libOpen ? (
             <>
               <button
                 className="km-drawerscrim"
-                aria-label={t.closeRail}
+                aria-label={t.libTapOutsideClose}
+                title={t.libTapOutsideClose}
                 onClick={() => setLibOpen(false)}
               />
               <LibraryPanel

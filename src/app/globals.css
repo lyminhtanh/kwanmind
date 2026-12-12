@@ -182,7 +182,10 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr) var(--rail-w, 300px); }
 .km-rail { display: none; position: relative; height: 100%; max-height: none; overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-sheet); padding: var(--space-lg); background: var(--surface); }
 .km-railhead { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: var(--space-sm); background: var(--surface); padding: var(--space-xs) 0 calc(var(--space-xs) * 0.5); border-bottom: 1px solid var(--line); margin-bottom: var(--space-xs); }
-.km-railcrumbs { flex: 1; min-width: 0; }
+.km-railcrumbs { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-base); }
+.km-rail { scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+.km-rail::-webkit-scrollbar { width: 6px; }
+.km-rail::-webkit-scrollbar-thumb { background: var(--muted); border-radius: var(--radius-pill); }
 .km-crumb-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: none; min-height: var(--control-min); overflow-wrap: anywhere; }
 .km-crumb-btn:hover, .km-crumb-btn:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: var(--space-xs); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .km-gripwrap { display: none; flex: 1; justify-content: center; }
@@ -197,11 +200,11 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-scrim { display: none; }
 @media (max-width: 899px) {
   .km-wrap, .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr); }
-  .km-rail { display: block; position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 85dvh; width: auto; max-height: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 0 var(--space-lg) calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; z-index: var(--z-sheet); transform: translateY(105%); transition: transform 0.2s ease; box-shadow: var(--shadow); }
+  .km-rail { display: block; position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 58dvh; width: auto; max-height: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 0 var(--space-lg) calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; z-index: var(--z-sheet); transform: translateY(105%); transition: transform 0.2s ease; box-shadow: var(--shadow); }
   .km-wrap.rail-open .km-rail { transform: translateY(0); }
-  .km-gripwrap { display: flex; }
+  .km-gripwrap { display: none; }
   .km-railresize { display: none; }
-  .km-scrim { display: block; position: fixed; inset: 0; z-index: 39; background: var(--scrim); border-radius: 0; padding: 0; min-height: 0; }
+  .km-scrim { display: block; position: fixed; inset: calc(var(--control-min) + var(--space-xl) * 2) 0 0; z-index: 39; background: var(--scrim); border-radius: 0; padding: 0; min-height: 0; }
   .km-scrim:hover { background: var(--scrim); }
   /* Mobile keyboard: keep focused fields above the keyboard inside the sheet. */
   .km-rail input:not([type="hidden"]), .km-rail textarea, .km-rail select { scroll-margin-bottom: calc(var(--keyboard-inset, 0px) + var(--space-lg)); }
@@ -236,7 +239,7 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-iorestart-label { color: var(--danger); }
 .km-hint.err { color: var(--danger); }
 .km-hint.ok { color: var(--success); }
-#km-io textarea, .km-note textarea { width: 100%; resize: vertical; margin-top: calc(var(--space-xs) * 1.5); }
+#km-io textarea, .km-note textarea { width: 100%; resize: none; min-height: calc(var(--control-min) * 2.2); margin-top: calc(var(--space-xs) * 1.5); }
 #km-io textarea { font-size: var(--text-caption); line-height: 1.5; font-family: ui-monospace, Menlo, monospace; }
 
 .km-dockw { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 0 var(--space-md) calc(var(--space-xs) * 3.5 + env(safe-area-inset-bottom, 0px)); pointer-events: none; z-index: var(--z-dock); }
@@ -256,10 +259,12 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-exfocusrow { position: fixed; left: 14px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 21; display: flex; gap: var(--space-sm); flex-wrap: wrap; max-width: 92vw; }
 .km-exfocus { box-shadow: var(--shadow), 0 0 0 1px var(--line); }
 .km-iconbtn { min-width: var(--control-min); padding: calc(var(--space-xs) * 1.75) calc(var(--space-xs) * 2.5); }
-.km-menucol { display: flex; flex-direction: column; gap: 2px; min-width: 180px; max-height: calc(100dvh - 16px); overflow-y: auto; }
+.km-menucol { display: flex; flex-direction: column; gap: 2px; min-width: 180px; max-width: calc(100vw - var(--space-md) * 4); max-height: calc(100dvh - 140px); overflow-y: auto; }
+.km-topright .km-pop { left: auto; right: 0; max-width: calc(100vw - var(--space-md) * 2); box-sizing: border-box; }
 @media (hover: hover) and (pointer: fine) { .km-menucol button { min-height: 32px; padding-block: var(--space-xs); } }
 .km-rail.km-rail-can-down { mask-image: linear-gradient(to bottom, black calc(100% - var(--space-xl)), transparent); -webkit-mask-image: linear-gradient(to bottom, black calc(100% - var(--space-xl)), transparent); }
 .km-menucol button { text-align: left; }
+.km-menucol button.km-togrow { min-height: var(--control-min); }
 .km-menucol button[aria-current="true"] { background: var(--chip); color: var(--ink); font-weight: 600; }
 .km-disabledreason { color: var(--ink); font-size: var(--text-sm); }
 .km-menucol button[aria-disabled="true"], .km-paletteitem[aria-disabled="true"] { opacity: .75; }
@@ -559,14 +564,39 @@ html.easy-read .km-guide { font-size: calc(var(--text-easy) * var(--text-scale, 
 .km-guidehead .km-sprout { flex: none; }
 .km-drawerscrim { position: fixed; inset: 0; top: var(--km-top-h, 0px); z-index: 38; background: var(--scrim); border-radius: 0; padding: 0; min-height: 0; }
 .km-drawerscrim:hover { background: var(--scrim); }
-.km-libdrawer { overflow-y: auto; overscroll-behavior: contain; position: fixed; left: 0; top: var(--km-top-h, 0px); bottom: 0; width: min(92vw, 360px); background: var(--bg); color: var(--ink); z-index: 39; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md) var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); }
+.km-libdrawer { width: min(100vw, 360px);  overscroll-behavior: contain; position: fixed; left: 0; top: var(--km-top-h, 0px); bottom: 0; width: min(100vw, 360px); background: var(--bg); color: var(--ink); z-index: 39; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md) var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); }
 /* ADR 0076: on wide screens the Thư viện is a sidebar below the topbar that
    pushes the canvas (and re-centres the dock over it) instead of covering both. */
 @media (min-width: 901px) {
-  .km-main.lib-open .km-section { margin-left: min(92vw, 360px); }
+  .km-main.lib-open .km-section { margin-left: min(100vw, 360px); }
   .km-main.lib-open .km-drawerscrim { display: none; } /* Audit A#4 minimal: no dimming overlay over the pushed canvas on wide; close via Thư viện header button / Esc. Narrow keeps the scrim. */
-  .km-main.lib-open .km-dockw { left: min(92vw, 360px); }
+  .km-main.lib-open .km-dockw { left: min(100vw, 360px); }
 }
+.km-top .km-libwrap { flex: none; }
+.km-top .km-libwrap > button { flex: none; min-width: var(--control-min); min-height: var(--control-min); }
+.km-libwrap-short { display: none; }
+.km-libsort { display: flex; gap: var(--space-xs); flex-wrap: wrap; }
+.km-libsort button { min-height: var(--control-min); min-width: var(--control-min); padding-inline: var(--space-md); font-size: var(--text-base); border-radius: var(--radius-pill); border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.km-libsort button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+.km-libdrawerbtns { display: grid; grid-template-columns: 1fr 1fr; }
+.km-libdrawerbtns > button { min-height: var(--control-min); width: 100%; }
+.km-libclosebtn { min-height: var(--control-min); min-width: var(--control-min); padding-inline: var(--space-md); font-weight: 600; }
+.km-libtrashbtn { min-height: var(--control-min); color: var(--danger); }
+.km-libdrawerheadbtns { gap: var(--space-sm); }
+.km-libfiltertoggle { min-height: var(--control-min); min-width: var(--control-min); padding-inline: var(--space-md); align-self: flex-start; }
+.km-libfiltertoggle[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.km-libcolorfilter { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.km-libcolorfilter button { min-height: var(--control-min); }
+.km-libcolorfilter button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; font-weight: 700; }
+.km-libdrawer .km-libmore { width: auto; max-width: none; padding-inline: var(--space-sm); gap: 2px; font-size: var(--text-sm); }
+.km-libsearch button { min-width: var(--control-min); min-height: var(--control-min); }
+.km-libemptywrap { display: flex; flex-direction: column; gap: var(--space-sm); align-items: flex-start; padding: var(--space-md) 0; }
+.km-libemptywrap button { min-height: var(--control-min); padding-inline: var(--space-md); }
+.km-libshowmore { min-height: var(--control-min); padding-inline: var(--space-md); font-weight: 600; }
+.km-libtapoutsidehint { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.km-libentryname { font-size: var(--text-base); }
+.km-libactive { font-weight: 700; }
+@media (max-width: 900px) { .km-libdrawer { width: 100vw; } }
 .km-libdrawerhead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
 .km-libdrawerheadbtns { display: inline-flex; align-items: center; gap: var(--space-xs); flex: none; }
 .km-libtrashtoggle { display: inline-flex; align-items: center; gap: var(--space-xs); min-width: auto; padding-inline: var(--space-sm); }
@@ -809,7 +839,10 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   html, body { overflow-x: hidden; }
   .km-top { flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow: visible; }
   .km-top .km-easy-label, .km-top .km-easybtn-label { display: none; }
-  .km-top .km-libwrap > button .km-easy-label, .km-top .km-morebtn .km-easy-label { display: none; }
+  .km-top .km-libwrap > button .km-easy-label { display: block; white-space: nowrap; flex: none; }
+  .km-top .km-libwrap > button .km-libwrap-full { display: none; }
+  .km-top .km-libwrap > button .km-libwrap-short { display: block; }
+  .km-top .km-morebtn .km-easy-label { display: none; }
   /* Easy Read keeps header labels (ADR 0056/0058), even <400px. */
   html.easy-read .km-top .km-easy-label { display: block; }
   html.easy-read .km-top .km-easybtn-label { display: inline; }
@@ -839,7 +872,18 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 }
 
 .km-rail-secondary-toggle { display: none; }
-.km-rail-langdepth { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.km-rail-langdepth { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-sm); }
+.km-rail-level select { min-height: var(--control-min); min-width: 8rem; font-size: 1rem; }
+.km-rail-seg button { min-height: var(--control-min); }
+.km-rail.km-rail-can-down .km-railhead { box-shadow: 0 calc(var(--space-xs) * 1.5) calc(var(--space-md)) var(--shadow); }
+.km-switch { flex: none; width: 3.25rem; height: 1.75rem; border-radius: var(--radius-pill); background: var(--chip); border: 1px solid var(--line); position: relative; display: inline-flex; align-items: center; padding: 0 var(--space-xs); box-sizing: border-box; }
+.km-switch-thumb { width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--line); transition: transform 0.15s ease; }
+.km-switch.on { background: var(--accent); border-color: var(--accent); }
+.km-switch.on .km-switch-thumb { transform: translateX(1.5rem); background: var(--on-accent); }
+.km-switchwrap { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-sm); }
+.km-switch-state { font-size: var(--text-sm); font-weight: 600; color: var(--muted); min-width: 2.25rem; text-align: right; }
+.km-acc-chev { display: inline-block; transition: transform 0.15s ease; }
+.km-acc-chev.open { transform: rotate(180deg); }
 .km-rail-langrow { min-width: 0; }
 .km-rail-level { display: inline-flex; align-items: center; gap: var(--space-xs); }
 @media (max-width: 640px) {
@@ -861,3 +905,5 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 .km-edgecard .km-edgecard-arrow { font-size: var(--text-control); line-height: 1; }
 .km-edgecard:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .km-edgecard { transition: none; } }
+
+@media (min-width: 900px) { .km-togrow { padding-right: calc(var(--space-md) + var(--control-min)); } }

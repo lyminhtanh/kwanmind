@@ -869,27 +869,12 @@ test("detail panel mobile: bottom sheet stops, scrim and close button, definitio
   const box0 = await rail.boundingBox();
   if (!box0) throw new Error("sheet missing");
   expect(Math.abs(box0.width - 390)).toBeLessThanOrEqual(2);
-  expect(Math.abs(box0.height - 844 * 0.85)).toBeLessThanOrEqual(14);
+  expect(Math.abs(box0.height - 844 * 0.58)).toBeLessThanOrEqual(14);
   expect(box0.y).toBeGreaterThan(90);
-  const dragGrip = async (dy: number) => {
-    const grip = page.locator(".km-sheetgrip");
-    const box = await grip.boundingBox();
-    if (!box) throw new Error("sheet grip missing");
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + dy, { steps: 12 });
-    await page.mouse.up();
-  };
-  await dragGrip(320);
-  const box1 = await rail.boundingBox();
-  expect(Math.abs((box1?.height ?? 0) - 844 * 0.3)).toBeLessThanOrEqual(16);
-  await dragGrip(220);
-  await expect(page.locator(".km-wrap")).not.toHaveClass(/rail-open/);
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
-  await page.waitForTimeout(400);
-  await expect(page.locator(".km-wrap")).toHaveClass(/rail-open/);
-  await page.mouse.click(195, 50);
+  // #483: grip hidden on mobile — fixed 58dvh sheet, no drag stops.
+  await expect(page.locator(".km-sheetgrip")).toBeHidden();
+  await expect(page.locator(".km-scrim")).toBeVisible();
+  await page.mouse.click(195, 150);
   await expect(page.locator(".km-wrap")).not.toHaveClass(/rail-open/);
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
@@ -4064,7 +4049,7 @@ test("library search: folded match opens its folder temporarily, marks the hit, 
   await seedLibraryForSearch(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Mở Thư viện" }).click();
-  const search = page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...");
+  const search = page.getByPlaceholder("Tìm Bản đồ…");
   await expect(search).toBeVisible();
   await expect(search).not.toBeFocused();
   await expect(page.locator('[data-entry-row="m-duong"]')).toHaveCount(0);
@@ -4103,14 +4088,14 @@ test("library search: folded match opens its folder temporarily, marks the hit, 
   await expect(page.locator(".km-libdrawer")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Mở Thư viện" })).toBeFocused();
   await page.getByRole("button", { name: "Mở Thư viện" }).click();
-  await expect(page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...")).toHaveValue("");
+  await expect(page.getByPlaceholder("Tìm Bản đồ…")).toHaveValue("");
 });
 
 test("library search: IME composition updates the box but filters only after compositionend", async ({ page }) => {
   await seedLibraryForSearch(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Mở Thư viện" }).click();
-  const search = page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...");
+  const search = page.getByPlaceholder("Tìm Bản đồ…");
   await search.click();
   await search.evaluate((el) => {
     el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
@@ -4132,7 +4117,7 @@ test("library search: creating a map while filtering clears the query first", as
   await seedLibraryForSearch(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Mở Thư viện" }).click();
-  const search = page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...");
+  const search = page.getByPlaceholder("Tìm Bản đồ…");
   await search.fill("duong");
   await expect(page.locator('[data-entry-row="m-duong"]')).toBeVisible();
   await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
@@ -4146,7 +4131,7 @@ test("library search at 390px does not overflow", async ({ page }) => {
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Thư viện" }).click();
-  const search = page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...");
+  const search = page.getByPlaceholder("Tìm Bản đồ…");
   await expect(search).toBeVisible();
   await search.fill("duong");
   await expect(page.locator('[data-entry-row="m-duong"]')).toBeVisible();

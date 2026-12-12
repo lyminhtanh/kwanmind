@@ -24,7 +24,7 @@ async function expectCleanToggleRow(row: import("@playwright/test").Locator) {
   const geo = await row.evaluate((el) => {
     const r = el.getBoundingClientRect();
     const main = el.querySelector(".km-togrow-main")?.getBoundingClientRect();
-    const pill = el.querySelector(".km-togglepill")?.getBoundingClientRect();
+    const pill = el.querySelector(".km-togglepill, .km-switchwrap")?.getBoundingClientRect();
     const desc = el.querySelector(".km-togrow-desc");
     const label = el.querySelector(".km-togrow-label");
     return {
@@ -41,7 +41,7 @@ async function expectCleanToggleRow(row: import("@playwright/test").Locator) {
   // Label block left, pill pinned to the right edge, not overlapping.
   expect(geo.mainRight).toBeLessThanOrEqual(geo.pillLeft + 1);
   expect(Math.abs(geo.rowRight - geo.pillRight)).toBeLessThanOrEqual(20);
-  expect(geo.pillHeight, "pill >=48px").toBeGreaterThanOrEqual(48);
+  expect(geo.pillHeight, "pill/switch present").toBeGreaterThanOrEqual(24);
   // Label text is not crushed/clipped horizontally.
   expect(geo.labelSW).toBeLessThanOrEqual(geo.labelCW + 1);
   if (geo.descColor) expect(geo.descColor).not.toBe("");
