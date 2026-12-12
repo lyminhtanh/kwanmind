@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import { applyRestructureBranches, WEBMCP_RESTRUCTURE_SCHEMA } from "@/lib/webmcp-restructure";
+import { applyStudyConfig, applySyncBilingualTopics, WEBMCP_STUDY_SCHEMA, WEBMCP_SYNC_SCHEMA } from "@/lib/webmcp-study";
+import { parseStoredPomodoro } from "@/features/pomodoro/storage";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
 import {
@@ -1790,8 +1792,28 @@ export function MindmapStudio() {
     if (stage) applyFitToStage(stage);
   };
   // ADR 0050: WebMCP tools read live state via refs (never a frozen closure).
-  const webmcpLiveRef = useRef({ map, sel, view, maxLevel, curLang, locked, presentation: null as unknown, focusedBranchId, enterPresentation, exitPresentation, fitZoom, pick, setView, trackLevelChange, commit, undo });
-  useEffect(() => { webmcpLiveRef.current = { map, sel, view, maxLevel, curLang, locked, presentation, focusedBranchId, enterPresentation, exitPresentation, fitZoom, pick, setView, trackLevelChange, commit, undo }; });
+  // ADR 0050 §6 lát D (v2): configure_study_session writes only the real
+  // per-package storage keys, then routes feature toggles through the same
+  // enabled-features state the ⋯ menu uses (its effect persists + loads).
+  const applyStudyConfigLive = (input: unknown) => {
+    let featuresEnabled: Record<string, boolean> = {};
+    let pomodoro = parseStoredPomodoro(null);
+    let dueRemindersEnabled = false;
+    try {
+      const p = JSON.parse(window.localStorage.getItem(FEATURES_ENABLED_KEY) ?? "{}") as Record<string, unknown>;
+      featuresEnabled = Object.fromEntries(Object.entries(p).filter(([, v]) => v === true).map(([k]) => [k, true]));
+    } catch { /* corrupt → defaults, same as useFeaturePanels */ }
+    try { pomodoro = parseStoredPomodoro(JSON.parse(window.localStorage.getItem("kwanmind.pomodoro.v1") ?? "null")); } catch { /* defaults */ }
+    try { dueRemindersEnabled = (JSON.parse(window.localStorage.getItem("kwanmind.duereminders.v1") ?? "null") as { enabled?: unknown } | null)?.enabled === true; } catch { /* default off */ }
+    const r = applyStudyConfig({ featuresEnabled, pomodoro, dueRemindersEnabled }, input, { pomodoroLoaded: loadedFeatures.has("pomodoro") });
+    if (!r.ok) return r;
+    try { window.localStorage.setItem("kwanmind.pomodoro.v1", JSON.stringify(r.snapshot.pomodoro)); } catch { /* preference only */ }
+    try { window.localStorage.setItem("kwanmind.duereminders.v1", JSON.stringify({ enabled: r.snapshot.dueRemindersEnabled })); } catch { /* preference only */ }
+    setEnabledFeatures(new Set(Object.keys(r.snapshot.featuresEnabled)));
+    return r;
+  };
+  const webmcpLiveRef = useRef({ map, sel, view, maxLevel, curLang, locked, presentation: null as unknown, focusedBranchId, enterPresentation, exitPresentation, fitZoom, pick, setView, trackLevelChange, commit, undo, applyStudyConfigLive });
+  useEffect(() => { webmcpLiveRef.current = { map, sel, view, maxLevel, curLang, locked, presentation, focusedBranchId, enterPresentation, exitPresentation, fitZoom, pick, setView, trackLevelChange, commit, undo, applyStudyConfigLive }; });
   useEffect(() => {
     if (!webmcpEnabled) return;
     const api = detectModelContext();
@@ -1846,6 +1868,28 @@ export function MindmapStudio() {
       setWebmcpToast(r.affectedTopicIds.length);
       webmcpToastTimer.current = setTimeout(() => setWebmcpToast(null), 8000);
       return { ok: true, affectedTopicIds: r.affectedTopicIds, removedTopicIds: r.removedTopicIds, createdTopicIds: r.createdTopicIds, totalTopics: r.state.nodes.length };
+    }});
+    // ADR 0050 §6 lát D (v2): sync applies caller-supplied translations to
+    // existing topics in ONE commit = one Undo (never translates, never creates).
+    reg({ name: "sync_bilingual_topics", description: "Apply translations YOU supply (text/definition LangMaps, or titleVi/titleEn/definitionVi/definitionEn) to EXISTING topics only. Never translates by itself and never creates topics. One call = one commit = one Undo; any invalid item rejects the whole call. items<=20, text<=140 chars/language, definition<=2000.", inputSchema: WEBMCP_SYNC_SCHEMA, execute: (input?: unknown) => {
+      const L = live();
+      if (L.presentation) return { ok: false, error: "đang trình chiếu — hãy thoát trước khi sửa (presenting — exit before editing)" };
+      if (L.locked) return { ok: false, error: "Bản đồ đang khóa (map is locked)" };
+      const r = applySyncBilingualTopics(L.map, input);
+      if (!r.ok) return { ok: false, errors: r.errors, error: r.errors[0]?.error };
+      L.commit(r.state);
+      if (webmcpToastTimer.current) clearTimeout(webmcpToastTimer.current);
+      setWebmcpToast(r.affectedTopicIds.length);
+      webmcpToastTimer.current = setTimeout(() => setWebmcpToast(null), 8000);
+      return { ok: true, affectedTopicIds: r.affectedTopicIds, totalTopics: r.state.nodes.length };
+    }});
+    // ADR 0050 §6 lát D (v2): configure only real study settings — pomodoro
+    // workMin 10-50/breakMin 1-15/sound/vibrate, package toggles, due reminders.
+    // Writes the same storage keys the UI uses; no commit, no Undo (not map content).
+    reg({ name: "configure_study_session", description: "Configure study settings that really exist: pomodoroEnabled/ttsEnabled/dueRemindersEnabled package toggles and pomodoro settings {workMin 10-50, breakMin 1-15, sound, vibrate}. Out-of-range values are rejected, never clamped; pomodoro settings are rejected while the pomodoro package is loaded/open. Does not change map content.", inputSchema: WEBMCP_STUDY_SCHEMA, execute: (input?: unknown) => {
+      const r = live().applyStudyConfigLive(input);
+      if (!r.ok) return { ok: false, error: r.error };
+      return { ok: true, changed: r.changed, pomodoroSettings: r.snapshot.pomodoro.settings, featuresEnabled: Object.keys(r.snapshot.featuresEnabled), dueRemindersEnabled: r.snapshot.dueRemindersEnabled };
     }});
     return () => ctl.abort();
   }, [webmcpEnabled, t.webmcpRestructureConfirm]);
