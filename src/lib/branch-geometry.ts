@@ -17,6 +17,63 @@ export interface BranchStyle {
   wMax: number;
   /** Whether the per-edge jitter (§3) applies. */
   jitter: boolean;
+  /** ADR 0108 §2 lat B: label-on-the-line variant, derived from the preset
+   *  only — never stored on a Topic / map file (ADR 0102). Absent = boxed. */
+  labelOnLine?: "all" | "leaf";
+  /** Minimum tree depth (root = 0) for the variant; Meadow keeps root and
+   *  level-1 branches boxed, so it locks 2 there. */
+  labelMinDepth?: number;
+  /** ADR 0108 §5 lat C family (locked per preset). Absent = cubic (lat A/B). */
+  family?: "lantern" | "toy" | "headquarters";
+  /** Lantern only: leaf branches render dotted. */
+  dashLeaf?: boolean;
+}
+
+/** Lat C stop condition (§5): mid ornaments are omitted once a branch carries
+ *  more than this many visible descendants (dense leaf areas). Jointed/straight
+ *  SHAPE stays; only bead/star ornament drops. */
+export const ORNAMENT_MAX_DESCENDANTS = 16;
+
+/** Tree depth per topic id (root = 0), following parent links in the set. */
+export function treeDepths(nodes: readonly { id: number; parent: number }[]): Map<number, number> {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const out = new Map<number, number>();
+  const depth = (n: { id: number; parent: number }, seen: Set<number>): number => {
+    const hit = out.get(n.id);
+    if (hit !== undefined) return hit;
+    if (n.parent === 0 || seen.has(n.id) || !byId.has(n.parent)) { out.set(n.id, 0); return 0; }
+    seen.add(n.id);
+    const d = depth(byId.get(n.parent)!, seen) + 1;
+    out.set(n.id, d);
+    return d;
+  };
+  for (const n of nodes) depth(n, new Set());
+  return out;
+}
+
+export interface LabelTopicLike {
+  parent: number;
+  done: boolean | null;
+  image?: unknown;
+  attachments?: readonly unknown[] | null;
+}
+
+/** ADR 0108 §2 eligibility: preset opts in AND the topic carries no Việc /
+ *  image / attachment (those force the boxed form). Root is always boxed. */
+export function isLabelOnLine(
+  style: BranchStyle,
+  topic: LabelTopicLike,
+  depth: number,
+  isLeaf: boolean,
+): boolean {
+  if (!style.labelOnLine) return false;
+  if (topic.parent === 0 || depth <= 0) return false;
+  if (depth < (style.labelMinDepth ?? 1)) return false;
+  if (style.labelOnLine === "leaf" && !isLeaf) return false;
+  if (topic.done !== null) return false;
+  if (topic.image) return false;
+  if (topic.attachments && topic.attachments.length > 0) return false;
+  return true;
 }
 
 /** The ten original presets (ADR 0102): uniform 2px, no jitter — the exact
@@ -88,6 +145,30 @@ export interface ConnectorGeometry {
   p0: Pt; p1: Pt; p2: Pt; p3: Pt;
   width: number;
   jitter: BranchJitter;
+  /** Lat B shelf under an on-the-line label (same module for all renderers);
+   *  absent unless the caller says this child renders on the line. */
+  shelf?: { x1: number; y1: number; x2: number; y2: number };
+  /** Lat C shape: cubic (default/lat A-B), straight (HQ), jointed polyline (Toy). */
+  kind: "cubic" | "straight" | "jointed";
+  /** Toy ball joints: elbow points on the polyline (p1,p2) plus the branch origin p0. */
+  joints?: Pt[];
+  /** Lantern bead / HQ star at the cubic/straight midpoint (t=0.5). */
+  ornament?: { kind: "bead" | "star"; at: Pt; r: number };
+  /** True when this (leaf) branch renders dotted (Lantern). */
+  dash?: boolean;
+  /** Polyline points for straight/jointed kinds (PDF); absent for cubic. */
+  points?: Pt[];
+}
+
+/** Shelf segment at the end of a branch (§2): under the label, length scaled
+ *  by the §3 length jitter and tilted by the angle jitter. Pure in
+ *  (child rect, jitter) — screen/PNG/PDF share it. */
+export function shelfSegment(child: Rect, j: BranchJitter): { x1: number; y1: number; x2: number; y2: number } {
+  const avail = Math.max(24, child.width - 24);
+  const len = Math.min(avail, Math.max(24, avail * 0.7 * j.len));
+  const x1 = child.x + 12;
+  const y1 = child.y + child.height - 8;
+  return { x1, y1, x2: x1 + len, y2: y1 + Math.tan((j.angDeg * Math.PI) / 180) * len };
 }
 
 function jitteredControl(mid: Pt, c: Pt, j: BranchJitter): Pt {
@@ -115,6 +196,10 @@ export function connectorGeometry(args: {
   descendantCount: number;
   style: BranchStyle;
   presetId: string;
+  /** Lat B: this child renders label-on-the-line (see isLabelOnLine). */
+  labelOnLine?: boolean;
+  /** Lat C: leaf branches get the dotted leaf stroke (Lantern). */
+  isLeaf?: boolean;
 }): ConnectorGeometry {
   const { parent: p, child: c, mode } = args;
   let p0: Pt, p1: Pt, p2: Pt, p3: Pt;
@@ -145,7 +230,47 @@ export function connectorGeometry(args: {
     p1 = jitteredControl(mid, p1, jitter);
     p2 = jitteredControl(mid, p2, jitter);
   }
-  return { p0, p1, p2, p3, width: branchWidth(args.style, args.descendantCount), jitter };
+  const width = branchWidth(args.style, args.descendantCount);
+  let kind: ConnectorGeometry["kind"] = "cubic";
+  let joints: Pt[] | undefined;
+  let ornament: ConnectorGeometry["ornament"];
+  let points: Pt[] | undefined;
+  const dense = args.descendantCount > ORNAMENT_MAX_DESCENDANTS;
+  if (args.style.family === "lantern") {
+    // Drooping swag: sag control points down (+y screen) by jitter.sag.
+    const dist = Math.hypot(p3.x - p0.x, p3.y - p0.y);
+    const sagAmt = dist * (0.06 + 0.2 * jitter.sag);
+    p1 = { ...p1, y: p1.y + sagAmt };
+    p2 = { ...p2, y: p2.y + sagAmt };
+    if (!dense) ornament = { kind: "bead", at: { x: 0, y: 0 }, r: Math.max(3, width * 1.6) };
+  } else if (args.style.family === "toy") {
+    kind = "jointed";
+    points = [p0, p1, p2, p3];
+    joints = [p0, p1, p2];
+  } else if (args.style.family === "headquarters") {
+    kind = "straight";
+    points = [p0, p3];
+    // keep p1/p2 as midpoints so cubicPoint callers are harmless; path uses straight.
+    p1 = { x: (p0.x + p3.x) / 2, y: (p0.y + p3.y) / 2 };
+    p2 = { ...p1 };
+    if (!dense) {
+      // QA lat C: at r≈2.5-3.8 the star was invisible at 104%/full-view and
+      // sat under the corner button on short branches. Enlarge (min r=7,
+      // ∝ width above that) and shift it perpendicular to the straight line
+      // (up side) by r+3 so it clears endpoint buttons; longitudinally it
+      // stays at the midpoint, endpoints untouched.
+      const r = Math.max(7, width * 3.2);
+      const dx = p3.x - p0.x, dy = p3.y - p0.y;
+      const len = Math.hypot(dx, dy) || 1;
+      let nx = -dy / len, ny = dx / len;
+      if (ny > 0) { nx = -nx; ny = -ny; }
+      ornament = { kind: "star", at: { x: p1.x + nx * (r + 3), y: p1.y + ny * (r + 3) }, r };
+    }
+  }
+  const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, ornament, points, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
+  if (geo.ornament?.kind === "bead") geo.ornament.at = cubicPoint(geo, 0.5);
+  if (args.labelOnLine) geo.shelf = shelfSegment(c, jitter);
+  return geo;
 }
 
 function fmt(n: number): string {
@@ -154,7 +279,22 @@ function fmt(n: number): string {
 
 /** SVG path `d` for one connector (rounding matches the export builders). */
 export function connectorPath(g: ConnectorGeometry): string {
+  if (g.kind === "straight" && g.points) return g.points.map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
+  if (g.kind === "jointed" && g.points) return g.points.map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
   return `M${fmt(g.p0.x)} ${fmt(g.p0.y)}C${fmt(g.p1.x)} ${fmt(g.p1.y)} ${fmt(g.p2.x)} ${fmt(g.p2.y)} ${fmt(g.p3.x)} ${fmt(g.p3.y)}`;
+}
+
+/** 5-point star polygon (10 vertices: outer/inner alternating) centred at
+ *  `at` with outer radius `r` — shared by screen/PNG/PDF so the HQ star
+ *  reads as a star everywhere, not a circle matching the Lantern bead. */
+export function starPoints(at: Pt, r: number): Pt[] {
+  const pts: Pt[] = [];
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 === 0 ? r : r * 0.45;
+    const a = (-90 + i * 36) * (Math.PI / 180);
+    pts.push({ x: at.x + rad * Math.cos(a), y: at.y + rad * Math.sin(a) });
+  }
+  return pts;
 }
 
 /** Cubic Bézier point at t (PDF polyline sampling, shared with screen/PNG). */

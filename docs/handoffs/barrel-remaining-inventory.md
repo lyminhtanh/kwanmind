@@ -1,121 +1,80 @@
-# Barrel `src/lib/mindmap.ts` — inventory re-export còn lại trên `main`
+# Barrel `src/lib/mindmap.ts` — inventory re-export còn lại trên `main` (cập nhật lần 2)
 
-Ngày lập: 2026-12-12. Cơ sở: `origin/main` = `b5794d9` (Merge PR #450), sau khi [PR #444](https://github.com/lyminhtanh/kwanmind/pull/444) và [PR #450](https://github.com/lyminhtanh/kwanmind/pull/450) đã merge; [PR #451](https://github.com/lyminhtanh/kwanmind/pull/451) (`refactor/0097-l3-mid1-retry`, đang mở) chưa tính là đã cắt. Tài liệu này chỉ kiểm kê — không refactor, không sửa ADR 0097 ([PR #449](https://github.com/lyminhtanh/kwanmind/pull/449) đang làm phần đó).
+Ngày lập lại: 2026-12-12. Cơ sở: `origin/main` = `7dea797` (Merge [PR #456](https://github.com/lyminhtanh/kwanmind/pull/456) "cut fit group"), sau khi inventory lần 1 ([PR #453](https://github.com/lyminhtanh/kwanmind/pull/453), MERGED 2026-12-12, merge-commit `a0a72d8`) là file này trên `main` — bản này cập nhật tại chỗ file đó, không tạo file mới. Kể từ lần 1 đã merge thêm: [PR #454](https://github.com/lyminhtanh/kwanmind/pull/454) (node-size), [PR #456](https://github.com/lyminhtanh/kwanmind/pull/456) (fit), và các lát tree/sample/node-media/topic-color (nên `tree.ts`/`types.ts` consumer qua barrel giảm mạnh so với lần 1). Thuật ngữ theo `GLOSSARY.md` (Chủ đề, Bản đồ, File bản đồ, Hạn…).
 
-Phương pháp: liệt kê mọi câu `export {…} from "./<file>"` / `export type {…}` và các `export {…}` không `from` (tên đã import ở đầu `mindmap.ts` từ file nguồn thật), gộp theo file nguồn; consumer = mọi `import {…} from "…/mindmap(.ts)"` trong `src/` (gồm cả `src/lib/*.ts` import ngược qua barrel). Thuật ngữ theo `GLOSSARY.md` (Chủ đề, Bản đồ, File bản đồ, Hạn…).
+## Trạng thái PR đang mở (chưa merge — không tính là đã cắt)
 
-**Tổng: 118 symbol được re-export từ 20 file nguồn; 85 symbol có consumer qua barrel trong `src/`; 39 export còn ĐỊNH NGHĨA TRỰC TIẾP trong `mindmap.ts` (không phải re-export, xem mục cuối).**
+| PR | Trạng thái (kiểm 2026-12-12) | Nhánh / nội dung | Symbol sẽ bớt khỏi barrel nếu merge nguyên vẹn |
+|---|---|---|---|
+| [PR #457](https://github.com/lyminhtanh/kwanmind/pull/457) | OPEN | `refactor/0097-l3-zero-consumer` — chỉ sửa `src/lib/mindmap.ts` | 12: `patch`, `stackRootLayouts`, `flattenOutline`, `LIBRARY_SEARCH_MAX_RESULTS`, `librarySearchRank`, `normalizeLayoutMode`, `topicSize`, `ROOT_LAYOUT_GAP`, `LayoutMode`, `radialLayoutOne`, `RADIAL_RING_GAP`, `radialLayout` (+ `TopicIconId`, `serializeMindmap` theo diff) |
+| [PR #459](https://github.com/lyminhtanh/kwanmind/pull/459) | OPEN | `refactor/0097-l3-parse` — 23 file | 6 nhóm `parse.ts`: `INVALID_MAP_JSON_MESSAGE`, `extractJsonText`, `normalizeExternalUrl`, `parseMindmap`, `parseMindmapDetailed`, `parseMindmapTextDetailed` |
+| [PR #461](https://github.com/lyminhtanh/kwanmind/pull/461) | OPEN | `refactor/0097-l3-layouts` — 13 file | 6: `autoLayout`, `autoLayoutOne`, `balancedLayout`, `balancedLayoutOne`, `topDownLayout`, `topDownLayoutOne` |
+
+Cả ba đều **chưa merge** tại thời điểm lập bản này; inventory dưới đây là trạng thái `origin/main` hiện tại (chưa trừ các PR này). Nếu cả ba merge nguyên vẹn, barrel còn lại: `types.ts` (15) + `tree.ts` (8) + `library.ts` (1) = 24 symbol re-export (xem mục "sau 3 PR mở").
+
+Phương pháp: parse mọi `export {…} from "./<file>"` / `export type {…}` và `export {…}` không `from` (tên đã import ở đầu `mindmap.ts`) trên `origin/main`; consumer = `import {…} from "…/mindmap(.ts)"` trong `src/` (gồm test `.mjs` và import ngược từ `src/lib/*`), grep thật trên worktree tại `7dea797`.
+
+**Tổng trên `main` hiện tại: 50 symbol re-export từ 15 file nguồn; 39 export còn ĐỊNH NGHĨA TRỰC TIẾP trong `mindmap.ts` (không phải re-export, mục cuối).** (Lần 1: 118 symbol / 20 file — đã cắt 68 symbol qua #454/#456 và các lát trung gian.)
 
 ## Bảng nhóm theo file nguồn thật
 
-| # | File nguồn thật | Số symbol | Symbol | Consumer qua barrel trong `src/` (số file) | Consumer chính |
-|---|---|---:|---|---|---|
-| 1 | `./node-media.ts` | 19 | `ATTACHMENTS_MAX_PER_TOPIC`, `ATTACHMENT_MAX_BYTES`, `ATTACHMENT_MIMES`, `AttachmentKind`, `AttachmentMime`, `AttachmentRef`, `NODE_IMAGE_H`, `NODE_IMAGE_MAX_BYTES`, `NODE_IMAGE_MAX_EDGE`, `NODE_IMAGE_REF_RE`, `NodeImageRef`, `TopicInputImage`, `addAttachment`, `mediaBytesOf`, `removeAttachment`, `sanitizeAttachment`, `sanitizeAttachments`, `sanitizeNodeImage`, `setTopicImage` | 4 | src/components/mindmap-studio.tsx, src/components/studio/NotePanel.tsx, src/lib/node-image.ts, src/lib/topic-clipboard.ts |
-| 2 | `./node-size.ts` | 18 | `AUTO_NODE_BASE_W`, `AUTO_NODE_CHAR_W`, `AUTO_NODE_CHAR_W_BRANCH`, `AUTO_NODE_GAP_X`, `AUTO_NODE_GAP_Y`, `AUTO_NODE_LINE_H`, `AUTO_NODE_MAX_LINES`, `AUTO_NODE_SUB_H`, `AUTO_NODE_W_MAX`, `AUTO_NODE_W_MAX_ROOT`, `AUTO_NODE_W_MIN`, `LEAF_FONT_SIZE`, `NODE_FONT_SIZE`, `NODE_H`, `NodeSize`, `NodeSizeOptions`, `nodeSizeFor`, `wrapLines` | 2 | src/lib/export-image.ts, src/lib/export-pdf.ts |
-| 3 | `./fit.ts` | 17 | `FIT_INSETS`, `FIT_MAX_ZOOM`, `FIT_MIN_ZOOM`, `FitBounds`, `FitInsets`, `FitView`, `FitViewport`, `MANUAL_MAX_ZOOM`, `MANUAL_MIN_ZOOM`, `OUTLINE_FIRST_HEIGHT_RATIO`, `OUTLINE_FIRST_WIDTH_RATIO`, `boundsOfSized`, `clampManualZoom`, `fitView`, `isOverviewZoom`, `shouldOpenOutlineFirst`, `stepManualZoom` | 1 | src/components/mindmap-studio.tsx |
-| 4 | `./types.ts` | 15 | `CrossLink`, `LangMap`, `MapState`, `MindmapFile`, `NodeRole`, `SkippedExternalLink`, `SkippedIcon`, `SkippedImage`, `SkippedShape`, `SkippedTopicColor`, `TOPIC_SHAPE_IDS`, `Topic`, `TopicInput`, `TopicInputAttachment`, `TopicShape` | 16 | src/components/mindmap-studio.tsx, src/components/node-drag.ts, src/components/studio/JsonPanel.tsx, src/components/studio/NotePanel.tsx… |
-| 5 | `./topic-color.ts` | 8 | `DEFAULT_TOPIC_COLOR`, `TOPIC_COLOR_IDS`, `TopicColor`, `TopicColorCounts`, `normalizeTopicColor`, `stateHasTopicColor`, `topicColorDimmedIds`, `topicColorsInState` | 8 | src/components/mindmap-studio.tsx, src/components/studio/LibraryPanel.tsx, src/components/studio/NotePanel.tsx, src/components/studio/OutlineView.tsx… |
-| 6 | `./tree.ts` | 8 | `childrenOf`, `cloneState`, `descendantsOf`, `getTopic`, `hiddenDescendantCount`, `rootsOf`, `topicSubtreeText`, `treeNavTarget` | 19 | src/components/mindmap-studio.tsx, src/components/node-drag.ts, src/components/studio/JsonPanel.tsx, src/components/studio/OutlineView.tsx… |
-| 7 | `./parse.ts` | 6 | `INVALID_MAP_JSON_MESSAGE`, `extractJsonText`, `normalizeExternalUrl`, `parseMindmap`, `parseMindmapDetailed`, `parseMindmapTextDetailed` | 8 | src/components/mindmap-studio.tsx, src/components/studio/JsonPanel.tsx, src/components/studio/NotePanel.tsx, src/components/studio/useCloudLink.ts… |
-| 8 | `./sample.ts` | 6 | `SAMPLE_FILE`, `blankState`, `libraryFromMap`, `mapTitle`, `sampleLibrary`, `sampleState` | 7 | src/components/mindmap-studio.tsx, src/components/studio/JsonPanel.tsx, src/components/studio/storage.ts, src/components/studio/useCloudLink.ts… |
-| 9 | `./layout-mode.ts` | 4 | `LayoutMode`, `ROOT_LAYOUT_GAP`, `normalizeLayoutMode`, `topicSize` | 0 |  |
-| 10 | `./radial-layout.ts` | 3 | `RADIAL_RING_GAP`, `radialLayout`, `radialLayoutOne` | 0 |  |
-| 11 | `./auto-layout.ts` | 2 | `autoLayout`, `autoLayoutOne` | 2 | src/components/mindmap-studio.tsx, src/lib/opml.ts |
-| 12 | `./balanced-layout.ts` | 2 | `balancedLayout`, `balancedLayoutOne` | 1 | src/components/mindmap-studio.tsx |
-| 13 | `./library-search.ts` | 2 | `LIBRARY_SEARCH_MAX_RESULTS`, `librarySearchRank` | 0 |  |
-| 14 | `./topdown-layout.ts` | 2 | `topDownLayout`, `topDownLayoutOne` | 1 | src/components/mindmap-studio.tsx |
-| 15 | `./library.ts` | 1 | `LibraryState` | 6 | src/components/mindmap-studio.tsx, src/components/studio/LibraryPanel.tsx, src/components/studio/storage.ts, src/components/studio/useCloudLink.ts… |
-| 16 | `./outline-flatten.ts` | 1 | `flattenOutline` | 0 |  |
-| 17 | `./patch.ts` | 1 | `patch` | 0 |  |
-| 18 | `./serialize.ts` | 1 | `serializeMindmap` | 0 |  |
-| 19 | `./stack-layout.ts` | 1 | `stackRootLayouts` | 0 |  |
-| 20 | `./topic-icon-paths.ts` | 1 | `TopicIconId` | 0 |  |
+| # | File nguồn thật | Số symbol | Symbol | Số file consumer qua barrel | Ghi chú consumer |
+|---|---|---:|---|---:|---|
+| 1 | `./types.ts` | 15 | `CrossLink`, `LangMap`, `MapState`, `MindmapFile`, `NodeRole`, `SkippedExternalLink`, `SkippedIcon`, `SkippedImage`, `SkippedShape`, `SkippedTopicColor`, `TOPIC_SHAPE_IDS`, `Topic`, `TopicInput`, `TopicInputAttachment`, `TopicShape` | 16 | `MapState` 14 file, `Topic` 4, `TopicShape` 2, `TOPIC_SHAPE_IDS` 1 (`ShapePicker.tsx`); 11 symbol còn lại 0 consumer qua barrel |
+| 2 | `./tree.ts` | 8 | `childrenOf`, `cloneState`, `descendantsOf`, `getTopic`, `hiddenDescendantCount`, `rootsOf`, `topicSubtreeText`, `treeNavTarget` | 2 | Chỉ `src/lib/export-image.ts`, `src/lib/export-pdf.ts` (`childrenOf`, `getTopic`) — phần lớn consumer cũ đã chuyển sang import trực tiếp `./tree.ts` |
+| 3 | `./parse.ts` | 6 | `INVALID_MAP_JSON_MESSAGE`, `extractJsonText`, `normalizeExternalUrl`, `parseMindmap`, `parseMindmapDetailed`, `parseMindmapTextDetailed` | 22 | Xem [PR #459](https://github.com/lyminhtanh/kwanmind/pull/459) (đang mở, chưa merge) |
+| 4 | `./layout-mode.ts` | 4 | `LayoutMode`, `ROOT_LAYOUT_GAP`, `normalizeLayoutMode`, `topicSize` | 0 | Xem [PR #457](https://github.com/lyminhtanh/kwanmind/pull/457) |
+| 5 | `./radial-layout.ts` | 3 | `RADIAL_RING_GAP`, `radialLayout`, `radialLayoutOne` | 0 | Xem [PR #457](https://github.com/lyminhtanh/kwanmind/pull/457) |
+| 6 | `./auto-layout.ts` | 2 | `autoLayout`, `autoLayoutOne` | 10 | `autoLayout`: `mindmap-studio.tsx`, `opml.ts` + 8 test; xem [PR #461](https://github.com/lyminhtanh/kwanmind/pull/461) |
+| 7 | `./balanced-layout.ts` | 2 | `balancedLayout`, `balancedLayoutOne` | 6 | `balancedLayout`: `mindmap-studio.tsx` + 5 test; xem [PR #461](https://github.com/lyminhtanh/kwanmind/pull/461) |
+| 8 | `./topdown-layout.ts` | 2 | `topDownLayout`, `topDownLayoutOne` | 6 | `topDownLayout`: `mindmap-studio.tsx` + 5 test; xem [PR #461](https://github.com/lyminhtanh/kwanmind/pull/461) |
+| 9 | `./library-search.ts` | 2 | `LIBRARY_SEARCH_MAX_RESULTS`, `librarySearchRank` | 0 | Xem [PR #457](https://github.com/lyminhtanh/kwanmind/pull/457) |
+| 10 | `./library.ts` | 1 | `LibraryState` | 6 | `mindmap-studio.tsx`, `LibraryPanel.tsx`, `storage.ts`, `useCloudLink.ts`, `useSharedMap.ts`, `useTemplates.ts` |
+| 11 | `./serialize.ts` | 1 | `serializeMindmap` | 0 | (diff [PR #457](https://github.com/lyminhtanh/kwanmind/pull/457) cũng gỡ dòng này) |
+| 12 | `./patch.ts` | 1 | `patch` | 0 | Xem [PR #457](https://github.com/lyminhtanh/kwanmind/pull/457) |
+| 13 | `./stack-layout.ts` | 1 | `stackRootLayouts` | 0 | Xem [PR #457](https://github.com/lyminhtanh/kwanmind/pull/457) |
+| 14 | `./outline-flatten.ts` | 1 | `flattenOutline` | 0 | Xem [PR #457](https://github.com/lyminhtanh/kwanmind/pull/457) |
+| 15 | `./topic-icon-paths.ts` | 1 | `TopicIconId` | 0 | (diff [PR #457](https://github.com/lyminhtanh/kwanmind/pull/457) cũng gỡ dòng này) |
 
-## Chi tiết consumer theo symbol (chỉ symbol thuộc diện re-export)
+## Chi tiết consumer theo symbol (chỉ symbol re-export, chỉ liệt kê symbol có ≥1 consumer qua barrel)
 
-- `ATTACHMENT_MAX_BYTES` (từ `./node-media.ts`): `src/lib/node-image.ts`
-- `AttachmentRef` (từ `./node-media.ts`): `src/components/studio/NotePanel.tsx`, `src/lib/node-image.ts`, `src/lib/topic-clipboard.ts`
-- `LibraryState` (từ `./library.ts`): `src/components/mindmap-studio.tsx`, `src/components/studio/LibraryPanel.tsx`, `src/components/studio/storage.ts`, `src/components/studio/useCloudLink.ts`, `src/components/studio/useSharedMap.ts`, `src/components/studio/useTemplates.ts`
-- `MANUAL_MIN_ZOOM` (từ `./fit.ts`): `src/components/mindmap-studio.tsx`
-- `MapState` (từ `./types.ts`): `src/components/mindmap-studio.tsx`, `src/components/node-drag.ts`, `src/components/studio/JsonPanel.tsx`, `src/components/studio/OutlineView.tsx`, `src/components/studio/storage.ts`, `src/components/studio/useCloudLink.ts`, `src/components/studio/useCreateShareLink.ts`, `src/components/studio/useGuideFlow.ts`, `src/components/studio/useLibrarySession.ts`, `src/components/studio/usePresentation.ts`, `src/components/studio/useSharedMap.ts`, `src/components/studio/useTemplates.ts`, `src/components/studio/useTopicClipboard.ts`, `src/components/studio/useUiPrefs.ts`
-- `NODE_IMAGE_MAX_BYTES` (từ `./node-media.ts`): `src/lib/node-image.ts`
-- `NODE_IMAGE_MAX_EDGE` (từ `./node-media.ts`): `src/lib/node-image.ts`
-- `NodeImageRef` (từ `./node-media.ts`): `src/lib/node-image.ts`
-- `NodeSize` (từ `./node-size.ts`): `src/lib/export-image.ts`, `src/lib/export-pdf.ts`
-- `TOPIC_COLOR_IDS` (từ `./topic-color.ts`): `src/components/studio/LibraryPanel.tsx`, `src/components/studio/TopicColorPicker.tsx`
-- `TOPIC_SHAPE_IDS` (từ `./types.ts`): `src/components/studio/ShapePicker.tsx`
-- `Topic` (từ `./types.ts`): `src/components/mindmap-studio.tsx`, `src/components/studio/OutlineView.tsx`, `src/components/studio/useLibrarySession.ts`, `src/components/studio/useTemplates.ts`
-- `TopicColor` (từ `./topic-color.ts`): `src/components/mindmap-studio.tsx`, `src/components/studio/LibraryPanel.tsx`, `src/components/studio/NotePanel.tsx`, `src/components/studio/OutlineView.tsx`, `src/components/studio/TopicColorPicker.tsx`, `src/components/studio/useLibrarySession.ts`, `src/lib/webmcp.ts`
-- `TopicShape` (từ `./types.ts`): `src/components/studio/NotePanel.tsx`, `src/components/studio/ShapePicker.tsx`
-- `addAttachment` (từ `./node-media.ts`): `src/components/mindmap-studio.tsx`
-- `autoLayout` (từ `./auto-layout.ts`): `src/components/mindmap-studio.tsx`, `src/lib/opml.ts`
-- `balancedLayout` (từ `./balanced-layout.ts`): `src/components/mindmap-studio.tsx`
-- `blankState` (từ `./sample.ts`): `src/components/mindmap-studio.tsx`
-- `childrenOf` (từ `./tree.ts`): `src/components/mindmap-studio.tsx`, `src/components/node-drag.ts`, `src/components/studio/JsonPanel.tsx`, `src/components/studio/OutlineView.tsx`, `src/components/studio/useGuideFlow.ts`, `src/lib/export-image.ts`, `src/lib/export-pdf.ts`, `src/lib/opml.ts`, `src/lib/serialize.ts`, `src/lib/studio.ts`, `src/lib/topic-clipboard.ts`, `src/lib/webmcp-restructure.ts`, `src/lib/webmcp.ts`
-- `clampManualZoom` (từ `./fit.ts`): `src/components/mindmap-studio.tsx`
-- `cloneState` (từ `./tree.ts`): `src/components/mindmap-studio.tsx`, `src/lib/opml.ts`, `src/lib/studio.ts`
-- `descendantsOf` (từ `./tree.ts`): `src/lib/studio.ts`, `src/lib/webmcp-restructure.ts`
-- `getTopic` (từ `./tree.ts`): `src/components/mindmap-studio.tsx`, `src/components/node-drag.ts`, `src/components/studio/OutlineView.tsx`, `src/components/studio/useGuideFlow.ts`, `src/components/studio/useLibrarySession.ts`, `src/components/studio/usePresentation.ts`, `src/components/studio/useTopicClipboard.ts`, `src/lib/export-image.ts`, `src/lib/export-pdf.ts`, `src/lib/serialize.ts`, `src/lib/studio.ts`, `src/lib/topic-clipboard.ts`, `src/lib/webmcp-restructure.ts`, `src/lib/webmcp-study.ts`, `src/lib/webmcp.ts`
-- `hiddenDescendantCount` (từ `./tree.ts`): `src/components/mindmap-studio.tsx`
-- `isOverviewZoom` (từ `./fit.ts`): `src/components/mindmap-studio.tsx`
-- `libraryFromMap` (từ `./sample.ts`): `src/components/mindmap-studio.tsx`, `src/components/studio/storage.ts`
-- `mapTitle` (từ `./sample.ts`): `src/components/mindmap-studio.tsx`, `src/components/studio/JsonPanel.tsx`, `src/components/studio/useCloudLink.ts`, `src/components/studio/useCreateShareLink.ts`, `src/components/studio/useSharedMap.ts`, `src/lib/opml.ts`
-- `normalizeExternalUrl` (từ `./parse.ts`): `src/components/studio/NotePanel.tsx`, `src/lib/share-link.ts`, `src/lib/templates/user-templates.ts`, `src/lib/topic-clipboard.ts`, `src/lib/webmcp.ts`
-- `normalizeTopicColor` (từ `./topic-color.ts`): `src/components/mindmap-studio.tsx`, `src/components/studio/OutlineView.tsx`, `src/lib/templates/user-templates.ts`
-- `parseMindmapDetailed` (từ `./parse.ts`): `src/components/mindmap-studio.tsx`, `src/components/studio/useCloudLink.ts`
-- `parseMindmapTextDetailed` (từ `./parse.ts`): `src/components/mindmap-studio.tsx`, `src/components/studio/JsonPanel.tsx`, `src/components/studio/useCloudLink.ts`
-- `removeAttachment` (từ `./node-media.ts`): `src/components/mindmap-studio.tsx`
-- `rootsOf` (từ `./tree.ts`): `src/components/mindmap-studio.tsx`, `src/components/studio/JsonPanel.tsx`, `src/lib/opml.ts`, `src/lib/outline-flatten.ts`, `src/lib/stack-layout.ts`
-- `sampleLibrary` (từ `./sample.ts`): `src/components/mindmap-studio.tsx`
-- `sampleState` (từ `./sample.ts`): `src/components/mindmap-studio.tsx`
-- `sanitizeAttachment` (từ `./node-media.ts`): `src/lib/node-image.ts`
-- `sanitizeAttachments` (từ `./node-media.ts`): `src/lib/topic-clipboard.ts`
-- `sanitizeNodeImage` (từ `./node-media.ts`): `src/lib/node-image.ts`, `src/lib/topic-clipboard.ts`
-- `setTopicImage` (từ `./node-media.ts`): `src/components/mindmap-studio.tsx`
-- `shouldOpenOutlineFirst` (từ `./fit.ts`): `src/components/mindmap-studio.tsx`
-- `stateHasTopicColor` (từ `./topic-color.ts`): `src/components/studio/LibraryPanel.tsx`
-- `stepManualZoom` (từ `./fit.ts`): `src/components/mindmap-studio.tsx`
-- `topDownLayout` (từ `./topdown-layout.ts`): `src/components/mindmap-studio.tsx`
-- `topicColorDimmedIds` (từ `./topic-color.ts`): `src/components/mindmap-studio.tsx`, `src/components/studio/OutlineView.tsx`
-- `topicColorsInState` (từ `./topic-color.ts`): `src/components/studio/OutlineView.tsx`
-- `topicSubtreeText` (từ `./tree.ts`): `src/components/mindmap-studio.tsx`
-- `treeNavTarget` (từ `./tree.ts`): `src/components/mindmap-studio.tsx`, `src/components/studio/useLibrarySession.ts`
-- `wrapLines` (từ `./node-size.ts`): `src/lib/export-image.ts`, `src/lib/export-pdf.ts`
+- `MapState` (`types.ts`): `mindmap-studio.tsx`, `node-drag.ts`, `studio/JsonPanel.tsx`, `studio/OutlineView.tsx`, `studio/storage.ts`, `studio/useCloudLink.ts`, `studio/useCreateShareLink.ts`, `studio/useGuideFlow.ts`, `studio/useLibrarySession.ts`, `studio/usePresentation.ts`, `studio/useSharedMap.ts`, `studio/useTemplates.ts`, `studio/useTopicClipboard.ts`, `studio/useUiPrefs.ts`
+- `Topic` (`types.ts`): `mindmap-studio.tsx`, `studio/OutlineView.tsx`, `studio/useLibrarySession.ts`, `studio/useTemplates.ts`
+- `TopicShape` (`types.ts`): `studio/NotePanel.tsx`, `studio/ShapePicker.tsx`; `TOPIC_SHAPE_IDS`: `studio/ShapePicker.tsx`
+- `childrenOf`, `getTopic` (`tree.ts`): `src/lib/export-image.ts`, `src/lib/export-pdf.ts` (6 symbol `tree.ts` còn lại: 0)
+- `parseMindmap` (`parse.ts`): 10 test (`auto-layout`, `balanced-layout`, `mindmap`, `multiroot`, `outline-search`, `presentation`, `radial-layout`, `studio`, `topdown-layout`, `topic-clipboard`); `parseMindmapDetailed`: `mindmap-studio.tsx`, `useCloudLink.ts` + 4 test; `parseMindmapTextDetailed`: `mindmap-studio.tsx`, `JsonPanel.tsx`, `useCloudLink.ts`, `external-ai.test.mjs`; `normalizeExternalUrl`: `NotePanel.tsx`, `share-link.ts`, `templates/user-templates.ts`, `topic-clipboard.ts`, `webmcp.ts`, `mindmap.test.mjs`; `extractJsonText`: `external-ai.test.mjs`; `INVALID_MAP_JSON_MESSAGE`: 0
+- `autoLayout` (`auto-layout.ts`): `mindmap-studio.tsx`, `opml.ts` + 8 test; `balancedLayout`: `mindmap-studio.tsx` + 5 test; `topDownLayout`: `mindmap-studio.tsx` + 5 test; `*One` variants: 0
+- `LibraryState` (`library.ts`): 6 file ở bảng trên
 
-## Nhóm đã có PR #451 đang cắt (không lặp lại)
+Mọi symbol còn lại trong 50 symbol: 0 consumer qua barrel trên `main` hiện tại (đây chính là diện [PR #457](https://github.com/lyminhtanh/kwanmind/pull/457) nhắm tới, cộng `serialize.ts`/`topic-icon-paths.ts` trong diff của nó).
 
-[PR #451](https://github.com/lyminhtanh/kwanmind/pull/451) (`refactor/0097-l3-mid1-retry`: "cut tree/sample/node-media/topic-color groups from mindmap barrel") bao phủ 4 nhóm trên `main`: `tree.ts` (8), `sample.ts` (6), `node-media.ts` (19), `topic-color.ts` (8) = 41 symbol. Nếu PR #451 merge nguyên vẹn, inventory còn lại giảm từ 118 xuống 77 symbol, và toàn bộ consumer của 4 nhóm đó (nhiều nhất: `types` không thuộc diện này) phải đã được chuyển sang import trực tiếp trong PR đó — cần đối chiếu lại sau khi merge, không mở lát cắt trùng.
+## Sau khi 3 PR đang mở merge (giả định merge nguyên vẹn — phải đối chiếu lại)
 
-## Đề xuất thứ tự lát cắt tiếp theo
+Còn lại 24 symbol: `types.ts` (15) + `tree.ts` (8) + `library.ts` (1), cộng 39 export định nghĩa trực tiếp. Không khẳng định các PR này đã merge — chỉ là phép trừ cơ học trên inventory hiện tại.
 
-### 1. Ít rủi ro nhất — cắt trước (sau khi PR #451 merge)
+## Đề xuất thứ tự lát cắt còn lại
 
-- **`node-size.ts` (18 symbol, 0 consumer qua barrel trong `src/` theo tên re-export) trừ các consumer nội bộ `src/lib`**: kiểm tra lại import ngược từ `export-image.ts`/`export-pdf.ts` (`wrapLines`, `NodeSize`) — nếu chỉ 2 file `src/lib`, chuyển thẳng sang `./node-size.ts` là lát cắt cơ học, không chạm component. Rủi ro thấp vì không có consumer ở `src/components`.
-- **`library-search.ts` (2), `outline-flatten.ts` (1), `patch.ts` (1), `serialize.ts` (1), `stack-layout.ts` (1), `topic-icon-paths.ts` (1), `layout-mode.ts` (4), `radial-layout.ts` (3)**: mỗi nhóm 1–4 symbol, 0 consumer components qua barrel. Cắt từng nhóm độc lập, grep lại trước khi xoá từng dòng re-export; giữ nguyên hành vi (đây là move-import thuần).
-- **`fit.ts` (17 symbol, chỉ 1 consumer component `mindmap-studio.tsx`)**: rủi ro thấp-trung bình — một file đích duy nhất, nhưng `mindmap-studio.tsx` cũng import nhiều nhóm khác nên phải tách câu `import` cẩn thận, không gộp chung với lát `types`.
+### 0. Trước hết: chốt 3 PR đang mở
+[PR #457](https://github.com/lyminhtanh/kwanmind/pull/457) (zero-consumer) → [PR #459](https://github.com/lyminhtanh/kwanmind/pull/459) (parse) → [PR #461](https://github.com/lyminhtanh/kwanmind/pull/461) (layouts). Ba PR này sửa chồng lên nhau ở `mindmap.ts` và test files; merge tuần tự, rebase PR sau trên `main` mới, chạy lại grep ở mục "Cách tái lập" trước mỗi lát. Không mở lát cắt mới trùng các nhóm này.
 
-### 2. Trung bình — một consumer hoặc vài consumer `src/lib`
+### 1. Thấp — `tree.ts` (8 symbol, 2 file consumer `src/lib`)
+Chỉ `export-image.ts`/`export-pdf.ts` còn import `childrenOf`/`getTopic` qua barrel; chuyển sang `./tree.ts` là lát cơ học, không chạm component. Làm ngay sau khi 3 PR trên xong (nhóm này không nằm trong PR nào đang mở).
 
-- **`auto-layout.ts` (2), `balanced-layout.ts` (2), `topdown-layout.ts` (2)**: chỉ `mindmap-studio.tsx` qua barrel (cộng 1 `AutoLayoutOptions` type do chính các file layout import ngược từ `mindmap.ts` — phải chuyển type này về nguồn thật trước, nếu không còn vòng import).
-- **`parse.ts` (6; 4 file consumer gồm `mindmap-studio.tsx`, `JsonPanel.tsx`, `useCloudLink.ts`, `NotePanel.tsx`)**: chạm File bản đồ/nhập JSON — rủi ro trung bình, cần chạy test parse trước/sau.
+### 2. Trung bình — `library.ts` (`LibraryState`, 1 symbol / 6 file)
+Một type, sáu file (gồm `mindmap-studio.tsx`): chuyển import sang `./library.ts`. Rủi ro thấp-trung bình vì chỉ là type, nhưng đụng file studio trung tâm nên làm riêng một PR nhỏ.
 
-### 3. Rủi ro cao nhất — cắt sau cùng, nhiều consumer nhất
+### 3. Cuối cùng — `types.ts` (15 symbol, 16 file consumer)
+Cắt sau cùng như lần 1 khuyến nghị: `MapState` (14 file) là hạ tầng của mọi component/hook. Chỉ cắt khi `tree`/`library` đã xong để `mindmap-studio.tsx` không bị sửa chồng nhiều lần. Chú ý `Skipped*` types đi cùng `parse.ts` — nếu [PR #459](https://github.com/lyminhtanh/kwanmind/pull/459) đổi chỗ đặt, đối chiếu lại trước khi cắt nhóm này.
 
-- **`types.ts` (15 symbol, 15 file consumer qua barrel — gần như toàn bộ `src/components` + hooks)**: lát cắt cuối cùng. `MapState` một mình có 13 file consumer, `Topic` 4, `TopicColor`/`TopicShape` nằm ở đây một phần. Chỉ cắt khi mọi nhóm khác đã xong để `mindmap-studio.tsx` không còn bị sửa nhiều lần chồng chéo.
-- **`library.ts` — `LibraryState` (1 symbol nhưng 5 file consumer)**: nhỏ về số symbol, rộng về consumer; cắt cùng đợt với `types` hoặc ngay trước đó, không cắt lẻ từng file.
-- (Nếu PR #451 không merge nguyên vẹn) **`tree.ts` (8 file consumer)**, **`topic-color.ts` (6)**, **`sample.ts` (5)**: phải xử lý lại theo đúng thứ tự rủi ro trên — `sample` trước (điểm chạm mỏng), `tree` sau cùng vì `getTopic`/`childrenOf` là hạ tầng dùng khắp nơi.
+## Export còn định nghĩa trực tiếp trong `mindmap.ts` (không phải re-export — ngoài phạm vi "cắt barrel")
 
-## Export còn định nghĩa trực tiếp trong `mindmap.ts` (không phải re-export — ngoài phạm vi "cắt barrel", ghi để không quên)
-
-39 symbol: `NODE_RADIUS`, `topicShapeRadius`, `topicShapeInset`, `NODE_W`, `MIN_LEVEL`, `MAX_LEVEL`, `nodeRole`, `countHiddenSearchMatches`, `addTopic`, `addSibling`, `removeTopics`, `moveTopic`, `reorderTopic`, `outlineIndentParentId`, `outlineOutdentParentId`, `applyOutlineDrop`, `outlineMoveByStep`, `setPosition`, `setText`, `setDefinition`, `setDone`, `setRecurrence`, `setDue`, `isCollapsedOnlyChange`, `setCollapsed`, `expandAncestors`, `setTopicColor`, `setTopicColorForBranch`, `setTopicShape`, `setTopicIcon`, `setTopicUrl`, `setLevel`, `addCrossLink`, `AutoLayoutOptions`, `activeEntry`, `withActiveState`, `addLibraryEntry`, `renameLibraryEntry`, `removeLibraryEntry`. Đây là phần lõi còn lại của file (Chủ đề operations, Hạn setters như `setDue`, library-entry helpers `activeEntry`/`withActiveState`…, hằng `NODE_W`/`MIN_LEVEL`/`MAX_LEVEL`). Khi mọi re-export đã cắt hết, `mindmap.ts` thu về đúng phần này — muốn xoá hẳn barrel thì cần các lát cắt tách-file riêng sau đó, không thuộc inventory này.
+39 symbol: `AutoLayoutOptions`, `MAX_LEVEL`, `MIN_LEVEL`, `NODE_RADIUS`, `NODE_W`, `activeEntry`, `addCrossLink`, `addLibraryEntry`, `addSibling`, `addTopic`, `applyOutlineDrop`, `countHiddenSearchMatches`, `expandAncestors`, `isCollapsedOnlyChange`, `moveTopic`, `nodeRole`, `outlineIndentParentId`, `outlineMoveByStep`, `outlineOutdentParentId`, `removeLibraryEntry`, `removeTopics`, `renameLibraryEntry`, `reorderTopic`, `setCollapsed`, `setDefinition`, `setDone`, `setDue`, `setLevel`, `setPosition`, `setRecurrence`, `setText`, `setTopicColor`, `setTopicColorForBranch`, `setTopicIcon`, `setTopicShape`, `setTopicUrl`, `topicShapeInset`, `topicShapeRadius`, `withActiveState`. Khi mọi re-export đã cắt hết, `mindmap.ts` thu về đúng phần này (Chủ đề operations, Hạn setters như `setDue`, library-entry helpers `activeEntry`/`withActiveState`…, hằng `NODE_W`/`MIN_LEVEL`/`MAX_LEVEL`, `AutoLayoutOptions`); muốn xoá hẳn barrel cần lát tách-file riêng sau đó.
 
 ## Cách tái lập kiểm kê
 
 ```bash
-git checkout origin/main  # b5794d9 hoặc mới hơn
-grep -n "^export" src/lib/mindmap.ts
-grep -rn 'from ".*mindmap"' src/   # consumer qua barrel
-grep -rn 'from "./mindmap.ts"' src/lib/  # consumer nội bộ lib
+git fetch origin && git checkout origin/main   # hoặc worktree từ origin/main
+grep -n '^export' src/lib/mindmap.ts           # re-export (from/không from) vs định nghĩa trực tiếp
+grep -rn 'from ".*mindmap' src/                 # consumer qua barrel (kể cả .test.mjs)
+for n in 457 459 461; do gh pr view $n --json state,title,url; done  # trạng thái PR đang mở
 ```
-
-Lưu ý: `src/lib/*.ts` (vd `node-image.ts`, `opml.ts`, `export-image.ts`, `layout-mode.ts`) vẫn import qua barrel — một lát cắt chỉ xong khi grep cả hai dạng trên đều sạch cho nhóm đó.

@@ -92,6 +92,8 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .km-line { fill: none; stroke: var(--edge); opacity: 0.7; }
 .km-line.x { stroke-dasharray: 5 4; stroke: var(--root); stroke-width: 2; opacity: 1; }
+.km-line.dash { stroke-dasharray: 0.1 6; stroke-linecap: round; }
+.km-joint, .km-bead, .km-star { fill: var(--edge); stroke: none; opacity: 0.85; }
 .km-hull { fill: var(--hull-fill); stroke: var(--hull-line); stroke-width: 1.5; stroke-dasharray: 6 4; pointer-events: none; }
 
 .km-node { position: absolute; width: 200px; min-height: 44px; display: flex; align-items: center; gap: calc(var(--space-xs) * 1.5); padding: calc(var(--space-xs) * 1.5) var(--space-md); background: var(--node-bg); color: var(--node-text); border: 1.5px solid var(--edge); border-radius: var(--radius-node); cursor: pointer; user-select: none; touch-action: none; font-size: var(--text-control); box-shadow: var(--shadow-node); transition: opacity 150ms ease; }
@@ -139,6 +141,10 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-shapesample--rect { border-radius: 0; }
 .km-shapesample--pill { border-radius: 999px; }
 .km-node.sel { box-shadow: var(--shadow-node-selected), 0 0 0 var(--node-selected-ring) var(--focus); } /* ADR 0104 slice 4 */
+/* ADR 0108 lat B label-on-the-line: no box, layout frame stays the hit
+   area; editing drops the class so the edit field keeps its box. */
+.km-node--on-line, .km-node--on-line[data-topic-color] { background: transparent; border-color: transparent; box-shadow: none; align-items: flex-start; }
+.km-node--on-line.sel { box-shadow: 0 0 0 var(--node-selected-ring) var(--focus); }
 .km-node.tg { animation: km-pulse 1s infinite alternate; }
 .km-node.dt { outline: 3px dashed var(--root); outline-offset: 3px; }
 @keyframes km-pulse { to { box-shadow: 0 0 0 3px var(--edge); } }

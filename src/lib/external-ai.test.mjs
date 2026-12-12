@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { test } from "node:test";
 import {sampleState} from "./sample.ts";
-import {parseMindmapTextDetailed, extractJsonText} from "./mindmap.ts";
+import {parseMindmapTextDetailed, extractJsonText} from "./parse.ts";
 import {serializeMindmap} from "./serialize.ts";
 
 const root = new URL("../../", import.meta.url).pathname;

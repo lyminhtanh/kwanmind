@@ -436,6 +436,7 @@ test("typing: caret keys move inside the editor; Alt+Enter splits at the caret a
   await expect(editor).toHaveValue("phần hai");
   expect(await page.locator(".km-node").count()).toBe(before + 1);
   await editor.press("Control+Enter");
+  await expect(editor).toHaveCount(0);
   await page.keyboard.press("Control+Z");
   await expect.poll(() => page.locator(".km-node").count()).toBe(before);
   await expect(page.locator('[data-node-id="2"]')).toContainText("Miền Bắc");

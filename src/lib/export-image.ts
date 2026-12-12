@@ -3,14 +3,15 @@
 // it through an Image + canvas; everything here is string-in/string-out
 // and unit-testable without a browser.
 
-import { childrenOf, getTopic, nodeRole, topicShapeInset, topicShapeRadius } from "./mindmap.ts";
+import { childrenOf, getTopic } from "./tree.ts";
+import { nodeRole, topicShapeInset, topicShapeRadius } from "./mindmap.ts";
 import { wrapLines, type NodeSize } from "./node-size.ts";
 import { topicSize, type LayoutMode } from "./layout-mode.ts";
 import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";
 import type { MapState, Topic } from "./types.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { assignBranchColors, type BranchAssignment, type BranchColor, type StyleSheetMode } from "./style-sheet.ts";
-import { connectorGeometry, connectorPath, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, type BranchStyle } from "./branch-geometry.ts";
+import { connectorGeometry, connectorPath, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, type BranchStyle } from "./branch-geometry.ts";
 
 export interface ExportPalette {
   bg: string;
@@ -170,6 +171,10 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
 
   const descCounts = visibleDescendantCounts(visible);
   const branchStyle = opts.branchStyle ?? DEFAULT_BRANCH_STYLE;
+  const depths = treeDepths(visible);
+  const onLineIds = new Set(
+    visible.filter((n) => isLabelOnLine(branchStyle, n, depths.get(n.id) ?? 0, childrenOf(state, n.id).length === 0)).map((n) => n.id),
+  );
   for (const n of visible) {
     const parent = getTopic(state, n.parent);
     if (!parent || !visibleIds.has(parent.id)) continue;
@@ -183,10 +188,16 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
       descendantCount: descCounts.get(n.id) ?? 0,
       style: branchStyle,
       presetId: opts.presetId ?? "",
+      labelOnLine: onLineIds.has(n.id),
+      isLeaf: childrenOf(state, n.id).length === 0,
     });
     parts.push(
-      `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="${fmt(g.width)}" opacity="0.7"/>`,
+      `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="${fmt(g.width)}" opacity="0.7"${g.dash ? ` stroke-dasharray="0.1 6" stroke-linecap="round"` : ""}/>`,
     );
+    for (const j of g.joints ?? []) parts.push(`<circle cx="${fmt(j.x)}" cy="${fmt(j.y)}" r="${fmt(Math.max(3, g.width * 1.6))}" fill="${connectorStroke(palette, assigns?.get(n.id))}" opacity="0.85"/>`);
+    if (g.ornament?.kind === "star") parts.push(`<polygon points="${starPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id))}" opacity="0.85"/>`);
+    else if (g.ornament) parts.push(`<circle cx="${fmt(g.ornament.at.x)}" cy="${fmt(g.ornament.at.y)}" r="${fmt(g.ornament.r)}" fill="${connectorStroke(palette, assigns?.get(n.id))}" opacity="0.85"/>`);
+    if (g.shelf) parts.push(`<line x1="${fmt(g.shelf.x1)}" y1="${fmt(g.shelf.y1)}" x2="${fmt(g.shelf.x2)}" y2="${fmt(g.shelf.y2)}" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="${fmt(g.width)}" stroke-linecap="round"/>`);
   }
 
   for (const link of state.links) {
@@ -206,7 +217,7 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
   }
 
   for (const n of visible) {
-    parts.push(nodeSvg(state, n, opts, X, Y, sizeOf(n)));
+    parts.push(nodeSvg(state, n, opts, X, Y, sizeOf(n), onLineIds.has(n.id)));
   }
 
   parts.push("</svg>");
@@ -220,13 +231,17 @@ function nodeSvg(
   X: (x: number) => number,
   Y: (y: number) => number,
   size: NodeSize,
+  onLine = false,
 ): string {
   const { lang, maxLevel, palette } = opts;
   const x = X(n.x);
   const y = Y(n.y);
   const role = nodeRole(n, state);
   const root = role === "root";
-  const paint = nodePaint(palette, root, palette.sheet ? assignBranchColors(state.nodes, { id: "", nameVi: "", nameEn: "", mode: palette.sheet.mode, colors: palette, branchColors: palette.sheet.branchColors }).get(n.id) : undefined);
+  const paint0 = nodePaint(palette, root, palette.sheet ? assignBranchColors(state.nodes, { id: "", nameVi: "", nameEn: "", mode: palette.sheet.mode, colors: palette, branchColors: palette.sheet.branchColors }).get(n.id) : undefined);
+  // Lat B: on-the-line text sits on the canvas — paint against palette.bg
+  // (nodeText), never the boxed fill (fill mode would put white on canvas).
+  const paint = onLine ? { ...paint0, text: palette.nodeText } : paint0;
   const primary = n.text[lang] ?? Object.values(n.text)[0] ?? "";
   const otherLang = state.langs.find((c) => c !== lang && n.text[c]);
   const autoLike = opts.layout === "auto" || opts.layout === "topdown" || opts.layout === "balanced" || opts.layout === "radial";
@@ -244,7 +259,7 @@ function nodeSvg(
   const imgH = size.imageHeight ?? 0;
   const blockTop = y + imgH + Math.max(4, (size.height - imgH - blockH) / 2);
 
-  let svg = `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, n.shape))}" fill="${paint.fill}" stroke="${paint.stroke}" stroke-width="${paint.width}"/>`;
+  let svg = onLine ? "" : `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, n.shape))}" fill="${paint.fill}" stroke="${paint.stroke}" stroke-width="${paint.width}"/>`;
 
   const imgUrl = opts.nodeImages?.[n.id];
   if (imgUrl && imgH > 0) {
