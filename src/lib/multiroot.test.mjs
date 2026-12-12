@@ -3,9 +3,10 @@ import { test } from "node:test";
 import {
   autoLayout, topDownLayout, balancedLayout, radialLayout,
   blankState, buildPresentationSteps, descendantsOf, flattenOutline,
-  getTopic, nodeRole, nodeSizeFor, parseMindmap, rootsOf, serializeMindmap,
+  getTopic, nodeRole, parseMindmap, rootsOf, serializeMindmap,
   branchHulls, ROOT_LAYOUT_GAP,
 } from "./mindmap.ts";
+import { nodeSizeFor } from "./node-size.ts";
 import { buildOpml } from "./opml.ts";
 import { buildMapSvg, STAGE_EXPORT_PALETTES } from "./export-image.ts";
 

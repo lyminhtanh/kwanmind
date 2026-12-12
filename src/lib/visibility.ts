@@ -3,7 +3,8 @@
 // progressOf). Behaviour unchanged; ./mindmap.ts re-exports them
 // temporarily until the barrel-removal slice. countHiddenSearchMatches
 // stays in ./mindmap.ts (it depends on searchOutlineDetailed there).
-import type { LayoutMode, NodeSize } from "./mindmap.ts";
+import type { LayoutMode } from "./mindmap.ts";
+import type { NodeSize } from "./node-size.ts";
 import type { MapState, Topic } from "./types.ts";
 import { rootsOf } from "./mindmap.ts";
 
