@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
-import {type MapState} from "@/lib/mindmap";
+import type { MapState } from "@/lib/types";
 import {getTopic} from "@/lib/tree";
 import { hasMediaRefs, parseTopicClipboard, serializeTopicBranch, type TopicClipboardPayload } from "@/lib/topic-clipboard";
 

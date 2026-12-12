@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { THEME_STORAGE_KEY, applyTheme, normalizeThemeMode, watchSystemTheme, type ThemeMode } from "@/lib/theme";
-import type { MapState } from "@/lib/mindmap";
+import type { MapState } from "@/lib/types";
 import type { UiLang } from "./strings";
 
 export function subscribeStored(): () => void {

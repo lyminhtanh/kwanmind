@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import {childrenOf, getTopic} from "@/lib/tree";
-import {addTopic, setText, type MapState} from "@/lib/mindmap";
+import type { MapState } from "@/lib/types";
+import { addTopic, setText } from "@/lib/mindmap";
 import {
   loadFirstMap,
   saveFirstMap,
