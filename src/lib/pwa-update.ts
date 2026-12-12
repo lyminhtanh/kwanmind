@@ -1,4 +1,4 @@
-// Pure decisions for the PWA resume-update flow (ADR 0119). Kept free of
+// Pure decisions for the PWA resume-update flow (ADR 0120). Kept free of
 // DOM/SW types so the reload policy is unit-testable with simulated state.
 
 export type PwaSaveState = "saved" | "saving" | "unsaved";

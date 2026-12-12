@@ -1,4 +1,4 @@
-# 0119 — Installed PWA picks up a new build on resume, without losing edits
+# 0120 — Installed PWA picks up a new build on resume, without losing edits
 
 Status: accepted. Portable core rule: a new service worker activates and
 the page reloads into it, but never over unsaved work.

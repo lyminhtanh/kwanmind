@@ -859,7 +859,7 @@ export function MindmapStudio() {
   }, [session, lib, libEdited, active.state]);
 
   // Offline shell, production builds only (dev keeps HMR uncached).
-  // ADR 0119: an installed PWA resumed from recents/home screen runs no
+  // ADR 0120: an installed PWA resumed from recents/home screen runs no
   // navigation, so the in-memory JS would serve the old build forever.
   // Check for a new SW when the page becomes visible/focused (throttled
   // 1/min), skip-wait it, and reload once the new controller takes over --
