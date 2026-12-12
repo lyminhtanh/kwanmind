@@ -1,20 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  MAX_LIBRARY_FOLDERS,
-  foldForSearch,
-  LIBRARY_SEARCH_MAX_RESULTS,
-  librarySearchRank,
-  highlightIntervals,
-  type LibraryFolder,
-  stateHasTopicColor,
-  TOPIC_COLOR_IDS,
-  type TopicColor,
-  type LibraryState,
-  TRASH_RETENTION_MS,
-  TRASH_EXPIRING_SOON_MS,
-} from "@/lib/mindmap";
+import {MAX_LIBRARY_FOLDERS, foldForSearch, highlightIntervals, type LibraryFolder, stateHasTopicColor, TOPIC_COLOR_IDS, type TopicColor, type LibraryState, TRASH_RETENTION_MS, TRASH_EXPIRING_SOON_MS} from "@/lib/mindmap";
+import {LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank} from "@/lib/library-search";
 import type { StudioStrings, UiLang } from "./strings";
 import { useLongPress } from "./useLongPress";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";

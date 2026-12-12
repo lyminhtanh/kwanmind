@@ -18,8 +18,14 @@ import { flattenOutline } from "./outline-flatten.ts";
 export { flattenOutline };
 
 export { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText };
-import { NODE_H, nodeSizeFor } from "./node-size.ts";
-import type { NodeSizeOptions } from "./node-size.ts";
+import {
+  NODE_H, AUTO_NODE_W_MIN, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT, LEAF_FONT_SIZE, NODE_FONT_SIZE, AUTO_NODE_CHAR_W, AUTO_NODE_CHAR_W_BRANCH,
+  AUTO_NODE_BASE_W, AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, AUTO_NODE_LINE_H,
+  AUTO_NODE_SUB_H, AUTO_NODE_MAX_LINES, wrapLines, nodeSizeFor,
+} from "./node-size.ts";
+import type { NodeSize, NodeSizeOptions } from "./node-size.ts";
+export { NODE_H, AUTO_NODE_W_MIN, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT, LEAF_FONT_SIZE, NODE_FONT_SIZE, AUTO_NODE_CHAR_W, AUTO_NODE_CHAR_W_BRANCH, AUTO_NODE_BASE_W, AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, AUTO_NODE_LINE_H, AUTO_NODE_SUB_H, AUTO_NODE_MAX_LINES, wrapLines, nodeSizeFor };
+export type { NodeSizeOptions, NodeSize } from "./node-size.ts";
 import { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank } from "./library-search.ts";
 export { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank };
 // ADR 0097 slice 13: LayoutMode/normalizeLayoutMode/topicSize live in
@@ -755,6 +761,23 @@ export function parseMindmapDetailed(input: unknown): {
   return { state: autoLayout(state, MAX_LEVEL), skippedIcons, skippedExternalLinks, skippedShapes, skippedTopicColors, skippedImages, skippedAttachments, skippedDueDates, skippedRecurrences };
 }
 
+// ADR 0097 slice 6: fit/zoom + outline-first helpers live in ./fit.ts; re-exported here temporarily (barrel removed in L3).
+export {
+  FIT_INSETS,
+  FIT_MAX_ZOOM,
+  FIT_MIN_ZOOM,
+  MANUAL_MAX_ZOOM,
+  MANUAL_MIN_ZOOM,
+  OUTLINE_FIRST_HEIGHT_RATIO,
+  OUTLINE_FIRST_WIDTH_RATIO,
+  boundsOfSized,
+  clampManualZoom,
+  fitView,
+  isOverviewZoom,
+  shouldOpenOutlineFirst,
+  stepManualZoom,
+} from "./fit.ts";
+export type { FitBounds, FitInsets, FitView, FitViewport } from "./fit.ts";
 // ADR 0097 L1: serializeMindmap lives in ./serialize.ts; re-exported here
 // temporarily so existing imports from "@/lib/mindmap" keep working (barrel
 // removed in L3).

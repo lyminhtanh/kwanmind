@@ -1,87 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  addCrossLink,
-  addLibraryEntry,
-  applyFindReplace,
-  addSibling,
-  addTopic,
-  autoLayout,
-  topDownLayout,
-  balancedLayout,
-  radialLayout,
-  RADIAL_RING_GAP,
-  normalizeLayoutMode,
-  setLibraryEntryLayout,
-  setTopicColor, setTopicColorForBranch, normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS,
-  blankState,
-  buildPresentationSteps,
-  presentationVirtualState,
-  childrenOf,
-  hiddenDescendantCount,
-  countFindReplace,
-  listFindMatches,
-  presentationStartIndex,
-  presentationResumeIndex,
-  presentationNextBranchIndex,
-  resolvePresentationBranchRoot,
-  flattenOutline,
-  expandAncestors,
-  foldForSearch, librarySearchRank, LIBRARY_SEARCH_MAX_RESULTS,
-  highlightIntervals,
-  getTopic,
-  libraryFromMap,
-  moveTopic,
-  outlineIndentParentId,
-  outlineOutdentParentId,
-  applyOutlineDrop,
-  outlineMoveByStep,
-  parseMindmap,
-  parseMindmapDetailed,
-  setTopicShape,
-  topicShapeRadius,
-  topicShapeInset,
-  progressOf,
-  removeLibraryEntry,
-  trashLibraryEntry,
-  restoreLibraryEntry,
-  purgeExpiredTrash,
-  purgeAllTrash,
-  restoreExpiringTrash,
-  expiringTrashEntries,
-  liveEntries,
-  trashedEntries,
-  TRASH_RETENTION_MS,
-  removeTopics,
-  renameLibraryEntry,
-  reorderTopic,
-  sampleLibrary,
-  sampleState,
-  searchOutline,
-  searchOutlineDetailed,
-  setActiveLibraryEntry,
-  setCollapsed,
-  setDone,
-  setLevel,
-  setPosition,
-  setTopicIcon,
-  normalizeExternalUrl,
-  setTopicUrl,
-  topicSize,
-  createLibraryFolder,
-  moveLibraryEntry,
-  removeLibraryFolder,
-  renameLibraryFolder,
-  MAX_LIBRARY_FOLDERS,
-  serializeMindmap,
-  setText,
-  visibleTopics,
-  countTopicsHiddenByDetailLevel,
-  countHiddenSearchMatches,
-  withActiveState,
-} from "./mindmap.ts";
-import { nodeSizeFor, wrapLines } from "./node-size.ts";
-import { boundsOfSized, OUTLINE_FIRST_HEIGHT_RATIO, OUTLINE_FIRST_WIDTH_RATIO, shouldOpenOutlineFirst, fitView, clampManualZoom, stepManualZoom, isOverviewZoom, FIT_MIN_ZOOM } from "./fit.ts";
+import {addCrossLink, addLibraryEntry, applyFindReplace, addSibling, addTopic, autoLayout, topDownLayout, balancedLayout, setLibraryEntryLayout, setTopicColor, setTopicColorForBranch, normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS, blankState, buildPresentationSteps, presentationVirtualState, childrenOf, hiddenDescendantCount, countFindReplace, listFindMatches, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot, expandAncestors, foldForSearch, highlightIntervals, getTopic, libraryFromMap, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, nodeSizeFor, parseMindmap, parseMindmapDetailed, setTopicShape, topicShapeRadius, topicShapeInset, progressOf, removeLibraryEntry, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, expiringTrashEntries, liveEntries, trashedEntries, TRASH_RETENTION_MS, removeTopics, renameLibraryEntry, reorderTopic, sampleLibrary, sampleState, searchOutline, searchOutlineDetailed, setActiveLibraryEntry, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, normalizeExternalUrl, setTopicUrl, wrapLines, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, MAX_LIBRARY_FOLDERS, setText, visibleTopics, countTopicsHiddenByDetailLevel, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
+import {boundsOfSized, FIT_MIN_ZOOM, OUTLINE_FIRST_HEIGHT_RATIO, OUTLINE_FIRST_WIDTH_RATIO, clampManualZoom, fitView, isOverviewZoom, shouldOpenOutlineFirst, stepManualZoom} from "./fit.ts";
+import {radialLayout, RADIAL_RING_GAP} from "./radial-layout.ts";
+import {normalizeLayoutMode, topicSize} from "./layout-mode.ts";
+import {flattenOutline} from "./outline-flatten.ts";
+import {librarySearchRank, LIBRARY_SEARCH_MAX_RESULTS} from "./library-search.ts";
+import {serializeMindmap} from "./serialize.ts";
 
 const smallFile = {
   langs: ["en", "vi"],
@@ -1452,8 +1377,8 @@ test("ADR 0061 nodeRole from tree position, not level field", async () => {
   }
 });
 test("ADR 0061 root auto width ceiling 420, others 320, free unchanged", async () => {
-  const { topicSize } = await import("./mindmap.ts");
-  const { nodeSizeFor, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT } = await import("./node-size.ts");
+  const { nodeSizeFor, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT } = await import("./mindmap.ts");
+  const { topicSize } = await import("./layout-mode.ts");
   const s = sampleState();
   const long = "x".repeat(80);
   const root = { ...s.nodes[0], text: { en: long } };

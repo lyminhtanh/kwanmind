@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { radialLayoutOne, radialLayout as directRadialLayout, RADIAL_RING_GAP } from "./radial-layout.ts";
 import { stackRootLayouts } from "./stack-layout.ts";
-import { radialLayoutOne as viaBarrelRadialLayoutOne, RADIAL_RING_GAP as viaBarrelGap, radialLayout, parseMindmap } from "./mindmap.ts";
+import { parseMindmap } from "./mindmap.ts";
+import { radialLayout } from "./radial-layout.ts";
 
 const state = () =>
   parseMindmap({
@@ -18,10 +19,8 @@ const state = () =>
     },
   });
 
-test("radialLayoutOne: direct import matches barrel re-export and single-root radialLayout", () => {
+test("radialLayoutOne: direct import matches single-root radialLayout", () => {
   const s = state();
-  assert.equal(radialLayoutOne, viaBarrelRadialLayoutOne);
-  assert.equal(RADIAL_RING_GAP, viaBarrelGap);
   assert.equal(RADIAL_RING_GAP, 18);
   assert.deepEqual(radialLayoutOne(s, 3), radialLayout(s, 3));
   const laid = radialLayoutOne(s, 3);

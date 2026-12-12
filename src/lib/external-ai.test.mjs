@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { test } from "node:test";
-import { sampleState, serializeMindmap, parseMindmapTextDetailed, extractJsonText } from "./mindmap.ts";
+import {sampleState, parseMindmapTextDetailed, extractJsonText} from "./mindmap.ts";
+import {serializeMindmap} from "./serialize.ts";
 
 const root = new URL("../../", import.meta.url).pathname;
 const read = (p) => readFileSync(root + p, "utf8");
