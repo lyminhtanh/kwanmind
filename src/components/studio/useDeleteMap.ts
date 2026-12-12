@@ -1,15 +1,14 @@
 "use client";
 
 import type { Dispatch, RefObject, SetStateAction } from "react";
+import type { MapState } from "@/lib/types";
+import { addLibraryEntry, withActiveState } from "@/lib/mindmap";
 import {
-  addLibraryEntry,
   liveEntries,
   trashLibraryEntry,
-  withActiveState,
   TRASH_RETENTION_MS,
   type LibraryState,
-  type MapState,
-} from "@/lib/mindmap";
+} from "@/lib/library";
 
 /** Trash (soft-delete) a library map behind the synchronous window.confirm
  *  (ADR 0053), keeping ≥1 live map by opening a fresh blank when needed.

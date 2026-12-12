@@ -1,7 +1,8 @@
 // ADR 0097 slice 18: blankState/mapTitle/libraryFromMap/sampleLibrary/
 // SAMPLE_FILE/sampleState extracted verbatim from ./mindmap.ts.
 import { getTopic } from "./tree.ts";
-import { parseMindmap, type LibraryState } from "./mindmap.ts";
+import { parseMindmap } from "./parse.ts";
+import type { LibraryState } from "./library.ts";
 import type { MapState, MindmapFile } from "./types.ts";
 
 /** A blank map: one root topic, ready to grow. */
