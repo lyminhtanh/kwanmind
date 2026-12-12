@@ -11,7 +11,7 @@ import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";
 import type { MapState, Topic } from "./types.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { assignBranchColors, type BranchAssignment, type BranchColor, type StyleSheetMode } from "./style-sheet.ts";
-import { connectorGeometry, connectorPath, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, type BranchStyle } from "./branch-geometry.ts";
+import { connectorGeometry, connectorPath, connectorLineColor, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, type BranchStyle } from "./branch-geometry.ts";
 
 export interface ExportPalette {
   bg: string;
@@ -50,10 +50,12 @@ export function nodePaint(palette: ExportPalette, root: boolean, a: BranchAssign
   }
 }
 
-/** Connector stroke for a child topic (ADR 0069): branch line, else palette line. */
-export function connectorStroke(palette: ExportPalette, a: BranchAssignment | undefined): string {
+/** Connector stroke for a child topic (ADR 0069): branch line, else palette line.
+ *  ADR 0108 gap: HQ depth-1 uses the preset neutral line (palette.line) via
+ *  the shared connectorLineColor path. */
+export function connectorStroke(palette: ExportPalette, a: BranchAssignment | undefined, depth?: number, style?: BranchStyle): string {
   if (!a || !palette.sheet || palette.sheet.mode === "slate") return palette.line;
-  return a.line;
+  return style ? connectorLineColor(style, depth, a.line, palette.line) : a.line;
 }
 
 /** Fixed stage palettes from globals.css (Mono comes from CSS variables). */
@@ -192,14 +194,14 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
       isLeaf: childrenOf(state, n.id).length === 0,
       childDepth: depths.get(n.id) ?? 0,
     });
-    if (g.taper) parts.push(`<path d="${g.taper.d}" fill="${connectorStroke(palette, assigns?.get(n.id))}" stroke="none" opacity="0.7"/>`);
+    if (g.taper) parts.push(`<path d="${g.taper.d}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke="none" opacity="0.7"/>`);
     else parts.push(
-      `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="${fmt(g.width)}" opacity="0.7"${g.dash ? ` stroke-dasharray="0.1 6" stroke-linecap="round"` : ""}/>`,
+      `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke-width="${fmt(g.width)}" opacity="0.7"${g.dash ? ` stroke-dasharray="0.1 6" stroke-linecap="round"` : ""}/>`,
     );
-    for (const j of g.joints ?? []) parts.push(`<circle cx="${fmt(j.x)}" cy="${fmt(j.y)}" r="${fmt(Math.max(3, g.width * 1.6))}" fill="${connectorStroke(palette, assigns?.get(n.id))}" opacity="0.85"/>`);
-    if (g.ornament?.kind === "star") parts.push(`<polygon points="${starPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id))}" opacity="0.85"/>`);
-    else if (g.ornament) parts.push(`<circle cx="${fmt(g.ornament.at.x)}" cy="${fmt(g.ornament.at.y)}" r="${fmt(g.ornament.r)}" fill="${connectorStroke(palette, assigns?.get(n.id))}" opacity="0.85"/>`);
-    if (g.shelf) parts.push(`<line x1="${fmt(g.shelf.x1)}" y1="${fmt(g.shelf.y1)}" x2="${fmt(g.shelf.x2)}" y2="${fmt(g.shelf.y2)}" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="${fmt(g.width)}" stroke-linecap="round"/>`);
+    for (const j of g.joints ?? []) parts.push(`<circle cx="${fmt(j.x)}" cy="${fmt(j.y)}" r="${fmt(Math.max(3, g.width * 1.6))}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
+    if (g.ornament?.kind === "star") parts.push(`<polygon points="${starPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
+    else if (g.ornament) parts.push(`<circle cx="${fmt(g.ornament.at.x)}" cy="${fmt(g.ornament.at.y)}" r="${fmt(g.ornament.r)}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
+    if (g.shelf) parts.push(`<line x1="${fmt(g.shelf.x1)}" y1="${fmt(g.shelf.y1)}" x2="${fmt(g.shelf.x2)}" y2="${fmt(g.shelf.y2)}" stroke="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke-width="${fmt(g.width)}" stroke-linecap="round"/>`);
   }
 
   for (const link of state.links) {
@@ -219,7 +221,7 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
   }
 
   for (const n of visible) {
-    parts.push(nodeSvg(state, n, opts, X, Y, sizeOf(n), onLineIds.has(n.id)));
+    parts.push(nodeSvg(state, n, opts, X, Y, sizeOf(n), onLineIds.has(n.id), labelTiltFor(branchStyle, opts.presetId ?? "", n, depths.get(n.id) ?? 0)));
   }
 
   parts.push("</svg>");
@@ -234,6 +236,7 @@ function nodeSvg(
   Y: (y: number) => number,
   size: NodeSize,
   onLine = false,
+  tiltDeg = 0,
 ): string {
   const { lang, maxLevel, palette } = opts;
   const x = X(n.x);
@@ -292,8 +295,9 @@ function nodeSvg(
     const segs = LINK_ICON_PATHS.map((seg) => `<path d="${seg.d}"/>`).join("");
     svg += `<g transform="translate(${fmt(linkX)} ${fmt(iconY)}) scale(0.6667)" fill="none" stroke="${paint.text}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${segs}</g>`;
   }
+  const tiltAttr = tiltDeg ? ` transform="rotate(${fmt(tiltDeg)} ${fmt(textX)} ${fmt(blockTop + blockH / 2)})"` : "";
   primaryLines.forEach((line, i) => {
-    svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + 13 + i * 18)}" font-size="${role !== "leaf" ? 14 : 12}" data-role="${role}" fill="${paint.text}">${escXml(line)}</text>`;
+    svg += `<text${tiltAttr} x="${fmt(textX)}" y="${fmt(blockTop + 13 + i * 18)}" font-size="${role !== "leaf" ? 14 : 12}" data-role="${role}" fill="${paint.text}">${escXml(line)}</text>`;
   });
   if (showSub && otherLang) {
     svg += `<text x="${fmt(textX)}" y="${fmt(blockTop + primaryLines.length * 18 + 11)}" font-size="11" fill="${paint.text}" opacity="0.7">${escXml(truncateLabel(n.text[otherLang], Math.max(8, availChars + 8)))}</text>`;
