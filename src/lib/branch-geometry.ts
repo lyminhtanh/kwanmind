@@ -309,7 +309,9 @@ export function connectorGeometry(args: {
     const sagAmt = dist * (0.06 + 0.2 * jitter.sag);
     p1 = { ...p1, y: p1.y + sagAmt };
     p2 = { ...p2, y: p2.y + sagAmt };
-    if (!dense) ornament = { kind: "bead", at: { x: 0, y: 0 }, r: Math.max(3, width * 1.6) };
+    // ADR 0108 lat C: bead at cubic t=0.5 (midpoint). Using y-max instead
+    // pushed it to an endpoint on near-vertical branches (hidden by nodes).
+    if (!dense) ornament = { kind: "bead", at: cubicPoint({ p0, p1, p2, p3, width, jitter, kind: "cubic" }, 0.5), r: Math.max(3, width * 1.6) };
   } else if (args.style.family === "toy") {
     kind = "jointed";
     points = [p0, p1, p2, p3];
@@ -351,7 +353,6 @@ export function connectorGeometry(args: {
     wobble = { c1: off(at(0.25), o1), mid: off(at(0.5), oMid), c2: off(at(0.75), o2) };
   }
   const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, ornament, points, wobble, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
-  if (geo.ornament?.kind === "bead") geo.ornament.at = cubicLowestPoint(geo).at;
   if (args.style.taper && args.presetId === MEADOW_TAPER_PRESET && args.childDepth === 1 && geo.kind === "cubic") {
     const wTip = width;
     const wRoot = taperRootWidth(wTip);
