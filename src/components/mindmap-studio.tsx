@@ -3533,8 +3533,8 @@ export function MindmapStudio() {
             onClick={() => { topRenameCancelledRef.current = false; setTopRenameDraft(active.name); }}
           ><span className="km-mapname-text">{active.name}</span><span className="km-mapname-edit" aria-hidden="true">{"✎"}</span></button>
         )}
-        <span className="km-header-save" role="status" data-testid="header-save-state" data-save-state={headerSaveState}>
-          {headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort}
+        <span className="km-header-save" role="status" aria-label={headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort} title={headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort} data-testid="header-save-state" data-save-state={headerSaveState}>
+          <span className="km-header-save-icon" aria-hidden="true">{headerSaveState === "saved" ? "✓" : headerSaveState === "saving" ? "…" : "!"}</span><span className="km-header-save-text">{headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort}</span>
           {headerSaveState === "saved" && headerSavedAt !== null ? <span className="km-header-save-time">{" "}{new Date(headerSavedAt).toLocaleTimeString(ui === "vi" ? "vi-VN" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span> : null}
         </span>
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
@@ -3881,12 +3881,11 @@ export function MindmapStudio() {
                   <button role="menuitem" data-save-template-menu="true" onClick={() => { closeMore(); saveCurrentAsUserTemplate(); }}>
                     {t.saveAsTemplate}
                   </button>
-                  <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
-                    {locked ? t.unlockEditing : t.lockEditing}
-                  </button>
-                  <button role="menuitem" aria-pressed={guideOpen} onClick={() => { closeMore(); setGuideOpen((v) => !v); }}>
-                    {t.guideShort}
-                  </button>
+                  {narrow480 ? (
+                    <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
+                      {locked ? t.unlockEditing : t.lockEditing}
+                    </button>
+                  ) : null}
                   <button role="menuitem" className="km-menu-narrowonly" aria-pressed={easyRead} onClick={() => { closeMore(); setEasyRead(!easyRead); }}>
                     {`${t.easyRead} — ${easyRead ? t.easyReadOn : t.easyReadOff}`}
                   </button>
