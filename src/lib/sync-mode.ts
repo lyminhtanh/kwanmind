@@ -1,6 +1,6 @@
 // ADR 0050: sync-mode detection (pure rules).
 // Intermediary static hosts get folder mode by default; a registered OAuth
-// origin (incl. kwanmind.vercel.app overlap) gets OAuth; other/custom hosts
+// origin gets OAuth; other/custom hosts
 // get OAuth only when the origin is registered AND a client ID is configured.
 // Per-device manual override always wins (stored outside the File bản đồ).
 import { isDriveOriginSupported } from "./drive/auth.ts";
@@ -11,7 +11,7 @@ export const SYNC_MODE_OVERRIDE_KEY = "kwanmind.syncModeOverride";
 
 export function isIntermediaryHost(hostname: string): boolean {
   const h = hostname.toLowerCase();
-  return h.endsWith(".pages.dev") || h.endsWith(".vercel.app") || h.endsWith(".github.io");
+  return h.endsWith(".pages.dev") || h.endsWith(".github.io");
 }
 
 export interface DetectSyncModeOptions {
@@ -26,7 +26,7 @@ export function detectSyncMode(hostname: string, opts: DetectSyncModeOptions = {
     opts.driveOriginSupported ?? isDriveOriginSupported(hostname);
   const configured = opts.driveConfigured ?? true;
   // Registered OAuth origin wins over the intermediary suffix rule
-  // (kwanmind.vercel.app overlap + localhost dev, ADR 0050 §1) even before
+  // (localhost dev, ADR 0050 §1) even before
   // a client ID is configured for this build.
   if (registered) return "oauth";
   if (isIntermediaryHost(hostname)) return "folder";

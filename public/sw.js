@@ -4,7 +4,7 @@
 // and only then are the pages stored. After a deploy the offline copy
 // never mixes HTML with missing JS. (Pattern from pimsleur-webapp public/sw.js.)
 const CACHE_NAME = "kwanmind-shell-v1";
-// "" at the domain root (Vercel), "/kwanmind" under GitHub Pages: this
+// "" at the domain root (Cloudflare Pages), "/kwanmind" under GitHub Pages: this
 // file is served from the deployment base, so strip "/sw.js" from its
 // own URL to derive the prefix instead of hardcoding either one.
 const BASE = self.location.pathname.replace(/\/sw\.js$/, "");

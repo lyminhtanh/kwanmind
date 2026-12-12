@@ -3,14 +3,13 @@ import { test } from "node:test";
 import { isDriveOriginSupported, isGoogleDriveConfigured, parseDriveReloginFlag, parseStoredDriveToken } from "./auth.ts";
 import { createDriveFolder, driveErrorMessage, ensureKwanmindDriveFolder, resetDriveFolderCache, uploadDriveFile } from "./drive.ts";
 
-test("only the production, Pages and local origins may sign in with Google", () => {
+test("only the Pages and local origins may sign in with Google", () => {
   assert.equal(isGoogleDriveConfigured(""), false);
   assert.equal(isGoogleDriveConfigured("client-123"), true);
-  assert.equal(isDriveOriginSupported("kwanmind.vercel.app"), true);
   assert.equal(isDriveOriginSupported("lyminhtanh.github.io"), true);
   assert.equal(isDriveOriginSupported("localhost"), true);
   assert.equal(isDriveOriginSupported("127.0.0.1"), true);
-  assert.equal(isDriveOriginSupported("preview-abc.vercel.app"), false);
+  assert.equal(isDriveOriginSupported("preview-abc.example.app"), false);
   assert.equal(isDriveOriginSupported("example.com"), false);
 });
 
