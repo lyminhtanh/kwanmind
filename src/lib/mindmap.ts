@@ -7,27 +7,17 @@ import { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCou
 import { searchOutlineDetailed } from "./outline-search.ts";
 import { patch } from "./patch.ts";
 import { topDownLayoutOne } from "./topdown-layout.ts";
-export { patch };
 export { topDownLayoutOne, topDownLayout } from "./topdown-layout.ts";
 // ADR 0097 slice 21: balancedLayoutOne lives in ./balanced-layout.ts;
-import { stackRootLayouts } from "./stack-layout.ts";
 
-export { stackRootLayouts };
 export { balancedLayoutOne, balancedLayout } from "./balanced-layout.ts";
-import { flattenOutline } from "./outline-flatten.ts";
-export { flattenOutline };
 
 export { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText, rootsOf, cloneState };
 import { NODE_H, nodeSizeFor } from "./node-size.ts";
 import type { NodeSizeOptions } from "./node-size.ts";
-import { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank } from "./library-search.ts";
-export { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank };
 // ADR 0097 slice 13: LayoutMode/normalizeLayoutMode/topicSize live in
 // ./layout-mode.ts; imported (still used below) and re-exported here
 // temporarily until the barrel-removal slice.
-import { normalizeLayoutMode, topicSize, ROOT_LAYOUT_GAP, type LayoutMode } from "./layout-mode.ts";
-export { normalizeLayoutMode, topicSize, ROOT_LAYOUT_GAP };
-export type { LayoutMode };
 // ADR 0097 slice 19: autoLayoutOne lives in ./auto-layout.ts; imported
 // (still used by autoLayout below) and re-exported here temporarily until
 // the barrel-removal slice.
@@ -36,7 +26,6 @@ export { autoLayoutOne, autoLayout };
 // ADR 0097 slice 22/24: radialLayoutOne/RADIAL_RING_GAP and the radialLayout
 // wrapper live in ./radial-layout.ts; re-exported here temporarily until
 // the barrel-removal slice.
-export { radialLayoutOne, RADIAL_RING_GAP, radialLayout } from "./radial-layout.ts";
 // ADR 0097 slice 18: blankState/mapTitle/libraryFromMap/sampleLibrary/
 // SAMPLE_FILE/sampleState live in ./sample.ts; re-exported here
 // temporarily until the barrel-removal slice.
@@ -58,7 +47,6 @@ import type {
 import { TOPIC_SHAPE_IDS, type LangMap, type TopicShape, type TopicInput, type TopicInputAttachment, type MindmapFile, type Topic, type CrossLink, type MapState, type NodeRole, type SkippedIcon, type SkippedShape, type SkippedTopicColor, type SkippedExternalLink, type SkippedImage } from "./types.ts";
 export { TOPIC_SHAPE_IDS };
 export type { LangMap, TopicShape, TopicInput, TopicInputAttachment, MindmapFile, Topic, CrossLink, MapState, NodeRole, SkippedIcon, SkippedShape, SkippedTopicColor, SkippedExternalLink, SkippedImage };
-export type { TopicIconId };
 
 
 import {
@@ -429,30 +417,7 @@ export interface AutoLayoutOptions extends NodeSizeOptions {
  */
 
 
-// ADR 0097 L1: serializeMindmap lives in ./serialize.ts; re-exported here
-// temporarily so existing imports from "@/lib/mindmap" keep working (barrel
-// removed in L3).
-// ADR 0097 slice 6: fit/zoom + outline-first helpers live in ./fit.ts; re-exported here temporarily (barrel removed in L3).
-export {
-  FIT_INSETS,
-  FIT_MAX_ZOOM,
-  FIT_MIN_ZOOM,
-  MANUAL_MAX_ZOOM,
-  MANUAL_MIN_ZOOM,
-  OUTLINE_FIRST_HEIGHT_RATIO,
-  OUTLINE_FIRST_WIDTH_RATIO,
-  boundsOfSized,
-  clampManualZoom,
-  fitView,
-  isOverviewZoom,
-  shouldOpenOutlineFirst,
-  stepManualZoom,
-} from "./fit.ts";
-export type { FitBounds, FitInsets, FitView, FitViewport } from "./fit.ts";
-// ADR 0097 L1: serializeMindmap lives in ./serialize.ts; re-exported here
-// temporarily so existing imports from "@/lib/mindmap" keep working (barrel
-// removed in L3).
-export { serializeMindmap } from "./serialize.ts";
+// Fit/zoom helpers live in ./fit.ts and are imported directly (barrel cut, no re-export here).
 import { normalizeExternalUrl } from "./parse.ts";
 export { parseMindmap, parseMindmapDetailed, parseMindmapTextDetailed, extractJsonText, INVALID_MAP_JSON_MESSAGE, normalizeExternalUrl } from "./parse.ts";
 // ADR 0097 L4 (slice 4): node-media constants/sanitizers live in
