@@ -12,6 +12,14 @@ import {
   shouldShowRecentChanges,
 } from "./recent-changes.ts";
 
+test("e2e seed-state stamp tracks package version (ADR 0113)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+  const seed = JSON.parse(readFileSync(new URL("../../e2e/seed-state.json", import.meta.url), "utf8"));
+  const entry = seed.origins[0].localStorage.find((e) => e.name === RECENT_CHANGES_SEEN_KEY);
+  assert.equal(parseRecentChangesSeen(entry?.value ?? null), recentChangesSeenStamp(pkg.version));
+});
+
 test("seen key is device-local and versioned", () => {
   assert.equal(RECENT_CHANGES_SEEN_KEY, "kwanmind.recentChanges.seen.v1");
 });
