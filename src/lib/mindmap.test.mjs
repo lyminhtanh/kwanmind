@@ -715,8 +715,8 @@ test("fitView frames both axes inside the insets, centred, clamped [0.05,1.5]", 
 
 test("shouldOpenOutlineFirst: exactly at a threshold keeps the canvas, just past it opens the outline (PO-MB3)", () => {
   const stage = { width: 390, height: 844 };
-  assert.equal(2.2);
-  assert.equal(3.0);
+  assert.equal(OUTLINE_FIRST_HEIGHT_RATIO, 2.2);
+  assert.equal(OUTLINE_FIRST_WIDTH_RATIO, 3.0);
   // Exactly 2.2x stage height / 3x stage width: not larger yet.
   assert.equal(
     shouldOpenOutlineFirst({ x: 0, y: 0, width: 390, height: OUTLINE_FIRST_HEIGHT_RATIO * 844 }, stage),
@@ -1027,7 +1027,7 @@ test("presentationStartIndex: selected topic step, else overview (ADR 0071)", ()
   }
   assert.equal(presentationStartIndex(steps, null), 0);
   assert.equal(presentationStartIndex(steps, 999999), 0);
-  assert.equal(0.05);
+  assert.equal(FIT_MIN_ZOOM, 0.05);
 });
 
 test("presentationVirtualState expands ancestors by prefix on a clone only", () => {
