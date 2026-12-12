@@ -123,6 +123,7 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
   if (event.data?.type === "KWANMIND_REFRESH") refreshInBackground();
   if (event.data?.type === "KWANMIND_FEATURES" && Array.isArray(event.data.ids)) {
     enabledFeatures = new Set(event.data.ids.filter((id) => typeof id === "string"));
