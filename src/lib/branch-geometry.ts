@@ -253,7 +253,19 @@ export function connectorGeometry(args: {
     // keep p1/p2 as midpoints so cubicPoint callers are harmless; path uses straight.
     p1 = { x: (p0.x + p3.x) / 2, y: (p0.y + p3.y) / 2 };
     p2 = { ...p1 };
-    if (!dense) ornament = { kind: "star", at: { ...p1 }, r: Math.max(2.5, width * 1.6) };
+    if (!dense) {
+      // QA lat C: at r≈2.5-3.8 the star was invisible at 104%/full-view and
+      // sat under the corner button on short branches. Enlarge (min r=7,
+      // ∝ width above that) and shift it perpendicular to the straight line
+      // (up side) by r+3 so it clears endpoint buttons; longitudinally it
+      // stays at the midpoint, endpoints untouched.
+      const r = Math.max(7, width * 3.2);
+      const dx = p3.x - p0.x, dy = p3.y - p0.y;
+      const len = Math.hypot(dx, dy) || 1;
+      let nx = -dy / len, ny = dx / len;
+      if (ny > 0) { nx = -nx; ny = -ny; }
+      ornament = { kind: "star", at: { x: p1.x + nx * (r + 3), y: p1.y + ny * (r + 3) }, r };
+    }
   }
   const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, ornament, points, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
   if (geo.ornament?.kind === "bead") geo.ornament.at = cubicPoint(geo, 0.5);

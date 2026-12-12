@@ -210,8 +210,17 @@ test("ADR 0108 lat C: Headquarters straight + star at midpoint; Royal/Steamboat 
   const g = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:5, descendantCount:0, style:hq, presetId:"headquarters" });
   assert.equal(g.kind, "straight");
   assert.deepEqual(g.points, [g.p0, g.p3]);
-  assert.deepEqual(g.ornament.at, { x:(g.p0.x+g.p3.x)/2, y:(g.p0.y+g.p3.y)/2 });
   assert.equal(g.ornament.kind, "star");
+  // QA lat C: star enlarged (r>=7, was 2.5) and shifted perpendicular off
+  // the midpoint (up side) so corner buttons cannot cover it, while its
+  // projection stays at the midpoint and endpoints are untouched.
+  assert.equal(g.ornament.r, Math.max(7, g.width * 3.2));
+  const mid = { x:(g.p0.x+g.p3.x)/2, y:(g.p0.y+g.p3.y)/2 };
+  const off = { x:g.ornament.at.x-mid.x, y:g.ornament.at.y-mid.y };
+  const dir = { x:g.p3.x-g.p0.x, y:g.p3.y-g.p0.y };
+  assert.ok(Math.abs(Math.hypot(off.x,off.y) - (g.ornament.r+3)) < 1e-9, "star offset r+3 from midpoint");
+  assert.ok(Math.abs(off.x*dir.x + off.y*dir.y) < 1e-9, "offset is perpendicular (projection stays at midpoint)");
+  assert.ok(off.y <= 0, "star shifts to the up side of the line");
   assert.ok(!connectorPath(g).includes("C"));
   const dense = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:5, descendantCount:99, style:hq, presetId:"headquarters" });
   assert.equal(dense.ornament, undefined); assert.equal(dense.kind, "straight");
