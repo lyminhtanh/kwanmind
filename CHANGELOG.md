@@ -58,6 +58,22 @@ Mọi thay đổi đáng chú ý của Kwanmind được ghi lại ở đây, th
   tràn màn hình, menu không chồng lên nội dung.
 - Nhãn trong Cài đặt và Thư viện rõ nghĩa hơn để tìm đúng chỗ cần bấm.
 
+### Sau 1.2.0 (đã gộp, chưa phát hành)
+
+- **Bảng phong cách tự đổi Sáng/Tối cho cả app** — khi bạn chưa chọn cứng
+  Gam màu Sáng/Tối, chọn một Bảng phong cách sáng thì cả app theo sáng, chọn
+  Bảng phong cách tối thì cả app theo tối, kể cả khi đổi Bảng phong cách
+  sau này; nếu đã chọn cứng Sáng/Tối thì lựa chọn đó vẫn được ưu tiên (đã gộp).
+- **Các nút bật/tắt trong Ngăn chi tiết và menu Xem thêm gọn và đều hàng**
+  — mỗi mục bật/tắt nay nằm trên một hàng rõ ràng, dễ nhìn và dễ chạm hơn
+  trên điện thoại (đã gộp).
+- **Thanh lệnh nổi trên Bản đồ tự ẩn khi chạm ra ngoài** — chạm ra ngoài
+  Bản đồ hoặc mở một lớp khác sẽ tự ẩn thanh lệnh, đỡ che nội dung đang xem
+  (đã gộp).
+- **Xem trước Bảng phong cách thật hơn** — hình Bản đồ thu nhỏ khi chọn
+  Bảng phong cách nay vẽ đúng mẫu đó, và tên mẫu hiện đầy đủ ngay cả trên
+  màn hình hẹp 360px (đã gộp).
+
 ## Cách phát hành
 
 1. Gộp hết các PR đang mở còn chặn việc tạo tag/release.
