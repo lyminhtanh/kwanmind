@@ -22,7 +22,7 @@ test("topbar name renames in place on Enter, Esc cancels, locked blocks with rea
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await expect(nameBtn(page)).toBeVisible();
-  const original = (await nameBtn(page).textContent())?.trim() ?? "";
+  const original = (await nameBtn(page).locator(".km-mapname-text").textContent())?.trim() ?? "";
   expect(original.length).toBeGreaterThan(0);
 
   // Enter saves.

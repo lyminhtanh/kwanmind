@@ -920,7 +920,8 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 .km-header-save { flex: none; display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--text-caption); color: var(--muted); white-space: nowrap; }
 .km-header-save[data-save-state="unsaved"] { color: var(--danger); font-weight: 700; }
 .km-header-save[data-save-state="saving"] { color: var(--muted); }
-.km-mapname-btn { display: inline-flex; align-items: center; gap: var(--space-xs); }
+.km-mapname-btn { display: inline-flex; align-items: center; gap: var(--space-xs); min-width: 0; max-width: 100%; }
+.km-mapname-btn .km-mapname-text { min-width: 0; }
 .km-mapname-edit { flex: none; font-size: var(--text-caption); color: var(--muted); }
 .km-morebtn { min-width: var(--control-min); min-height: var(--control-min); }
 .km-more-label { display: block; font-size: var(--text-easy); line-height: var(--leading-tight); white-space: nowrap; }
