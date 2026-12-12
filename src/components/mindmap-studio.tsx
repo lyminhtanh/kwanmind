@@ -286,7 +286,7 @@ export function MindmapStudio() {
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
     };
   };
-  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, beginDefinitionEditSession, endDefinitionEditSession, changeDefinitionDraft, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
+  const { session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf, changeEditDraft, cancelEdit, splitEdit, commitEditIndent, commitEditOutdent, commitEditAddSibling, commitEditAddChild, pastePayloadAt, applyDropSession, restoreSelection, findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected, beginDefinitionEditSession, endDefinitionEditSession, changeDefinitionDraft, historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory, HistoryPanelComp, histPersistFailed, setHistPersistFailed, libSearchText, setLibSearchText, libSearchQuery, setLibSearchQuery, libColorFilter, setLibColorFilter, libSort, setLibSort } = useLibrarySession(active, {
     locked: active.locked === true,
     noteLockAttempt: () => noteLockAttempt(),
     feedback: (msg, err) => ioFeedback(msg, err),
@@ -1163,7 +1163,7 @@ export function MindmapStudio() {
   const restorePresentation = (r: PresentationRestore) => {
     zoomRef.current = r.zoom;
     setZoomLevel(r.zoom);
-    setSession((s) => ({ ...s, sel: r.sel, multi: r.multi, editing: null, editDraft: "" }));
+    restoreSelection(r);
     setView(r.view);
     setFocusMode(r.focusMode);
     setRailOverride(r.railOpen);
@@ -1247,7 +1247,7 @@ export function MindmapStudio() {
           void (async () => {
             let payload = topicClip;
             try { const sys = await navigator.clipboard?.readText(); const pp = sys ? parseTopicClipboard(sys) : null; if (pp) payload = pp; } catch { /* memory */ }
-            if (payload) { if (hasMediaRefs(payload)) setClipNotice(t.mediaNotCopied); const selNode = getTopic(cur.map, cur.sel); const asSibling = pasteAsSiblingKey && selNode && selNode.id !== 1; setSession((sess) => pasteTopicSession(sess, payload!, asSibling ? selNode!.parent : cur.sel, undefined, asSibling ? selNode!.id : undefined)); void probeSystemClip(); }
+            if (payload) { if (hasMediaRefs(payload)) setClipNotice(t.mediaNotCopied); const selNode = getTopic(cur.map, cur.sel); const asSibling = pasteAsSiblingKey && selNode && selNode.id !== 1; pastePayloadAt(payload!, asSibling ? selNode!.parent : cur.sel, asSibling ? selNode!.id : undefined); void probeSystemClip(); }
           })();
         }
         return;
@@ -2124,16 +2124,14 @@ export function MindmapStudio() {
       if (moveToastTimer.current) clearTimeout(moveToastTimer.current);
       setMoveToast(true);
       moveToastTimer.current = setTimeout(() => setMoveToast(false), 8000);
-      setSession((s) =>
-        applyDrop(s, {
+      applyDropSession({
           ids: cur.ids,
           targetId: targetId || null,
           dx: cur.dx,
           dy: cur.dy,
           free: mode === "free",
           reorderBeforeId,
-        }),
-      );
+        });
     };
     dragAbortRef.current = abortDrag;
     window.addEventListener("pointermove", onMove);
@@ -4425,7 +4423,7 @@ export function MindmapStudio() {
                                 value={editText}
                                 aria-label={textOf(n)}
                                 onChange={(e) => {
-                                  setSession((s) => setEditDraft(s, e.target.value));
+                                  changeEditDraft(e.target.value);
                                   resizeEdit(e.currentTarget);
                                 }}
                                 onBlur={finishEdit}
@@ -4451,7 +4449,7 @@ export function MindmapStudio() {
                                     e.preventDefault();
                                     learnHint("edit");
                                     guardFinishing();
-                                    setSession((s) => cancelEditSession(s));
+                                    cancelEdit();
                                   } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                                     e.preventDefault();
                                     learnHint("edit");
@@ -4462,31 +4460,31 @@ export function MindmapStudio() {
                                       const pos = e.currentTarget.selectionStart ?? normalizeEditDraft(editText).length;
                                       learnHint("edit");
                                       guardFinishing();
-                                      setSession((s) => splitTopicSession(s, curLang, pos));
+                                      splitEdit(pos);
                                     }
                                   } else if (e.key === "Tab" && e.shiftKey) {
                                     e.preventDefault();
                                     learnHint("edit");
                                     guardFinishing();
-                                    setSession((s) => commitAndOutdentSession(s, curLang));
+                                    commitEditOutdent();
                                   } else if (e.key === "Enter") {
                                     e.preventDefault();
                                     learnHint("edit");
                                     guardFinishing();
-                                    setSession((s) => commitAndAddSiblingSession(s, curLang, activePreset.defaultShape));
+                                    commitEditAddSibling(activePreset.defaultShape);
       } else if (e.key === "Tab") {
                                     e.preventDefault();
                                     learnHint("edit");
                                     guardFinishing();
-                                    setSession((s) => commitAndIndentSession(s, curLang));
+                                    commitEditIndent();
                                   }
                                 }}
                               />
                               <span className="km-edit-actions">
-                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => commitAndAddChildSession(s, curLang, undefined, activePreset.defaultShape)); }}>{t.editAddChild}</button>
-                                {n.id !== 1 ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => commitAndAddSiblingSession(s, curLang, activePreset.defaultShape)); }}>{t.editAddSibling}</button> : null}
+                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); commitEditAddChild(activePreset.defaultShape); }}>{t.editAddChild}</button>
+                                {n.id !== 1 ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); commitEditAddSibling(activePreset.defaultShape); }}>{t.editAddSibling}</button> : null}
                                 <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); finishEdit(); }}>{t.editDone}</button>
-                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => cancelEditSession(s)); }}>{t.cancel}</button>
+                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); cancelEdit(); }}>{t.cancel}</button>
                               </span>
                               </>
                             ) : (
