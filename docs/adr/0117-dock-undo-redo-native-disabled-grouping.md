@@ -1,4 +1,4 @@
-# 0116 — Dock Undo/Redo dùng `disabled` thật; nhóm nút dock desktop gom theo cụm
+# 0117 — Dock Undo/Redo dùng `disabled` thật; nhóm nút dock desktop gom theo cụm
 
 - Trạng thái: accepted (2026-12-12, audit B-bottombar mục 1/6)
 - Sửa đổi: ADR 0048/0060/0067 (dock), GLOSSARY "Nút bị chặn" (phạm vi hẹp xuống dưới)

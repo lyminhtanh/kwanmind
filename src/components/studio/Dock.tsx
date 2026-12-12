@@ -89,7 +89,7 @@ export function Dock({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [zoomOpen]);
-  // ADR 0116 (audit B-bottombar #1): Undo/Redo use NATIVE disabled when
+  // ADR 0117 (audit B-bottombar #1): Undo/Redo use NATIVE disabled when
   // their stack is empty — not clickable, out of tab order, reason carried
   // by aria-label/title. (Other blocked buttons keep the aria-disabled
   // convention per GLOSSARY "Nút bị chặn".)

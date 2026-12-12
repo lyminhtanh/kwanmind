@@ -31,7 +31,7 @@ test("dock, detail note and header status labels are visible by default", async 
   await expect(page.locator(".km-cloudbtn .km-easy-label")).toHaveCount(0);
   await expect(page.locator(".km-lockbtn .km-easy-label")).toContainText(/Khóa sửa|Mở khóa/);
   await expect(page.locator(".km-lockbtn")).toBeVisible();
-  // ADR 0116 (audit B-bottombar #1): empty undo/redo are NATIVELY disabled in
+  // ADR 0117 (audit B-bottombar #1): empty undo/redo are NATIVELY disabled in
   // the dock — not clickable, out of tab order; the reason rides aria-label.
   await expect(page.locator(".km-dock-undo")).toBeDisabled();
   await expect(page.locator(".km-dock-undo")).toHaveAttribute("aria-label", /Chưa có gì để hoàn tác/);
