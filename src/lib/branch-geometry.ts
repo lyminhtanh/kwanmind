@@ -38,6 +38,8 @@ export interface BranchStyle {
   /** Headquarters only (ADR 0108 gap): depth-1 connector uses the preset's
    *  neutral line colour instead of the branch colour. */
   neutralRootLine?: boolean;
+  /** ADR 0111: amplify seeded control-point jitter so asymmetry is visible by eye. Endpoints/layout untouched. */
+  asym?: boolean;
 }
 
 /** Steamboat L1 tag tilt (deg), seeded `${presetId}:${topicId}:tilt` in
@@ -67,9 +69,11 @@ export function connectorLineColor(
   return style.neutralRootLine && depth === 1 ? neutralLine : branchLine;
 }
 
-/** ADR 0109 locked taper constants (geometry, not user tokens). */
-export const TAPER_MAX_WIDTH = 4.0;
+/** ADR 0111 taper constants (amends ADR 0109's ~4px ceiling per designer mockup). */
+export const TAPER_MAX_WIDTH = 12.0;
 export const TAPER_ROOT_BONUS = 1.2;
+export const TAPER_ROOT_WIDTH = 12.0;
+export const TAPER_TIP_WIDTH = 2.0;
 export const TAPER_MIN_LENGTH = 40;
 export const TAPER_SAMPLES = 24;
 export const MEADOW_TAPER_PRESET = "meadow-wind";
@@ -78,7 +82,8 @@ export function taperWidthAt(wRoot: number, wTip: number, t: number): number {
   return wRoot + (wTip - wRoot) * t;
 }
 export function taperRootWidth(wTip: number): number {
-  return Math.min(TAPER_MAX_WIDTH, wTip + TAPER_ROOT_BONUS);
+  void wTip;
+  return TAPER_ROOT_WIDTH;
 }
 
 /** Lat C stop condition (§5): mid ornaments are omitted once a branch carries
@@ -294,8 +299,11 @@ export function connectorGeometry(args: {
   const jitter = jitterFor(args.presetId, args.childId);
   if (args.style.jitter) {
     const mid = { x: (p0.x + p3.x) / 2, y: (p0.y + p3.y) / 2 };
-    p1 = jitteredControl(mid, p1, jitter);
-    p2 = jitteredControl(mid, p2, jitter);
+    const jEff: BranchJitter = args.style.asym
+      ? { ...jitter, len: 1 + (jitter.len - 1) * 1.8, angDeg: jitter.angDeg * 1.6 }
+      : jitter;
+    p1 = jitteredControl(mid, p1, jEff);
+    p2 = jitteredControl(mid, p2, jEff);
   }
   const width = branchWidth(args.style, args.descendantCount);
   let kind: ConnectorGeometry["kind"] = "cubic";
@@ -306,12 +314,17 @@ export function connectorGeometry(args: {
   if (args.style.family === "lantern") {
     // Drooping swag: sag control points down (+y screen) by jitter.sag.
     const dist = Math.hypot(p3.x - p0.x, p3.y - p0.y);
-    const sagAmt = dist * (0.06 + 0.2 * jitter.sag);
+    const sagAmt = dist * (0.22 + 0.38 * jitter.sag);
     p1 = { ...p1, y: p1.y + sagAmt };
     p2 = { ...p2, y: p2.y + sagAmt };
     // ADR 0108 lat C: bead at cubic t=0.5 (midpoint). Using y-max instead
     // pushed it to an endpoint on near-vertical branches (hidden by nodes).
-    if (!dense) ornament = { kind: "bead", at: cubicPoint({ p0, p1, p2, p3, width, jitter, kind: "cubic" }, 0.5), r: Math.max(3, width * 1.6) };
+    if (!dense) {
+      const probe: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind: "cubic" };
+      const low = cubicLowestPoint(probe);
+      const at = low.t >= 0.15 && low.t <= 0.85 ? low.at : cubicPoint(probe, 0.5);
+      ornament = { kind: "bead", at, r: Math.max(4.5, width * 2) };
+    }
   } else if (args.style.family === "toy") {
     kind = "jointed";
     points = [p0, p1, p2, p3];
@@ -354,7 +367,7 @@ export function connectorGeometry(args: {
   }
   const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, ornament, points, wobble, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
   if (args.style.taper && args.presetId === MEADOW_TAPER_PRESET && args.childDepth === 1 && geo.kind === "cubic") {
-    const wTip = width;
+    const wTip = Math.max(TAPER_TIP_WIDTH, Math.min(width, 2.6));
     const wRoot = taperRootWidth(wTip);
     if (cubicLength(geo) >= TAPER_MIN_LENGTH) {
       const outline = taperOutline(geo, wRoot, wTip);
@@ -439,8 +452,9 @@ export function taperOutline(g: ConnectorGeometry, wRoot: number, wTip: number, 
     const len = Math.hypot(dv.x, dv.y) || 1;
     const hw = taperWidthAt(wRoot, wTip, t) / 2;
     const nx = -dv.y / len, ny = dv.x / len;
-    left.push({ x: c.x + nx * hw, y: c.y + ny * hw });
-    right.push({ x: c.x - nx * hw, y: c.y - ny * hw });
+    const swell = 1 + 0.3 * Math.sin(t * Math.PI * 2 + 0.7);
+    left.push({ x: c.x + nx * hw * swell, y: c.y + ny * hw * swell });
+    right.push({ x: c.x - nx * hw * swell, y: c.y - ny * hw * swell });
   }
   const points = [...left, ...right.reverse()];
   return { wRoot, wTip, samples, points, d: taperPath(points) };

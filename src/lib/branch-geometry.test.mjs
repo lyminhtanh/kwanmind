@@ -112,9 +112,9 @@ test("ADR 0108 lat B: label-on-line eligibility by preset, depth, leaf, accessor
   const meadow = builtinStylesheetById("meadow-wind").branchStyle;
   const steam = builtinStylesheetById("steamboat-ink").branchStyle;
   const plain = { parent: 1, done: null };
-  // Meadow: depth >= 2 any node; root and level-1 boxed
+  // Meadow (ADR 0111): depth >= 1 any node on the line; root stays boxed/solid
   assert.equal(isLabelOnLine(meadow, { parent: 0, done: null }, 0, false), false);
-  assert.equal(isLabelOnLine(meadow, plain, 1, false), false);
+  assert.equal(isLabelOnLine(meadow, plain, 1, false), true);
   assert.equal(isLabelOnLine(meadow, plain, 2, false), true);
   assert.equal(isLabelOnLine(meadow, plain, 3, true), true);
   // Steamboat: leaves only
@@ -175,7 +175,7 @@ test("ADR 0108 lat B: variant is preset data only, never a Topic field", () => {
   }
 });
 
-test("ADR 0108 lat C: Lantern drooping swag + bead at t=0.5 + dotted leaf, endpoints fixed", () => {
+test("ADR 0111 lat C: Lantern drooping swag + bead at lowest point + dotted leaf, endpoints fixed", () => {
   const st = builtinStylesheetById("lantern-night").branchStyle;
   assert.equal(st.family, "lantern"); assert.equal(st.dashLeaf, true);
   const base = { parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:11, descendantCount:0, style:st, presetId:"lantern-night" };
@@ -186,12 +186,14 @@ test("ADR 0108 lat C: Lantern drooping swag + bead at t=0.5 + dotted leaf, endpo
   assert.deepEqual(leaf.p0, plain.p0); assert.deepEqual(leaf.p3, plain.p3);
   assert.ok(leaf.p1.y > plain.p1.y || leaf.p2.y > plain.p2.y, "sag moves controls down");
   assert.ok(leaf.jitter.sag >= 0 && leaf.jitter.sag < 1);
-  // bead at cubic t=0.5 (ADR 0108 lat C), not y-max: on near-vertical
-  // cubics y-max sits ~at an endpoint and the node hides the bead.
-  assert.deepEqual(leaf.ornament.at, cubicPoint(leaf, 0.5));
+  // bead at cubic lowest point (ADR 0111), guarded away from endpoints
+  const low = cubicLowestPoint(leaf);
+  assert.ok(low.t >= 0.15 && low.t <= 0.85);
+  assert.deepEqual(leaf.ornament.at, low.at);
   for (const dy of [-240, 0, 240]) {
     const g = connectorGeometry({...base, child:{x:220, y:90+dy, width:120, height:44}, isLeaf:true});
-    assert.deepEqual(g.ornament.at, cubicPoint(g, 0.5));
+    const lo = cubicLowestPoint(g);
+    assert.deepEqual(g.ornament.at, lo.t >= 0.15 && lo.t <= 0.85 ? lo.at : cubicPoint(g, 0.5));
     assert.ok(Math.hypot(g.ornament.at.x-g.p0.x, g.ornament.at.y-g.p0.y) > 40, "bead clear of root endpoint");
     assert.ok(Math.hypot(g.ornament.at.x-g.p3.x, g.ornament.at.y-g.p3.y) > 40, "bead clear of child endpoint");
   }
@@ -258,11 +260,11 @@ test("ADR 0108 lat C: Headquarters straight + star at midpoint; Royal/Steamboat 
 const MEADOW = builtinStylesheetById("meadow-wind").branchStyle;
 const longGeo = (extra={}) => connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:300,y:80,width:100,height:40}, mode:"auto", childId:7, descendantCount:0, style:MEADOW, presetId:"meadow-wind", childDepth:1, ...extra });
 
-test("ADR 0109: taper w(t) linear monotonic, root capped 4.0, tip wTip+1.2 below cap", () => {
+test("ADR 0111: taper root 12px -> tip ~2px filled path, uneven edges", () => {
   assert.equal(MEADOW.taper, true);
-  assert.equal(taperRootWidth(2), 3.2); assert.equal(taperRootWidth(3.4), TAPER_MAX_WIDTH); assert.equal(taperRootWidth(9), 4);
-  let prev=Infinity; for(let i=0;i<=24;i++){const w=taperWidthAt(4,2,i/24); assert.ok(w<=prev && w>=2); prev=w;}
-  const g=longGeo(); assert.ok(g.taper); assert.equal(g.taper.wTip, g.width); assert.equal(g.taper.wRoot, Math.min(4, g.width+1.2));
+  assert.equal(taperRootWidth(2), 12); assert.equal(taperRootWidth(9), TAPER_MAX_WIDTH);
+  let prev=Infinity; for(let i=0;i<=24;i++){const w=taperWidthAt(12,2,i/24); assert.ok(w<=prev && w>=2); prev=w;}
+  const g=longGeo(); assert.ok(g.taper); assert.equal(g.taper.wTip, 2); assert.equal(g.taper.wRoot, 12);
   assert.equal(g.taper.samples,24); assert.equal(g.taper.points.length,50);
 });
 test("ADR 0109: outline endpoints are p0/p3 offset corners, centreline endpoints unchanged", () => {
@@ -271,7 +273,7 @@ test("ADR 0109: outline endpoints are p0/p3 offset corners, centreline endpoints
   assert.deepEqual(mid(pts[0], pts[pts.length-1]), g.p0);
   assert.deepEqual(mid(pts[n-1], pts[n]), g.p3);
   assert.deepEqual(g.p0,{x:100,y:20}); // auto anchor root right edge
-  assert.ok(Math.abs(Math.hypot(pts[0].x-g.p0.x, pts[0].y-g.p0.y)-g.taper.wRoot/2)<0.01);
+  const d0=Math.hypot(pts[0].x-g.p0.x, pts[0].y-g.p0.y); assert.ok(d0>g.taper.wRoot/2*0.7 && d0<g.taper.wRoot/2*1.35); // uneven edge swell
   assert.deepEqual(taperOutline(g,g.taper.wRoot,g.taper.wTip), g.taper); // pure/deterministic
   assert.ok(g.taper.d.startsWith("M") && g.taper.d.endsWith("Z"));
   assert.equal(taperPath(pts), g.taper.d);
@@ -318,7 +320,7 @@ test("ADR 0108 lat D1: Steamboat wobble only, seeded, endpoints fixed, ~2 quadra
   assert.deepEqual(connectorPoints(plain,4)[0], plain.p0);
 });
 
-test("ADR 0108 gap: bead at t=0.5 even when y-max is asymmetric (seed-determined)", () => {
+test("ADR 0111 gap: bead at lowest point when asymmetric (seed-determined)", () => {
   const st = builtinStylesheetById("lantern-night").branchStyle;
   let found = null;
   for (let id = 1; id <= 200 && !found; id++) {
@@ -327,8 +329,7 @@ test("ADR 0108 gap: bead at t=0.5 even when y-max is asymmetric (seed-determined
     if (Math.abs(low.t - 0.5) > 0.05) found = { g, low };
   }
   assert.ok(found, "some seed gives an asymmetric sag");
-  assert.deepEqual(found.g.ornament.at, cubicPoint(found.g, 0.5));
-  assert.notDeepEqual(found.g.ornament.at, found.low.at);
+  assert.deepEqual(found.g.ornament.at, found.low.at);
 });
 
 test("ADR 0108 gap: steamboat L1 tilt only, seeded, accessories keep boxed form", () => {

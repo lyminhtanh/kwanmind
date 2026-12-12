@@ -4208,12 +4208,13 @@ export function MindmapStudio() {
                               ? activeSheet.mode === "fill"
                                 ? { background: sheetAssigns.get(n.id)!.bg, color: sheetAssigns.get(n.id)!.text, borderColor: sheetAssigns.get(n.id)!.line }
                                 : activeSheet.mode === "outline"
-                                  ? { background: activeSheet.colors.nodeBg, borderColor: sheetAssigns.get(n.id)!.line, borderWidth: 2 }
+                                  ? { background: activeSheet.colors.nodeBg, color: activeSheet.colors.nodeText, borderColor: sheetAssigns.get(n.id)!.line, borderWidth: 2 }
                                   : activeSheet.mode === "singleOutline"
                                     ? { borderColor: activeSheet.colors.line, borderWidth: 2 }
                                     : {}
                               : {}),
                             ...(onLineIds.has(n.id) ? { background: "transparent", borderColor: "transparent", color: activePreset.colors.nodeText } : {}),
+                            ...(n.parent === 0 && activePreset.rootSolid ? { background: activePreset.rootSolid.bg, color: activePreset.rootSolid.text, borderColor: "transparent", borderRadius: 999 } : {}),
                           }}
                           onPointerDown={(e) => onNodePointerDown(e, n)}
                           onContextMenu={(e) => {
