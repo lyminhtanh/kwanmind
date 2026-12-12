@@ -1,4 +1,5 @@
 // ADR 0097 slice 21: balancedLayoutOne (single-tree balanced left-right
+// ADR 0097 slice 25: the balancedLayout multi-root wrapper (via stackRootLayouts) moved here verbatim.
 // layout engine, ADR 0034) extracted verbatim from ./mindmap.ts. Behaviour
 // unchanged; ./mindmap.ts imports and re-exports it temporarily until the
 // barrel-removal slice. Other layout engines stay in ./mindmap.ts.
@@ -6,6 +7,7 @@
 import { getTopic, childrenOf } from "./tree.ts";
 import { AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, nodeSizeFor, type NodeSize } from "./node-size.ts";
 import type { AutoLayoutOptions, MapState, Topic } from "./mindmap.ts";
+import { stackRootLayouts } from "./stack-layout.ts";
 
 /**
  * Lay topics out balanced left-right (ADR 0034): the root's children are
@@ -193,4 +195,8 @@ export function balancedLayoutOne(state: MapState, maxLevel: number, opts: AutoL
       return p ? { ...n, ...p } : n;
     }),
   };
+}
+
+export function balancedLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
+  return stackRootLayouts(state, maxLevel, opts, "balanced", (s, m, o, id) => balancedLayoutOne(s, m, o, id));
 }

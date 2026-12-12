@@ -7,12 +7,11 @@ import { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCou
 import { foldForSearch, searchOutlineDetailed } from "./outline-search.ts";
 import { patch } from "./patch.ts";
 export { patch };
-import { topDownLayoutOne } from "./topdown-layout.ts";
+export { topDownLayoutOne, topDownLayout } from "./topdown-layout.ts";
 // ADR 0097 slice 21: balancedLayoutOne lives in ./balanced-layout.ts;
-import { balancedLayoutOne } from "./balanced-layout.ts";
 import { stackRootLayouts } from "./stack-layout.ts";
 export { stackRootLayouts };
-export { balancedLayoutOne };
+export { balancedLayoutOne, balancedLayout } from "./balanced-layout.ts";
 import { flattenOutline } from "./outline-flatten.ts";
 export { flattenOutline };
 
@@ -36,8 +35,8 @@ export type { LayoutMode };
 // ADR 0097 slice 19: autoLayoutOne lives in ./auto-layout.ts; imported
 // (still used by autoLayout below) and re-exported here temporarily until
 // the barrel-removal slice.
-import { autoLayoutOne } from "./auto-layout.ts";
-export { autoLayoutOne };
+import { autoLayout, autoLayoutOne } from "./auto-layout.ts";
+export { autoLayoutOne, autoLayout };
 // ADR 0097 slice 22/24: radialLayoutOne/RADIAL_RING_GAP and the radialLayout
 // wrapper live in ./radial-layout.ts; re-exported here temporarily until
 // the barrel-removal slice.
@@ -525,17 +524,6 @@ export interface AutoLayoutOptions extends NodeSizeOptions {
  * visible topics move — hidden topics keep their stored positions.
  */
 
-/** Multi-root layout (ADR 0068): each root laid out separately, stacked
- *  without overlap; a single root is identical to the pre-forest result. */
-export function autoLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
-  return stackRootLayouts(state, maxLevel, opts, "auto", (s, m, o, id) => autoLayoutOne(s, m, o, id));
-}
-export function topDownLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
-  return stackRootLayouts(state, maxLevel, opts, "topdown", (s, m, o, id) => topDownLayoutOne(s, m, o, id));
-}
-export function balancedLayout(state: MapState, maxLevel: number, opts: AutoLayoutOptions = {}): MapState {
-  return stackRootLayouts(state, maxLevel, opts, "balanced", (s, m, o, id) => balancedLayoutOne(s, m, o, id));
-}
 
 /**
  * Validate and load a mind-map file. Every problem is listed so the caller
