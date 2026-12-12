@@ -778,6 +778,7 @@ export function MindmapStudio() {
           primaryLang: presentation.lang,
           secondLang: presentation.snapshotState.langs.find((c) => c !== presentation.lang) ?? null,
           showSecondFor: showSecondLine,
+          leafPad: activePreset.branchStyle?.leafPad8,
         };
         return presentation.mode === "auto"
           ? autoLayout(virtual, presentation.maxLevel, layoutOpts)
@@ -797,6 +798,7 @@ export function MindmapStudio() {
           primaryLang: curLang,
           secondLang: secondLangCode,
           showSecondFor: showSecondLine,
+          leafPad: activePreset.branchStyle?.leafPad8,
         })
       : map);
   const effectiveMode: LayoutMode = presentation ? presentation.mode : mode;
@@ -807,6 +809,8 @@ export function MindmapStudio() {
       parentIsRoot: getTopic(displayMap, n.parent)?.parent === 0,
       showSecond: showSecondLine(n),
       editing: editing === n.id,
+      leafPad: activePreset.branchStyle?.leafPad8,
+      isLeaf: childrenOf(displayMap, n.id).length === 0,
     });
   const visible = visibleTopics(displayMap, presentation ? presentation.maxLevel : maxLevel);
   const visibleIds = new Set(visible.map((n) => n.id));
