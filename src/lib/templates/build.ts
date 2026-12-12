@@ -1,6 +1,6 @@
 // Áp Mẫu Bản đồ (ADR 0046): mint id node mới, kết quả là Bản đồ thường —
 // không giữ cờ template, nâng cấp mẫu sau không đụng bản đồ đã tạo.
-import type { MapState, Topic } from "../mindmap";
+import type { MapState, Topic } from "../types.ts";
 import type { TemplateBody, TemplateNodeInput } from "./templates";
 
 export function buildMapStateFromTemplate(body: TemplateBody, lang: "vi" | "en"): MapState {

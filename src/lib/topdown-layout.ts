@@ -2,7 +2,8 @@
 // ADR 0097 slice 25: the topDownLayout multi-root wrapper (via stackRootLayouts) moved here verbatim.
 import { getTopic, childrenOf } from "./tree.ts";
 import { AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, nodeSizeFor, type NodeSize } from "./node-size.ts";
-import type { AutoLayoutOptions, MapState, Topic } from "./mindmap.ts";
+import type { AutoLayoutOptions } from "./mindmap.ts";
+import type { MapState, Topic } from "./types.ts";
 import { stackRootLayouts } from "./stack-layout.ts";
 
 /**

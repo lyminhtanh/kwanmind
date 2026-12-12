@@ -8,6 +8,7 @@
 // resolving to that same binding.
 
 import type { LibraryEntry } from "./mindmap.ts";
+
 import { foldForSearch } from "./outline-search.ts";
 
 export { foldForSearch, highlightIntervals } from "./outline-search.ts";

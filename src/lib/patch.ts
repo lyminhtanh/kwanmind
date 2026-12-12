@@ -2,7 +2,7 @@
 // mindmap.ts (patch) and node-media.ts (patchTopic). Type-only import of
 // MapState/Topic keeps this free of any runtime cycle with mindmap.ts.
 
-import type { MapState, Topic } from "./mindmap.ts";
+import type { MapState, Topic } from "./types.ts";
 
 /** Return a new state with `changes` applied to the topic with `id`; unknown ids leave nodes unchanged. */
 export function patch(state: MapState, id: number, changes: Partial<Topic>): MapState {

@@ -117,18 +117,25 @@ feat(theme) preset drives chrome unless explicit Theme (ADR 0106) ([PR #412](htt
 docs(adr) ADR 0097 progress 23 — PRs 396-412 ([PR #413](https://github.com/lyminhtanh/kwanmind/pull/413)),
 docs(guide) folder sync on static hosts replaces in-app Drive sign-in (ADR 0050) ([PR #414](https://github.com/lyminhtanh/kwanmind/pull/414)),
 ADR 0104 CTA-3: nhịp hàng toggle cho Ngăn chi tiết và menu Xem thêm ([PR #416](https://github.com/lyminhtanh/kwanmind/pull/416)),
+feat(0104 CTA-2): segmented filter pills — one dark selected, chip rest ([PR #415](https://github.com/lyminhtanh/kwanmind/pull/415)),
+feat(webmcp): restructure_branches v2 — move/merge/split behind confirm (ADR 0050 lát C) ([PR #417](https://github.com/lyminhtanh/kwanmind/pull/417)),
+docs(adr): ADR 0097 progress 24 — PRs 408-417 ([PR #418](https://github.com/lyminhtanh/kwanmind/pull/418)),
 docs(changelog): add Unreleased section for post-v1.2.0 changes ([PR #419](https://github.com/lyminhtanh/kwanmind/pull/419)),
 docs(adr): ADR 0104 §8 — chốt quyết định lát 6 thẻ mép canvas ([PR #420](https://github.com/lyminhtanh/kwanmind/pull/420)),
+refactor(0097 L6): definition-edit session wrappers ([PR #421](https://github.com/lyminhtanh/kwanmind/pull/421)),
 feat(webmcp): sync_bilingual_topics + configure_study_session v2 (ADR 0050 lát D) ([PR #422](https://github.com/lyminhtanh/kwanmind/pull/422)),
 ADR 0104 slice 6: canvas edge cards for selected topic ([PR #423](https://github.com/lyminhtanh/kwanmind/pull/423)),
-docs(adr): ADR 0097 progress 25 — PRs 413-423 ([PR #424](https://github.com/lyminhtanh/kwanmind/pull/424)).
-Đang mở (đọc lúc 2026-12-12, `gh`): [PR #415](https://github.com/lyminhtanh/kwanmind/pull/415) feat(0104 CTA-2): segmented filter pills — one dark selected, chip rest,
-[PR #417](https://github.com/lyminhtanh/kwanmind/pull/417) feat(webmcp): restructure_branches v2 — move/merge/split behind confirm (ADR 0050 lát C),
-[PR #418](https://github.com/lyminhtanh/kwanmind/pull/418) docs(adr): ADR 0097 progress 24 — PRs 408-417,
-[PR #421](https://github.com/lyminhtanh/kwanmind/pull/421) refactor(0097 L6): definition-edit session wrappers,
-[PR #425](https://github.com/lyminhtanh/kwanmind/pull/425) docs(changelog): add post-v1.2.0 merged features to Unreleased,
-[PR #426](https://github.com/lyminhtanh/kwanmind/pull/426) docs(adr): ADR 0104 §9 lát 7 — không blur/gradient, độ sâu bằng token phẳng,
-[PR #427](https://github.com/lyminhtanh/kwanmind/pull/427) refactor(0097 L6): extract NodeEditField from inline editing JSX.
+<docs(adr): ADR 0097 progress 25 — PRs 413-423 ([PR #424](https://github.com/lyminhtanh/kwanmind/pull/424)),
+docs(changelog): add post-v1.2.0 merged features to Unreleased ([PR #425](https://github.com/lyminhtanh/kwanmind/pull/425)),
+docs(adr): ADR 0104 §9 lát 7 — không blur/gradient, độ sâu bằng token phẳng ([PR #426](https://github.com/lyminhtanh/kwanmind/pull/426)),
+refactor(0097 L6): extract NodeEditField from inline editing JSX ([PR #427](https://github.com/lyminhtanh/kwanmind/pull/427)),
+docs(changelog): bổ sung Unreleased cho các tính năng đã gộp sau v1.2.0 ([PR #428](https://github.com/lyminhtanh/kwanmind/pull/428)),
+docs(adr): ADR 0097 progress 26 — PRs 413-427 ([PR #429](https://github.com/lyminhtanh/kwanmind/pull/429)).
+<Cập nhật Tiến độ 28 (PR này, đọc lúc 2026-12-12 bằng `gh`): PR #424–#429 đã MERGED; PR #430–#433 còn OPEN (liệt kê dưới đây).
+Đang mở (đọc lúc 2026-12-12, `gh`): [PR #430](https://github.com/lyminhtanh/kwanmind/pull/430) refactor(0097): extract lasso state machine and presentation restore,
+[PR #431](https://github.com/lyminhtanh/kwanmind/pull/431) docs(qa): ADR 0104 slice 8 — 10 preset × light/dark audit,
+[PR #432](https://github.com/lyminhtanh/kwanmind/pull/432) docs(adr): 0103 bổ sung — chốt hình ảnh bản mẫu v2,
+[PR #433](https://github.com/lyminhtanh/kwanmind/pull/433) docs(adr): ADR 0097 progress 27 — PRs 413-431.
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 

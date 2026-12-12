@@ -59,11 +59,13 @@ import type {
 } from "./node-media.ts";
 
 export { setTopicImage, mediaBytesOf, addAttachment, removeAttachment } from "./node-media.ts";
-export type LangMap = Record<string, string>;
+// ADR 0097 L3: shared types live in ./types.ts; imported for internal use
+// and re-exported here temporarily so barrel imports keep working.
+import { TOPIC_SHAPE_IDS, type LangMap, type TopicShape, type TopicInput, type TopicInputAttachment, type MindmapFile, type Topic, type CrossLink, type MapState, type NodeRole, type SkippedIcon, type SkippedShape, type SkippedTopicColor, type SkippedExternalLink, type SkippedImage } from "./types.ts";
+export { TOPIC_SHAPE_IDS };
+export type { LangMap, TopicShape, TopicInput, TopicInputAttachment, MindmapFile, Topic, CrossLink, MapState, NodeRole, SkippedIcon, SkippedShape, SkippedTopicColor, SkippedExternalLink, SkippedImage };
 export type { TopicIconId };
 
-export const TOPIC_SHAPE_IDS = ["rounded", "rect", "pill"] as const;
-export type TopicShape = (typeof TOPIC_SHAPE_IDS)[number];
 
 import {
   TOPIC_COLOR_IDS,
@@ -88,86 +90,13 @@ export function topicShapeInset(shape: TopicShape | null | undefined): number {
   return shape === "pill" ? 14 : 0;
 }
 
-/** One topic as stored in an imported/exported mind-map file. */
-export interface TopicInput {
-  t: LangMap;
-  d?: LangMap;
-  l?: number;
-  c?: TopicInput[];
-  i?: string;
-  u?: string;
-  s?: string;
-  im?: TopicInputImage;
-  at?: TopicInputAttachment[];
-  col?: string;
-  /** Hạn của Việc (ADR 0045): ngày local YYYY-MM-DD, vắng = không hạn. */
-  due?: string;
-  /** Lặp của Việc (ADR 0095): vắng = không lặp. Chỉ serialize khi có due + là Việc. */
-  rpt?: string;
-}
-
-export interface TopicInputAttachment {
-  i: string; r: string; k: string; n: string; m: string; b: number; h: string; c?: string;
-}
-
-export interface MindmapFile {
-  title?: LangMap;
-  source?: string;
-  langs: string[];
-  root: TopicInput;
-}
 
 
-export interface Topic {
-  id: number;
-  text: LangMap;
-  def: LangMap;
-  /** Checkbox state: null = no checkbox, false = unfinished, true = done. */
-  done: boolean | null;
-  parent: number;
-  /** Lesson depth 1..3. A topic is never below its parent. */
-  level: number;
-  /** Biểu tượng preset id (ADR 0010), or null. Never on the root topic. */
-  icon: TopicIconId | null;
-  /** Liên kết ngoài URL (http/https only), or null. Root may carry one. */
-  url?: string | null;
-  /** Ảnh đính kèm (ADR 0038): ref tương đối vào media store của thiết bị,
-   *  không bao giờ URL ngoài hay base64. null/absent = không ảnh. */
-  image?: NodeImageRef | null;
-  /** File đính kèm (ADR 0042): metadata only; blob in device media store. */
-  attachments?: AttachmentRef[] | null;
-  /** Hình dạng (ADR 0034): null/absent = rounded default. Root may carry one. */
-  shape?: TopicShape | null;
-  /** Nhãn màu (ADR 0042): null/absent = neutral. Root may carry one. */
-  color?: TopicColor | null;
-  /** Hạn (ADR 0045): local YYYY-MM-DD or null/absent = no due date. Only meaningful on a Việc (done!==null). */
-  due?: string | null;
-  /** Lặp (ADR 0095): daily/weekly/monthly or null/absent. Chỉ có nghĩa trên Việc có hạn. */
-  rpt?: Recurrence | null;
-  x: number;
-  y: number;
-  collapsed: boolean;
-}
-
-export interface CrossLink {
-  from: number;
-  to: number;
-}
-
-export interface MapState {
-  nodes: Topic[];
-  links: CrossLink[];
-  langs: string[];
-  title: LangMap;
-  source: string;
-  nextId: number;
-}
 
 export const NODE_W = 200;
 export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 3;
 
-export type NodeRole = "root" | "branch" | "leaf";
 /** Every root topic (ADR 0068): nodes with parent === 0, in array order. */
 export function rootsOf(state: MapState): Topic[] {
   return state.nodes.filter((n) => n.parent === 0);
@@ -533,24 +462,6 @@ export interface AutoLayoutOptions extends NodeSizeOptions {
  * text `t` exists for every lang; definitions `d` exist for every lang
  * below level 3; level `l` is 1, 2 or 3 and never below the parent's.
  */
-export interface SkippedIcon {
-  path: string;
-  id: string;
-  root: boolean;
-}
-
-export interface SkippedShape {
-  path: string;
-  id: string;
-}
-export type SkippedTopicColor = SkippedShape;
-
-export interface SkippedExternalLink {
-  path: string;
-  url: string;
-}
-
-export interface SkippedImage { path: string; ref: string }
 
 /**
  * AI chatbots usually wrap JSON in a ```json markdown fence, often with a
