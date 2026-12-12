@@ -1,6 +1,6 @@
 # ADR 0097 — Tách `mindmap-studio.tsx` và `mindmap.ts` theo tính năng bằng các lát nhỏ an toàn
 
-## Tiến độ (cập nhật 2026-12-11)
+## Tiến độ (cập nhật 2026-12-12)
 
 Đã gộp vào `main`: slice 1 `serialize.ts` ([PR #281](https://github.com/lyminhtanh/kwanmind/pull/281)),
 slice 2 `due.ts` (#284), slice 3 `presentation.ts` (#285), slice 4 `node-media.ts` (#286),
@@ -113,8 +113,12 @@ chore(release) bump version to 1.2.0 ([PR #408](https://github.com/lyminhtanh/kw
 fix(display) real mini-map preset previews, full names at 360px ([PR #409](https://github.com/lyminhtanh/kwanmind/pull/409)),
 fix(floatbar) auto-hide on outside tap and other overlays ([PR #410](https://github.com/lyminhtanh/kwanmind/pull/410)),
 docs(adr) 0106 preset drives chrome unless explicit Theme ([PR #411](https://github.com/lyminhtanh/kwanmind/pull/411)),
-feat(theme) preset drives chrome unless explicit Theme (ADR 0106) ([PR #412](https://github.com/lyminhtanh/kwanmind/pull/412)).
-Đang mở (đọc lúc 2026-12-12, `gh`): không có PR nào đang mở.
+feat(theme) preset drives chrome unless explicit Theme (ADR 0106) ([PR #412](https://github.com/lyminhtanh/kwanmind/pull/412)),
+docs(adr) ADR 0097 progress 23 — PRs 396-412 ([PR #413](https://github.com/lyminhtanh/kwanmind/pull/413)),
+docs(guide) folder sync on static hosts replaces in-app Drive sign-in (ADR 0050) ([PR #414](https://github.com/lyminhtanh/kwanmind/pull/414)).
+Đang mở (đọc lúc 2026-12-12, `gh`): [PR #415](https://github.com/lyminhtanh/kwanmind/pull/415) feat(0104 CTA-2) segmented filter pills — one dark selected, chip rest (branch `feat/0104-cta2-segmented`),
+[PR #416](https://github.com/lyminhtanh/kwanmind/pull/416) ADR 0104 CTA-3: nhịp hàng toggle cho Ngăn chi tiết và menu Xem thêm (branch `feat/0104-cta3-rows`),
+[PR #417](https://github.com/lyminhtanh/kwanmind/pull/417) feat(webmcp) restructure_branches v2 — move/merge/split behind confirm (ADR 0050 lát C) (branch `feat/webmcp-v2-restructure`).
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
 
