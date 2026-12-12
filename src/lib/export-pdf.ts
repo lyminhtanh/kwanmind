@@ -4,7 +4,7 @@
 // load lazily on first export. Pure bounds helpers are unit-testable.
 
 import { childrenOf, getTopic } from "./tree.ts";
-import { nodeRole, topicShapeInset, topicShapeRadius } from "./mindmap.ts";
+import { nodeRole, topicShapeInset, topicShapeRadius, effectiveShape } from "./mindmap.ts";
 import { wrapLines, type NodeSize } from "./node-size.ts";
 import { type LayoutMode } from "./layout-mode.ts";
 import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";
@@ -12,7 +12,7 @@ import type { MapState, Topic } from "./types.ts";
 import { branchAssignments, connectorStroke, exportNodeSizes, nodePaint, truncateLabel, type ExportOptions } from "./export-image.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { basePathUrl } from "./base-path.ts";
-import { connectorGeometry, cubicPoint, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE } from "./branch-geometry.ts";
+import { connectorGeometry, connectorPoints, cubicPoint, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, taperPath } from "./branch-geometry.ts";
 
 export interface PdfBounds {
   W: number;
@@ -155,7 +155,7 @@ export interface BuildPdfOptions extends ExportOptions {
 
 export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promise<Uint8Array> {
   const { lang, maxLevel, palette } = opts;
-  const [{ PDFDocument, rgb }, fontkitMod] = await Promise.all([
+  const [{ PDFDocument, rgb, degrees }, fontkitMod] = await Promise.all([
     import("pdf-lib"),
     import("@pdf-lib/fontkit"),
   ]);
@@ -255,17 +255,17 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       presetId: opts.presetId ?? "",
       labelOnLine: onLineIds.has(n.id),
       isLeaf: childrenOf(state, n.id).length === 0,
+      childDepth: depths.get(n.id) ?? 0,
     });
-    const pts: Pt[] = [];
-    if (g.points) { for (const q of g.points) pts.push({ x: q.x, y: H - q.y }); }
-    else for (let i = 0; i <= 24; i++) { const q = cubicPoint(g, i / 24); pts.push({ x: q.x, y: H - q.y }); }
-    const lineRgb = hexRgb(connectorStroke(palette, assigns?.get(n.id)));
-    if (g.dash) dashPolyline(pts, lineRgb, g.width); // dotted-leaf approximated by dashed segments in PDF
+    const pts: Pt[] = connectorPoints(g, 24).map((q) => ({ x: q.x, y: H - q.y }));
+    const lineRgb = hexRgb(connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle));
+    if (g.taper) { const td = taperPath(g.taper.points.map((q) => ({ x: q.x, y: H - q.y }))); page.drawSvgPath(td, { color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.7 }); }
+    else if (g.dash) dashPolyline(pts, lineRgb, g.width); // dotted-leaf approximated by dashed segments in PDF
     else strokePolyline(pts, lineRgb, g.width, 0.7);
     for (const j of g.joints ?? []) page.drawCircle({ x: j.x, y: H - j.y, size: Math.max(3, g.width * 1.6), color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 });
     if (g.ornament?.kind === "star") { const sp = starPoints(g.ornament.at, g.ornament.r); const d = sp.map((q,i)=>`${i?"L":"M"}${q.x.toFixed(1)} ${(H-q.y).toFixed(1)}`).join("") + "Z"; page.drawSvgPath(d, { color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 }); }
     else if (g.ornament) page.drawCircle({ x: g.ornament.at.x, y: H - g.ornament.at.y, size: g.ornament.r, color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 });
-    if (g.shelf) strokePolyline([{ x: g.shelf.x1, y: H - g.shelf.y1 }, { x: g.shelf.x2, y: H - g.shelf.y2 }], hexRgb(connectorStroke(palette, assigns?.get(n.id))), g.width, 1);
+    if (g.shelf) strokePolyline([{ x: g.shelf.x1, y: H - g.shelf.y1 }, { x: g.shelf.x2, y: H - g.shelf.y2 }], hexRgb(connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)), g.width, 1);
   }
 
   for (const link of state.links) {
@@ -310,19 +310,21 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const autoLike = opts.layout === "auto" || opts.layout === "topdown" || opts.layout === "balanced" || opts.layout === "radial";
     const showSub = !!otherLang && (autoLike ? size.subLines > 0 : true);
     const hasCheckbox = n.done !== null;
-    const textX = x + 12 + topicShapeInset(n.shape) + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);
+    const effShape = effectiveShape(n, opts.defaultShape);
+    const textX = x + 12 + topicShapeInset(effShape) + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0) + (n.url ? 22 : 0);
     const progress = progressOf(state, n.id, maxLevel);
     const hasKids = childrenOf(state, n.id).length > 0;
     const availChars = Math.max(
       8,
-      Math.floor((size.width - (textX - x) - 12 - topicShapeInset(n.shape) - (hasKids ? 18 : 0)) / 7),
+      Math.floor((size.width - (textX - x) - 12 - topicShapeInset(effShape) - (hasKids ? 18 : 0)) / 7),
     );
     const primaryLines = wrapLines(primary, availChars, autoLike ? 3 : 1);
     const blockH = primaryLines.length * 18 + (showSub ? 14 : 0);
     const imgH = size.imageHeight ?? 0;
     const blockTop = yTop + imgH + Math.max(4, (size.height - imgH - blockH) / 2);
+    const tiltDeg = labelTiltFor(branchStyle, opts.presetId ?? "", n, depths.get(n.id) ?? 0);
 
-    if (!onLine) page.drawSvgPath(roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, n.shape)), {
+    if (!onLine) page.drawSvgPath(roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, effShape)), {
       color: nodeFillC,
       borderColor: nodeStrokeC,
       borderWidth: paint.width,
@@ -375,6 +377,8 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
         size: role !== "leaf" ? 14 : 12, // ADR 0061/0067 leaf parity with SVG/canvas
         font,
         color: nodeTextC,
+        // PDF page y-axis points up, so negate the screen/SVG tilt to match visually.
+        ...(tiltDeg ? { rotate: degrees(-tiltDeg) } : {}),
       });
     });
     if (showSub && otherLang) {

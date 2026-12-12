@@ -12,17 +12,14 @@ import { patch } from "./patch.ts";
 import { NODE_H, nodeSizeFor } from "./node-size.ts";
 import type { NodeSizeOptions } from "./node-size.ts";
 // ADR 0097 slice 13: LayoutMode/normalizeLayoutMode/topicSize live in
-// ./layout-mode.ts; imported (still used below) and re-exported here
-// temporarily until the barrel-removal slice.
-// ADR 0097 slice 19: autoLayoutOne lives in ./auto-layout.ts; imported
-// (still used by autoLayout below) and re-exported here temporarily until
-// the barrel-removal slice.
+// ./layout-mode.ts; import them from there (no re-export here).
+// ADR 0097 slice 19: autoLayoutOne lives in ./auto-layout.ts; import it
+// from there (no re-export here).
 // ADR 0097 slice 22/24: radialLayoutOne/RADIAL_RING_GAP and the radialLayout
-// wrapper live in ./radial-layout.ts; re-exported here temporarily until
-// the barrel-removal slice.
+// wrapper live in ./radial-layout.ts; import them from there (no re-export here).
 // ADR 0097 slice 18: blankState/mapTitle/libraryFromMap/sampleLibrary/
-// SAMPLE_FILE/sampleState live in ./sample.ts; re-exported here
-// temporarily until the barrel-removal slice.
+// SAMPLE_FILE/sampleState live in ./sample.ts; import them from there
+// (no re-export here).
 import {
   ATTACHMENTS_MAX_PER_TOPIC,
   NODE_IMAGE_H,
@@ -36,11 +33,8 @@ import type {
   TopicInputImage,
 } from "./node-media.ts";
 
-// ADR 0097 L3: shared types live in ./types.ts; imported for internal use
-// and re-exported here temporarily so barrel imports keep working.
-import { TOPIC_SHAPE_IDS, type LangMap, type TopicShape, type TopicInput, type TopicInputAttachment, type MindmapFile, type Topic, type CrossLink, type MapState, type NodeRole, type SkippedIcon, type SkippedShape, type SkippedTopicColor, type SkippedExternalLink, type SkippedImage } from "./types.ts";
-export { TOPIC_SHAPE_IDS };
-export type { LangMap, TopicShape, TopicInput, TopicInputAttachment, MindmapFile, Topic, CrossLink, MapState, NodeRole, SkippedIcon, SkippedShape, SkippedTopicColor, SkippedExternalLink, SkippedImage };
+// ADR 0097 L3: shared types live in ./types.ts; imported for internal use only (barrel re-export cut).
+import { TOPIC_SHAPE_IDS, type TopicShape, type Topic, type MapState, type NodeRole } from "./types.ts";
 
 
 import {
@@ -59,6 +53,25 @@ export function topicShapeRadius(width: number, height: number, shape: TopicShap
   if (shape === "rect") return 0;
   if (shape === "pill") return Math.min(width, height) / 2;
   return Math.min(NODE_RADIUS, width / 2, height / 2);
+}
+/** ADR 0110: effective shape = topic's own shape if set, else the active
+ *  preset's defaultShape. Single source for screen, PNG and PDF. */
+export function effectiveShape(
+  topic: Pick<Topic, "shape"> | TopicShape | null | undefined,
+  preset: TopicShape | { defaultShape: TopicShape } | null | undefined,
+): TopicShape {
+  const own = topic && typeof topic === "object" ? topic.shape : topic;
+  if (own === "rounded" || own === "rect" || own === "pill") return own;
+  const dflt = preset && typeof preset === "object" ? preset.defaultShape : preset;
+  return dflt === "rect" || dflt === "pill" ? dflt : "rounded";
+}
+/** ADR 0110 section 2: one-time normalisation on first preset change after
+ *  the fix: topics stamped with shape === old preset's defaultShape become
+ *  null (follow-preset); any other explicit shape is kept. Idempotent; same
+ *  state reference when nothing matches. */
+export function normalizePresetStampedShapes(state: MapState, oldDefaultShape: TopicShape): MapState {
+  if (!oldDefaultShape || !state.nodes.some((n) => n.shape === oldDefaultShape)) return state;
+  return { ...state, nodes: state.nodes.map((n) => (n.shape === oldDefaultShape ? { ...n, shape: null } : n)) };
 }
 /** Extra horizontal inset for pill so text clears the curved ends. */
 export function topicShapeInset(shape: TopicShape | null | undefined): number {
@@ -414,13 +427,10 @@ export interface AutoLayoutOptions extends NodeSizeOptions {
 // Fit/zoom helpers live in ./fit.ts and are imported directly (barrel cut, no re-export here).
 import { normalizeExternalUrl } from "./parse.ts";
 // ADR 0097 L4 (slice 4): node-media constants/sanitizers live in
-// ./node-media.ts; re-exported here temporarily (barrel removed in L3).
+// ./node-media.ts and are imported directly above (no re-export here).
 import type { Recurrence } from "./due.ts";
 import { RECURRENCES, sanitizeRecurrence, nextDueDate, sanitizeDueDate, localTodayISO } from "./due.ts";
 
-// re-exported here temporarily (barrel removed in a later slice).
-
-// re-exported here temporarily (barrel removed in a later slice).
 // ADR 0097 L3: due/presentation/outline-search/visibility/library groups
 // were cut from this barrel; import them direct from their modules.
 import { liveEntries } from "./library.ts";

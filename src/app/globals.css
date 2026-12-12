@@ -93,6 +93,7 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-line { fill: none; stroke: var(--edge); opacity: 0.7; }
 .km-line.x { stroke-dasharray: 5 4; stroke: var(--root); stroke-width: 2; opacity: 1; }
 .km-line.dash { stroke-dasharray: 0.1 6; stroke-linecap: round; }
+.km-taper { fill: var(--edge); stroke: none; opacity: 0.7; }
 .km-joint, .km-bead, .km-star { fill: var(--edge); stroke: none; opacity: 0.85; }
 .km-hull { fill: var(--hull-fill); stroke: var(--hull-line); stroke-width: 1.5; stroke-dasharray: 6 4; pointer-events: none; }
 

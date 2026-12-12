@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {autoLayout} from "./auto-layout.ts";
 import {topDownLayout} from "./topdown-layout.ts";
 import {balancedLayout} from "./balanced-layout.ts";
-import {addCrossLink, addLibraryEntry, addSibling, addTopic, setTopicColor, setTopicColorForBranch, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, setTopicShape, topicShapeRadius, topicShapeInset, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, setTopicUrl, setText, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
+import {addCrossLink, addLibraryEntry, addSibling, addTopic, setTopicColor, setTopicColorForBranch, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, setTopicShape, topicShapeRadius, topicShapeInset, effectiveShape, normalizePresetStampedShapes, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, setTopicUrl, setText, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
 import {normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS} from "./topic-color.ts";
 import {blankState, libraryFromMap, sampleLibrary, sampleState} from "./sample.ts";
 import {childrenOf, hiddenDescendantCount, getTopic} from "./tree.ts";
@@ -542,6 +542,37 @@ test("topic shape: set/clear incl. root, unknown no-op, serialize s, radius pari
   assert.equal(topicShapeRadius(200, 38, "rounded"), 14);
   assert.equal(topicShapeRadius(200, 38, "rect"), 0);
   assert.equal(topicShapeRadius(200, 38, "pill"), 19);
+});
+
+// ADR 0110: null shape follows the active preset via one shared pure fn.
+test("ADR 0110 effectiveShape: null topic takes preset defaultShape, explicit shape wins", () => {
+  for (const dflt of ["rounded", "rect", "pill"]) {
+    assert.equal(effectiveShape({ shape: null }, dflt), dflt);
+    assert.equal(effectiveShape({ shape: undefined }, { defaultShape: dflt }), dflt);
+    assert.equal(effectiveShape(null, dflt), dflt);
+  }
+  assert.equal(effectiveShape({ shape: "rect" }, "pill"), "rect");
+  assert.equal(effectiveShape({ shape: "pill" }, "rounded"), "pill");
+  assert.equal(effectiveShape({ shape: "rounded" }, "rect"), "rounded");
+  assert.equal(effectiveShape({ shape: null }, null), "rounded");
+  // PNG/PDF radii go through the same effective shape:
+  assert.equal(topicShapeRadius(200, 38, effectiveShape({ shape: null }, "rect")), 0);
+  assert.equal(topicShapeRadius(200, 38, effectiveShape({ shape: null }, "pill")), 19);
+  assert.equal(topicShapeInset(effectiveShape({ shape: null }, "pill")), 14);
+});
+
+test("ADR 0110 normalizePresetStampedShapes: stamped==old default -> null, others kept, idempotent", () => {
+  let s = sampleState();
+  const child = s.nodes.find((n) => n.parent !== 0);
+  s = setTopicShape(s, 1, "rounded"); // stamped with old default
+  s = setTopicShape(s, child.id, "pill"); // explicit, differs from old default
+  const once = normalizePresetStampedShapes(s, "rounded");
+  assert.equal(once.nodes.find((n) => n.id === 1).shape, null);
+  assert.equal(once.nodes.find((n) => n.id === child.id).shape, "pill");
+  // idempotent: second pass changes nothing and returns same reference
+  assert.equal(normalizePresetStampedShapes(once, "rounded"), once);
+  // no match at all -> same reference (no empty undo step upstream)
+  assert.equal(normalizePresetStampedShapes(s, "rect"), s);
 });
 
 const linkFile = (rootUrl, childUrl) => ({

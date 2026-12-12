@@ -27,6 +27,58 @@ export interface BranchStyle {
   family?: "lantern" | "toy" | "headquarters";
   /** Lantern only: leaf branches render dotted. */
   dashLeaf?: boolean;
+  /** ADR 0109: Meadow filled brush taper (root->depth 1 only). Locked per preset. */
+  taper?: boolean;
+  /** ADR 0108 lat D1: Steamboat ink wobble — two alternating quadratic
+   *  segments (~2px marker) offset perpendicular to the cubic by the
+   *  seeded jitter; endpoints fixed. Steamboat only. */
+  wobble?: boolean;
+  /** Steamboat only (ADR 0108 gap): level-1 tag tilted slightly, seeded. */
+  level1Tilt?: boolean;
+  /** Headquarters only (ADR 0108 gap): depth-1 connector uses the preset's
+   *  neutral line colour instead of the branch colour. */
+  neutralRootLine?: boolean;
+}
+
+/** Steamboat L1 tag tilt (deg), seeded `${presetId}:${topicId}:tilt` in
+ *  [-2, 2]. Only depth 1, only when the style opts in, and never for a node
+ *  carrying Việc/ảnh/đính kèm (those keep their boxed form untilted). */
+export function labelTiltFor(
+  style: BranchStyle,
+  presetId: string,
+  topic: LabelTopicLike,
+  depth: number,
+): number {
+  if (!style.level1Tilt || depth !== 1) return 0;
+  if (topic.done !== null) return 0;
+  if (topic.image) return 0;
+  if (topic.attachments && topic.attachments.length > 0) return 0;
+  return -2 + 4 * hash01(`${presetId}:${topic.id ?? 0}:tilt`);
+}
+
+/** HQ depth-1 neutral line: preset neutral `line` at depth 1 only; every
+ *  other depth/preset keeps its branch line. One pure path for all renderers. */
+export function connectorLineColor(
+  style: BranchStyle,
+  depth: number | undefined,
+  branchLine: string,
+  neutralLine: string,
+): string {
+  return style.neutralRootLine && depth === 1 ? neutralLine : branchLine;
+}
+
+/** ADR 0109 locked taper constants (geometry, not user tokens). */
+export const TAPER_MAX_WIDTH = 4.0;
+export const TAPER_ROOT_BONUS = 1.2;
+export const TAPER_MIN_LENGTH = 40;
+export const TAPER_SAMPLES = 24;
+export const MEADOW_TAPER_PRESET = "meadow-wind";
+
+export function taperWidthAt(wRoot: number, wTip: number, t: number): number {
+  return wRoot + (wTip - wRoot) * t;
+}
+export function taperRootWidth(wTip: number): number {
+  return Math.min(TAPER_MAX_WIDTH, wTip + TAPER_ROOT_BONUS);
 }
 
 /** Lat C stop condition (§5): mid ornaments are omitted once a branch carries
@@ -52,6 +104,7 @@ export function treeDepths(nodes: readonly { id: number; parent: number }[]): Ma
 }
 
 export interface LabelTopicLike {
+  id?: number;
   parent: number;
   done: boolean | null;
   image?: unknown;
@@ -149,7 +202,7 @@ export interface ConnectorGeometry {
    *  absent unless the caller says this child renders on the line. */
   shelf?: { x1: number; y1: number; x2: number; y2: number };
   /** Lat C shape: cubic (default/lat A-B), straight (HQ), jointed polyline (Toy). */
-  kind: "cubic" | "straight" | "jointed";
+  kind: "cubic" | "straight" | "jointed" | "wobbly";
   /** Toy ball joints: elbow points on the polyline (p1,p2) plus the branch origin p0. */
   joints?: Pt[];
   /** Lantern bead / HQ star at the cubic/straight midpoint (t=0.5). */
@@ -158,6 +211,18 @@ export interface ConnectorGeometry {
   dash?: boolean;
   /** Polyline points for straight/jointed kinds (PDF); absent for cubic. */
   points?: Pt[];
+  /** ADR 0109 filled taper outline (screen/PNG/PDF share d); absent = stroke fallback. */
+  taper?: TaperOutline;
+  /** Wobbly (Steamboat lat D1): two quadratic segments p0-Q(c1,mid)-Q(c2,p3). */
+  wobble?: { c1: Pt; mid: Pt; c2: Pt };
+}
+
+export interface TaperOutline {
+  wRoot: number;
+  wTip: number;
+  samples: number;
+  points: Pt[];
+  d: string;
 }
 
 /** Shelf segment at the end of a branch (§2): under the label, length scaled
@@ -200,6 +265,8 @@ export function connectorGeometry(args: {
   labelOnLine?: boolean;
   /** Lat C: leaf branches get the dotted leaf stroke (Lantern). */
   isLeaf?: boolean;
+  /** ADR 0109: tree depth of child (root=0); taper only at depth 1. */
+  childDepth?: number;
 }): ConnectorGeometry {
   const { parent: p, child: c, mode } = args;
   let p0: Pt, p1: Pt, p2: Pt, p3: Pt;
@@ -242,7 +309,9 @@ export function connectorGeometry(args: {
     const sagAmt = dist * (0.06 + 0.2 * jitter.sag);
     p1 = { ...p1, y: p1.y + sagAmt };
     p2 = { ...p2, y: p2.y + sagAmt };
-    if (!dense) ornament = { kind: "bead", at: { x: 0, y: 0 }, r: Math.max(3, width * 1.6) };
+    // ADR 0108 lat C: bead at cubic t=0.5 (midpoint). Using y-max instead
+    // pushed it to an endpoint on near-vertical branches (hidden by nodes).
+    if (!dense) ornament = { kind: "bead", at: cubicPoint({ p0, p1, p2, p3, width, jitter, kind: "cubic" }, 0.5), r: Math.max(3, width * 1.6) };
   } else if (args.style.family === "toy") {
     kind = "jointed";
     points = [p0, p1, p2, p3];
@@ -267,8 +336,31 @@ export function connectorGeometry(args: {
       ornament = { kind: "star", at: { x: p1.x + nx * (r + 3), y: p1.y + ny * (r + 3) }, r };
     }
   }
-  const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, ornament, points, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
-  if (geo.ornament?.kind === "bead") geo.ornament.at = cubicPoint(geo, 0.5);
+  let wobble: ConnectorGeometry["wobble"];
+  if (args.style.wobble) {
+    kind = "wobbly";
+    const dist = Math.hypot(p3.x - p0.x, p3.y - p0.y) || 1;
+    const dx = (p3.x - p0.x) / dist, dy = (p3.y - p0.y) / dist;
+    const nx = -dy, ny = dx;
+    const seeded = (k: string) => hash01(`${args.presetId}:${args.childId}:wob${k}`);
+    const tmp: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind: "cubic" };
+    const at = (tt: number) => cubicPoint(tmp, tt);
+    const amp = Math.min(6, Math.max(2, dist * 0.05));
+    const o1 = (seeded("1") - 0.3) * amp; // mostly one side
+    const oMid = (seeded("m") - 0.5) * amp * 0.6;
+    const o2 = -(seeded("2") - 0.3) * amp; // opposite side -> alternating
+    const off = (q: Pt, o: number): Pt => ({ x: q.x + nx * o, y: q.y + ny * o });
+    wobble = { c1: off(at(0.25), o1), mid: off(at(0.5), oMid), c2: off(at(0.75), o2) };
+  }
+  const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, ornament, points, wobble, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
+  if (args.style.taper && args.presetId === MEADOW_TAPER_PRESET && args.childDepth === 1 && geo.kind === "cubic") {
+    const wTip = width;
+    const wRoot = taperRootWidth(wTip);
+    if (cubicLength(geo) >= TAPER_MIN_LENGTH) {
+      const outline = taperOutline(geo, wRoot, wTip);
+      if (!outlineSelfIntersects(outline.points)) geo.taper = outline;
+    }
+  }
   if (args.labelOnLine) geo.shelf = shelfSegment(c, jitter);
   return geo;
 }
@@ -279,6 +371,7 @@ function fmt(n: number): string {
 
 /** SVG path `d` for one connector (rounding matches the export builders). */
 export function connectorPath(g: ConnectorGeometry): string {
+  if (g.kind === "wobbly" && g.wobble) return `M${fmt(g.p0.x)} ${fmt(g.p0.y)}Q${fmt(g.wobble.c1.x)} ${fmt(g.wobble.c1.y)} ${fmt(g.wobble.mid.x)} ${fmt(g.wobble.mid.y)}Q${fmt(g.wobble.c2.x)} ${fmt(g.wobble.c2.y)} ${fmt(g.p3.x)} ${fmt(g.p3.y)}`;
   if (g.kind === "straight" && g.points) return g.points.map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
   if (g.kind === "jointed" && g.points) return g.points.map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
   return `M${fmt(g.p0.x)} ${fmt(g.p0.y)}C${fmt(g.p1.x)} ${fmt(g.p1.y)} ${fmt(g.p2.x)} ${fmt(g.p2.y)} ${fmt(g.p3.x)} ${fmt(g.p3.y)}`;
@@ -305,4 +398,83 @@ export function cubicPoint(g: ConnectorGeometry, t: number): Pt {
     x: a * g.p0.x + b * g.p1.x + c * g.p2.x + d * g.p3.x,
     y: a * g.p0.y + b * g.p1.y + c * g.p2.y + d * g.p3.y,
   };
+}
+
+/** Lowest point (max screen y) of a cubic: scan 24 samples, then refine
+ *  around the best sample with the exact cubic formula. Pure/shared by all
+ *  renderers (Lantern bead). */
+export function cubicLowestPoint(g: ConnectorGeometry, samples = 24): { t: number; at: Pt } {
+  let bestT = 0; let bestY = -Infinity;
+  for (let i = 0; i <= samples; i++) {
+    const t = i / samples; const y = cubicPoint(g, t).y;
+    if (y > bestY) { bestY = y; bestT = t; }
+  }
+  let lo = Math.max(0, bestT - 1 / samples), hi = Math.min(1, bestT + 1 / samples);
+  for (let i = 0; i < 40; i++) {
+    const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+    if (cubicPoint(g, m1).y < cubicPoint(g, m2).y) lo = m1; else hi = m2;
+  }
+  const t = (lo + hi) / 2;
+  return { t, at: cubicPoint(g, t) };
+}
+
+/** Estimated cubic length by fixed sampling (ADR 0109 fallback gate). */
+export function cubicLength(g: ConnectorGeometry, samples = TAPER_SAMPLES): number {
+  let len = 0; let prev = cubicPoint(g, 0);
+  for (let i = 1; i <= samples; i++) { const q = cubicPoint(g, i / samples); len += Math.hypot(q.x - prev.x, q.y - prev.y); prev = q; }
+  return len;
+}
+function cubicDerivative(g: ConnectorGeometry, t: number): Pt {
+  const u = 1 - t;
+  return {
+    x: 3 * u * u * (g.p1.x - g.p0.x) + 6 * u * t * (g.p2.x - g.p1.x) + 3 * t * t * (g.p3.x - g.p2.x),
+    y: 3 * u * u * (g.p1.y - g.p0.y) + 6 * u * t * (g.p2.y - g.p1.y) + 3 * t * t * (g.p3.y - g.p2.y),
+  };
+}
+/** Closed filled outline: left offsets forward, right offsets back. Centreline endpoints p0/p3 unchanged. */
+export function taperOutline(g: ConnectorGeometry, wRoot: number, wTip: number, samples = TAPER_SAMPLES): TaperOutline {
+  const left: Pt[] = []; const right: Pt[] = [];
+  for (let i = 0; i <= samples; i++) {
+    const t = i / samples; const c = cubicPoint(g, t); const dv = cubicDerivative(g, t);
+    const len = Math.hypot(dv.x, dv.y) || 1;
+    const hw = taperWidthAt(wRoot, wTip, t) / 2;
+    const nx = -dv.y / len, ny = dv.x / len;
+    left.push({ x: c.x + nx * hw, y: c.y + ny * hw });
+    right.push({ x: c.x - nx * hw, y: c.y - ny * hw });
+  }
+  const points = [...left, ...right.reverse()];
+  return { wRoot, wTip, samples, points, d: taperPath(points) };
+}
+export function taperPath(points: readonly Pt[]): string {
+  return points.map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("") + "Z";
+}
+function orient(a: Pt, b: Pt, c: Pt): number { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
+function segsCross(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
+  const o1 = orient(a, b, c), o2 = orient(a, b, d), o3 = orient(c, d, a), o4 = orient(c, d, b);
+  return o1 !== 0 && o2 !== 0 && o3 !== 0 && o4 !== 0 && (o1 > 0) !== (o2 > 0) && (o3 > 0) !== (o4 > 0);
+}
+/** True if any non-adjacent edges of the closed polygon cross (ADR 0109 §2 fallback). */
+export function outlineSelfIntersects(points: readonly Pt[]): boolean {
+  const n = points.length;
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue;
+    if (segsCross(points[i], points[(i + 1) % n], points[j], points[(j + 1) % n])) return true;
+  }
+  return false;
+}
+/** Sampled polyline for PDF (shared geometry): straight/jointed use their
+ *  points, wobbly samples its two quadratics, cubic samples the Bézier. */
+export function connectorPoints(g: ConnectorGeometry, segments = 24): Pt[] {
+  if (g.points) return g.points;
+  if (g.kind === "wobbly" && g.wobble) {
+    const q = (a: Pt, c: Pt, b: Pt, t: number): Pt => { const u = 1 - t; return { x: u*u*a.x + 2*u*t*c.x + t*t*b.x, y: u*u*a.y + 2*u*t*c.y + t*t*b.y }; };
+    const out: Pt[] = [];
+    const half = Math.max(1, Math.floor(segments / 2));
+    for (let i = 0; i <= half; i++) out.push(q(g.p0, g.wobble.c1, g.wobble.mid, i / half));
+    for (let i = 1; i <= half; i++) out.push(q(g.wobble.mid, g.wobble.c2, g.p3, i / half));
+    return out;
+  }
+  const out: Pt[] = [];
+  for (let i = 0; i <= segments; i++) out.push(cubicPoint(g, i / segments));
+  return out;
 }

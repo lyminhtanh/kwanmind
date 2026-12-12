@@ -1,4 +1,5 @@
-import { TOPIC_SHAPE_IDS, type TopicShape } from "@/lib/mindmap";
+import type { TopicShape } from "@/lib/types";
+import { TOPIC_SHAPE_IDS } from "@/lib/types";
 
 interface Props {
   labels: Record<TopicShape, string>;

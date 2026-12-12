@@ -435,8 +435,14 @@ test("typing: caret keys move inside the editor; Alt+Enter splits at the caret a
   await expect(editor).toBeVisible();
   await expect(editor).toHaveValue("phần hai");
   expect(await page.locator(".km-node").count()).toBe(before + 1);
-  await editor.press("Control+Enter");
-  await expect(editor).toHaveCount(0);
+  // Alt+Enter sets the finishing guard (reset via setTimeout(0)); a
+  // Ctrl+Enter in that window is dropped, leaving the editor open so the
+  // following Ctrl+Z lands in the textarea instead of undoing the split.
+  // Re-press until the editor closes (same pattern as the outline test).
+  await expect.poll(async () => {
+    if (await editor.count()) await editor.press("Control+Enter");
+    return editor.count();
+  }).toBe(0);
   await page.keyboard.press("Control+Z");
   await expect.poll(() => page.locator(".km-node").count()).toBe(before);
   await expect(page.locator('[data-node-id="2"]')).toContainText("Miền Bắc");

@@ -6,10 +6,11 @@ import { applyStudyConfig, applySyncBilingualTopics, WEBMCP_STUDY_SCHEMA, WEBMCP
 import { parseStoredPomodoro } from "@/features/pomodoro/storage";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
+import type { MapState, Topic } from "@/lib/types";
+import { activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, withActiveState, effectiveShape, normalizePresetStampedShapes } from "@/lib/mindmap";
 import {autoLayout} from "@/lib/auto-layout";
 import {topDownLayout} from "@/lib/topdown-layout";
 import {balancedLayout} from "@/lib/balanced-layout";
-import {activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, withActiveState, type MapState, type Topic} from "@/lib/mindmap";
 import {parseMindmapDetailed, parseMindmapTextDetailed} from "@/lib/parse";
 import {type LibraryState} from "@/lib/library";
 import {cloneState, rootsOf} from "@/lib/tree";
@@ -24,7 +25,7 @@ import { flattenOutline } from "@/lib/outline-flatten";
 import { serializeMindmap } from "@/lib/serialize";
 import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot } from "@/lib/presentation";
 import { branchHulls, progressOf, visibleTopics } from "@/lib/visibility";
-import { connectorGeometry, connectorPath, starPoints, isLabelOnLine, shelfSegment, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE } from "@/lib/branch-geometry";
+import { connectorGeometry, connectorPath, connectorLineColor, labelTiltFor, starPoints, isLabelOnLine, shelfSegment, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE } from "@/lib/branch-geometry";
 import { setLibraryEntryLayout, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, liveEntries, setActiveLibraryEntry, MAX_LIBRARY_FOLDERS, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, TRASH_RETENTION_MS } from "@/lib/library";
 import { foldForSearch, searchOutline } from "@/lib/outline-search";
 import { localTodayISO } from "@/lib/due";
@@ -252,7 +253,7 @@ export function MindmapStudio() {
   const [userTemplates, setUserTemplates] = useState<UserTemplate[]>(() =>
     typeof window === "undefined" ? [] : loadUserTemplatesFromStorage(window.localStorage),
   );
-  const newTopicShapeRef = useRef<import("@/lib/mindmap").TopicShape | null>(null);
+  const newTopicShapeRef = useRef<import("@/lib/types").TopicShape | null>(null);
   const {
     view, setView, maxLevel, setMaxLevel, zoomLevel, setZoomLevel, stageView, setStageView,
     onlyUnfinished, setOnlyUnfinished, outlineSort, setOutlineSort, topicColorFilter, setTopicColorFilter,
@@ -263,7 +264,8 @@ export function MindmapStudio() {
     migrationNotice, dismissMigrationNotice,
   } = useCanvasStyles({ ui, view });
   useEffect(() => {
-    newTopicShapeRef.current = activePreset.defaultShape;
+    // ADR 0110: new topics are created with shape null (follow preset).
+    newTopicShapeRef.current = null;
   }, [activePreset]);
   const composingRef = useRef(false);
   const editComposingRef = useRef(false);
@@ -309,6 +311,21 @@ export function MindmapStudio() {
     try { return welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY)); } catch { return false; }
   });
   const locked = active.locked === true;
+  // ADR 0110 §2: on the FIRST preset change after this fix, topics stamped
+  // with the old preset's defaultShape become null (one commit/Undo step,
+  // only when something changes). Flag is per-device; locked maps skip it.
+  const choosePresetWithNormalization = (id: string) => {
+    if (id !== presetId && !locked && typeof window !== "undefined") {
+      try {
+        if (!window.localStorage.getItem("kwanmind.presetShape0110Normalized")) {
+          const normalized = normalizePresetStampedShapes(map, activePreset.defaultShape);
+          if (normalized !== map) commit(normalized);
+          window.localStorage.setItem("kwanmind.presetShape0110Normalized", "1");
+        }
+      } catch { /* preference storage unavailable: preset still changes */ }
+    }
+    choosePreset(id);
+  };
   const [lockedSync, setLockedSync] = useState(locked);
   if (lockedSync !== locked) {
     setLockedSync(locked);
@@ -658,6 +675,7 @@ export function MindmapStudio() {
     rect: t.shapeRect,
     pill: t.shapePill,
   };
+  const shapeDefaultLabel = `${t.shapeDefault} (${ui === "vi" ? activePreset.nameVi : activePreset.nameEn})`;
   const markWelcome = (kind: WelcomeSeen) => {
     setWelcomeSeen(true);
     try { window.localStorage.setItem(WELCOME_KEY, serializeWelcomeState(kind, new Date().toISOString())); } catch { /* device preference only */ }
@@ -2364,6 +2382,7 @@ export function MindmapStudio() {
         showSecond: !easyRead && maxLevel > 1,
         nodeImageBytes: await (await import("@/lib/node-image")).loadImageBytes(displayMap),
         presetId: activePreset.id,
+        defaultShape: activePreset.defaultShape,
         branchStyle: activePreset.branchStyle ?? DEFAULT_BRANCH_STYLE,
       });
       const url = URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" }));
@@ -2712,6 +2731,7 @@ export function MindmapStudio() {
       showSecond: !easyRead && maxLevel > 1,
       nodeImages: await (await import("@/lib/node-image")).loadImageDataUrls(displayMap),
       presetId: activePreset.id,
+      defaultShape: activePreset.defaultShape,
       branchStyle: activePreset.branchStyle ?? DEFAULT_BRANCH_STYLE,
     });
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
@@ -2893,7 +2913,7 @@ export function MindmapStudio() {
   }));
 
   const sheetAssigns = activeSheet ? assignBranchColors(displayMap.nodes, activeSheet) : null;
-  const lines: { d: string; id: number; width: number; shelf?: string; dash?: boolean; joints?: {x:number;y:number;r:number}[]; ornament?: {kind:string;x:number;y:number;r:number;points?:string} }[] = [];
+  const lines: { taperD?: string; d: string; id: number; width: number; shelf?: string; dash?: boolean; lineColor?: string; joints?: {x:number;y:number;r:number}[]; ornament?: {kind:string;x:number;y:number;r:number;points?:string} }[] = [];
   const descCounts = visibleDescendantCounts(visible);
   const branchStyle = activePreset.branchStyle ?? DEFAULT_BRANCH_STYLE;
   const depths = treeDepths(visible);
@@ -2919,9 +2939,10 @@ export function MindmapStudio() {
       presetId: activePreset.id,
       labelOnLine: onLineIds.has(n.id),
       isLeaf: childrenOf(displayMap, n.id).length === 0,
+      childDepth: depths.get(n.id) ?? 0,
     });
     const shelf = g.shelf ? `M${shelfSegment({ x: c.x, y: c.y, width: cSize.width, height: cSize.height }, g.jitter).x1} ${shelfSegment({ x: c.x, y: c.y, width: cSize.width, height: cSize.height }, g.jitter).y1}L${g.shelf.x2} ${g.shelf.y2}` : undefined;
-    lines.push({ d: connectorPath(g), id: n.id, width: g.width, shelf, dash: g.dash, joints: g.joints?.map((pt) => ({ x: pt.x, y: pt.y, r: Math.max(3, g.width * 1.6) })), ornament: g.ornament ? { kind: g.ornament.kind, x: g.ornament.at.x, y: g.ornament.at.y, r: g.ornament.r, ...(g.ornament.kind==="star" ? {points: starPoints(g.ornament.at, g.ornament.r).map(q=>`${Math.round(q.x*10)/10},${Math.round(q.y*10)/10}`).join(" ")} : {}) } : undefined });
+    lines.push({ taperD: g.taper?.d, d: connectorPath(g), id: n.id, width: g.width, shelf, dash: g.dash, lineColor: activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(n.id) ? connectorLineColor(branchStyle, depths.get(n.id) ?? 0, sheetAssigns.get(n.id)!.line, activeSheet.colors.line) : undefined, joints: g.joints?.map((pt) => ({ x: pt.x, y: pt.y, r: Math.max(3, g.width * 1.6) })), ornament: g.ornament ? { kind: g.ornament.kind, x: g.ornament.at.x, y: g.ornament.at.y, r: g.ornament.r, ...(g.ornament.kind==="star" ? {points: starPoints(g.ornament.at, g.ornament.r).map(q=>`${Math.round(q.x*10)/10},${Math.round(q.y*10)/10}`).join(" ")} : {}) } : undefined });
   }
   const crossPaths: string[] = [];
   for (const link of map.links) {
@@ -3576,7 +3597,7 @@ export function MindmapStudio() {
                         className="km-sheet-pick"
                         aria-pressed={presetId === sh.id}
                         title={sh.nameEn === sh.nameVi ? sh.nameVi : `${sh.nameVi} / ${sh.nameEn}`}
-                        onClick={() => choosePreset(sh.id)}
+                        onClick={() => choosePresetWithNormalization(sh.id)}
                       >
                         <span
                           className="km-sheet-prev"
@@ -4043,16 +4064,20 @@ export function MindmapStudio() {
                         : null}
                       {lines.flatMap((l, i) => (
                         [
+                        l.taperD ? (
+                          <path key={`l${i}`} className="km-taper" d={l.taperD} style={l.lineColor ? { fill: l.lineColor } : undefined} />
+                        ) : (
                         <path
                           key={`l${i}`}
                           className={l.dash ? "km-line dash" : "km-line"}
                           d={l.d}
                           strokeWidth={l.width}
-                          style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { stroke: sheetAssigns.get(l.id)!.line } : undefined}
-                        />,
-                        ...(l.shelf ? [<path key={`s${i}`} className="km-line km-shelf" d={l.shelf} strokeWidth={l.width} strokeLinecap="round" opacity={1} style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { stroke: sheetAssigns.get(l.id)!.line } : undefined} />] : []),
-                        ...(l.joints ? l.joints.map((j, jj) => <circle key={`j${i}-${jj}`} className="km-joint" cx={j.x} cy={j.y} r={j.r} style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { fill: sheetAssigns.get(l.id)!.line } : undefined} />) : []),
-                        ...(l.ornament ? [l.ornament.kind === "star" && l.ornament.points ? <polygon key={`o${i}`} className="km-star" points={l.ornament.points} style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { fill: sheetAssigns.get(l.id)!.line } : undefined} /> : <circle key={`o${i}`} className="km-bead" cx={l.ornament.x} cy={l.ornament.y} r={l.ornament.r} style={activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(l.id) ? { fill: sheetAssigns.get(l.id)!.line } : undefined} />] : []),
+                          style={l.lineColor ? { stroke: l.lineColor } : undefined}
+                        />
+                        ),
+                        ...(l.shelf ? [<path key={`s${i}`} className="km-line km-shelf" d={l.shelf} strokeWidth={l.width} strokeLinecap="round" opacity={1} style={l.lineColor ? { stroke: l.lineColor } : undefined} />] : []),
+                        ...(l.joints ? l.joints.map((j, jj) => <circle key={`j${i}-${jj}`} className="km-joint" cx={j.x} cy={j.y} r={j.r} style={l.lineColor ? { fill: l.lineColor } : undefined} />) : []),
+                        ...(l.ornament ? [l.ornament.kind === "star" && l.ornament.points ? <polygon key={`o${i}`} className="km-star" points={l.ornament.points} style={l.lineColor ? { fill: l.lineColor } : undefined} /> : <circle key={`o${i}`} className="km-bead" cx={l.ornament.x} cy={l.ornament.y} r={l.ornament.r} style={l.lineColor ? { fill: l.lineColor } : undefined} />] : []),
                         ]
                       ))}
                       {crossPaths.map((d, i) => (
@@ -4088,7 +4113,7 @@ export function MindmapStudio() {
                             "km-node",
                             mode !== "free" ? "auto" : "",
                             n.parent === 0 ? "root" : "",
-                            n.shape === "rect" ? "km-node--rect" : n.shape === "pill" ? "km-node--pill" : "",
+                            effectiveShape(n, activePreset.defaultShape) === "rect" ? "km-node--rect" : effectiveShape(n, activePreset.defaultShape) === "pill" ? "km-node--pill" : "",
                             n.image ? "km-node--with-image" : "",
                             onLineIds.has(n.id) ? "km-node--on-line" : "",
                             branchRoles.get(n.id) === "out" ? "branch-out" : branchRoles.get(n.id) === "ancestor" ? "branch-ancestor" : "",
@@ -4198,7 +4223,7 @@ export function MindmapStudio() {
                               <AttachmentIcon size={16} />{n.attachments.length}
                             </span>
                           ) : null}
-                          <div className="tx">
+                          <div className="tx" style={editing !== n.id && labelTiltFor(branchStyle, activePreset.id, n, depths.get(n.id) ?? 0) ? { transform: `rotate(${labelTiltFor(branchStyle, activePreset.id, n, depths.get(n.id) ?? 0)}deg)` } : undefined}>
                             {editing === n.id ? (
                               <NodeEditField
                                 nodeId={n.id}
@@ -4209,8 +4234,8 @@ export function MindmapStudio() {
                                 onFinish={finishEdit}
                                 onCancel={() => { guardFinishing(); cancelEdit(); }}
                                 onSplit={(pos) => { guardFinishing(); splitEdit(pos); }}
-                                onCommitSibling={() => { guardFinishing(); commitEditAddSibling(activePreset.defaultShape); }}
-                                onCommitChild={() => { guardFinishing(); commitEditAddChild(activePreset.defaultShape); }}
+                                onCommitSibling={() => { guardFinishing(); commitEditAddSibling(null); }}
+                                onCommitChild={() => { guardFinishing(); commitEditAddChild(null); }}
                                 onIndent={() => { guardFinishing(); commitEditIndent(); }}
                                 onOutdent={() => { guardFinishing(); commitEditOutdent(); }}
                                 onLearnEdit={() => { learnHint("edit"); }}
@@ -4431,7 +4456,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                                   <ShapePicker
                                     labels={shapeLabels}
                                     value={selTopic.shape ?? null}
-                                    noneLabel={t.shapeDefault}
+                                    noneLabel={shapeDefaultLabel}
                                     locked={locked}
                                     onPick={(id) => {
                                       commit(setTopicShape(map, sel, id));
@@ -4681,7 +4706,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onAddSibling={(id, value) => { if (locked || id === 1) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addSibling(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
                 onSplit={(id, left, right) => { if (locked || id === 1) return -1; const l = left.trim(); const r = right.trim(); const base = l ? setText(map, id, curLang, l) : map; const added = addSibling(base, id, curLang, r || "Ý mới"); if (added.id < 0) return -1; commit(added.state); return added.id; }}
                 keptPreviousLabel={t.outlineKeptPreviousText}
-                onAddChild={(id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang, undefined, activePreset.defaultShape); if (r.id < 0) return -1; commit(r.state); return r.id; }}
+                onAddChild={(id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang, undefined, null); if (r.id < 0) return -1; commit(r.state); return r.id; }}
                 onIndent={(id, value) => { if (locked) return false; const par = outlineIndentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
                 onOutdent={(id, value) => { if (locked) return false; const par = outlineOutdentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
                 onMove={(id, targetId) => { if (!locked) { commit(applyOutlineDrop(map, id, targetId)); learnHint("grip"); } }}
@@ -4871,6 +4896,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             onAttachFile={attachFile}
             onRemoveAttachment={removeAttachmentById}
             shapeValue={selected?.shape ?? null}
+            shapeDefaultLabel={shapeDefaultLabel}
             shapeLabels={shapeLabels}
             onPickShape={(id) => {
               if (selected && !locked) commit(setTopicShape(map, selected.id, id));
