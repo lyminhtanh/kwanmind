@@ -6,6 +6,15 @@ import { expect, test, type Page } from "@playwright/test";
 // Amended 2026-12-12: pressing empty canvas (pan) auto-hides the bar instead
 // of dimming it in place; re-tapping the node brings it back.
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded-welcome-seen")) {
+      localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      sessionStorage.setItem("seeded-welcome-seen", "1");
+    }
+  });
+});
+
 const measure = (page: Page) =>
   page.evaluate(() => {
     const nodeEl = document.querySelector('[data-node-id="25"]') as HTMLElement;

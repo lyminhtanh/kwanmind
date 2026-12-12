@@ -51,6 +51,7 @@ import { hasMediaRefs, parseTopicClipboard, serializeTopicBranch } from "@/lib/t
 import { basePathUrl } from "@/lib/base-path";
 import { presetChromeMismatch, resolveChromeTheme, type ThemeMode } from "@/lib/theme";
 import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
+import { ONBOARDING_KEY, initialOnboarding, loadOnboarding, saveOnboarding, type OnboardingEvent, type OnboardingState } from "@/lib/guide/onboarding";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import {
   loadUserTemplatesFromStorage,
@@ -68,6 +69,10 @@ import type { GoalId } from "@/lib/guide/first-map";
 
 const GuidePanel = dynamic(
   () => import("./studio/GuidePanel").then((m) => m.GuidePanel),
+  { ssr: false },
+);
+const OnboardingCard = dynamic(
+  () => import("./studio/OnboardingCard").then((m) => m.OnboardingCard),
   { ssr: false },
 );
 import {
@@ -310,6 +315,31 @@ export function MindmapStudio() {
   const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => {
     try { return welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY)); } catch { return false; }
   });
+  // New-user onboarding (PO-O1..O10, ADR 0111): absorbs the ADR 0049 welcome
+  // seen-state on first load (PO-O10) — a seen welcome never re-shows the flow.
+  const [obState, setObState] = useState<OnboardingState>(() => {
+    const loaded = loadOnboarding();
+    if (!loaded.existed) {
+      try {
+        const rawWelcome = window.localStorage.getItem(WELCOME_KEY);
+        const seen = rawWelcome ? (() => { try { const j = JSON.parse(rawWelcome); return j && (j.seen === "dismissed" || j.seen === "acted") ? j.seen : null; } catch { return null; } })() : null;
+        if (seen) {
+          const absorbed: OnboardingState = {
+            ...initialOnboarding(loaded.state.lang),
+            step: "done",
+            completed: seen === "acted" ? ["firstMap"] : [],
+            skipped: seen === "acted" ? [] : ["theme", "stylesheet", "sample", "firstMap"],
+            sampleViewed: seen === "acted", sampleDismissed: seen === "dismissed",
+            firstMapStarted: seen === "acted",
+          };
+          saveOnboarding(absorbed);
+          return absorbed;
+        }
+      } catch { /* fall through to fresh state */ }
+    }
+    return loaded.state;
+  });
+  const [obCollapsed, setObCollapsed] = useState(false);
   const locked = active.locked === true;
   // ADR 0110 §2: on the FIRST preset change after this fix, topics stamped
   // with the old preset's defaultShape become null (one commit/Undo step,
@@ -834,6 +864,27 @@ export function MindmapStudio() {
     reviewNothing: t.reviewNothing,
     commit,
   });
+  const obBusyRef = useRef(false);
+  const obStateRef = useRef(obState);
+  const runObEvent = useCallback(async (ev: OnboardingEvent) => {
+    if (obBusyRef.current) return;
+    obBusyRef.current = true;
+    try {
+      const mod = await import("@/lib/guide/onboarding-machine");
+      const next = await mod.runOnboarding(obStateRef.current, ev, {
+        applyTheme: (choice) => { setTheme(choice === "system" ? "auto" : choice === "contrast" ? "dark" : choice); },
+        applyStylesheet: (id) => { choosePresetWithNormalization(id); },
+        openSample: () => undefined,
+        startFirstMap: () => { markWelcome("acted"); setGuideOpen(true); },
+      });
+      obStateRef.current = next;
+      setObState(next);
+      saveOnboarding(next);
+    } catch { /* machine load failure leaves state untouched */ }
+    finally { obBusyRef.current = false; }
+  }, [setTheme, choosePresetWithNormalization, setGuideOpen]);
+  useEffect(() => { obStateRef.current = obState; }, [obState]);
+
   const pomodoroCommitRef = useRef(commit);
   useEffect(() => {
     pomodoroMapRef.current = map;
@@ -2038,6 +2089,7 @@ export function MindmapStudio() {
 
   const clampZoom = clampManualZoom;
   const onStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    setObCollapsed(true);
     if (presentation) {
       pokePresentChrome();
       if (e.pointerType !== "mouse") {
@@ -2959,7 +3011,14 @@ export function MindmapStudio() {
   }
 
   // Welcome line is the single active hint while visible (ADR 0049): smart hints stay suppressed.
-  const showWelcome = !welcomeSeen && view === "map" && !focusMode && !presentation;
+  const obEligible = view === "map" && !focusMode && !presentation && !lib.entries.some((e) => e.id !== "sample" && !e.trashedAt);
+  const obActive = obEligible && obState.step !== "done" && obState.step !== "idle";
+  useEffect(() => {
+    if (obEligible && obState.step === "idle") void runObEvent({ type: "START" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [obEligible, obState.step]);
+  const showWelcome = !welcomeSeen && !obActive && view === "map" && !focusMode && !presentation;
+
   // Sample-map signpost (#7): unlike the dismissible welcome line, this label
   // stays on the canvas while the bundled sample map is open, so nobody mistakes
   // it for their own finished map; its button adds a topic in one tap (no double-tap).
@@ -3638,6 +3697,21 @@ export function MindmapStudio() {
                     {activePreset.tone === "dark" ? t.stylesheetChromeHintDark : t.stylesheetChromeHintLight}
                   </p>
                 ) : null}
+                <button
+                  type="button"
+                  className={`km-togrow`}
+                  data-testid="onboarding-replay"
+                  onClick={() => {
+                    try { window.localStorage.removeItem(ONBOARDING_KEY); } catch { /* preference only */ }
+                    const fresh = initialOnboarding(ui);
+                    obStateRef.current = fresh;
+                    setObState(fresh);
+                    setObCollapsed(false);
+                    void runObEvent({ type: "START" });
+                  }}
+                >
+                  <span>{t.obReplay}</span>
+                </button>
                 <>
                 <span className="km-sep km-seph" aria-hidden="true" />
                 <div className="km-lb">{t.layoutGroup} · {t.scopeThisMap}</div>
@@ -5151,10 +5225,21 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           <button type="button" className="km-samplechip-btn" disabled={locked} onClick={() => { markWelcome("acted"); addChildAndEdit(sel); }}>
             {t.addFirstTopic}
           </button>
-          <button type="button" className="km-samplechip-close" aria-label={t.closePanel} onClick={() => setSampleChipClosed(true)}>
+          <button type="button" className="km-samplechip-close" aria-label={t.closePanel} onClick={() => { setSampleChipClosed(true); if (obStateRef.current.step === "sample") void runObEvent({ type: "DISMISS_SAMPLE" }); }}>
             {"×"}
           </button>
         </div>
+      ) : null}
+      {obActive ? (
+        <OnboardingCard
+          state={obState}
+          t={t}
+          lang={ui}
+          mismatch={stylesheetMismatch}
+          collapsed={obCollapsed}
+          onCollapsedChange={setObCollapsed}
+          onEvent={(ev) => void runObEvent(ev)}
+        />
       ) : null}
       {showWelcome ? (
         <div className="km-welcome" role="status">

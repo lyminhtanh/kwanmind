@@ -5,6 +5,15 @@ test.use({ hasTouch: true, isMobile: true });
 // ADR 0058: at <=480px Thư viện + ⋯ stay visible/labelled/>=48px, FAB sits above
 // the dock, touch inputs compute >=16px, nodes >=44px, outline targets >=48px.
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded-welcome-seen")) {
+      localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      sessionStorage.setItem("seeded-welcome-seen", "1");
+    }
+  });
+});
+
 test("481-899px first load: root+level-1 readable zoom, not fit-all (PO4, amend ADR 0024)", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto("/");

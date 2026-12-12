@@ -295,7 +295,16 @@ test("help opens the assistant guide from the ⋯ menu and from the ? key (ADR 0
 
 test("first-open welcome line shows once, suppresses smart hints, dismiss persists", async ({ page }) => {
   await page.goto("/");
-  await page.evaluate(() => localStorage.removeItem("kwanmind.welcome.v1"));
+  // ADR 0111: onboarding absorbs the welcome seen-state and the welcome line
+  // no longer renders while onboarding is active. Seed onboarding done so
+  // this test still covers the legacy welcome layer it names.
+  await page.evaluate(() => {
+    localStorage.removeItem("kwanmind.welcome.v1");
+    localStorage.setItem("kwanmind.onboarding.v1", JSON.stringify({
+      v: 1,
+      state: { v: 1, step: "done", completed: ["theme", "stylesheet", "sample", "firstMap"], skipped: [], themeChoice: null, stylesheetChoice: null, sampleViewed: false, sampleDismissed: false, firstMapStarted: false, history: ["done"], error: null, lang: "vi" },
+    }));
+  });
   await page.reload();
   const welcome = page.locator(".km-welcome");
   await expect(welcome).toBeVisible();
@@ -314,7 +323,14 @@ test("first-open welcome line shows once, suppresses smart hints, dismiss persis
 
 test("editing a topic marks the welcome acted and it stays gone", async ({ page }) => {
   await page.goto("/");
-  await page.evaluate(() => localStorage.removeItem("kwanmind.welcome.v1"));
+  // ADR 0111: seed onboarding done (see above) so the welcome line renders.
+  await page.evaluate(() => {
+    localStorage.removeItem("kwanmind.welcome.v1");
+    localStorage.setItem("kwanmind.onboarding.v1", JSON.stringify({
+      v: 1,
+      state: { v: 1, step: "done", completed: ["theme", "stylesheet", "sample", "firstMap"], skipped: [], themeChoice: null, stylesheetChoice: null, sampleViewed: false, sampleDismissed: false, firstMapStarted: false, history: ["done"], error: null, lang: "vi" },
+    }));
+  });
   await page.reload();
   await expect(page.locator(".km-welcome")).toBeVisible();
   await page.locator('[data-node-id="2"]').dblclick();

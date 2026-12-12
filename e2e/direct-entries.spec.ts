@@ -2,8 +2,17 @@ import { expect, test } from "@playwright/test";
 
 // ADR 0077/0086: theme picker on the header; read-aloud entry in the ⋯ menu.
 test("header gam màu button opens a picker menu instead of cycling", async ({ page }) => {
+  // ADR 0111: first run shows onboarding instead of the welcome line, so
+  // seed onboarding done — there is no "Đã hiểu" button to dismiss anymore
+  // (an unbounded click().catch() here would burn the whole test timeout).
+  await page.addInitScript(() => {
+    localStorage.setItem("kwanmind.onboarding.v1", JSON.stringify({
+      v: 1,
+      state: { v: 1, step: "done", completed: ["theme", "stylesheet", "sample", "firstMap"], skipped: [], themeChoice: null, stylesheetChoice: null, sampleViewed: false, sampleDismissed: false, firstMapStarted: false, history: ["done"], error: null, lang: "vi" },
+    }));
+    localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+  });
   await page.goto("/");
-  await page.getByRole("button", { name: "Đã hiểu" }).click().catch(() => {});
   const btn = page.locator("header").getByTestId("theme-quick-toggle");
   await expect(btn).toBeVisible();
   await expect(btn).toHaveAttribute("aria-label", /Gam màu/);
