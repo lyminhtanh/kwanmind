@@ -10,6 +10,9 @@ import {
   shelfSegment,
   treeDepths,
   visibleDescendantCounts,
+  connectorPath,
+  cubicPoint,
+  ORNAMENT_MAX_DESCENDANTS,
 } from "./branch-geometry.ts";
 import { BUILTIN_STYLESHEETS, builtinStylesheetById, hexLuminance, presetPreview } from "./builtin-stylesheets.ts";
 
@@ -167,5 +170,61 @@ test("ADR 0108 lat B: variant is preset data only, never a Topic field", () => {
   assert.ok(!topicKeys.includes("labelOnLine") && !topicKeys.includes("variant"));
   for (const s of BUILTIN_STYLESHEETS) {
     if (s.branchStyle?.labelOnLine) assert.ok(["meadow-wind", "steamboat-ink"].includes(s.id), s.id);
+  }
+});
+
+test("ADR 0108 lat C: Lantern drooping swag + bead at t=0.5 + dotted leaf, endpoints fixed", () => {
+  const st = builtinStylesheetById("lantern-night").branchStyle;
+  assert.equal(st.family, "lantern"); assert.equal(st.dashLeaf, true);
+  const base = { parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:11, descendantCount:0, style:st, presetId:"lantern-night" };
+  const leaf = connectorGeometry({...base, isLeaf:true});
+  const inner = connectorGeometry({...base, isLeaf:false});
+  const plain = connectorGeometry({...base, style:{...st, family:undefined, dashLeaf:false}, isLeaf:true});
+  assert.equal(leaf.kind, "cubic");
+  assert.deepEqual(leaf.p0, plain.p0); assert.deepEqual(leaf.p3, plain.p3);
+  assert.ok(leaf.p1.y > plain.p1.y || leaf.p2.y > plain.p2.y, "sag moves controls down");
+  assert.ok(leaf.jitter.sag >= 0 && leaf.jitter.sag < 1);
+  assert.deepEqual(leaf.ornament.at, cubicPoint(leaf, 0.5));
+  assert.equal(leaf.ornament.kind, "bead");
+  assert.equal(leaf.dash, true); assert.equal(inner.dash, false);
+  // deterministic: same seed -> same geometry
+  assert.deepEqual(connectorGeometry({...base, isLeaf:true}), leaf);
+  // dense stop condition: ornament dropped, shape/dash remain
+  const dense = connectorGeometry({...base, descendantCount: ORNAMENT_MAX_DESCENDANTS + 1, isLeaf:true});
+  assert.equal(dense.ornament, undefined); assert.equal(dense.dash, true);
+});
+
+test("ADR 0108 lat C: Toy jointed polyline + ball joints at origin/elbows", () => {
+  const st = builtinStylesheetById("toy-room").branchStyle;
+  const g = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:3, descendantCount:2, style:st, presetId:"toy-room" });
+  assert.equal(g.kind, "jointed");
+  assert.deepEqual(g.points, [g.p0, g.p1, g.p2, g.p3]);
+  assert.deepEqual(g.joints, [g.p0, g.p1, g.p2]);
+  assert.ok(connectorPath(g).startsWith("M") && (connectorPath(g).match(/L/g) ?? []).length === 3);
+  assert.ok(!connectorPath(g).includes("C"));
+  assert.equal(g.ornament, undefined); assert.ok(!g.dash);
+});
+
+test("ADR 0108 lat C: Headquarters straight + star at midpoint; Royal/Steamboat width-only cubic", () => {
+  const hq = builtinStylesheetById("headquarters").branchStyle;
+  const g = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:5, descendantCount:0, style:hq, presetId:"headquarters" });
+  assert.equal(g.kind, "straight");
+  assert.deepEqual(g.points, [g.p0, g.p3]);
+  assert.deepEqual(g.ornament.at, { x:(g.p0.x+g.p3.x)/2, y:(g.p0.y+g.p3.y)/2 });
+  assert.equal(g.ornament.kind, "star");
+  assert.ok(!connectorPath(g).includes("C"));
+  const dense = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:5, descendantCount:99, style:hq, presetId:"headquarters" });
+  assert.equal(dense.ornament, undefined); assert.equal(dense.kind, "straight");
+  for (const [id, w] of [["royal-twilight",1.2],["steamboat-ink",2.5]]) {
+    const st = builtinStylesheetById(id).branchStyle;
+    assert.equal(st.family, undefined, id);
+    const gg = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:9, descendantCount:0, style:st, presetId:id });
+    assert.equal(gg.kind, "cubic"); assert.equal(gg.width, w); assert.equal(gg.ornament, undefined); assert.ok(!gg.dash);
+  }
+  // presets outside lat C families are unaffected
+  for (const id of ["bright-white","meadow-wind","forest"]) {
+    const st = builtinStylesheetById(id).branchStyle ?? { wMin:2,wBase:2,wMax:2,jitter:false };
+    const gg = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:9, descendantCount:0, style:st, presetId:id, isLeaf:true });
+    assert.equal(gg.kind, "cubic", id); assert.equal(gg.ornament, undefined, id); assert.ok(!gg.dash, id);
   }
 });

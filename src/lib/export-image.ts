@@ -188,10 +188,13 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
       style: branchStyle,
       presetId: opts.presetId ?? "",
       labelOnLine: onLineIds.has(n.id),
+      isLeaf: childrenOf(state, n.id).length === 0,
     });
     parts.push(
-      `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="${fmt(g.width)}" opacity="0.7"/>`,
+      `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="${fmt(g.width)}" opacity="0.7"${g.dash ? ` stroke-dasharray="0.1 6" stroke-linecap="round"` : ""}/>`,
     );
+    for (const j of g.joints ?? []) parts.push(`<circle cx="${fmt(j.x)}" cy="${fmt(j.y)}" r="${fmt(Math.max(3, g.width * 1.6))}" fill="${connectorStroke(palette, assigns?.get(n.id))}" opacity="0.85"/>`);
+    if (g.ornament) parts.push(`<circle cx="${fmt(g.ornament.at.x)}" cy="${fmt(g.ornament.at.y)}" r="${fmt(g.ornament.r)}" fill="${connectorStroke(palette, assigns?.get(n.id))}" opacity="0.85"/>`);
     if (g.shelf) parts.push(`<line x1="${fmt(g.shelf.x1)}" y1="${fmt(g.shelf.y1)}" x2="${fmt(g.shelf.x2)}" y2="${fmt(g.shelf.y2)}" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="${fmt(g.width)}" stroke-linecap="round"/>`);
   }
 
