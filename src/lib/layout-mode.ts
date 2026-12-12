@@ -4,8 +4,9 @@
 // the barrel-removal slice. Avoids the topic-color (#305) and library
 // (#306) regions being edited in open PRs.
 
-import type { Topic } from "./mindmap.ts";
+import type { Topic } from "./types.ts";
 import { NODE_W } from "./mindmap.ts";
+
 import { NODE_H, nodeSizeFor, type NodeSize, type NodeSizeOptions } from "./node-size.ts";
 import { NODE_IMAGE_H } from "./node-media.ts";
 

@@ -5,7 +5,7 @@
 // no script). Loaded only via dynamic import() when the user opens Publish;
 // rollback = pin `enabledWhen` to false (ADR 0027). Never carries progress,
 // sync/cloud state, or keys (ADR 0018/0037 precedent).
-import type { LangMap, MapState } from "./mindmap.ts";
+import type { LangMap, MapState } from "./types.ts";
 import { buildSharePayload } from "./share-link.ts";
 
 export const PUBLISH_FORMAT_VERSION = 1;

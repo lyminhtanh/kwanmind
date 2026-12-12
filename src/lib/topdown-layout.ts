@@ -1,7 +1,8 @@
 // ADR 0097 slice 20: topDownLayoutOne extracted verbatim from ./mindmap.ts.
 import { getTopic, childrenOf } from "./tree.ts";
 import { AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, nodeSizeFor, type NodeSize } from "./node-size.ts";
-import type { AutoLayoutOptions, MapState, Topic } from "./mindmap.ts";
+import type { AutoLayoutOptions } from "./mindmap.ts";
+import type { MapState, Topic } from "./types.ts";
 
 /**
  * Lay topics out top-to-bottom (PO-LAY3, ADR 0030): the transpose of

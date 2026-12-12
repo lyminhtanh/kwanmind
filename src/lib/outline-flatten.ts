@@ -3,7 +3,8 @@
 // it temporarily until the barrel-removal slice.
 
 import { childrenOf } from "./tree.ts";
-import { rootsOf, type MapState, type Topic } from "./mindmap.ts";
+import { rootsOf } from "./mindmap.ts";
+import type { MapState, Topic } from "./types.ts";
 
 /**
  * Depth-first order for the outline view. With `onlyUnfinished`, a topic

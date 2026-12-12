@@ -1,7 +1,5 @@
-import {
-  addTopic, childrenOf, descendantsOf, getTopic, moveTopic, removeTopics, setText,
-  type LangMap, type MapState,
-} from "./mindmap.ts";
+import { addTopic, childrenOf, descendantsOf, getTopic, moveTopic, removeTopics, setText } from "./mindmap.ts";
+import type { LangMap, MapState } from "./types.ts";
 
 /**
  * ADR 0050 §4/§6 slice C (v2): `restructure_branches` pure logic (move/merge/split).

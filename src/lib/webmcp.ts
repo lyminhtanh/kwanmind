@@ -1,12 +1,9 @@
-import {
-  addTopic, childrenOf, getTopic, moveTopic, normalizeExternalUrl,
-  setDefinition, setDue, setText, setTopicColor, setTopicIcon, setTopicShape, setTopicUrl,
-  type MapState, type TopicColor,
-} from "./mindmap.ts";
+import { addTopic, childrenOf, getTopic, moveTopic, normalizeExternalUrl, setDefinition, setDue, setText, setTopicColor, setTopicIcon, setTopicShape, setTopicUrl, type TopicColor } from "./mindmap.ts";
+import type { MapState } from "./types.ts";
 import { isValidDueDate } from "./due.ts";
 import { TOPIC_ICON_IDS } from "./topic-icon-paths.ts";
 import { TOPIC_COLOR_IDS } from "./topic-color.ts";
-import { TOPIC_SHAPE_IDS } from "./mindmap.ts";
+import { TOPIC_SHAPE_IDS } from "./types.ts";
 
 export const WEBMCP_STORAGE_KEY = "kwanmind.webmcp.v1";
 export const WEBMCP_MAX_ITEMS = 20;
