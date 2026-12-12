@@ -2,8 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 // ADR 0104 slice 2 (supersedes ADR 0060 mobile docking): the contextual bar
 // anchors to the selected node at every width (above, flipping below at the
-// top edge), never covers the node's centre click point, follows pan/zoom,
-// and dims while panning.
+// top edge), never covers the node's centre click point, follows pan/zoom.
+// Amended 2026-12-12: pressing empty canvas (pan) auto-hides the bar instead
+// of dimming it in place; re-tapping the node brings it back.
 
 const measure = (page: Page) =>
   page.evaluate(() => {
@@ -53,19 +54,23 @@ test("ADR 0104 slice 2: floatbar anchors to node, centre stays clickable, dims w
   const nodeIdBefore = await page.locator('[data-node-id="25"]').getAttribute("data-node-id");
   expect(nodeIdBefore).toBe("25");
 
-  // Pan by touch on empty stage: floatbar dims (km-panning) mid-pan, restores after.
+  // Pan by touch on empty stage: floatbar auto-hide (2026-12-12) — a press
+  // on empty canvas disarms it at once and it stays hidden after the pan;
+  // tapping the node again re-arms it (selection never changed).
   const stage = await page.locator(".km-stage").boundingBox();
   if (!stage) throw new Error("stage missing");
   const px = stage.x + 60, py = stage.y + 80;
   await firePointer(page, "pointerdown", 77, px, py);
   await firePointer(page, "pointermove", 77, px + 100, py + 20);
   await page.waitForTimeout(250);
-  const mid = await measure(page);
-  expect(mid.opacity, "floatbar dims to --branch-dim while panning").toBeLessThan(0.5);
+  await expect(page.locator(".km-floatbar")).toHaveCount(0);
   await firePointer(page, "pointerup", 77, px + 100, py + 20);
   await page.waitForTimeout(300);
+  await expect(page.locator(".km-floatbar")).toHaveCount(0);
+  await page.locator('[data-node-id="25"]').click({ force: true });
+  await expect(page.locator(".km-floatbar")).toBeVisible();
   const after = await measure(page);
-  expect(after.opacity, "floatbar restores after pan release").toBeGreaterThan(0.9);
+  expect(after.opacity, "floatbar restores after re-tapping the node").toBeGreaterThan(0.9);
   expect(after.overlapsNode, "floatbar still clear of node after pan").toBe(false);
   expect(after.centreHitsNode).toBe(true);
 });
