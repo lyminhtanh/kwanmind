@@ -12,6 +12,7 @@ import {
 import { builtinStylesheetById, type BuiltinStylesheet } from "@/lib/builtin-stylesheets";
 import type { StyleSheet } from "@/lib/style-sheet";
 import type { UiLang } from "./strings";
+import { applyChromeForPreset } from "@/lib/theme";
 
 const CANVAS_VARS: [string, Exclude<keyof CanvasStyleColors, "hullLine" | "hullFill">][] = [
   ["--stage-bg", "bg"],
@@ -92,6 +93,12 @@ export function useCanvasStyles(args: { ui: UiLang; view: "map" | "outline" }) {
     setPresetOverride(id);
     saveCanvasStyles(selectCanvasStyle(canvasStylesState, id));
   };
+
+  // ADR 0106: while Theme is auto/unstated the chrome follows this preset's
+  // tone immediately; an explicit Theme ignores it. Never writes Theme storage.
+  useEffect(() => {
+    applyChromeForPreset(activePreset.tone);
+  }, [activePreset.tone]);
 
   useEffect(() => {
     const el = document.querySelector("[data-km-stage]") as HTMLElement | null;

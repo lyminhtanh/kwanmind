@@ -127,7 +127,7 @@ import { branchFocusRoles } from "@/lib/branch-focus";
 import { minimapMaxForViewport, minimapModel, minimapPointToMap, shouldShowMinimap } from "@/lib/minimap";
 import { hasMediaRefs, parseTopicClipboard, serializeTopicBranch } from "@/lib/topic-clipboard";
 import { basePathUrl } from "@/lib/base-path";
-import { type ThemeMode } from "@/lib/theme";
+import { presetChromeMismatch, resolveChromeTheme, type ThemeMode } from "@/lib/theme";
 import { WELCOME_KEY, serializeWelcomeState, welcomeIsSeen, type WelcomeSeen } from "@/lib/welcome";
 import { TEMPLATE_INDEX } from "@/lib/templates/templates";
 import {
@@ -706,7 +706,14 @@ export function MindmapStudio() {
     setLibEdited, setIoOpen, setIoText, setIoErr, setIoMsg,
     shareSaved: t.shareSaved,
   });
-  const themeAutoLabel = systemDark ? t.themeAutoDark : t.themeAutoLight;
+  const chromeResolution = resolveChromeTheme(theme, activePreset.tone, systemDark);
+  // ADR 0106: in preset-driven mode the System label names the real chrome
+  // side (from the preset), not the OS side.
+  const themeAutoLabel =
+    chromeResolution.drivenBy === "preset"
+      ? chromeResolution.effective === "dark" ? t.themeAutoPresetDark : t.themeAutoPresetLight
+      : systemDark ? t.themeAutoDark : t.themeAutoLight;
+  const stylesheetMismatch = presetChromeMismatch(theme, activePreset.tone);
   const themeLabel =
     theme === "auto" ? themeAutoLabel : theme === "light" ? t.themeLight : t.themeDark;
   const iconLabels: Record<TopicIconId, string> = {
@@ -3714,6 +3721,11 @@ export function MindmapStudio() {
                     );
                   })}
                 </div>
+                {stylesheetMismatch ? (
+                  <p className="km-hint" data-testid="stylesheet-chrome-hint">
+                    {activePreset.tone === "dark" ? t.stylesheetChromeHintDark : t.stylesheetChromeHintLight}
+                  </p>
+                ) : null}
                 <>
                 <span className="km-sep km-seph" aria-hidden="true" />
                 <div className="km-lb">{t.layoutGroup} · {t.scopeThisMap}</div>
