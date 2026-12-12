@@ -17,6 +17,7 @@ interface Props {
   onZoomOut: () => void;
   onZoomMenuOpenChange?: (open: boolean) => void;
   onZoomIn: () => void;
+  onZoom100?: () => void;
   onFit: () => void;
   onRoot: () => void;
   rootDisabledReason?: string;
@@ -56,6 +57,7 @@ export function Dock({
   onZoomOut,
   onZoomMenuOpenChange,
   onZoomIn,
+  onZoom100,
   onFit,
   onRoot,
   rootDisabledReason,
@@ -65,7 +67,6 @@ export function Dock({
   zoomLevel = 1,
 }: Props) {
   const [zoomOpen, setZoomOpen] = useState(false);
-  const [blockedNote, setBlockedNote] = useState<string | null>(null);
   const undoReason = undoDisabled ? t.undoNoneReason : null;
   const redoReason = redoDisabled ? t.redoNoneReason : null;
   const zoomBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -88,23 +89,25 @@ export function Dock({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [zoomOpen]);
+  // ADR 0116 (audit B-bottombar #1): Undo/Redo use NATIVE disabled when
+  // their stack is empty — not clickable, out of tab order, reason carried
+  // by aria-label/title. (Other blocked buttons keep the aria-disabled
+  // convention per GLOSSARY "Nút bị chặn".)
   const undoProps = {
-    "aria-disabled": undoDisabled || undefined,
+    disabled: undoDisabled,
     "aria-label": undoReason ? `${t.undone} — ${undoReason}` : t.undone,
     title: undoReason ?? `${t.undone} (Ctrl/⌘+Z)`,
-    onClick: () => { if (undoDisabled) setBlockedNote(undoReason); else onUndo(); },
+    onClick: onUndo,
   };
   const redoProps = {
-    "aria-disabled": redoDisabled || undefined,
+    disabled: redoDisabled,
     "aria-label": redoReason ? `${t.redone} — ${redoReason}` : t.redone,
     title: redoReason ?? `${t.redone} (Ctrl/⌘+Shift+Z)`,
-    onClick: () => { if (redoDisabled) setBlockedNote(redoReason); else onRedo(); },
+    onClick: onRedo,
   };
-  const note = blockedNote ? <div className="km-dock-blocked" role="status">{blockedNote}</div> : null;
   if (collapsed) {
     return (
       <div className="km-dockw km-dockw-collapsed">
-        {note}
         <div className="km-dock km-dock-collapsed" role="toolbar" aria-label={t.dockControls}>
           {/* Audit B-mobile #5: in the collapsed pill on narrow screens a
               disabled Undo/Redo is hidden instead of occupying dead space;
@@ -112,14 +115,13 @@ export function Dock({
           {!(narrowDock && undoDisabled) ? <button className="km-dock-undo" {...undoProps}><span aria-hidden="true">{"↶"}</span><span className="km-docklab">{t.undone}</span></button> : null}
           {!(narrowDock && redoDisabled) ? <button className="km-dock-redo" {...redoProps}><span aria-hidden="true">{"↷"}</span><span className="km-docklab">{t.redone}</span></button> : null}
           <button className="km-dock-fit" aria-label={t.fitTip} title={t.fitTip} onClick={onFit}><FitIcon /><span className="km-docklab">{t.fit}</span></button>
-          <button className="km-dock-expand" aria-label={t.showToolbar} title={t.showToolbar} aria-expanded={false} onClick={() => onCollapsedChange?.(false)}><span aria-hidden="true">{"⌃"}</span><span className="km-docklab">{t.showToolbar}</span></button>
+          <button className="km-dock-expand" aria-label={t.showToolbar} title={t.showToolbar} aria-expanded={false} onClick={() => onCollapsedChange?.(false)}><span className="km-docklab">{t.showToolbar}</span></button>
         </div>
       </div>
     );
   }
   return (
     <div className="km-dockw">
-      {note}
       <div className={narrowDock ? "km-dock km-dock-narrow" : "km-dock"} role="toolbar" aria-label={t.dockControls}>
         <button className="km-dock-undo" {...undoProps}>
           <span aria-hidden="true">{"↶"}</span>
@@ -129,21 +131,6 @@ export function Dock({
           <span aria-hidden="true">{"↷"}</span>
           <span className="km-docklab">{t.redone}</span>
         </button>
-        {mini || detailInMore ? null : (
-        <div className="km-detailcol">
-        <div className="km-seg" role="group" aria-label={t.detailLevel} title={t.levelDetailNote}>
-          <button className={maxLevel === 1 ? "on" : ""} aria-pressed={maxLevel === 1} title={`${t.levelGonTip} — ${t.levelDetailNote}`} onClick={() => onLevel(1)}>
-            {t.short}
-          </button>
-          <button className={maxLevel === 2 ? "on" : ""} aria-pressed={maxLevel === 2} title={`${t.levelDetailTip} — ${t.levelDetailNote}`} onClick={() => onLevel(2)}>
-            {t.details}
-          </button>
-          <button className={maxLevel === 3 ? "on" : ""} aria-pressed={maxLevel === 3} title={`${t.levelFullTip} — ${t.levelDetailNote}`} onClick={() => onLevel(3)}>
-            {t.full}
-          </button>
-        </div>
-        </div>
-        )}
         {mini || easy ? (
           <div className="km-seg" role="group" aria-label={t.zoomGroup}>
             <button aria-label={t.zoomOut} onClick={onZoomOut}>
@@ -182,7 +169,7 @@ export function Dock({
                 aria-expanded={zoomOpen}
                 onClick={() => setZoomOpen((v) => !v)}
               >
-                {"⋯"}<span className="km-docklab">{narrowDock ? t.zoomGroup : `${t.zoomGroup} · ${Math.round(zoomLevel * 100)}%`}</span>
+                <span className="km-docklab">{narrowDock ? t.zoomGroup : `${t.zoomGroup} · ${Math.round(zoomLevel * 100)}%`}</span>
               </button>
               {zoomOpen ? (
                 <>
@@ -203,6 +190,8 @@ export function Dock({
                       ) : null}
                       <button onClick={() => onZoomIn()}>{"＋ "}{t.zoomIn}</button>
                       <button onClick={() => onZoomOut()}>{"− "}{narrowDock ? t.zoomOutNarrow : t.zoomOut}</button>
+                      <button onClick={() => { onFit(); setZoomOpen(false); }}>{t.fitTip}</button>
+                      {onZoom100 ? <button onClick={() => { onZoom100(); setZoomOpen(false); }}>{t.zoom100}</button> : null}
                     </div>
                   </div>
                 </>
@@ -211,11 +200,28 @@ export function Dock({
             )}
           </>
         )}
-        <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><span aria-hidden="true">{"⌄"}</span><span className="km-docklab">{t.hideToolbar}</span></button>
+
+        {mini || detailInMore ? null : (
+        <div className="km-detailcol">
+        <div className="km-seg" role="group" aria-label={t.detailLevel} title={t.levelDetailNote}>
+          <button className={maxLevel === 1 ? "on" : ""} aria-pressed={maxLevel === 1} title={`${t.levelGonTip} — ${t.levelDetailNote}`} onClick={() => onLevel(1)}>
+            {t.short}
+          </button>
+          <button className={maxLevel === 2 ? "on" : ""} aria-pressed={maxLevel === 2} title={`${t.levelDetailTip} — ${t.levelDetailNote}`} onClick={() => onLevel(2)}>
+            {t.details}
+          </button>
+          <button className={maxLevel === 3 ? "on" : ""} aria-pressed={maxLevel === 3} title={`${t.levelFullTip} — ${t.levelDetailNote}`} onClick={() => onLevel(3)}>
+            {t.full}
+          </button>
+        </div>
+        </div>
+        )}
+
         <button className="km-dock-root" aria-label={rootDisabledReason ? `${t.rootTip} — ${rootDisabledReason}` : t.rootTip} title={rootDisabledReason ?? t.rootTip} disabled={!!rootDisabledReason} onClick={onRoot}>
           <RootIcon />
           <span className="km-docklab">{t.rootShort}</span>
         </button>
+        <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><span className="km-docklab">{t.hideToolbar}</span></button>
       </div>
     </div>
   );

@@ -5297,6 +5297,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onZoomMenuOpenChange={setDockZoomOpen}
         onZoomOut={() => zoomKeepingCenter(stepManualZoom(zoomRef.current, -1))}
         onZoomIn={() => zoomKeepingCenter(stepManualZoom(zoomRef.current, 1))}
+        onZoom100={() => zoomKeepingCenter(1)}
         onFit={fitZoom}
         onRoot={centreRoot}
         rootDisabledReason={rootAtCenter ? t.rootCentered : undefined}

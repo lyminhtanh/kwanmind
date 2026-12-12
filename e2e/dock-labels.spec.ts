@@ -21,24 +21,22 @@ test("dock, detail note and header status labels are visible by default", async 
   // Audit A mục 6: no persistent 2-line footnote; the reassurance lives in the
   // tooltip (title) of the segmented control and each level button.
   await expect(page.locator(".km-detailnote")).toHaveCount(0);
-  await expect(page.locator(".km-dock .km-seg[role='group']").first()).toHaveAttribute("title", /Không xóa gì/);
+  await expect(page.locator(".km-dock .km-seg[aria-label='Chi tiết tối đa']")).toHaveAttribute("title", /Không xóa gì/);
   // Full tooltips per level.
-  await expect(page.locator(".km-dock .km-seg button").first()).toHaveAttribute("title", /Chủ đề cấp 1/);
-  await expect(page.locator(".km-dock .km-seg button").nth(1)).toHaveAttribute("title", /cấp 1 và 2/);
-  await expect(page.locator(".km-dock .km-seg button").nth(2)).toHaveAttribute("title", /tất cả Chủ đề, mọi cấp/);
+  await expect(page.locator(".km-dock .km-seg[aria-label='Chi tiết tối đa'] button").first()).toHaveAttribute("title", /Chủ đề cấp 1/);
+  await expect(page.locator(".km-dock .km-seg[aria-label='Chi tiết tối đa'] button").nth(1)).toHaveAttribute("title", /cấp 1 và 2/);
+  await expect(page.locator(".km-dock .km-seg[aria-label='Chi tiết tối đa'] button").nth(2)).toHaveAttribute("title", /tất cả Chủ đề, mọi cấp/);
   // ADR 0062/0061: cloud state is icon+aria-label (no visible short label); lock button is the single source on the Top Bar.
   await expect(page.locator(".km-cloudbtn")).toHaveAttribute("aria-label", /Mây:|lên mây|Google|Chưa liên kết/);
   await expect(page.locator(".km-cloudbtn .km-easy-label")).toHaveCount(0);
   await expect(page.locator(".km-lockbtn .km-easy-label")).toContainText(/Khóa sửa|Mở khóa/);
   await expect(page.locator(".km-lockbtn")).toBeVisible();
-  // Blocked-button convention (GLOSSARY): empty undo/redo stay clickable (aria-disabled) and explain why.
-  await expect(page.locator(".km-dock-undo")).toHaveAttribute("aria-disabled", "true");
-  await expect.poll(() => page.locator(".km-dock-undo").first().evaluate((el) => el.hasAttribute("disabled"))).toBe(false);
-  await page.locator(".km-dock-undo").click({ force: true });
-  await expect(page.locator(".km-dock-blocked")).toContainText("Chưa có gì để hoàn tác");
-  await expect(page.locator(".km-dock-redo")).toHaveAttribute("aria-disabled", "true");
-  await page.locator(".km-dock-redo").click({ force: true });
-  await expect(page.locator(".km-dock-blocked")).toContainText("Chưa có gì để làm lại");
+  // ADR 0116 (audit B-bottombar #1): empty undo/redo are NATIVELY disabled in
+  // the dock — not clickable, out of tab order; the reason rides aria-label.
+  await expect(page.locator(".km-dock-undo")).toBeDisabled();
+  await expect(page.locator(".km-dock-undo")).toHaveAttribute("aria-label", /Chưa có gì để hoàn tác/);
+  await expect(page.locator(".km-dock-redo")).toBeDisabled();
+  await expect(page.locator(".km-dock-redo")).toHaveAttribute("aria-label", /Chưa có gì để làm lại/);
 });
 
 test("overflow (⋯) menu stays inside a short viewport and scrolls internally (audit A mục 7)", async ({ page }) => {
