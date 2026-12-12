@@ -130,7 +130,9 @@
   --mapname-w-wide: calc(var(--space-xl) * 13 + var(--space-sm)); /* 320px at >=1400px header container */
   --mapname-w-xwide: calc(var(--space-xl) * 18 + var(--space-sm)); /* 440px at >=1900px header container */
   --minimap-w: 180px; /* ADR 0104 slice 5: minimap box width (desktop), height capped in minimap.ts */
-  --minimap-w-mobile: 96px; /* ADR 0104 slice 5: shrunk minimap always visible <=560px */
+  --minimap-w-mobile: 96px;
+  --edge-card-min: var(--control-min); /* ADR 0104 slice 6: edge card touch target */
+  --edge-card-gap: var(--space-md); /* ADR 0104 slice 6: shift-off-overlap step along the edge */ /* ADR 0104 slice 5: shrunk minimap always visible <=560px */
   --icon-stroke: 1.8;
   --z-dock: 20;
   --z-floatbar: 25;
