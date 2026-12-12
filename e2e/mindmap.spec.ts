@@ -4033,7 +4033,7 @@ test("library search: folded match opens its folder temporarily, marks the hit, 
   await seedLibraryForSearch(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Mở Thư viện" }).click();
-  const search = page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...");
+  const search = page.getByPlaceholder("Tìm Bản đồ…");
   await expect(search).toBeVisible();
   await expect(search).not.toBeFocused();
   await expect(page.locator('[data-entry-row="m-duong"]')).toHaveCount(0);
@@ -4072,14 +4072,14 @@ test("library search: folded match opens its folder temporarily, marks the hit, 
   await expect(page.locator(".km-libdrawer")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Mở Thư viện" })).toBeFocused();
   await page.getByRole("button", { name: "Mở Thư viện" }).click();
-  await expect(page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...")).toHaveValue("");
+  await expect(page.getByPlaceholder("Tìm Bản đồ…")).toHaveValue("");
 });
 
 test("library search: IME composition updates the box but filters only after compositionend", async ({ page }) => {
   await seedLibraryForSearch(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Mở Thư viện" }).click();
-  const search = page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...");
+  const search = page.getByPlaceholder("Tìm Bản đồ…");
   await search.click();
   await search.evaluate((el) => {
     el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
@@ -4101,7 +4101,7 @@ test("library search: creating a map while filtering clears the query first", as
   await seedLibraryForSearch(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Mở Thư viện" }).click();
-  const search = page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...");
+  const search = page.getByPlaceholder("Tìm Bản đồ…");
   await search.fill("duong");
   await expect(page.locator('[data-entry-row="m-duong"]')).toBeVisible();
   await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
@@ -4115,7 +4115,7 @@ test("library search at 390px does not overflow", async ({ page }) => {
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Thư viện" }).click();
-  const search = page.getByPlaceholder("Tìm Bản đồ theo tên và nội dung...");
+  const search = page.getByPlaceholder("Tìm Bản đồ…");
   await expect(search).toBeVisible();
   await search.fill("duong");
   await expect(page.locator('[data-entry-row="m-duong"]')).toBeVisible();

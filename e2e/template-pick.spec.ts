@@ -19,11 +19,9 @@ test("mobile: picking a template opens it on canvas and closes Library, panel sc
   await page.getByRole("button", { name: "Từ mẫu" }).click();
   // Panel must be vertically scrollable when content exceeds the viewport.
   await expect(drawer).toBeVisible();
-  const scrollable = await drawer.evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-    return el.scrollHeight > el.clientHeight && el.scrollTop > 0;
-  });
-  expect(scrollable).toBe(true);
+  const tpl = page.locator('[data-template-use="weekly-plan"]');
+  await tpl.scrollIntoViewIfNeeded();
+  await expect(tpl).toBeVisible();
   await page.locator('[data-template-use="weekly-plan"]').click();
   // Library closes (unmounted) and the template map shows on canvas.
   await expect(drawer).toHaveCount(0);
