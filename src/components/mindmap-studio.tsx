@@ -151,7 +151,7 @@ import {
   type DriveCloudLinkRecord,
 } from "@/lib/cloud-link";
 import { deriveCloudStatus } from "@/lib/cloud-status";
-import { BUILTIN_STYLESHEETS, builtinStylesheetById } from "@/lib/builtin-stylesheets";
+import { BUILTIN_STYLESHEETS, builtinStylesheetById, presetPreview } from "@/lib/builtin-stylesheets";
 import { detectSyncMode, readSyncModeOverride, resolveSyncMode, writeSyncModeOverride, type SyncMode } from "@/lib/sync-mode";
 import { buildOpml, parseOpml, OpmlError, OPML_MAX_BYTES } from "@/lib/opml";
 import { assignBranchColors } from "@/lib/style-sheet";
@@ -3644,31 +3644,49 @@ export function MindmapStudio() {
                 </div>
                 <div className="km-lb">{t.canvasSheets} · {t.scopeThisDevice}</div>
                 <div className="km-sheets" role="group" aria-label={t.canvasSheets}>
-                  {BUILTIN_STYLESHEETS.map((sh) => (
+                  {BUILTIN_STYLESHEETS.map((sh) => {
+                    const pv = presetPreview(sh);
+                    const displayName = ui === "vi" ? `${sh.nameVi} / ${sh.nameEn}` : sh.nameEn;
+                    return (
                     <div key={sh.id} className={presetId === sh.id ? "km-sheet on" : "km-sheet"}>
                       <button
                         className="km-sheet-pick"
                         aria-pressed={presetId === sh.id}
-                        title={ui === "vi" ? sh.nameVi : sh.nameEn}
+                        title={sh.nameEn === sh.nameVi ? sh.nameVi : `${sh.nameVi} / ${sh.nameEn}`}
                         onClick={() => choosePreset(sh.id)}
                       >
-                        <span className="km-sheet-prev" style={{ background: sh.colors.bg }}>
-                          <span className="km-sheet-root" aria-hidden="true" style={{ background: sh.colors.nodeBg, color: sh.colors.nodeText, borderColor: sh.colors.root }}>{ui === "vi" ? sh.nameVi : sh.nameEn}</span>
-                          {sh.branchColors.slice(0, 3).map((bc, i) => (
-                            <span
-                              key={i}
-                              className="km-sheet-leaf"
-                              style={sh.mode === "fill" ? { background: bc.bg, color: bc.text, borderColor: bc.bg } : sh.mode === "lines" ? { borderColor: bc.bg } : sh.mode === "outline" ? { borderColor: bc.bg, background: sh.colors.nodeBg, color: sh.colors.nodeText } : sh.mode === "singleOutline" ? { borderColor: sh.colors.line, background: sh.colors.nodeBg } : { borderColor: sh.colors.line, background: sh.colors.nodeBg }}
-                            />
-                          ))}
-                          {sh.branchColors.length === 0 ? (
-                            <span className="km-sheet-leaf" style={{ borderColor: sh.colors.line, background: sh.colors.nodeBg }} />
-                          ) : null}
+                        <span
+                          className="km-sheet-prev"
+                          data-testid={`preset-preview-${sh.id}`}
+                          data-preset-bg={pv.bg}
+                          data-preset-shape={pv.shape}
+                          style={{ background: pv.bg }}
+                        >
+                          <span
+                            className={`km-sheet-node km-sheet-rootnode km-sheet-node-${pv.shape}`}
+                            aria-hidden="true"
+                            style={{ background: pv.root.bg, color: pv.root.text, borderColor: pv.root.border }}
+                          />
+                          <span className="km-sheet-links" aria-hidden="true">
+                            {pv.branches.map((bn, i) => (
+                              <span key={i} className="km-sheet-link" style={{ borderColor: bn.border }} />
+                            ))}
+                          </span>
+                          <span className="km-sheet-branches" aria-hidden="true">
+                            {pv.branches.map((bn, i) => (
+                              <span
+                                key={i}
+                                className={`km-sheet-node km-sheet-leafnode km-sheet-node-${pv.shape}`}
+                                style={{ background: bn.bg, color: bn.text, borderColor: bn.border }}
+                              />
+                            ))}
+                          </span>
                         </span>
-                        <span className="km-stage-name">{ui === "vi" ? sh.nameVi : sh.nameEn}</span>
+                        <span className="km-stage-name">{displayName}</span>
                       </button>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 <>
                 <span className="km-sep km-seph" aria-hidden="true" />
