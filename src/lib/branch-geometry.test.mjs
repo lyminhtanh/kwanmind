@@ -13,7 +13,7 @@ import {
   connectorPath,
   cubicPoint,
   starPoints,
-  ORNAMENT_MAX_DESCENDANTS,
+  ORNAMENT_MAX_DESCENDANTS, TAPER_MAX_WIDTH, TAPER_MIN_LENGTH, taperWidthAt, taperRootWidth, taperOutline, taperPath, outlineSelfIntersects, cubicLength,
 } from "./branch-geometry.ts";
 import { BUILTIN_STYLESHEETS, builtinStylesheetById, hexLuminance, presetPreview } from "./builtin-stylesheets.ts";
 
@@ -244,4 +244,44 @@ test("ADR 0108 lat C: Headquarters straight + star at midpoint; Royal/Steamboat 
     const gg = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:9, descendantCount:0, style:st, presetId:id, isLeaf:true });
     assert.equal(gg.kind, "cubic", id); assert.equal(gg.ornament, undefined, id); assert.ok(!gg.dash, id);
   }
+});
+
+const MEADOW = builtinStylesheetById("meadow-wind").branchStyle;
+const longGeo = (extra={}) => connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:300,y:80,width:100,height:40}, mode:"auto", childId:7, descendantCount:0, style:MEADOW, presetId:"meadow-wind", childDepth:1, ...extra });
+
+test("ADR 0109: taper w(t) linear monotonic, root capped 4.0, tip wTip+1.2 below cap", () => {
+  assert.equal(MEADOW.taper, true);
+  assert.equal(taperRootWidth(2), 3.2); assert.equal(taperRootWidth(3.4), TAPER_MAX_WIDTH); assert.equal(taperRootWidth(9), 4);
+  let prev=Infinity; for(let i=0;i<=24;i++){const w=taperWidthAt(4,2,i/24); assert.ok(w<=prev && w>=2); prev=w;}
+  const g=longGeo(); assert.ok(g.taper); assert.equal(g.taper.wTip, g.width); assert.equal(g.taper.wRoot, Math.min(4, g.width+1.2));
+  assert.equal(g.taper.samples,24); assert.equal(g.taper.points.length,50);
+});
+test("ADR 0109: outline endpoints are p0/p3 offset corners, centreline endpoints unchanged", () => {
+  const g=longGeo(); const pts=g.taper.points; const n=25;
+  const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+  assert.deepEqual(mid(pts[0], pts[pts.length-1]), g.p0);
+  assert.deepEqual(mid(pts[n-1], pts[n]), g.p3);
+  assert.deepEqual(g.p0,{x:100,y:20}); // auto anchor root right edge
+  assert.ok(Math.abs(Math.hypot(pts[0].x-g.p0.x, pts[0].y-g.p0.y)-g.taper.wRoot/2)<0.01);
+  assert.deepEqual(taperOutline(g,g.taper.wRoot,g.taper.wTip), g.taper); // pure/deterministic
+  assert.ok(g.taper.d.startsWith("M") && g.taper.d.endsWith("Z"));
+  assert.equal(taperPath(pts), g.taper.d);
+});
+test("ADR 0109: fallback short branch <40px, depth!=1, non-meadow preset", () => {
+  const short=connectorGeometry({parent:{x:0,y:0,width:100,height:40},child:{x:105,y:0,width:100,height:40},mode:"auto",childId:7,descendantCount:0,style:MEADOW,presetId:"meadow-wind",childDepth:1});
+  assert.equal(short.taper, undefined);
+  assert.equal(longGeo({childDepth:2}).taper, undefined);
+  assert.equal(longGeo({childDepth:0}).taper, undefined);
+  assert.equal(longGeo({presetId:"steamboat-ink"}).taper, undefined);
+  assert.equal(longGeo({style:{...MEADOW,taper:false}}).taper, undefined);
+  // other presets keep stroke
+  for(const id of ["royal-twilight","lantern-night","toy-room","headquarters","steamboat-ink","forest"]) assert.ok(!builtinStylesheetById(id).branchStyle?.taper, id);
+});
+test("ADR 0109: self-intersecting hairpin outline detected (fallback predicate)", () => {
+  // hairpin cubic: goes out, loops back across itself
+  const hairpin={p0:{x:0,y:0},p1:{x:150,y:0},p2:{x:150,y:10},p3:{x:10,y:20},width:3,jitter:jitterFor("meadow-wind",1),kind:"cubic"};
+  const o=taperOutline(hairpin,4,2);
+  assert.equal(outlineSelfIntersects(o.points), true);
+  const g=longGeo(); assert.equal(outlineSelfIntersects(g.taper.points), false);
+  assert.ok(cubicLength(hairpin)>=TAPER_MIN_LENGTH);
 });

@@ -189,8 +189,10 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
       presetId: opts.presetId ?? "",
       labelOnLine: onLineIds.has(n.id),
       isLeaf: childrenOf(state, n.id).length === 0,
+      childDepth: depths.get(n.id) ?? 0,
     });
-    parts.push(
+    if (g.taper) parts.push(`<path d="${g.taper.d}" fill="${connectorStroke(palette, assigns?.get(n.id))}" stroke="none" opacity="0.7"/>`);
+    else parts.push(
       `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id))}" stroke-width="${fmt(g.width)}" opacity="0.7"${g.dash ? ` stroke-dasharray="0.1 6" stroke-linecap="round"` : ""}/>`,
     );
     for (const j of g.joints ?? []) parts.push(`<circle cx="${fmt(j.x)}" cy="${fmt(j.y)}" r="${fmt(Math.max(3, g.width * 1.6))}" fill="${connectorStroke(palette, assigns?.get(n.id))}" opacity="0.85"/>`);

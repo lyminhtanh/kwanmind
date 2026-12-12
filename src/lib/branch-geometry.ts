@@ -27,6 +27,22 @@ export interface BranchStyle {
   family?: "lantern" | "toy" | "headquarters";
   /** Lantern only: leaf branches render dotted. */
   dashLeaf?: boolean;
+  /** ADR 0109: Meadow filled brush taper (root->depth 1 only). Locked per preset. */
+  taper?: boolean;
+}
+
+/** ADR 0109 locked taper constants (geometry, not user tokens). */
+export const TAPER_MAX_WIDTH = 4.0;
+export const TAPER_ROOT_BONUS = 1.2;
+export const TAPER_MIN_LENGTH = 40;
+export const TAPER_SAMPLES = 24;
+export const MEADOW_TAPER_PRESET = "meadow-wind";
+
+export function taperWidthAt(wRoot: number, wTip: number, t: number): number {
+  return wRoot + (wTip - wRoot) * t;
+}
+export function taperRootWidth(wTip: number): number {
+  return Math.min(TAPER_MAX_WIDTH, wTip + TAPER_ROOT_BONUS);
 }
 
 /** Lat C stop condition (§5): mid ornaments are omitted once a branch carries
@@ -158,6 +174,16 @@ export interface ConnectorGeometry {
   dash?: boolean;
   /** Polyline points for straight/jointed kinds (PDF); absent for cubic. */
   points?: Pt[];
+  /** ADR 0109 filled taper outline (screen/PNG/PDF share d); absent = stroke fallback. */
+  taper?: TaperOutline;
+}
+
+export interface TaperOutline {
+  wRoot: number;
+  wTip: number;
+  samples: number;
+  points: Pt[];
+  d: string;
 }
 
 /** Shelf segment at the end of a branch (§2): under the label, length scaled
@@ -200,6 +226,8 @@ export function connectorGeometry(args: {
   labelOnLine?: boolean;
   /** Lat C: leaf branches get the dotted leaf stroke (Lantern). */
   isLeaf?: boolean;
+  /** ADR 0109: tree depth of child (root=0); taper only at depth 1. */
+  childDepth?: number;
 }): ConnectorGeometry {
   const { parent: p, child: c, mode } = args;
   let p0: Pt, p1: Pt, p2: Pt, p3: Pt;
@@ -269,6 +297,14 @@ export function connectorGeometry(args: {
   }
   const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, ornament, points, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
   if (geo.ornament?.kind === "bead") geo.ornament.at = cubicPoint(geo, 0.5);
+  if (args.style.taper && args.presetId === MEADOW_TAPER_PRESET && args.childDepth === 1 && geo.kind === "cubic") {
+    const wTip = width;
+    const wRoot = taperRootWidth(wTip);
+    if (cubicLength(geo) >= TAPER_MIN_LENGTH) {
+      const outline = taperOutline(geo, wRoot, wTip);
+      if (!outlineSelfIntersects(outline.points)) geo.taper = outline;
+    }
+  }
   if (args.labelOnLine) geo.shelf = shelfSegment(c, jitter);
   return geo;
 }
@@ -305,4 +341,49 @@ export function cubicPoint(g: ConnectorGeometry, t: number): Pt {
     x: a * g.p0.x + b * g.p1.x + c * g.p2.x + d * g.p3.x,
     y: a * g.p0.y + b * g.p1.y + c * g.p2.y + d * g.p3.y,
   };
+}
+
+/** Estimated cubic length by fixed sampling (ADR 0109 fallback gate). */
+export function cubicLength(g: ConnectorGeometry, samples = TAPER_SAMPLES): number {
+  let len = 0; let prev = cubicPoint(g, 0);
+  for (let i = 1; i <= samples; i++) { const q = cubicPoint(g, i / samples); len += Math.hypot(q.x - prev.x, q.y - prev.y); prev = q; }
+  return len;
+}
+function cubicDerivative(g: ConnectorGeometry, t: number): Pt {
+  const u = 1 - t;
+  return {
+    x: 3 * u * u * (g.p1.x - g.p0.x) + 6 * u * t * (g.p2.x - g.p1.x) + 3 * t * t * (g.p3.x - g.p2.x),
+    y: 3 * u * u * (g.p1.y - g.p0.y) + 6 * u * t * (g.p2.y - g.p1.y) + 3 * t * t * (g.p3.y - g.p2.y),
+  };
+}
+/** Closed filled outline: left offsets forward, right offsets back. Centreline endpoints p0/p3 unchanged. */
+export function taperOutline(g: ConnectorGeometry, wRoot: number, wTip: number, samples = TAPER_SAMPLES): TaperOutline {
+  const left: Pt[] = []; const right: Pt[] = [];
+  for (let i = 0; i <= samples; i++) {
+    const t = i / samples; const c = cubicPoint(g, t); const dv = cubicDerivative(g, t);
+    const len = Math.hypot(dv.x, dv.y) || 1;
+    const hw = taperWidthAt(wRoot, wTip, t) / 2;
+    const nx = -dv.y / len, ny = dv.x / len;
+    left.push({ x: c.x + nx * hw, y: c.y + ny * hw });
+    right.push({ x: c.x - nx * hw, y: c.y - ny * hw });
+  }
+  const points = [...left, ...right.reverse()];
+  return { wRoot, wTip, samples, points, d: taperPath(points) };
+}
+export function taperPath(points: readonly Pt[]): string {
+  return points.map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("") + "Z";
+}
+function orient(a: Pt, b: Pt, c: Pt): number { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
+function segsCross(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
+  const o1 = orient(a, b, c), o2 = orient(a, b, d), o3 = orient(c, d, a), o4 = orient(c, d, b);
+  return o1 !== 0 && o2 !== 0 && o3 !== 0 && o4 !== 0 && (o1 > 0) !== (o2 > 0) && (o3 > 0) !== (o4 > 0);
+}
+/** True if any non-adjacent edges of the closed polygon cross (ADR 0109 §2 fallback). */
+export function outlineSelfIntersects(points: readonly Pt[]): boolean {
+  const n = points.length;
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue;
+    if (segsCross(points[i], points[(i + 1) % n], points[j], points[(j + 1) % n])) return true;
+  }
+  return false;
 }
