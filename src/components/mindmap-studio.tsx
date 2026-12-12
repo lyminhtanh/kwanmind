@@ -125,6 +125,7 @@ import {
 } from "@/lib/studio";
 import { branchFocusRoles } from "@/lib/branch-focus";
 import { minimapMaxForViewport, minimapModel, minimapPointToMap, shouldShowMinimap } from "@/lib/minimap";
+import { computeEdgeCards, edgePanStep, rectIntersects, type EdgeCard, type EdgeRect } from "@/lib/edge-cards";
 import { hasMediaRefs, parseTopicClipboard, serializeTopicBranch } from "@/lib/topic-clipboard";
 import { basePathUrl } from "@/lib/base-path";
 import { presetChromeMismatch, resolveChromeTheme, type ThemeMode } from "@/lib/theme";
@@ -1454,6 +1455,37 @@ export function MindmapStudio() {
     );
     return { model, left: stageView.x + stageView.w - model.width - 16, top: stageView.y + 8 };
   })();
+  // ADR 0104 slice 6 (§8): edge cards for the SELECTED topic only, gated on an
+  // explicit pick (fbArmedId — no pick yet, no cards, §8.1/Q7). Pan keeps zoom
+  // and selection; one step = half the stage axis (edgePanStep).
+  const edgeViewportMap: EdgeRect | null = stageView.w > 0 && stageView.h > 0 ? (() => {
+    const z = zoomLevel;
+    const mgn = { x: Math.max(0, (stageView.w - canvasW * z) / 2), y: Math.max(0, (stageView.h - canvasH * z) / 2) };
+    return { x: (stageView.x - mgn.x) / z, y: (stageView.y - mgn.y) / z, width: stageView.w / z, height: stageView.h / z };
+  })() : null;
+  const rectById = new Map<number, EdgeRect>(visible.map((n, i) => [n.id, sizedVisible[i]]));
+  const selRectNow = rectById.get(sel);
+  const selInViewport = !edgeViewportMap || !selRectNow || rectIntersects(selRectNow, edgeViewportMap);
+  const edgeCards: EdgeCard[] = (() => {
+    if (view !== "map" || presentation || focusMode || editing !== null || !edgeViewportMap || fbArmedId !== sel) return [];
+    const targets: { id: number; rect: EdgeRect | undefined; kind: "parent" | "child" | "other" }[] = [];
+    const selNow = getTopic(map, sel);
+    if (selNow && selNow.parent !== 0) targets.push({ id: selNow.parent, rect: rectById.get(selNow.parent), kind: "parent" });
+    if (selNow && selNow.id !== 1 && selNow.parent !== 1) targets.push({ id: 1, rect: rectById.get(1), kind: "parent" });
+    for (const c of selNow ? childrenOf(map, selNow.id) : []) targets.push({ id: c.id, rect: rectById.get(c.id), kind: "child" });
+    return computeEdgeCards(targets, edgeViewportMap);
+  })();
+  const panEdgeCard = (card: EdgeCard) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const step = edgePanStep(stage.clientWidth, stage.clientHeight, card.edge);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    stage.scrollBy({
+      left: card.edge === "right" ? step : card.edge === "left" ? -step : 0,
+      top: card.edge === "bottom" ? step : card.edge === "top" ? -step : 0,
+      behavior: reduced ? "auto" : "smooth",
+    });
+  };
   const panMinimapTo = (clientX: number, clientY: number, el: Element) => {
     const stage = stageRef.current;
     if (!stage || !treeBounds || !minimap) return;
@@ -3087,7 +3119,7 @@ export function MindmapStudio() {
   const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
   const showFloatbar =
     view === "map" && !presentation && !focusMode && editing === null && drag === null && !!selTopic && visibleIds.has(selTopic.id) && !ctxMenuOpen && !emptyCtxOpen &&
-    fbArmedId === selTopic.id && !otherOverlayOpen;
+    fbArmedId === selTopic.id && !otherOverlayOpen && selInViewport;
   const floatCount = !selTopic ? 0 : selTopic.id === 1 ? 1 : narrow480 ? 4 : selChildren.length > 0 ? 6 : 5;
   // The floatbar is a child of .km-canvas but OUTSIDE the scale(zoomLevel)
   // world div, so its left/top are outer-canvas pixels (world coords times
@@ -3444,6 +3476,35 @@ export function MindmapStudio() {
             : "30dvh";
 
 
+  // ADR 0104 slice 6: edge-card screen positions (stage coords), shifted off
+  // the minimap / floatbar / mobile breadcrumb boxes when they would collide.
+  const edgeCardPlaces: { card: EdgeCard; left: number; top: number }[] = (() => {
+    if (!edgeCards.length || stageView.w <= 0) return [];
+    const W = stageView.w, H = stageView.h;
+    const visL = stageView.x - Math.max(0, (W - canvasW * zoomLevel) / 2);
+    const visT = stageView.y - Math.max(0, (H - canvasH * zoomLevel) / 2);
+    const forbidden: EdgeRect[] = [];
+    if (minimap) forbidden.push({ x: minimap.left - visL, y: minimap.top - visT, width: minimap.model.width + 16, height: minimap.model.height + (W > 560 ? 44 : 16) });
+    if (showFloatbar) forbidden.push(narrow480
+      ? { x: (W - fbEstW) / 2, y: H - 102 - fbEstH, width: fbEstW, height: fbEstH }
+      : { x: fbLeft - visL, y: fbTop - visT, width: fbEstW, height: fbEstH });
+    if (W <= 560 && crumbs.length) forbidden.push({ x: 4, y: 4, width: W - 140, height: 56 });
+    const cw = 132, ch = 58;
+    return edgeCards.map((card) => {
+      const edge = card.edge;
+      const x = edge === "left" ? 4 : edge === "right" ? W - 4 - cw : W / 2 - cw / 2;
+      const y = edge === "top" ? (W <= 560 && crumbs.length ? 64 : 4) : edge === "bottom" ? Math.max(4, H - dockH - 62) : H / 2 - ch / 2;
+      const horiz = edge === "top" || edge === "bottom";
+      for (const along of [0, -72, 72, -144, 144, -216, 216]) {
+        for (const perp of [0, -72, 72]) {
+          const cx = Math.min(Math.max(horiz ? x + along : x + perp, 4), Math.max(4, W - 4 - cw));
+          const cy = Math.min(Math.max(horiz ? y + perp : y + along, 4), Math.max(4, H - 4 - ch));
+          if (!forbidden.some((f) => rectIntersects({ x: cx, y: cy, width: cw, height: ch }, f))) return { card, left: cx, top: cy };
+        }
+      }
+      return { card, left: x, top: y };
+    });
+  })();
   return (
     <main
       className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}`}
@@ -4048,6 +4109,28 @@ export function MindmapStudio() {
                   );
                 })}
               </nav>
+            ) : null}
+            {edgeCardPlaces.length ? (
+              <div className="km-edgecards">
+                {edgeCardPlaces.map(({ card: c, left, top }) => (
+                  <button
+                    key={c.edge}
+                    type="button"
+                    className="km-edgecard"
+                    data-testid="edge-card"
+                    data-edge={c.edge}
+                    data-kind={c.kind}
+                    style={{ left, top }}
+                    aria-label={c.kind === "child" ? t.edgeToChild : c.targetId === 1 ? t.edgeToRoot : t.edgeToParent}
+                    title={t.edgePanTip}
+                    onClick={() => panEdgeCard(c)}
+                    onPointerDown={(e) => e.stopPropagation()}
+                  >
+                    <span className="km-edgecard-arrow" aria-hidden="true">{{ left: "\u2190", right: "\u2192", top: "\u2191", bottom: "\u2193" }[c.edge]}</span>
+                    <span>{c.kind === "child" ? t.edgeToChild : c.targetId === 1 ? t.edgeToRoot : t.edgeToParent}</span>
+                  </button>
+                ))}
+              </div>
             ) : null}
             {view === "map" ? (
               <div

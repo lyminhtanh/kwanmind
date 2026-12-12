@@ -802,3 +802,11 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-rail-secondary { display: none; }
   .km-rail-secondary.open { display: block; }
 }
+/* ADR 0104 slice 6 (§8): canvas edge cards — direction hints for the selected
+   topic's own connectors exiting the viewport. Tokens only, no new hex;
+   reduced-motion removes the transition (pan itself is instant then). */
+.km-edgecards { position: absolute; inset: 0; z-index: var(--z-floatbar); pointer-events: none; }
+.km-edgecard { position: absolute; pointer-events: auto; min-width: var(--edge-card-min); min-height: var(--edge-card-min); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--space-xs) / 2); padding: var(--space-xs) var(--space-sm); background: var(--bg); color: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius-pill); box-shadow: var(--shadow); font-size: var(--text-caption); line-height: var(--leading-tight); white-space: nowrap; cursor: pointer; transition: opacity var(--motion-fast) ease; }
+.km-edgecard .km-edgecard-arrow { font-size: var(--text-control); line-height: 1; }
+.km-edgecard:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .km-edgecard { transition: none; } }
