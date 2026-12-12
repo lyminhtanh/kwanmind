@@ -3,7 +3,9 @@ import { useRef, useState, type ReactNode } from "react";
 import { LinkIcon, TopicIcon } from "./TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 import { isImeComposing } from "@/lib/studio";
-import {childrenOf, foldForSearch, getTopic, highlightIntervals, countTopicsHiddenByDetailLevel, countHiddenSearchMatches, searchOutlineDetailed, type OutlineSearchMatch, type MapState, topicColorDimmedIds, topicColorsInState, normalizeTopicColor, localTodayISO, dueStatus, dueDayDiff, compareDue, type TopicColor, type Topic} from "@/lib/mindmap";
+import {childrenOf, getTopic} from "@/lib/tree";
+import {topicColorDimmedIds, topicColorsInState, normalizeTopicColor, type TopicColor} from "@/lib/topic-color";
+import {foldForSearch, highlightIntervals, countTopicsHiddenByDetailLevel, countHiddenSearchMatches, searchOutlineDetailed, type OutlineSearchMatch, type MapState, localTodayISO, dueStatus, dueDayDiff, compareDue, type Topic} from "@/lib/mindmap";
 import {flattenOutline} from "@/lib/outline-flatten";
 
 interface Props {

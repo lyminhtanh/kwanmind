@@ -2,7 +2,8 @@
 // localStorage `kwanmind.userTemplates.v1` — không vào File bản đồ, không vào
 // Thư viện. Pure helpers + parse/write adapter để test không cần browser.
 
-import { normalizeExternalUrl, normalizeTopicColor } from "../mindmap.ts";
+import {normalizeTopicColor} from "../topic-color.ts";
+import {normalizeExternalUrl} from "../mindmap.ts";
 import { TOPIC_SHAPE_IDS } from "../types.ts";
 import type { CrossLink, MapState, Topic } from "../types.ts";
 import { TOPIC_ICON_IDS, type TopicIconId } from "../topic-icon-paths.ts";

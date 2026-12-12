@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stackRootLayouts } from "./stack-layout.ts";
 import { stackRootLayouts as viaBarrel } from "./mindmap.ts";
-import { blankState, autoLayout, getTopic } from "./mindmap.ts";
+import {blankState} from "./sample.ts";
+import {getTopic} from "./tree.ts";
+import {autoLayout} from "./mindmap.ts";
 import { autoLayoutOne } from "./auto-layout.ts";
 
 function forest() {

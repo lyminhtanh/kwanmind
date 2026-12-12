@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blankState, addTopic, addCrossLink, setText } from "./mindmap.ts";
+import {blankState} from "./sample.ts";
+import {addTopic, addCrossLink, setText} from "./mindmap.ts";
 import { applyRestructureBranches, describeRestructure, WEBMCP_RESTRUCTURE_MAX_OPS, WEBMCP_RESTRUCTURE_MAX_NODES } from "./webmcp-restructure.ts";
 
 function tree() {

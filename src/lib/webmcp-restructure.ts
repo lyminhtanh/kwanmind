@@ -1,4 +1,5 @@
-import { addTopic, childrenOf, descendantsOf, getTopic, moveTopic, removeTopics, setText } from "./mindmap.ts";
+import {childrenOf, descendantsOf, getTopic} from "./tree.ts";
+import {addTopic, moveTopic, removeTopics, setText} from "./mindmap.ts";
 import type { LangMap, MapState } from "./types.ts";
 
 /**

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blankState, addTopic } from "./mindmap.ts";
+import {blankState} from "./sample.ts";
+import {addTopic} from "./mindmap.ts";
 import { applySyncBilingualTopics, applyStudyConfig } from "./webmcp-study.ts";
 import { parseStoredPomodoro } from "../features/pomodoro/storage.ts";
 import { WEBMCP_MAX_ITEMS, WEBMCP_MAX_TEXT } from "./webmcp.ts";

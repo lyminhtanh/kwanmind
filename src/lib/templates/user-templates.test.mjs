@@ -8,7 +8,7 @@ import {
   snapshotAsUserTemplate,
   MAX_USER_TEMPLATE_TOPICS,
 } from "./user-templates.ts";
-import { blankState } from "../mindmap.ts";
+import {blankState} from "../sample.ts";
 
 function sampleState() {
   const s = blankState("vi");

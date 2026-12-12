@@ -3,7 +3,8 @@ import { test } from "node:test";
 // ADR 0097 slice 10: library-search/search-scoring moved verbatim to ./library-search.ts;
 // ./mindmap.ts imports + re-exports them. Pin the direct import path.
 import { foldForSearch, LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank, highlightIntervals } from "./library-search.ts";
-import { foldForSearch as viaBarrelFold, highlightIntervals as viaBarrelHi, blankState } from "./mindmap.ts";
+import {blankState} from "./sample.ts";
+import {foldForSearch as viaBarrelFold, highlightIntervals as viaBarrelHi} from "./mindmap.ts";
 
 test("library-search.ts: direct and barrel imports are the same binding", () => {
   assert.equal(foldForSearch, viaBarrelFold);

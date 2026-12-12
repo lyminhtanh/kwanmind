@@ -3,7 +3,8 @@
 // these from here until the L3 barrel removal. Core tree helpers and types
 // stay in ./mindmap.ts, as in ./serialize.ts.
 
-import { childrenOf, cloneState, getTopic, rootsOf } from "./mindmap.ts";
+import {childrenOf, getTopic} from "./tree.ts";
+import {cloneState, rootsOf} from "./mindmap.ts";
 import type { MapState, Topic } from "./types.ts";
 
 /** Presentation start (ADR 0071): step of the selected topic when present in

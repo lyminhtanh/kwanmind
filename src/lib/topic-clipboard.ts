@@ -5,7 +5,9 @@
 // the device media store, so paste on another device keeps metadata and
 // simply shows no image/file — never an error.
 
-import { MAX_LEVEL, childrenOf, getTopic, normalizeExternalUrl, sanitizeAttachments, sanitizeDueDate, sanitizeRecurrence, sanitizeNodeImage, type AttachmentRef } from "./mindmap.ts";
+import {childrenOf, getTopic} from "./tree.ts";
+import {sanitizeAttachments, sanitizeNodeImage, type AttachmentRef} from "./node-media.ts";
+import {MAX_LEVEL, normalizeExternalUrl, sanitizeDueDate, sanitizeRecurrence} from "./mindmap.ts";
 import { TOPIC_SHAPE_IDS } from "./types.ts";
 import type { LangMap, MapState, Topic, TopicInput } from "./types.ts";
 import { TOPIC_ICON_IDS } from "./topic-icon-paths.ts";
