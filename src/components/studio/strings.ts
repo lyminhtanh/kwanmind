@@ -246,6 +246,7 @@ levelDetailNote: "Ẩn bớt Chủ đề ở cấp sâu hơn. Không xóa gì �
     errorTitle: "App vừa bị lỗi",
     errorBody: "Bản đồ trên máy này vẫn còn. Hãy tải lại trang — nếu lỗi vẫn còn, bạn vẫn mở được Thư viện.",
     errorReload: "Tải lại trang", errorHome: "Về Thư viện",
+    recentChangesTitle: "Thay đổi gần đây", recentChangesFeatures: "Tính năng mới", recentChangesFixes: "Sửa lỗi", recentChangesClose: "Đóng", recentChangesReload: "Tải lại trang", recentChangesOpen: "Thay đổi gần đây",
   },
   en: {
     h1: "Mind maps, soft and simple",
@@ -492,6 +493,7 @@ levelDetailNote: "Hides deeper-level topics. Nothing is deleted — it only chan
     errorTitle: "The app just hit an error",
     errorBody: "Your maps on this device are still there. Reload the page — if the error stays, your Library still opens.",
     errorReload: "Reload page", errorHome: "Go to Library",
+    recentChangesTitle: "Recent changes", recentChangesFeatures: "New features", recentChangesFixes: "Fixes", recentChangesClose: "Close", recentChangesReload: "Reload page", recentChangesOpen: "Recent changes",
   },
 } as const;
 

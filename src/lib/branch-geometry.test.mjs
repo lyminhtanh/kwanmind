@@ -186,10 +186,15 @@ test("ADR 0108 lat C: Lantern drooping swag + bead at t=0.5 + dotted leaf, endpo
   assert.deepEqual(leaf.p0, plain.p0); assert.deepEqual(leaf.p3, plain.p3);
   assert.ok(leaf.p1.y > plain.p1.y || leaf.p2.y > plain.p2.y, "sag moves controls down");
   assert.ok(leaf.jitter.sag >= 0 && leaf.jitter.sag < 1);
-  // bead at the true lowest point (max y), not hardcoded t=0.5
-  assert.deepEqual(leaf.ornament.at, cubicLowestPoint(leaf).at);
-  let maxY = -Infinity; for (let i = 0; i <= 24; i++) maxY = Math.max(maxY, cubicPoint(leaf, i / 24).y);
-  assert.ok(leaf.ornament.at.y >= maxY - 1e-9, "bead at sampled y-max");
+  // bead at cubic t=0.5 (ADR 0108 lat C), not y-max: on near-vertical
+  // cubics y-max sits ~at an endpoint and the node hides the bead.
+  assert.deepEqual(leaf.ornament.at, cubicPoint(leaf, 0.5));
+  for (const dy of [-240, 0, 240]) {
+    const g = connectorGeometry({...base, child:{x:220, y:90+dy, width:120, height:44}, isLeaf:true});
+    assert.deepEqual(g.ornament.at, cubicPoint(g, 0.5));
+    assert.ok(Math.hypot(g.ornament.at.x-g.p0.x, g.ornament.at.y-g.p0.y) > 40, "bead clear of root endpoint");
+    assert.ok(Math.hypot(g.ornament.at.x-g.p3.x, g.ornament.at.y-g.p3.y) > 40, "bead clear of child endpoint");
+  }
   assert.equal(leaf.ornament.kind, "bead");
   assert.equal(leaf.dash, true); assert.equal(inner.dash, false);
   // deterministic: same seed -> same geometry
@@ -313,7 +318,7 @@ test("ADR 0108 lat D1: Steamboat wobble only, seeded, endpoints fixed, ~2 quadra
   assert.deepEqual(connectorPoints(plain,4)[0], plain.p0);
 });
 
-test("ADR 0108 gap: bead at true y-max on an asymmetric (seed-determined) cubic", () => {
+test("ADR 0108 gap: bead at t=0.5 even when y-max is asymmetric (seed-determined)", () => {
   const st = builtinStylesheetById("lantern-night").branchStyle;
   let found = null;
   for (let id = 1; id <= 200 && !found; id++) {
@@ -322,9 +327,8 @@ test("ADR 0108 gap: bead at true y-max on an asymmetric (seed-determined) cubic"
     if (Math.abs(low.t - 0.5) > 0.05) found = { g, low };
   }
   assert.ok(found, "some seed gives an asymmetric sag");
-  assert.deepEqual(found.g.ornament.at, found.low.at);
-  // independent check: no sampled point is lower
-  for (let i = 0; i <= 200; i++) assert.ok(found.g.ornament.at.y >= cubicPoint(found.g, i / 200).y - 1e-6);
+  assert.deepEqual(found.g.ornament.at, cubicPoint(found.g, 0.5));
+  assert.notDeepEqual(found.g.ornament.at, found.low.at);
 });
 
 test("ADR 0108 gap: steamboat L1 tilt only, seeded, accessories keep boxed form", () => {
