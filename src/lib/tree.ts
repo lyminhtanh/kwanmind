@@ -13,6 +13,16 @@ export function childrenOf(state: MapState, id: number): Topic[] {
   return state.nodes.filter((n) => n.parent === id);
 }
 
+/** Every root topic (ADR 0068): nodes with parent === 0, in array order. */
+export function rootsOf(state: MapState): Topic[] {
+  return state.nodes.filter((n) => n.parent === 0);
+}
+
+/** Clone a state so it can be kept on the undo stack. */
+export function cloneState(state: MapState): MapState {
+  return JSON.parse(JSON.stringify(state)) as MapState;
+}
+
 /** Tree keyboard navigation: → first child, ← parent, ↑/↓ prev/next sibling.
  * No wrap; no target (leaf / root / edge) stays on `id`. */
 export function treeNavTarget(

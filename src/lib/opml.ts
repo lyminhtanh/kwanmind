@@ -10,7 +10,8 @@
 
 import {childrenOf} from "./tree.ts";
 import {mapTitle} from "./sample.ts";
-import {autoLayout, cloneState, MAX_LEVEL, rootsOf} from "./mindmap.ts";
+import {autoLayout, MAX_LEVEL} from "./mindmap.ts";
+import {cloneState, rootsOf} from "./tree.ts";
 import type { MapState, Topic } from "./types.ts";
 
 export const OPML_MAX_BYTES = 2 * 1024 * 1024;

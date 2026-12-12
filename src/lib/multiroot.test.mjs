@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {autoLayout, topDownLayout, balancedLayout, nodeRole, parseMindmap, rootsOf} from "./mindmap.ts";
+import {autoLayout, topDownLayout, balancedLayout, nodeRole, parseMindmap} from "./mindmap.ts";
+import {rootsOf} from "./tree.ts";
 import {blankState} from "./sample.ts";
 import {descendantsOf, getTopic} from "./tree.ts";
 import { nodeSizeFor } from "./node-size.ts";

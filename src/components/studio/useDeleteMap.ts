@@ -7,8 +7,8 @@ import {
   liveEntries,
   trashLibraryEntry,
   TRASH_RETENTION_MS,
+  type LibraryState,
 } from "@/lib/library";
-import type { LibraryState } from "@/lib/mindmap";
 
 /** Trash (soft-delete) a library map behind the synchronous window.confirm
  *  (ADR 0053), keeping ≥1 live map by opening a fresh blank when needed.
