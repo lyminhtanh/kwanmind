@@ -189,6 +189,7 @@ import { useUiPrefs } from "./studio/useUiPrefs";
 import { useLibrarySession } from "./studio/useLibrarySession";
 import { useHints } from "./studio/useHints";
 import { Sprout } from "./studio/Sprout";
+import { NodeEditField } from "./studio/NodeEditField";
 import { HintBanner } from "./studio/HintBanner";
 import {
   EASY_KEY,
@@ -4413,82 +4414,22 @@ export function MindmapStudio() {
                           ) : null}
                           <div className="tx">
                             {editing === n.id ? (
-                              <>
-                              <textarea
-                                ref={(el) => {
-                                  editRef.current = el;
-                                  if (el) resizeEdit(el);
-                                }}
-                                className="edit"
-                                rows={1}
-                                autoFocus
-                                value={editText}
-                                aria-label={textOf(n)}
-                                onChange={(e) => {
-                                  setSession((s) => setEditDraft(s, e.target.value));
-                                  resizeEdit(e.currentTarget);
-                                }}
-                                onBlur={finishEdit}
-                                onClick={(e) => e.stopPropagation()}
-                                onPointerDown={(e) => e.stopPropagation()}
-                                onCompositionStart={() => {
-                                  editComposingRef.current = true;
-                                }}
-                                onCompositionEnd={() => {
-                                  editComposingRef.current = false;
-                                }}
-                                onKeyDown={(e) => {
-                                  e.stopPropagation();
-                                  if (isImeComposing(e.nativeEvent) || editComposingRef.current) {
-                                    if (e.key === "Tab") e.preventDefault();
-                                    return;
-                                  }
-                                  if (e.key === "F2") {
-                                    return;
-                                  }
-                                  if (e.key === "Escape") {
-                                    // ADR 0072: Esc discards the draft on the Map too; guardFinishing wins over onBlur.
-                                    e.preventDefault();
-                                    learnHint("edit");
-                                    guardFinishing();
-                                    setSession((s) => cancelEditSession(s));
-                                  } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                                    e.preventDefault();
-                                    learnHint("edit");
-                                    finishEdit();
-                                  } else if (e.key === "Enter" && e.altKey) {
-                                    e.preventDefault();
-                                    if (n.id !== 1) {
-                                      const pos = e.currentTarget.selectionStart ?? normalizeEditDraft(editText).length;
-                                      learnHint("edit");
-                                      guardFinishing();
-                                      setSession((s) => splitTopicSession(s, curLang, pos));
-                                    }
-                                  } else if (e.key === "Tab" && e.shiftKey) {
-                                    e.preventDefault();
-                                    learnHint("edit");
-                                    guardFinishing();
-                                    setSession((s) => commitAndOutdentSession(s, curLang));
-                                  } else if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    learnHint("edit");
-                                    guardFinishing();
-                                    setSession((s) => commitAndAddSiblingSession(s, curLang, activePreset.defaultShape));
-      } else if (e.key === "Tab") {
-                                    e.preventDefault();
-                                    learnHint("edit");
-                                    guardFinishing();
-                                    setSession((s) => commitAndIndentSession(s, curLang));
-                                  }
-                                }}
+                              <NodeEditField
+                                nodeId={n.id}
+                                ariaLabel={textOf(n)}
+                                editText={editText}
+                                labels={{ addChild: t.editAddChild, addSibling: t.editAddSibling, done: t.editDone, cancel: t.cancel }}
+                                onDraftChange={(value, el) => { setSession((s) => setEditDraft(s, value)); resizeEdit(el); }}
+                                onFinish={finishEdit}
+                                onCancel={() => { guardFinishing(); setSession((s) => cancelEditSession(s)); }}
+                                onSplit={(pos) => { guardFinishing(); setSession((s) => splitTopicSession(s, curLang, pos)); }}
+                                onCommitSibling={() => { guardFinishing(); setSession((s) => commitAndAddSiblingSession(s, curLang, activePreset.defaultShape)); }}
+                                onCommitChild={() => { guardFinishing(); setSession((s) => commitAndAddChildSession(s, curLang, undefined, activePreset.defaultShape)); }}
+                                onIndent={() => { guardFinishing(); setSession((s) => commitAndIndentSession(s, curLang)); }}
+                                onOutdent={() => { guardFinishing(); setSession((s) => commitAndOutdentSession(s, curLang)); }}
+                                onLearnEdit={() => { learnHint("edit"); }}
+                                registerRef={(el) => { editRef.current = el; if (el) resizeEdit(el); }}
                               />
-                              <span className="km-edit-actions">
-                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => commitAndAddChildSession(s, curLang, undefined, activePreset.defaultShape)); }}>{t.editAddChild}</button>
-                                {n.id !== 1 ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => commitAndAddSiblingSession(s, curLang, activePreset.defaultShape)); }}>{t.editAddSibling}</button> : null}
-                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); finishEdit(); }}>{t.editDone}</button>
-                                <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); learnHint("edit"); guardFinishing(); setSession((s) => cancelEditSession(s)); }}>{t.cancel}</button>
-                              </span>
-                              </>
                             ) : (
                               <>
                                 <span
