@@ -21,3 +21,15 @@ test("topDownLayoutOne: root on top, parent centred, matches topDownLayout", () 
   assert.deepEqual(laid.nodes.map((n) => [n.x, n.y]), topDownLayout(state, 3).nodes.map((n) => [n.x, n.y]));
   assert.equal(topDownLayoutOne(state, 3, {}, 999), state);
 });
+
+test("topDownLayout: direct import matches barrel re-export and stackRootLayouts wrapper", async () => {
+  const engine = await import("./topdown-layout.ts");
+  const { stackRootLayouts } = await import("./stack-layout.ts");
+  const barrel = await import("./mindmap.ts");
+  assert.equal(engine.topDownLayout, barrel.topDownLayout);
+  const s = (await import("./mindmap.ts")).parseMindmap({
+    langs: ["en"],
+    root: { t: { en: "Root" }, d: { en: "r" }, l: 1, c: [{ t: { en: "A" }, d: { en: "a" }, l: 1 }] },
+  });
+  assert.deepEqual(engine.topDownLayout(s, 2), stackRootLayouts(s, 2, {}, "topdown", (s2, m, o, id) => engine.topDownLayoutOne(s2, m, o, id)));
+});
