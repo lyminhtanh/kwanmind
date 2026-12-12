@@ -23,8 +23,7 @@ test("header shortcut toggles Easy Read with word pill, in Map and Outline", asy
   await expect(btn).toContainText("Dễ đọc");
   await expect(btn).toContainText("Tắt");
   await expect(btn).toHaveAttribute("aria-pressed", "false");
-  const box = await btn.boundingBox();
-  expect(box?.height).toBeGreaterThanOrEqual(48);
+  await expect.poll(async () => (await btn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
 
   await btn.click();
   await expect(btn).toHaveAttribute("aria-pressed", "true");
