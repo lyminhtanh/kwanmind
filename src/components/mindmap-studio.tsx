@@ -6,10 +6,11 @@ import { applyStudyConfig, applySyncBilingualTopics, WEBMCP_STUDY_SCHEMA, WEBMCP
 import { parseStoredPomodoro } from "@/features/pomodoro/storage";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
+import type { MapState, Topic } from "@/lib/types";
+import { activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, withActiveState } from "@/lib/mindmap";
 import {autoLayout} from "@/lib/auto-layout";
 import {topDownLayout} from "@/lib/topdown-layout";
 import {balancedLayout} from "@/lib/balanced-layout";
-import {activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, withActiveState, type MapState, type Topic} from "@/lib/mindmap";
 import {parseMindmapDetailed, parseMindmapTextDetailed} from "@/lib/parse";
 import {type LibraryState} from "@/lib/library";
 import {cloneState, rootsOf} from "@/lib/tree";
@@ -250,7 +251,7 @@ export function MindmapStudio() {
   const [userTemplates, setUserTemplates] = useState<UserTemplate[]>(() =>
     typeof window === "undefined" ? [] : loadUserTemplatesFromStorage(window.localStorage),
   );
-  const newTopicShapeRef = useRef<import("@/lib/mindmap").TopicShape | null>(null);
+  const newTopicShapeRef = useRef<import("@/lib/types").TopicShape | null>(null);
   const {
     view, setView, maxLevel, setMaxLevel, zoomLevel, setZoomLevel, stageView, setStageView,
     onlyUnfinished, setOnlyUnfinished, outlineSort, setOutlineSort, topicColorFilter, setTopicColorFilter,

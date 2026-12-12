@@ -1,7 +1,7 @@
 "use client";
 
 import type { Dispatch, SetStateAction } from "react";
-import {type MapState} from "@/lib/mindmap";
+import type { MapState } from "@/lib/types";
 import {mapTitle} from "@/lib/sample";
 
 /** Create a share link: over-size pre-flight, then the synchronous privacy
