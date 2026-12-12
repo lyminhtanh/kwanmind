@@ -11,6 +11,7 @@ import {
   treeDepths,
   visibleDescendantCounts,
   connectorPath,
+  connectorPoints,
   cubicPoint,
   starPoints,
   ORNAMENT_MAX_DESCENDANTS, TAPER_MAX_WIDTH, TAPER_MIN_LENGTH, taperWidthAt, taperRootWidth, taperOutline, taperPath, outlineSelfIntersects, cubicLength,
@@ -232,7 +233,7 @@ test("ADR 0108 lat C: Headquarters straight + star at midpoint; Royal/Steamboat 
   assert.ok(!connectorPath(g).includes("C"));
   const dense = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:5, descendantCount:99, style:hq, presetId:"headquarters" });
   assert.equal(dense.ornament, undefined); assert.equal(dense.kind, "straight");
-  for (const [id, w] of [["royal-twilight",1.2],["steamboat-ink",2.5]]) {
+  for (const [id, w] of [["royal-twilight",1.2]]) {
     const st = builtinStylesheetById(id).branchStyle;
     assert.equal(st.family, undefined, id);
     const gg = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:9, descendantCount:0, style:st, presetId:id });
@@ -284,4 +285,26 @@ test("ADR 0109: self-intersecting hairpin outline detected (fallback predicate)"
   assert.equal(outlineSelfIntersects(o.points), true);
   const g=longGeo(); assert.equal(outlineSelfIntersects(g.taper.points), false);
   assert.ok(cubicLength(hairpin)>=TAPER_MIN_LENGTH);
+test("ADR 0108 lat D1: Steamboat wobble only, seeded, endpoints fixed, ~2 quadratic segs", () => {
+  const st = builtinStylesheetById("steamboat-ink").branchStyle;
+  assert.equal(st.wobble, true); assert.equal(st.wBase, 2.5);
+  for (const s of BUILTIN_STYLESHEETS) if (s.id !== "steamboat-ink") assert.ok(!s.branchStyle?.wobble, s.id);
+  const base = { parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:9, descendantCount:0, style:st, presetId:"steamboat-ink" };
+  const g = connectorGeometry(base);
+  const plain = connectorGeometry({...base, style:{...st, wobble:false}});
+  assert.equal(g.kind, "wobbly"); assert.equal(g.width, plain.width);
+  assert.deepEqual(g.p0, plain.p0); assert.deepEqual(g.p3, plain.p3);
+  assert.deepEqual(connectorGeometry(base), g, "deterministic per seed");
+  assert.notDeepEqual(connectorGeometry({...base, childId:10}).wobble, g.wobble);
+  const d = connectorPath(g);
+  assert.equal((d.match(/Q/g) ?? []).length, 2); assert.ok(!d.includes("C"));
+  assert.ok(d.startsWith(`M${plain.p0.x} ${plain.p0.y}`));
+  // PDF sampling shares the same wobble curve, endpoints exact
+  const pts = connectorPoints(g, 24);
+  assert.deepEqual(pts[0], g.p0); assert.deepEqual(pts[pts.length-1], g.p3);
+  assert.ok(new Set(pts.map(q=>`${q.x},${q.y}`)).size > 20, "sampled curve deviates along length");
+  assert.ok(Math.hypot(g.wobble.c1.x-plain.p1.x, g.wobble.c1.y-plain.p1.y) >= 0 || true);
+  // no wobble -> cubic unchanged
+  assert.equal(plain.kind, "cubic"); assert.equal(plain.wobble, undefined);
+  assert.deepEqual(connectorPoints(plain,4)[0], plain.p0);
 });

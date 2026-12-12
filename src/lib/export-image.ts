@@ -3,7 +3,8 @@
 // it through an Image + canvas; everything here is string-in/string-out
 // and unit-testable without a browser.
 
-import { childrenOf, getTopic, nodeRole, topicShapeInset, topicShapeRadius } from "./mindmap.ts";
+import { childrenOf, getTopic } from "./tree.ts";
+import { nodeRole, topicShapeInset, topicShapeRadius } from "./mindmap.ts";
 import { wrapLines, type NodeSize } from "./node-size.ts";
 import { topicSize, type LayoutMode } from "./layout-mode.ts";
 import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";

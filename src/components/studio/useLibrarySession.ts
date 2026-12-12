@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import {expandAncestors, isCollapsedOnlyChange, type MapState, type Topic} from "@/lib/mindmap";
+import type { MapState, Topic } from "@/lib/types";
+import { expandAncestors, isCollapsedOnlyChange } from "@/lib/mindmap";
 import {getTopic, treeNavTarget} from "@/lib/tree";
 import {type TopicColor} from "@/lib/topic-color";
 import { type LibraryEntry } from "@/lib/library";
@@ -52,7 +53,7 @@ export type LibrarySessionArgs = {
   // Host state/effects the moved callbacks need; thunks because the host
   // defines curLang/cloud/clipboard state after calling this hook.
   getCurLang: () => string;
-    getNewTopicShape?: () => import("@/lib/mindmap").TopicShape | null;
+    getNewTopicShape?: () => import("@/lib/types").TopicShape | null;
   clearCloudLastErrorKind: () => void;
   getTopicClip: () => TopicClipboardPayload | null;
   setClipNotice: (msg: string) => void;
@@ -233,8 +234,8 @@ export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs
   const splitEdit = (pos: number) => { setSession((s) => splitTopicSession(s, args.getCurLang(), pos)); };
   const commitEditIndent = () => { setSession((s) => commitAndIndentSession(s, args.getCurLang())); };
   const commitEditOutdent = () => { setSession((s) => commitAndOutdentSession(s, args.getCurLang())); };
-  const commitEditAddSibling = (shape?: import("@/lib/mindmap").TopicShape | null) => { setSession((s) => commitAndAddSiblingSession(s, args.getCurLang(), shape)); };
-  const commitEditAddChild = (shape?: import("@/lib/mindmap").TopicShape | null) => { setSession((s) => commitAndAddChildSession(s, args.getCurLang(), undefined, shape)); };
+  const commitEditAddSibling = (shape?: import("@/lib/types").TopicShape | null) => { setSession((s) => commitAndAddSiblingSession(s, args.getCurLang(), shape)); };
+  const commitEditAddChild = (shape?: import("@/lib/types").TopicShape | null) => { setSession((s) => commitAndAddChildSession(s, args.getCurLang(), undefined, shape)); };
   const pastePayloadAt = (payload: TopicClipboardPayload, parentId: number, insertAfterId?: number) => { setSession((sess) => pasteTopicSession(sess, payload, parentId, undefined, insertAfterId)); };
   const applyDropSession = (drop: DropInput) => { setSession((s) => applyDrop(s, drop)); };
   const restoreSelection = (r: { sel: number; multi: number[] }) => { setSession((s) => ({ ...s, sel: r.sel, multi: r.multi, editing: null, editDraft: "" })); };

@@ -9,7 +9,6 @@ import { patch } from "./patch.ts";
 // ADR 0097 slice 21: balancedLayoutOne lives in ./balanced-layout.ts;
 
 
-export { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText, rootsOf, cloneState };
 import { NODE_H, nodeSizeFor } from "./node-size.ts";
 import type { NodeSizeOptions } from "./node-size.ts";
 // ADR 0097 slice 13: LayoutMode/normalizeLayoutMode/topicSize live in
@@ -37,11 +36,8 @@ import type {
   TopicInputImage,
 } from "./node-media.ts";
 
-// ADR 0097 L3: shared types live in ./types.ts; imported for internal use
-// and re-exported here temporarily so barrel imports keep working.
-import { TOPIC_SHAPE_IDS, type LangMap, type TopicShape, type TopicInput, type TopicInputAttachment, type MindmapFile, type Topic, type CrossLink, type MapState, type NodeRole, type SkippedIcon, type SkippedShape, type SkippedTopicColor, type SkippedExternalLink, type SkippedImage } from "./types.ts";
-export { TOPIC_SHAPE_IDS };
-export type { LangMap, TopicShape, TopicInput, TopicInputAttachment, MindmapFile, Topic, CrossLink, MapState, NodeRole, SkippedIcon, SkippedShape, SkippedTopicColor, SkippedExternalLink, SkippedImage };
+// ADR 0097 L3: shared types live in ./types.ts; imported for internal use only (barrel re-export cut).
+import { TOPIC_SHAPE_IDS, type TopicShape, type Topic, type MapState, type NodeRole } from "./types.ts";
 
 
 import {
@@ -426,7 +422,6 @@ import { RECURRENCES, sanitizeRecurrence, nextDueDate, sanitizeDueDate, localTod
 // were cut from this barrel; import them direct from their modules.
 import { liveEntries } from "./library.ts";
 import type { LibraryEntry, LibraryState } from "./library.ts";
-export type { LibraryState };
 
 // --- Library: many maps in one place (Thư viện) ---
 

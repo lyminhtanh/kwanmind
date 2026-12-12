@@ -29,6 +29,10 @@ export interface BranchStyle {
   dashLeaf?: boolean;
   /** ADR 0109: Meadow filled brush taper (root->depth 1 only). Locked per preset. */
   taper?: boolean;
+  /** ADR 0108 lat D1: Steamboat ink wobble — two alternating quadratic
+   *  segments (~2px marker) offset perpendicular to the cubic by the
+   *  seeded jitter; endpoints fixed. Steamboat only. */
+  wobble?: boolean;
 }
 
 /** ADR 0109 locked taper constants (geometry, not user tokens). */
@@ -165,7 +169,7 @@ export interface ConnectorGeometry {
    *  absent unless the caller says this child renders on the line. */
   shelf?: { x1: number; y1: number; x2: number; y2: number };
   /** Lat C shape: cubic (default/lat A-B), straight (HQ), jointed polyline (Toy). */
-  kind: "cubic" | "straight" | "jointed";
+  kind: "cubic" | "straight" | "jointed" | "wobbly";
   /** Toy ball joints: elbow points on the polyline (p1,p2) plus the branch origin p0. */
   joints?: Pt[];
   /** Lantern bead / HQ star at the cubic/straight midpoint (t=0.5). */
@@ -176,6 +180,8 @@ export interface ConnectorGeometry {
   points?: Pt[];
   /** ADR 0109 filled taper outline (screen/PNG/PDF share d); absent = stroke fallback. */
   taper?: TaperOutline;
+  /** Wobbly (Steamboat lat D1): two quadratic segments p0-Q(c1,mid)-Q(c2,p3). */
+  wobble?: { c1: Pt; mid: Pt; c2: Pt };
 }
 
 export interface TaperOutline {
@@ -295,7 +301,23 @@ export function connectorGeometry(args: {
       ornament = { kind: "star", at: { x: p1.x + nx * (r + 3), y: p1.y + ny * (r + 3) }, r };
     }
   }
-  const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, ornament, points, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
+  let wobble: ConnectorGeometry["wobble"];
+  if (args.style.wobble) {
+    kind = "wobbly";
+    const dist = Math.hypot(p3.x - p0.x, p3.y - p0.y) || 1;
+    const dx = (p3.x - p0.x) / dist, dy = (p3.y - p0.y) / dist;
+    const nx = -dy, ny = dx;
+    const seeded = (k: string) => hash01(`${args.presetId}:${args.childId}:wob${k}`);
+    const tmp: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind: "cubic" };
+    const at = (tt: number) => cubicPoint(tmp, tt);
+    const amp = Math.min(6, Math.max(2, dist * 0.05));
+    const o1 = (seeded("1") - 0.3) * amp; // mostly one side
+    const oMid = (seeded("m") - 0.5) * amp * 0.6;
+    const o2 = -(seeded("2") - 0.3) * amp; // opposite side -> alternating
+    const off = (q: Pt, o: number): Pt => ({ x: q.x + nx * o, y: q.y + ny * o });
+    wobble = { c1: off(at(0.25), o1), mid: off(at(0.5), oMid), c2: off(at(0.75), o2) };
+  }
+  const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, ornament, points, wobble, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
   if (geo.ornament?.kind === "bead") geo.ornament.at = cubicPoint(geo, 0.5);
   if (args.style.taper && args.presetId === MEADOW_TAPER_PRESET && args.childDepth === 1 && geo.kind === "cubic") {
     const wTip = width;
@@ -315,6 +337,7 @@ function fmt(n: number): string {
 
 /** SVG path `d` for one connector (rounding matches the export builders). */
 export function connectorPath(g: ConnectorGeometry): string {
+  if (g.kind === "wobbly" && g.wobble) return `M${fmt(g.p0.x)} ${fmt(g.p0.y)}Q${fmt(g.wobble.c1.x)} ${fmt(g.wobble.c1.y)} ${fmt(g.wobble.mid.x)} ${fmt(g.wobble.mid.y)}Q${fmt(g.wobble.c2.x)} ${fmt(g.wobble.c2.y)} ${fmt(g.p3.x)} ${fmt(g.p3.y)}`;
   if (g.kind === "straight" && g.points) return g.points.map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
   if (g.kind === "jointed" && g.points) return g.points.map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
   return `M${fmt(g.p0.x)} ${fmt(g.p0.y)}C${fmt(g.p1.x)} ${fmt(g.p1.y)} ${fmt(g.p2.x)} ${fmt(g.p2.y)} ${fmt(g.p3.x)} ${fmt(g.p3.y)}`;
@@ -386,4 +409,19 @@ export function outlineSelfIntersects(points: readonly Pt[]): boolean {
     if (segsCross(points[i], points[(i + 1) % n], points[j], points[(j + 1) % n])) return true;
   }
   return false;
+/** Sampled polyline for PDF (shared geometry): straight/jointed use their
+ *  points, wobbly samples its two quadratics, cubic samples the Bézier. */
+export function connectorPoints(g: ConnectorGeometry, segments = 24): Pt[] {
+  if (g.points) return g.points;
+  if (g.kind === "wobbly" && g.wobble) {
+    const q = (a: Pt, c: Pt, b: Pt, t: number): Pt => { const u = 1 - t; return { x: u*u*a.x + 2*u*t*c.x + t*t*b.x, y: u*u*a.y + 2*u*t*c.y + t*t*b.y }; };
+    const out: Pt[] = [];
+    const half = Math.max(1, Math.floor(segments / 2));
+    for (let i = 0; i <= half; i++) out.push(q(g.p0, g.wobble.c1, g.wobble.mid, i / half));
+    for (let i = 1; i <= half; i++) out.push(q(g.wobble.mid, g.wobble.c2, g.p3, i / half));
+    return out;
+  }
+  const out: Pt[] = [];
+  for (let i = 0; i <= segments; i++) out.push(cubicPoint(g, i / segments));
+  return out;
 }

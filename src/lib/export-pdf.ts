@@ -3,7 +3,8 @@
 // of Be Vietnam Pro so Vietnamese text stays selectable. pdf-lib/fontkit
 // load lazily on first export. Pure bounds helpers are unit-testable.
 
-import { childrenOf, getTopic, nodeRole, topicShapeInset, topicShapeRadius } from "./mindmap.ts";
+import { childrenOf, getTopic } from "./tree.ts";
+import { nodeRole, topicShapeInset, topicShapeRadius } from "./mindmap.ts";
 import { wrapLines, type NodeSize } from "./node-size.ts";
 import { type LayoutMode } from "./layout-mode.ts";
 import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";
@@ -11,7 +12,7 @@ import type { MapState, Topic } from "./types.ts";
 import { branchAssignments, connectorStroke, exportNodeSizes, nodePaint, truncateLabel, type ExportOptions } from "./export-image.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { basePathUrl } from "./base-path.ts";
-import { connectorGeometry, cubicPoint, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, taperPath } from "./branch-geometry.ts";
+import { connectorGeometry, connectorPoints, cubicPoint, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, taperPath } from "./branch-geometry.ts";
 
 export interface PdfBounds {
   W: number;
@@ -256,9 +257,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       isLeaf: childrenOf(state, n.id).length === 0,
       childDepth: depths.get(n.id) ?? 0,
     });
-    const pts: Pt[] = [];
-    if (g.points) { for (const q of g.points) pts.push({ x: q.x, y: H - q.y }); }
-    else for (let i = 0; i <= 24; i++) { const q = cubicPoint(g, i / 24); pts.push({ x: q.x, y: H - q.y }); }
+    const pts: Pt[] = connectorPoints(g, 24).map((q) => ({ x: q.x, y: H - q.y }));
     const lineRgb = hexRgb(connectorStroke(palette, assigns?.get(n.id)));
     if (g.taper) { const td = taperPath(g.taper.points.map((q) => ({ x: q.x, y: H - q.y }))); page.drawSvgPath(td, { color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.7 }); }
     else if (g.dash) dashPolyline(pts, lineRgb, g.width); // dotted-leaf approximated by dashed segments in PDF

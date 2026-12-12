@@ -3,7 +3,7 @@ import type { StudioStrings } from "./strings";
 import { IconPicker } from "./IconPicker";
 import { ShapePicker } from "./ShapePicker";
 import { ImageViewer } from "./ImageViewer";
-import {TopicShape} from "@/lib/mindmap";
+import type { TopicShape } from "@/lib/types";
 import {TopicColor} from "@/lib/topic-color";
 const TopicColorPicker = lazy(() => import("./TopicColorPicker"));
 import type { TopicIconId } from "@/lib/topic-icon-paths";
