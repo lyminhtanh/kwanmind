@@ -926,7 +926,11 @@ export function MindmapStudio() {
         });
       };
       registration.addEventListener("updatefound", onUpdateFound);
+      const hadControllerAtLoad = !!navigator.serviceWorker.controller;
       const onControllerChange = () => {
+        // First-ever install: the new SW claims an uncontrolled page. That
+        // is not an update -- reloading here would restart the first load.
+        if (!hadControllerAtLoad) return;
         if (pwaHandledRef.current) return;
         pwaHandledRef.current = true;
         pwaPendingReloadRef.current = true;
