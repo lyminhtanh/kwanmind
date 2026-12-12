@@ -3,6 +3,7 @@
 // style). Theme (app chrome) and stylesheet (canvas) are independent (§4).
 // Legacy gallery/sheet/custom data is read ONLY here for one-time migration.
 
+import type { BranchStyle } from "./branch-geometry.ts";
 import type { CanvasStyleColors } from "./canvas-styles.ts";
 import { normalizeHexColor } from "./canvas-styles.ts";
 import { STYLE_GALLERY } from "./style-gallery.ts";
@@ -26,6 +27,10 @@ export interface BuiltinStylesheet {
   defaultShape: TopicShape;
   mode: PresetMode;
   branchColors: BranchColor[];
+  /** ADR 0108 §4 locked branch stroke; absent on the ten original presets,
+   *  which keep the pre-0108 behaviour (2px, no jitter) via
+   *  DEFAULT_BRANCH_STYLE in branch-geometry.ts. */
+  branchStyle?: BranchStyle;
 }
 
 const W = "#ffffff";
@@ -103,17 +108,17 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
   // designer root fill is carried by `root` (the root border/line colour,
   // as in every preset above), sub/selected text use nodeText, and corner
   // radii map to the nearest shape token (see ADR 0107 limitations).
-  { id: "meadow-wind", nameVi: "Gió đồng", nameEn: "Meadow wind", tone: "light", defaultShape: "rounded", mode: "outline", branchColors: MEADOW_BRANCH,
+  { id: "meadow-wind", nameVi: "Gió đồng", nameEn: "Meadow wind", tone: "light", defaultShape: "rounded", mode: "outline", branchColors: MEADOW_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3.4, jitter: true },
     colors: { bg: "#f1f5e6", nodeBg: "#ffffff", nodeText: "#26352e", line: "#809279", root: "#2f6b5e", progress: "#809279", hullLine: "#2f6b5e", hullFill: "#ddebd3" } },
-  { id: "lantern-night", nameVi: "Đèn lồng đêm", nameEn: "Lantern night", tone: "dark", defaultShape: "rounded", mode: "outline", branchColors: LANTERN_BRANCH,
+  { id: "lantern-night", nameVi: "Đèn lồng đêm", nameEn: "Lantern night", tone: "dark", defaultShape: "rounded", mode: "outline", branchColors: LANTERN_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3, jitter: true },
     colors: { bg: "#1c1626", nodeBg: "#2a2236", nodeText: "#f6ebd6", line: "#7c6a88", root: "#c8392f", progress: "#7c6a88", hullLine: "#c8392f", hullFill: "#3b2616" } },
-  { id: "toy-room", nameVi: "Phòng đồ chơi", nameEn: "Toy room", tone: "light", defaultShape: "pill", mode: "outline", branchColors: TOY_BRANCH,
+  { id: "toy-room", nameVi: "Phòng đồ chơi", nameEn: "Toy room", tone: "light", defaultShape: "pill", mode: "outline", branchColors: TOY_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3, jitter: true },
     colors: { bg: "#a9d4f5", nodeBg: "#ffffff", nodeText: "#1b2a5e", line: "#1b2a5e", root: "#1b2a5e", progress: "#1b2a5e", hullLine: "#1b2a5e", hullFill: "#d3e4fb" } },
-  { id: "headquarters", nameVi: "Trụ sở", nameEn: "Headquarters", tone: "dark", defaultShape: "pill", mode: "outline", branchColors: HQ_BRANCH,
+  { id: "headquarters", nameVi: "Trụ sở", nameEn: "Headquarters", tone: "dark", defaultShape: "pill", mode: "outline", branchColors: HQ_BRANCH, branchStyle: { wMin: 1.5, wBase: 1.5, wMax: 2.4, jitter: true },
     colors: { bg: "#16143a", nodeBg: "#221f52", nodeText: "#f0ecff", line: "#6f6bb0", root: "#ede7ff", progress: "#6f6bb0", hullLine: "#ffc83d", hullFill: "#3a3010" } },
-  { id: "royal-twilight", nameVi: "Hoàng hôn hoàng gia", nameEn: "Royal twilight", tone: "dark", defaultShape: "rounded", mode: "lines", branchColors: ROYAL_BRANCH,
+  { id: "royal-twilight", nameVi: "Hoàng hôn hoàng gia", nameEn: "Royal twilight", tone: "dark", defaultShape: "rounded", mode: "lines", branchColors: ROYAL_BRANCH, branchStyle: { wMin: 1.2, wBase: 1.2, wMax: 2.1, jitter: true },
     colors: { bg: "#121c4a", nodeBg: "#1f2c6b", nodeText: "#fff7e0", line: "#c9a94b", root: "#f2c14e", progress: "#c9a94b", hullLine: "#c9a94b", hullFill: "#3d2150" } },
-  { id: "steamboat-ink", nameVi: "Mực tàu", nameEn: "Steamboat ink", tone: "light", defaultShape: "rect", mode: "fill", branchColors: STEAMBOAT_BRANCH,
+  { id: "steamboat-ink", nameVi: "Mực tàu", nameEn: "Steamboat ink", tone: "light", defaultShape: "rect", mode: "fill", branchColors: STEAMBOAT_BRANCH, branchStyle: { wMin: 2.5, wBase: 2.5, wMax: 3.4, jitter: true },
     colors: { bg: "#f4efe1", nodeBg: "#ffffff", nodeText: "#111111", line: "#111111", root: "#111111", progress: "#111111" } },
 ];
 

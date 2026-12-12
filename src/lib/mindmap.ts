@@ -17,15 +17,9 @@ export { balancedLayoutOne, balancedLayout } from "./balanced-layout.ts";
 import { flattenOutline } from "./outline-flatten.ts";
 export { flattenOutline };
 
-
-import {
-  NODE_H, AUTO_NODE_W_MIN, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT, LEAF_FONT_SIZE, NODE_FONT_SIZE, AUTO_NODE_CHAR_W, AUTO_NODE_CHAR_W_BRANCH,
-  AUTO_NODE_BASE_W, AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, AUTO_NODE_LINE_H,
-  AUTO_NODE_SUB_H, AUTO_NODE_MAX_LINES, wrapLines, nodeSizeFor,
-} from "./node-size.ts";
-import type { NodeSize, NodeSizeOptions } from "./node-size.ts";
-export { NODE_H, AUTO_NODE_W_MIN, AUTO_NODE_W_MAX, AUTO_NODE_W_MAX_ROOT, LEAF_FONT_SIZE, NODE_FONT_SIZE, AUTO_NODE_CHAR_W, AUTO_NODE_CHAR_W_BRANCH, AUTO_NODE_BASE_W, AUTO_NODE_GAP_X, AUTO_NODE_GAP_Y, AUTO_NODE_LINE_H, AUTO_NODE_SUB_H, AUTO_NODE_MAX_LINES, wrapLines, nodeSizeFor };
-export type { NodeSizeOptions, NodeSize } from "./node-size.ts";
+export { getTopic, childrenOf, treeNavTarget, descendantsOf, hiddenDescendantCount, topicSubtreeText, rootsOf, cloneState };
+import { NODE_H, nodeSizeFor } from "./node-size.ts";
+import type { NodeSizeOptions } from "./node-size.ts";
 import { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank } from "./library-search.ts";
 export { LIBRARY_SEARCH_MAX_RESULTS, librarySearchRank };
 // ADR 0097 slice 13: LayoutMode/normalizeLayoutMode/topicSize live in

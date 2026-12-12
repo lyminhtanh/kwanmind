@@ -3,14 +3,15 @@
 // of Be Vietnam Pro so Vietnamese text stays selectable. pdf-lib/fontkit
 // load lazily on first export. Pure bounds helpers are unit-testable.
 
-import {nodeRole, topicShapeInset, topicShapeRadius, wrapLines, type NodeSize} from "./mindmap.ts";
-import {childrenOf, getTopic} from "./tree.ts";
+import { childrenOf, getTopic, nodeRole, topicShapeInset, topicShapeRadius } from "./mindmap.ts";
+import { wrapLines, type NodeSize } from "./node-size.ts";
 import { type LayoutMode } from "./layout-mode.ts";
 import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";
 import type { MapState, Topic } from "./types.ts";
 import { branchAssignments, connectorStroke, exportNodeSizes, nodePaint, truncateLabel, type ExportOptions } from "./export-image.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { basePathUrl } from "./base-path.ts";
+import { connectorGeometry, cubicPoint, visibleDescendantCounts, DEFAULT_BRANCH_STYLE } from "./branch-geometry.ts";
 
 export interface PdfBounds {
   W: number;
@@ -86,14 +87,6 @@ function hexRgb(hex: string): Rgb {
 interface Pt {
   x: number;
   y: number;
-}
-
-function cubic(p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: number): Pt {
-  const u = 1 - t;
-  return {
-    x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
-    y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
-  };
 }
 
 function quad(p0: Pt, p1: Pt, p2: Pt, t: number): Pt {
@@ -240,30 +233,28 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     }
   };
 
+  const descCounts = visibleDescendantCounts(visible);
+  const branchStyle = opts.branchStyle ?? DEFAULT_BRANCH_STYLE;
   for (const n of visible) {
     const parent = getTopic(state, n.parent);
     if (!parent || !visibleIds.has(parent.id)) continue;
     const ps = sizeOf(parent);
     const ns = sizeOf(n);
+    const g = connectorGeometry({
+      parent: { x: X(parent.x), y: Y(parent.y), width: ps.width, height: ps.height },
+      child: { x: X(n.x), y: Y(n.y), width: ns.width, height: ns.height },
+      mode: opts.layout ?? "free",
+      childId: n.id,
+      descendantCount: descCounts.get(n.id) ?? 0,
+      style: branchStyle,
+      presetId: opts.presetId ?? "",
+    });
     const pts: Pt[] = [];
-    if (opts.layout === "topdown") {
-      const p0 = { x: X(parent.x + ps.width / 2), y: H - Y(parent.y + ps.height) };
-      const p3 = { x: X(n.x + ns.width / 2), y: H - Y(n.y) };
-      const my = (p0.y + p3.y) / 2;
-      for (let i = 0; i <= 24; i++) pts.push(cubic(p0, { x: p0.x, y: my }, { x: p3.x, y: my }, p3, i / 24));
-    } else if (opts.layout === "radial") {
-      const p0 = { x: X(parent.x + ps.width / 2), y: H - Y(parent.y + ps.height / 2) };
-      const p3 = { x: X(n.x + ns.width / 2), y: H - Y(n.y + ns.height / 2) };
-      const mid = { x: (p0.x + p3.x) / 2, y: (p0.y + p3.y) / 2 };
-      for (let i = 0; i <= 24; i++) pts.push(cubic(p0, mid, mid, p3, i / 24));
-    } else {
-      const leftSide = opts.layout === "balanced" && n.x < parent.x;
-      const p0 = { x: X(leftSide ? parent.x : parent.x + ps.width), y: H - Y(parent.y + ps.height / 2) };
-      const p3 = { x: X(leftSide ? n.x + ns.width : n.x), y: H - Y(n.y + ns.height / 2) };
-      const mx = (p0.x + p3.x) / 2;
-      for (let i = 0; i <= 24; i++) pts.push(cubic(p0, { x: mx, y: p0.y }, { x: mx, y: p3.y }, p3, i / 24));
+    for (let i = 0; i <= 24; i++) {
+      const q = cubicPoint(g, i / 24);
+      pts.push({ x: q.x, y: H - q.y });
     }
-    strokePolyline(pts, hexRgb(connectorStroke(palette, assigns?.get(n.id))), 2, 0.7);
+    strokePolyline(pts, hexRgb(connectorStroke(palette, assigns?.get(n.id))), g.width, 0.7);
   }
 
   for (const link of state.links) {
