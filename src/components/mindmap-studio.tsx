@@ -104,6 +104,8 @@ import { JsonPanel } from "./studio/JsonPanel";
 import { LibraryPanel } from "./studio/LibraryPanel";
 import { NotePanel, type AsideRow } from "./studio/NotePanel";
 import { ImageViewer } from "./studio/ImageViewer";
+import { RecentChangesDialog } from "./studio/RecentChangesDialog";
+import { RECENT_CHANGES_SEEN_KEY, parseRecentChangesSeen, recentChangesSeenStamp, serializeRecentChangesSeen, shouldShowRecentChanges } from "@/lib/recent-changes";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { useUiPrefs } from "./studio/useUiPrefs";
@@ -574,6 +576,26 @@ export function MindmapStudio() {
     return () => ro.disconnect();
   }, [view]);
   const lockDownRef = useRef<{ x: number; y: number } | null>(null);
+  // ADR 0110: "Thay đổi gần đây" — auto-show once per version/build stamp,
+  // reopenable from Settings (the ⋯ → Hiển thị page). Closing saves last-seen.
+  const recentChangesVersion = process.env.NEXT_PUBLIC_APP_VERSION ?? "1.2.0";
+  const recentChangesBuild = process.env.NEXT_PUBLIC_BUILD_ID ?? "";
+  const recentChangesStampNow = recentChangesSeenStamp(recentChangesVersion, recentChangesBuild);
+  const [recentChangesOpen, setRecentChangesOpen] = useState<boolean>(() => {
+    try {
+      return shouldShowRecentChanges(parseRecentChangesSeen(window.localStorage.getItem(RECENT_CHANGES_SEEN_KEY)), recentChangesStampNow);
+    } catch {
+      return true;
+    }
+  });
+  const closeRecentChanges = useCallback(() => {
+    setRecentChangesOpen(false);
+    try {
+      window.localStorage.setItem(RECENT_CHANGES_SEEN_KEY, serializeRecentChangesSeen(recentChangesStampNow));
+    } catch {
+      /* private mode: dialog simply reappears next load */
+    }
+  }, [recentChangesStampNow]);
   const t = STR[ui];
   const {
     activeHint, dismissHint, endCrosslinkEpisode,
@@ -1119,6 +1141,10 @@ export function MindmapStudio() {
       }
       // Topic copy/paste (ADR 0052): editing/input guard above already returned, so text copy wins there.
       if (((e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === "c" || e.key.toLowerCase() === "v") && view === "map" && !presentation) && handleTopicClipKey(e)) return;
+      if (e.key === "Escape" && recentChangesOpen) {
+        closeRecentChanges();
+        return;
+      }
       if (e.key === "Escape" && lassoRef.current?.active) {
         cancelLasso();
         return;
@@ -1266,7 +1292,7 @@ export function MindmapStudio() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId, layoutOpen]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId, layoutOpen, recentChangesOpen, closeRecentChanges]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -3668,6 +3694,16 @@ export function MindmapStudio() {
                     {"A+"}
                   </button>
                 </div>
+                <span className="km-sep km-seph" aria-hidden="true" />
+                <div className="km-lb">{t.recentChangesTitle} · {t.scopeThisDevice}</div>
+                <button
+                  className="km-togrow"
+                  data-testid="recent-changes-open"
+                  onClick={() => { setMorePage(null); setRecentChangesOpen(true); }}
+                >
+                  <span className="km-togrow-main"><span className="km-togrow-label">{t.recentChangesOpen}</span></span>
+                  <span aria-hidden="true">{"›"}</span>
+                </button>
                   </>
                 ) : (
                 <div className="km-menucol" role="menu">
@@ -5015,6 +5051,9 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         </div>
       ) : null}
       {viewerImageSrc ? <ImageViewer src={viewerImageSrc} alt={t.viewImageFull} closeLabel={t.closeImageViewer} onClose={() => setViewerImageSrc(null)} /> : null}
+      {recentChangesOpen ? (
+        <RecentChangesDialog t={t} lang={ui} version={recentChangesVersion} build={recentChangesBuild} onClose={closeRecentChanges} />
+      ) : null}
       {paletteOpen ? (
         <div className="km-helpwrap">
           <button

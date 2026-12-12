@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import pkg from "./package.json" with { type: "json" };
 
 // GitHub Pages gets a static export under /kwanmind (see .github/workflows/pages.yml);
 // every other build (Cloudflare Pages production, local dev) keeps the current
@@ -24,7 +25,7 @@ const nextConfig: NextConfig = {
   // dock (measured overlap at 360px and 390px). Dev diagnostics still surface
   // in the terminal and browser console; production builds never show it.
   devIndicators: false,
-  env: { NEXT_PUBLIC_BASE_PATH: basePath },
+  env: { NEXT_PUBLIC_BASE_PATH: basePath, NEXT_PUBLIC_APP_VERSION: pkg.version },
   turbopack: {
     rules: {
       "*.css": {

@@ -459,6 +459,21 @@ button.on.km-togrow, button.on.km-togrow:hover { background: var(--chip); color:
 @keyframes km-cloudspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .km-cloudspin { animation: none; } }
 .km-confirm { max-width: 480px; }
+/* ADR 0110: "Thay đổi gần đây" dialog (KwanTalk-style sheet). Text >=17px via
+   --text-easy, targets >=48px via --control-min, tokens only. Narrow screens
+   turn .km-helpwrap into a bottom sheet (see media rule below). */
+.km-recentchanges { max-width: 560px; font-size: var(--text-easy); color: var(--ink); }
+.km-rc-title { font-size: var(--text-lg); margin: 0 0 var(--space-md); }
+.km-rc-group { color: var(--ink); margin: var(--space-lg) 0 var(--space-xs); }
+.km-rc-row { margin: 0 0 var(--space-sm); padding-left: var(--space-lg); color: var(--ink); }
+.km-rc-date { color: var(--muted); }
+.km-rc-foot { color: var(--muted); border-top: 1px solid var(--line); padding-top: var(--space-md); margin: var(--space-lg) 0 var(--space-xs); }
+.km-rc-reload { display: block; min-height: var(--control-min); padding: var(--space-xs) 0; background: transparent; color: var(--ink); text-decoration: underline; font-size: var(--text-easy); text-align: left; }
+.km-rc-close { display: block; width: 100%; min-height: var(--control-min); margin-top: var(--space-sm); border-radius: var(--radius-pill); background: var(--ink); color: var(--bg); font-size: var(--text-easy); font-weight: 600; }
+@media (max-width: 640px) {
+  .km-helpwrap:has(.km-recentchanges) { place-items: end center; padding: 0; }
+  .km-recentchanges { width: 100%; max-width: none; max-height: 88dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); }
+}
 .km-confirmrow { display: flex; gap: var(--space-sm); justify-content: flex-end; margin-top: calc(var(--space-xs) * 3.5); }
 @media (max-width: 480px) {
   .km-top .km-focusbtn, .km-top .km-guidebtn, .km-top .km-lockbtn, .km-top .km-presentbtn { display: none; }
