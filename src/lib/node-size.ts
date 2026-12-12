@@ -53,6 +53,10 @@ export interface NodeSizeOptions {
    *  the measured width grows by LEAF_PAD_W. Absent/false = no pad (all
    *  original presets, and every caller that does not thread it). */
   leafPad?: boolean;
+  /** ADR 0118: preset-locked (BranchStyle.subtitleWrap2) — when true and a
+   *  subtitle is shown, it may occupy a second line (height +AUTO_NODE_SUB_H
+   *  only when it actually wraps). Absent/false = exactly 1 line as before. */
+  subtitleWrap2?: boolean;
   /** True when the topic has no children in the full topic set (the same
    *  leaf test isLabelOnLine uses); a collapsed parent is NOT a leaf. */
   isLeaf?: boolean;
@@ -124,6 +128,16 @@ export function wrapLines(text: string, charsPerLine: number, maxLines: number):
   return cut;
 }
 
+/** ADR 0118: subtitle line count. Off = 1 (legacy, height unchanged). On =
+ *  wrapLines capped at 2 lines at the export subtitle measure
+ *  (charsPerLine + 8, its smaller 11px font); overflow past line 2 ends
+ *  line 2 with an ellipsis. Empty text = 0. */
+export function subtitleLinesFor(text: string, charsPerLine: number, wrap2: boolean): number {
+  if (!text) return 0;
+  if (!wrap2) return 1;
+  return wrapLines(text, Math.max(1, Math.floor(charsPerLine) + 8), 2).length;
+}
+
 /** Pure derived size of one node in Bố cục tự động (PO-CV2): width from
  *  the longest line of the primary-language text, height from the lines
  *  that width produces (primary capped at 3, then ellipsis) plus one
@@ -150,8 +164,9 @@ export function nodeSizeFor(topic: Topic, opts: NodeSizeOptions = {}): NodeSize 
   const width = baseWidth + (opts.leafPad && opts.isLeaf ? LEAF_PAD_W : 0);
   const charsPerLine = Math.max(1, Math.floor((baseWidth - AUTO_NODE_BASE_W) / charW));
   const lines = wrapLines(primary, charsPerLine, AUTO_NODE_MAX_LINES).length;
-  const subLines =
-    !opts.editing && opts.showSecond && opts.secondLang && topic.text[opts.secondLang] ? 1 : 0;
+  const subText =
+    !opts.editing && opts.showSecond && opts.secondLang ? topic.text[opts.secondLang] ?? "" : "";
+  const subLines = subText ? subtitleLinesFor(subText, charsPerLine, !!opts.subtitleWrap2) : 0;
   const imageHeight = topic.image ? NODE_IMAGE_H : 0;
   const height = Math.max(
     NODE_H,

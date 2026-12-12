@@ -781,6 +781,7 @@ export function MindmapStudio() {
           secondLang: presentation.snapshotState.langs.find((c) => c !== presentation.lang) ?? null,
           showSecondFor: showSecondLine,
           leafPad: activePreset.branchStyle?.leafPad8,
+          subtitleWrap2: activePreset.branchStyle?.subtitleWrap2,
         };
         return presentation.mode === "auto"
           ? autoLayout(virtual, presentation.maxLevel, layoutOpts)
@@ -801,6 +802,7 @@ export function MindmapStudio() {
           secondLang: secondLangCode,
           showSecondFor: showSecondLine,
           leafPad: activePreset.branchStyle?.leafPad8,
+          subtitleWrap2: activePreset.branchStyle?.subtitleWrap2,
         })
       : map);
   const effectiveMode: LayoutMode = presentation ? presentation.mode : mode;
@@ -812,6 +814,7 @@ export function MindmapStudio() {
       showSecond: showSecondLine(n),
       editing: editing === n.id,
       leafPad: activePreset.branchStyle?.leafPad8,
+          subtitleWrap2: activePreset.branchStyle?.subtitleWrap2,
       isLeaf: childrenOf(displayMap, n.id).length === 0,
     });
   const visible = visibleTopics(displayMap, presentation ? presentation.maxLevel : maxLevel);
@@ -4205,6 +4208,7 @@ export function MindmapStudio() {
                           className={[
                             "km-node",
                             mode !== "free" ? "auto" : "",
+                            mode !== "free" && branchStyle.subtitleWrap2 ? "km-node--subwrap" : "",
                             n.parent === 0 ? "root" : "",
                             n.parent === 0 && branchStyle.orbRoot ? "km-node--orb" : "",
                             effectiveShape(n, activePreset.defaultShape) === "rect" ? "km-node--rect" : effectiveShape(n, activePreset.defaultShape) === "pill" ? "km-node--pill" : "",

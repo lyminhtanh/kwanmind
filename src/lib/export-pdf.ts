@@ -9,7 +9,7 @@ import { wrapLines, type NodeSize } from "./node-size.ts";
 import { type LayoutMode } from "./layout-mode.ts";
 import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";
 import type { MapState, Topic } from "./types.ts";
-import { branchAssignments, connectorStroke, exportNodeSizes, nodePaint, truncateLabel, type ExportOptions } from "./export-image.ts";
+import { branchAssignments, connectorStroke, exportNodeSizes, nodePaint, subtitleExportLines, type ExportOptions } from "./export-image.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { basePathUrl } from "./base-path.ts";
 import { connectorGeometry, connectorPoints, cubicPoint, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, taperPath } from "./branch-geometry.ts";
@@ -325,7 +325,9 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       Math.floor((size.width - (textX - x) - 12 - topicShapeInset(effShape) - (hasKids ? 18 : 0)) / 7),
     );
     const primaryLines = wrapLines(primary, availChars, autoLike ? 3 : 1);
-    const blockH = primaryLines.length * 18 + (showSub ? 14 : 0);
+    const subWrap2 = autoLike && !!branchStyle.subtitleWrap2;
+    const subLinesArr = showSub && otherLang ? subtitleExportLines(n.text[otherLang].normalize("NFC"), availChars, subWrap2) : [];
+    const blockH = primaryLines.length * 18 + subLinesArr.length * 14;
     const imgH = size.imageHeight ?? 0;
     const blockTop = yTop + imgH + Math.max(4, (size.height - imgH - blockH) / 2);
     const tiltDeg = labelTiltFor(branchStyle, opts.presetId ?? "", n, depths.get(n.id) ?? 0);
@@ -387,17 +389,16 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
         ...(tiltDeg ? { rotate: degrees(-tiltDeg) } : {}),
       });
     });
-    if (showSub && otherLang) {
-      const secondary = n.text[otherLang].normalize("NFC");
-      page.drawText(truncateLabel(secondary, Math.max(8, availChars + 8)), {
+    subLinesArr.forEach((line, i) => {
+      page.drawText(line, {
         x: textX,
-        y: H - (blockTop + primaryLines.length * 18 + 11),
+        y: H - (blockTop + primaryLines.length * 18 + 11 + i * 14),
         size: 11,
         font,
         color: nodeTextC,
         opacity: 0.7,
       });
-    }
+    });
 
     if (hasKids) {
       const cx = x + size.width - 11;

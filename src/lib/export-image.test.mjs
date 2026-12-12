@@ -5,7 +5,7 @@ import {autoLayout} from "./auto-layout.ts";
 import {setDone, setText, setTopicIcon} from "./mindmap.ts";
 import {radialLayout} from "./radial-layout.ts";
 import { TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
-import { buildMapSvg, truncateLabel } from "./export-image.ts";
+import { buildMapSvg, subtitleExportLines, truncateLabel } from "./export-image.ts";
 
 const palette = {
   bg: "#f6f6f5",
@@ -95,4 +95,17 @@ test("ADR 0061 SVG export leaf font 12, branch/root 14 (PDF parity counterpart)"
   assert.ok(svg.includes('font-size="12"'), "leaf nodes use 12px");
   assert.ok(svg.includes('font-size="14"'), "root/branch use 14px");
   assert.ok(svg.includes('data-role="root"') && svg.includes('data-role="leaf"'));
+});
+
+test("ADR 0118 subtitleExportLines: legacy 1 truncated line; wrap2 wraps to 2 and ellipsises line 2 only past 2 lines (>60 chars)", () => {
+  const long = "Three regions of Vietnam are North Central South and delta plus highlands coast islands heritage sites";
+  assert.ok(long.length > 60);
+  const legacy = subtitleExportLines(long, 19, false);
+  assert.equal(legacy.length, 1);
+  assert.ok(legacy[0].endsWith("…"));
+  const wrapped = subtitleExportLines(long, 19, true);
+  assert.equal(wrapped.length, 2);
+  assert.ok(wrapped[1].endsWith("…"));
+  assert.ok(!wrapped[0].endsWith("…"));
+  assert.deepEqual(subtitleExportLines("Ba miền", 19, true), ["Ba miền"]);
 });
