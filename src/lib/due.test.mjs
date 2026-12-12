@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"; import { test } from "node:test";
-import { parseMindmapDetailed, serializeMindmap, setDue, setDone, dueStatus, compareDue, isValidDueDate, addDueDays, nextSaturdayISO, dueQuickPicks } from "./mindmap.ts";
+import { parseMindmapDetailed, serializeMindmap, setDue, setDone } from "./mindmap.ts";
+import { dueStatus, compareDue, isValidDueDate, addDueDays, nextSaturdayISO, dueQuickPicks } from "./due.ts";
 const file = (due) => ({ langs:["vi"], root:{ t:{vi:"Gốc"}, d:{vi:"đ"}, c:[{t:{vi:"Việc A"}, d:{vi:"đ"}, due}] } });
 test("due valid calendar only", () => {
   assert.equal(isValidDueDate("2026-02-29"), false); assert.equal(isValidDueDate("2024-02-29"), true);
@@ -46,7 +47,8 @@ test("ADR0052 quick picks: month/year edges, Saturday rule", () => {
   assert.deepEqual(dueQuickPicks("2026-12-31").map(x=>x.value),["2026-12-31","2027-01-01","2027-01-07","2027-01-02"]);
   assert.deepEqual(dueQuickPicks("2026-12-12").map(x=>x.key),["today","tomorrow","plus7"]); // Saturday: weekend pick hidden, duplicates today
 });
-import { nextDueDate, setRecurrence, sanitizeRecurrence } from "./mindmap.ts";
+import { setRecurrence } from "./mindmap.ts";
+import { nextDueDate, sanitizeRecurrence } from "./due.ts";
 test("ADR0095 nextDue: daily/weekly/monthly clamp, late from today", () => {
   assert.equal(nextDueDate("2026-12-10","daily","2026-12-10"),"2026-12-11");
   assert.equal(nextDueDate("2026-12-10","weekly","2026-12-10"),"2026-12-17");

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { countFindReplaceSession, findMatchesSession, isImeComposing, type SessionState } from "@/lib/studio";
-import type { FindReplaceStats } from "@/lib/mindmap";
+import type { FindReplaceStats } from "@/lib/outline-search";
 import type { StudioStrings } from "./strings";
 
 interface Props {

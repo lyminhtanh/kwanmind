@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { foldForSearch } from "@/lib/mindmap";
+import { foldForSearch } from "@/lib/outline-search";
 import type { StudioStrings } from "./strings";
 
 export interface PaletteCommand {
