@@ -4125,12 +4125,12 @@ test("library search at 390px does not overflow", async ({ page }) => {
   expect(overflow.scrollW).toBeLessThanOrEqual(overflow.innerW);
 });
 
-test("ADR 0102: stylesheet section has exactly 10 built-in presets, no custom editor, pick persists", async ({ page }) => {
+test("ADR 0102+0107: stylesheet section has exactly 16 built-in presets, no custom editor, pick persists", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/");
   await page.getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await expect(page.locator(".km-sheets .km-sheet-pick")).toHaveCount(10);
+  await expect(page.locator(".km-sheets .km-sheet-pick")).toHaveCount(16);
   await expect(page.getByRole("button", { name: /Tạo phong cách mới|Phong cách của tôi/ })).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: /Phong cách canvas/ })).toHaveCount(0);
   await page.locator(".km-sheet-pick", { hasText: "Ngọc đậm" }).click();

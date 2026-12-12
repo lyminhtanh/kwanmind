@@ -43,7 +43,7 @@ function markNoticed(): void {
   }
 }
 
-/** ADR 0102: exactly 10 built-in presets; no custom editor any more. */
+/** ADR 0102+0107: built-in presets only (16 since 0107); no custom editor any more. */
 export function useCanvasStyles(args: { ui: UiLang; view: "map" | "outline" }) {
   const { view } = args;
   // Stored preset via useSyncExternalStore (same pattern as theme/lang in

@@ -16,11 +16,11 @@ import { lineColorFor, shadeByLevel } from "./style-sheet.ts";
 import { addTopic } from "./mindmap.ts";
 import { blankState } from "./sample.ts";
 
-test("ADR 0102: exactly 10 presets, 5 light + 5 dark, unique ids, VI+EN names", () => {
-  assert.equal(BUILTIN_STYLESHEETS.length, 10);
-  assert.equal(BUILTIN_STYLESHEETS.filter((s) => s.tone === "light").length, 5);
-  assert.equal(BUILTIN_STYLESHEETS.filter((s) => s.tone === "dark").length, 5);
-  assert.equal(new Set(BUILTIN_STYLESHEETS.map((s) => s.id)).size, 10);
+test("ADR 0102+0107: 16 presets (10 original + 6 designer), 8 light + 8 dark, unique ids, VI+EN names", () => {
+  assert.equal(BUILTIN_STYLESHEETS.length, 16);
+  assert.equal(BUILTIN_STYLESHEETS.filter((s) => s.tone === "light").length, 8);
+  assert.equal(BUILTIN_STYLESHEETS.filter((s) => s.tone === "dark").length, 8);
+  assert.equal(new Set(BUILTIN_STYLESHEETS.map((s) => s.id)).size, BUILTIN_STYLESHEETS.length);
   for (const s of BUILTIN_STYLESHEETS) {
     assert.ok(s.nameVi && s.nameEn, s.id);
     assert.ok(["rounded", "rect", "pill"].includes(s.defaultShape), s.id);
@@ -33,6 +33,9 @@ test("ADR 0102: exactly 10 presets, 5 light + 5 dark, unique ids, VI+EN names", 
       ["Rừng", "Forest"], ["Oải hương", "Lavender"], ["Đêm", "Night"],
       ["Than chì", "Graphite"], ["Ngọc đậm", "Deep teal"], ["Than lửa", "Ember"],
       ["Tương phản cao", "High contrast"],
+      ["Gió đồng", "Meadow wind"], ["Đèn lồng đêm", "Lantern night"],
+      ["Phòng đồ chơi", "Toy room"], ["Trụ sở", "Headquarters"],
+      ["Hoàng hôn hoàng gia", "Royal twilight"], ["Mực tàu", "Steamboat ink"],
     ],
   );
   assert.ok(isBuiltinStylesheetId(DEFAULT_PRESET_ID));
