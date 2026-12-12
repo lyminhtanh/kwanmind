@@ -1,13 +1,8 @@
 "use client";
 
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
-import {
-  addLibraryEntry,
-  mapTitle,
-  withActiveState,
-  type LibraryState,
-  type MapState,
-} from "@/lib/mindmap";
+import {mapTitle} from "@/lib/sample";
+import {addLibraryEntry, withActiveState, type LibraryState, type MapState} from "@/lib/mindmap";
 
 export function useSharedMap(args: {
   lib: LibraryState;

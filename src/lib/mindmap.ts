@@ -40,7 +40,6 @@ export { radialLayoutOne, RADIAL_RING_GAP, radialLayout } from "./radial-layout.
 // ADR 0097 slice 18: blankState/mapTitle/libraryFromMap/sampleLibrary/
 // SAMPLE_FILE/sampleState live in ./sample.ts; re-exported here
 // temporarily until the barrel-removal slice.
-export { blankState, libraryFromMap, mapTitle, sampleLibrary, sampleState, SAMPLE_FILE } from "./sample.ts";
 import {
   ATTACHMENTS_MAX_PER_TOPIC,
   NODE_IMAGE_H,
@@ -54,7 +53,6 @@ import type {
   TopicInputImage,
 } from "./node-media.ts";
 
-export { setTopicImage, mediaBytesOf, addAttachment, removeAttachment } from "./node-media.ts";
 // ADR 0097 L3: shared types live in ./types.ts; imported for internal use
 // and re-exported here temporarily so barrel imports keep working.
 import { TOPIC_SHAPE_IDS, type LangMap, type TopicShape, type TopicInput, type TopicInputAttachment, type MindmapFile, type Topic, type CrossLink, type MapState, type NodeRole, type SkippedIcon, type SkippedShape, type SkippedTopicColor, type SkippedExternalLink, type SkippedImage } from "./types.ts";
@@ -72,8 +70,7 @@ import {
   stateHasTopicColor,
 } from "./topic-color.ts";
 import type { TopicColor } from "./topic-color.ts";
-export { TOPIC_COLOR_IDS, DEFAULT_TOPIC_COLOR, normalizeTopicColor, topicColorsInState, topicColorDimmedIds, stateHasTopicColor };
-export type { TopicColor, TopicColorCounts } from "./topic-color.ts";
+
 export const NODE_RADIUS = 14;
 /** Pure outline radius for (w,h,shape): rounded=token, rect=0, pill=min/2. */
 export function topicShapeRadius(width: number, height: number, shape: TopicShape | null | undefined): number {
@@ -460,25 +457,6 @@ import { normalizeExternalUrl } from "./parse.ts";
 export { parseMindmap, parseMindmapDetailed, parseMindmapTextDetailed, extractJsonText, INVALID_MAP_JSON_MESSAGE, normalizeExternalUrl } from "./parse.ts";
 // ADR 0097 L4 (slice 4): node-media constants/sanitizers live in
 // ./node-media.ts; re-exported here temporarily (barrel removed in L3).
-export {
-  ATTACHMENTS_MAX_PER_TOPIC,
-  ATTACHMENT_MAX_BYTES,
-  ATTACHMENT_MIMES,
-  NODE_IMAGE_H,
-  NODE_IMAGE_MAX_BYTES,
-  NODE_IMAGE_MAX_EDGE,
-  NODE_IMAGE_REF_RE,
-  sanitizeAttachments,
-  sanitizeAttachment,
-  sanitizeNodeImage,
-} from "./node-media.ts";
-export type {
-  AttachmentKind,
-  AttachmentMime,
-  AttachmentRef,
-  NodeImageRef,
-  TopicInputImage,
-} from "./node-media.ts";
 import type { Recurrence } from "./due.ts";
 import { RECURRENCES, sanitizeRecurrence, nextDueDate, sanitizeDueDate, localTodayISO } from "./due.ts";
 

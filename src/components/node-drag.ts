@@ -5,7 +5,8 @@
 // pointer-down, exactly as the former closure captured them).
 
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import {childrenOf, getTopic, type MapState} from "@/lib/mindmap";
+import {childrenOf, getTopic} from "@/lib/tree";
+import {type MapState} from "@/lib/mindmap";
 import {type LayoutMode} from "@/lib/layout-mode";
 import { applyDrop, type SessionState } from "@/lib/studio";
 import type { HintId } from "@/components/studio/useHints";

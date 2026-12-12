@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TEMPLATE_INDEX, countTemplateNodes, flattenTemplatePreview, loadTemplateBody, templateIndexEntry } from "./templates.ts";
 import { buildMapStateFromTemplate } from "./build.ts";
-import { blankState } from "../mindmap.ts";
+import {blankState} from "../sample.ts";
 
 test("catalogue: 8 mẫu, mỗi ≤40 node, ≤3 cấp, nodeCount khớp thân", async () => {
   assert.equal(TEMPLATE_INDEX.length, 8);

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blankState, addTopic, setDone } from "./mindmap.ts";
+import {blankState} from "./sample.ts";
+import {addTopic, setDone} from "./mindmap.ts";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_MAX_ITEMS, WEBMCP_MAX_NODES } from "./webmcp.ts";
 
 function base() {

@@ -1,4 +1,6 @@
-import { addTopic, childrenOf, getTopic, moveTopic, normalizeExternalUrl, setDefinition, setDue, setText, setTopicColor, setTopicIcon, setTopicShape, setTopicUrl, type TopicColor } from "./mindmap.ts";
+import {childrenOf, getTopic} from "./tree.ts";
+import {type TopicColor} from "./topic-color.ts";
+import {addTopic, moveTopic, normalizeExternalUrl, setDefinition, setDue, setText, setTopicColor, setTopicIcon, setTopicShape, setTopicUrl} from "./mindmap.ts";
 import type { MapState } from "./types.ts";
 import { isValidDueDate } from "./due.ts";
 import { TOPIC_ICON_IDS } from "./topic-icon-paths.ts";
