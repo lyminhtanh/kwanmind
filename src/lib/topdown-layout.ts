@@ -36,6 +36,8 @@ export function topDownLayoutOne(state: MapState, maxLevel: number, opts: AutoLa
         secondLang !== null &&
         (opts.showSecondFor ? opts.showSecondFor(n) : (opts.showSecond ?? maxLevel > 1)),
       editing: opts.editingId === n.id,
+      leafPad: opts.leafPad,
+      isLeaf: childrenOf(state, n.id).length === 0,
     });
   const kidsOf = (n: Topic): Topic[] =>
     n.collapsed ? [] : childrenOf(state, n.id).filter((c) => c.level <= maxLevel);

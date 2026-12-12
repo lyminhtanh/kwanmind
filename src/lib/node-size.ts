@@ -32,6 +32,11 @@ export const AUTO_NODE_GAP_Y = 18;
 export const AUTO_NODE_LINE_H = 18;
 export const AUTO_NODE_SUB_H = 14;
 export const AUTO_NODE_MAX_LINES = 3;
+/** ADR 0116: extra width (px) added to leaf nodes when the active preset
+ *  locks leafPad8 on (BranchStyle.leafPad8). Applied AFTER the auto width
+ *  clamp, so a leaf grows by exactly this much; line wrapping/height are
+ *  measured on the unpadded width, so height never changes. */
+export const LEAF_PAD_W = 8;
 
 export interface NodeSizeOptions {
   /** True when this topic's parent is a root (ADR 0068 branch sizing for
@@ -44,6 +49,13 @@ export interface NodeSizeOptions {
    *  plus the 2-row edit-action grid so the growing editor does not spill
    *  over neighbouring topics (the layout slot grows with it, temporarily). */
   editing?: boolean;
+  /** ADR 0116: preset-locked (BranchStyle.leafPad8) — when true AND isLeaf,
+   *  the measured width grows by LEAF_PAD_W. Absent/false = no pad (all
+   *  original presets, and every caller that does not thread it). */
+  leafPad?: boolean;
+  /** True when the topic has no children in the full topic set (the same
+   *  leaf test isLabelOnLine uses); a collapsed parent is NOT a leaf. */
+  isLeaf?: boolean;
 }
 
 /** Editing chrome reserved below the textarea: margin-top token (4px) + two
@@ -127,7 +139,7 @@ export function nodeSizeFor(topic: Topic, opts: NodeSizeOptions = {}): NodeSize 
   const charW =
     isRootSizing || isBranchSizing ? AUTO_NODE_CHAR_W_BRANCH : AUTO_NODE_CHAR_W;
   const widthCap = isRootSizing ? AUTO_NODE_W_MAX_ROOT : AUTO_NODE_W_MAX;
-  const width = Math.min(
+  const baseWidth = Math.min(
     widthCap,
     Math.max(
       AUTO_NODE_W_MIN,
@@ -135,7 +147,8 @@ export function nodeSizeFor(topic: Topic, opts: NodeSizeOptions = {}): NodeSize 
       opts.editing ? EDIT_NODE_MIN_W : 0,
     ),
   );
-  const charsPerLine = Math.max(1, Math.floor((width - AUTO_NODE_BASE_W) / charW));
+  const width = baseWidth + (opts.leafPad && opts.isLeaf ? LEAF_PAD_W : 0);
+  const charsPerLine = Math.max(1, Math.floor((baseWidth - AUTO_NODE_BASE_W) / charW));
   const lines = wrapLines(primary, charsPerLine, AUTO_NODE_MAX_LINES).length;
   const subLines =
     !opts.editing && opts.showSecond && opts.secondLang && topic.text[opts.secondLang] ? 1 : 0;

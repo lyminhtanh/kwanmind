@@ -59,6 +59,15 @@ interface Props {
   hiddenSearchLabel?: string;
   expandDetailLabel?: string;
   onExpandDetail?: () => void;
+  showAllLevelsLabel?: string;
+  onShowAllLevels?: () => void;
+  childCountLabel?: string;
+  collapseBranchLabel?: string;
+  expandBranchLabel?: string;
+  editTopicLabel?: string;
+  keysHint?: string;
+  searchResultsLabel?: string;
+  selectedTopicLabel?: string;
   onEditStart?: () => void;
   onGripEngage?: () => void;
   lockedNote?: string;
@@ -93,6 +102,8 @@ export function OutlineView(p: Props) {
   const [blockedNote, setBlockedNote] = useState<{ id: number; text: string } | null>(null);
   const [keptNote, setKeptNote] = useState<{ id: number; text: string } | null>(null);
   const [moveNotice, setMoveNotice] = useState<{ text: string; undo: boolean } | null>(null);
+  const [collapsedBranches, setCollapsedBranches] = useState<ReadonlySet<number>>(new Set());
+  const toggleBranch = (id: number) => setCollapsedBranches((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const noteMoved = (text: string) => {
     setMoveNotice({ text, undo: !!p.onUndoMove });
     window.setTimeout(() => setMoveNotice((cur) => (cur && cur.text === text ? null : cur)), 8000);
@@ -169,6 +180,15 @@ export function OutlineView(p: Props) {
     if (r) setBlockedNote({ id: n.id, text: p.locked ? (p.lockedNote ?? r) : r });
     return r;
   };
+  const branchToggle = (n: Topic, kidCount: number) => {
+    if (!kidCount) return <span className="km-ol-branchspacer" aria-hidden="true" />;
+    const open = !collapsedBranches.has(n.id);
+    const label = (open ? p.collapseBranchLabel : p.expandBranchLabel) ?? (open ? "Thu gọn Nhánh" : "Mở rộng Nhánh");
+    return (
+      <button type="button" className="km-ol-branchbtn" aria-expanded={open} aria-label={`${label}: ${textOf(n)}`} title={label}
+        onClick={(e) => { e.stopPropagation(); toggleBranch(n.id); }}>{open ? "▾" : "▸"}</button>
+    );
+  };
   const grip = (n: Topic) => {
     if (n.id === 1) return null;
     if (!canEdit) {
@@ -217,6 +237,7 @@ export function OutlineView(p: Props) {
     return (
       <span className="km-ol-actions">
         {p.dragShort ? <span className="km-ol-griplabel">⋮⋮ {p.dragShort}</span> : null}
+        {canRename && editing !== n.id ? btn(`✎ ${p.editTopicLabel ?? "Sửa"}`, p.editTopicLabel, () => startEdit(n)) : null}
         {btn(`⤢ ${p.jumpShort ?? "Bản đồ"}`, p.jumpLabel, () => onJump(n.id))}
         {btn(`＋ ${p.addChildShort ?? "Con"}`, p.addChildLabel, () => { const id = p.onAddChild?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }, blocked)}
         {n.id !== 1 ? btn(`＋ ${p.addSiblingShort ?? "Ngang hàng"}`, p.addSiblingLabel, () => { const id = p.onAddSibling?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }, blocked) : null}
@@ -318,8 +339,10 @@ export function OutlineView(p: Props) {
   };
 
   const hiddenLine = (count: number, label?: string) => count > 0 && label && p.onExpandDetail && maxLevel < 3 ? (
-    <div className="km-hidden-count" role="status"><span>{label.replace("{n}", String(count))}</span><button type="button" aria-label={p.expandDetailLabel} onClick={() => p.onExpandDetail?.()}>{p.expandDetailLabel}</button></div>
+    <div className="km-hidden-count" role="status"><span>{label.replace("{n}", String(count))}</span>{p.onShowAllLevels && p.showAllLevelsLabel ? <button type="button" onClick={() => p.onShowAllLevels?.()}>{p.showAllLevelsLabel}</button> : null}<button type="button" aria-label={p.expandDetailLabel} onClick={() => p.onExpandDetail?.()}>{p.expandDetailLabel}</button></div>
   ) : null;
+  const keysHintLine = p.keysHint ? <p className="km-ol-hint km-ol-keyshint">{p.keysHint}</p> : null;
+  const selectedLine = p.selectedTopicLabel && p.selectedId ? (() => { const sel = displayMap.nodes.find((t) => t.id === p.selectedId); return sel ? <p className="km-ol-hint km-ol-selectedline" role="status">{p.selectedTopicLabel.replace("{text}", textOf(sel))}</p> : null; })() : null;
   const foldedQuery = foldForSearch(query.trim());
   if (foldedQuery) {
     const hits = searchOutlineDetailed(displayMap, maxLevel, foldedQuery, onlyUnfinished, textOf);
@@ -341,10 +364,12 @@ export function OutlineView(p: Props) {
     return (
       <div className="km-ol">{filterBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
         {p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
+        {keysHintLine}{selectedLine}
+        {p.searchResultsLabel ? <p className="km-ol-hint" role="status">{p.searchResultsLabel.replace("{n}", String(hits.length))}</p> : null}
         {hiddenLine(countHiddenSearchMatches(displayMap, maxLevel, foldedQuery, onlyUnfinished, textOf), p.hiddenSearchLabel)}
         {hits.length ? (
           <ul className="km-search">{hits.map(({ topic: n, matches }) => { const path = pathOf(n); const shown = textOf(n); const alt = matches.find((m) => m.field === "text" && m.text !== shown) ?? matches.find((m) => m.text !== shown); const note = matchNote(matches); return (
-            <li key={n.id} data-outline-id={n.id} className={dimmed.has(n.id) ? "color-dim" : undefined}>
+            <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}`.trim() || undefined}>
               {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}
               {topicSpan(n, highlightedText(shown), () => onResultJump(n.id))}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}
               {alt ? <div className="km-path" onClick={() => onResultJump(n.id)}>{highlightedText(alt.text)}</div> : null}
@@ -357,13 +382,16 @@ export function OutlineView(p: Props) {
   }
 
   const renderNode = (n: Topic): ReactNode => {
-    const kids = childrenOf(displayMap, n.id).filter((c) => c.level <= maxLevel);
+    const allKids = childrenOf(displayMap, n.id);
+    const kids = allKids.filter((c) => c.level <= maxLevel);
     const ordered = p.outlineSort === "due" ? [...kids].sort((a, b) => compareDue(a, b, today)) : kids;
+    const collapsed = collapsedBranches.has(n.id);
     return (
-      <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={dimmed.has(n.id) ? "color-dim" : undefined}
+      <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}`.trim() || undefined}
         onDragOver={(e) => dropHandlers.onDragOver(e)} onDrop={(e) => dropHandlers.onDrop(e, n.id)}>
-        {grip(n)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}
-        {ordered.length ? <ul>{ordered.map(renderNode)}</ul> : null}
+        {branchToggle(n, allKids.length)}{grip(n)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}
+        {collapsed && allKids.length && p.childCountLabel ? <button type="button" className="km-ol-morechildren" onClick={(e) => { e.stopPropagation(); toggleBranch(n.id); }}>{p.childCountLabel.replace("{n}", String(allKids.length))}</button> : null}
+        {!collapsed && ordered.length ? <ul>{ordered.map(renderNode)}</ul> : null}
       </li>
     );
   };
@@ -372,8 +400,8 @@ export function OutlineView(p: Props) {
     const kidNodes = kids.map(renderFiltered).filter(Boolean);
     if (n.id !== 1 && !unfinishedIds.has(n.id)) return null;
     return (
-      <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={dimmed.has(n.id) ? "color-dim" : undefined}>
-        {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}
+      <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}`.trim() || undefined}>
+        {branchToggle(n, childrenOf(displayMap, n.id).length)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}
         {kidNodes.length ? <ul>{kidNodes}</ul> : null}
       </li>
     );
@@ -381,6 +409,7 @@ export function OutlineView(p: Props) {
   return (
     <div className="km-ol">{filterBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
       {onlyUnfinished && p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
+      {keysHintLine}{selectedLine}
       {hiddenLine(countTopicsHiddenByDetailLevel(displayMap, maxLevel), p.hiddenByDetailLabel)}
       <ul>{onlyUnfinished ? renderFiltered(root) : (renderNode(root) ?? <li>{emptyText}</li>)}</ul>
     </div>

@@ -226,7 +226,7 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-ol ul { list-style: none; margin: 0; padding-left: calc(var(--space-xs) * 5.5); }
 .km-ol > ul { padding: 0; }
 .km-ol li { padding: 0; }
-.km-ol .km-ol-second { flex: 1 1 100%; color: var(--ink-soft); font-size: var(--text-sm); line-height: 1.25; margin: 0 0 calc(var(--space-xs) / 2) var(--space-xl); min-width: 0; overflow-wrap: anywhere; }
+.km-ol .km-ol-second { flex: 0 1 auto; color: var(--ink-soft); font-size: var(--text-sm); line-height: 1.25; margin: 0 0 calc(var(--space-xs) / 2) var(--space-xl); min-width: 0; overflow-wrap: anywhere; }
 .km-ol input { margin-right: var(--space-sm); accent-color: var(--ink); }
 .km-ol .ot { cursor: pointer; }
 .km-ol .ot:hover { text-decoration: underline dotted; }
@@ -919,3 +919,42 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 @media (prefers-reduced-motion: reduce) { .km-edgecard { transition: none; } }
 
 @media (min-width: 900px) { .km-togrow { padding-right: calc(var(--space-md) + var(--control-min)); } }
+
+/* Header audit C-header (2026-12-12): saved state, map-name affordance, menu fit, segmented, library active, labels. */
+.km-header-save { flex: none; display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--text-caption); color: var(--muted); white-space: nowrap; }
+.km-header-save[data-save-state="unsaved"] { color: var(--danger); font-weight: 700; }
+.km-header-save[data-save-state="saving"] { color: var(--muted); }
+.km-mapname-btn { display: inline-flex; align-items: center; gap: var(--space-xs); min-width: 0; overflow: hidden; }
+.km-mapname-btn .km-mapname-text { min-width: 0; }
+.km-mapname-edit { flex: none; font-size: var(--text-caption); color: var(--muted); }
+.km-morebtn { min-width: var(--control-min); min-height: var(--control-min); }
+@container (max-width: 1099px) { .km-top .km-morebtn .km-more-label { display: none; } }
+.km-more-label { display: block; font-size: var(--text-easy); line-height: var(--leading-tight); white-space: nowrap; }
+.km-top .km-seg button { font-size: var(--text-easy); }
+.km-top .km-seg button.on { font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent), 0 0 0 1px var(--accent); }
+.km-top .km-libwrap > button.on, .km-top .km-libwrap > button.on:hover { background: var(--chip); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.km-easy-label { font-size: var(--text-caption); }
+.km-displaypop { max-height: calc(100dvh - var(--control-min) - var(--space-xl) * 2); overflow-y: auto; overscroll-behavior: contain; }
+.km-menucol > button { flex: none; white-space: normal; overflow-wrap: break-word; line-height: var(--leading-normal); padding-block: var(--space-sm); }
+.km-menucol .km-menuitemrow { flex-wrap: wrap; }
+/* Onboarding card/bar float above the canvas bottom; never dim or block the header. */
+.km-ob-card, .km-ob-bar { pointer-events: auto; }
+@media (max-width: 480px) { .km-header-save-time { display: none; } }
+
+@media (max-width: 480px) { .km-top .km-mapname { min-width: 0; } .km-top .km-seg { flex: none; } .km-top .km-seg button { padding-inline: calc(var(--space-xs) * 0.75); font-size: var(--text-caption); } .km-header-save-text { display: none; } .km-top .km-mapname-edit { display: none; } }
+/* Audit Outline 2026-12-12: selected row, branch toggles, guide lines, mobile toolbar */
+.km-ol li.km-ol-sel { background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); }
+.km-ol li.km-ol-sel > ul { background: var(--surface); }
+.km-ol li.km-ol-sel > ul li.km-ol-sel { background: var(--accent-soft); }
+.km-ol .km-ol-branchbtn { min-width: 48px; min-height: 48px; flex: none; background: transparent; border: none; color: var(--ink-soft); font-size: var(--text-base); cursor: pointer; }
+.km-ol .km-ol-branchspacer { min-width: 48px; flex: none; }
+.km-ol .km-ol-morechildren { min-height: 48px; margin-left: calc(var(--space-xs) * 12); color: var(--accent); background: transparent; border: none; cursor: pointer; font-weight: 600; }
+.km-ol > ul > li > ul, .km-ol li > ul { border-left: 1px solid var(--line); margin-left: calc(var(--space-xs) * 6); padding-left: calc(var(--space-xs) * 7.5); }
+.km-ol .km-ol-keyshint, .km-ol .km-ol-selectedline { margin: var(--space-xs) 0; }
+.km-ol-toolbar { max-width: 100%; }
+@media (max-width: 480px) {
+  .km-ol-toolbar { flex-wrap: wrap; }
+  .km-ol-toolbar .km-searchbox { flex: 1 1 100%; min-width: 0; }
+  .km-ol-toolbar > button, .km-ol-toolbar > select { flex: 0 1 auto; }
+  .km-ol ul { padding-left: calc(var(--space-xs) * 7.5); }
+}

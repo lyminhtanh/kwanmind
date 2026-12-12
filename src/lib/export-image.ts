@@ -103,6 +103,8 @@ export function exportNodeSizes(
         secondLang,
         parentIsRoot: getTopic(state, n.parent)?.parent === 0,
         showSecond: opts.showSecond ?? opts.maxLevel > 1,
+        leafPad: "branchStyle" in opts ? opts.branchStyle?.leafPad8 : undefined,
+        isLeaf: childrenOf(state, n.id).length === 0,
       }),
     );
   }
