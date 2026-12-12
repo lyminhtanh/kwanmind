@@ -284,6 +284,19 @@ export function connectorPath(g: ConnectorGeometry): string {
   return `M${fmt(g.p0.x)} ${fmt(g.p0.y)}C${fmt(g.p1.x)} ${fmt(g.p1.y)} ${fmt(g.p2.x)} ${fmt(g.p2.y)} ${fmt(g.p3.x)} ${fmt(g.p3.y)}`;
 }
 
+/** 5-point star polygon (10 vertices: outer/inner alternating) centred at
+ *  `at` with outer radius `r` — shared by screen/PNG/PDF so the HQ star
+ *  reads as a star everywhere, not a circle matching the Lantern bead. */
+export function starPoints(at: Pt, r: number): Pt[] {
+  const pts: Pt[] = [];
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 === 0 ? r : r * 0.45;
+    const a = (-90 + i * 36) * (Math.PI / 180);
+    pts.push({ x: at.x + rad * Math.cos(a), y: at.y + rad * Math.sin(a) });
+  }
+  return pts;
+}
+
 /** Cubic Bézier point at t (PDF polyline sampling, shared with screen/PNG). */
 export function cubicPoint(g: ConnectorGeometry, t: number): Pt {
   const u = 1 - t;

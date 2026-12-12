@@ -12,6 +12,7 @@ import {
   visibleDescendantCounts,
   connectorPath,
   cubicPoint,
+  starPoints,
   ORNAMENT_MAX_DESCENDANTS,
 } from "./branch-geometry.ts";
 import { BUILTIN_STYLESHEETS, builtinStylesheetById, hexLuminance, presetPreview } from "./builtin-stylesheets.ts";
@@ -221,6 +222,13 @@ test("ADR 0108 lat C: Headquarters straight + star at midpoint; Royal/Steamboat 
   assert.ok(Math.abs(Math.hypot(off.x,off.y) - (g.ornament.r+3)) < 1e-9, "star offset r+3 from midpoint");
   assert.ok(Math.abs(off.x*dir.x + off.y*dir.y) < 1e-9, "offset is perpendicular (projection stays at midpoint)");
   assert.ok(off.y <= 0, "star shifts to the up side of the line");
+  // star is a real 5-point polygon centred on ornament.at with outer radius r
+  const sp = starPoints(g.ornament.at, g.ornament.r);
+  assert.equal(sp.length, 10, "5 outer + 5 inner vertices");
+  const cx = sp.reduce((a,q)=>a+q.x,0)/sp.length, cy = sp.reduce((a,q)=>a+q.y,0)/sp.length;
+  assert.ok(Math.abs(cx-g.ornament.at.x)<1e-9 && Math.abs(cy-g.ornament.at.y)<1e-9, "centred on ornament.at");
+  for(let i=0;i<10;i++){ const d=Math.hypot(sp[i].x-g.ornament.at.x, sp[i].y-g.ornament.at.y); assert.ok(Math.abs(d-(i%2===0?g.ornament.r:g.ornament.r*0.45))<1e-9, `vertex ${i} radius`); }
+  assert.ok(sp[0].y < g.ornament.at.y, "first outer point up");
   assert.ok(!connectorPath(g).includes("C"));
   const dense = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:5, descendantCount:99, style:hq, presetId:"headquarters" });
   assert.equal(dense.ornament, undefined); assert.equal(dense.kind, "straight");
