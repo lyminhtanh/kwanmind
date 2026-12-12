@@ -117,6 +117,7 @@ export function LibraryPanel({
   const [moveForEntry, setMoveForEntry] = useState<string | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [showColorFilter, setShowColorFilter] = useState(false);
   const colorLabelsLib: Record<TopicColor, string> = { mint: t.topicColorMint, blush: t.topicColorBlush, lavender: t.topicColorLavender, horn: t.topicColorHorn, neutral: t.topicColorNeutral };
   const presentColors = TOPIC_COLOR_IDS.filter((c) => c !== "neutral" && liveAll.some((e) => stateHasTopicColor(e.state, c)));
   const colorCount = (c: TopicColor) => liveAll.filter((e) => stateHasTopicColor(e.state, c)).length;
@@ -431,8 +432,8 @@ export function LibraryPanel({
             <span className="km-popwrap">
               <button
                 type="button" className="km-libmore"
-                aria-label={t.moreActions}
-                title={t.moreActions}
+                aria-label={`${t.moreActions}: ${t.libEntryActions.replace("{name}", entry.name)}`}
+                title={`${t.moreActions}: ${t.libEntryActions.replace("{name}", entry.name)}`}
                 aria-expanded={openMenuKey === key}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -539,7 +540,7 @@ export function LibraryPanel({
         aria-selected={false}
         aria-expanded={isOpen}
         aria-level={1}
-        aria-label={`${name}, ${t.folder}, ${entries.length}`}
+        aria-label={`${name}, ${t.folder}, ${entries.length}, ${isOpen ? t.libFolderOpenState : t.libFolderClosedState}`}
         tabIndex={focusKey === rowKey ? 0 : -1}
         className={`km-outline-item km-libfolder${dragOverKey === rowKey ? " km-drop" : ""}`}
         style={{ cursor: "pointer" }}
@@ -678,19 +679,19 @@ export function LibraryPanel({
           style={{ opacity: trashedAll.length ? undefined : 0.65 }}
           onClick={() => setShowTrash((v) => !v)}
         >
-          <HeaderIcon id="trash" size={20} />
+          <HeaderIcon id="trash" size={20} /><span>{t.trash}</span>
           {trashedAll.length ? (
             <span data-trash-badge="true" className="km-libtrashbadge">({trashedAll.length})</span>
           ) : null}
         </button>
         <button
           type="button"
-          className="km-railclose"
+          className="km-railclose km-libclosebtn"
           aria-label={t.closePanel}
           title={t.closePanel}
           onClick={onClose}
         >
-          <span aria-hidden="true">{"×"}</span>
+          <span aria-hidden="true">{"× "}</span><span>{t.closePanel}</span>
         </button>
         </span>
       </div>
@@ -794,7 +795,7 @@ export function LibraryPanel({
         <button type="button" aria-pressed={libSort === "recent"} onClick={() => setLibSort("recent")}>{t.libSortRecent}</button>
         <button type="button" aria-pressed={libSort === "name"} onClick={() => setLibSort("name")}>{t.libSortName}</button>
       </div>
-      {presentColors.length ? (<div role="group" aria-label={t.colorFilter}><button type="button" aria-pressed={colorFilter === null} onClick={() => setColorFilter(null)}>{t.topicColorAll}</button>{presentColors.map((c) => (<button key={c} type="button" aria-pressed={colorFilter === c} onClick={() => setColorFilter(colorFilter === c ? null : c)}><span aria-hidden="true" className="km-topiccolor-dot" data-topic-color={c} /> {colorLabelsLib[c]} ({colorCount(c)})</button>))}</div>) : null}
+      {presentColors.length ? (<><button type="button" className="km-libfiltertoggle" aria-expanded={showColorFilter || colorFilter !== null} aria-pressed={colorFilter !== null} onClick={() => setShowColorFilter((v) => !v)}>{colorFilter ? `${t.libFilter}: ${colorLabelsLib[colorFilter]} (${colorCount(colorFilter)})` : t.libFilter}</button>{showColorFilter || colorFilter ? (<div role="group" aria-label={t.colorFilter} className="km-libcolorfilter"><button type="button" aria-pressed={colorFilter === null} onClick={() => setColorFilter(null)}>{t.topicColorAll}</button>{presentColors.map((c) => (<button key={c} type="button" aria-pressed={colorFilter === c} onClick={() => setColorFilter(colorFilter === c ? null : c)}><span aria-hidden="true" className="km-topiccolor-dot" data-topic-color={c} /> {colorLabelsLib[c]} ({colorCount(c)})</button>))}</div>) : null}</>) : null}
       <div className="km-libdrawerbtns">
         <button
           type="button"
@@ -874,8 +875,10 @@ export function LibraryPanel({
       {searchTruncated ? (
         <p className="km-libempty" role="status" data-lib-search-truncated="true">{t.libSearchTruncated}</p>
       ) : null}
-      {filtering && !visibleRows.some((r) => r.kind === "entry") ? (
-        <p className="km-libempty">{t.noMapsFound}</p>
+      {!filtering && liveAll.length === 0 ? (
+        <div className="km-libemptywrap" role="status"><p className="km-libempty"><b>{t.libEmptyMaps}</b></p><p className="km-libempty">{t.libEmptyMapsHint}</p><button type="button" className="km-lib-newmap" onClick={() => { onCreate(); if (closeOnSelect) onClose(); }}>{t.newMap}</button></div>
+      ) : filtering && !visibleRows.some((r) => r.kind === "entry") ? (
+        <div className="km-libemptywrap"><p className="km-libempty">{t.noMapsFound}</p><button type="button" onClick={() => clearSearch()}>{t.clearSearch}</button></div>
       ) : (
         <div className="km-libtree" role="tree" aria-label={t.library} onKeyDown={onTreeKeyDown}>
           {folders.map((f) => {
@@ -890,7 +893,7 @@ export function LibraryPanel({
                         {entriesOf(f.id).slice(0, 2).map((e) => (
                           <div key={e.id} data-lib-closed-entry={e.id}>{e.name}</div>
                         ))}
-                        {entriesOf(f.id).length > 2 ? <div>+{entriesOf(f.id).length - 2}</div> : null}
+                        {entriesOf(f.id).length > 2 ? <button type="button" className="km-libshowmore" onClick={() => toggleExpand(f.id)}>{t.libShowMoreMaps.replace("{n}", String(entriesOf(f.id).length - 2))}</button> : null}
                       </div>
                     ) : null}
               </div>
@@ -906,7 +909,7 @@ export function LibraryPanel({
                       {entriesOf(null).slice(0, 2).map((e) => (
                         <div key={e.id} data-lib-closed-entry={e.id}>{e.name}</div>
                       ))}
-                      {entriesOf(null).length > 2 ? <div>+{entriesOf(null).length - 2}</div> : null}
+                      {entriesOf(null).length > 2 ? <button type="button" className="km-libshowmore" onClick={() => toggleExpand(ROOT_KEY)}>{t.libShowMoreMaps.replace("{n}", String(entriesOf(null).length - 2))}</button> : null}
                     </div>
                   ) : null}
             </div>

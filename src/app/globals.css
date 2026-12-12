@@ -533,14 +533,39 @@ html.easy-read .km-guide { font-size: calc(var(--text-easy) * var(--text-scale, 
 .km-guidehead .km-sprout { flex: none; }
 .km-drawerscrim { position: fixed; inset: 0; top: var(--km-top-h, 0px); z-index: 38; background: var(--scrim); border-radius: 0; padding: 0; min-height: 0; }
 .km-drawerscrim:hover { background: var(--scrim); }
-.km-libdrawer { overflow-y: auto; overscroll-behavior: contain; position: fixed; left: 0; top: var(--km-top-h, 0px); bottom: 0; width: min(92vw, 360px); background: var(--bg); color: var(--ink); z-index: 39; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md) var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); }
+.km-libdrawer { width: min(100vw, 360px);  overscroll-behavior: contain; position: fixed; left: 0; top: var(--km-top-h, 0px); bottom: 0; width: min(100vw, 360px); background: var(--bg); color: var(--ink); z-index: 39; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md) var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); }
 /* ADR 0076: on wide screens the Thư viện is a sidebar below the topbar that
    pushes the canvas (and re-centres the dock over it) instead of covering both. */
 @media (min-width: 901px) {
-  .km-main.lib-open .km-section { margin-left: min(92vw, 360px); }
+  .km-main.lib-open .km-section { margin-left: min(100vw, 360px); }
   .km-main.lib-open .km-drawerscrim { display: none; } /* Audit A#4 minimal: no dimming overlay over the pushed canvas on wide; close via Thư viện header button / Esc. Narrow keeps the scrim. */
-  .km-main.lib-open .km-dockw { left: min(92vw, 360px); }
+  .km-main.lib-open .km-dockw { left: min(100vw, 360px); }
 }
+.km-top .km-libwrap { flex: none; }
+.km-top .km-libwrap > button { flex: none; min-width: var(--control-min); min-height: var(--control-min); }
+.km-libwrap-short { display: none; }
+.km-libsort { display: flex; gap: var(--space-xs); flex-wrap: wrap; }
+.km-libsort button { min-height: var(--control-min); min-width: var(--control-min); padding-inline: var(--space-md); font-size: var(--text-base); border-radius: var(--radius-pill); border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.km-libsort button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+.km-libdrawerbtns { display: grid; grid-template-columns: 1fr 1fr; }
+.km-libdrawerbtns > button { min-height: var(--control-min); width: 100%; }
+.km-libclosebtn { min-height: var(--control-min); min-width: var(--control-min); padding-inline: var(--space-md); font-weight: 600; }
+.km-libtrashbtn { min-height: var(--control-min); color: var(--danger); }
+.km-libdrawerheadbtns { gap: var(--space-sm); }
+.km-libfiltertoggle { min-height: var(--control-min); min-width: var(--control-min); padding-inline: var(--space-md); align-self: flex-start; }
+.km-libfiltertoggle[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.km-libcolorfilter { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.km-libcolorfilter button { min-height: var(--control-min); }
+.km-libcolorfilter button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; font-weight: 700; }
+.km-libdrawer .km-libmore { width: auto; max-width: none; padding-inline: var(--space-sm); gap: 2px; font-size: var(--text-sm); }
+.km-libsearch button { min-width: var(--control-min); min-height: var(--control-min); }
+.km-libemptywrap { display: flex; flex-direction: column; gap: var(--space-sm); align-items: flex-start; padding: var(--space-md) 0; }
+.km-libemptywrap button { min-height: var(--control-min); padding-inline: var(--space-md); }
+.km-libshowmore { min-height: var(--control-min); padding-inline: var(--space-md); font-weight: 600; }
+.km-libtapoutsidehint { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.km-libentryname { font-size: var(--text-base); }
+.km-libactive { font-weight: 700; }
+@media (max-width: 900px) { .km-libdrawer { width: 100vw; } }
 .km-libdrawerhead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
 .km-libdrawerheadbtns { display: inline-flex; align-items: center; gap: var(--space-xs); flex: none; }
 .km-libtrashtoggle { display: inline-flex; align-items: center; gap: var(--space-xs); min-width: auto; padding-inline: var(--space-sm); }
@@ -783,7 +808,10 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   html, body { overflow-x: hidden; }
   .km-top { flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow: visible; }
   .km-top .km-easy-label, .km-top .km-easybtn-label { display: none; }
-  .km-top .km-libwrap > button .km-easy-label, .km-top .km-morebtn .km-easy-label { display: none; }
+  .km-top .km-libwrap > button .km-easy-label { display: block; white-space: nowrap; flex: none; }
+  .km-top .km-libwrap > button .km-libwrap-full { display: none; }
+  .km-top .km-libwrap > button .km-libwrap-short { display: block; }
+  .km-top .km-morebtn .km-easy-label { display: none; }
   /* Easy Read keeps header labels (ADR 0056/0058), even <400px. */
   html.easy-read .km-top .km-easy-label { display: block; }
   html.easy-read .km-top .km-easybtn-label { display: inline; }

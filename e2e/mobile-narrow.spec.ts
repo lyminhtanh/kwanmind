@@ -33,8 +33,9 @@ test("narrow 360px: visible entries, FAB above dock, input font, node height (AD
 
   const lib = page.locator("header .km-libwrap > button");
   await expect(lib).toBeVisible();
-  // Audit B-mobile <400px: icon-only (aria-label kept), label under icon hidden.
-  await expect(lib.locator(".km-easy-label")).toBeHidden();
+  // Left-library audit: label always visible on narrow (short "Thư viện"), never icon-only/clipped.
+  await expect(lib.locator(".km-libwrap-short")).toBeVisible();
+  await expect(lib.locator(".km-libwrap-short")).toContainText("Thư viện");
   await expect(lib).toHaveAttribute("aria-label", "Mở Thư viện");
   const libBox = await lib.boundingBox();
   expect(libBox!.width).toBeGreaterThanOrEqual(44);
@@ -113,7 +114,7 @@ test("outline actions and grip are >=48px touch targets (ADR 0058)", async ({ pa
   if (gripBox) expect(gripBox.height).toBeGreaterThanOrEqual(40);
 });
 
-test("audit B-mobile 360x740: floatbar inside viewport, drawer min(92vw,360px), lib ⋯ 44x44", async ({ page }) => {
+test("audit B-mobile 360x740: floatbar inside viewport, drawer min(92vw,360px), lib ⋯ labelled", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
@@ -123,7 +124,7 @@ test("audit B-mobile 360x740: floatbar inside viewport, drawer min(92vw,360px), 
   const drawer = page.locator(".km-libdrawer");
   await expect(drawer).toBeVisible();
   const dBox = await drawer.boundingBox();
-  expect(dBox!.width).toBeLessThanOrEqual(Math.min(0.92 * 360, 360) + 1);
+  expect(dBox!.width).toBeLessThanOrEqual(360 + 1); // mobile panel full-width (left-library audit)
   const moreBtn = drawer.locator(".km-libmore").first();
   if ((await moreBtn.count()) > 0) {
     const mBox = await moreBtn.boundingBox();
