@@ -4,9 +4,10 @@
 // localStorage adapter so the same rules run in unit tests without a browser.
 
 import {
-  BUILTIN_STYLESHEET_IDS,
   migrateCanvasStylesSelection,
+  BUILTIN_STYLESHEET_IDS,
 } from "./builtin-stylesheets.ts";
+export { BUILTIN_STYLESHEET_IDS as BUILTIN_STAGE_STYLES } from "./builtin-stylesheets.ts";
 
 export interface CanvasStyleColors {
   bg: string;
@@ -33,7 +34,6 @@ export interface CanvasStylesState {
 
 export const CANVAS_STYLES_KEY = "kwanmind.canvasStyles.v1";
 export const CANVAS_STYLES_NOTICED_KEY = "kwanmind.canvasStyles0102Noticed";
-export const BUILTIN_STAGE_STYLES: readonly string[] = ["bright-white","warm-paper","sky-blue","forest","lavender","night","graphite","deep-teal","ember","high-contrast"];
 
 const COLOR_KEYS: (keyof CanvasStyleColors)[] = [
   "bg", "nodeBg", "nodeText", "line", "root", "progress",

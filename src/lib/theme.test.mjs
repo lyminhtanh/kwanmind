@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  THEME_INIT_SCRIPT,
   THEME_STORAGE_KEY,
   effectiveDataset,
   isDarkTheme,
@@ -11,6 +10,7 @@ import {
   presetChromeMismatch,
   themeWasContrast,
 } from "./theme.ts";
+import { BUILTIN_STYLESHEETS, PRESET_TONE_IDS, THEME_INIT_SCRIPT } from "./builtin-stylesheets.ts";
 
 test("effectiveDataset keeps explicit choices and maps auto to null", () => {
   assert.equal(effectiveDataset("light"), "light");
@@ -86,4 +86,33 @@ test("the init script reads the shared storage key", () => {
   assert.ok(THEME_INIT_SCRIPT.includes("black-translucent"));
   assert.ok(THEME_INIT_SCRIPT.includes("easy-read"));
   assert.ok(THEME_INIT_SCRIPT.includes("kwanmind.textScale"));
+});
+
+test("ADR 0118: init script tone lists derive from every preset's tone field", () => {
+  for (const s of BUILTIN_STYLESHEETS) {
+    assert.ok(PRESET_TONE_IDS[s.tone].includes(s.id), `${s.id} missing from ${s.tone} list`);
+    assert.ok(THEME_INIT_SCRIPT.includes(`"${s.id}"`), `${s.id} missing from init script`);
+  }
+  assert.deepEqual([...PRESET_TONE_IDS.light].sort(), BUILTIN_STYLESHEETS.filter((s) => s.tone === "light").map((s) => s.id).sort());
+  assert.deepEqual([...PRESET_TONE_IDS.dark].sort(), BUILTIN_STYLESHEETS.filter((s) => s.tone === "dark").map((s) => s.id).sort());
+});
+
+// Execute the pre-paint script in a fake DOM/localStorage for both OS sides.
+function runInit({ theme, selected, osDark }) {
+  const dataset = {};
+  const store = { "kwanmind.theme": theme, "kwanmind.canvasStyles.v1": JSON.stringify({ v: 1, selected, styles: [] }) };
+  const localStorage = { getItem: (k) => (k in store ? store[k] : null) };
+  const documentElement = { dataset, classList: { add() {} }, style: { setProperty() {} }, removeAttribute() { delete dataset.theme; } };
+  const document = { documentElement, querySelectorAll: () => [] };
+  const matchMedia = () => ({ matches: osDark });
+  new Function("localStorage", "document", "matchMedia", THEME_INIT_SCRIPT)(localStorage, document, matchMedia);
+  return dataset.theme ?? null;
+}
+test("ADR 0118: auto + OS dark + light designer preset => light; auto + OS light + dark designer => dark", () => {
+  for (const s of BUILTIN_STYLESHEETS) {
+    assert.equal(runInit({ theme: "auto", selected: s.id, osDark: true }), s.tone, `${s.id} on dark OS`);
+    assert.equal(runInit({ theme: "auto", selected: s.id, osDark: false }), s.tone, `${s.id} on light OS`);
+  }
+  assert.equal(runInit({ theme: "auto", selected: "toy-room", osDark: true }), "light");
+  assert.equal(runInit({ theme: "auto", selected: "lantern-night", osDark: false }), "dark");
 });

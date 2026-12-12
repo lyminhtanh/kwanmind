@@ -104,8 +104,17 @@ export function watchSystemTheme(onChange: (prefersDark: boolean) => void): () =
   };
 }
 
-/** Runs before first paint so the saved theme never flashes. */
-export const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem('${THEME_STORAGE_KEY}')||'auto';var tone=null;try{var cs=JSON.parse(localStorage.getItem('kwanmind.canvasStyles.v1')||'null');var sel=cs&&cs.selected;var darkIds=['night','graphite','deep-teal','ember','high-contrast'];var lightIds=['bright-white','warm-paper','sky-blue','forest','lavender'];if(darkIds.indexOf(sel)>=0)tone='dark';else if(lightIds.indexOf(sel)>=0)tone='light';}catch(e3){}var eff=(p==='light'||p==='dark'||p==='contrast')?(p==='light'?'light':'dark'):(tone||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));var d=eff==='dark';var r=document.documentElement;if(p==='light'||p==='dark'||p==='contrast'){r.dataset.theme=eff;}else if(tone){r.dataset.theme=tone;}else{r.removeAttribute('data-theme');}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',d?'#0a0a0a':'#ffffff');});document.querySelectorAll('meta[name="apple-mobile-web-app-status-bar-style"]').forEach(function(m){m.setAttribute('content',d?'black-translucent':'default');});try{if(localStorage.getItem('kwanmind.easyRead')==='on'){r.classList.add('easy-read');}var ts=localStorage.getItem('kwanmind.textScale');var sc=ts==='112'?1.12:ts==='125'?1.25:1;if(sc!==1){r.style.setProperty('--text-scale',String(sc));}}catch(e2){}}catch(e){}})();`;
+/**
+ * Runs before first paint so the saved theme never flashes.
+ * ADR 0118: the preset tone lists are generated from BUILTIN_STYLESHEETS
+ * (builtin-stylesheets.ts passes them in) — never hand-list preset ids here,
+ * or a newly added preset silently falls back to the OS tone.
+ */
+export function buildThemeInitScript(darkIds: readonly string[], lightIds: readonly string[]): string {
+  const dark = JSON.stringify([...darkIds]);
+  const light = JSON.stringify([...lightIds]);
+  return `(function(){try{var p=localStorage.getItem('${THEME_STORAGE_KEY}')||'auto';var tone=null;try{var cs=JSON.parse(localStorage.getItem('kwanmind.canvasStyles.v1')||'null');var sel=cs&&cs.selected;var darkIds=${dark};var lightIds=${light};if(darkIds.indexOf(sel)>=0)tone='dark';else if(lightIds.indexOf(sel)>=0)tone='light';}catch(e3){}var eff=(p==='light'||p==='dark'||p==='contrast')?(p==='light'?'light':'dark'):(tone||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));var d=eff==='dark';var r=document.documentElement;if(p==='light'||p==='dark'||p==='contrast'){r.dataset.theme=eff;}else if(tone){r.dataset.theme=tone;}else{r.removeAttribute('data-theme');}document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',d?'#0a0a0a':'#ffffff');});document.querySelectorAll('meta[name="apple-mobile-web-app-status-bar-style"]').forEach(function(m){m.setAttribute('content',d?'black-translucent':'default');});try{if(localStorage.getItem('kwanmind.easyRead')==='on'){r.classList.add('easy-read');}var ts=localStorage.getItem('kwanmind.textScale');var sc=ts==='112'?1.12:ts==='125'?1.25:1;if(sc!==1){r.style.setProperty('--text-scale',String(sc));}}catch(e2){}}catch(e){}})();`;
+}
 
 function applyChrome(mode: ThemeMode, persist: boolean): void {
   ensureSystemThemeListener();
