@@ -7,7 +7,8 @@ import { DriveReloginError, getDriveToken, hasStoredDriveToken } from "@/lib/dri
 import { downloadDriveFileText, ensureKwanmindDriveFolder, listDriveFiles, uploadDriveFile } from "@/lib/drive/drive";
 import { findUnlinkedDriveFiles, type DriveCandidate } from "@/lib/drive/discover";
 import {mapTitle} from "@/lib/sample";
-import {addLibraryEntry, parseMindmapDetailed, parseMindmapTextDetailed, withActiveState, type LibraryState, type MapState} from "@/lib/mindmap";
+import type { MapState } from "@/lib/types";
+import { addLibraryEntry, parseMindmapDetailed, parseMindmapTextDetailed, withActiveState, type LibraryState } from "@/lib/mindmap";
 import { pickerWindow } from "./storage";
 import { ensureDirectoryPermission, ensureWritePermission, folderSyncSupport, getFileHandleInDir, writeToHandle } from "./cloudFile";
 import type { CloudLastErrorKind } from "@/lib/cloud-status";

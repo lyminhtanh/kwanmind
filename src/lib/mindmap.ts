@@ -42,11 +42,8 @@ import type {
   TopicInputImage,
 } from "./node-media.ts";
 
-// ADR 0097 L3: shared types live in ./types.ts; imported for internal use
-// and re-exported here temporarily so barrel imports keep working.
-import { TOPIC_SHAPE_IDS, type LangMap, type TopicShape, type TopicInput, type TopicInputAttachment, type MindmapFile, type Topic, type CrossLink, type MapState, type NodeRole, type SkippedIcon, type SkippedShape, type SkippedTopicColor, type SkippedExternalLink, type SkippedImage } from "./types.ts";
-export { TOPIC_SHAPE_IDS };
-export type { LangMap, TopicShape, TopicInput, TopicInputAttachment, MindmapFile, Topic, CrossLink, MapState, NodeRole, SkippedIcon, SkippedShape, SkippedTopicColor, SkippedExternalLink, SkippedImage };
+// ADR 0097 L3: shared types live in ./types.ts; imported for internal use only (barrel re-export cut).
+import { TOPIC_SHAPE_IDS, type TopicShape, type Topic, type MapState, type NodeRole } from "./types.ts";
 
 
 import {

@@ -6,7 +6,8 @@ import { applyStudyConfig, applySyncBilingualTopics, WEBMCP_STUDY_SCHEMA, WEBMCP
 import { parseStoredPomodoro } from "@/features/pomodoro/storage";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
-import {activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, autoLayout, topDownLayout, balancedLayout, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, parseMindmapDetailed, parseMindmapTextDetailed, withActiveState, type LibraryState, type MapState, type Topic} from "@/lib/mindmap";
+import type { MapState, Topic } from "@/lib/types";
+import { activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, autoLayout, topDownLayout, balancedLayout, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, parseMindmapDetailed, parseMindmapTextDetailed, withActiveState, type LibraryState } from "@/lib/mindmap";
 import {cloneState, rootsOf} from "@/lib/tree";
 import {blankState, libraryFromMap, mapTitle, sampleLibrary, sampleState} from "@/lib/sample";
 import {childrenOf, hiddenDescendantCount, getTopic, treeNavTarget, topicSubtreeText} from "@/lib/tree";
@@ -245,7 +246,7 @@ export function MindmapStudio() {
   const [userTemplates, setUserTemplates] = useState<UserTemplate[]>(() =>
     typeof window === "undefined" ? [] : loadUserTemplatesFromStorage(window.localStorage),
   );
-  const newTopicShapeRef = useRef<import("@/lib/mindmap").TopicShape | null>(null);
+  const newTopicShapeRef = useRef<import("@/lib/types").TopicShape | null>(null);
   const {
     view, setView, maxLevel, setMaxLevel, zoomLevel, setZoomLevel, stageView, setStageView,
     onlyUnfinished, setOnlyUnfinished, outlineSort, setOutlineSort, topicColorFilter, setTopicColorFilter,

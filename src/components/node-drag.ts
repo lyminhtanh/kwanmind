@@ -6,7 +6,7 @@
 
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import {childrenOf, getTopic} from "@/lib/tree";
-import {type MapState} from "@/lib/mindmap";
+import type { MapState } from "@/lib/types";
 import {type LayoutMode} from "@/lib/layout-mode";
 import { applyDrop, type SessionState } from "@/lib/studio";
 import type { HintId } from "@/components/studio/useHints";
