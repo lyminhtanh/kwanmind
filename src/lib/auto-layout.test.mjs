@@ -28,3 +28,15 @@ test("autoLayoutOne: missing root returns state untouched", () => {
   const s = state();
   assert.equal(autoLayoutOne(s, 2, {}, 9999), s);
 });
+
+test("autoLayout: direct import matches barrel re-export and stackRootLayouts wrapper", async () => {
+  const engine = await import("./auto-layout.ts");
+  const { stackRootLayouts } = await import("./stack-layout.ts");
+  const barrel = await import("./mindmap.ts");
+  assert.equal(engine.autoLayout, barrel.autoLayout);
+  const s = (await import("./mindmap.ts")).parseMindmap({
+    langs: ["en"],
+    root: { t: { en: "Root" }, d: { en: "r" }, l: 1, c: [{ t: { en: "A" }, d: { en: "a" }, l: 1 }] },
+  });
+  assert.deepEqual(engine.autoLayout(s, 2), stackRootLayouts(s, 2, {}, "auto", (s2, m, o, id) => engine.autoLayoutOne(s2, m, o, id)));
+});

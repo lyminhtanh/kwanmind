@@ -20,6 +20,15 @@ import {
   deleteSelectedSession,
   finishEditSession,
   pasteTopicSession,
+  applyDrop,
+  cancelEditSession,
+  commitAndAddChildSession,
+  commitAndAddSiblingSession,
+  commitAndIndentSession,
+  commitAndOutdentSession,
+  setEditDraft,
+  splitTopicSession,
+  type DropInput,
   pickTopic,
   replaceAllSession,
   historyCapStatus,
@@ -54,9 +63,10 @@ import type { StudioStrings } from "./strings";
 // commit/finishEdit/pick/paste/findReplaceAll/textOf (plus the named
 // add-child/add-sibling/delete wrappers) moved here via LibrarySessionArgs
 // thunks (host defines curLang/cloud/clipboard state after this hook runs).
-// Remaining in host: inline setSession call sites that still need host
-// state defined after this hook runs (restorePresentation, clipboard
-// payload, JSX editing/definition-edit, drop/drag). This slice moved the
+// Remaining in host: only sites needing host state defined after this hook
+// runs (presentation restore setters, clipboard snapshot). Edit-draft,
+// keyboard-paste payload, drop and restore-selection wrappers above take
+// plain args via thunks. This slice moved the
 // pure-transform sites via wrappers below: locked-sync, link toggle/clear,
 // pointer multi-select, lasso, expand-ancestors, keyboard begin-edit/pick.
 
@@ -215,6 +225,16 @@ export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs
     setHistPersistFailed(false);
     setHistoryOpen(false);
   };
+  const changeEditDraft = (value: string) => { setSession((s) => setEditDraft(s, value)); };
+  const cancelEdit = () => { setSession(cancelEditSession); };
+  const splitEdit = (pos: number) => { setSession((s) => splitTopicSession(s, args.getCurLang(), pos)); };
+  const commitEditIndent = () => { setSession((s) => commitAndIndentSession(s, args.getCurLang())); };
+  const commitEditOutdent = () => { setSession((s) => commitAndOutdentSession(s, args.getCurLang())); };
+  const commitEditAddSibling = (shape?: import("@/lib/mindmap").TopicShape | null) => { setSession((s) => commitAndAddSiblingSession(s, args.getCurLang(), shape)); };
+  const commitEditAddChild = (shape?: import("@/lib/mindmap").TopicShape | null) => { setSession((s) => commitAndAddChildSession(s, args.getCurLang(), undefined, shape)); };
+  const pastePayloadAt = (payload: TopicClipboardPayload, parentId: number, insertAfterId?: number) => { setSession((sess) => pasteTopicSession(sess, payload, parentId, undefined, insertAfterId)); };
+  const applyDropSession = (drop: DropInput) => { setSession((s) => applyDrop(s, drop)); };
+  const restoreSelection = (r: { sel: number; multi: number[] }) => { setSession((s) => ({ ...s, sel: r.sel, multi: r.multi, editing: null, editDraft: "" })); };
   const redo = () => {
     if (args.locked) {
       args.noteLockAttempt();
@@ -223,7 +243,7 @@ export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs
     setSession(redoSession);
   };
   return {
-    session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf,
+    session, setSession, undo, redo, commit, finishEdit, guardFinishing, pick, syncLocked, toggleLink, clearLink, pointerSelect, lassoSelect, pickExpanded, expandAncestorsOf, beginEditTopic, beginEditSelected, pickByKeyboard, pasteTopicsTo, pasteSiblingOf, changeEditDraft, cancelEdit, splitEdit, commitEditIndent, commitEditOutdent, commitEditAddSibling, commitEditAddChild, pastePayloadAt, applyDropSession, restoreSelection,
     findReplaceAll, textOf, addChildAndEdit, addSiblingAndEdit, deleteSelected,
     beginDefinitionEditSession, endDefinitionEditSession, changeDefinitionDraft,
     historyOpen, setHistoryOpen, jumpHistory, trimHistory, clearHistory,

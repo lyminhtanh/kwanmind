@@ -32,3 +32,15 @@ test("balancedLayoutOne: missing root returns state untouched", () => {
   const s = state();
   assert.equal(balancedLayoutOne(s, 2, {}, 9999), s);
 });
+
+test("balancedLayout: direct import matches barrel re-export and stackRootLayouts wrapper", async () => {
+  const engine = await import("./balanced-layout.ts");
+  const { stackRootLayouts } = await import("./stack-layout.ts");
+  const barrel = await import("./mindmap.ts");
+  assert.equal(engine.balancedLayout, barrel.balancedLayout);
+  const s = (await import("./mindmap.ts")).parseMindmap({
+    langs: ["en"],
+    root: { t: { en: "Root" }, d: { en: "r" }, l: 1, c: [{ t: { en: "A" }, d: { en: "a" }, l: 1 }] },
+  });
+  assert.deepEqual(engine.balancedLayout(s, 2), stackRootLayouts(s, 2, {}, "balanced", (s2, m, o, id) => engine.balancedLayoutOne(s2, m, o, id)));
+});
