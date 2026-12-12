@@ -38,6 +38,10 @@ export interface BranchStyle {
   /** Headquarters only (ADR 0108 gap): depth-1 connector uses the preset's
    *  neutral line colour instead of the branch colour. */
   neutralRootLine?: boolean;
+  /** Toy only: gold ball-joint fill at the knee (mockup), preset-locked. */
+  jointColor?: string;
+  /** Headquarters only (ADR 0114): root renders as a glowing orb. */
+  orbRoot?: boolean;
 }
 
 /** Steamboat L1 tag tilt (deg), seeded `${presetId}:${topicId}:tilt` in
@@ -203,8 +207,9 @@ export interface ConnectorGeometry {
   shelf?: { x1: number; y1: number; x2: number; y2: number };
   /** Lat C shape: cubic (default/lat A-B), straight (HQ), jointed polyline (Toy). */
   kind: "cubic" | "straight" | "jointed" | "wobbly";
-  /** Toy ball joints: elbow points on the polyline (p1,p2) plus the branch origin p0. */
+  /** Toy ball joints: the knee point(s) only (ADR 0114); gold when jointColor set. */
   joints?: Pt[];
+  jointColor?: string;
   /** Lantern bead / HQ star at the cubic/straight midpoint (t=0.5). */
   ornament?: { kind: "bead" | "star"; at: Pt; r: number };
   /** True when this (leaf) branch renders dotted (Lantern). */
@@ -297,7 +302,7 @@ export function connectorGeometry(args: {
     p1 = jitteredControl(mid, p1, jitter);
     p2 = jitteredControl(mid, p2, jitter);
   }
-  const width = branchWidth(args.style, args.descendantCount);
+  let width = branchWidth(args.style, args.descendantCount);
   let kind: ConnectorGeometry["kind"] = "cubic";
   let joints: Pt[] | undefined;
   let ornament: ConnectorGeometry["ornament"];
@@ -313,27 +318,75 @@ export function connectorGeometry(args: {
     // pushed it to an endpoint on near-vertical branches (hidden by nodes).
     if (!dense) ornament = { kind: "bead", at: cubicPoint({ p0, p1, p2, p3, width, jitter, kind: "cubic" }, 0.5), r: Math.max(3, width * 1.6) };
   } else if (args.style.family === "toy") {
+    // ADR 0114 (audit 2026-12-12): jointed toy arms — diagonal straight
+    // segments with ONE seeded knee, replacing the 90° elbow (p1,p2 of the
+    // cubic anchors) that read as a grid. ~30% of branches (seeded by node
+    // id) stay straight with no knee; the rest get a knee whose split point,
+    // perpendicular offset, angle (±8°) and length (±20%) all come from the
+    // per-node jitter, so no two knees repeat. Width: 4px at root->depth 1,
+    // 3px deeper, plus a small subtree bonus (shared branchWidth step ×0.15,
+    // capped +0.5) — endpoints untouched, so layout never moves.
     kind = "jointed";
-    points = [p0, p1, p2, p3];
-    joints = [p0, p1, p2];
+    const toyBase = args.childDepth === 1 ? 4 : 3;
+    width = Math.min(toyBase + 0.5, toyBase + BRANCH_WIDTH_STEP * Math.log2(1 + Math.max(0, args.descendantCount)) * 0.15);
+    const dist = Math.hypot(p3.x - p0.x, p3.y - p0.y);
+    const seed = (k: string) => hash01(`${args.presetId}:${args.childId}:${k}`);
+    const straight = dist < 36 || seed("straight") < 0.3;
+    if (straight) {
+      points = [p0, p3];
+      joints = undefined;
+      p1 = { x: (p0.x + p3.x) / 2, y: (p0.y + p3.y) / 2 };
+      p2 = { ...p1 };
+    } else {
+      const t = Math.min(0.75, Math.max(0.25, (0.3 + 0.35 * seed("kneeT")) * jitter.len));
+      const bx = p0.x + (p3.x - p0.x) * t;
+      const by = p0.y + (p3.y - p0.y) * t;
+      const ux = (p3.x - p0.x) / (dist || 1), uy = (p3.y - p0.y) / (dist || 1);
+      let ox = -uy, oy = ux;
+      const amp = dist * (0.1 + 0.16 * seed("kneeAmp")) * jitter.len * (seed("kneeSign") < 0.5 ? -1 : 1);
+      ox *= amp; oy *= amp;
+      const a = (jitter.angDeg * Math.PI) / 180;
+      const cos = Math.cos(a), sin = Math.sin(a);
+      const knee = { x: bx + ox * cos - oy * sin, y: by + ox * sin + oy * cos };
+      points = [p0, knee, p3];
+      joints = [knee];
+      p1 = knee; p2 = knee;
+    }
   } else if (args.style.family === "headquarters") {
     kind = "straight";
+    // ADR 0114: break the even fan — shift each anchor along its node edge
+    // (seeded by node id, ±32% of the edge) so the straight line's angle
+    // varies per branch without leaving the node rect; endpoints stay ON
+    // the nodes, layout positions untouched. Radial anchors are centres.
+    if (mode !== "radial") {
+      const seed = (k: string) => hash01(`${args.presetId}:${args.childId}:${k}`);
+      if (mode === "topdown") {
+        p0 = { ...p0, x: p0.x + (seed("a0") - 0.5) * 0.64 * p.width };
+        p3 = { ...p3, x: p3.x + (seed("a1") - 0.5) * 0.64 * c.width };
+      } else {
+        p0 = { ...p0, y: p0.y + (seed("a0") - 0.5) * 0.64 * p.height };
+        p3 = { ...p3, y: p3.y + (seed("a1") - 0.5) * 0.64 * c.height };
+      }
+    }
     points = [p0, p3];
     // keep p1/p2 as midpoints so cubicPoint callers are harmless; path uses straight.
     p1 = { x: (p0.x + p3.x) / 2, y: (p0.y + p3.y) / 2 };
     p2 = { ...p1 };
-    if (!dense) {
+    // ADR 0114: the star now marks ONLY the root->depth-1 links (mockup);
+    // deeper branches stay bare. Longitudinal position follows the length
+    // jitter (t in 0.4..0.6) instead of always the midpoint.
+    if (!dense && args.childDepth === 1) {
       // QA lat C: at r≈2.5-3.8 the star was invisible at 104%/full-view and
       // sat under the corner button on short branches. Enlarge (min r=7,
       // ∝ width above that) and shift it perpendicular to the straight line
-      // (up side) by r+3 so it clears endpoint buttons; longitudinally it
-      // stays at the midpoint, endpoints untouched.
+      // (up side) by r+3 so it clears endpoint buttons; endpoints untouched.
       const r = Math.max(7, width * 3.2);
       const dx = p3.x - p0.x, dy = p3.y - p0.y;
       const len = Math.hypot(dx, dy) || 1;
       let nx = -dy / len, ny = dx / len;
       if (ny > 0) { nx = -nx; ny = -ny; }
-      ornament = { kind: "star", at: { x: p1.x + nx * (r + 3), y: p1.y + ny * (r + 3) }, r };
+      const tt = 0.5 + (jitter.len - 1) * 0.5;
+      ornament = { kind: "star", at: { x: p0.x + dx * tt + nx * (r + 3), y: p0.y + dy * tt + ny * (r + 3) }, r };
     }
   }
   let wobble: ConnectorGeometry["wobble"];
@@ -352,7 +405,7 @@ export function connectorGeometry(args: {
     const off = (q: Pt, o: number): Pt => ({ x: q.x + nx * o, y: q.y + ny * o });
     wobble = { c1: off(at(0.25), o1), mid: off(at(0.5), oMid), c2: off(at(0.75), o2) };
   }
-  const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, ornament, points, wobble, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
+  const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, jointColor: args.style.family === "toy" ? args.style.jointColor : undefined, ornament, points, wobble, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
   if (args.style.taper && args.presetId === MEADOW_TAPER_PRESET && args.childDepth === 1 && geo.kind === "cubic") {
     const wTip = width;
     const wRoot = taperRootWidth(wTip);

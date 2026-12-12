@@ -262,7 +262,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     if (g.taper) { const td = taperPath(g.taper.points.map((q) => ({ x: q.x, y: H - q.y }))); page.drawSvgPath(td, { color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.7 }); }
     else if (g.dash) dashPolyline(pts, lineRgb, g.width); // dotted-leaf approximated by dashed segments in PDF
     else strokePolyline(pts, lineRgb, g.width, 0.7);
-    for (const j of g.joints ?? []) page.drawCircle({ x: j.x, y: H - j.y, size: Math.max(3, g.width * 1.6), color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 });
+    for (const j of g.joints ?? []) { const jr = g.jointColor ? hexRgb(g.jointColor) : lineRgb; page.drawCircle({ x: j.x, y: H - j.y, size: Math.max(3.5, g.width * 1.7), color: rgb(jr.r, jr.g, jr.b), opacity: 0.9 }); }
     if (g.ornament?.kind === "star") { const sp = starPoints(g.ornament.at, g.ornament.r); const d = sp.map((q,i)=>`${i?"L":"M"}${q.x.toFixed(1)} ${(H-q.y).toFixed(1)}`).join("") + "Z"; page.drawSvgPath(d, { color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 }); }
     else if (g.ornament) page.drawCircle({ x: g.ornament.at.x, y: H - g.ornament.at.y, size: g.ornament.r, color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 });
     if (g.shelf) strokePolyline([{ x: g.shelf.x1, y: H - g.shelf.y1 }, { x: g.shelf.x2, y: H - g.shelf.y2 }], hexRgb(connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)), g.width, 1);
