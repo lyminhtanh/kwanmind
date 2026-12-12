@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {childrenOf, getTopic} from "./tree.ts";
-import {isCollapsedOnlyChange, parseMindmap, setCollapsed, setText} from "./mindmap.ts";
+import {isCollapsedOnlyChange, setCollapsed, setText} from "./mindmap.ts";
+import {parseMindmap} from "./parse.ts";
 import {
   addChildSession,
   addSiblingSession,

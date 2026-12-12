@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { radialLayoutOne, radialLayout as directRadialLayout, RADIAL_RING_GAP } from "./radial-layout.ts";
 import { stackRootLayouts } from "./stack-layout.ts";
-import { parseMindmap } from "./mindmap.ts";
+import {parseMindmap} from "./parse.ts";
 import { radialLayout } from "./radial-layout.ts";
 
 const state = () =>

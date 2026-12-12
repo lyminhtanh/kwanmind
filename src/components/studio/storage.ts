@@ -1,5 +1,5 @@
 import type { MapState } from "../../lib/types.ts";
-import { type LibraryState } from "../../lib/mindmap.ts";
+import {type LibraryState} from "../../lib/library.ts";
 import {libraryFromMap} from "../../lib/sample.ts";
 import { purgeExpiredTrash } from "../../lib/library.ts";
 import { normalizeLayoutMode } from "../../lib/layout-mode.ts";

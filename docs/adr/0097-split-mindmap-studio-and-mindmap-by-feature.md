@@ -147,6 +147,18 @@ Cập nhật Tiến độ 30 (PR này, đọc lúc 2026-12-12 bằng `gh`): PR #
 [PR #447](https://github.com/lyminhtanh/kwanmind/pull/447) refactor(0097 L3 mid1): cut tree/sample/node-media/topic-color from mindmap barrel đã CLOSED chưa merged.
 Các lát pure-lib còn lại theo lộ trình dưới đây (layout engine, outline, library)
 và các lát UI-state L5–L7 còn lại chưa thực hiện; số thứ tự slice thực tế lệch với nhóm L1–L4 trong lộ trình.
+Cập nhật Tiến độ 31 (PR này, đọc lúc 2026-12-12 bằng `gh`/`git log` trên `origin/main` `7dea797`): sau Tiến độ 30 ([PR #449](https://github.com/lyminhtanh/kwanmind/pull/449)), các PR đã MERGED gồm
+[PR #450](https://github.com/lyminhtanh/kwanmind/pull/450) refactor(0097 L3): cut runtime cycle from mindmap.ts (parse/rootsOf/cloneState/LibraryState),
+[PR #451](https://github.com/lyminhtanh/kwanmind/pull/451) refactor(0097 L3 mid1 retry): cut tree/sample/node-media/topic-color groups from mindmap barrel,
+[PR #452](https://github.com/lyminhtanh/kwanmind/pull/452) docs: ADR 0108 — nhánh bất đối xứng cho 6 preset designer,
+[PR #453](https://github.com/lyminhtanh/kwanmind/pull/453) docs: inventory remaining mindmap.ts barrel re-exports on main,
+[PR #454](https://github.com/lyminhtanh/kwanmind/pull/454) refactor(0097 L3): cut node-size group from mindmap barrel,
+[PR #455](https://github.com/lyminhtanh/kwanmind/pull/455) feat: ADR 0108 lat A - shared branch geometry, width by descendants, jitter và
+[PR #456](https://github.com/lyminhtanh/kwanmind/pull/456) refactor: cut fit group from mindmap barrel.
+Đang mở tại thời điểm ghi (chưa khẳng định đã merge): [PR #457](https://github.com/lyminhtanh/kwanmind/pull/457) refactor(0097): cat barrel L3 - nhom zero-consumer,
+[PR #458](https://github.com/lyminhtanh/kwanmind/pull/458) feat(preset): ADR 0108 lat B — label-on-the-line + shelf jitter,
+[PR #459](https://github.com/lyminhtanh/kwanmind/pull/459) refactor(0097): cat barrel L3 - nhom parse.
+Barrel còn lại đo bằng grep thật trên `origin/main` `7dea797` lúc làm: `src/lib/mindmap.ts` 496 dòng, 50 symbol trong các câu `export {...}` (cả `export {...} from "..."` lẫn `export {...}` tên đã import; 56 khai báo `export` tổng gồm định nghĩa trực tiếp) — theo nguồn: types 14 + tree 8 + parse 6 + layout-mode 3 + radial 3 + topdown 2 + balanced 2 + auto 2 + library-search 2 + patch 1 + stack 1 + outline-flatten 1 + LayoutMode 1 + TOPIC_SHAPE_IDS 1 + TopicIconId 1 + serialize 1 + LibraryState 1. Lát pure-lib/UI-state còn lại vẫn theo lộ trình dưới đây.
 
 ## Quyết định
 

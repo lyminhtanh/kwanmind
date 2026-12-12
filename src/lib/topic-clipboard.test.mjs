@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {getTopic} from "./tree.ts";
-import {parseMindmap} from "./mindmap.ts";
+import {parseMindmap} from "./parse.ts";
 import { createSession, pasteTopicSession, undoSession } from "./studio.ts";
 import { parseTopicClipboard, serializeTopicBranch, pasteTopicBranch, clipboardRoots } from "./topic-clipboard.ts";
 

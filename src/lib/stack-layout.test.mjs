@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { stackRootLayouts } from "./stack-layout.ts";
 import {blankState} from "./sample.ts";
 import {getTopic} from "./tree.ts";
-import {autoLayout} from "./mindmap.ts";
+import {autoLayout} from "./auto-layout.ts";
 import { autoLayoutOne } from "./auto-layout.ts";
 
 function forest() {

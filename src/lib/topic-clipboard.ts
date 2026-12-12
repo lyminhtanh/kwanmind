@@ -5,7 +5,8 @@
 // the device media store, so paste on another device keeps metadata and
 // simply shows no image/file — never an error.
 
-import {MAX_LEVEL, normalizeExternalUrl} from "./mindmap.ts";
+import {MAX_LEVEL} from "./mindmap.ts";
+import {normalizeExternalUrl} from "./parse.ts";
 import {childrenOf, getTopic} from "./tree.ts";
 import {sanitizeAttachments, sanitizeNodeImage, type AttachmentRef} from "./node-media.ts";
 import { sanitizeDueDate, sanitizeRecurrence } from "./due.ts";
