@@ -1,7 +1,7 @@
-# ADR 0110: Dialog "Thay đổi gần đây" — dữ liệu từ CHANGELOG, hiện một lần theo phiên bản
+# ADR 0113: Dialog "Thay đổi gần đây" — dữ liệu từ CHANGELOG, hiện một lần theo phiên bản
 
 - Trạng thái: Accepted (2026-12-12)
-- Số ADR: 0110 là số trống tiếp theo trên `origin/main` tại thời điểm làm (cao nhất 0108); ADR 0109 đã thuộc PR #470 đang mở nên không dùng.
+- Số ADR: 0113 — đổi từ 0110 khi chốt merge PR #473 vì 0110 đã thuộc shapes (PR #477 vào main), 0111 thuộc PR #482 (onboarding) và 0112 thuộc PR #484 (left-library), cả hai đang mở.
 
 ## Bối cảnh
 

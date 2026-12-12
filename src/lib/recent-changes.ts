@@ -1,4 +1,4 @@
-// Recent-changes data + last-seen helper (ADR 0110). Pure, no React.
+// Recent-changes data + last-seen helper (ADR 0113). Pure, no React.
 // Entries are seeded by hand from CHANGELOG.md on main (1.2.0 released
 // 2026-12-11, plus the Unreleased items merged by 2026-12-12). When a new
 // release lands, append its entries here (version itself comes from
@@ -57,7 +57,7 @@ export const RECENT_CHANGES_RELEASE_DATE = RECENT_CHANGES.reduce((max, e) => (e.
 
 /**
  * Footer stamp: `Kwanmind · v{version} ({build}) · {DD/MM/YYYY}`.
- * No build-sha pipeline exists today (ADR 0110), so `({build})` appears only
+ * No build-sha pipeline exists today (ADR 0113), so `({build})` appears only
  * when the deploy sets NEXT_PUBLIC_BUILD_ID; otherwise version + date only.
  */
 export function recentChangesStamp(opts: { version?: string; build?: string; dateISO: string }): string {

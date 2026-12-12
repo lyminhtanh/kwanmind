@@ -10,7 +10,7 @@ import {
 } from "@/lib/recent-changes";
 import type { StudioStrings } from "./strings";
 
-// "Thay đổi gần đây" dialog (ADR 0110), modelled on the KwanTalk sheet:
+// "Thay đổi gần đây" dialog (ADR 0113), modelled on the KwanTalk sheet:
 // title, grouped entries "DD/MM/YYYY <short text>", footer version line,
 // underlined reload link, one primary Close button. Bottom sheet on narrow
 // screens via .km-helpwrap/.km-help + the mobile rule in globals.css;

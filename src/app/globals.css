@@ -460,7 +460,7 @@ button.on.km-togrow, button.on.km-togrow:hover { background: var(--chip); color:
 @keyframes km-cloudspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .km-cloudspin { animation: none; } }
 .km-confirm { max-width: 480px; }
-/* ADR 0110: "Thay đổi gần đây" dialog (KwanTalk-style sheet). Text >=17px via
+/* ADR 0113: "Thay đổi gần đây" dialog (KwanTalk-style sheet). Text >=17px via
    --text-easy, targets >=48px via --control-min, tokens only. Narrow screens
    turn .km-helpwrap into a bottom sheet (see media rule below). */
 .km-recentchanges { max-width: 560px; font-size: var(--text-easy); color: var(--ink); }
