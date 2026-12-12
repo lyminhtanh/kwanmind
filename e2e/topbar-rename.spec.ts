@@ -54,5 +54,5 @@ test("topbar name renames in place on Enter, Esc cancels, locked blocks with rea
   await expect(lockedBtn).toHaveAttribute("title", /đang khóa|locked/);
   await lockedBtn.click({ force: true });
   await expect(renameInput(page)).toHaveCount(0);
-  await expect(lockedBtn).toHaveText("Blur Đã Lưu");
+  await expect(lockedBtn.locator(".km-mapname-text")).toHaveText("Blur Đã Lưu");
 });
