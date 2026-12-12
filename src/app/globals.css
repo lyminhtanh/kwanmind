@@ -514,8 +514,11 @@ button.on.km-togrow, button.on.km-togrow:hover { background: var(--chip); color:
   .km-dock-narrow .km-zoompop button { min-width: 48px; min-height: 48px; }
   /* ADR 0104 lát 3: one-row dock (~88px incl. wrapper padding) — mobile bar hugs it; ADR 0070 collapsed-dock offset kept. ADR 0104 slice 2 node anchoring applies above this width / when inline left/top wins outside narrow dock. */
   .km-floatbar { position: fixed; left: 50% !important; top: auto !important; bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
-  /* Slice 3 docked bar is centred in-viewport, so its pop can hang right:0 off the popwrap (the fixed-centred pop from #392 would centre on the transformed bar instead). */
-  .km-floatbar .km-pop { position: absolute; left: auto; right: 0; transform: none; bottom: calc(100% + var(--space-sm)); }
+  /* Slice 3 docked bar is centred in-viewport and transformed, so a fixed pop
+     is contained by the bar: centre it on the bar (== viewport centre) instead
+     of hanging right:0 off the popwrap, which overflows left when the ⋯ wrap
+     sits mid-row after the bar wraps to two rows at 360px (pop x was -10). */
+  .km-floatbar .km-pop { position: fixed; left: 50%; right: auto; top: auto; transform: translateX(-50%); bottom: calc(100% + var(--space-sm)); max-width: calc(100vw - var(--space-md) * 2); }
   .km-main:has(.km-dockw-collapsed) .km-floatbar { bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); }
   /* PR #196: the wider zoom pill makes the expanded narrow dock taller; lift the sample chip clear of its collapse button. */
   .km-main:has(.km-dock-narrow) .km-samplechip { bottom: calc(var(--space-xl) * 7 + var(--control-min) * 3 + env(safe-area-inset-bottom, 0px)); }
