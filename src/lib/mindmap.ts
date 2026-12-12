@@ -437,6 +437,9 @@ export interface AutoLayoutOptions extends NodeSizeOptions {
   /** Per-topic override for showing the second-language line (the studio
    *  passes its render rule: hidden in Easy mode, selected-only at Gọn). */
   showSecondFor?: (topic: Topic) => boolean;
+  /** Id of the topic being edited inline, if any: its layout slot reserves
+   *  the edit-action grid (see NodeSizeOptions.editing). */
+  editingId?: number | null;
 }
 
 /**

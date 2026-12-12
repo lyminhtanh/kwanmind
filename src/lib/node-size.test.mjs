@@ -18,3 +18,11 @@ test("node-size.ts: wrapLines and nodeSizeFor behave as before", () => {
   const two = topic("Hello", { text: { vi: "Hello", en: "World" } });
   assert.equal(nodeSizeFor(two, { secondLang: "en", showSecond: true }).subLines, 1);
 });
+
+test("node-size.ts: editing reserves the action-grid slot (width + height)", () => {
+  const plain = nodeSizeFor(topic("Ý mới"), {});
+  const editing = nodeSizeFor(topic("Ý mới"), { editing: true });
+  assert.ok(editing.width >= 320, `editing width ${editing.width}`);
+  assert.ok(editing.height > plain.height + 100, `editing height ${editing.height} vs plain ${plain.height}`);
+  assert.equal(editing.subLines, 0);
+});
