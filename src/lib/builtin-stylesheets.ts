@@ -96,8 +96,12 @@ const TOY_BRANCH: BranchColor[] = [
 const HQ_BRANCH: BranchColor[] = [
   { bg: "#6c551a", text: W }, { bg: "#345990", text: W }, { bg: "#9d3426", text: W }, { bg: "#6c4698", text: W }, { bg: "#2f632e", text: W },
 ];
+// ADR 0126 spec-exact Royal: bg=border, tint=spec fill, text=preset nodeText. Only R7 fail: leaf border (below).
 const ROYAL_BRANCH: BranchColor[] = [
-  { bg: "#7e485d", text: W }, { bg: "#395c6f", text: W }, { bg: "#27624e", text: W }, { bg: "#5f4e8f", text: W },
+  { bg: "#f28ab2", text: "#fff7e0", tint: "#3d2150" },
+  { bg: "#7cc8f2", text: "#fff7e0", tint: "#153a5c" },
+  { bg: "#4fc9a0", text: "#fff7e0", tint: "#123d3a" },
+  { bg: "#a98bff", text: "#fff7e0", tint: "#2b2260" },
 ];
 const STEAMBOAT_BRANCH: BranchColor[] = [
   { bg: "#ac1e18", text: W }, { bg: "#6f5402", text: W }, { bg: "#2a4b7c", text: W }, { bg: "#645643", text: W },
@@ -142,8 +146,9 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
     colors: { bg: "#a9d4f5", nodeBg: "#ffffff", nodeText: "#1b2a5e", line: "#1b2a5e", root: "#1b2a5e", progress: "#1b2a5e", hullLine: "#1b2a5e", hullFill: "#d3e4fb", subColor: "#4a5a8a", selectionColor: "#b23f16" } },
   { id: "headquarters", nameVi: "Trụ sở", nameEn: "Headquarters", tone: "dark", defaultShape: "pill", mode: "outline", branchColors: HQ_BRANCH, branchStyle: { wMin: 1.5, wBase: 1.5, wMax: 2.4, jitter: true, family: "headquarters", neutralRootLine: true, orbRoot: true, leafPad8: true, subtitleWrap2: true },
     colors: { bg: "#16143a", nodeBg: "#221f52", nodeText: "#f0ecff", line: "#6f6bb0", root: "#ede7ff", progress: "#6f6bb0", hullLine: "#ffc83d", hullFill: "#3a3010" } },
-  { id: "royal-twilight", nameVi: "Hoàng hôn hoàng gia", nameEn: "Royal twilight", tone: "dark", defaultShape: "rounded", mode: "lines", branchColors: ROYAL_BRANCH, branchStyle: { wMin: 1.2, wBase: 1.2, wMax: 2.1, jitter: true, family: "royal", goldLine: true, royalRootTop: true, leafPad8: true, subtitleWrap2: true },
-    colors: { bg: "#121c4a", nodeBg: "#1f2c6b", nodeText: "#fff7e0", line: "#c9a94b", root: "#f2c14e", progress: "#c9a94b", hullLine: "#c9a94b", hullFill: "#3d2150" } },
+  { id: "royal-twilight", nameVi: "Hoàng hôn hoàng gia", nameEn: "Royal twilight", tone: "dark", defaultShape: "rounded", mode: "lines", branchColors: ROYAL_BRANCH, branchStyle: { wMin: 1.2, wBase: 1.2, wMax: 1.2, jitter: true, family: "royal", goldLine: true, fixedLine: true, royalRootTop: true, leafPad8: true, subtitleWrap2: true, specExact: true, curlRadius: 8, diamondSize: 7, diamondColor: "#f2c14e", leafBorderColor: "#5c6bb1", fillByDepth: { 1: "tint", 2: "tint" }, leafFill: "nodeBg", leafBorderWidth: 1, borderWidthByDepth: { 0: 0, 1: 1.5, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1 }, radiiByDepth: { 0: [22, 22, 4, 4], 1: [13, 13, 3, 3], 2: [11, 11, 3, 3], 3: [9, 9, 2, 2], 4: [9, 9, 2, 2], 5: [9, 9, 2, 2], 6: [9, 9, 2, 2] }, edgeWidthByDepth: { 1: 1.2, 2: 1.2, 3: 1.2, 4: 1.2, 5: 1.2, 6: 1.2 } },
+    rootSolid: { bg: "#f2c14e", text: "#121c4a" },
+    colors: { bg: "#121c4a", nodeBg: "#1f2c6b", nodeText: "#fff7e0", line: "#c9a94b", root: "#f2c14e", progress: "#c9a94b", hullLine: "#c9a94b", hullFill: "#3d2150", subColor: "#b8c0e6", selectionColor: "#ffffff", selectionRing: { width: 2, glow: true, glowColor: "#f2c14e" } } },
   { id: "steamboat-ink", nameVi: "Mực tàu", nameEn: "Steamboat ink", tone: "light", defaultShape: "rect", mode: "fill", branchColors: STEAMBOAT_BRANCH, branchStyle: { wMin: 2.5, wBase: 2.5, wMax: 3.4, jitter: true, labelOnLine: "leaf", labelMinDepth: 1, wobble: true, level1Tilt: true, hardShadow: true, leafPad8: true, subtitleWrap2: true },
     colors: { bg: "#f4efe1", nodeBg: "#ffffff", nodeText: "#111111", line: "#111111", root: "#111111", progress: "#111111" } },
 ];
