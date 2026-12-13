@@ -11,7 +11,7 @@ import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";
 import type { MapState, Topic } from "./types.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { assignBranchColors, type BranchAssignment, type BranchColor, type StyleSheetMode } from "./style-sheet.ts";
-import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, resolveDepthPaint, roundedRectPathAsym, type BranchStyle, type CornerRadii } from "./branch-geometry.ts";
+import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, rootCapsFor, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, resolveDepthPaint, roundedRectPathAsym, type BranchStyle, type CornerRadii } from "./branch-geometry.ts";
 
 export interface ExportPalette {
   bg: string;
@@ -70,6 +70,7 @@ export function nodePaint(palette: ExportPalette, root: boolean, a: BranchAssign
   const spec = resolveDepthPaint(opts?.style, opts?.depth ?? (root ? 0 : 1), opts?.isLeaf ?? false);
   if (spec.shadow && !base.shadow) base.shadow = spec.shadow;
   if (spec.borderWidth !== undefined) base.width = spec.borderWidth;
+  if (spec.borderColor) base.stroke = spec.borderColor;
   if (spec.radii) base.radii = spec.radii;
   if (spec.kind && a) {
     if (spec.kind === "tint") { base.fill = a.tint ?? a.bg; base.text = palette.nodeText; }
@@ -240,7 +241,7 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
     });
     if (g.taper) parts.push(`<path d="${g.taper.d}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke="none" opacity="0.7"/>`);
     else parts.push(
-      `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke-width="${fmt(g.shelf?.thickness ?? g.width)}" opacity="0.7"${g.dash ? ` stroke-dasharray="0.1 6" stroke-linecap="round"` : ""}/>`,
+      `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke-width="${fmt(g.shelf?.thickness ?? g.width)}" opacity="0.7"${g.dash ? ` stroke-dasharray="3 3"` : ""}/>`,
     );
     for (const j of g.joints ?? []) parts.push(`<circle cx="${fmt(j.x)}" cy="${fmt(j.y)}" r="${fmt(g.jointR ?? Math.max(3.5, g.width * 1.7))}" fill="${g.jointColor ?? connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}"${g.jointStroke ? ` stroke="${g.jointStroke}" stroke-width="2"` : ""} opacity="0.85"/>`);
     if (g.ornament?.kind === "star") parts.push(`<polygon points="${starPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
@@ -324,6 +325,16 @@ function nodeSvg(
       : `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, effShape))}" fill="${paint.fill}" stroke="${paint.stroke}" stroke-width="${paint.width}"/>`;
   }
 
+  const glowM = !onLine ? /^0\s+0\s+([\d.]+)px\s+(rgba?\([^)]+\)|#[0-9a-fA-F]{3,8})$/.exec(paint.shadow ?? "") : null;
+  if (glowM) {
+    const blur = parseFloat(glowM[1]) / 2;
+    svg = `<defs><filter id="kmglow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="${fmt(blur)}"/></filter></defs>` +
+      (paint.radii ? `<path d="${roundedRectPathAsym(x, y, size.width, size.height, paint.radii)}" fill="${glowM[2]}" filter="url(#kmglow)"/>` : `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, effShape))}" fill="${glowM[2]}" filter="url(#kmglow)"/>`) + svg;
+  }
+  if (root && opts.branchStyle?.rootCaps) {
+    for (const cap of rootCapsFor({ x, y, width: size.width, height: size.height }, opts.branchStyle.rootCaps))
+      svg += `<rect x="${fmt(cap.x)}" y="${fmt(cap.y)}" width="${fmt(cap.width)}" height="${fmt(cap.height)}" rx="${fmt(opts.branchStyle.rootCaps.radius)}" fill="${opts.branchStyle.rootCaps.color}"/>`;
+  }
   const imgUrl = opts.nodeImages?.[n.id];
   if (imgUrl && imgH > 0) {
     svg += `<image href="${imgUrl}" x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(imgH)}" preserveAspectRatio="xMidYMid slice"/>`;

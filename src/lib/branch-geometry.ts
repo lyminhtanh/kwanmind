@@ -89,6 +89,14 @@ export interface BranchStyle {
   shelfByDepth?: Partial<Record<number, { thickness: number; minWidth: number; pad: number; horizontal?: boolean }>>;
   /** ADR 0122 Meadow: selection is a 3px underline (not an outline ring). */
   selectionUnderline?: boolean;
+  /** ADR 0125 Lantern: absolute swag sag range (px, seeded by node id) below the chord. */
+  swagSag?: readonly [number, number];
+  beadDiameter?: number;
+  beadDepths?: readonly number[];
+  dashPattern?: readonly [number, number];
+  dashDepthsFrom?: number;
+  rootCaps?: { color: string; width: number; height: number; radius: number };
+  leafBorderColor?: string;
 }
 
 export type DepthFillKind = "tint" | "solid" | "nodeBg" | "none";
@@ -99,6 +107,7 @@ export interface ResolvedDepthPaint {
   kind?: DepthFillKind;
   radii?: CornerRadii;
   borderWidth?: number;
+  borderColor?: string;
   shadow?: string;
   padding?: readonly [number, number];
 }
@@ -110,6 +119,7 @@ export function resolveDepthPaint(style: BranchStyle | undefined, depth: number,
   const radii = style.radiiByDepth?.[depth];
   const borderWidth = isLeaf && style.leafBorderWidth !== undefined ? style.leafBorderWidth : style.borderWidthByDepth?.[depth];
   const out: ResolvedDepthPaint = {};
+  if (isLeaf && style.leafBorderColor) out.borderColor = style.leafBorderColor;
   if (kind !== undefined) out.kind = kind;
   if (radii !== undefined) out.radii = radii;
   if (borderWidth !== undefined) out.borderWidth = borderWidth;
@@ -299,7 +309,7 @@ export interface ConnectorGeometry {
    *  absent unless the caller says this child renders on the line. */
   shelf?: { x1: number; y1: number; x2: number; y2: number; thickness?: number };
   /** Lat C shape: cubic (default/lat A-B), straight (HQ), jointed polyline (Toy). */
-  kind: "cubic" | "straight" | "jointed" | "wobbly";
+  kind: "cubic" | "straight" | "jointed" | "wobbly" | "swag";
   /** Toy ball joints: the knee point(s) only (ADR 0115); gold when jointColor set. */
   joints?: Pt[];
   jointColor?: string;
@@ -317,6 +327,8 @@ export interface ConnectorGeometry {
   taper?: TaperOutline;
   /** Wobbly (Steamboat lat D1): two quadratic segments p0-Q(c1,mid)-Q(c2,p3). */
   wobble?: { c1: Pt; mid: Pt; c2: Pt };
+  /** ADR 0125 Lantern swag: single quadratic control below the chord. */
+  swag?: { c: Pt };
 }
 
 export interface TaperOutline {
@@ -418,19 +430,23 @@ export function connectorGeometry(args: {
   let ornament: ConnectorGeometry["ornament"];
   let points: Pt[] | undefined;
   const dense = args.descendantCount > ORNAMENT_MAX_DESCENDANTS;
+  let swag: ConnectorGeometry["swag"];
   if (args.style.family === "lantern") {
-    // Drooping swag: sag control points down (+y screen) by jitter.sag.
-    const dist = Math.hypot(p3.x - p0.x, p3.y - p0.y);
-    const sagAmt = dist * (0.22 + 0.38 * jitter.sag);
-    p1 = { ...p1, y: p1.y + sagAmt };
-    p2 = { ...p2, y: p2.y + sagAmt };
-    // ADR 0108 lat C: bead at cubic t=0.5 (midpoint). Using y-max instead
-    // pushed it to an endpoint on near-vertical branches (hidden by nodes).
-    if (!dense) {
-      const probe: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind: "cubic" };
-      const low = cubicLowestPoint(probe);
-      const at = low.t >= 0.15 && low.t <= 0.85 ? low.at : cubicPoint(probe, 0.5);
-      ornament = { kind: "bead", at, r: Math.max(4.5, width * 2) };
+    kind = "swag";
+    const [sagMin, sagMax] = args.style.swagSag ?? [12, 30];
+    const sagAmt = sagMin + (sagMax - sagMin) * jitter.sag;
+    const dx = p3.x - p0.x, dy = p3.y - p0.y;
+    const len = Math.hypot(dx, dy) || 1;
+    let nx = -dy / len, ny = dx / len;
+    if (ny < 0) { nx = -nx; ny = -ny; }
+    const c = { x: (p0.x + p3.x) / 2 + nx * sagAmt, y: (p0.y + p3.y) / 2 + ny * sagAmt };
+    swag = { c };
+    p1 = c; p2 = c;
+    const beadDepths = args.style.beadDepths ?? [1, 2];
+    if (!dense && (args.childDepth === undefined || beadDepths.includes(args.childDepth))) {
+      let best = quadraticPoint(p0, c, p3, 0.5); let bestY = -Infinity;
+      for (let i = 0; i <= 24; i++) { const q = quadraticPoint(p0, c, p3, i / 24); if (q.y > bestY) { bestY = q.y; best = q; } }
+      ornament = { kind: "bead", at: best, r: (args.style.beadDiameter ?? 6) / 2 };
     }
   } else if (args.style.family === "toy") {
     // ADR 0115 (audit 2026-12-12): jointed toy arms — diagonal straight
@@ -532,7 +548,7 @@ export function connectorGeometry(args: {
     const off = (q: Pt, o: number): Pt => ({ x: q.x + nx * o, y: q.y + ny * o });
     wobble = { c1: off(at(0.25), o1), mid: off(at(0.5), oMid), c2: off(at(0.75), o2) };
   }
-  const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, jointColor: args.style.family === "toy" ? args.style.jointColor : undefined, jointR: args.style.family === "toy" && joints?.length ? (args.childDepth === 1 ? (args.style.jointRadiusPrimary ?? 5) : (args.style.jointRadiusDeep ?? 4)) : undefined, jointStroke: args.style.family === "toy" ? args.style.jointStroke : undefined, ornament, points, wobble, curl, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
+  const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, swag, joints, jointColor: args.style.family === "toy" ? args.style.jointColor : undefined, jointR: args.style.family === "toy" && joints?.length ? (args.childDepth === 1 ? (args.style.jointRadiusPrimary ?? 5) : (args.style.jointRadiusDeep ?? 4)) : undefined, jointStroke: args.style.family === "toy" ? args.style.jointStroke : undefined, ornament, points, wobble, curl, dash: args.style.family === "lantern" && (args.childDepth !== undefined ? args.childDepth >= (args.style.dashDepthsFrom ?? 3) : !!args.style.dashLeaf && !!args.isLeaf) };
   if (args.style.taper && args.presetId === MEADOW_TAPER_PRESET && args.childDepth === 1 && geo.kind === "cubic") {
     const wTip = Math.max(TAPER_TIP_WIDTH, Math.min(width, 2.6));
     const wRoot = taperRootWidth(wTip);
@@ -578,6 +594,7 @@ export function connectorSamplePoints(g: ConnectorGeometry, segments = 32): Pt[]
 /** SVG path `d` for one connector (rounding matches the export builders). */
 export function connectorPath(g: ConnectorGeometry): string {
   if (g.curl) return connectorSamplePoints(g).map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
+  if (g.kind === "swag" && g.swag) return `M${fmt(g.p0.x)} ${fmt(g.p0.y)}Q${fmt(g.swag.c.x)} ${fmt(g.swag.c.y)} ${fmt(g.p3.x)} ${fmt(g.p3.y)}`;
   if (g.kind === "wobbly" && g.wobble) return `M${fmt(g.p0.x)} ${fmt(g.p0.y)}Q${fmt(g.wobble.c1.x)} ${fmt(g.wobble.c1.y)} ${fmt(g.wobble.mid.x)} ${fmt(g.wobble.mid.y)}Q${fmt(g.wobble.c2.x)} ${fmt(g.wobble.c2.y)} ${fmt(g.p3.x)} ${fmt(g.p3.y)}`;
   if (g.kind === "straight" && g.points) return g.points.map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
   if (g.kind === "jointed" && g.points) return g.points.map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
@@ -587,6 +604,19 @@ export function connectorPath(g: ConnectorGeometry): string {
 /** 5-point star polygon (10 vertices: outer/inner alternating) centred at
  *  `at` with outer radius `r` — shared by screen/PNG/PDF so the HQ star
  *  reads as a star everywhere, not a circle matching the Lantern bead. */
+/** ADR 0125: quadratic Bezier point. */
+export function quadraticPoint(a: Pt, c: Pt, b: Pt, t: number): Pt {
+  const u = 1 - t;
+  return { x: u*u*a.x + 2*u*t*c.x + t*t*b.x, y: u*u*a.y + 2*u*t*c.y + t*t*b.y };
+}
+/** ADR 0125: two root caps centred on top/bottom edges (all renderers). */
+export function rootCapsFor(rect: Rect, caps: { width: number; height: number }): Rect[] {
+  const x = rect.x + rect.width / 2 - caps.width / 2;
+  return [
+    { x, y: rect.y - caps.height / 2, width: caps.width, height: caps.height },
+    { x, y: rect.y + rect.height - caps.height / 2, width: caps.width, height: caps.height },
+  ];
+}
 export function starPoints(at: Pt, r: number): Pt[] {
   const pts: Pt[] = [];
   for (let i = 0; i < 10; i++) {
@@ -677,6 +707,7 @@ export function outlineSelfIntersects(points: readonly Pt[]): boolean {
 /** Sampled polyline for PDF (shared geometry): straight/jointed use their
  *  points, wobbly samples its two quadratics, cubic samples the Bézier. */
 export function connectorPoints(g: ConnectorGeometry, segments = 24): Pt[] {
+  if (g.kind === "swag" && g.swag) { const out: Pt[] = []; for (let i = 0; i <= segments; i++) out.push(quadraticPoint(g.p0, g.swag.c, g.p3, i / segments)); return out; }
   if (g.points) return g.points;
   if (g.kind === "wobbly" && g.wobble) {
     const q = (a: Pt, c: Pt, b: Pt, t: number): Pt => { const u = 1 - t; return { x: u*u*a.x + 2*u*t*c.x + t*t*b.x, y: u*u*a.y + 2*u*t*c.y + t*t*b.y }; };

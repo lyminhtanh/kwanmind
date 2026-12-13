@@ -4355,11 +4355,13 @@ export function MindmapStudio() {
                         ...(depthSpec.kind === "solid" ? { background: specAssign.bg, color: specAssign.text } : {}),
                         ...(depthSpec.kind === "nodeBg" ? { background: activeSheet?.colors.nodeBg, color: activeSheet?.colors.nodeText } : {}),
                         ...(depthSpec.borderWidth !== undefined ? { borderWidth: depthSpec.borderWidth } : {}),
+                        ...(depthSpec.borderColor ? { borderColor: depthSpec.borderColor } : {}),
                         ...(depthSpec.radii ? { borderRadius: cssRadii(depthSpec.radii) } : {}),
                         ...(depthSpec.shadow ? { boxShadow: depthSpec.shadow } : {}),
                         ...(depthSpec.padding ? { padding: `${depthSpec.padding[0]}px ${depthSpec.padding[1]}px` } : {}),
                       } : {
                         ...(depthSpec.borderWidth !== undefined && !onLineIds.has(n.id) ? { borderWidth: depthSpec.borderWidth } : {}),
+                        ...(depthSpec.borderColor && !onLineIds.has(n.id) ? { borderColor: depthSpec.borderColor } : {}),
                         ...(depthSpec.radii && !onLineIds.has(n.id) ? { borderRadius: cssRadii(depthSpec.radii) } : {}),
                         ...(depthSpec.shadow && !onLineIds.has(n.id) ? { boxShadow: depthSpec.shadow } : {}),
                         ...(depthSpec.padding && !onLineIds.has(n.id) ? { padding: `${depthSpec.padding[0]}px ${depthSpec.padding[1]}px` } : {}),
@@ -4458,6 +4460,9 @@ export function MindmapStudio() {
                             }
                           }}
                         >
+                          {n.parent === 0 && branchStyle.rootCaps ? ([0, 1].map((i) => (
+                            <span key={`cap${i}`} aria-hidden="true" style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", top: i === 0 ? -branchStyle.rootCaps!.height / 2 : undefined, bottom: i === 1 ? -branchStyle.rootCaps!.height / 2 : undefined, width: branchStyle.rootCaps!.width, height: branchStyle.rootCaps!.height, borderRadius: branchStyle.rootCaps!.radius, background: branchStyle.rootCaps!.color, pointerEvents: "none" }} />
+                          ))) : null}
                           {n.image && imageUrls[n.image.ref] ? (
                             <img className="km-nodeimg" src={imageUrls[n.image.ref]} alt="" draggable={false} data-testid="node-image"
                               onPointerDown={(e) => { nodeImgTapRef.current = { x: e.clientX, y: e.clientY }; }}

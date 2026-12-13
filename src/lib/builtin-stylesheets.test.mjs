@@ -140,8 +140,8 @@ test("presetPreview paints a real mini-map from preset data only (bg, root, 3 br
     const pv = presetPreview(s);
     assert.equal(pv.bg, s.colors.bg, s.id);
   assert.equal(pv.shape, s.defaultShape, s.id);
-  // ADR 0110 §4: lantern-night is the only preset whose defaultShape changed.
-  if (s.id === "lantern-night") assert.equal(s.defaultShape, "pill");
+  // ADR 0125: lantern-night spec-exact -> rounded (radiiByDepth carries r14/r10/r8); ADR 0110 pill superseded.
+  if (s.id === "lantern-night") assert.equal(s.defaultShape, "rounded");
     assert.equal(pv.root.bg, s.colors.nodeBg, s.id);
     assert.equal(pv.root.border, s.colors.root, s.id);
     assert.equal(pv.branches.length, 3, s.id);
@@ -167,7 +167,7 @@ import { assignBranchColors } from "./style-sheet.ts";
 // stroke / width keyed by mode) for root, depth-1 and leaf nodes.
 test("ADR 0118: PR-0 leaves all 16 shipped presets' paint unchanged (snapshot)", () => {
   for (const s of BUILTIN_STYLESHEETS) {
-    if (s.id === "meadow-wind" || s.id === "toy-room") continue; // ADR 0122/0123: Meadow/Toy spec-exact (covered in *-spec.test.mjs)
+    if (s.id === "meadow-wind" || s.id === "toy-room" || s.id === "lantern-night") continue; // ADR 0122/0123/0125 spec-exact (covered in *-spec.test.mjs)
     assert.equal(s.branchStyle?.fillByDepth, undefined, s.id);
     assert.equal(s.branchStyle?.leafFill, undefined, s.id);
     assert.equal(s.branchStyle?.radiiByDepth, undefined, s.id);

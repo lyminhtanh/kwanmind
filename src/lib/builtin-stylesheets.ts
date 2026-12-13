@@ -76,8 +76,12 @@ const MEADOW_BRANCH: BranchColor[] = [
   { bg: "#b77251", text: "#26352e", tint: "#f9e0d2" },
   { bg: "#ae8625", text: "#26352e", tint: "#f7ebc4" },
 ];
+// ADR 0125 spec-exact Lantern: bg=border, tint=spec fill, text=nodeText. Border/fill pairs all pass >=5.6:1 vs canvas; no PO-S8 replacement there.
 const LANTERN_BRANCH: BranchColor[] = [
-  { bg: "#794f25", text: W }, { bg: "#2a615d", text: W }, { bg: "#894152", text: W }, { bg: "#56518b", text: W },
+  { bg: "#f5a04a", text: "#f6ebd6", tint: "#3b2616" },
+  { bg: "#4fb6ae", text: "#f6ebd6", tint: "#12383a" },
+  { bg: "#e86f8b", text: "#f6ebd6", tint: "#4a1f2e" },
+  { bg: "#8e86e6", text: "#f6ebd6", tint: "#2a2650" },
 ];
 // ADR 0124 (spec-exact Toy): bg = border colour, tint = spec fill, text =
 // preset nodeText. PO-S8 replacements vs canvas #A9D4F5 (all >=3:1, measured):
@@ -130,8 +134,9 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
   // radii map to the nearest shape token (see ADR 0107 limitations).
   { id: "meadow-wind", nameVi: "Gió đồng", nameEn: "Meadow wind", tone: "light", defaultShape: "rounded", mode: "outline", branchColors: MEADOW_BRANCH, branchStyle: { wMin: 1.5, wBase: 1.5, wMax: 3.4, jitter: true, labelOnLine: "all", labelMinDepth: 1, taper: true, asym: true, leafPad8: true, subtitleWrap2: true, specExact: true, fillByDepth: { 1: "tint", 2: "tint", 3: "none" }, leafFill: "none", borderWidthByDepth: { 0: 0, 1: 2, 2: 1.5, 3: 1.5 }, radiiByDepth: { 0: [18, 18, 6, 6], 1: [13, 13, 5, 5], 2: [13, 13, 5, 5] }, edgeWidthByDepth: { 2: 2.5, 3: 1.5, 4: 1.5, 5: 1.5, 6: 1.5 }, shelfByDepth: { 1: { thickness: 2, minWidth: 60, pad: 0, horizontal: true }, 2: { thickness: 2.5, minWidth: 8, pad: 8, horizontal: true }, 3: { thickness: 1.5, minWidth: 8, pad: 8, horizontal: true }, 4: { thickness: 1.5, minWidth: 8, pad: 8, horizontal: true }, 5: { thickness: 1.5, minWidth: 8, pad: 8, horizontal: true }, 6: { thickness: 1.5, minWidth: 8, pad: 8, horizontal: true } }, selectionUnderline: true }, rootSolid: { bg: "#2f6b5e", text: "#fffdf2" },
     colors: { bg: "#f1f5e6", nodeBg: "#ffffff", nodeText: "#26352e", line: "#809279", root: "#2f6b5e", progress: "#809279", hullLine: "#2f6b5e", hullFill: "#ddebd3", subColor: "#5b6b61", selectionColor: "#e4572e" } },
-  { id: "lantern-night", nameVi: "Đèn lồng đêm", nameEn: "Lantern night", tone: "dark", defaultShape: "pill", mode: "outline", branchColors: LANTERN_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3, jitter: true, family: "lantern", dashLeaf: true, asym: true, leafPad8: true, subtitleWrap2: true },
-    colors: { bg: "#1c1626", nodeBg: "#2a2236", nodeText: "#f6ebd6", line: "#7c6a88", root: "#c8392f", progress: "#7c6a88", hullLine: "#c8392f", hullFill: "#3b2616" } },
+  { id: "lantern-night", nameVi: "Đèn lồng đêm", nameEn: "Lantern night", tone: "dark", defaultShape: "rounded", mode: "outline", branchColors: LANTERN_BRANCH, branchStyle: { wMin: 1.5, wBase: 1.5, wMax: 1.5, jitter: true, family: "lantern", dashLeaf: true, asym: true, leafPad8: true, subtitleWrap2: true, specExact: true, fixedLine: true, swagSag: [12, 30], beadDiameter: 6, beadDepths: [1, 2], dashPattern: [3, 3], dashDepthsFrom: 3, rootCaps: { color: "#f8ba7b", width: 20, height: 6, radius: 2 }, leafBorderColor: "#6e6178", fillByDepth: { 1: "tint", 2: "tint" }, leafFill: "nodeBg", leafBorderWidth: 1, borderWidthByDepth: { 0: 0, 1: 1.5, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1 }, radiiByDepth: { 0: [14, 14, 14, 14], 1: [10, 10, 10, 10], 2: [10, 10, 10, 10], 3: [8, 8, 8, 8], 4: [8, 8, 8, 8], 5: [8, 8, 8, 8], 6: [8, 8, 8, 8] }, edgeWidthByDepth: { 1: 1.5, 2: 1.5, 3: 1.5, 4: 1.5, 5: 1.5, 6: 1.5 } },
+    rootSolid: { bg: "#c8392f", text: "#fff3dc", shadow: "0 0 10px rgba(200,57,47,0.25)" },
+    colors: { bg: "#1c1626", nodeBg: "#2a2236", nodeText: "#f6ebd6", line: "#7c6a88", root: "#c8392f", progress: "#7c6a88", hullLine: "#c8392f", hullFill: "#3b2616", subColor: "#bdae98", selectionColor: "#fff6e0", selectionRing: { width: 2, glow: true } } },
   { id: "toy-room", nameVi: "Phòng đồ chơi", nameEn: "Toy room", tone: "light", defaultShape: "pill", mode: "outline", branchColors: TOY_BRANCH, branchStyle: { wMin: 3, wBase: 3, wMax: 4.5, jitter: true, family: "toy", jointColor: "#ffd21f", jointStroke: "#1b2a5e", jointRadiusPrimary: 5, jointRadiusDeep: 4, kneeShare: 0.55, fixedLine: true, leafPad8: true, subtitleWrap2: true, specExact: true, fillByDepth: { 1: "tint", 2: "tint" }, leafFill: "nodeBg", leafBorderWidth: 2, borderWidthByDepth: { 0: 3, 1: 3, 2: 2.5, 3: 2, 4: 2, 5: 2, 6: 2 }, radiiByDepth: { 0: [18, 18, 18, 18] }, edgeWidthByDepth: { 1: 4, 2: 3.5, 3: 3, 4: 3, 5: 3, 6: 3 }, shadowByDepth: { 0: "0 4px 0 #1b2a5e", 1: "0 3px 0 #1b2a5e" }, paddingByDepth: { 1: [10, 18], 2: [10, 18] }, leafPadding: [8, 14] },
     rootSolid: { bg: "#ffd21f", text: "#1b2a5e", border: "#1b2a5e", borderWidth: 3, shadow: "0 4px 0 #1b2a5e" },
     colors: { bg: "#a9d4f5", nodeBg: "#ffffff", nodeText: "#1b2a5e", line: "#1b2a5e", root: "#1b2a5e", progress: "#1b2a5e", hullLine: "#1b2a5e", hullFill: "#d3e4fb", subColor: "#4a5a8a", selectionColor: "#b23f16" } },
