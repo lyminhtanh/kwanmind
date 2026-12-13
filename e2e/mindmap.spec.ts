@@ -3463,8 +3463,9 @@ test("presentation: fullscreen rejection falls back in-app and reduced motion an
   await expect(page.locator(".km-present-bar")).toBeVisible();
   await expect(page.locator(".km-stage")).toHaveAttribute("data-present-anim-duration", "0");
   await page.keyboard.press("ArrowRight");
-  // ADR 0071: default selection starts presentation at its step; ArrowRight advances one.
-  await expect(page.locator(".km-present-bar")).toContainText("Bước 3");
+  // ADR 0071 + QA F presentationStepCounter: overview/root share step 1,
+  // topic-only counting; ArrowRight advances to topic step 2.
+  await expect(page.locator(".km-present-bar")).toContainText("Bước 2");
   await expect(page.locator(".km-stage")).toHaveAttribute("data-present-anim-duration", "0");
   await page.keyboard.press("Escape");
   await expect(page.locator(".km-top")).toBeVisible();
@@ -3511,8 +3512,8 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Trình bày" }).click();
   const bar = page.locator(".km-present-bar");
-  // ADR 0071: starts at the default-selected topic's step, not the overview.
-  await expect(bar).toContainText("Bước 2");
+  // ADR 0071 + QA F presentationStepCounter: starts at topic step 1 (overview = step 1).
+  await expect(bar).toContainText("Bước 1");
   const fireTouch = (x: number, y: number, type: string) =>
     page.evaluate(
       ([tx, ty, tt]) => {
@@ -3526,13 +3527,13 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
     await fireTouch(x, y, "pointerup");
   };
   await tap(350, 400);
-  await expect(bar).toContainText("Bước 3");
+  await expect(bar).toContainText("Bước 2");
   await fireTouch(300, 400, "pointerdown");
   await fireTouch(200, 405, "pointermove");
   await fireTouch(200, 405, "pointerup");
-  await expect(bar).toContainText("Bước 4");
-  await tap(40, 400);
   await expect(bar).toContainText("Bước 3");
+  await tap(40, 400);
+  await expect(bar).toContainText("Bước 2");
   const nextBtn = page.getByRole("button", { name: "Sau" });
   const nextBox = await nextBtn.boundingBox();
   if (!nextBox) throw new Error("next button missing");
