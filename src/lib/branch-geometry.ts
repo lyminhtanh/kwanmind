@@ -97,6 +97,10 @@ export interface BranchStyle {
   dashDepthsFrom?: number;
   rootCaps?: { color: string; width: number; height: number; radius: number };
   leafBorderColor?: string;
+  /** ADR 0126 Royal: locked ornament sizes (px). */
+  curlRadius?: number;
+  diamondSize?: number;
+  diamondColor?: string;
 }
 
 export type DepthFillKind = "tint" | "solid" | "nodeBg" | "none";
@@ -522,13 +526,14 @@ export function connectorGeometry(args: {
   }
   let curl: ConnectorGeometry["curl"];
   if (args.style.family === "royal" && !dense) {
-    const hCurl = hash01(`${args.presetId}:${args.childId}:curl`);
-    const hDia = hash01(`${args.presetId}:${args.childId}:diamond`);
+    // ADR 0126: single seed h on node id — ~30% curl (8px), next ~30% diamond (7px), rest plain; never both, never mirrored (dir seeded separately).
+    const h = hash01(`${args.presetId}:${args.childId}:royalOrn`);
     const tmpG: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind: "cubic" };
-    if (hCurl < 0.38 && cubicLength(tmpG) >= 40) {
-      curl = { at: cubicPoint(tmpG, 0.38), r: Math.max(5, Math.min(9, width * 4)), dir: hCurl < 0.19 ? 1 : -1 };
-    } else if (hDia < 0.5) {
-      ornament = { kind: "diamond", at: cubicPoint(tmpG, 0.5), r: Math.max(5, width * 3.2) };
+    if (h < 0.3 && cubicLength(tmpG) >= 40) {
+      const hDir = hash01(`${args.presetId}:${args.childId}:royalCurlDir`);
+      curl = { at: cubicPoint(tmpG, 0.38), r: args.style.curlRadius ?? 8, dir: hDir < 0.5 ? 1 : -1 };
+    } else if (h >= 0.3 && h < 0.6) {
+      ornament = { kind: "diamond", at: cubicPoint(tmpG, 0.5), r: (args.style.diamondSize ?? 7) / 2 };
     }
   }
   let wobble: ConnectorGeometry["wobble"];

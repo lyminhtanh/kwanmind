@@ -27,7 +27,7 @@ export interface ExportPalette {
   /** ADR 0118 optional subtitle/selection colours (absent = legacy). */
   subColor?: string;
   selectionColor?: string;
-  selectionRing?: { width?: number; glow?: boolean; doubleRing?: boolean };
+  selectionRing?: { width?: number; glow?: boolean; glowColor?: string; doubleRing?: boolean };
   /** ADR 0122: solid root paint (Meadow rootSolid); absent = legacy. */
   rootSolid?: { bg: string; text: string; border?: string; borderWidth?: number; shadow?: string };
   /** Style-sheet branch paint (ADR 0069); absent = one-colour connectors. */
@@ -73,7 +73,7 @@ export function nodePaint(palette: ExportPalette, root: boolean, a: BranchAssign
   if (spec.borderColor) base.stroke = spec.borderColor;
   if (spec.radii) base.radii = spec.radii;
   if (spec.kind && a) {
-    if (spec.kind === "tint") { base.fill = a.tint ?? a.bg; base.text = palette.nodeText; }
+    if (spec.kind === "tint") { base.fill = a.tint ?? a.bg; base.text = palette.nodeText; base.stroke = a.bg; }
     else if (spec.kind === "solid") { base.fill = a.bg; base.text = a.text; }
     else if (spec.kind === "nodeBg") { base.fill = palette.nodeBg; base.text = palette.nodeText; }
     // "none" handled by caller's onLine/boxed logic; paint unchanged here.
@@ -245,7 +245,7 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
     );
     for (const j of g.joints ?? []) parts.push(`<circle cx="${fmt(j.x)}" cy="${fmt(j.y)}" r="${fmt(g.jointR ?? Math.max(3.5, g.width * 1.7))}" fill="${g.jointColor ?? connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}"${g.jointStroke ? ` stroke="${g.jointStroke}" stroke-width="2"` : ""} opacity="0.85"/>`);
     if (g.ornament?.kind === "star") parts.push(`<polygon points="${starPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
-    else if (g.ornament?.kind === "diamond") parts.push(`<polygon points="${diamondPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
+    else if (g.ornament?.kind === "diamond") parts.push(`<polygon points="${diamondPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${branchStyle?.diamondColor ?? connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}"/>`);
     else if (g.ornament) parts.push(`<circle cx="${fmt(g.ornament.at.x)}" cy="${fmt(g.ornament.at.y)}" r="${fmt(g.ornament.r)}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
     if (g.shelf) parts.push(`<line x1="${fmt(g.shelf.x1)}" y1="${fmt(g.shelf.y1)}" x2="${fmt(g.shelf.x2)}" y2="${fmt(g.shelf.y2)}" stroke="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke-width="${fmt(g.shelf?.thickness ?? g.width)}" stroke-linecap="round"/>`);
   }
