@@ -268,7 +268,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     else if (g.dash) dashPolyline(pts, lineRgb, g.width, 3, 3); // ADR 0125 tertiary dotted 3 3
     else strokePolyline(pts, lineRgb, g.width, 0.7);
     for (const j of g.joints ?? []) { const jr = g.jointColor ? hexRgb(g.jointColor) : lineRgb; const js = g.jointStroke ? hexRgb(g.jointStroke) : null; page.drawCircle({ x: j.x, y: H - j.y, size: g.jointR ?? Math.max(3.5, g.width * 1.7), color: rgb(jr.r, jr.g, jr.b), opacity: 0.9, ...(js ? { borderColor: rgb(js.r, js.g, js.b), borderWidth: 2 } : {}) }); }
-    if (g.ornament?.kind === "star") { const sp = starPoints(g.ornament.at, g.ornament.r); const d = sp.map((q,i)=>`${i?"L":"M"}${q.x.toFixed(1)} ${(H-q.y).toFixed(1)}`).join("") + "Z"; page.drawSvgPath(d, { color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 }); }
+    if (g.ornament?.kind === "star") { const sp = starPoints(g.ornament.at, g.ornament.r); const d = sp.map((q,i)=>`${i?"L":"M"}${q.x.toFixed(1)} ${(H-q.y).toFixed(1)}`).join("") + "Z"; page.drawSvgPath(d, { color: (()=>{ const c=hexRgb(branchStyle.starColor ?? "#ede7ff"); return rgb(c.r,c.g,c.b); })() }); }
     else if (g.ornament?.kind === "diamond") { const dp = diamondPoints(g.ornament.at, g.ornament.r); const d = dp.map((q,i)=>`${i?"L":"M"}${q.x.toFixed(1)} ${(H-q.y).toFixed(1)}`).join("") + "Z"; const dr = branchStyle.diamondColor ? hexRgb(branchStyle.diamondColor) : lineRgb; page.drawSvgPath(d, { color: rgb(dr.r, dr.g, dr.b) }); }
     else if (g.ornament) page.drawCircle({ x: g.ornament.at.x, y: H - g.ornament.at.y, size: g.ornament.r, color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 });
     if (g.shelf) strokePolyline([{ x: g.shelf.x1, y: H - g.shelf.y1 }, { x: g.shelf.x2, y: H - g.shelf.y2 }], hexRgb(connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)), g.shelf.thickness ?? g.width, 1);
@@ -335,7 +335,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const sh = parseHardShadow(paint.shadow);
     if (!onLine && sh) { const sc = hexRgb(sh.color); page.drawSvgPath(paint.radii ? roundedRectPathAsym(x, yBot - sh.dy, size.width, size.height, [paint.radii[3], paint.radii[2], paint.radii[1], paint.radii[0]]) : roundedRectPath(x, yBot - sh.dy, size.width, size.height, topicShapeRadius(size.width, size.height, effShape)), { color: rgb(sc.r, sc.g, sc.b) }); }
     const glowM = !onLine ? /^0\s+0\s+([\d.]+)px\s+(rgba?\(([^)]+)\)|#([0-9a-fA-F]{3,8}))$/.exec(paint.shadow ?? "") : null;
-    if (glowM) { const gc = hexRgb(palette.root); page.drawSvgPath(paint.radii ? roundedRectPathAsym(x - 5, yBot - 5, size.width + 10, size.height + 10, paint.radii.map((v) => v + 5) as [number, number, number, number]) : roundedRectPath(x - 5, yBot - 5, size.width + 10, size.height + 10, topicShapeRadius(size.width, size.height, effShape) + 5), { color: rgb(gc.r, gc.g, gc.b), opacity: 0.25 }); }
+    if (glowM) { const gc = glowM[3] ? hexRgb(glowM[3]) : (()=>{ const nums=(glowM[2].match(/[\d.]+/g)??[]).map(Number); return { r:(nums[0]??0)/255, g:(nums[1]??0)/255, b:(nums[2]??0)/255 }; })(); page.drawSvgPath(paint.radii ? roundedRectPathAsym(x - 5, yBot - 5, size.width + 10, size.height + 10, paint.radii.map((v) => v + 5) as [number, number, number, number]) : roundedRectPath(x - 5, yBot - 5, size.width + 10, size.height + 10, topicShapeRadius(size.width, size.height, effShape) + 5), { color: rgb(gc.r, gc.g, gc.b), opacity: 0.25 }); }
     if (!onLine) page.drawSvgPath(paint.radii ? roundedRectPathAsym(x, yBot, size.width, size.height, [paint.radii[3], paint.radii[2], paint.radii[1], paint.radii[0]]) : roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, effShape)), {
       color: nodeFillC,
       borderColor: nodeStrokeC,
@@ -349,6 +349,10 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       }
     }
 
+    if (root && branchStyle.orbRoot && branchStyle.orbDiameter && size.width === branchStyle.orbDiameter && size.height === branchStyle.orbDiameter) {
+      const rc = hexRgb("#a56be8");
+      page.drawCircle({ x: x + size.width/2, y: H - (yTop + size.height/2), size: size.width - 12, borderColor: rgb(rc.r, rc.g, rc.b), borderWidth: 1.5, borderOpacity: 0.6 });
+    }
     const embedded = embeddedImages.get(n.id);
     if (embedded && imgH > 0) {
       page.drawImage(embedded, { x, y: H - (yTop + imgH), width: size.width, height: imgH });

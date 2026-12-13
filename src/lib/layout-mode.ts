@@ -29,7 +29,7 @@ export function topicSize(
   mode: LayoutMode,
   opts: NodeSizeOptions = {},
 ): NodeSize {
-  if (mode === "free") { const ih = topic.image ? NODE_IMAGE_H : 0; const ew = opts.editing ? Math.max(NODE_W, EDIT_NODE_MIN_W) : NODE_W; const eh = (opts.editing ? EDIT_ACTIONS_H : 0) + ih; return eh ? { width: ew, height: NODE_H + eh, lines: 1, subLines: 0, ...(ih ? { imageHeight: ih } : {}) } : { width: ew, height: NODE_H, lines: 1, subLines: 0 }; }
+  if (mode === "free") { if (topic.parent === 0 && opts.orbDiameter && opts.orbMaxChars !== undefined && !opts.editing && !topic.image) { const prim = (opts.primaryLang ? topic.text[opts.primaryLang] : undefined) ?? Object.values(topic.text)[0] ?? ""; if (prim.normalize("NFC").length <= opts.orbMaxChars) return { width: opts.orbDiameter, height: opts.orbDiameter, lines: 1, subLines: 0 }; } const ih = topic.image ? NODE_IMAGE_H : 0; const ew = opts.editing ? Math.max(NODE_W, EDIT_NODE_MIN_W) : NODE_W; const eh = (opts.editing ? EDIT_ACTIONS_H : 0) + ih; return eh ? { width: ew, height: NODE_H + eh, lines: 1, subLines: 0, ...(ih ? { imageHeight: ih } : {}) } : { width: ew, height: NODE_H, lines: 1, subLines: 0 }; }
   return nodeSizeFor(topic, opts);
 }
 

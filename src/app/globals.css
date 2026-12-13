@@ -140,7 +140,7 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
    rect is unchanged (preset is studio-level, layout sizing is preset-blind),
    so the orb is the node's own box at 50% radius with a radial lift + glow
    ring in the preset's root/edge tokens; text stays centred. */
-.km-node.root.km-node--orb { border-radius: 50%; padding-left: calc(var(--space-md) + 18px); padding-right: calc(var(--space-md) + 18px); background: radial-gradient(circle at 35% 30%, var(--node-bg), var(--bg)); box-shadow: 0 0 22px 3px var(--edge), 0 0 6px 1px var(--root); }
+.km-node.root.km-node--orb::after { content:""; position:absolute; inset:6px; border:1.5px solid rgba(165,107,232,0.6); border-radius:50%; pointer-events:none; }
 .km-node--rect { border-radius: 0; }
 .km-node--pill { border-radius: 999px; padding-left: calc(var(--space-md) + 14px); padding-right: calc(var(--space-md) + 14px); }
 .km-shapesample { display: block; width: 26px; height: 18px; border: 1.5px solid currentColor; border-radius: var(--radius-node); }

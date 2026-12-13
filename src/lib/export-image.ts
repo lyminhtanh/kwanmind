@@ -44,7 +44,7 @@ export function branchAssignments(state: MapState, palette: ExportPalette): Map<
 }
 
 /** Node fill/text/stroke for one topic under export palette (ADR 0069 parity). */
-export interface NodePaintResult { fill: string; text: string; stroke: string; width: number; radii?: CornerRadii; subColor?: string; selectionColor?: string; selectionRing?: ExportPalette["selectionRing"]; shadow?: string }
+export interface NodePaintResult { fill: string; text: string; stroke: string; width: number; radii?: CornerRadii; subColor?: string; selectionColor?: string; selectionRing?: ExportPalette["selectionRing"]; shadow?: string; orb?: boolean }
 /** ADR 0124: parse "0 <dy>px 0 <colour>" hard shadow -> {dy, colour} or null. */
 export function parseHardShadow(s: string | undefined): { dy: number; color: string } | null {
   if (!s) return null;
@@ -68,6 +68,10 @@ export function nodePaint(palette: ExportPalette, root: boolean, a: BranchAssign
   if (palette.selectionColor) base.selectionColor = palette.selectionColor;
   if (palette.selectionRing) base.selectionRing = palette.selectionRing;
   const spec = resolveDepthPaint(opts?.style, opts?.depth ?? (root ? 0 : 1), opts?.isLeaf ?? false);
+  if (!root && a && opts?.style?.glowByDepth?.[opts.depth ?? 1] === "branch") {
+    const hx = a.bg.replace("#", "");
+    if (/^[0-9a-fA-F]{6}$/.test(hx)) base.shadow = `0 0 12px rgba(${parseInt(hx.slice(0,2),16)},${parseInt(hx.slice(2,4),16)},${parseInt(hx.slice(4,6),16)},0.3)`;
+  }
   if (spec.shadow && !base.shadow) base.shadow = spec.shadow;
   if (spec.borderWidth !== undefined) base.width = spec.borderWidth;
   if (spec.borderColor) base.stroke = spec.borderColor;
@@ -135,6 +139,8 @@ export function exportNodeSizes(
         parentIsRoot: getTopic(state, n.parent)?.parent === 0,
         showSecond: opts.showSecond ?? opts.maxLevel > 1,
         leafPad: "branchStyle" in opts ? opts.branchStyle?.leafPad8 : undefined,
+        orbDiameter: "branchStyle" in opts ? opts.branchStyle?.orbDiameter : undefined,
+        orbMaxChars: "branchStyle" in opts ? opts.branchStyle?.orbMaxChars : undefined,
         subtitleWrap2: "branchStyle" in opts ? opts.branchStyle?.subtitleWrap2 : undefined,
         isLeaf: childrenOf(state, n.id).length === 0,
       }),
@@ -244,7 +250,7 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
       `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke-width="${fmt(g.shelf?.thickness ?? g.width)}" opacity="0.7"${g.dash ? ` stroke-dasharray="3 3"` : ""}/>`,
     );
     for (const j of g.joints ?? []) parts.push(`<circle cx="${fmt(j.x)}" cy="${fmt(j.y)}" r="${fmt(g.jointR ?? Math.max(3.5, g.width * 1.7))}" fill="${g.jointColor ?? connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}"${g.jointStroke ? ` stroke="${g.jointStroke}" stroke-width="2"` : ""} opacity="0.85"/>`);
-    if (g.ornament?.kind === "star") parts.push(`<polygon points="${starPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
+    if (g.ornament?.kind === "star") parts.push(`<polygon points="${starPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${branchStyle?.starColor ?? connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}"/>`);
     else if (g.ornament?.kind === "diamond") parts.push(`<polygon points="${diamondPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${branchStyle?.diamondColor ?? connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}"/>`);
     else if (g.ornament) parts.push(`<circle cx="${fmt(g.ornament.at.x)}" cy="${fmt(g.ornament.at.y)}" r="${fmt(g.ornament.r)}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
     if (g.shelf) parts.push(`<line x1="${fmt(g.shelf.x1)}" y1="${fmt(g.shelf.y1)}" x2="${fmt(g.shelf.x2)}" y2="${fmt(g.shelf.y2)}" stroke="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke-width="${fmt(g.shelf?.thickness ?? g.width)}" stroke-linecap="round"/>`);
@@ -330,6 +336,9 @@ function nodeSvg(
     const blur = parseFloat(glowM[1]) / 2;
     svg = `<defs><filter id="kmglow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="${fmt(blur)}"/></filter></defs>` +
       (paint.radii ? `<path d="${roundedRectPathAsym(x, y, size.width, size.height, paint.radii)}" fill="${glowM[2]}" filter="url(#kmglow)"/>` : `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, effShape))}" fill="${glowM[2]}" filter="url(#kmglow)"/>`) + svg;
+  }
+  if (root && opts.branchStyle?.orbRoot && opts.branchStyle.orbDiameter && size.width === opts.branchStyle.orbDiameter && size.height === opts.branchStyle.orbDiameter) {
+    svg += `<circle cx="${fmt(x + size.width/2)}" cy="${fmt(y + size.height/2)}" r="${fmt(size.width/2 - 6)}" fill="none" stroke="rgba(165,107,232,0.6)" stroke-width="1.5"/>`;
   }
   if (root && opts.branchStyle?.rootCaps) {
     for (const cap of rootCapsFor({ x, y, width: size.width, height: size.height }, opts.branchStyle.rootCaps))
