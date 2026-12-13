@@ -26,7 +26,8 @@ test("ADR 0104 slice 3: 360px dock is one row, labels intact, detail+zoom in pop
   const centers = await dock.locator("> button, .km-popwrap > button").evaluateAll((els) =>
     els.map((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; }),
   );
-  expect(centers.length).toBeGreaterThanOrEqual(5);
+  // PO-M2: priority row is exactly Hoàn tác/Vừa khung/Thu phóng/Ẩn thanh công cụ.
+  expect(centers.length).toBe(4);
   for (const c of centers) expect(Math.abs(c - centers[0])).toBeLessThanOrEqual(2);
   // One row tall: no second row of controls below the first.
   const box = await dock.boundingBox();
@@ -35,9 +36,12 @@ test("ADR 0104 slice 3: 360px dock is one row, labels intact, detail+zoom in pop
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(360);
   // Functions of the current dock stay present.
-  for (const sel of [".km-dock-undo", ".km-dock-redo", ".km-dock-fit", ".km-dock-root", ".km-dock-collapse", ".km-dock-more"]) {
+  for (const sel of [".km-dock-undo", ".km-dock-fit", ".km-dock-collapse", ".km-dock-more"]) {
     await expect(dock.locator(sel)).toBeVisible();
   }
+  // PO-M2: Làm lại + Về gốc are not on the priority row; they live in Thu phóng.
+  await expect(dock.locator(".km-dock-redo")).toHaveCount(0);
+  await expect(dock.locator(".km-dock-root")).toHaveCount(0);
   await expect(dock.locator(".km-detailcol")).toHaveCount(0);
   // Labels: no mid-word break, full text within 2 lines, no clipping.
   const labels = await dock.locator(".km-docklab").evaluateAll((els) =>
@@ -57,6 +61,8 @@ test("ADR 0104 slice 3: 360px dock is one row, labels intact, detail+zoom in pop
   const pop = page.locator(".km-zoompop");
   await expect(pop).toBeVisible();
   await expect(pop.locator(".km-seg[role='group'][aria-label='Chi tiết tối đa'] button", { hasText: "Đầy đủ" })).toBeVisible();
+  await expect(pop.locator(".km-dock-redo-pop")).toBeVisible();
+  await expect(pop.locator(".km-dock-root-pop")).toBeVisible();
   await pop.locator(".km-seg button", { hasText: "Gọn" }).click();
   await expect(pop.locator(".km-seg button", { hasText: "Gọn" })).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");

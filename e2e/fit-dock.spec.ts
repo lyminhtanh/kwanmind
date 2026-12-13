@@ -42,7 +42,7 @@ test("Audit B-mobile #5: 360px starts with the dock OPEN (one row, >=48px); coll
   await page.setViewportSize({ width: 1000, height: 740 });
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(page.locator(".km-dock-narrow")).toBeVisible();
-  for (const sel of [".km-dock-undo", ".km-dock-redo", ".km-dock-fit", ".km-dock-root"]) {
+  for (const sel of [".km-dock-undo", ".km-dock-fit"]) {
     const box = await page.locator(`.km-dock-narrow ${sel}`).boundingBox();
     expect(box).not.toBeNull();
     expect(box!.width).toBeGreaterThanOrEqual(48);
@@ -57,7 +57,11 @@ test("Audit B-mobile #5: 360px starts with the dock OPEN (one row, >=48px); coll
   await expect(page.locator(".km-dock-collapsed .km-dock-fit")).toBeVisible();
   await page.getByRole("button", { name: /Hiện thanh công cụ/ }).click();
   await expect(page.locator(".km-dock-narrow")).toBeVisible();
-  await expect(page.locator(".km-dock-root")).toBeVisible();
+  // PO-M2: Về gốc lives in the Thu phóng popover, not the priority row.
+  await expect(page.locator(".km-dock-narrow .km-dock-root")).toHaveCount(0);
+  await page.locator(".km-dock-more > button").click();
+  await expect(page.locator(".km-zoompop .km-dock-root-pop")).toBeVisible();
+  await page.keyboard.press("Escape");
 });
 
 test("collapse dock keeps Undo/Redo clickable, expand restores (ADR 0067)", async ({ page }) => {

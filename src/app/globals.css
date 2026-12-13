@@ -212,7 +212,11 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-scrim { display: none; }
 @media (max-width: 899px) {
   .km-wrap, .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr); }
-  .km-rail { display: block; position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 58dvh; width: auto; max-height: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 0 var(--space-lg) calc(var(--space-lg) + var(--control-min) * 2 + var(--space-md) + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; z-index: var(--z-sheet); transform: translateY(105%); transition: transform 0.2s ease; box-shadow: var(--shadow); scroll-padding-bottom: calc(var(--control-min) * 2 + var(--space-md)); }
+  .km-rail { display: block; position: fixed; left: 0; right: 0; bottom: calc(var(--control-min) * 2 + var(--space-xs) * 3.5 + env(safe-area-inset-bottom, 0px)); top: auto; height: min(58dvh, calc(100dvh - var(--control-min) * 5 - var(--space-xl) * 3)); width: auto; max-height: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 0 var(--space-lg) calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; z-index: var(--z-sheet); transform: translateY(calc(105% + var(--control-min) * 2 + var(--space-xs) * 3.5)); transition: transform 0.2s ease; box-shadow: var(--shadow); scroll-padding-bottom: var(--space-lg); }
+  /* PO-M7 (ADR 0123): panel sits ABOVE the dock, never under it; the floatbar
+     yields while the panel is open instead of being half-covered by it. */
+  .km-main:has(.km-wrap.rail-open) .km-floatbar { display: none; }
+  .km-main:has(.km-wrap.rail-open) .km-guidefab { display: none; }
   /* QA C-bottombar #1: the dock (~88px incl. wrapper) overlays the sheet's
      bottom edge, so the last rows (Thêm/More options) sat under it and
      could not be scrolled clear. The extra bottom padding above lets the
@@ -279,6 +283,9 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-iconbtn { min-width: var(--control-min); padding: calc(var(--space-xs) * 1.75) calc(var(--space-xs) * 2.5); }
 .km-menucol { display: flex; flex-direction: column; gap: 2px; min-width: 180px; max-width: calc(100vw - var(--space-md) * 4); max-height: calc(100dvh - 140px); overflow-y: auto; }
 .km-topright .km-pop { left: auto; right: 0; max-width: calc(100vw - var(--space-md) * 2); box-sizing: border-box; }
+/* PO-M7 (ADR 0123): the header ⋯ "Xem thêm" menu must never sit half-under
+   the Ngăn chi tiết sheet (z-sheet) on mobile. */
+.km-top .km-pop { z-index: calc(var(--z-sheet) + 2); }
 @media (hover: hover) and (pointer: fine) { .km-menucol button { min-height: 32px; padding-block: var(--space-xs); } }
 .km-rail.km-rail-can-down { mask-image: linear-gradient(to bottom, black calc(100% - var(--space-xl)), transparent); -webkit-mask-image: linear-gradient(to bottom, black calc(100% - var(--space-xl)), transparent); }
 .km-menucol button { text-align: left; }
@@ -600,7 +607,7 @@ html.easy-read .km-guide { font-size: calc(var(--text-easy) * var(--text-scale, 
   .km-guide { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 85dvh; max-height: 85dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
   .km-guide .km-gripwrap { display: flex; }
 }
-.km-guidefab { position: fixed; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; padding: 0; z-index: 24; box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+.km-guidefab { position: fixed; right: var(--space-md); bottom: calc(var(--space-xs) * 3.5 + var(--control-min) * 2 + var(--space-md) + env(safe-area-inset-bottom, 0px)); min-width: var(--control-min); height: var(--control-min); border-radius: var(--radius-pill); display: flex; align-items: center; justify-content: center; gap: var(--space-xs); padding: 0 var(--space-md); z-index: 24; box-shadow: var(--shadow), 0 0 0 1px var(--line); font-weight: 600; }
 .km-guidehead .km-sprout { flex: none; }
 .km-drawerscrim { position: fixed; inset: 0; top: var(--km-top-h, 0px); z-index: 38; background: var(--scrim); border-radius: 0; padding: 0; min-height: 0; }
 .km-drawerscrim:hover { background: var(--scrim); }
@@ -836,7 +843,8 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-narrow-lockchip svg { width: 14px; height: 14px; }
   .km-narrow-clouddot { display: inline-flex; align-items: center; flex: none; margin-left: -4px; }
 .km-narrow-clouddot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; }
-  .km-guidefab { width: var(--control-min); height: var(--control-min); bottom: calc(264px + env(safe-area-inset-bottom, 0px)); } /* Audit B#5: dock starts open (two-row, ~252px) — FAB must clear it, not the old collapsed pill. */
+  .km-guidefab { min-width: var(--control-min); height: var(--control-min); /* PO-M2/ADR 0123: pill FAB with the word "Trợ lý" sits just above the one-row dock (~110px incl. wrapper), never over dock/panel. */ }
+  html.easy-read .km-guidefab { bottom: calc(var(--space-xs) * 3.5 + var(--control-min) * 4 + var(--space-md) + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Synthesis #8: at ≤380px stack the Easy-read label over its pill so both words fit the header. */
