@@ -689,6 +689,14 @@ html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }
 html.easy-read .km-present-notes { font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
 .km-present-end { position: fixed; top: calc(var(--space-xl) + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: var(--z-pop); display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-lg); max-width: 92vw; text-align: center; }
 .km-stage-present-hidecursor { cursor: none; }
+/* Presenting goes fullscreen on the stage alone (mindmap-studio enterPresentation),
+   outside <main>'s preset background — a transparent stage would show the
+   browser's black fullscreen backdrop around the canvas, wrong for light
+   presets (Toy room) and only coincidentally right for dark ones (Lantern).
+   --stage-bg is set inline on the stage from the selected preset's canvas
+   colour (useCanvasStyles), so the stage paints its own tone in both modes. */
+.km-stage[data-present="on"] { background: var(--stage-bg); }
+.km-stage[data-present="on"]::backdrop { background: var(--stage-bg); }
 @media (prefers-reduced-motion: reduce) { .km-present-bar { transition: none; } }
 .km-lockchip { position: fixed; left: calc(var(--space-lg) + env(safe-area-inset-left, 0px)); top: calc(64px + env(safe-area-inset-top, 0px)); z-index: 24; display: flex; align-items: center; gap: var(--space-xs); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-md); pointer-events: none; font-size: var(--text-sm); }
 .km-pomodoro { position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); right: var(--space-lg); width: min(340px, 92vw); z-index: 28; display: flex; flex-direction: column; gap: var(--space-sm); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-lg); }
