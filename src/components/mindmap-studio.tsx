@@ -225,6 +225,23 @@ export function MindmapStudio() {
     probeSystemClip: () => { void probeSystemClip(); },
   });
   const { map, sel, multi, editing, editDraft: editText, editSelectAll, linkFrom } = session;
+  const requestDeleteSelected = () => {
+    if (locked) return;
+    const ids = multi.filter((id) => id !== 1);
+    if (!ids.length) return;
+    const idSet = new Set(ids);
+    let below = 0;
+    for (const tp of map.nodes) if (!idSet.has(tp.id) && tp.parent !== 0) {
+      let cur: number | undefined = tp.parent;
+      while (cur !== undefined && cur !== 0) { if (idSet.has(cur)) { below++; break; } cur = map.nodes.find((x) => x.id === cur)?.parent; }
+    }
+    let msg: string;
+    if (ids.length > 1) msg = t.deleteTopicsConfirm.replace("{n}", String(ids.length));
+    else if (below > 0) { const nm = textOf(getTopic(map, ids[0])); msg = t.deleteTopicTreeConfirm.replace("{name}", nm).replace("{n}", String(below)); }
+    else msg = t.deleteTopicConfirm.replace("{name}", textOf(getTopic(map, ids[0])));
+    if (!window.confirm(msg)) return;
+    deleteSelected();
+  };
   const {
     ui, setUi, setUiOverride, easyRead, setEasyRead, textScale, setTextScale, savedChip,
     railOpen, setRailOpen, setRailOverride, railWidth, effRailWidth, setRailWidth, railMin, railMax, vw,
@@ -343,7 +360,7 @@ export function MindmapStudio() {
     return loaded.state;
   });
   const [obCollapsed, setObCollapsed] = useState(false);
-  const locked = active.locked === true;
+  const locked = active.locked === true || (typeof window !== "undefined" && window.location.hash.startsWith("#map="));
   // ADR 0110 §2: on the FIRST preset change after this fix, topics stamped
   // with the old preset's defaultShape become null (one commit/Undo step,
   // only when something changes). Flag is per-device; locked maps skip it.
@@ -684,6 +701,8 @@ export function MindmapStudio() {
     setLibEdited, setIoOpen, setIoText, setIoErr, setIoMsg,
     shareSaved: t.shareSaved,
   });
+  // B-mobile audit: a share recipient must not land in editable Outline of their own sample map.
+  useEffect(() => { if (sharedMap) setView("map"); }, [sharedMap]);
   const chromeResolution = resolveChromeTheme(theme, activePreset.tone, systemDark);
   // ADR 0106: in preset-driven mode the System label names the real chrome
   // side (from the preset), not the OS side.
@@ -1027,6 +1046,7 @@ export function MindmapStudio() {
   const [sysClipOk, setSysClipOk] = useState(false);
   const probeSystemClip = useCallback(async () => { try { const txt = await navigator.clipboard?.readText(); setSysClipOk(!!(txt && parseTopicClipboard(txt))); } catch { /* permission denied: rely on in-tab memory, no error */ } }, []);
   const { morePage, setMorePage, displayOpen, moreOpen, displayRowRef, backBtnRef, closeMore, backToMore, tbMenuSel, setTbMenuSel, tbMenuOpen, ctxMenu, setCtxMenu, ctxMenuOpen, closeCtxMenu, openCtxMenu, emptyCtxMenu, setEmptyCtxMenu, emptyCtxOpen, closeEmptyCtxMenu, openEmptyCtxMenu, emptyLongPressRef, cancelEmptyLongPress, nodeLongPressRef, ctxRef, iconPopSel, setIconPopSel, iconPopOpen, shapePopSel, setShapePopSel, shapePopOpen } = useMenus({ sel, multi, editing, presentation, learnHint, probeSystemClip, pick, setSession, canvasRef, zoomRef, panRef });
+  const lastNodeTapRef = useRef<{ id: number; t: number; x: number; y: number } | null>(null);
   const canPasteAny = !!topicClip || sysClipOk;
   useEffect(() => { const onFocus = () => void probeSystemClip(); window.addEventListener("focus", onFocus); document.addEventListener("visibilitychange", onFocus); return () => { window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); }; }, [probeSystemClip]);
   useEffect(() => { if (!clipNotice) return; const id = setTimeout(() => setClipNotice(null), 4000); return () => clearTimeout(id); }, [clipNotice]);
@@ -1466,7 +1486,7 @@ export function MindmapStudio() {
         addSiblingAndEdit(sel);
       } else if ((e.key === "Delete" || e.key === "Backspace") && inStage) {
         e.preventDefault();
-        deleteSelected();
+        requestDeleteSelected();
       } else if (e.key.toLowerCase() === "l" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         toggleCrosslink();
@@ -2112,6 +2132,23 @@ export function MindmapStudio() {
       pick(node.id);
       return;
     }
+    // Touch double-tap edits (QA A lỗi 1): second tap on same node within 1000ms
+    // opens the editor (before the overview-zoom tap guard below); first tap only
+    // selects/drag-arms, so canvas drag after a single tap is unchanged.
+    if (e.pointerType !== "mouse" && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      const nowD = e.timeStamp;
+      const prevD = lastNodeTapRef.current;
+      if (prevD && prevD.id === node.id && nowD - prevD.t < 400 && Math.hypot(e.clientX - prevD.x, e.clientY - prevD.y) < 28) {
+        lastNodeTapRef.current = null;
+        if (nodeLongPressRef.current) { clearTimeout(nodeLongPressRef.current.timer); nodeLongPressRef.current.el.classList.remove("km-lp-pending"); nodeLongPressRef.current = null; }
+        // Defer past this tap's click/pointerup: opening on pointerdown lets the
+        // synthesized click land on the fresh editor and close it again.
+        const editId = node.id;
+        setTimeout(() => beginEditTopic(editId), 80);
+        return;
+      }
+      lastNodeTapRef.current = { id: node.id, t: nowD, x: e.clientX, y: e.clientY };
+    }
     // ADR 0071: at overview zoom (< manual floor) a tap is jump-to-branch, not edit.
     if (isOverviewZoom(zoomLevel) && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       setFocusedBranchId(node.id);
@@ -2229,7 +2266,7 @@ export function MindmapStudio() {
     // on the stage that is not on a node disarms the bar at once. Node
     // presses arm via onNodePointerDown (child handler runs first).
     if ((e.target as HTMLElement).closest(".km-floatbar")) return;
-    if (!(e.target as HTMLElement).closest(".km-node")) setFbArmedId(null);
+    if (!(e.target as HTMLElement).closest(".km-node")) { setFbArmedId(null); lastNodeTapRef.current = null; }
     stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (stagePointersRef.current.size === 2 && !pinchRef.current) {
       if (editing === null && !anyPopoverOpen) {
@@ -3364,7 +3401,7 @@ export function MindmapStudio() {
           cmd("multi", V.multi, E.multi, () => pick(sel)),
           cmd("crosslink", V.crosslink, E.crosslink, toggleCrosslink, "Ctrl/⌘+L", locked),
           cmd("openRail", V.openRail, E.openRail, openRail),
-          cmd("del", V.del, E.del, deleteSelected, "Del", locked),
+          cmd("del", V.del, E.del, requestDeleteSelected, "Del", locked),
         );
         if (selChildren.length > 0) {
           out.push(
@@ -3530,7 +3567,7 @@ export function MindmapStudio() {
   })();
   return (
     <main
-      className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}`}
+      className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}${sharedMap ? " km-share-readonly" : ""}`}
       style={{
         background: activeRuntime.colors.bg,
       }}
@@ -3623,7 +3660,7 @@ export function MindmapStudio() {
             aria-disabled={true}
             aria-label={t.blockedLockedReason.replace("{label}", t.rename)}
             title={`${active.name} — ${t.blockedLockedReason.replace("{label}", t.rename)}`}
-          ><span className="km-mapname-text">{active.name}</span></button>
+          ><span className="km-mapname-text">{sharedMap ? mapTitle(sharedMap) : active.name}</span></button>
         ) : (
           <button
             type="button"
@@ -4069,18 +4106,18 @@ export function MindmapStudio() {
         ) : null}
 
         {sharedMap ? (
-          <div role="region" aria-label={t.shareReadonlyTitle} style={{ marginBottom: 12, border: "1px solid var(--line, #ccc)", borderRadius: 10, padding: 12, background: "var(--surface, #fff)" }}>
+          <div role="region" aria-label={t.shareReadonlyTitle} className="km-share-banner">
             <strong>{t.shareReadonlyTitle}: {mapTitle(sharedMap)}</strong>
             <p className="km-hint">{t.shareReadonlyNote}</p>
             {sharedCreatedAt ? <p className="km-hint">{t.shareCreatedOn.replace("{date}", new Date(sharedCreatedAt).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US"))}</p> : null}
-            <button onClick={saveSharedCopy}>{t.saveCopyToLibrary}</button>
-            <div style={{ overflow: "auto", position: "relative", height: 360, marginTop: 10 }}>
+            <button type="button" className="km-share-save" onClick={saveSharedCopy}>{t.saveCopyToLibrary}</button>
+            <div className="km-share-canvas">
               <svg style={{ position: "absolute", inset: 0 }} width={Math.max(...sharedMap.nodes.map((n) => n.x + 220), 640)} height={Math.max(...sharedMap.nodes.map((n) => n.y + 60), 360)} aria-hidden="true">
                 {sharedMap.nodes.filter((n) => n.parent !== 0).map((n) => { const p = sharedMap.nodes.find((x) => x.id === n.parent); return p ? <line key={`e${n.id}`} x1={p.x + 200} y1={p.y + 19} x2={n.x} y2={n.y + 19} stroke="var(--muted, #888)" /> : null; })}
                 {sharedMap.links.map((l, i) => { const a = sharedMap.nodes.find((x) => x.id === l.from); const b = sharedMap.nodes.find((x) => x.id === l.to); return a && b ? <line key={`l${i}`} x1={a.x + 200} y1={a.y + 19} x2={b.x} y2={b.y + 19} stroke="var(--accent, #07594a)" strokeDasharray="5 4" /> : null; })}
               </svg>
               {sharedMap.nodes.map((n) => (
-                <div key={n.id} style={{ position: "absolute", left: n.x, top: n.y, width: 200, minHeight: 38, boxSizing: "border-box", padding: "8px 10px", border: "1px solid var(--line, #ccc)", borderRadius: 8, background: "var(--bg, #fff)", color: "var(--ink, inherit)", overflowWrap: "anywhere" }}>
+                <div key={n.id} className="km-share-node" role="button" tabIndex={0} aria-label={`${Object.values(n.text).filter(Boolean)[0] ?? ""} — ${t.shareTapHint}`} onClick={() => setClipNotice(t.shareTapHint)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setClipNotice(t.shareTapHint); } }} style={{ left: n.x, top: n.y }}>
                   <div>{Object.values(n.text).filter(Boolean)[0] ?? ""}</div>
                   {Object.values(n.text).filter(Boolean).slice(1).map((v, i) => <div key={i} style={{ opacity: 0.7, fontSize: "0.85em" }}>{v}</div>)}
                 </div>
@@ -4540,10 +4577,13 @@ export function MindmapStudio() {
                         <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.floatChild}</span>
                       </button>
                       )}
+                      <button className="km-float-edit" aria-label={t.outlineEditTopic} title={t.outlineEditTopic} disabled={locked} onClick={() => beginEditTopic(sel)}>
+                        <span aria-hidden="true">{"✎"}</span><span className="km-docklab">{t.floatEdit}</span>
+                      </button>
                       {selTopic.id !== 1 ? (
                         <>
                           <button
-                            className={focusedBranchId === sel ? "on" : ""}
+                            className={(focusedBranchId === sel ? "on " : "") + "km-float-focus"}
                             aria-pressed={focusedBranchId === sel}
                             aria-label={t.branchFocus}
                             title={`${t.branchFocus} (F)`}
@@ -4619,7 +4659,7 @@ export function MindmapStudio() {
                                     openShape: () => setShapePopSel(sel),
                                     toggleCrosslink: () => toggleCrosslink(),
                                     openRail: () => openRail(),
-                                    delete: () => deleteSelected(),
+                                    delete: () => requestDeleteSelected(),
                                   }}
                                   onClose={() => setTbMenuSel(null)}
                                   locked={locked}
@@ -4724,7 +4764,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                             openShape: () => setShapePopSel(ctxMenu.id),
                             toggleCrosslink: () => toggleCrosslink(),
                             openRail: () => openRail(),
-                            delete: () => deleteSelected(),
+                            delete: () => requestDeleteSelected(),
                           }}
                           onClose={closeCtxMenu}
                           locked={locked}
