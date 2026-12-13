@@ -160,6 +160,16 @@ export function OutlineView(p: Props) {
     }
   };
 
+  // QA D: the Enter/F2/↑↓ handler lives on the topic text span, but a real
+  // click often lands on row padding/buttons around it, leaving focus on
+  // <body> so the advertised keys did nothing. Any click on the row must
+  // select it AND move keyboard focus to its span (clicks on inner buttons
+  // stopPropagation, so they are unaffected).
+  const focusRow = (n: Topic) => {
+    p.onSelect?.(n.id);
+    document.querySelector<HTMLElement>(`[data-outline-row="${n.id}"]`)?.focus();
+  };
+
   const doDrop = (dragId: number, targetId: number) => {
     if (canEdit && dragId !== targetId) { p.onMove?.(dragId, targetId); noteMoved(p.movedUndoLabel ?? ""); }
   };
@@ -306,7 +316,7 @@ export function OutlineView(p: Props) {
     }
     return (
       <span className="ot" tabIndex={0} role="button" aria-label={textOf(n)} data-outline-row={n.id}
-        onClick={(e) => { e.stopPropagation(); (onActivate ?? (() => onRowClick(n, e.timeStamp)))(); }}
+        onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); (onActivate ?? (() => onRowClick(n, e.timeStamp)))(); }}
         onDoubleClick={(e) => { e.stopPropagation(); startEdit(n); }}
         onKeyDown={(e) => {
           if (e.key === "F2" || e.key === "Enter") { e.preventDefault(); p.onSelect?.(n.id); startEdit(n); }
@@ -372,7 +382,7 @@ export function OutlineView(p: Props) {
         {hiddenLine(countHiddenSearchMatches(displayMap, maxLevel, foldedQuery, onlyUnfinished, textOf), p.hiddenSearchLabel)}
         {hits.length ? (
           <ul className="km-search">{hits.map(({ topic: n, matches }) => { const path = pathOf(n); const shown = textOf(n); const alt = matches.find((m) => m.field === "text" && m.text !== shown) ?? matches.find((m) => m.text !== shown); const note = matchNote(matches); return (
-            <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}`.trim() || undefined}>
+            <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}`.trim() || undefined} onClick={() => focusRow(n)}>
               {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}
               {topicSpan(n, highlightedText(shown), () => onResultJump(n.id))}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}
               {alt ? <div className="km-path" onClick={() => onResultJump(n.id)}>{highlightedText(alt.text)}</div> : null}
@@ -391,7 +401,7 @@ export function OutlineView(p: Props) {
     const collapsed = collapsedBranches.has(n.id);
     return (
       <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}`.trim() || undefined}
-        onDragOver={(e) => dropHandlers.onDragOver(e)} onDrop={(e) => dropHandlers.onDrop(e, n.id)}>
+        onDragOver={(e) => dropHandlers.onDragOver(e)} onDrop={(e) => dropHandlers.onDrop(e, n.id)} onClick={() => focusRow(n)}>
         {branchToggle(n, allKids.length)}{grip(n)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}
         {collapsed && allKids.length && p.childCountLabel ? <button type="button" className="km-ol-morechildren" onClick={(e) => { e.stopPropagation(); toggleBranch(n.id); }}>{p.childCountLabel.replace("{n}", String(allKids.length))}</button> : null}
         {!collapsed && ordered.length ? <ul>{ordered.map(renderNode)}</ul> : null}
@@ -403,7 +413,7 @@ export function OutlineView(p: Props) {
     const kidNodes = kids.map(renderFiltered).filter(Boolean);
     if (n.id !== 1 && !unfinishedIds.has(n.id)) return null;
     return (
-      <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}`.trim() || undefined}>
+      <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}`.trim() || undefined} onClick={() => focusRow(n)}>
         {branchToggle(n, childrenOf(displayMap, n.id).length)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}
         {kidNodes.length ? <ul>{kidNodes}</ul> : null}
       </li>

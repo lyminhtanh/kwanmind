@@ -2536,6 +2536,7 @@ export function MindmapStudio() {
       const stage = document.querySelector(".km-stage") as HTMLElement | null;
       if (!el || !stage) return;
       el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+      if (!document.querySelector("textarea.edit")) (el as HTMLElement).focus?.({ preventScroll: true }); // Jump đích: node nhận focus, nhưng không cướp focus khỏi editor đang mở (nudge chạy lại sau 300-400ms có thể phá phiên sửa vừa tạo từ palette/Enter)
       // scrollIntoView clamps at the scroll bounds: with the shortened
       // canvas (sample pad removed) a bottom node stops ~190px below
       // centre at max scroll. Add temporary bottom room (cleared on zoom,
@@ -2551,6 +2552,7 @@ export function MindmapStudio() {
         } else if (dy < -4) {
           setRootMargin((r) => ({ ...r, b: r.b - dy }));
           el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+          if (!document.querySelector("textarea.edit")) (el as HTMLElement).focus?.({ preventScroll: true }); // Jump đích: node nhận focus, nhưng không cướp focus khỏi editor đang mở (nudge chạy lại sau 300-400ms có thể phá phiên sửa vừa tạo từ palette/Enter)
         }
         if (dx > 4) {
           setRootMargin((r) => ({ ...r, l: r.l + dx }));
@@ -2578,6 +2580,7 @@ export function MindmapStudio() {
         const stage = document.querySelector(".km-stage") as HTMLElement | null;
         if (!el || !stage) return;
         el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+        if (!document.querySelector("textarea.edit")) (el as HTMLElement).focus?.({ preventScroll: true }); // Jump đích: node nhận focus, nhưng không cướp focus khỏi editor đang mở (nudge chạy lại sau 300-400ms có thể phá phiên sửa vừa tạo từ palette/Enter)
         // scrollIntoView clamps at the scroll bounds: a node above centre
         // after scrolling (short canvas, flex-centred) stays off-centre.
         // Push the canvas down by the remaining shortfall (the temporary
@@ -2594,6 +2597,7 @@ export function MindmapStudio() {
             // bottom room (cleared on zoom) then re-centre into it.
             setRootMargin((r) => ({ ...r, b: r.b - dy }));
             el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+            if (!document.querySelector("textarea.edit")) (el as HTMLElement).focus?.({ preventScroll: true }); // Jump đích: node nhận focus, nhưng không cướp focus khỏi editor đang mở (nudge chạy lại sau 300-400ms có thể phá phiên sửa vừa tạo từ palette/Enter)
           }
           if (dx > 4) {
             setRootMargin((r) => ({ ...r, l: r.l + dx }));
@@ -2611,6 +2615,7 @@ export function MindmapStudio() {
         const stage = document.querySelector(".km-stage") as HTMLElement | null;
         if (!el || !stage) return;
         el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+        if (!document.querySelector("textarea.edit")) (el as HTMLElement).focus?.({ preventScroll: true }); // Jump đích: node nhận focus, nhưng không cướp focus khỏi editor đang mở (nudge chạy lại sau 300-400ms có thể phá phiên sửa vừa tạo từ palette/Enter)
         // Same clamped-centre nudge as the map branch above.
         const nudge = (attempt: number) => {
           const er = el.getBoundingClientRect();
@@ -2624,6 +2629,7 @@ export function MindmapStudio() {
             // bottom room (cleared on zoom) then re-centre into it.
             setRootMargin((r) => ({ ...r, b: r.b - dy }));
             el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+            if (!document.querySelector("textarea.edit")) (el as HTMLElement).focus?.({ preventScroll: true }); // Jump đích: node nhận focus, nhưng không cướp focus khỏi editor đang mở (nudge chạy lại sau 300-400ms có thể phá phiên sửa vừa tạo từ palette/Enter)
           }
           if (dx > 4) {
             setRootMargin((r) => ({ ...r, l: r.l + dx }));
