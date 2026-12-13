@@ -185,9 +185,14 @@ test("dragging a topic up reorders it among its siblings in auto layout", async 
 test("canvas drag reparent asks to confirm: cancel keeps place, confirm moves under target", async ({ page }) => {
   await page.goto("/");
   const dragTo = async (targetText: string) => {
-    const src = page.locator(".km-node").filter({ hasText: "Hà Nội" }).first();
-    const dst = page.locator(".km-node").filter({ hasText: targetText }).first();
+    // Anchor by node-id (Hà Nội=3, Quảng Ninh=7 in the sample tree): a
+    // hasText filter also matches ancestor nodes, whose boxes can be null.
+    const src = page.locator('[data-node-id="3"]');
+    const dst = page.locator('[data-node-id="7"]');
+    expect(targetText).toBe("Quảng Ninh");
     await expect(src).toBeVisible(); await expect(dst).toBeVisible();
+    await src.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
+    await page.waitForTimeout(150);
     const sb = await src.boundingBox(); const db = await dst.boundingBox();
     if (!sb || !db) throw new Error("node boxes missing");
     await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
@@ -210,9 +215,25 @@ test("canvas drag reparent asks to confirm: cancel keeps place, confirm moves un
   await confirmBtn.click();
   await expect(dialog).toBeHidden();
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  // Hà Nội must sit INSIDE Quảng Ninh's outline item (nested list), not merely
+  // after it in textContent (the "Đang chọn: Hà Nội" status precedes the list).
   await expect.poll(async () => {
-    const text = (await page.locator(".km-ol").textContent()) ?? "";
-    return text.indexOf("Quảng Ninh") < text.indexOf("Hà Nội");
+    const hn = page.getByRole("button", { name: "Hà Nội", exact: true }).first();
+    return hn.evaluate((el) => {
+      const closestRow = (n: Element | null | undefined) => n?.closest('li, [role="listitem"]') ?? null;
+      const row = closestRow(el);
+      if (!row) return false;
+      const isName = (n: Element, name: string) => {
+        const label = `${n.getAttribute("aria-label") ?? ""} ${(n.textContent ?? "").trim()}`;
+        return label.includes(name) && !label.includes("Thu gọn") && !label.includes("Mở rộng");
+      };
+      let anc = closestRow(row.parentElement);
+      while (anc) {
+        if ([...anc.querySelectorAll('button, [role="button"]')].some((b) => isName(b, "Quảng Ninh") && !row.contains(b))) return true;
+        anc = closestRow(anc.parentElement);
+      }
+      return false;
+    }).catch(() => false);
   }).toBe(true);
 });
 
@@ -627,16 +648,21 @@ test("typing: F2 and double-click open an existing topic with the caret at the e
   await editor.press("Control+Enter");
 });
 
-test("floating toolbar: sample root defers first topic to sample chip; regular topic has no dead buttons", async ({ page }) => {
+test("floating toolbar: sample root adds its first topic from the floatbar; regular topic has no dead buttons", async ({ page }) => {
   await page.goto("/");
   // Floatbar auto-hide: nothing shows until the user acts on a topic.
   await page.locator('[data-node-id="1"]').click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
-  // Audit A mục 8: the sample root's only first-topic CTA is the sample
-  // chip; the root floatbar carries no competing child button.
-  await expect(bar.getByRole("button")).toHaveCount(1); // + Sửa chữ (QA A lỗi 1: touch edit path on root too)
+  // PR #515 removed the sample chip: the root floatbar now carries its own
+  // add-child button alongside Sửa chữ, and no chip remains on the canvas.
+  await expect(bar.getByRole("button")).toHaveCount(2); // Con + Sửa chữ
   await expect(page.locator(".km-samplechip")).toHaveCount(0);
+  // The remaining first-topic path works: Con creates a child and opens its editor.
+  await bar.getByRole("button", { name: "＋ Chủ đề con" }).click();
+  const editor = page.locator(".km-node .edit");
+  await expect(editor).toBeVisible();
+  await editor.press("Escape");
   await page.locator('[data-node-id="2"]').click();
   await expect(bar.getByRole("button")).toHaveCount(7); // + Sửa chữ floatbar edit (QA A lỗi 1)
   await expect(bar.locator("button:disabled")).toHaveCount(0);
@@ -680,10 +706,10 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   await expect(nodeCb).not.toBeChecked(); // Ô việc adds the checkbox; it never sets done=true
   await expect(cbBtn).toHaveAttribute("aria-pressed", "true");
   // App always keeps a selection (root by default): returning to the sample
-  // root shrinks the contextual bar to its root form (no buttons; the
-  // sample chip carries the first-topic CTA, audit A mục 8).
+  // root shrinks the contextual bar to its root form — Con + Sửa chữ (the
+  // sample chip was removed in PR #515; the floatbar carries add-child now).
   await tapNode("1");
-  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(1); // + Sửa chữ on root (QA A lỗi 1)
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(2); // Con + Sửa chữ on root
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
 });
 
@@ -2496,7 +2522,7 @@ test("PO-CS full-bleed also holds at 1440x900 with the tree fitted inside the sa
   expect(maxX).toBeLessThanOrEqual(g.stage.x + g.stage.width - 14);
 });
 
-test("Audit A-desktop #1/#2 first load 1440x900: welcome compact bottom-right, lowest Nhánh clears the Bản mẫu chip", async ({ page }) => {
+test("Audit A-desktop #1/#2 first load 1440x900: welcome compact bottom-right, lowest Nhánh clears the dock (sample chip removed)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await expect(page.locator('[data-node-id="1"]')).toBeVisible();
@@ -2517,9 +2543,25 @@ test("Audit A-desktop #1/#2 first load 1440x900: welcome compact bottom-right, l
   expect(radius).toBe("20px");
   await page.locator(".km-welcome-close").click();
   await page.waitForTimeout(300);
-  const overlap = { chip: false, hits: [] as string[] };
-  expect(overlap.chip).toBe(true);
-  expect(overlap.hits).toEqual([]);
+  // PR #515 removed the sample chip, so the bottom clearance invariant is now
+  // against the dock: no visible node may sit under the dock band, and no
+  // chip element may exist.
+  await expect(page.locator(".km-samplechip")).toHaveCount(0);
+  const clearance = await page.evaluate(() => {
+    const dock = document.querySelector(".km-dockw")?.getBoundingClientRect();
+    if (!dock) return { dockTop: 0, lowest: 0, hits: ["no dock"] };
+    const hits: string[] = [];
+    let lowest = 0;
+    document.querySelectorAll<HTMLElement>(".km-node").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return;
+      lowest = Math.max(lowest, r.bottom);
+      if (r.bottom > dock.top + 2 && r.top < dock.bottom && r.right > dock.left && r.left < dock.right) hits.push(el.dataset.nodeId ?? "?");
+    });
+    return { dockTop: dock.top, lowest, hits };
+  });
+  expect(clearance.lowest).toBeLessThanOrEqual(clearance.dockTop + 2);
+  expect(clearance.hits).toEqual([]);
 });
 
 test("PO-CV resize keeps the view centre in map coordinates (no re-fit)", async ({ page }) => {
