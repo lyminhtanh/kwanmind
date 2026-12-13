@@ -12,7 +12,7 @@ import type { MapState, Topic } from "./types.ts";
 import { branchAssignments, connectorStroke, exportNodeSizes, nodePaint, parseHardShadow, subtitleExportLines, type ExportOptions } from "./export-image.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { basePathUrl } from "./base-path.ts";
-import { connectorGeometry, connectorPoints, cubicPoint, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, taperPath, roundedRectPathAsym } from "./branch-geometry.ts";
+import { connectorGeometry, connectorPoints, cubicPoint, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, taperPath, roundedRectPathAsym, rootCapsFor } from "./branch-geometry.ts";
 
 export interface PdfBounds {
   W: number;
@@ -208,7 +208,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       page.drawLine({ start: pts[i - 1], end: pts[i], thickness: width, color: c, opacity });
     }
   };
-  const dashPolyline = (pts: Pt[], color: Rgb, width: number) => {
+  const dashPolyline = (pts: Pt[], color: Rgb, width: number, on = 5, off = 4) => {
     // Walk the polyline placing 5-unit dashes with 4-unit gaps (matches SVG).
     const lens: number[] = [];
     let total = 0;
@@ -234,8 +234,8 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const c = rgb(color.r, color.g, color.b);
     let d = 0;
     while (d < total) {
-      page.drawLine({ start: at(d), end: at(Math.min(d + 5, total)), thickness: width, color: c });
-      d += 9;
+      page.drawLine({ start: at(d), end: at(Math.min(d + on, total)), thickness: width, color: c });
+      d += on + off;
     }
   };
 
@@ -265,7 +265,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const pts: Pt[] = connectorPoints(g, 24).map((q) => ({ x: q.x, y: H - q.y }));
     const lineRgb = hexRgb(connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle));
     if (g.taper) { const td = taperPath(g.taper.points.map((q) => ({ x: q.x, y: H - q.y }))); page.drawSvgPath(td, { color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.7 }); }
-    else if (g.dash) dashPolyline(pts, lineRgb, g.width); // dotted-leaf approximated by dashed segments in PDF
+    else if (g.dash) dashPolyline(pts, lineRgb, g.width, 3, 3); // ADR 0125 tertiary dotted 3 3
     else strokePolyline(pts, lineRgb, g.width, 0.7);
     for (const j of g.joints ?? []) { const jr = g.jointColor ? hexRgb(g.jointColor) : lineRgb; const js = g.jointStroke ? hexRgb(g.jointStroke) : null; page.drawCircle({ x: j.x, y: H - j.y, size: g.jointR ?? Math.max(3.5, g.width * 1.7), color: rgb(jr.r, jr.g, jr.b), opacity: 0.9, ...(js ? { borderColor: rgb(js.r, js.g, js.b), borderWidth: 2 } : {}) }); }
     if (g.ornament?.kind === "star") { const sp = starPoints(g.ornament.at, g.ornament.r); const d = sp.map((q,i)=>`${i?"L":"M"}${q.x.toFixed(1)} ${(H-q.y).toFixed(1)}`).join("") + "Z"; page.drawSvgPath(d, { color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 }); }
@@ -334,11 +334,20 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
 
     const sh = parseHardShadow(paint.shadow);
     if (!onLine && sh) { const sc = hexRgb(sh.color); page.drawSvgPath(paint.radii ? roundedRectPathAsym(x, yBot - sh.dy, size.width, size.height, [paint.radii[3], paint.radii[2], paint.radii[1], paint.radii[0]]) : roundedRectPath(x, yBot - sh.dy, size.width, size.height, topicShapeRadius(size.width, size.height, effShape)), { color: rgb(sc.r, sc.g, sc.b) }); }
+    const glowM = !onLine ? /^0\s+0\s+([\d.]+)px\s+(rgba?\(([^)]+)\)|#([0-9a-fA-F]{3,8}))$/.exec(paint.shadow ?? "") : null;
+    if (glowM) { const gc = hexRgb(palette.root); page.drawSvgPath(paint.radii ? roundedRectPathAsym(x - 5, yBot - 5, size.width + 10, size.height + 10, paint.radii.map((v) => v + 5) as [number, number, number, number]) : roundedRectPath(x - 5, yBot - 5, size.width + 10, size.height + 10, topicShapeRadius(size.width, size.height, effShape) + 5), { color: rgb(gc.r, gc.g, gc.b), opacity: 0.25 }); }
     if (!onLine) page.drawSvgPath(paint.radii ? roundedRectPathAsym(x, yBot, size.width, size.height, [paint.radii[3], paint.radii[2], paint.radii[1], paint.radii[0]]) : roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, effShape)), {
       color: nodeFillC,
       borderColor: nodeStrokeC,
       borderWidth: paint.width,
     });
+    if (root && branchStyle.rootCaps) {
+      const cc = hexRgb(branchStyle.rootCaps.color);
+      for (const cap of rootCapsFor({ x, y: yTop, width: size.width, height: size.height }, branchStyle.rootCaps)) {
+        const r = branchStyle.rootCaps.radius;
+        page.drawSvgPath(roundedRectPathAsym(cap.x, H - (cap.y + cap.height), cap.width, cap.height, [paint.radii ? paint.radii[3] * 0 + r : r, r, r, r]), { color: rgb(cc.r, cc.g, cc.b) });
+      }
+    }
 
     const embedded = embeddedImages.get(n.id);
     if (embedded && imgH > 0) {

@@ -12,7 +12,7 @@ import {
   visibleDescendantCounts,
   connectorPath,
   connectorPoints,
-  cubicPoint,
+  cubicPoint, quadraticPoint,
   starPoints,
   ORNAMENT_MAX_DESCENDANTS, TAPER_MAX_WIDTH, TAPER_MIN_LENGTH, taperWidthAt, taperRootWidth, taperOutline, taperPath, outlineSelfIntersects, cubicLength, cubicLowestPoint, labelTiltFor, connectorLineColor,
 } from "./branch-geometry.ts";
@@ -173,35 +173,22 @@ test("ADR 0108 lat B: variant is preset data only, never a Topic field", () => {
   }
 });
 
-test("ADR 0114 lat C: Lantern drooping swag + bead at lowest point + dotted leaf, endpoints fixed", () => {
+test("ADR 0125 lat C: Lantern quadratic swag (absolute 12-30px sag) + 6px bead primary/secondary only + tertiary dotted, endpoints fixed", () => {
   const st = builtinStylesheetById("lantern-night").branchStyle;
-  assert.equal(st.family, "lantern"); assert.equal(st.dashLeaf, true);
+  assert.equal(st.family, "lantern");
   const base = { parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:11, descendantCount:0, style:st, presetId:"lantern-night" };
-  const leaf = connectorGeometry({...base, isLeaf:true});
-  const inner = connectorGeometry({...base, isLeaf:false});
-  const plain = connectorGeometry({...base, style:{...st, family:undefined, dashLeaf:false}, isLeaf:true});
-  assert.equal(leaf.kind, "cubic");
-  assert.deepEqual(leaf.p0, plain.p0); assert.deepEqual(leaf.p3, plain.p3);
-  assert.ok(leaf.p1.y > plain.p1.y || leaf.p2.y > plain.p2.y, "sag moves controls down");
-  assert.ok(leaf.jitter.sag >= 0 && leaf.jitter.sag < 1);
-  // bead at cubic lowest point (ADR 0114), guarded away from endpoints
-  const low = cubicLowestPoint(leaf);
-  assert.ok(low.t >= 0.15 && low.t <= 0.85);
-  assert.deepEqual(leaf.ornament.at, low.at);
-  for (const dy of [-240, 0, 240]) {
-    const g = connectorGeometry({...base, child:{x:220, y:90+dy, width:120, height:44}, isLeaf:true});
-    const lo = cubicLowestPoint(g);
-    assert.deepEqual(g.ornament.at, lo.t >= 0.15 && lo.t <= 0.85 ? lo.at : cubicPoint(g, 0.5));
-    assert.ok(Math.hypot(g.ornament.at.x-g.p0.x, g.ornament.at.y-g.p0.y) > 40, "bead clear of root endpoint");
-    assert.ok(Math.hypot(g.ornament.at.x-g.p3.x, g.ornament.at.y-g.p3.y) > 40, "bead clear of child endpoint");
-  }
-  assert.equal(leaf.ornament.kind, "bead");
-  assert.equal(leaf.dash, true); assert.equal(inner.dash, false);
-  // deterministic: same seed -> same geometry
-  assert.deepEqual(connectorGeometry({...base, isLeaf:true}), leaf);
-  // dense stop condition: ornament dropped, shape/dash remain
-  const dense = connectorGeometry({...base, descendantCount: ORNAMENT_MAX_DESCENDANTS + 1, isLeaf:true});
-  assert.equal(dense.ornament, undefined); assert.equal(dense.dash, true);
+  const d1 = connectorGeometry({...base, childDepth:1});
+  const d2 = connectorGeometry({...base, childDepth:2});
+  const d3 = connectorGeometry({...base, childDepth:3, isLeaf:true});
+  assert.equal(d1.kind, "swag");
+  assert.deepEqual([d1.p0,d1.p3], [{x:100,y:20},{x:220,y:112}]);
+  const sag = Math.hypot(d1.swag.c.x-(100+220)/2, d1.swag.c.y-(20+112)/2);
+  assert.ok(sag >= 12 && sag <= 30, `sag ${sag}`);
+  assert.equal(d1.ornament.r, 3); assert.equal(d2.ornament.r, 3);
+  assert.equal(d3.ornament, undefined); assert.equal(d3.dash, true); assert.equal(d1.dash, false);
+  assert.deepEqual(connectorGeometry({...base, childDepth:1}), d1);
+  const dense = connectorGeometry({...base, childDepth:1, descendantCount: ORNAMENT_MAX_DESCENDANTS + 1});
+  assert.equal(dense.ornament, undefined);
 });
 
 test("ADR 0123: Toy spec-exact — knee bend 20-45deg, ball joint r5/r4 fill #FFD21F stroke 2px #1B2A5E", () => {
@@ -371,16 +358,12 @@ test("ADR 0108 lat D1: Steamboat wobble only, seeded, endpoints fixed, ~2 quadra
   assert.deepEqual(connectorPoints(plain,4)[0], plain.p0);
 });
 
-test("ADR 0114 gap: bead at lowest point when asymmetric (seed-determined)", () => {
+test("ADR 0125 gap: bead at quadratic lowest point (seed-determined)", () => {
   const st = builtinStylesheetById("lantern-night").branchStyle;
-  let found = null;
-  for (let id = 1; id <= 200 && !found; id++) {
-    const g = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:id, descendantCount:0, style:st, presetId:"lantern-night" });
-    const low = cubicLowestPoint(g);
-    if (Math.abs(low.t - 0.5) > 0.05) found = { g, low };
-  }
-  assert.ok(found, "some seed gives an asymmetric sag");
-  assert.deepEqual(found.g.ornament.at, found.low.at);
+  const g = connectorGeometry({ parent:{x:0,y:0,width:100,height:40}, child:{x:220,y:90,width:120,height:44}, mode:"auto", childId:11, descendantCount:0, style:st, presetId:"lantern-night", childDepth:1 });
+  let best=null,bestY=-Infinity;
+  for(let i=0;i<=24;i++){const q=quadraticPoint(g.p0,g.swag.c,g.p3,i/24); if(q.y>bestY){bestY=q.y;best=q;}}
+  assert.deepEqual(g.ornament.at, best);
 });
 
 test("ADR 0108 gap: steamboat L1 tilt only, seeded, accessories keep boxed form", () => {
