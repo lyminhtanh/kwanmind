@@ -682,7 +682,7 @@ export function JsonPanel({
                       id="km-share-newlink"
                       ref={newLinkRef}
                       className="km-sharelinkbox"
-                      rows={4}
+                      rows={9}
                       readOnly
                       spellCheck={false}
                       value={shareList.find((e) => e.id === newLinkId)!.url}
@@ -716,13 +716,15 @@ export function JsonPanel({
                             {e.expiresAt ? t.shareListExpires.replace("{date}", fmt(e.expiresAt)) : t.shareListNoExpiry}
                             {expired ? ` · ${t.shareListExpired}` : ""}
                           </span>
-                          <button
-                            type="button"
-                            onClick={async () => { try { await navigator.clipboard.writeText(e.url); setCopiedId(e.id); setNewLinkId(e.id); } catch { onTextChange(e.url); } }}
-                          >
-                            {t.shareListCopyAgain}
-                          </button>
-                          {copiedId === e.id ? <span className="km-sharebanner" role="status">{t.shareCopiedBanner}</span> : null}
+                          {e.id !== newLinkId ? (
+                            <button
+                              type="button"
+                              onClick={async () => { try { await navigator.clipboard.writeText(e.url); setCopiedId(e.id); setNewLinkId(e.id); } catch { onTextChange(e.url); } }}
+                            >
+                              {t.shareListCopyAgain}
+                            </button>
+                          ) : null}
+                          {e.id !== newLinkId && copiedId === e.id ? <span className="km-sharebanner" role="status">{t.shareCopiedBanner}</span> : null}
                           {removeArmId === e.id ? (
                             <>
                               <p className="km-hint km-sharehint" role="alert">{t.shareListRemoveConfirm.replace("{title}", e.title)}</p>
@@ -747,7 +749,7 @@ export function JsonPanel({
                 ) : null}
                 {shareOver ? (
                   <>
-                    <p className="km-hint err" role="alert">
+                    <p className="km-hint err km-sharehint" role="alert">
                       {t.shareTooLargePrecheck
                         .replace("{len}", String(shareOver.length))
                         .replace("{over}", String(shareOver.overBy))
@@ -758,7 +760,7 @@ export function JsonPanel({
                       <div className="km-cloudrow">
                         <button onClick={onSharePage}>{t.shareExportPageNow}</button>
                       </div>
-                      <p className="km-hint">{t.sharePagePrivacy}</p>
+                      <p className="km-hint km-sharehint">{t.sharePagePrivacy}</p>
                       </>
                     ) : null}
                   </>
@@ -768,7 +770,7 @@ export function JsonPanel({
                   <div className="km-cloudrow">
                     <button onClick={onSharePage}>{t.sharePage}</button>
                   </div>
-                  <p className="km-hint">{t.sharePagePrivacy}</p>
+                  <p className="km-hint km-sharehint">{t.sharePagePrivacy}</p>
                   </>
                 ) : null}
                 {onPublishPage ? (
@@ -776,7 +778,7 @@ export function JsonPanel({
                     <div className="km-cloudrow">
                       <button onClick={onPublishPage}>{t.publishPage}</button>
                     </div>
-                    <p className="km-hint">{t.publishPrivacy}</p>
+                    <p className="km-hint km-sharehint">{t.publishPrivacy}</p>
                   </>
                 ) : null}
               </section>
@@ -784,8 +786,8 @@ export function JsonPanel({
           </div>
         </div>
         <div className="km-iofoot">
-          <span className={`km-hint km-iofoot-status ${msg ? (err ? "err" : "ok") : ""}`} role={msg ? "status" : undefined}>
-            {msg}
+          <span className={`km-hint km-iofoot-status ${msg ? (err ? "err" : "ok") : ""}`} role={msg && msg !== t.shareCopied ? "status" : undefined}>
+            {msg === t.shareCopied ? "" : msg}
           </span>
           {err && msg && onAskAssistant ? (
             <button type="button" onClick={() => onAskAssistant(ui === "vi" ? "chia sẻ bản đồ liên kết quá dài" : "share map link too large")}>
