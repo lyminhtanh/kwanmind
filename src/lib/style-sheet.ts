@@ -177,8 +177,12 @@ export function styleSheetPassesContrast(sheet: StyleSheet): boolean {
   for (const bc of sheet.branchColors) {
     if (sheet.specExact) {
       // ADR 0122: text sits on the tint fill (nodeText), bg is border/line only.
+      // ADR 0128 Steamboat (solid specExact, no tint): bg is the fill itself;
+      // R7 text gate is >=4.5 (not 7), and fill-vs-canvas is not gated because
+      // the #111 border (2.5px) carries the edge against the paper canvas.
       if (bc.tint && contrastRatio(colors.nodeText, bc.tint) < 7) return false;
-      if (contrastRatio(bc.bg, colors.bg) < 3) return false;
+      if (bc.tint && contrastRatio(bc.bg, colors.bg) < 3) return false;
+      if (!bc.tint && contrastRatio(bc.text, bc.bg) < 4.5) return false;
       continue;
     }
     for (let level = 1; level <= 4; level++) {

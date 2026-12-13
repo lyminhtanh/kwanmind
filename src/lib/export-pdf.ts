@@ -12,7 +12,7 @@ import type { MapState, Topic } from "./types.ts";
 import { branchAssignments, connectorStroke, exportNodeSizes, nodePaint, parseHardShadow, subtitleExportLines, type ExportOptions } from "./export-image.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { basePathUrl } from "./base-path.ts";
-import { connectorGeometry, connectorPoints, cubicPoint, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, taperPath, roundedRectPathAsym, rootCapsFor } from "./branch-geometry.ts";
+import { connectorGeometry, connectorPoints, cubicPoint, diamondPoints, labelTiltFor, rotatePoint, starPoints, isLabelOnLine, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, taperPath, roundedRectPathAsym, rootCapsFor } from "./branch-geometry.ts";
 
 export interface PdfBounds {
   W: number;
@@ -131,6 +131,36 @@ function transformIconPath(d: string, ox: number, oyTop: number, scale: number, 
     }
   }
   return out.join(" ");
+}
+
+/** ADR 0128: rotate every coordinate pair in an absolute SVG path (PDF
+ *  coords, y-up: angle is negated screen deg) about (cx,cy). H/V/A handled:
+ *  H/V endpoint pair rotated; A keeps radii, endpoint rotated, x-axis-rotation += -deg. */
+export function rotatePathPdfCoords(d: string, cx: number, cy: number, screenDeg: number): string {
+  if (!screenDeg) return d;
+  const a = (-screenDeg * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+  const rot = (x: number, y: number): [number, number] => { const dx = x - cx, dy = y - cy; return [cx + dx * cos - dy * sin, cy + dx * sin + dy * cos]; };
+  const f = (n: number) => String(Math.round(n * 10) / 10);
+  const tokens = d.match(/[MLHVACZmlhvacsz]|[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?/g) ?? [];
+  let out = "", i = 0, cur: [number, number] = [cx, cy], cmd = "";
+  const num = () => parseFloat(tokens[i++]);
+  while (i < tokens.length) {
+    const tk = tokens[i];
+    if (/^[MLHVACZmlhvacsz]$/.test(tk)) { cmd = tk; i++; if (cmd === "Z" || cmd === "z") { out += "Z"; continue; } }
+    const rel = cmd === cmd.toLowerCase();
+    const pair = () => { let x = num(), y = num(); if (rel) { x += cur[0]; y += cur[1]; } const [rx, ry] = rot(x, y); cur = [rx, ry]; return { rx, ry, ox: x, oy: y }; };
+    switch (cmd.toUpperCase()) {
+      case "M": { const p = pair(); out += `M${f(p.rx)} ${f(p.ry)}`; cmd = rel ? "l" : "L"; break; }
+      case "L": { const p = pair(); out += `L${f(p.rx)} ${f(p.ry)}`; break; }
+      case "H": { let x = num(); if (rel) x += cur[0]; cur = rot(x, cur[1]); out += `L${f(cur[0])} ${f(cur[1])}`; break; }
+      case "V": { let y = num(); if (rel) y += cur[1]; cur = rot(cur[0], y); out += `L${f(cur[0])} ${f(cur[1])}`; break; }
+      case "C": { const p1 = pair(), p2 = pair(), p3 = pair(); out += `C${f(p1.rx)} ${f(p1.ry)} ${f(p2.rx)} ${f(p2.ry)} ${f(p3.rx)} ${f(p3.ry)}`; break; }
+      case "Q": { const p1 = pair(), p2 = pair(); out += `Q${f(p1.rx)} ${f(p1.ry)} ${f(p2.rx)} ${f(p2.ry)}`; break; }
+      case "A": { const rx = num(), ry = num(), rotv = num(), large = num(), sweep = num(); const p = pair(); out += `A${f(rx)} ${f(ry)} ${f(rotv - screenDeg)} ${large} ${sweep} ${f(p.rx)} ${f(p.ry)}`; break; }
+      default: i++;
+    }
+  }
+  return out;
 }
 
 function roundedRectPath(x: number, yBottom: number, w: number, h: number, r: number): string {
@@ -331,12 +361,17 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     const imgH = size.imageHeight ?? 0;
     const blockTop = yTop + imgH + Math.max(4, (size.height - imgH - blockH) / 2);
     const tiltDeg = labelTiltFor(branchStyle, opts.presetId ?? "", n, depths.get(n.id) ?? 0);
+    // ADR 0128 geometric tilt: whole node rotated about its centre in screen
+    // coords; PDF y-up negates the angle. Layout coords unchanged.
+    const ctdx = x + size.width / 2, ctdy = yTop + size.height / 2;
+    const rotPdf = (sx: number, syTop: number) => { const r = tiltDeg ? rotatePoint({ x: sx, y: syTop }, ctdx, ctdy, tiltDeg) : { x: sx, y: syTop }; return { x: r.x, y: H - r.y }; };
+    const rotD = (d: string) => tiltDeg ? rotatePathPdfCoords(d, ctdx, H - ctdy, tiltDeg) : d;
 
     const sh = parseHardShadow(paint.shadow);
-    if (!onLine && sh) { const sc = hexRgb(sh.color); page.drawSvgPath(paint.radii ? roundedRectPathAsym(x, yBot - sh.dy, size.width, size.height, [paint.radii[3], paint.radii[2], paint.radii[1], paint.radii[0]]) : roundedRectPath(x, yBot - sh.dy, size.width, size.height, topicShapeRadius(size.width, size.height, effShape)), { color: rgb(sc.r, sc.g, sc.b) }); }
+    if (!onLine && sh) { const sc = hexRgb(sh.color); page.drawSvgPath(rotD(paint.radii ? roundedRectPathAsym(x + sh.dx, yBot - sh.dy, size.width, size.height, [paint.radii[3], paint.radii[2], paint.radii[1], paint.radii[0]]) : roundedRectPath(x + sh.dx, yBot - sh.dy, size.width, size.height, topicShapeRadius(size.width, size.height, effShape))), { color: rgb(sc.r, sc.g, sc.b) }); }
     const glowM = !onLine ? /^0\s+0\s+([\d.]+)px\s+(rgba?\(([^)]+)\)|#([0-9a-fA-F]{3,8}))$/.exec(paint.shadow ?? "") : null;
     if (glowM) { const gc = glowM[3] ? hexRgb(glowM[3]) : (()=>{ const nums=(glowM[2].match(/[\d.]+/g)??[]).map(Number); return { r:(nums[0]??0)/255, g:(nums[1]??0)/255, b:(nums[2]??0)/255 }; })(); page.drawSvgPath(paint.radii ? roundedRectPathAsym(x - 5, yBot - 5, size.width + 10, size.height + 10, paint.radii.map((v) => v + 5) as [number, number, number, number]) : roundedRectPath(x - 5, yBot - 5, size.width + 10, size.height + 10, topicShapeRadius(size.width, size.height, effShape) + 5), { color: rgb(gc.r, gc.g, gc.b), opacity: 0.25 }); }
-    if (!onLine) page.drawSvgPath(paint.radii ? roundedRectPathAsym(x, yBot, size.width, size.height, [paint.radii[3], paint.radii[2], paint.radii[1], paint.radii[0]]) : roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, effShape)), {
+    if (!onLine) page.drawSvgPath(rotD(paint.radii ? roundedRectPathAsym(x, yBot, size.width, size.height, [paint.radii[3], paint.radii[2], paint.radii[1], paint.radii[0]]) : roundedRectPath(x, yBot, size.width, size.height, topicShapeRadius(size.width, size.height, effShape))), {
       color: nodeFillC,
       borderColor: nodeStrokeC,
       borderWidth: paint.width,
@@ -358,16 +393,16 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       page.drawImage(embedded, { x, y: H - (yTop + imgH), width: size.width, height: imgH });
     }
     if (hasCheckbox) {
-      page.drawSvgPath(roundedRectPath(x + 10, H - (yTop + 12 + 14), 14, 14, 3), {
+      page.drawSvgPath(rotD(roundedRectPath(x + 10, H - (yTop + 12 + 14), 14, 14, 3)), {
         color: nodeFillC,
         borderColor: line,
         borderWidth: 1.5,
       });
       if (n.done) {
         const tick: Pt[] = [
-          { x: x + 13, y: H - (yTop + 19) },
-          { x: x + 17, y: H - (yTop + 23) },
-          { x: x + 22, y: H - (yTop + 14) },
+          rotPdf(x + 13, yTop + 19),
+          rotPdf(x + 17, yTop + 23),
+          rotPdf(x + 22, yTop + 14),
         ];
         strokePolyline(tick, hexRgb(palette.root), 2, 1);
       }
@@ -377,7 +412,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       const iconX = x + 12 + (hasCheckbox ? 20 : 0);
       const iconY = yTop + (size.height - 16) / 2;
       for (const seg of TOPIC_ICON_PATHS[n.icon]) {
-        const pathStr = transformIconPath(seg.d, iconX, iconY, 16 / 24, H);
+        const pathStr = rotD(transformIconPath(seg.d, iconX, iconY, 16 / 24, H));
         if (seg.filled) {
           page.drawSvgPath(pathStr, { color: nodeTextC, borderColor: nodeTextC, borderWidth: 0 });
         } else {
@@ -389,14 +424,15 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       const linkX = x + 12 + (hasCheckbox ? 20 : 0) + (n.icon ? 22 : 0);
       const iconY = yTop + (size.height - 16) / 2;
       for (const seg of LINK_ICON_PATHS) {
-        const pathStr = transformIconPath(seg.d, linkX, iconY, 16 / 24, H);
+        const pathStr = rotD(transformIconPath(seg.d, linkX, iconY, 16 / 24, H));
         page.drawSvgPath(pathStr, { color: nodeFillC, borderColor: nodeTextC, borderWidth: 1.8 });
       }
     }
     primaryLines.forEach((line, i) => {
+      const tp = rotPdf(textX, blockTop + 13 + i * 18);
       page.drawText(line, {
-        x: textX,
-        y: H - (blockTop + 13 + i * 18),
+        x: tp.x,
+        y: tp.y,
         size: role !== "leaf" ? 14 : 12, // ADR 0061/0067 leaf parity with SVG/canvas
         font,
         color: nodeTextC,
@@ -405,9 +441,11 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
       });
     });
     subLinesArr.forEach((line, i) => {
+      const tp = rotPdf(textX, blockTop + primaryLines.length * 18 + 11 + i * 14);
       page.drawText(line, {
-        x: textX,
-        y: H - (blockTop + primaryLines.length * 18 + 11 + i * 14),
+        x: tp.x,
+        y: tp.y,
+        ...(tiltDeg ? { rotate: degrees(-tiltDeg) } : {}),
         size: 11,
         font,
         color: paint.subColor ? rgb(...Object.values(hexRgb(paint.subColor)) as [number, number, number]) : nodeTextC,
@@ -416,16 +454,19 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     });
 
     if (hasKids) {
-      const cx = x + size.width - 11;
-      const cy = H - (yTop + size.height / 2);
+      const kc = rotPdf(x + size.width - 11, yTop + size.height / 2);
+      const cx = kc.x;
+      const cy = kc.y;
       page.drawCircle({ x: cx, y: cy, size: 7, borderColor: nodeTextC, borderWidth: 1, borderOpacity: 0.7 });
       const glyph = n.collapsed ? "+" : "−";
       const gw = font.widthOfTextAtSize(glyph, 10);
-      page.drawText(glyph, { x: cx - gw / 2, y: cy - 3.5, size: 10, font, color: nodeTextC, opacity: 0.7 });
+      const gp = rotPdf(x + size.width - 11 - gw / 2, yTop + size.height / 2 + 3.5);
+      page.drawText(glyph, { x: gp.x, y: gp.y, size: 10, font, color: nodeTextC, opacity: 0.7, ...(tiltDeg ? { rotate: degrees(-tiltDeg) } : {}) });
     }
 
     if (progress !== null) {
-      page.drawRectangle({
+      if (tiltDeg) page.drawSvgPath(rotD(roundedRectPath(x + 12, H - (yTop + size.height - 6) - 3.5, progress * (size.width - 24), 3.5, 1.75)), { color: progC });
+      else page.drawRectangle({
         x: x + 12,
         y: H - (yTop + size.height - 6) - 3.5,
         width: progress * (size.width - 24),

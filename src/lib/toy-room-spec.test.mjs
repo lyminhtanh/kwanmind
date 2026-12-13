@@ -42,12 +42,12 @@ test("ADR 0124 Toy export nodePaint: root gold/border/shadow, d1 tint, leaf whit
   const pal = { ...c, rootSolid: T.rootSolid, subColor: c.subColor, selectionColor: c.selectionColor, sheet: { mode: T.mode, branchColors: T.branchColors, specExact: true } };
   const root = nodePaint(pal, true, undefined, { style: T.branchStyle, depth: 0, isLeaf: false });
   assert.deepEqual([root.fill,root.text,root.stroke,root.width], ["#ffd21f","#1b2a5e","#1b2a5e",3]);
-  assert.deepEqual(parseHardShadow(root.shadow), { dy: 4, color: "#1b2a5e" });
+  assert.deepEqual(parseHardShadow(root.shadow), { dx: 0, dy: 4, color: "#1b2a5e" }); // ADR 0128: parseHardShadow gains dx
   const nodes = [{id:1,parent:0},{id:2,parent:1},{id:3,parent:2}];
   const a = assignBranchColors(nodes, { id:"", nameVi:"", nameEn:"", mode:T.mode, colors:c, branchColors:T.branchColors, specExact:true }).get(2);
   const d1 = nodePaint(pal, false, a, { style: T.branchStyle, depth: 1, isLeaf: false });
   assert.deepEqual([d1.fill,d1.width], [a.tint,3]);
-  assert.deepEqual(parseHardShadow(d1.shadow), { dy: 3, color: "#1b2a5e" });
+  assert.deepEqual(parseHardShadow(d1.shadow), { dx: 0, dy: 3, color: "#1b2a5e" });
   const leaf = nodePaint(pal, false, a, { style: T.branchStyle, depth: 2, isLeaf: true });
   assert.deepEqual([leaf.fill,leaf.width], ["#ffffff",2]);
 });

@@ -27,7 +27,7 @@ import { flattenOutline } from "@/lib/outline-flatten";
 import { serializeMindmap } from "@/lib/serialize";
 import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, presentationStepCounter, resolvePresentationBranchRoot, shouldAutoPresentSharedMap } from "@/lib/presentation";
 import { branchHulls, progressOf, visibleTopics } from "@/lib/visibility";
-import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, shelfSegment, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, resolveDepthPaint, cssRadii } from "@/lib/branch-geometry";
+import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, subOnFillColor, starPoints, isLabelOnLine, shelfSegment, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, resolveDepthPaint, cssRadii } from "@/lib/branch-geometry";
 import { setLibraryEntryLayout, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, liveEntries, setActiveLibraryEntry, MAX_LIBRARY_FOLDERS, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, TRASH_RETENTION_MS } from "@/lib/library";
 import { foldForSearch, searchOutline } from "@/lib/outline-search";
 import { localTodayISO } from "@/lib/due";
@@ -4478,8 +4478,10 @@ export function MindmapStudio() {
                       const selRing = activePreset.colors.selectionColor && branchStyle.selectionUnderline && !presentation && multi.includes(n.id) && onLineIds.has(n.id) ? {} : activePreset.colors.selectionColor && !presentation && multi.includes(n.id) ? {
                         outline: `${activePreset.colors.selectionRing?.width ?? 2}px solid ${activePreset.colors.selectionColor}`,
                         ...(activePreset.colors.selectionRing?.glow ? { boxShadow: `0 0 8px ${activePreset.colors.selectionRing.glowColor ?? activePreset.colors.selectionColor}` } : {}),
-                        ...(activePreset.colors.selectionRing?.doubleRing ? { boxShadow: `0 0 0 2px ${activePreset.colors.selectionColor}, 0 0 0 4px ${activePreset.colors.nodeBg}` } : {}),
+                        ...(activePreset.colors.selectionRing?.doubleRing ? { boxShadow: `0 0 0 2px ${activePreset.colors.selectionColor}, 0 0 0 4px ${activePreset.colors.selectionRing.outerColor ?? activePreset.colors.nodeBg}` } : {}),
                       } : {};
+                      // ADR 0128: subtitle on solid fill = title@90% (red falls back to 100%).
+                      const steamSub = branchStyle.subTitle90 && !onLineIds.has(n.id) ? subOnFillColor(n.parent === 0 && activePreset.rootSolid ? activePreset.rootSolid.text : (sheetAssigns?.get(n.id)?.text ?? activePreset.colors.nodeText), n.parent === 0 && activePreset.rootSolid ? activePreset.rootSolid.bg : (sheetAssigns?.get(n.id)?.bg ?? activePreset.colors.nodeBg)) : undefined;
                       return (
                         <div
                           key={n.id}
@@ -4515,9 +4517,12 @@ export function MindmapStudio() {
                             .join(" ")}
                           style={{
                             left: p.x, top: p.y, width: sz.width, minHeight: sz.height,
+                            // ADR 0128: rotate whole node frame about centre (visual only;
+                            // layout rect/hitbox unchanged). Editing keeps untilted.
+                            ...(editing !== n.id && labelTiltFor(branchStyle, activePreset.id, n, depths.get(n.id) ?? 0) ? { transform: `rotate(${labelTiltFor(branchStyle, activePreset.id, n, depths.get(n.id) ?? 0)}deg)`, transformOrigin: "center center" } : {}),
                             ...(activeSheet && sheetAssigns?.get(n.id)
                               ? activeSheet.mode === "fill"
-                                ? { background: sheetAssigns.get(n.id)!.bg, color: sheetAssigns.get(n.id)!.text, borderColor: sheetAssigns.get(n.id)!.line }
+                                ? { background: sheetAssigns.get(n.id)!.bg, color: sheetAssigns.get(n.id)!.text, borderColor: branchStyle.fixedLine ? activePreset.colors.line : sheetAssigns.get(n.id)!.line }
                                 : activeSheet.mode === "outline"
                                   ? { background: activeSheet.colors.nodeBg, color: activeSheet.colors.nodeText, borderColor: sheetAssigns.get(n.id)!.line, borderWidth: 2 }
                                   : activeSheet.mode === "singleOutline"
@@ -4615,7 +4620,7 @@ export function MindmapStudio() {
                               <AttachmentIcon size={16} />{n.attachments.length}
                             </span>
                           ) : null}
-                          <div className="tx" style={editing !== n.id && labelTiltFor(branchStyle, activePreset.id, n, depths.get(n.id) ?? 0) ? { transform: `rotate(${labelTiltFor(branchStyle, activePreset.id, n, depths.get(n.id) ?? 0)}deg)` } : undefined}>
+                          <div className="tx">
                             {editing === n.id ? (
                               <NodeEditField
                                 nodeId={n.id}
@@ -4649,7 +4654,9 @@ export function MindmapStudio() {
                                   <small
                                     title={n.text[otherLang]}
                                     style={
-                                      activePreset.colors.subColor
+                                      steamSub
+                                        ? { color: steamSub }
+                                        : activePreset.colors.subColor
                                         ? { color: activePreset.colors.subColor, ...(mode === "free" && n.id === 1 ? { whiteSpace: "normal" as const, overflow: "visible" as const, textOverflow: "clip" as const } : {}) }
                                         : mode === "free" && n.id === 1
                                           ? { whiteSpace: "normal", overflow: "visible", textOverflow: "clip" }

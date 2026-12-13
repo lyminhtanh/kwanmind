@@ -23,7 +23,7 @@ export interface CanvasStyleColors {
   /** ADR 0118: optional per-preset selection colour; absent = global --focus. */
   selectionColor?: string;
   /** ADR 0118: minimal selection ring params for future presets (e.g. Steamboat double ring). */
-  selectionRing?: { width?: number; glow?: boolean; glowColor?: string; doubleRing?: boolean };
+  selectionRing?: { width?: number; glow?: boolean; glowColor?: string; doubleRing?: boolean; outerColor?: string };
 }
 
 export interface CanvasStylesState {
@@ -74,9 +74,11 @@ export function normalizeCanvasColors(
   if (sub) out.subColor = sub;
   const sel = normalizeHexColor(raw.selectionColor);
   if (sel) out.selectionColor = sel;
-  const ring = raw.selectionRing as { width?: unknown; glow?: unknown; glowColor?: unknown; doubleRing?: unknown } | undefined;
+  const ring = raw.selectionRing as { width?: unknown; glow?: unknown; glowColor?: unknown; doubleRing?: unknown; outerColor?: unknown } | undefined;
   if (ring && typeof ring === "object") {
     const r: NonNullable<CanvasStyleColors["selectionRing"]> = {};
+    const oc = typeof ring.outerColor === "string" ? normalizeHexColor(ring.outerColor) : undefined;
+    if (oc) r.outerColor = oc;
     if (typeof ring.width === "number" && Number.isFinite(ring.width) && ring.width > 0) r.width = ring.width;
     if (typeof ring.glow === "boolean") r.glow = ring.glow;
     const gc = typeof ring.glowColor === "string" ? normalizeHexColor(ring.glowColor) : undefined;

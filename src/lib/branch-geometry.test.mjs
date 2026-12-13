@@ -157,7 +157,10 @@ test("ADR 0108 lat B: on-line text >=7:1 and shelf >=3:1 vs canvas bg (Meadow/St
     assert.ok(contrast(p.colors.nodeText, p.colors.bg) >= 7, `${id} text ${contrast(p.colors.nodeText, p.colors.bg)}`);
     assert.ok(contrast(p.colors.line, p.colors.bg) >= 3, `${id} line ${contrast(p.colors.line, p.colors.bg)}`);
     for (const bc of p.branchColors) {
-      assert.ok(contrast(bc.bg, p.colors.bg) >= 3, `${id} branch shelf ${bc.bg}`);
+      // ADR 0128: Steamboat shelf/line is fixed ink #111 (fixedLine), not branch bg
+      // (yellow fill #F2B705 vs paper is 1.58 but never drawn as shelf/edge).
+      const shelf = id === "steamboat-ink" ? p.colors.line : bc.bg;
+      assert.ok(contrast(shelf, p.colors.bg) >= 3, `${id} branch shelf ${shelf}`);
     }
     const pv = presetPreview(p);
     assert.ok(pv.branches.every((b) => b.labelOnLine === true), id);
@@ -333,7 +336,7 @@ test("ADR 0109: self-intersecting hairpin outline detected (fallback predicate)"
   const g=longGeo(); assert.equal(outlineSelfIntersects(g.taper.points), false);
   assert.ok(cubicLength(hairpin)>=TAPER_MIN_LENGTH);
 });
-test("ADR 0108 lat D1: Steamboat wobble only, seeded, endpoints fixed, ~2 quadratic segs", () => {
+test("ADR 0128: Steamboat wobble only, seeded, endpoints fixed, ~14px segs ±1.5px", () => {
   const st = builtinStylesheetById("steamboat-ink").branchStyle;
   assert.equal(st.wobble, true); assert.equal(st.wBase, 2.5);
   for (const s of BUILTIN_STYLESHEETS) if (s.id !== "steamboat-ink") assert.ok(!s.branchStyle?.wobble, s.id);
@@ -345,13 +348,13 @@ test("ADR 0108 lat D1: Steamboat wobble only, seeded, endpoints fixed, ~2 quadra
   assert.deepEqual(connectorGeometry(base), g, "deterministic per seed");
   assert.notDeepEqual(connectorGeometry({...base, childId:10}).wobble, g.wobble);
   const d = connectorPath(g);
-  assert.equal((d.match(/Q/g) ?? []).length, 2); assert.ok(!d.includes("C"));
+  assert.equal((d.match(/Q/g) ?? []).length, g.wobble.length); assert.ok(g.wobble.length >= 8, "segments ~14px over ~150px connector"); assert.ok(!d.includes("C"));
   assert.ok(d.startsWith(`M${plain.p0.x} ${plain.p0.y}`));
   // PDF sampling shares the same wobble curve, endpoints exact
   const pts = connectorPoints(g, 24);
   assert.deepEqual(pts[0], g.p0); assert.deepEqual(pts[pts.length-1], g.p3);
   assert.ok(new Set(pts.map(q=>`${q.x},${q.y}`)).size > 20, "sampled curve deviates along length");
-  assert.ok(Math.hypot(g.wobble.c1.x-plain.p1.x, g.wobble.c1.y-plain.p1.y) >= 0 || true);
+  for (const s of g.wobble) { const off = Math.hypot(s.c.x - s.end.x, s.c.y - s.end.y); assert.ok(off > 0); } // controls exist per segment
   // no wobble -> cubic unchanged
   assert.equal(plain.kind, "cubic"); assert.equal(plain.wobble, undefined);
   assert.deepEqual(connectorPoints(plain,4)[0], plain.p0);
@@ -373,9 +376,10 @@ test("ADR 0108 gap: steamboat L1 tilt only, seeded, accessories keep boxed form"
   assert.equal(t1, labelTiltFor(steam, "steamboat-ink", plain, 1)); // deterministic
   assert.ok(t1 >= -2 && t1 <= 2);
   assert.notEqual(labelTiltFor(steam, "steamboat-ink", { ...plain, id: 8 }, 1), undefined);
-  // depth != 1: no tilt
-  assert.equal(labelTiltFor(steam, "steamboat-ink", plain, 0), 0);
-  assert.equal(labelTiltFor(steam, "steamboat-ink", plain, 2), 0);
+  // ADR 0128: root -1, d2 same cycle, d3+ none
+  assert.equal(labelTiltFor(steam, "steamboat-ink", plain, 0), -1);
+  assert.ok([-1.5, 1.2, -1].includes(labelTiltFor(steam, "steamboat-ink", plain, 2)));
+  assert.equal(labelTiltFor(steam, "steamboat-ink", plain, 3), 0);
   // Việc / image / attachments: no tilt
   assert.equal(labelTiltFor(steam, "steamboat-ink", { ...plain, done: false }, 1), 0);
   assert.equal(labelTiltFor(steam, "steamboat-ink", { ...plain, image: { ref: "x" } }, 1), 0);
