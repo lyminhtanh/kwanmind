@@ -8,7 +8,7 @@ import {addCrossLink, addLibraryEntry, addSibling, addTopic, setTopicColor, setT
 import {normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS} from "./topic-color.ts";
 import {blankState, libraryFromMap, sampleLibrary, sampleState} from "./sample.ts";
 import {childrenOf, hiddenDescendantCount, getTopic} from "./tree.ts";
-import { boundsOfSized, FIT_MIN_ZOOM, clampManualZoom, fitView, isOverviewZoom, shouldOpenOutlineFirst, stepManualZoom, OUTLINE_FIRST_HEIGHT_RATIO, OUTLINE_FIRST_WIDTH_RATIO } from "./fit.ts";
+import { boundsOfSized, FIT_MIN_ZOOM, clampManualZoom, fitView, isOverviewZoom, stepManualZoom } from "./fit.ts";
 import { radialLayout, RADIAL_RING_GAP } from "./radial-layout.ts";
 import { normalizeLayoutMode, topicSize } from "./layout-mode.ts";
 import { flattenOutline } from "./outline-flatten.ts";
@@ -756,33 +756,6 @@ test("fitView frames both axes inside the insets, centred, clamped [0.05,1.5]", 
   assert.equal(boundsOfSized([]), null);
 });
 
-test("shouldOpenOutlineFirst: exactly at a threshold keeps the canvas, just past it opens the outline (PO-MB3)", () => {
-  const stage = { width: 390, height: 844 };
-  assert.equal(OUTLINE_FIRST_HEIGHT_RATIO, 2.2);
-  assert.equal(OUTLINE_FIRST_WIDTH_RATIO, 3.0);
-  // Exactly 2.2x stage height / 3x stage width: not larger yet.
-  assert.equal(
-    shouldOpenOutlineFirst({ x: 0, y: 0, width: 390, height: OUTLINE_FIRST_HEIGHT_RATIO * 844 }, stage),
-    false,
-  );
-  assert.equal(
-    shouldOpenOutlineFirst({ x: 0, y: 0, width: OUTLINE_FIRST_WIDTH_RATIO * 390, height: 100 }, stage),
-    false,
-  );
-  // One pixel past either threshold opens the outline.
-  assert.equal(
-    shouldOpenOutlineFirst({ x: 0, y: 0, width: 390, height: OUTLINE_FIRST_HEIGHT_RATIO * 844 + 1 }, stage),
-    true,
-  );
-  assert.equal(
-    shouldOpenOutlineFirst({ x: 0, y: 0, width: OUTLINE_FIRST_WIDTH_RATIO * 390 + 1, height: 100 }, stage),
-    true,
-  );
-  // Either axis alone is enough; a small tree keeps the canvas.
-  assert.equal(shouldOpenOutlineFirst({ x: 0, y: 0, width: 100, height: 100 }, stage), false);
-  assert.equal(shouldOpenOutlineFirst(null, stage), false);
-  assert.equal(shouldOpenOutlineFirst({ x: 0, y: 0, width: 99999, height: 99999 }, { width: 0, height: 0 }), false);
-});
 
 test("autoLayout: next column starts after the widest node of the previous column", () => {
   const long = "word ".repeat(20).trim();

@@ -8,7 +8,6 @@ import {
   clampManualZoom,
   fitView,
   isOverviewZoom,
-  shouldOpenOutlineFirst,
   stepManualZoom,
 } from "./fit.ts";
 
@@ -34,14 +33,6 @@ test("fit.ts: fitView frames bounds inside insets", () => {
   assert.equal(FIT_INSETS.bottom, 72);
 });
 
-test("fit.ts: shouldOpenOutlineFirst thresholds and empty cases", () => {
-  const stage = { width: 100, height: 100 };
-  assert.equal(shouldOpenOutlineFirst(null, stage), false);
-  assert.equal(shouldOpenOutlineFirst({ x: 0, y: 0, width: 10, height: 10 }, stage), false);
-  assert.equal(shouldOpenOutlineFirst({ x: 0, y: 0, width: 10, height: 221 }, stage), true);
-  assert.equal(shouldOpenOutlineFirst({ x: 0, y: 0, width: 301, height: 10 }, stage), true);
-  assert.equal(shouldOpenOutlineFirst({ x: 0, y: 0, width: 10, height: 220 }, stage), false);
-});
 
 test("fit.ts: boundsOfSized", () => {
   assert.equal(boundsOfSized([]), null);
