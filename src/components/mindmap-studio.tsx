@@ -113,7 +113,7 @@ import { LibraryPanel } from "./studio/LibraryPanel";
 import { NotePanel, type AsideRow } from "./studio/NotePanel";
 import { ImageViewer } from "./studio/ImageViewer";
 import { RecentChangesDialog } from "./studio/RecentChangesDialog";
-import { RECENT_CHANGES_SEEN_KEY, parseRecentChangesSeen, recentChangesSeenStamp, serializeRecentChangesSeen, shouldShowRecentChanges } from "@/lib/recent-changes";
+import { RECENT_CHANGES_SEEN_KEY, recentChangesSeenStamp, serializeRecentChangesSeen } from "@/lib/recent-changes";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { useUiPrefs } from "./studio/useUiPrefs";
@@ -674,14 +674,10 @@ export function MindmapStudio() {
   const [sharedRecipientVisit] = useState<boolean>(() => typeof window !== "undefined" && window.location.hash.startsWith("#map="));
   const [shareSavedNotice, setShareSavedNotice] = useState(false);
   useEffect(() => { if (!shareSavedNotice) return; const id = setTimeout(() => setShareSavedNotice(false), 6000); return () => clearTimeout(id); }, [shareSavedNotice]);
-  const [recentChangesOpen, setRecentChangesOpen] = useState<boolean>(() => {
-    if (typeof window !== "undefined" && window.location.hash.startsWith("#map=")) return false;
-    try {
-      return shouldShowRecentChanges(parseRecentChangesSeen(window.localStorage.getItem(RECENT_CHANGES_SEEN_KEY)), recentChangesStampNow);
-    } catch {
-      return true;
-    }
-  });
+  // Recent changes never auto-opens on first load (any version/device);
+  // it opens only manually from Settings (recent-changes-open button).
+  // The seen-stamp write on close is kept for manual-close bookkeeping.
+  const [recentChangesOpen, setRecentChangesOpen] = useState<boolean>(false);
   const closeRecentChanges = useCallback(() => {
     setRecentChangesOpen(false);
     try {

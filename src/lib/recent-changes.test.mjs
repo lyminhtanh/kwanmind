@@ -24,12 +24,13 @@ test("seen key is device-local and versioned", () => {
   assert.equal(RECENT_CHANGES_SEEN_KEY, "kwanmind.recentChanges.seen.v1");
 });
 
-test("not seen yet -> show; same stamp -> hide; different stamp -> show again", () => {
-  assert.equal(shouldShowRecentChanges(null, "1.2.0"), true);
+test("never auto-shows: unseen, same stamp, or version bump all stay closed", () => {
+  assert.equal(shouldShowRecentChanges(null, "1.2.0"), false);
   assert.equal(shouldShowRecentChanges("1.2.0", "1.2.0"), false);
   assert.equal(shouldShowRecentChanges(" 1.2.0 ", "1.2.0"), false);
-  assert.equal(shouldShowRecentChanges("1.1.0", "1.2.0"), true);
-  assert.equal(shouldShowRecentChanges("1.2.0 (abc1234)", "1.2.0 (def5678)"), true);
+  assert.equal(shouldShowRecentChanges("1.1.0", "1.2.0"), false);
+  assert.equal(shouldShowRecentChanges("1.2.0 (abc1234)", "1.2.0 (def5678)"), false);
+  assert.equal(shouldShowRecentChanges("", ""), false);
 });
 
 test("serialize/parse round-trip; corrupt or absent means not seen", () => {
