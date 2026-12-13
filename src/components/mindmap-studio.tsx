@@ -552,7 +552,7 @@ export function MindmapStudio() {
   // Tapping empty canvas or opening any other overlay clears the arm; the
   // selection itself is untouched.
   const [fbArmedId, setFbArmedId] = useState<number | null>(null);
-  const [rootMargin, setRootMargin] = useState({ l: 0, t: 0 });
+  const [rootMargin, setRootMargin] = useState({ l: 0, t: 0, b: 0 });
   const dragRef = useRef<DragState | null>(null);
   const dragAbortRef = useRef<(() => void) | null>(null);
 
@@ -601,7 +601,7 @@ export function MindmapStudio() {
   };
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing the centreRoot margin on zoom change
-    setRootMargin({ l: 0, t: 0 });
+    setRootMargin({ l: 0, t: 0, b: 0 });
     zoomRef.current = zoomLevel;
     const stage = stageRef.current;
     const pend = pendingScrollRef.current;
@@ -1546,13 +1546,7 @@ export function MindmapStudio() {
   // stage bottom, so narrow canvases need extra bottom scroll room or the
   // lowest nodes can never be scrolled clear of the dock.
   // Narrow: the mobile floatbar docks above the dock (ADR 0060), so scroll room must clear both overlays.
-  // Bottom scroll room beyond the dock overlay: the old sample-only 160px
-  // pad was the room that let fit/scrollIntoView centre the lowest nodes
-  // once the scaled canvas overflows the stage. Removing it with the sample
-  // chip shrank the canvas (flex-centre margin grows, max scroll shrinks),
-  // so fitted trees spill under the dock and search-centred bottom nodes
-  // stop within ~190px of centre. Keep the room for every map.
-  const canvasBottomPad = dockH + 16 + (narrow480 ? 64 : 0) + 160;
+  const canvasBottomPad = dockH + 16 + (narrow480 ? 64 : 0);
   const canvasH =
     Math.max(320, ...sizedVisible.map((n) => n.y + n.height + canvasBottomPad)) +
     (editing !== null ? kbInset : 0);
@@ -1633,11 +1627,11 @@ export function MindmapStudio() {
     // under-reserves the bottom inset (the removed sample chip's band used
     // to mask this by dominating the inset).
     const liveDockH = stage.ownerDocument.querySelector(".km-dockw")?.getBoundingClientRect().height;
-    // +24: when the scaled canvas is shorter than the stage, flex centring
+    // +32: when the scaled canvas is shorter than the stage, flex centring
     // adds a marginFor() y-shift the clamped scroll cannot cancel; reserving
     // one top-inset of extra bottom room keeps the fitted tree inside the
     // safe area instead of spilling ~half that shift under the dock.
-    const bottomInset = (liveDockH && liveDockH > 0 ? liveDockH : dockHRef.current) + 16 + 24;
+    const bottomInset = (liveDockH && liveDockH > 0 ? liveDockH : dockHRef.current) + 16 + 32;
     const fit = fitView(treeBounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: bottomInset });
     lastFitZoomRef.current = fit.zoom;
     zoomRef.current = fit.zoom;
@@ -1655,16 +1649,7 @@ export function MindmapStudio() {
       if (pend && stageRef.current === stage) {
         const m = marginFor(stage.clientWidth, stage.clientHeight);
         stage.scrollLeft = Math.max(0, m.x + pend.wx * fit.zoom - pend.anchorX);
-        const desiredTop = m.y + pend.wy * fit.zoom - pend.anchorY;
-        if (desiredTop < 0) {
-          // Scroll alone cannot lift the fitted tree into the top inset
-          // (clamped at 0); push the centred canvas down by the shortfall
-          // via the same temporary margin centreRoot uses.
-          setRootMargin((r) => ({ l: r.l, t: Math.max(r.t, -desiredTop) }));
-          stage.scrollTop = 0;
-        } else {
-          stage.scrollTop = desiredTop;
-        }
+        stage.scrollTop = Math.max(0, m.y + pend.wy * fit.zoom - pend.anchorY);
         pendingScrollRef.current = null;
       }
     });
@@ -2061,7 +2046,7 @@ export function MindmapStudio() {
       // Add a temporary wrapper margin for the shortfall (cleared on zoom/fit).
       const needL = stage.clientWidth / 2 - (m.x + (root.x + rs.width / 2) * z - stage.scrollLeft);
       const needT = stage.clientHeight / 2 - (m.y + (root.y + rs.height / 2) * z - stage.scrollTop);
-      setRootMargin({ l: Math.max(0, needL), t: Math.max(0, needT) });
+      setRootMargin({ l: Math.max(0, needL), t: Math.max(0, needT), b: 0 });
       // The margin shifts content by max(0,need), so the scroll target must
       // include it (previously assumed scroll≈0, broken by centre-keeping zoom).
       stage.scrollTo({
@@ -2526,9 +2511,32 @@ export function MindmapStudio() {
     pickExpanded(id);
     setView("map");
     window.setTimeout(() => {
-      document
-        .querySelector(`[data-node-id="${id}"]`)
-        ?.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+      const el = document.querySelector(`[data-node-id="${id}"]`);
+      const stage = stageRef.current;
+      if (!el || !stage) return;
+      el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+      // scrollIntoView clamps at the scroll bounds: with the shortened
+      // canvas (sample pad removed) a bottom node stops ~190px below
+      // centre at max scroll. Add temporary bottom room (cleared on zoom,
+      // the centreRoot margin family) and re-centre into it; a node above
+      // centre gets the symmetric top push.
+      const nudge = (attempt: number) => {
+        const er = el.getBoundingClientRect();
+        const sr = stage.getBoundingClientRect();
+        const dy = sr.y + sr.height / 2 - (er.y + er.height / 2);
+        const dx = sr.x + sr.width / 2 - (er.x + er.width / 2);
+        if (dy > 4) {
+          setRootMargin((r) => ({ ...r, t: r.t + dy }));
+        } else if (dy < -4) {
+          setRootMargin((r) => ({ ...r, b: r.b - dy }));
+          el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+        }
+        if (dx > 4) {
+          setRootMargin((r) => ({ ...r, l: r.l + dx }));
+        }
+        if (attempt < 4) window.setTimeout(() => nudge(attempt + 1), 300);
+      };
+      window.setTimeout(() => nudge(0), 400);
     }, 60);
   };
   const jumpFirstSearchResult = () => {
@@ -2545,16 +2553,63 @@ export function MindmapStudio() {
     pick(id);
     if (view === "map") {
       window.setTimeout(() => {
-        document.querySelector(`[data-node-id="${id}"]`)?.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+        const el = document.querySelector(`[data-node-id="${id}"]`);
+        const stage = stageRef.current;
+        if (!el || !stage) return;
+        el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+        // scrollIntoView clamps at the scroll bounds: a node above centre
+        // after scrolling (short canvas, flex-centred) stays off-centre.
+        // Push the canvas down by the remaining shortfall (the temporary
+        // margin centreRoot uses; cleared on zoom) so the node can centre.
+        const nudge = (attempt: number) => {
+          const er = el.getBoundingClientRect();
+          const sr = stage.getBoundingClientRect();
+          const dy = sr.y + sr.height / 2 - (er.y + er.height / 2);
+          const dx = sr.x + sr.width / 2 - (er.x + er.width / 2);
+          if (dy > 4) {
+            setRootMargin((r) => ({ ...r, t: r.t + dy }));
+          } else if (dy < -4) {
+            // Node clamped below centre at max scroll: add temporary
+            // bottom room (cleared on zoom) then re-centre into it.
+            setRootMargin((r) => ({ ...r, b: r.b - dy }));
+            el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+          }
+          if (dx > 4) {
+            setRootMargin((r) => ({ ...r, l: r.l + dx }));
+          }
+          if (attempt < 4) window.setTimeout(() => nudge(attempt + 1), 300);
+        };
+        window.setTimeout(() => nudge(0), 400);
       }, 60); // ADR 0071: outline select in map view centres the node
     }
     if (view !== "map") {
       clearOutlineSearch();
       setView("map");
       window.setTimeout(() => {
-        document
-          .querySelector(`[data-node-id="${id}"]`)
-          ?.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+        const el = document.querySelector(`[data-node-id="${id}"]`);
+        const stage = stageRef.current;
+        if (!el || !stage) return;
+        el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+        // Same clamped-centre nudge as the map branch above.
+        const nudge = (attempt: number) => {
+          const er = el.getBoundingClientRect();
+          const sr = stage.getBoundingClientRect();
+          const dy = sr.y + sr.height / 2 - (er.y + er.height / 2);
+          const dx = sr.x + sr.width / 2 - (er.x + er.width / 2);
+          if (dy > 4) {
+            setRootMargin((r) => ({ ...r, t: r.t + dy }));
+          } else if (dy < -4) {
+            // Node clamped below centre at max scroll: add temporary
+            // bottom room (cleared on zoom) then re-centre into it.
+            setRootMargin((r) => ({ ...r, b: r.b - dy }));
+            el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+          }
+          if (dx > 4) {
+            setRootMargin((r) => ({ ...r, l: r.l + dx }));
+          }
+          if (attempt < 4) window.setTimeout(() => nudge(attempt + 1), 300);
+        };
+        window.setTimeout(() => nudge(0), 400);
       }, 60);
     }
   };
@@ -4298,7 +4353,7 @@ export function MindmapStudio() {
                   }
                 }}
               >
-                <div className="km-center" style={{ marginLeft: rootMargin.l || undefined, marginTop: rootMargin.t || undefined }}>
+                <div className="km-center" style={{ marginLeft: rootMargin.l || undefined, marginTop: rootMargin.t || undefined, marginBottom: rootMargin.b || undefined }}>
                 <div
                   ref={canvasRef}
                   className="km-canvas"
