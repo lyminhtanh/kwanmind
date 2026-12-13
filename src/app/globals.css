@@ -210,7 +210,12 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-scrim { display: none; }
 @media (max-width: 899px) {
   .km-wrap, .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr); }
-  .km-rail { display: block; position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 58dvh; width: auto; max-height: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 0 var(--space-lg) calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; z-index: var(--z-sheet); transform: translateY(105%); transition: transform 0.2s ease; box-shadow: var(--shadow); }
+  .km-rail { display: block; position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 58dvh; width: auto; max-height: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 0 var(--space-lg) calc(var(--space-lg) + var(--control-min) * 2 + var(--space-md) + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; z-index: var(--z-sheet); transform: translateY(105%); transition: transform 0.2s ease; box-shadow: var(--shadow); scroll-padding-bottom: calc(var(--control-min) * 2 + var(--space-md)); }
+  /* QA C-bottombar #1: the dock (~88px incl. wrapper) overlays the sheet's
+     bottom edge, so the last rows (Thêm/More options) sat under it and
+     could not be scrolled clear. The extra bottom padding above lets the
+     scroll reach them; scroll-margin keeps focused/opened rows clear too. */
+  .km-rail-secondary-toggle { scroll-margin-bottom: calc(var(--control-min) * 2 + var(--space-md)); }
   .km-wrap.rail-open .km-rail { transform: translateY(0); }
   .km-gripwrap { display: none; }
   .km-railresize { display: none; }
@@ -401,6 +406,7 @@ html.easy-read .km-top .km-easy-label { display: block; }
    negative margins keep its layout footprint at the 16px ring drawn by ::before. */
 html.easy-read .km-ol ul { padding-left: calc(var(--space-xs) * 9); }
 .km-scaleval { display: flex; align-items: center; padding: calc(var(--space-xs) * 1.5) var(--space-sm); font-size: var(--text-sm); }
+.km-scaleval-btn { display: flex; align-items: center; padding: calc(var(--space-xs) * 1.5) var(--space-sm); font-size: var(--text-sm); min-height: var(--control-min); background: transparent; }
 .km-savedchip { position: fixed; left: 14px; bottom: var(--km-toast-clear); z-index: var(--z-pop); background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 2.5) var(--space-lg); box-shadow: var(--shadow); font-size: var(--text-sm); }
 .km-main.focus-mode .km-savedchip { left: auto; right: 14px; }
 @media (max-width: 640px) {

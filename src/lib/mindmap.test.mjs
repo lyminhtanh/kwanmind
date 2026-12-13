@@ -723,19 +723,19 @@ test("fitView frames both axes inside the insets, centred, clamped [0.05,1.5]", 
   // Manual floor stays 0.3; overview = fit zoom below it.
   assert.equal(clampManualZoom(0.01), 0.3);
   assert.equal(clampManualZoom(99), 2);
-  // Discrete step from current zoom (EU vong5): from overview 0.05 one
-  // zoom-in lands at 0.08, never clamped up to the 0.3 manual floor.
-  assert.ok(Math.abs(stepManualZoom(0.05, 1) - 0.08) < 1e-9);
+  // Discrete step from current zoom (QA C-bottombar #3): fixed ×1.2/÷1.2
+  // at every zoom — Fit-scale 0.23 steps to ~0.276, never clamped up to 0.3.
+  assert.ok(Math.abs(stepManualZoom(0.05, 1) - 0.06) < 1e-9);
   assert.ok(stepManualZoom(0.05, 1) < 0.3 && stepManualZoom(0.05, 1) > 0.05);
-  assert.ok(Math.abs(stepManualZoom(0.1, 1) - 0.16) < 1e-9);
-  // Normal range keeps the historic fixed 0.15 step.
-  assert.ok(Math.abs(stepManualZoom(1, 1) - 1.15) < 1e-9);
-  assert.ok(Math.abs(stepManualZoom(1, -1) - 0.85) < 1e-9);
+  assert.ok(Math.abs(stepManualZoom(0.1, 1) - 0.12) < 1e-9);
+  assert.ok(Math.abs(stepManualZoom(0.23, 1) - 0.276) < 1e-9);
+  assert.ok(Math.abs(stepManualZoom(1, 1) - 1.2) < 1e-9);
+  assert.ok(Math.abs(stepManualZoom(1, -1) - 1 / 1.2) < 1e-9);
   // Zoom-out floor (ADR 0071): stops at 0.3 from the normal range...
   assert.equal(stepManualZoom(0.35, -1), 0.3);
   assert.equal(stepManualZoom(0.3, -1), 0.3);
   // ...but inside overview it steps down gradually toward the 0.05 fit floor.
-  assert.ok(Math.abs(stepManualZoom(0.2, -1) - 0.08) < 1e-9);
+  assert.ok(Math.abs(stepManualZoom(0.2, -1) - 0.2 / 1.2) < 1e-9);
   assert.equal(stepManualZoom(0.05, -1), 0.05);
   // Ceiling.
   assert.equal(stepManualZoom(1.99, 1), 2);

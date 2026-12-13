@@ -1,0 +1,86 @@
+import { expect, test } from "@playwright/test";
+
+// QA C-bottombar (2026-12-13): mobile dock must not cover the Ngăn chi tiết
+// bottom actions, must fit 360px without horizontal clipping, Zoom steps
+// x1.2 from Fit scale, desktop % opens the shared zoom popover (100%),
+// and stored history restores Undo on first load after a reload.
+
+const shots = process.env.QA_SHOTS ? "/home/lmt/.kiro/crew/workspace/Kwanmind/qa-fullapp-2026-12-13/C-bottombar/fixed" : null;
+
+async function openPanel(page: import("@playwright/test").Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await page.locator(".km-node").first().waitFor();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  await expect(page.locator(".km-rail")).toBeVisible();
+}
+
+for (const w of [360, 390]) {
+  test(`mobile ${w}px: dock fits and panel More options is reachable above the dock`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: 740 });
+    await openPanel(page);
+    const dock = page.locator(".km-dock-narrow");
+    await expect(dock).toBeVisible();
+    const overflow = await dock.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(overflow, "dock must not clip horizontally").toBeLessThanOrEqual(1);
+    if (shots) await page.screenshot({ path: `${shots}/after-mobile${w}-panel.png` });
+
+    const toggle = page.getByTestId("rail-secondary-toggle");
+    await toggle.scrollIntoViewIfNeeded();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    // The first secondary action (Hạn) after opening must sit above the dock.
+    const due = page.locator(".km-rail").getByText("Hạn", { exact: true }).first();
+    await due.scrollIntoViewIfNeeded();
+    await expect(due).toBeVisible();
+    const box = await due.boundingBox();
+    const dockBox = await page.locator(".km-dockw").boundingBox();
+    expect(box).not.toBeNull();
+    expect(dockBox).not.toBeNull();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(dockBox!.y + 1);
+    if (shots) await page.screenshot({ path: `${shots}/after-mobile${w}-panel-open.png` });
+  });
+}
+
+test("desktop: % opens shared zoom popover with 100%; zoom-in steps x1.2 from fit scale", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await page.locator(".km-node").first().waitFor();
+  await page.getByRole("button", { name: /Fit|Vừa/ }).first().click();
+  await page.waitForTimeout(400);
+  const pct = page.locator(".km-scaleval-btn");
+  await expect(pct).toBeVisible();
+  await pct.click();
+  await expect(page.locator(".km-zoompop")).toBeVisible();
+  await page.locator(".km-zoompop").getByRole("button", { name: "100%" }).click();
+  await expect(pct).toHaveText("100%");
+  // x1.2 step: from 100% one popover Zoom-in lands at 120%.
+  await pct.click();
+  await page.locator(".km-zoompop").getByRole("button", { name: /Zoom in|Phóng to/ }).first().click();
+  await page.keyboard.press("Escape");
+  await expect(pct).toHaveText("120%");
+});
+
+test("undo restores from stored history on first load after reload", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await page.locator(".km-node").first().waitFor();
+  // One real edit: double-click the root node, append "!", commit.
+  await page.locator(".km-node").first().dblclick();
+  const edit = page.locator(".km-node textarea, .km-node .edit").first();
+  await edit.waitFor({ timeout: 5_000 });
+  await edit.press("End").catch(() => {});
+  await page.keyboard.type("!");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".km-dock-undo").first()).toBeEnabled();
+  // Persist writes are debounced; give the history effect a beat, reload,
+  // and Undo must come back enabled from stored history (QA #4).
+  await page.waitForTimeout(800);
+  await page.reload();
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click().catch(() => {});
+  await page.locator(".km-node").first().waitFor({ timeout: 10_000 }).catch(() => {});
+  await expect(page.locator(".km-dock-undo").first()).toBeEnabled();
+});
