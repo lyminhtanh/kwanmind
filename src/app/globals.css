@@ -307,12 +307,21 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-iodetail { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .km-iofoot { display: flex; align-items: center; gap: var(--space-sm); border-top: 1px solid var(--line); padding-top: var(--space-sm); margin-top: var(--space-sm); }
 .km-iofoot-status { flex: 1; min-width: 0; margin: 0; }
+/* Share & Publish (audit C 2026-12-13): ≥17px hints, ≥48px buttons, visible new link. */
+.km-sharecard .km-hint.km-sharehint { font-size: var(--text-easy); color: var(--ink-soft); line-height: var(--leading-normal); }
+.km-sharecard button { min-height: var(--control-min); font-size: var(--text-easy); }
+.km-sharecard select { min-height: var(--control-min); font-size: var(--text-easy); }
+.km-sharebanner { font-size: var(--text-easy); color: var(--success); font-weight: 600; margin: var(--space-sm) 0; }
+.km-sharenew { border: 1px solid var(--line); border-radius: var(--radius-md, 8px); padding: var(--space-md); margin-top: var(--space-md); }
+.km-sharelinkbox { width: 100%; box-sizing: border-box; font-size: var(--text-easy); line-height: var(--leading-normal); overflow-wrap: anywhere; }
+.km-shareentry { flex-wrap: wrap; gap: var(--space-sm); }
+.km-main:has(.km-iosplit) .km-dockw { display: none; }
 @media (max-width: 719px) {
   .km-iobody { flex-direction: column; }
   .km-iobody { min-width: 0; }
   .km-iobody > * { min-width: 0; max-width: 100%; }
-  .km-iorail { flex-direction: row; width: auto; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding-bottom: var(--space-xs); }
-  .km-iorail button { flex: none; border-radius: var(--radius-pill); white-space: nowrap; }
+  .km-iorail { flex-direction: row; width: auto; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding-bottom: var(--space-xs); scrollbar-width: thin; }
+  .km-iorail button { flex: none; border-radius: var(--radius-pill); white-space: nowrap; min-height: var(--control-min); font-size: var(--text-easy); }
   .km-displaypop { position: fixed; top: calc(var(--control-min) + var(--space-xl) + env(safe-area-inset-top, 0px)); left: var(--space-sm); right: var(--space-sm); width: auto; max-width: calc(100vw - var(--space-sm) * 2); box-sizing: border-box; }
   .km-displaypop button { white-space: normal; overflow-wrap: break-word; min-width: 0; }
 }
@@ -397,6 +406,11 @@ html.easy-read .km-top .km-easy-label { display: block; }
   .km-floatbar { gap: 2px; padding: 2px; flex-wrap: wrap; }
   .km-floatbar > button, .km-floatbar .km-popwrap > button { padding-inline: var(--space-xs); }
   .km-floatbar > button.km-float-primary { gap: 2px; padding-inline: var(--space-xs); }
+  .km-floatbar > button.km-float-edit .km-docklab { display: none; }
+  .km-floatbar > button.km-float-focus .km-docklab { display: none; }
+  .km-floatbar { gap: 0; padding: 2px; }
+  .km-floatbar > button, .km-floatbar .km-popwrap > button { padding-inline: 2px; }
+  .km-floatbar .km-docklab { font-size: calc(var(--text-caption) * 0.75); }
   .km-floatbar .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); text-align: center; overflow-wrap: normal; white-space: normal; }
   html.easy-read .km-floatbar .km-docklab { font-size: calc(var(--text-caption) * 0.875 * var(--text-scale, 1)); }
   /* Mobile floatbar is pinned above the dock near the viewport bottom, so its
@@ -970,11 +984,21 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-ol-toolbar > button, .km-ol-toolbar > select { flex: 0 1 auto; }
   .km-ol ul { padding-left: calc(var(--space-xs) * 7.5); }
 }
-/* A-shared-view audit (desktop recipient): banner/buttons >=17px via tokens, >=7:1 ink, own canvas hidden behind share, nodes tappable for view-only hint. Overlaps PR #503 mobile rules — dedupe on merge. */
+/* B-mobile share recipient (2026-12-13): view-only, own sample canvas hidden behind share, >=17px banner, >=48px targets. */
 .km-share-banner { margin-bottom: var(--space-md); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-md); background: var(--surface); color: var(--ink); font-size: var(--text-easy); }
 .km-share-banner .km-hint { color: var(--ink); font-size: var(--text-easy); }
 .km-share-banner strong { font-size: var(--text-easy); }
 .km-share-save { min-height: var(--control-min); min-width: var(--control-min); font-size: var(--text-easy); font-weight: 600; padding-inline: var(--space-md); }
-.km-share-canvas { overflow: auto; position: relative; margin-top: var(--space-md); max-width: 100%; }
-.km-share-node { position: absolute; width: 200px; min-height: var(--control-min); box-sizing: border-box; padding: var(--space-sm) var(--space-md); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; font-size: var(--text-base); cursor: pointer; }
-.km-share-readonly .km-stage, .km-share-readonly .km-minimap, .km-share-readonly .km-floatbar, .km-share-readonly .km-dockw, .km-share-readonly .km-samplechip, .km-share-readonly .km-welcome, .km-share-readonly .km-ob-card, .km-share-readonly .km-ob-bar { display: none !important; }
+.km-share-canvas { overflow: auto; position: relative; height: 360px; margin-top: var(--space-md); max-width: 100%; }
+.km-share-node { position: absolute; width: 200px; min-height: var(--control-min); box-sizing: border-box; padding: var(--space-sm) var(--space-md); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; font-size: var(--text-easy); cursor: pointer; }
+.km-share-readonly .km-stage, .km-share-readonly .km-minimap, .km-share-readonly .km-floatbar, .km-share-readonly .km-dockw, .km-share-readonly .km-samplechip, .km-share-readonly .km-welcome, .km-share-readonly .km-ob-card, .km-share-readonly .km-ob-bar, .km-share-readonly .km-mobilecrumbs { display: none !important; }
+.km-share-readonly .km-top .km-seg button { min-height: var(--control-min); min-width: var(--control-min); font-size: var(--text-easy); }
+@media (max-width: 640px) {
+  .km-top .km-seg { gap: var(--space-sm); }
+  .km-top .km-seg button { min-height: var(--control-min); font-size: var(--text-easy); padding-inline: var(--space-sm); }
+  .km-top .km-libwrap > button { font-size: var(--text-easy); }
+  .km-top .km-more-label { display: inline; font-size: var(--text-easy); }
+  .km-minimap { min-width: var(--control-min); min-height: var(--control-min); }
+  .km-recentchanges { max-height: calc(100dvh - var(--space-xl) * 2); overflow-y: auto; overscroll-behavior: contain; }
+  .km-rc-close { position: sticky; bottom: 0; }
+}
