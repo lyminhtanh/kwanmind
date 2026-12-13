@@ -987,6 +987,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 /* B-mobile share recipient (2026-12-13): view-only, own sample canvas hidden behind share, >=17px banner, >=48px targets. */
 .km-share-banner { margin-bottom: var(--space-md); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-md); background: var(--surface); color: var(--ink); font-size: var(--text-easy); }
 .km-share-banner .km-hint { color: var(--ink); font-size: var(--text-easy); }
+.km-share-banner strong { font-size: var(--text-easy); }
 .km-share-save { min-height: var(--control-min); min-width: var(--control-min); font-size: var(--text-easy); font-weight: 600; padding-inline: var(--space-md); }
 .km-share-canvas { overflow: auto; position: relative; height: 360px; margin-top: var(--space-md); max-width: 100%; }
 .km-share-node { position: absolute; width: 200px; min-height: var(--control-min); box-sizing: border-box; padding: var(--space-sm) var(--space-md); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; font-size: var(--text-easy); cursor: pointer; }

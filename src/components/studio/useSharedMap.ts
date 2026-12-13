@@ -4,6 +4,7 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import {mapTitle} from "@/lib/sample";
 import type { MapState } from "@/lib/types";
 import { addLibraryEntry, withActiveState } from "@/lib/mindmap";
+import { setActiveLibraryEntry } from "@/lib/library";
 import {type LibraryState} from "@/lib/library";
 
 export function useSharedMap(args: {
@@ -16,8 +17,9 @@ export function useSharedMap(args: {
   setIoErr: Dispatch<SetStateAction<boolean>>;
   setIoMsg: Dispatch<SetStateAction<string>>;
   shareSaved: string;
+  onCopySaved?: () => void;
 }) {
-  const { lib, map, activeUpdatedAt, setLibEdited, setIoOpen, setIoText, setIoErr, setIoMsg, shareSaved } = args;
+  const { lib, map, activeUpdatedAt, setLibEdited, onCopySaved } = args;
   // ADR 0037: shared-map read-only view decoded from `#map=`; never touches the library until explicit save.
   const [sharedMap, setSharedMap] = useState<MapState | null>(null);
   const [sharedCreatedAt, setSharedCreatedAt] = useState<number | undefined>(undefined);
@@ -48,12 +50,11 @@ export function useSharedMap(args: {
     const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
     const flushed = withActiveState(lib, map, activeUpdatedAt);
     setLibEdited(addLibraryEntry(flushed, { id: entryId, name: mapTitle(sharedMap), updatedAt: Date.now(), state: sharedMap, folderId: null }));
+    // Open the saved copy (queued after the add above), not the Files/sync dialog.
+    setLibEdited((prev) => (prev ? setActiveLibraryEntry(prev, entryId) : prev));
     setSharedMap(null);
     history.replaceState(null, "", window.location.pathname + window.location.search);
-    setIoOpen(true);
-    setIoText("");
-    setIoErr(false);
-    setIoMsg(shareSaved);
+    onCopySaved?.();
   };
   return {
     sharedMap, setSharedMap, sharedCreatedAt, setSharedCreatedAt,
