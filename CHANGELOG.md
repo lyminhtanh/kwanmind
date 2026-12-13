@@ -6,6 +6,44 @@ Mọi thay đổi đáng chú ý của Kwanmind được ghi lại ở đây, th
 
 ## [Unreleased] — Chưa phát hành
 
+## [1.4.0] — 2026-12-13
+
+### Tính năng mới và thay đổi đáng chú ý
+
+- **6 Bảng phong cách vẽ đúng mẫu thiết kế (ADR 0122, 0124–0128, 0123)** —
+  Meadow (gió cỏ), Toy room, Lantern night, Royal twilight, Headquarters và
+  Steamboat nay vẽ spec-exact theo mẫu duyệt: hình học nhánh, nhãn cấp 1,
+  bead, tup, độ thuôn và rung mực đúng từng mẫu, ở cả Bản đồ, Dàn ý và Trình bày.
+- **Nền schema preset một nguồn (ADR 0118, 0121)** — hình vẽ preset dựa trên
+  schema chung và danh sách tone preset suy ra từ định nghĩa preset; Trình bày
+  (Present) dùng đúng tone canvas của preset đang chọn khi toàn màn hình.
+- **Subtitle bọc tối đa 2 dòng (ADR 0119)** — phụ đề Chủ đề trong 6 preset
+  designer bọc xuống dòng thứ hai thay vì bị cắt một dòng.
+- **Mặc định mở app đều ở Bản đồ, đủ cấp (ADR qua #511/#527)** — mọi cỡ màn hình
+  đều mở ở chế độ Bản đồ với mức chi tiết Đầy đủ; dialog Thay đổi gần đây không
+  còn tự hiện khi mở app mà mở tay trong Cài đặt (#524).
+- **PWA lấy bản mới khi quay lại app (ADR 0120)** — quay lại tab/app sẽ nhận bản
+  dựng mới nhất mà không mất thay đổi đang sửa (#497).
+- **Mặt mobile tối giản (ADR 0123, PO-M2/M7)** — dock gọn, ngăn chi tiết không bị
+  dock che, ẩn breadcrumb trên màn hình rất hẹp, thẻ chào onboarding vừa khung
+  nhìn (#513, #525, #528).
+- **Chia sẻ người nhận chỉ đọc / mở bản sao** — link chia sẻ mở ở chế độ xem
+  chỉ đọc trên mobile, người nhận mở bản sao chỉnh sửa được, link vừa tạo hiện
+  rõ và có xác nhận trước khi xoá (#503–#509, #512, #518, #521).
+- **Thêm lối tắt Chia sẻ trong menu Xem thêm (#526)** và các icon Xem thêm có
+  nhãn ý nghĩa; bỏ chip hướng dẫn bản mẫu, xác nhận trước khi kéo-thả đổi cha
+  của Chủ đề (#515).
+
+### Sửa lỗi và cải thiện
+
+- Sửa Dàn ý, thanh trên, dock theo audit (#492–#494, #500): trạng thái đã lưu rõ,
+  Undo/Redo tắt thật, khôi phục Undo khi tải lại, bước zoom ×1.2.
+- Sửa mobile: chạm đúp vào Chủ đề để sửa, xác nhận trước khi xoá Chủ đề, Thư viện
+  đóng khi tạo/xong, ngăn chi tiết hiện khi mở tường minh từ Dàn ý (#501, #502, #510).
+- Sửa hướng dẫn Trình bày: chỉ tính nhánh người dùng nhập, đếm bước Trình bày
+  đúng số bước thật (#507).
+- Cố định test độ tương phản chờ nền ổn định trước khi đo 7:1 (#514).
+
 ## [1.3.0] — 2026-12-12
 
 ### Tính năng mới và thay đổi đáng chú ý

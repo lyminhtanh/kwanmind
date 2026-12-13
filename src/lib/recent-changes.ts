@@ -19,6 +19,10 @@ const d = (date: string, kind: RecentChangeKind, textVI: string, textEN: string)
 // Unreleased-on-main items carry the date this dialog shipped (2026-12-12);
 // 1.2.0 items carry the 1.2.0 release date from CHANGELOG.md (2026-12-11).
 export const RECENT_CHANGES: RecentChange[] = [
+  d("2026-12-13", "feature", "6 Bảng phong cách vẽ đúng mẫu: Meadow, Toy room, Lantern, Royal, Headquarters và Steamboat (ADR 0122, 0124-0128)", "6 Stylesheets painted spec-exact: Meadow, Toy room, Lantern, Royal, Headquarters and Steamboat (ADR 0122, 0124-0128)"),
+  d("2026-12-13", "feature", "App luôn mở ở Bản đồ với mức chi tiết Đầy đủ; không tự hiện Thay đổi gần đây", "App always opens on the map at full detail; Recent changes no longer auto-opens"),
+  d("2026-12-13", "feature", "Chia sẻ: người nhận xem chỉ đọc (mobile) và mở bản sao chỉnh sửa được", "Sharing: recipients get a read-only view (mobile) and an editable copy"),
+  d("2026-12-13", "fix", "Quay lại app lấy bản mới nhất (PWA, ADR 0120); subtitle bọc tối đa 2 dòng (ADR 0119)", "Returning to the app picks up the newest build (PWA, ADR 0120); subtitles wrap to 2 lines (ADR 0119)"),
   d("2026-12-13", "fix", "Dialog Thay đổi gần đây không còn tự hiện khi mở app; mở tay trong Cài đặt", "Recent changes dialog no longer auto-opens on app load; open it manually in Settings"),
   d("2026-12-12", "feature", "16 Bảng phong cách và nhánh bất đối xứng theo mẫu (ADR 0108/0110)", "16 Stylesheets with asymmetric preset branches (ADR 0108/0110)"),
   d("2026-12-12", "feature", "Dialog Thay đổi gần đây hiện một lần theo phiên bản (ADR 0113)", "Recent changes dialog shown once per version (ADR 0113)"),
@@ -66,7 +70,7 @@ export const RECENT_CHANGES_RELEASE_DATE = RECENT_CHANGES.reduce((max, e) => (e.
  * when the deploy sets NEXT_PUBLIC_BUILD_ID; otherwise version + date only.
  */
 export function recentChangesStamp(opts: { version?: string; build?: string; dateISO: string }): string {
-  const version = opts.version?.trim() || "1.3.0";
+  const version = opts.version?.trim() || "1.4.0";
   const build = opts.build?.trim();
   return `Kwanmind · v${version}${build ? ` (${build})` : ""} · ${formatRecentChangeDate(opts.dateISO)}`;
 }
