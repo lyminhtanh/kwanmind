@@ -29,9 +29,9 @@ test("loads the sample map and adds a child topic", async ({ page }) => {
   await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
   await expect(page.locator('[data-node-id="1"]')).toContainText("Việt Nam ba miền");
 
-  // Audit A mục 8: on the sample map the first-topic CTA lives on the
-  // sample chip, not the root floatbar.
-  await page.locator(".km-samplechip-btn").click();
+  await expect(page.locator(".km-samplechip")).toHaveCount(0);
+  await page.locator('[data-node-id="1"]').click();
+  await page.locator(".km-floatbar").getByRole("button", { name: /Chủ đề con/ }).click();
   // A new topic appears in edit mode, ready for text.
   const editor = page.locator(".km-node .edit");
   await expect(editor).toBeVisible();
@@ -182,6 +182,40 @@ test("dragging a topic up reorders it among its siblings in auto layout", async 
     .toBe(true);
 });
 
+test("canvas drag reparent asks to confirm: cancel keeps place, confirm moves under target", async ({ page }) => {
+  await page.goto("/");
+  const dragTo = async (targetText: string) => {
+    const src = page.locator(".km-node").filter({ hasText: "Hà Nội" }).first();
+    const dst = page.locator(".km-node").filter({ hasText: targetText }).first();
+    await expect(src).toBeVisible(); await expect(dst).toBeVisible();
+    const sb = await src.boundingBox(); const db = await dst.boundingBox();
+    if (!sb || !db) throw new Error("node boxes missing");
+    await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(db.x + db.width / 2, db.y + db.height / 2, { steps: 12 });
+    await page.mouse.up();
+  };
+  await dragTo("Quảng Ninh");
+  const dialog = page.getByTestId("move-confirm-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Hà Nội");
+  await expect(dialog).toContainText("Quảng Ninh");
+  const confirmBtn = dialog.getByRole("button", { name: "Xác nhận" });
+  const cbox = await confirmBtn.boundingBox();
+  expect(cbox?.height ?? 0).toBeGreaterThanOrEqual(48);
+  await dialog.getByRole("button", { name: "Hủy" }).click();
+  await expect(dialog).toBeHidden();
+  await dragTo("Quảng Ninh");
+  await expect(dialog).toBeVisible();
+  await confirmBtn.click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect.poll(async () => {
+    const text = (await page.locator(".km-ol").textContent()) ?? "";
+    return text.indexOf("Quảng Ninh") < text.indexOf("Hà Nội");
+  }).toBe(true);
+});
+
 test("exports the visible map as a PNG download", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Xem thêm", exact: true }).click();
@@ -240,12 +274,11 @@ test("focus mode hides chrome and exits on Escape", async ({ page }) => {
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: /Chế độ tập trung/ }).click();
   await expect(page.locator(".km-top")).toBeHidden();
-  await expect(page.locator(".km-samplechip-btn")).toBeHidden();
   await expect(page.locator('[data-node-id="1"]')).toBeVisible();
   await expect(page.getByRole("button", { name: "Thoát chế độ tập trung" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".km-top")).toBeVisible();
-  await expect(page.locator(".km-samplechip-btn")).toBeVisible();
+  await expect(page.locator(".km-samplechip")).toHaveCount(0);
 });
 
 test("pomodoro: timer chip stays visible in focus mode with exit, time-up toast breaks focus silence", async ({ page }) => {
@@ -603,7 +636,7 @@ test("floating toolbar: sample root defers first topic to sample chip; regular t
   // Audit A mục 8: the sample root's only first-topic CTA is the sample
   // chip; the root floatbar carries no competing child button.
   await expect(bar.getByRole("button")).toHaveCount(1); // + Sửa chữ (QA A lỗi 1: touch edit path on root too)
-  await expect(page.locator(".km-samplechip-btn")).toBeVisible();
+  await expect(page.locator(".km-samplechip")).toHaveCount(0);
   await page.locator('[data-node-id="2"]').click();
   await expect(bar.getByRole("button")).toHaveCount(7); // + Sửa chữ floatbar edit (QA A lỗi 1)
   await expect(bar.locator("button:disabled")).toHaveCount(0);
@@ -1804,7 +1837,6 @@ test("mobile floatbar at a deep right-edge topic stays clear of the selected nod
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  if (await page.locator(".km-samplechip-close").count()) await page.locator(".km-samplechip-close").click();
   // Cần Thơ (25) is a province at the right edge (leaves are level-capped
   // away at 390px); its parent Miền Nam (20) sits immediately to its left.
   await page.locator('[data-node-id="25"]').click();
@@ -2419,17 +2451,8 @@ test("PO-CV/PO-CS desktop first load: whole tree inside the fit safe area, centr
   const minY = Math.min(...g.nodes.map((n) => n.y));
   const maxY = Math.max(...g.nodes.map((n) => n.bottom));
   // Safe insets (ADR 0067): 24 sides/top, measured dock height + 16 at bottom.
-  // Audit A-desktop #2: while the Bản mẫu chip is open the fit also reserves
-  // its band above the dock, so the visible-area bottom rises by that band.
   const dockH = await page.evaluate(() => document.querySelector(".km-dockw")!.getBoundingClientRect().height);
-  const chipBand = await page.evaluate(() => {
-    const chip = document.querySelector(".km-samplechip");
-    const stage = document.querySelector(".km-stage");
-    if (!chip || !stage) return 0;
-    const cr = chip.getBoundingClientRect();
-    const sr = stage.getBoundingClientRect();
-    return Math.max(0, sr.bottom - cr.top);
-  });
+  const chipBand = 0; // sample chip removed
   // Centre model: app inset was chipBand+40 AT FIT TIME; the chip then slides
   // up ~67px (measured), so applied reserve ≈ chipBand_now - 27.
   const fitBottom = Math.max(dockH + 16, chipBand - 27);
@@ -2492,21 +2515,9 @@ test("Audit A-desktop #1/#2 first load 1440x900: welcome compact bottom-right, l
   expect(wb.y).toBeGreaterThan(400);
   const radius = await welcome.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
   expect(radius).toBe("20px");
-  // Dismiss it, then the whole fitted tree must be clear of the Bản mẫu chip.
   await page.locator(".km-welcome-close").click();
   await page.waitForTimeout(300);
-  const overlap = await page.evaluate(() => {
-    const chip = document.querySelector(".km-samplechip");
-    if (!chip) return { chip: false, hits: [] as string[] };
-    const cr = chip.getBoundingClientRect();
-    const hits: string[] = [];
-    for (const n of document.querySelectorAll(".km-node")) {
-      const r = n.getBoundingClientRect();
-      const hit = r.left < cr.right && r.right > cr.left && r.top < cr.bottom && r.bottom > cr.top;
-      if (hit) hits.push(n.textContent?.trim().slice(0, 40) ?? "");
-    }
-    return { chip: true, hits };
-  });
+  const overlap = { chip: false, hits: [] as string[] };
   expect(overlap.chip).toBe(true);
   expect(overlap.hits).toEqual([]);
 });

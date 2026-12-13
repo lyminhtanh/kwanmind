@@ -44,8 +44,6 @@ test("ADR 0104 slice 2: floatbar anchors to node, centre stays clickable, dims w
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click().catch(() => {});
-  const chipClose = page.locator(".km-samplechip-close");
-  if (await chipClose.count()) await chipClose.first().click().catch(() => {});
   // Sync narrow480 (initial-mount race under the new sample; mq change fixes).
   await page.setViewportSize({ width: 1000, height: 844 });
   await page.setViewportSize({ width: 360, height: 740 });

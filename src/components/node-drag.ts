@@ -33,10 +33,11 @@ export interface NodeDragOptions {
   setSession: Dispatch<SetStateAction<SessionState>>;
   learnHint: (id: HintId) => void;
   showMoveToast: () => void;
+  requestReparentConfirm?: (req: { ids: number[]; targetId: number; dx: number; dy: number; free: boolean; reorderBeforeId: number | null }) => boolean;
 }
 
 export function startNodeDrag(opts: NodeDragOptions): void {
-  const { zoomLevel, mode, map, displayMap, maxLevel, dragRef, dragAbortRef, setDrag, setSession, learnHint, showMoveToast } = opts;
+  const { zoomLevel, mode, map, displayMap, maxLevel, dragRef, dragAbortRef, setDrag, setSession, learnHint, showMoveToast, requestReparentConfirm } = opts;
   dragRef.current = opts.start;
   setDrag(opts.start);
 
@@ -89,11 +90,20 @@ export function startNodeDrag(opts: NodeDragOptions): void {
       }
     }
     if (targetId) {
-      const reparented = cur.ids.some((id) => {
+      // Reparent = a top dragged topic whose current parent is not the drop
+      // target, and the target is not inside a dragged branch (applyDrop
+      // would refuse that cycle anyway). Sibling reorder drops (no target)
+      // and free moves on empty space never reach here.
+      const draggedSet = new Set(cur.ids);
+      let ancestor: number | undefined = getTopic(map, targetId)?.parent;
+      let targetInsideDragged = draggedSet.has(targetId);
+      while (!targetInsideDragged && ancestor) { if (draggedSet.has(ancestor)) targetInsideDragged = true; ancestor = getTopic(map, ancestor)?.parent; }
+      const reparented = !targetInsideDragged && cur.ids.some((id) => {
         const before = getTopic(map, id);
-        return before && before.parent !== targetId && before.id !== targetId;
+        return before && !draggedSet.has(before.parent) && before.parent !== targetId && before.id !== targetId;
       });
       if (reparented) learnHint(mode === "free" ? "free" : "auto");
+      if (reparented && requestReparentConfirm?.({ ids: cur.ids, targetId, dx: cur.dx, dy: cur.dy, free: mode === "free", reorderBeforeId })) return;
     }
     showMoveToast();
     setSession((s) =>
