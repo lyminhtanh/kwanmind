@@ -5265,6 +5265,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           onClick={() => setGuideOpen(true)}
         >
           <Sprout />
+          <span className="km-guidefab-lab">{t.guideShort}</span>
         </button>
       ) : null}
       {guideOpen && !focusMode ? (
