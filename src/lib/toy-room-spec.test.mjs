@@ -7,7 +7,7 @@ import { nodePaint, parseHardShadow } from "./export-image.ts";
 import { assignBranchColors } from "./style-sheet.ts";
 
 const T = builtinStylesheetById("toy-room");
-test("ADR 0123 Toy spec-exact palette/root/sub/selection hexes + PO-S8 contrast", () => {
+test("ADR 0124 Toy spec-exact palette/root/sub/selection hexes + PO-S8 contrast", () => {
   assert.deepEqual(T.branchColors.map(b=>b.bg), ["#d13329","#2f6fd6","#277d34","#7b4fc7"]); // #E8392E->#d13329, #38B24A->#277d34
   assert.deepEqual(T.branchColors.map(b=>b.tint), ["#ffd9d4","#d3e4fb","#d2f0d8","#e6dcf7"]);
   assert.deepEqual(T.branchColors.map(b=>b.text), ["#1b2a5e","#1b2a5e","#1b2a5e","#1b2a5e"]);
@@ -25,7 +25,7 @@ test("ADR 0123 Toy spec-exact palette/root/sub/selection hexes + PO-S8 contrast"
   assert.ok(contrastRatio(T.colors.selectionColor, T.colors.bg) >= 3, `selection vs canvas ${contrastRatio(T.colors.selectionColor,T.colors.bg).toFixed(2)}`);
   assert.ok(contrastRatio("#1b2a5e", "#ffd21f") >= 7);
 });
-test("ADR 0123 Toy depth paint: root r18/border3, d1 tint/border3/shadow, d2 border2.5 same size, leaf white/border2", () => {
+test("ADR 0124 Toy depth paint: root r18/border3, d1 tint/border3/shadow, d2 border2.5 same size, leaf white/border2", () => {
   assert.deepEqual(resolveDepthPaint(T.branchStyle,0,false).radii, [18,18,18,18]);
   assert.equal(resolveDepthPaint(T.branchStyle,0,false).borderWidth, 3);
   const d1 = resolveDepthPaint(T.branchStyle,1,false);
@@ -37,7 +37,7 @@ test("ADR 0123 Toy depth paint: root r18/border3, d1 tint/border3/shadow, d2 bor
   assert.deepEqual([leaf.kind,leaf.borderWidth,leaf.padding], ["nodeBg",2,[8,14]]);
   assert.deepEqual(T.branchStyle.edgeWidthByDepth, {1:4,2:3.5,3:3,4:3,5:3,6:3});
 });
-test("ADR 0123 Toy export nodePaint: root gold/border/shadow, d1 tint, leaf white", () => {
+test("ADR 0124 Toy export nodePaint: root gold/border/shadow, d1 tint, leaf white", () => {
   const c = T.colors;
   const pal = { ...c, rootSolid: T.rootSolid, subColor: c.subColor, selectionColor: c.selectionColor, sheet: { mode: T.mode, branchColors: T.branchColors, specExact: true } };
   const root = nodePaint(pal, true, undefined, { style: T.branchStyle, depth: 0, isLeaf: false });

@@ -40,18 +40,18 @@ export interface BranchStyle {
   neutralRootLine?: boolean;
   /** Toy only: gold ball-joint fill at the knee (mockup), preset-locked. */
   jointColor?: string;
-  /** ADR 0123 Toy spec-exact: ball-joint stroke + radii (primary/deep) + knee share. */
+  /** ADR 0124 Toy spec-exact: ball-joint stroke + radii (primary/deep) + knee share. */
   jointStroke?: string;
   jointRadiusPrimary?: number;
   jointRadiusDeep?: number;
   kneeShare?: number;
-  /** ADR 0123 Toy: connectors fixed to the preset neutral line colour (palette.line). */
+  /** ADR 0124 Toy: connectors fixed to the preset neutral line colour (palette.line). */
   fixedLine?: boolean;
-  /** ADR 0123 Toy: leaf border width override (2px) at any depth. */
+  /** ADR 0124 Toy: leaf border width override (2px) at any depth. */
   leafBorderWidth?: number;
-  /** ADR 0123 Toy: hard offset shadow CSS by depth (screen); export parses dy+colour. */
+  /** ADR 0124 Toy: hard offset shadow CSS by depth (screen); export parses dy+colour. */
   shadowByDepth?: Partial<Record<number, string>>;
-  /** ADR 0123 Toy: screen padding [py,px] by depth; leafPadding overrides for leaves. Export keeps its 12px inset (rect sizes unchanged) — documented delta. */
+  /** ADR 0124 Toy: screen padding [py,px] by depth; leafPadding overrides for leaves. Export keeps its 12px inset (rect sizes unchanged) — documented delta. */
   paddingByDepth?: Partial<Record<number, readonly [number, number]>>;
   leafPadding?: readonly [number, number];
   /** Headquarters only (ADR 0115): root renders as a glowing orb. */
@@ -458,7 +458,7 @@ export function connectorGeometry(args: {
       const by = p0.y + (p3.y - p0.y) * t;
       const ux = (p3.x - p0.x) / (dist || 1), uy = (p3.y - p0.y) / (dist || 1);
       let ox = -uy, oy = ux;
-      // ADR 0123 spec-exact: bend 20-45deg between the two segments.
+      // ADR 0124 spec-exact: bend 20-45deg between the two segments.
       const bend = ((20 + 25 * seed("kneeBend")) * Math.PI) / 180;
       const amp = dist * t * (1 - t) * bend * (seed("kneeSign") < 0.5 ? -1 : 1); // sum of segment angles ~= bend
       ox *= amp; oy *= amp;

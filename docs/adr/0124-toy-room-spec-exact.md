@@ -1,4 +1,4 @@
-# ADR 0123 — Toy room spec-exact paint (stylesheet đợt 6, Style 3)
+# ADR 0124 — Toy room spec-exact paint (stylesheet đợt 6, Style 3)
 
 Status: accepted. Builds on ADR 0118 (PR-0 schema), ADR 0115 (jointed arms), ADR 0122 (pattern), PO-S8 contrast replacements and the decisions below. Only preset `toy-room` changes.
 
@@ -18,4 +18,4 @@ Jointed geometry is shared pure data (`connectorGeometry` → points/joints), dr
 ## Consequences
 
 - `specExact` keeps branch bg unshaded; border = bg, fill = tint, text never white-on-bg.
-- Existing Toy maps change appearance (intended spec landing); other presets untouched. Locked by `toy-room-spec.test.mjs` + ADR 0123 cases in `branch-geometry.test.mjs`.
+- Existing Toy maps change appearance (intended spec landing); other presets untouched. Locked by `toy-room-spec.test.mjs` + ADR 0124 cases in `branch-geometry.test.mjs`.

@@ -79,7 +79,7 @@ const MEADOW_BRANCH: BranchColor[] = [
 const LANTERN_BRANCH: BranchColor[] = [
   { bg: "#794f25", text: W }, { bg: "#2a615d", text: W }, { bg: "#894152", text: W }, { bg: "#56518b", text: W },
 ];
-// ADR 0123 (spec-exact Toy): bg = border colour, tint = spec fill, text =
+// ADR 0124 (spec-exact Toy): bg = border colour, tint = spec fill, text =
 // preset nodeText. PO-S8 replacements vs canvas #A9D4F5 (all >=3:1, measured):
 // #E8392E->#d13329 (3.18), #38B24A->#277d34 (3.30); blue #2F6FD6 (3.07) and
 // purple #7B4FC7 (3.55) already pass, kept. Selection #FF5A1F->#b23f16 (3.71).

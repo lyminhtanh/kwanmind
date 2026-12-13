@@ -45,7 +45,7 @@ export function branchAssignments(state: MapState, palette: ExportPalette): Map<
 
 /** Node fill/text/stroke for one topic under export palette (ADR 0069 parity). */
 export interface NodePaintResult { fill: string; text: string; stroke: string; width: number; radii?: CornerRadii; subColor?: string; selectionColor?: string; selectionRing?: ExportPalette["selectionRing"]; shadow?: string }
-/** ADR 0123: parse "0 <dy>px 0 <colour>" hard shadow -> {dy, colour} or null. */
+/** ADR 0124: parse "0 <dy>px 0 <colour>" hard shadow -> {dy, colour} or null. */
 export function parseHardShadow(s: string | undefined): { dy: number; color: string } | null {
   if (!s) return null;
   const m = s.trim().match(/^0\s+([\d.]+)px\s+0\s+(#[0-9a-fA-F]{3,8})$/);
