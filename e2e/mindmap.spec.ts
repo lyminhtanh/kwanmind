@@ -602,10 +602,10 @@ test("floating toolbar: sample root defers first topic to sample chip; regular t
   await expect(bar).toBeVisible();
   // Audit A mục 8: the sample root's only first-topic CTA is the sample
   // chip; the root floatbar carries no competing child button.
-  await expect(bar.getByRole("button")).toHaveCount(0);
+  await expect(bar.getByRole("button")).toHaveCount(1); // + Sửa chữ (QA A lỗi 1: touch edit path on root too)
   await expect(page.locator(".km-samplechip-btn")).toBeVisible();
   await page.locator('[data-node-id="2"]').click();
-  await expect(bar.getByRole("button")).toHaveCount(6);
+  await expect(bar.getByRole("button")).toHaveCount(7); // + Sửa chữ floatbar edit (QA A lỗi 1)
   await expect(bar.locator("button:disabled")).toHaveCount(0);
   await bar.getByRole("button", { name: "Xem thêm", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "▣ Chọn nhiều" })).toBeVisible();
@@ -632,7 +632,7 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   await tapNode("2");
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
-  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(4);
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(5); // + Sửa chữ (QA A lỗi 1)
   await expect(bar.getByRole("button", { name: "☑ Checkbox" })).toBeVisible(); // icon-only ≤480px: aria-label carries Ô việc/Checkbox
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
   const dock = page.locator(".km-dock");
@@ -650,7 +650,7 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   // root shrinks the contextual bar to its root form (no buttons; the
   // sample chip carries the first-topic CTA, audit A mục 8).
   await tapNode("1");
-  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(0);
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(1); // + Sửa chữ on root (QA A lỗi 1)
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
 });
 
@@ -1299,9 +1299,10 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await expect(page.getByRole("button", { name: "Thu nhỏ", exact: true })).toHaveCount(0);
 });
 
-test("delete removes a topic without confirmation and undo restores it", async ({ page }) => {
+test("delete asks for confirmation (QA A) and undo restores it", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
+  page.once("dialog", (d) => d.accept());
   await page.keyboard.press("Delete");
   await expect(page.locator('[data-node-id="2"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Hoàn tác" }).click();
@@ -1744,7 +1745,7 @@ test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar co
   await page.locator('[data-node-id="3"]').click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
-  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(4); // ADR 0060: Con/Tập trung nhánh/Ô việc/⋯ on mobile
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(5); // + Sửa chữ (QA A lỗi 1) // ADR 0060: Con/Tập trung nhánh/Ô việc/⋯ on mobile
   await bar.getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "＋ Thêm dòng ngang hàng" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "☑ Checkbox" })).toBeVisible();
@@ -1809,7 +1810,7 @@ test("mobile floatbar at a deep right-edge topic stays clear of the selected nod
   await page.locator('[data-node-id="25"]').click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
-  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(4); // ADR 0060 mobile bar
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(5); // + Sửa chữ (QA A lỗi 1) // ADR 0060 mobile bar
   // The floatbar settles (position/transition) after first paint; probe once
   // hit-testing is stable or the center-hit check races the settle on slow CI.
   await page.waitForFunction(() => {
@@ -1857,7 +1858,7 @@ test("desktop keeps library, redo and full floatbar visible at 1440px", async ({
   await expect(page.getByRole("button", { name: "Thư viện" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Làm lại" })).toBeVisible();
   await page.locator('[data-node-id="5"]').click();
-  await expect(page.locator(".km-floatbar > button, .km-floatbar .km-popwrap > button")).toHaveCount(5);
+  await expect(page.locator(".km-floatbar > button, .km-floatbar .km-popwrap > button")).toHaveCount(6); // + Sửa chữ (QA A lỗi 1)
   await page.locator(".km-floatbar").getByRole("button", { name: "＋ Chủ đề con" }).click();
   await expect(page.locator(".km-node .edit")).toBeVisible();
   await page.keyboard.press("Escape");
