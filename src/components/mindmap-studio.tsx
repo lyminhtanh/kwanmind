@@ -1546,7 +1546,13 @@ export function MindmapStudio() {
   // stage bottom, so narrow canvases need extra bottom scroll room or the
   // lowest nodes can never be scrolled clear of the dock.
   // Narrow: the mobile floatbar docks above the dock (ADR 0060), so scroll room must clear both overlays.
-  const canvasBottomPad = dockH + 16 + (narrow480 ? 64 : 0);
+  // Bottom scroll room beyond the dock overlay: the old sample-only 160px
+  // pad was the room that let fit/scrollIntoView centre the lowest nodes
+  // once the scaled canvas overflows the stage. Removing it with the sample
+  // chip shrank the canvas (flex-centre margin grows, max scroll shrinks),
+  // so fitted trees spill under the dock and search-centred bottom nodes
+  // stop within ~190px of centre. Keep the room for every map.
+  const canvasBottomPad = dockH + 16 + (narrow480 ? 64 : 0) + 160;
   const canvasH =
     Math.max(320, ...sizedVisible.map((n) => n.y + n.height + canvasBottomPad)) +
     (editing !== null ? kbInset : 0);
@@ -1649,7 +1655,16 @@ export function MindmapStudio() {
       if (pend && stageRef.current === stage) {
         const m = marginFor(stage.clientWidth, stage.clientHeight);
         stage.scrollLeft = Math.max(0, m.x + pend.wx * fit.zoom - pend.anchorX);
-        stage.scrollTop = Math.max(0, m.y + pend.wy * fit.zoom - pend.anchorY);
+        const desiredTop = m.y + pend.wy * fit.zoom - pend.anchorY;
+        if (desiredTop < 0) {
+          // Scroll alone cannot lift the fitted tree into the top inset
+          // (clamped at 0); push the centred canvas down by the shortfall
+          // via the same temporary margin centreRoot uses.
+          setRootMargin((r) => ({ l: r.l, t: Math.max(r.t, -desiredTop) }));
+          stage.scrollTop = 0;
+        } else {
+          stage.scrollTop = desiredTop;
+        }
         pendingScrollRef.current = null;
       }
     });
