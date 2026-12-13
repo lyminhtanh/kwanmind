@@ -1027,6 +1027,22 @@ test("readable text contrast is at least 7:1 across themes and canvas palettes",
   await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
   const ratios = await page.evaluate(async () => {
     const settle = () => new Promise((r) => setTimeout(r, 120));
+    // A theme switch animates `button { transition: background 0.15s }`
+    // (globals.css), so a fixed 120ms sleep can sample a mid-transition
+    // background (seen as ~6.36 for dark/segOn on CI while the settled
+    // colour is >=7:1). Poll (bounded) until no transition/animation on
+    // the measured elements is still running and the computed background
+    // is unchanged across consecutive checks, instead of sleeping longer.
+    const waitStable = async (els: Element[]) => {
+      let prev = "";
+      for (let i = 0; i < 40; i++) {
+        const running = els.some((el) => el.getAnimations({ subtree: true }).some((a) => a.playState === "running"));
+        const sig = els.map((el) => getComputedStyle(el as HTMLElement).backgroundColor).join("|");
+        if (!running && sig === prev && prev !== "") return;
+        prev = sig;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    };
     const lum = (rgb: string) => {
       const parts = rgb.match(/[\d.]+/g)!.slice(0, 3).map(Number);
       const f = (v: number) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
@@ -1048,6 +1064,7 @@ test("readable text contrast is at least 7:1 across themes and canvas palettes",
     for (const theme of ["light", "dark"]) {
       document.documentElement.dataset.theme = theme;
       await settle();
+      await waitStable([segOn, node, lb, rail, document.body]);
       {
         const nc = getComputedStyle(node);
         out[theme + "/node"] = ratio(nc.color, nc.backgroundColor);
@@ -1063,6 +1080,7 @@ test("readable text contrast is at least 7:1 across themes and canvas palettes",
       err.remove(); ok.remove();
       document.body.append(err, ok);
       await settle(); await settle();
+      await waitStable([err, ok]);
       out[theme + "/err"] = ratio(getComputedStyle(err).color, body.backgroundColor);
       out[theme + "/ok"] = ratio(getComputedStyle(ok).color, body.backgroundColor);
     }
