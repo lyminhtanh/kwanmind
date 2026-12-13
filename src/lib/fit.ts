@@ -34,20 +34,19 @@ export function clampManualZoom(z: number): number {
 /**
  * One discrete manual zoom step (+/- buttons, dock + palette) computed from
  * the CURRENT zoom, never by clamping an absolute target to the manual
- * floor. Step size = min(0.15, max(0.03, 60% of current)): at the normal
- * range (>= 0.3) this is the historic fixed 0.15 step; down in overview
- * (< 0.3, reached via Fit) it shrinks proportionally, so zooming in from
- * 0.05 lands at 0.08 instead of snapping straight to the 0.3 floor.
- * Direction floors (ADR 0071 intent preserved): zooming out stops at the
- * 0.3 legibility floor from the normal range, and only inside overview
- * does it step down toward the 0.05 fit floor; zooming in is never
- * clamped UP to 0.3. Continuous wheel/pinch still use clampManualZoom.
+ * floor. QA C-bottombar #3: the step is a fixed ×1.2 / ÷1.2 ratio at every
+ * zoom, so Fit-scale 23% steps to ~28% — the old additive step (60% of
+ * current, capped at 0.15) jumped 23% straight to 36% while desktop
+ * 30%→36% happened to look like ×1.2. Direction floors (ADR 0071 intent
+ * preserved): zooming out stops at the 0.3 legibility floor from the
+ * normal range, and only inside overview (< 0.3, reached via Fit) does it
+ * step down toward the 0.05 fit floor; zooming in is never clamped UP to
+ * 0.3. Continuous wheel/pinch still use clampManualZoom.
  */
 export function stepManualZoom(current: number, direction: 1 | -1): number {
-  const step = Math.min(0.15, Math.max(0.03, current * 0.6));
-  if (direction === 1) return Math.min(MANUAL_MAX_ZOOM, current + step);
+  if (direction === 1) return Math.min(MANUAL_MAX_ZOOM, current * 1.2);
   const floor = current < MANUAL_MIN_ZOOM ? FIT_MIN_ZOOM : MANUAL_MIN_ZOOM;
-  return Math.max(floor, current - step);
+  return Math.max(floor, current / 1.2);
 }
 
 /** Overview territory (ADR 0071): fit zoom below the manual floor. */

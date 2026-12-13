@@ -19,9 +19,10 @@ test("fit.ts: clampManualZoom clamps to [0.3, 2]", () => {
   assert.equal(clampManualZoom(5), 2);
 });
 
-test("fit.ts: stepManualZoom from overview shrinks proportionally", () => {
-  assert.ok(Math.abs(stepManualZoom(0.05, 1) - 0.08) < 1e-9);
-  assert.ok(Math.abs(stepManualZoom(1, 1) - 1.15) < 1e-9);
+test("fit.ts: stepManualZoom is a fixed x1.2 ratio (QA C-bottombar #3)", () => {
+  assert.ok(Math.abs(stepManualZoom(0.05, 1) - 0.06) < 1e-9);
+  assert.ok(Math.abs(stepManualZoom(0.23, 1) - 0.276) < 1e-9);
+  assert.ok(Math.abs(stepManualZoom(1, 1) - 1.2) < 1e-9);
   assert.equal(stepManualZoom(0.35, -1), 0.3);
   assert.equal(isOverviewZoom(0.1), true);
   assert.equal(isOverviewZoom(0.3), false);
