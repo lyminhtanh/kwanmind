@@ -823,6 +823,8 @@ export function MindmapStudio() {
           secondLang: presentation.snapshotState.langs.find((c) => c !== presentation.lang) ?? null,
           showSecondFor: showSecondLine,
           leafPad: activePreset.branchStyle?.leafPad8,
+          orbDiameter: activePreset.branchStyle?.orbDiameter,
+          orbMaxChars: activePreset.branchStyle?.orbMaxChars,
           subtitleWrap2: activePreset.branchStyle?.subtitleWrap2,
         };
         return presentation.mode === "auto"
@@ -844,6 +846,8 @@ export function MindmapStudio() {
           secondLang: secondLangCode,
           showSecondFor: showSecondLine,
           leafPad: activePreset.branchStyle?.leafPad8,
+          orbDiameter: activePreset.branchStyle?.orbDiameter,
+          orbMaxChars: activePreset.branchStyle?.orbMaxChars,
           subtitleWrap2: activePreset.branchStyle?.subtitleWrap2,
         })
       : map);
@@ -856,6 +860,8 @@ export function MindmapStudio() {
       showSecond: showSecondLine(n),
       editing: editing === n.id,
       leafPad: activePreset.branchStyle?.leafPad8,
+          orbDiameter: activePreset.branchStyle?.orbDiameter,
+          orbMaxChars: activePreset.branchStyle?.orbMaxChars,
           subtitleWrap2: activePreset.branchStyle?.subtitleWrap2,
       isLeaf: childrenOf(displayMap, n.id).length === 0,
     });
@@ -4328,7 +4334,7 @@ export function MindmapStudio() {
                         ),
                         ...(l.shelf ? [<path key={`s${i}`} className="km-line km-shelf" d={l.shelf} strokeWidth={l.shelfWidth ?? l.width} strokeLinecap="round" opacity={1} style={l.lineColor ? { stroke: l.lineColor } : undefined} />] : []),
                         ...(l.joints ? l.joints.map((j, jj) => <circle key={`j${i}-${jj}`} className="km-joint" cx={j.x} cy={j.y} r={j.r} style={{ fill: l.jointColor ?? l.lineColor ?? undefined, ...(l.jointStroke ? { stroke: l.jointStroke, strokeWidth: 2 } : {}) }} />) : []),
-                        ...(l.ornament ? [l.ornament.kind === "star" && l.ornament.points ? <polygon key={`o${i}`} className="km-star" points={l.ornament.points} style={l.lineColor ? { fill: l.lineColor } : undefined} /> : l.ornament.kind === "diamond" && l.ornament.points ? <polygon key={`o${i}`} className="km-diamond" points={l.ornament.points} fill={branchStyle.diamondColor ?? l.lineColor} /> : <circle key={`o${i}`} className="km-bead" cx={l.ornament.x} cy={l.ornament.y} r={l.ornament.r} style={l.lineColor ? { fill: l.lineColor } : undefined} />] : []),
+                        ...(l.ornament ? [l.ornament.kind === "star" && l.ornament.points ? <polygon key={`o${i}`} className="km-star" points={l.ornament.points} style={{ fill: branchStyle.starColor ?? l.lineColor }} /> : l.ornament.kind === "diamond" && l.ornament.points ? <polygon key={`o${i}`} className="km-diamond" points={l.ornament.points} fill={branchStyle.diamondColor ?? l.lineColor} /> : <circle key={`o${i}`} className="km-bead" cx={l.ornament.x} cy={l.ornament.y} r={l.ornament.r} style={l.lineColor ? { fill: l.lineColor } : undefined} />] : []),
                         ]
                       ))}
                       {crossPaths.map((d, i) => (
@@ -4351,7 +4357,7 @@ export function MindmapStudio() {
                       const depthSpec = resolveDepthPaint(branchStyle, depths.get(n.id) ?? 0, childrenOf(map, n.id).length === 0);
                       const specAssign = sheetAssigns?.get(n.id);
                       const specStyle = depthSpec.kind && specAssign && !onLineIds.has(n.id) ? {
-                        ...(depthSpec.kind === "tint" ? { background: specAssign.tint ?? specAssign.bg, color: activeSheet?.colors.nodeText, borderColor: specAssign.bg } : {}),
+                        ...(depthSpec.kind === "tint" ? { background: specAssign.tint ?? specAssign.bg, color: activeSheet?.colors.nodeText, borderColor: specAssign.bg, ...(branchStyle.glowByDepth?.[depths.get(n.id) ?? 0] === "branch" ? { boxShadow: `0 0 12px ${specAssign.bg}4d` } : {}) } : {}),
                         ...(depthSpec.kind === "solid" ? { background: specAssign.bg, color: specAssign.text } : {}),
                         ...(depthSpec.kind === "nodeBg" ? { background: activeSheet?.colors.nodeBg, color: activeSheet?.colors.nodeText } : {}),
                         ...(depthSpec.borderWidth !== undefined ? { borderWidth: depthSpec.borderWidth } : {}),
@@ -4390,7 +4396,7 @@ export function MindmapStudio() {
                             mode !== "free" ? "auto" : "",
                             mode !== "free" && branchStyle.subtitleWrap2 ? "km-node--subwrap" : "",
                             n.parent === 0 ? "root" : "",
-                            n.parent === 0 && branchStyle.orbRoot ? "km-node--orb" : "",
+                            n.parent === 0 && branchStyle.orbRoot && branchStyle.orbDiameter && sz.width === branchStyle.orbDiameter && sz.height === branchStyle.orbDiameter ? "km-node--orb" : "",
                             effectiveShape(n, activePreset.defaultShape) === "rect" ? "km-node--rect" : effectiveShape(n, activePreset.defaultShape) === "pill" ? "km-node--pill" : "",
                             n.image ? "km-node--with-image" : "",
                             onLineIds.has(n.id) ? "km-node--on-line" : "",

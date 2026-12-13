@@ -60,6 +60,9 @@ export interface NodeSizeOptions {
   /** True when the topic has no children in the full topic set (the same
    *  leaf test isLabelOnLine uses); a collapsed parent is NOT a leaf. */
   isLeaf?: boolean;
+  /** ADR 0127 HQ: conditional root orb diameter; circle only when displayed primary (NFC) <= orbMaxChars. */
+  orbDiameter?: number;
+  orbMaxChars?: number;
 }
 
 /** Editing chrome reserved below the textarea: margin-top token (4px) + two
@@ -172,5 +175,8 @@ export function nodeSizeFor(topic: Topic, opts: NodeSizeOptions = {}): NodeSize 
     NODE_H,
     15 + lines * AUTO_NODE_LINE_H + subLines * AUTO_NODE_SUB_H,
   ) + imageHeight + (opts.editing ? EDIT_ACTIONS_H : 0);
+  if (isRootSizing && opts.orbDiameter && opts.orbMaxChars !== undefined && !opts.editing && !topic.image && primary.normalize("NFC").length <= opts.orbMaxChars) {
+    return { width: opts.orbDiameter, height: opts.orbDiameter, lines: 1, subLines: 0 };
+  }
   return imageHeight ? { width, height, lines, subLines, imageHeight } : { width, height, lines, subLines };
 }

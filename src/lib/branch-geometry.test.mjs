@@ -259,15 +259,14 @@ test("ADR 0108 lat C: Headquarters straight + star at midpoint; Royal/Steamboat 
   // QA lat C: star enlarged (r>=7, was 2.5) and shifted perpendicular off
   // the midpoint (up side) so corner buttons cannot cover it, while its
   // projection stays on the line and endpoints are untouched.
-  assert.equal(g.ornament.r, Math.max(7, g.width * 3.2));
+  assert.equal(g.ornament.r, 2.5); // ADR 0127: locked 5px diameter (supersedes lat-C enlargement)
   const dir = { x:g.p3.x-g.p0.x, y:g.p3.y-g.p0.y };
   const len = Math.hypot(dir.x, dir.y);
   const rel = { x:g.ornament.at.x-g.p0.x, y:g.ornament.at.y-g.p0.y };
   const along = (rel.x*dir.x + rel.y*dir.y) / len;
   const perp = { x: rel.x - dir.x/len*along, y: rel.y - dir.y/len*along };
-  assert.ok(Math.abs(Math.hypot(perp.x,perp.y) - (g.ornament.r+3)) < 1e-9, "star offset r+3 perpendicular from the line");
-  assert.ok(along > len*0.3 && along < len*0.7, "star longitudinal position jittered around midpoint");
-  assert.ok(perp.y <= 0, "star shifts to the up side of the line");
+  assert.ok(Math.hypot(perp.x,perp.y) < 1e-9, "ADR 0127: star exactly on the line at midpoint");
+  assert.ok(Math.abs(along - len/2) < 1e-6, "ADR 0127: star at exact longitudinal midpoint");
   // star is a real 5-point polygon centred on ornament.at with outer radius r
   const sp = starPoints(g.ornament.at, g.ornament.r);
   assert.equal(sp.length, 10, "5 outer + 5 inner vertices");

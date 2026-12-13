@@ -97,6 +97,14 @@ export interface BranchStyle {
   dashDepthsFrom?: number;
   rootCaps?: { color: string; width: number; height: number; radius: number };
   leafBorderColor?: string;
+  /** ADR 0127 HQ: conditional orb size + max displayed-title chars for circle. */
+  orbDiameter?: number;
+  orbMaxChars?: number;
+  /** ADR 0127 HQ: locked star diameter (px) + fill; primary only, exact midpoint. */
+  starDiameter?: number;
+  starColor?: string;
+  /** ADR 0127 HQ: d1 tint glow colour source ("branch" = branch bg at 30%). */
+  glowByDepth?: Partial<Record<number, string>>;
   /** ADR 0126 Royal: locked ornament sizes (px). */
   curlRadius?: number;
   diamondSize?: number;
@@ -511,17 +519,11 @@ export function connectorGeometry(args: {
     // deeper branches stay bare. Longitudinal position follows the length
     // jitter (t in 0.4..0.6) instead of always the midpoint.
     if (!dense && args.childDepth === 1) {
-      // QA lat C: at r≈2.5-3.8 the star was invisible at 104%/full-view and
-      // sat under the corner button on short branches. Enlarge (min r=7,
-      // ∝ width above that) and shift it perpendicular to the straight line
-      // (up side) by r+3 so it clears endpoint buttons; endpoints untouched.
-      const r = Math.max(7, width * 3.2);
-      const dx = p3.x - p0.x, dy = p3.y - p0.y;
-      const len = Math.hypot(dx, dy) || 1;
-      let nx = -dy / len, ny = dx / len;
-      if (ny > 0) { nx = -nx; ny = -ny; }
-      const tt = 0.5 + (jitter.len - 1) * 0.5;
-      ornament = { kind: "star", at: { x: p0.x + dx * tt + nx * (r + 3), y: p0.y + dy * tt + ny * (r + 3) }, r };
+      // ADR 0127 HQ spec-exact: star locked 5px diameter (r=2.5) at the exact
+      // straight midpoint (t=0.5), primary only. Old QA enlargement (r>=7,
+      // perpendicular offset) removed — spec overrides it.
+      const r = (args.style.starDiameter ?? 5) / 2;
+      ornament = { kind: "star", at: { x: (p0.x + p3.x) / 2, y: (p0.y + p3.y) / 2 }, r };
     }
   }
   let curl: ConnectorGeometry["curl"];
