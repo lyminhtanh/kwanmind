@@ -114,9 +114,6 @@ export function LibraryPanel({
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
   const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
-  // B3: flip the card menu up when its anchor sits in the lower half, so Delete stays inside the panel/viewport.
-  const [menuFlip, setMenuFlip] = useState(false);
-  const libPopStyle = menuFlip ? ({ top: "auto", bottom: "100%" } as const) : undefined;
   const [moveForEntry, setMoveForEntry] = useState<string | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -440,7 +437,6 @@ export function LibraryPanel({
                 aria-expanded={openMenuKey === key}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setMenuFlip(e.currentTarget.getBoundingClientRect().bottom > window.innerHeight * 0.55);
                   setOpenMenuKey(openMenuKey === key ? null : key);
                   setMoveForEntry(null);
                 }}
@@ -457,7 +453,7 @@ export function LibraryPanel({
                       setMoveForEntry(null);
                     }}
                   />
-                    <div className="km-pop km-libpop" data-library-menu={key} style={libPopStyle}>
+                    <div className="km-pop km-libpop" data-library-menu={key}>
                     <div className="km-menucol" role="menu">
                       <button
                         role="menuitem"
@@ -618,7 +614,6 @@ export function LibraryPanel({
                   aria-expanded={openMenuKey === rowKey}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setMenuFlip(e.currentTarget.getBoundingClientRect().bottom > window.innerHeight * 0.55);
                     setOpenMenuKey(openMenuKey === rowKey ? null : rowKey);
                   }}
                 >
@@ -631,7 +626,7 @@ export function LibraryPanel({
                       aria-label={t.moreActions}
                       onClick={() => setOpenMenuKey(null)}
                     />
-                  <div className="km-pop km-libpop" data-library-menu={rowKey} style={libPopStyle}>
+                  <div className="km-pop km-libpop" data-library-menu={rowKey}>
                       <div className="km-menucol" role="menu">
                         <button
                           role="menuitem"
