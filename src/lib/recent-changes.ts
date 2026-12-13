@@ -19,6 +19,7 @@ const d = (date: string, kind: RecentChangeKind, textVI: string, textEN: string)
 // Unreleased-on-main items carry the date this dialog shipped (2026-12-12);
 // 1.2.0 items carry the 1.2.0 release date from CHANGELOG.md (2026-12-11).
 export const RECENT_CHANGES: RecentChange[] = [
+  d("2026-12-13", "fix", "Dialog Thay đổi gần đây không còn tự hiện khi mở app; mở tay trong Cài đặt", "Recent changes dialog no longer auto-opens on app load; open it manually in Settings"),
   d("2026-12-12", "feature", "16 Bảng phong cách và nhánh bất đối xứng theo mẫu (ADR 0108/0110)", "16 Stylesheets with asymmetric preset branches (ADR 0108/0110)"),
   d("2026-12-12", "feature", "Dialog Thay đổi gần đây hiện một lần theo phiên bản (ADR 0113)", "Recent changes dialog shown once per version (ADR 0113)"),
   d("2026-12-12", "feature", "Onboarding người dùng mới (ADR 0111)", "New-user onboarding (ADR 0111)"),
@@ -74,10 +75,13 @@ export function recentChangesSeenStamp(version: string, build = ""): string {
   return build.trim() ? `${version.trim()} (${build.trim()})` : version.trim();
 }
 
-/** True when the dialog should auto-show: nothing stored, or a different stamp. */
-export function shouldShowRecentChanges(storedStamp: string | null, currentStamp: string): boolean {
-  if (!storedStamp) return true;
-  return storedStamp.trim() !== currentStamp.trim();
+/**
+ * Auto-show is retired: the dialog never opens by itself on first load,
+ * regardless of stored stamp / version bump. It opens only manually
+ * from Settings. Kept returning false so any existing call site stays safe.
+ */
+export function shouldShowRecentChanges(_storedStamp: string | null, _currentStamp: string): boolean {
+  return false;
 }
 
 export function parseRecentChangesSeen(raw: string | null): string | null {
