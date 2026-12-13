@@ -132,6 +132,20 @@ export function presentationResumeIndex(
 
 export type PresentationStep = { kind: "overview" } | { kind: "topic"; topicId: number };
 
+/** Display counter (QA F, 2026-12-13): the overview pseudo-step is a walk
+ *  position, not a presented step, so total counts only real topic steps in
+ *  presentation order; current is the topic ordinal at/before `index`
+ *  (overview → 1, clamped so the bar never reads 0/total). */
+export function presentationStepCounter(
+  steps: PresentationStep[],
+  index: number,
+): { current: number; total: number } {
+  const total = steps.filter((s) => s.kind === "topic").length;
+  const upto = steps.slice(0, Math.max(0, Math.min(index, steps.length - 1)) + 1);
+  const current = upto.filter((s) => s.kind === "topic").length;
+  return { current: Math.max(1, current), total: Math.max(total, 1) };
+}
+
 /**
  * Presentation steps (PO-SL2, ADR 0028): an overview pseudo-step followed
  * by every topic at or below the entry detail level in preorder, exactly

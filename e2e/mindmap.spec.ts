@@ -2054,6 +2054,9 @@ test("map guide assistant walks the first-map wizard and applies only at confirm
   await dialog.getByRole("button", { name: "Tiếp" }).click();
   await expect(dialog).toContainText("Bản đồ học tập");
   await expect(dialog).toContainText("Khái niệm A");
+  // QA F: untouched suggestion placeholders must not become branches.
+  await expect(dialog).not.toContainText("Ví dụ");
+  await expect(dialog).not.toContainText("Câu hỏi cần làm rõ");
   await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
   await dialog.getByRole("button", { name: "Xác nhận" }).click();
   await expect(dialog).toContainText("Đã xong");
@@ -2079,6 +2082,21 @@ test("map guide assistant cancel mid-flow leaves the map unchanged and how-to an
   await dialog.getByRole("textbox", { name: "Câu hỏi cách dùng" }).fill("nấu phở như thế nào");
   await dialog.getByRole("button", { name: "Hỏi" }).click();
   await expect(dialog).toContainText("Chưa có hướng dẫn cho câu này.");
+});
+
+test("QA F: cancel after step 2 (Next at center) leaves the viewed map unchanged", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
+  await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
+  await dialog.getByRole("button", { name: "Lên kế hoạch" }).click();
+  await dialog.locator(".km-stepcard input").first().fill("Kế hoạch QA F");
+  await dialog.getByRole("button", { name: "Tiếp" }).click();
+  // Step 3 reached, but nothing applied yet: viewed map root is untouched.
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
+  await dialog.getByRole("button", { name: "Hủy" }).click();
+  await expect(page.locator('[data-node-id="1"]')).toContainText("Vietnam Through Its Three Regions");
+  await expect(page.locator(".km-node").filter({ hasText: "Kế hoạch QA F" })).toHaveCount(0);
 });
 
 test("map guide assistant opens from the header button and palette, closes on Esc without cancelling the flow", async ({ page }) => {
@@ -3333,14 +3351,18 @@ test("presentation: keyboard walk follows preorder, collapsed branches open virt
   await expect(bar).toContainText(`Bước 1 / ${total}`);
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
-  await expect(bar).toContainText("Bước 3");
+  // QA F: overview is not a presented step — root is step 1, next topic step 2.
+  await expect(bar).toContainText(`Bước 2 / ${total}`);
   await page.keyboard.press("ArrowRight");
-  await expect(bar).toContainText("Bước 4");
+  await expect(bar).toContainText("Bước 3");
   await expect(page.locator('[data-node-id="3"]')).toBeVisible();
   await page.keyboard.press("ArrowLeft");
-  await expect(bar).toContainText("Bước 3");
+  await expect(bar).toContainText("Bước 2");
   await page.keyboard.press("End");
   await expect(bar).toContainText(`Bước ${total} / ${total}`);
+  const progress = page.getByRole("progressbar");
+  await expect(progress).toHaveAttribute("aria-valuemax", String(total));
+  await expect(progress).toHaveAttribute("aria-valuenow", String(total));
   await page.keyboard.press("ArrowRight");
   await expect(page.locator(".km-present-end")).toContainText("Đã hết các bước");
   await page.keyboard.press("ArrowLeft");
@@ -3441,8 +3463,9 @@ test("presentation: fullscreen rejection falls back in-app and reduced motion an
   await expect(page.locator(".km-present-bar")).toBeVisible();
   await expect(page.locator(".km-stage")).toHaveAttribute("data-present-anim-duration", "0");
   await page.keyboard.press("ArrowRight");
-  // ADR 0071: default selection starts presentation at its step; ArrowRight advances one.
-  await expect(page.locator(".km-present-bar")).toContainText("Bước 3");
+  // ADR 0071 + QA F presentationStepCounter: overview/root share step 1,
+  // topic-only counting; ArrowRight advances to topic step 2.
+  await expect(page.locator(".km-present-bar")).toContainText("Bước 2");
   await expect(page.locator(".km-stage")).toHaveAttribute("data-present-anim-duration", "0");
   await page.keyboard.press("Escape");
   await expect(page.locator(".km-top")).toBeVisible();
@@ -3489,8 +3512,8 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Trình bày" }).click();
   const bar = page.locator(".km-present-bar");
-  // ADR 0071: starts at the default-selected topic's step, not the overview.
-  await expect(bar).toContainText("Bước 2");
+  // ADR 0071 + QA F presentationStepCounter: starts at topic step 1 (overview = step 1).
+  await expect(bar).toContainText("Bước 1");
   const fireTouch = (x: number, y: number, type: string) =>
     page.evaluate(
       ([tx, ty, tt]) => {
@@ -3504,13 +3527,13 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
     await fireTouch(x, y, "pointerup");
   };
   await tap(350, 400);
-  await expect(bar).toContainText("Bước 3");
+  await expect(bar).toContainText("Bước 2");
   await fireTouch(300, 400, "pointerdown");
   await fireTouch(200, 405, "pointermove");
   await fireTouch(200, 405, "pointerup");
-  await expect(bar).toContainText("Bước 4");
-  await tap(40, 400);
   await expect(bar).toContainText("Bước 3");
+  await tap(40, 400);
+  await expect(bar).toContainText("Bước 2");
   const nextBtn = page.getByRole("button", { name: "Sau" });
   const nextBox = await nextBtn.boundingBox();
   if (!nextBox) throw new Error("next button missing");

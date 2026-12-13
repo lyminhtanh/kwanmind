@@ -7,6 +7,7 @@ import {
   presentationNextBranchIndex,
   presentationResumeIndex,
   presentationStartIndex,
+  presentationStepCounter,
   presentationVirtualState,
   resolvePresentationBranchRoot,
   shouldAutoPresentSharedMap,
@@ -49,6 +50,19 @@ test("presentation.ts: start/resume/next/branch-root resolve as before", () => {
   assert.equal(resolvePresentationBranchRoot(state, a1.id, null), a.id);
   assert.equal(presentationResumeIndex(state, steps, a1.id, null, null), presentationStartIndex(steps, a1.id));
   assert.equal(presentationNextBranchIndex(state, steps, 1, a.id), steps.findIndex((s) => s.topicId === state.nodes.find((n) => n.text.en === "B").id));
+});
+
+test("QA F: counter total = real topic steps (overview excluded), current follows presentation order", () => {
+  const state = parseMindmap(smallFile); // Root + A + A1 + B = 4 nodes
+  const steps = buildPresentationSteps(state, 2);
+  assert.equal(steps.length, 5); // overview + 4 topics — the old denominator
+  assert.deepEqual(presentationStepCounter(steps, 0), { current: 1, total: 4 });
+  assert.deepEqual(presentationStepCounter(steps, 1), { current: 1, total: 4 }); // Root
+  assert.deepEqual(presentationStepCounter(steps, 2), { current: 2, total: 4 }); // A
+  assert.deepEqual(presentationStepCounter(steps, 4), { current: 4, total: 4 }); // B (last)
+  // A 4-node map walked to its 2nd topic step reads 2/4, never 3/5.
+  const four = buildPresentationSteps(state, 1).filter((s) => s.kind === "topic");
+  assert.equal(four.length, 3);
 });
 
 test("presentation.ts: virtual state expands ancestors without mutating snapshot", () => {
