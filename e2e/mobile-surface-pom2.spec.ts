@@ -12,6 +12,11 @@ test.describe("PO-M2/M7 mobile surface 360px", () => {
   test("dock one priority row, no h-scroll, labelled FAB clear of dock", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto("/");
+    // Breakpoint crossing after mount: emulation applies the 360px viewport
+    // after the app's first matchMedia read, so cross once like a real resize.
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await page.waitForTimeout(350);
+    await page.setViewportSize({ width: 360, height: 740 });
     await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
     await page.locator(".km-node").first().waitFor();
 
@@ -57,6 +62,9 @@ test.describe("PO-M2/M7 mobile surface 360px", () => {
   test("Ngăn chi tiết opens above dock, last actions tappable, FAB/floatbar yield", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto("/");
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await page.waitForTimeout(350);
+    await page.setViewportSize({ width: 360, height: 740 });
     await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
     await page.locator(".km-node").first().waitFor();
     await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();

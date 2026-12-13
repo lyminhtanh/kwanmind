@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { TopicColor } from "@/lib/topic-color";
+import { FULL_MAX_LEVEL, MAX_LEVEL_STORAGE_KEY, initialMaxLevel } from "@/lib/max-level";
 
 /** View state (L5 lat 3 extraction): map/outline mode, depth cap, zoom,
  * stage viewport, outline filters, and per-map view persistence — moved
@@ -15,13 +16,24 @@ export function useViewState(opts: {
 }) {
   const { activeId, stageRef, zoomRef, pendingScrollRef, marginFor } = opts;
   const [view, setView] = useState<"map" | "outline">("map");
-  // ADR 0083: server-default 3 (not a matchMedia branch) so SSR and the
-  // first client render lay out the same levels; synced on mount below.
-  const [maxLevel, setMaxLevel] = useState(3);
+  // Shown depth (Chi tiết tối đa): SSR/first-render default is Full (3) so
+  // no Chủ đề is hidden unseen (ADR 0083 kept SSR==first render). On mount a
+  // stored choice wins; with nothing stored the level stays Full on every
+  // viewport (mobile previously defaulted to 2 and hid level-3 topics).
+  // Explicit changes persist, so a returning user's choice survives reload.
+  const [maxLevel, setMaxLevelState] = useState(FULL_MAX_LEVEL);
   useEffect(() => {
-    const sync = () => setMaxLevel(window.matchMedia("(max-width: 480px)").matches ? 2 : 3);
+    const sync = () => {
+      try {
+        setMaxLevelState(initialMaxLevel(window.localStorage.getItem(MAX_LEVEL_STORAGE_KEY)));
+      } catch { /* storage unavailable: stay at the Full default */ }
+    };
     sync();
   }, []);
+  const setMaxLevel = (v: number) => {
+    setMaxLevelState(v);
+    try { window.localStorage.setItem(MAX_LEVEL_STORAGE_KEY, String(v)); } catch { /* device preference only */ }
+  };
   const [zoomLevel, setZoomLevel] = useState(1);
   // Stage viewport in scroll-content pixels; synced (rAF-throttled) from
   // scroll/resize so the floatbar can flip/clamp against what is visible.

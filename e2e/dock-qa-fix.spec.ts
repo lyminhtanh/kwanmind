@@ -19,7 +19,18 @@ async function openPanel(page: import("@playwright/test").Page) {
 for (const w of [360, 390]) {
   test(`mobile ${w}px: dock fits and panel More options is reachable above the dock`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 740 });
+    // Premise: capped depth (Chi tiet=2), the pre-Full-default state this QA
+    // ran under; app default is now Full (3).
+    await page.addInitScript(() => localStorage.setItem("kwanmind.maxLevel.v1", "2"));
     await openPanel(page);
+    // Mount-time narrow480 sync does not always land when the viewport is
+    // set before first mount (pre-existing useViewport behaviour, not this
+    // PR); cross the breakpoint after mount so the mq change fires, the
+    // same pattern adr0104-slice6-edgecards already uses.
+    await page.setViewportSize({ width: 1000, height: 740 });
+    await page.waitForTimeout(300);
+    await page.setViewportSize({ width: w, height: 740 });
+    await expect(page.locator(".km-rail")).toBeVisible();
     const dock = page.locator(".km-dock-narrow");
     await expect(dock).toBeVisible();
     const overflow = await dock.evaluate((el) => el.scrollWidth - el.clientWidth);

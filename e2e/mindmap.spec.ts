@@ -1819,6 +1819,8 @@ test("find and replace while locked: dimmed blocked button, palette shows reason
 
 test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar consolidate into the ⋯ menus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  // Premise: capped depth (Chi tiet=2, pressed below); app default is now Full (3).
+  await page.addInitScript(() => localStorage.setItem("kwanmind.maxLevel.v1", "2"));
   await page.goto("/");
   // ADR 0104 slice 3: Chi tiet/zoom live in the dock more-popover on narrow; dock starts open.
   await page.locator(".km-dock-more > button").click();
