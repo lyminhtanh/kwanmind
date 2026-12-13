@@ -167,7 +167,7 @@ import { assignBranchColors } from "./style-sheet.ts";
 // stroke / width keyed by mode) for root, depth-1 and leaf nodes.
 test("ADR 0118: PR-0 leaves all 16 shipped presets' paint unchanged (snapshot)", () => {
   for (const s of BUILTIN_STYLESHEETS) {
-    if (s.id === "meadow-wind") continue; // ADR 0122: Meadow is now spec-exact (covered in meadow-spec.test.mjs)
+    if (s.id === "meadow-wind" || s.id === "toy-room") continue; // ADR 0122/0123: Meadow/Toy spec-exact (covered in *-spec.test.mjs)
     assert.equal(s.branchStyle?.fillByDepth, undefined, s.id);
     assert.equal(s.branchStyle?.leafFill, undefined, s.id);
     assert.equal(s.branchStyle?.radiiByDepth, undefined, s.id);

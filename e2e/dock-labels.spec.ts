@@ -60,7 +60,7 @@ test("sample map: no sample-chip guide; root floatbar offers adding a child topi
   await expect(page.locator(".km-floatbar").getByRole("button", { name: /Chủ đề con/ })).toBeVisible();
 });
 
-test("narrow viewport: one-row dock (ADR 0104 lát 3), Redo visible, no horizontal scroll, ≥48px targets", async ({ page }) => {
+test("narrow viewport: one-row PO-M2 dock, Redo in Thu phóng popover, no horizontal scroll, ≥48px targets", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
@@ -73,9 +73,11 @@ test("narrow viewport: one-row dock (ADR 0104 lát 3), Redo visible, no horizont
   const dock = page.locator(".km-dock-narrow");
   await expect(dock).toBeVisible();
   // Row 1 always visible without scrolling the dock.
-  for (const name of ["Hoàn tác", "Làm lại", "Cuộn tới Chủ đề gốc (giữ mức zoom hiện tại)"]) {
+  for (const name of ["Hoàn tác"]) {
     await expect(page.getByRole("button", { name }).first()).toBeVisible();
   }
+  await expect(page.locator(".km-dock-narrow .km-dock-redo")).toHaveCount(0);
+  await expect(page.locator(".km-dock-narrow .km-dock-root")).toHaveCount(0);
   // EU vòng 3 luồng 4: fit carries its one-line description; zoom % sits on the narrow ⋯ button.
   await expect(page.getByRole("button", { name: /Vừa khung — hiện toàn bộ Bản đồ/ }).first()).toBeVisible();
   await expect(page.locator(".km-dock-fit").first()).toHaveAttribute("title", /hiện toàn bộ Bản đồ/);
@@ -90,6 +92,7 @@ test("narrow viewport: one-row dock (ADR 0104 lát 3), Redo visible, no horizont
   const centers = await dock.locator("> button, .km-popwrap > button").evaluateAll((els) =>
     els.map((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; }),
   );
+  expect(centers.length).toBe(4); // PO-M2 priority row only
   const mid = centers[0];
   for (const c of centers) expect(Math.abs(c - mid)).toBeLessThanOrEqual(2);
   await expect(page.locator(".km-dock .km-detailcol")).toHaveCount(0);
@@ -103,6 +106,8 @@ test("narrow viewport: one-row dock (ADR 0104 lát 3), Redo visible, no horizont
   await expect(page.locator(".km-zoompop")).toContainText(/Thu phóng · \d+%/);
   await expect(page.locator(".km-zoompop button", { hasText: "Thu nhỏ" })).toBeVisible();
   await expect(page.locator(".km-zoompop .km-seg[role='group']")).toBeVisible();
+  await expect(page.locator(".km-zoompop .km-dock-redo-pop")).toBeVisible();
+  await expect(page.locator(".km-zoompop .km-dock-root-pop")).toBeVisible();
   const popSizes = await page.locator(".km-zoompop button").evaluateAll((els) =>
     els.map((el) => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height }; }),
   );

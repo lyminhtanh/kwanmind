@@ -40,6 +40,20 @@ export interface BranchStyle {
   neutralRootLine?: boolean;
   /** Toy only: gold ball-joint fill at the knee (mockup), preset-locked. */
   jointColor?: string;
+  /** ADR 0124 Toy spec-exact: ball-joint stroke + radii (primary/deep) + knee share. */
+  jointStroke?: string;
+  jointRadiusPrimary?: number;
+  jointRadiusDeep?: number;
+  kneeShare?: number;
+  /** ADR 0124 Toy: connectors fixed to the preset neutral line colour (palette.line). */
+  fixedLine?: boolean;
+  /** ADR 0124 Toy: leaf border width override (2px) at any depth. */
+  leafBorderWidth?: number;
+  /** ADR 0124 Toy: hard offset shadow CSS by depth (screen); export parses dy+colour. */
+  shadowByDepth?: Partial<Record<number, string>>;
+  /** ADR 0124 Toy: screen padding [py,px] by depth; leafPadding overrides for leaves. Export keeps its 12px inset (rect sizes unchanged) — documented delta. */
+  paddingByDepth?: Partial<Record<number, readonly [number, number]>>;
+  leafPadding?: readonly [number, number];
   /** Headquarters only (ADR 0115): root renders as a glowing orb. */
   orbRoot?: boolean;
   /** ADR 0114: amplify seeded control-point jitter so asymmetry is visible by eye. Endpoints/layout untouched. */
@@ -85,6 +99,8 @@ export interface ResolvedDepthPaint {
   kind?: DepthFillKind;
   radii?: CornerRadii;
   borderWidth?: number;
+  shadow?: string;
+  padding?: readonly [number, number];
 }
 
 /** Pure (preset style, depth, isLeaf) -> paint spec. Absent fields = legacy behaviour. Shape decisions are pure functions of (presetId, topicId, depth, rect) per PO-S2; depth itself is preset-locked here. */
@@ -92,11 +108,15 @@ export function resolveDepthPaint(style: BranchStyle | undefined, depth: number,
   if (!style) return {};
   const kind = isLeaf && style.leafFill !== undefined ? style.leafFill : style.fillByDepth?.[depth];
   const radii = style.radiiByDepth?.[depth];
-  const borderWidth = style.borderWidthByDepth?.[depth];
+  const borderWidth = isLeaf && style.leafBorderWidth !== undefined ? style.leafBorderWidth : style.borderWidthByDepth?.[depth];
   const out: ResolvedDepthPaint = {};
   if (kind !== undefined) out.kind = kind;
   if (radii !== undefined) out.radii = radii;
   if (borderWidth !== undefined) out.borderWidth = borderWidth;
+  const shadow = style.shadowByDepth?.[depth];
+  if (shadow !== undefined && !(isLeaf && depth >= 3)) out.shadow = shadow;
+  const padding = isLeaf && style.leafPadding !== undefined ? style.leafPadding : style.paddingByDepth?.[depth];
+  if (padding !== undefined) out.padding = padding;
   return out;
 }
 
@@ -137,7 +157,7 @@ export function connectorLineColor(
   branchLine: string,
   neutralLine: string,
 ): string {
-  if (style.goldLine) return neutralLine;
+  if (style.goldLine || style.fixedLine) return neutralLine;
   return style.neutralRootLine && depth === 1 ? neutralLine : branchLine;
 }
 
@@ -283,6 +303,8 @@ export interface ConnectorGeometry {
   /** Toy ball joints: the knee point(s) only (ADR 0115); gold when jointColor set. */
   joints?: Pt[];
   jointColor?: string;
+  jointR?: number;
+  jointStroke?: string;
   /** Lantern bead / HQ star at the cubic/straight midpoint (t=0.5). */
   ornament?: { kind: "bead" | "star" | "diamond"; at: Pt; r: number };
   /** Royal scroll curl: spiral loop near `at`. */
@@ -420,11 +442,11 @@ export function connectorGeometry(args: {
     // 3px deeper, plus a small subtree bonus (shared branchWidth step ×0.15,
     // capped +0.5) — endpoints untouched, so layout never moves.
     kind = "jointed";
-    const toyBase = args.childDepth === 1 ? 4 : 3;
-    width = Math.min(toyBase + 0.5, toyBase + BRANCH_WIDTH_STEP * Math.log2(1 + Math.max(0, args.descendantCount)) * 0.15);
+    width = (args.childDepth !== undefined && args.style.edgeWidthByDepth?.[args.childDepth] !== undefined) ? args.style.edgeWidthByDepth[args.childDepth]! : Math.min((args.childDepth === 1 ? 4 : 3) + 0.5, (args.childDepth === 1 ? 4 : 3) + BRANCH_WIDTH_STEP * Math.log2(1 + Math.max(0, args.descendantCount)) * 0.15);
     const dist = Math.hypot(p3.x - p0.x, p3.y - p0.y);
     const seed = (k: string) => hash01(`${args.presetId}:${args.childId}:${k}`);
-    const straight = dist < 36 || seed("straight") < 0.3;
+    const kneeShare = args.style.kneeShare ?? 0.7;
+    const straight = dist < 36 || seed("straight") >= kneeShare;
     if (straight) {
       points = [p0, p3];
       joints = undefined;
@@ -436,11 +458,11 @@ export function connectorGeometry(args: {
       const by = p0.y + (p3.y - p0.y) * t;
       const ux = (p3.x - p0.x) / (dist || 1), uy = (p3.y - p0.y) / (dist || 1);
       let ox = -uy, oy = ux;
-      const amp = dist * (0.1 + 0.16 * seed("kneeAmp")) * jitter.len * (seed("kneeSign") < 0.5 ? -1 : 1);
+      // ADR 0124 spec-exact: bend 20-45deg between the two segments.
+      const bend = ((20 + 25 * seed("kneeBend")) * Math.PI) / 180;
+      const amp = dist * t * (1 - t) * bend * (seed("kneeSign") < 0.5 ? -1 : 1); // sum of segment angles ~= bend
       ox *= amp; oy *= amp;
-      const a = (jitter.angDeg * Math.PI) / 180;
-      const cos = Math.cos(a), sin = Math.sin(a);
-      const knee = { x: bx + ox * cos - oy * sin, y: by + ox * sin + oy * cos };
+      const knee = { x: bx + ox, y: by + oy };
       points = [p0, knee, p3];
       joints = [knee];
       p1 = knee; p2 = knee;
@@ -510,7 +532,7 @@ export function connectorGeometry(args: {
     const off = (q: Pt, o: number): Pt => ({ x: q.x + nx * o, y: q.y + ny * o });
     wobble = { c1: off(at(0.25), o1), mid: off(at(0.5), oMid), c2: off(at(0.75), o2) };
   }
-  const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, jointColor: args.style.family === "toy" ? args.style.jointColor : undefined, ornament, points, wobble, curl, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
+  const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, joints, jointColor: args.style.family === "toy" ? args.style.jointColor : undefined, jointR: args.style.family === "toy" && joints?.length ? (args.childDepth === 1 ? (args.style.jointRadiusPrimary ?? 5) : (args.style.jointRadiusDeep ?? 4)) : undefined, jointStroke: args.style.family === "toy" ? args.style.jointStroke : undefined, ornament, points, wobble, curl, dash: args.style.family === "lantern" && !!args.style.dashLeaf && !!args.isLeaf };
   if (args.style.taper && args.presetId === MEADOW_TAPER_PRESET && args.childDepth === 1 && geo.kind === "cubic") {
     const wTip = Math.max(TAPER_TIP_WIDTH, Math.min(width, 2.6));
     const wRoot = taperRootWidth(wTip);

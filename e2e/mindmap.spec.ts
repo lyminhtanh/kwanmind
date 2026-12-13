@@ -673,12 +673,18 @@ test("floating toolbar: sample root adds its first topic from the floatbar; regu
   await expect(page.getByRole("menuitem", { name: "Xóa" })).toBeVisible();
 });
 
-test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập trung nhánh/Ô việc/⋯; Ô việc never completes", async ({ page }) => {
+test("ADR 0060 mobile 360px: dock redo in Thu phóng popover (PO-M2); contextual bar Con/Tập trung nhánh/Ô việc/⋯; Ô việc never completes", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Hoàn tác/ })).toBeVisible(); // PO-M2 priority row
   // ADR 0103 tree is taller: at 360x640 first open lands in Dàn ý; switch to Bản đồ.
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  // PO-M2: Làm lại lives in Thu phóng popover, not the priority row (nothing selected yet to lose on Esc).
+  await expect(page.locator(".km-dock-narrow .km-dock-redo")).toHaveCount(0);
+  await page.locator(".km-dock-more > button").click();
+  await expect(page.locator(".km-zoompop .km-dock-redo-pop")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-zoompop")).toHaveCount(0);
   // Docked floatbar covers the bottom-centre stage; select via pointerdown dispatch.
   // Selection is on pointerdown; fire at the node centre (dispatch click is ignored).
   const tapNode = async (id: string) => {
@@ -693,7 +699,6 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   await expect(bar).toBeVisible();
   await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(5); // + Sửa chữ (QA A lỗi 1)
   await expect(bar.getByRole("button", { name: "☑ Checkbox" })).toBeVisible(); // icon-only ≤480px: aria-label carries Ô việc/Checkbox
-  await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
   const dock = page.locator(".km-dock");
   const scrollW = await dock.evaluate((el) => el.scrollWidth);
   const clientW = await dock.evaluate((el) => el.clientWidth);
@@ -709,8 +714,10 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   // root shrinks the contextual bar to its root form — Con + Sửa chữ (the
   // sample chip was removed in PR #515; the floatbar carries add-child now).
   await tapNode("1");
-  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(2); // Con + Sửa chữ on root
-  await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(2); // Con + Sửa chữ on root (sample chip removed in PR #515)
+  await page.locator(".km-dock-more > button").click();
+  await expect(page.locator(".km-zoompop .km-dock-redo-pop")).toBeVisible();
+  await page.keyboard.press("Escape");
 });
 
 test("Gọn hides the second-language line except on the selected topic; nodes carry a full-text tooltip", async ({ page }) => {
@@ -1086,6 +1093,22 @@ test("readable text contrast is at least 7:1 across themes and canvas palettes",
   await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
   const ratios = await page.evaluate(async () => {
     const settle = () => new Promise((r) => setTimeout(r, 120));
+    // A theme switch animates `button { transition: background 0.15s }`
+    // (globals.css), so a fixed 120ms sleep can sample a mid-transition
+    // background (seen as ~6.36 for dark/segOn on CI while the settled
+    // colour is >=7:1). Poll (bounded) until no transition/animation on
+    // the measured elements is still running and the computed background
+    // is unchanged across consecutive checks, instead of sleeping longer.
+    const waitStable = async (els: Element[]) => {
+      let prev = "";
+      for (let i = 0; i < 40; i++) {
+        const running = els.some((el) => el.getAnimations({ subtree: true }).some((a) => a.playState === "running"));
+        const sig = els.map((el) => getComputedStyle(el as HTMLElement).backgroundColor).join("|");
+        if (!running && sig === prev && prev !== "") return;
+        prev = sig;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    };
     const lum = (rgb: string) => {
       const parts = rgb.match(/[\d.]+/g)!.slice(0, 3).map(Number);
       const f = (v: number) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
@@ -1107,6 +1130,7 @@ test("readable text contrast is at least 7:1 across themes and canvas palettes",
     for (const theme of ["light", "dark"]) {
       document.documentElement.dataset.theme = theme;
       await settle();
+      await waitStable([segOn, node, lb, rail, document.body]);
       {
         const nc = getComputedStyle(node);
         out[theme + "/node"] = ratio(nc.color, nc.backgroundColor);
@@ -1122,6 +1146,7 @@ test("readable text contrast is at least 7:1 across themes and canvas palettes",
       err.remove(); ok.remove();
       document.body.append(err, ok);
       await settle(); await settle();
+      await waitStable([err, ok]);
       out[theme + "/err"] = ratio(getComputedStyle(err).color, body.backgroundColor);
       out[theme + "/ok"] = ratio(getComputedStyle(ok).color, body.backgroundColor);
     }
@@ -1795,8 +1820,8 @@ test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar co
   await expect(page.getByRole("menuitem", { name: "Chế độ tập trung" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("header").getByRole("button", { name: "Xem thêm" })).toBeFocused();
-  await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
   await page.getByRole("button", { name: /Thu phóng/ }).click();
+  await expect(page.locator(".km-zoompop .km-dock-redo-pop")).toBeVisible(); // PO-M2
   await expect(page.getByRole("button", { name: /Phóng to/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Thu nhỏ/ })).toBeVisible();
   await page.keyboard.press("Escape");
