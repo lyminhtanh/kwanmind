@@ -45,3 +45,23 @@ test("mobile 360px: VI-only definition hints EN->VI switch, secondary folded, la
   expect(segBox && levelBox).toBeTruthy();
   expect(levelBox!.y).toBeGreaterThanOrEqual(segBox!.y + segBox!.height - 1);
 });
+
+test("mobile outline: explicit Ngăn chi tiết open lands inside viewport after transition", async ({ page }) => {
+  for (const vp of [{ width: 360, height: 740 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(vp);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+    await page.waitForTimeout(300);
+    await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+    await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+    await page.waitForTimeout(600);
+    const m = await page.locator(".km-rail").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, transform: getComputedStyle(el).transform, wrap: (el.closest(".km-wrap") as HTMLElement)?.className, vh: innerHeight };
+    });
+    expect(m.wrap).toContain("rail-open");
+    expect(m.transform).toBe("matrix(1, 0, 0, 1, 0, 0)");
+    expect(m.top).toBeGreaterThanOrEqual(0);
+    expect(m.bottom).toBeLessThanOrEqual(m.vh + 1);
+  }
+});
