@@ -74,7 +74,10 @@ export function Dock({
   // narrow screens the dock is ONE row — Undo/Redo/Fit/Hide/Root stay
   // visible, the detail level moves into the "…" popover with zoom.
   const narrowDock = narrow480;
-  const detailInMore = narrowDock && !mini && !easy;
+  // PO-M2 (ADR 0123): narrow dock is ONE priority row — Hoàn tác / Vừa khung /
+  // Thu phóng / Ẩn thanh công cụ. Redo, Root and the detail level move into
+  // the Thu phóng popover so nothing is lost and no edit/delete sits on row 2.
+  const detailInMore = narrowDock;
   useEffect(() => {
     onZoomMenuOpenChange?.(zoomOpen);
   }, [zoomOpen, onZoomMenuOpenChange]);
@@ -124,6 +127,8 @@ export function Dock({
           <button onClick={() => onZoomIn()}>{"＋ "}{t.zoomIn}</button>
           <button onClick={() => onZoomOut()}>{"− "}{narrowDock ? t.zoomOutNarrow : t.zoomOut}</button>
           <button onClick={() => { onFit(); setZoomOpen(false); }}>{t.fitTip}</button>
+          {narrowDock ? <button className="km-dock-root-pop" disabled={!!rootDisabledReason} title={rootDisabledReason ?? t.rootTip} onClick={() => { onRoot(); setZoomOpen(false); }}>{t.rootTip}</button> : null}
+          {narrowDock ? <button className="km-dock-redo-pop" disabled={redoDisabled} title={redoReason ?? t.redone} onClick={() => { onRedo(); setZoomOpen(false); }}>{"↷ "}{t.redone}</button> : null}
           {onZoom100 ? <button onClick={() => { onZoom100(); setZoomOpen(false); }}>{t.zoom100}</button> : null}
         </div>
       </div>
@@ -151,11 +156,13 @@ export function Dock({
           <span aria-hidden="true">{"↶"}</span>
           <span className="km-docklab">{t.undone}</span>
         </button>
+        {narrowDock ? null : (
         <button className="km-dock-redo" {...redoProps}>
           <span aria-hidden="true">{"↷"}</span>
           <span className="km-docklab">{t.redone}</span>
         </button>
-        {mini || easy ? (
+        )}
+        {(mini || easy) && !narrowDock ? (
           <div className="km-seg" role="group" aria-label={t.zoomGroup}>
             <button aria-label={t.zoomOut} onClick={onZoomOut}>
               <span aria-hidden="true">{"−"}</span><span className="km-docklab">{t.zoomOut}</span>
@@ -220,11 +227,13 @@ export function Dock({
         </div>
         )}
 
+        {narrowDock ? null : (
         <button className="km-dock-root" aria-label={rootDisabledReason ? `${t.rootTip} — ${rootDisabledReason}` : t.rootTip} title={rootDisabledReason ?? t.rootTip} disabled={!!rootDisabledReason} onClick={onRoot}>
           <RootIcon />
           <span className="km-docklab">{t.rootShort}</span>
         </button>
-        <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><span className="km-docklab" aria-hidden="true">{narrowDock ? "▾" : t.hideToolbar}</span></button>
+        )}
+        <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><span className="km-docklab" aria-hidden="true">{t.hideToolbar}</span></button>
       </div>
     </div>
   );
