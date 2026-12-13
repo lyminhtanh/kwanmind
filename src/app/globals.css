@@ -315,21 +315,24 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-iorail button[aria-current="true"] { background: var(--chip); color: var(--ink); }
 .km-iodetail { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .km-iofoot { display: flex; align-items: center; gap: var(--space-sm); border-top: 1px solid var(--line); padding-top: var(--space-sm); margin-top: var(--space-sm); }
-.km-iofoot-status { flex: 1; min-width: 0; margin: 0; }
+.km-iofoot-status { flex: 1; min-width: 0; margin: 0; font-size: var(--text-easy); line-height: var(--leading-normal); }
 /* Share & Publish (audit C 2026-12-13): ≥17px hints, ≥48px buttons, visible new link. */
 .km-sharecard .km-hint.km-sharehint { font-size: var(--text-easy); color: var(--ink-soft); line-height: var(--leading-normal); }
 .km-sharecard button { min-height: var(--control-min); font-size: var(--text-easy); }
 .km-sharecard select { min-height: var(--control-min); font-size: var(--text-easy); }
 .km-sharebanner { font-size: var(--text-easy); color: var(--success); font-weight: 600; margin: var(--space-sm) 0; }
 .km-sharenew { border: 1px solid var(--line); border-radius: var(--radius-md, 8px); padding: var(--space-md); margin-top: var(--space-md); }
-.km-sharelinkbox { width: 100%; box-sizing: border-box; font-size: var(--text-easy); line-height: var(--leading-normal); overflow-wrap: anywhere; }
+#km-io .km-sharelinkbox { width: 100%; box-sizing: border-box; font-size: var(--text-easy); font-family: ui-monospace, Menlo, monospace; line-height: var(--leading-normal); overflow-wrap: anywhere; }
 .km-shareentry { flex-wrap: wrap; gap: var(--space-sm); }
-.km-main:has(.km-iosplit) .km-dockw { display: none; }
+.km-main:has(.km-iosplit) .km-dockw, .km-main:has(.km-iosplit) .km-savedchip, .km-main:has(.km-iosplit) .km-smartchip, .km-main:has(.km-iosplit) .km-samplechip, .km-main:has(.km-iosplit) .km-lockchip, .km-main:has(.km-iosplit) .km-pomodorochip { display: none; }
+body:has(.km-iosplit) nextjs-portal { display: none; }
 @media (max-width: 719px) {
   .km-iobody { flex-direction: column; }
   .km-iobody { min-width: 0; }
   .km-iobody > * { min-width: 0; max-width: 100%; }
-  .km-iorail { flex-direction: row; width: auto; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding-bottom: var(--space-xs); scrollbar-width: thin; }
+  .km-iohead { flex-wrap: wrap; }
+  .km-iobadge { flex-basis: 100%; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+  .km-iorail { flex-direction: row; width: auto; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding-bottom: var(--space-xs); scrollbar-width: auto; -webkit-mask-image: linear-gradient(to right, black 88%, transparent); mask-image: linear-gradient(to right, black 88%, transparent); }
   .km-iorail button { flex: none; border-radius: var(--radius-pill); white-space: nowrap; min-height: var(--control-min); font-size: var(--text-easy); }
   .km-displaypop { position: fixed; top: calc(var(--control-min) + var(--space-xl) + env(safe-area-inset-top, 0px)); left: var(--space-sm); right: var(--space-sm); width: auto; max-width: calc(100vw - var(--space-sm) * 2); box-sizing: border-box; }
   .km-displaypop button { white-space: normal; overflow-wrap: break-word; min-width: 0; }

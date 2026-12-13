@@ -16,6 +16,7 @@ import {parseMindmapDetailed, parseMindmapTextDetailed} from "@/lib/parse";
 import {type LibraryState} from "@/lib/library";
 import {cloneState, rootsOf} from "@/lib/tree";
 import {blankState, libraryFromMap, mapTitle, sampleLibrary, sampleState} from "@/lib/sample";
+import { loadShareList } from "@/lib/share-list";
 import {childrenOf, hiddenDescendantCount, getTopic, treeNavTarget, topicSubtreeText} from "@/lib/tree";
 import {setTopicImage, addAttachment, removeAttachment} from "@/lib/node-media";
 import {normalizeTopicColor, topicColorDimmedIds, type TopicColor} from "@/lib/topic-color";
@@ -526,6 +527,13 @@ export function MindmapStudio() {
   const [ioText, setIoText] = useState("");
   const [shareOver, setShareOver] = useState<{ length: number; overBy: number; max: number } | null>(null);
   const [shareListVersion, setShareListVersion] = useState(0);
+  // Sender canvas chip (audit C verify): a read-only link was created on this
+  // device for a map with this title. Title-keyed only (share-list has no map
+  // id); device-local, never written into map data.
+  const hasCreatedShareLink = useMemo(
+    () => typeof window !== "undefined" && loadShareList().some((e) => e.title === active.name),
+    [shareListVersion, active.name],
+  );
   const [ioMsg, setIoMsg] = useState("");
   const [ioErr, setIoErr] = useState(false);
   const cloudHeaderSupported = useSyncExternalStore(subscribeStored, readCloudHeaderSupported, getFalseSnapshot);
@@ -3689,6 +3697,7 @@ export function MindmapStudio() {
             onClick={() => { topRenameCancelledRef.current = false; setTopRenameDraft(active.name); }}
           ><span className="km-mapname-text">{sharedMap ? mapTitle(sharedMap) : active.name}</span><span className="km-mapname-edit" aria-hidden="true">{"✎"}</span></button>
         )}
+        {!sharedMap && hasCreatedShareLink ? (<span className="km-header-save" role="status" data-testid="header-share-created"><span className="km-header-save-icon" aria-hidden="true">✓</span><span className="km-header-save-text">{t.shareCreatedChip}</span></span>) : null}
         {shareLinkOpen ? (<span className="km-header-save" role="status" data-testid="header-share-viewing"><span className="km-header-save-text">{t.shareViewing}</span></span>) : (
         <span className="km-header-save" role="status" aria-label={headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort} title={headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort} data-testid="header-save-state" data-save-state={headerSaveState}>
           <span className="km-header-save-icon" aria-hidden="true">{headerSaveState === "saved" ? "✓" : headerSaveState === "saving" ? "…" : "!"}</span><span className="km-header-save-text">{headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort}</span>
