@@ -970,3 +970,20 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-ol-toolbar > button, .km-ol-toolbar > select { flex: 0 1 auto; }
   .km-ol ul { padding-left: calc(var(--space-xs) * 7.5); }
 }
+/* B-mobile share recipient (2026-12-13): view-only, own sample canvas hidden behind share, >=17px banner, >=48px targets. */
+.km-share-banner { margin-bottom: var(--space-md); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-md); background: var(--surface); color: var(--ink); font-size: var(--text-easy); }
+.km-share-banner .km-hint { color: var(--ink); font-size: var(--text-easy); }
+.km-share-save { min-height: var(--control-min); min-width: var(--control-min); font-size: var(--text-easy); font-weight: 600; padding-inline: var(--space-md); }
+.km-share-canvas { overflow: auto; position: relative; height: 360px; margin-top: var(--space-md); max-width: 100%; }
+.km-share-node { position: absolute; width: 200px; min-height: var(--control-min); box-sizing: border-box; padding: var(--space-sm) var(--space-md); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; font-size: var(--text-easy); cursor: pointer; }
+.km-share-readonly .km-stage, .km-share-readonly .km-minimap, .km-share-readonly .km-floatbar, .km-share-readonly .km-dockw, .km-share-readonly .km-samplechip, .km-share-readonly .km-welcome, .km-share-readonly .km-ob-card, .km-share-readonly .km-ob-bar, .km-share-readonly .km-mobilecrumbs { display: none !important; }
+.km-share-readonly .km-top .km-seg button { min-height: var(--control-min); min-width: var(--control-min); font-size: var(--text-easy); }
+@media (max-width: 640px) {
+  .km-top .km-seg { gap: var(--space-sm); }
+  .km-top .km-seg button { min-height: var(--control-min); font-size: var(--text-easy); padding-inline: var(--space-sm); }
+  .km-top .km-libwrap > button { font-size: var(--text-easy); }
+  .km-top .km-more-label { display: inline; font-size: var(--text-easy); }
+  .km-minimap { min-width: var(--control-min); min-height: var(--control-min); margin: var(--space-sm); }
+  .km-recentchanges { max-height: calc(100dvh - var(--space-xl) * 2); overflow-y: auto; overscroll-behavior: contain; }
+  .km-rc-close { position: sticky; bottom: 0; }
+}

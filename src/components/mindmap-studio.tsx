@@ -343,7 +343,7 @@ export function MindmapStudio() {
     return loaded.state;
   });
   const [obCollapsed, setObCollapsed] = useState(false);
-  const locked = active.locked === true;
+  const locked = active.locked === true || (typeof window !== "undefined" && window.location.hash.startsWith("#map="));
   // ADR 0110 §2: on the FIRST preset change after this fix, topics stamped
   // with the old preset's defaultShape become null (one commit/Undo step,
   // only when something changes). Flag is per-device; locked maps skip it.
@@ -684,6 +684,8 @@ export function MindmapStudio() {
     setLibEdited, setIoOpen, setIoText, setIoErr, setIoMsg,
     shareSaved: t.shareSaved,
   });
+  // B-mobile audit: a share recipient must not land in editable Outline of their own sample map.
+  useEffect(() => { if (sharedMap) setView("map"); }, [sharedMap]);
   const chromeResolution = resolveChromeTheme(theme, activePreset.tone, systemDark);
   // ADR 0106: in preset-driven mode the System label names the real chrome
   // side (from the preset), not the OS side.
@@ -3530,7 +3532,7 @@ export function MindmapStudio() {
   })();
   return (
     <main
-      className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}`}
+      className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}${sharedMap ? " km-share-readonly" : ""}`}
       style={{
         background: activeRuntime.colors.bg,
       }}
@@ -3623,7 +3625,7 @@ export function MindmapStudio() {
             aria-disabled={true}
             aria-label={t.blockedLockedReason.replace("{label}", t.rename)}
             title={`${active.name} — ${t.blockedLockedReason.replace("{label}", t.rename)}`}
-          ><span className="km-mapname-text">{active.name}</span></button>
+          ><span className="km-mapname-text">{sharedMap ? mapTitle(sharedMap) : active.name}</span></button>
         ) : (
           <button
             type="button"
@@ -4069,18 +4071,18 @@ export function MindmapStudio() {
         ) : null}
 
         {sharedMap ? (
-          <div role="region" aria-label={t.shareReadonlyTitle} style={{ marginBottom: 12, border: "1px solid var(--line, #ccc)", borderRadius: 10, padding: 12, background: "var(--surface, #fff)" }}>
+          <div role="region" aria-label={t.shareReadonlyTitle} className="km-share-banner">
             <strong>{t.shareReadonlyTitle}: {mapTitle(sharedMap)}</strong>
             <p className="km-hint">{t.shareReadonlyNote}</p>
             {sharedCreatedAt ? <p className="km-hint">{t.shareCreatedOn.replace("{date}", new Date(sharedCreatedAt).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US"))}</p> : null}
-            <button onClick={saveSharedCopy}>{t.saveCopyToLibrary}</button>
-            <div style={{ overflow: "auto", position: "relative", height: 360, marginTop: 10 }}>
+            <button type="button" className="km-share-save" onClick={saveSharedCopy}>{t.saveCopyToLibrary}</button>
+            <div className="km-share-canvas">
               <svg style={{ position: "absolute", inset: 0 }} width={Math.max(...sharedMap.nodes.map((n) => n.x + 220), 640)} height={Math.max(...sharedMap.nodes.map((n) => n.y + 60), 360)} aria-hidden="true">
                 {sharedMap.nodes.filter((n) => n.parent !== 0).map((n) => { const p = sharedMap.nodes.find((x) => x.id === n.parent); return p ? <line key={`e${n.id}`} x1={p.x + 200} y1={p.y + 19} x2={n.x} y2={n.y + 19} stroke="var(--muted, #888)" /> : null; })}
                 {sharedMap.links.map((l, i) => { const a = sharedMap.nodes.find((x) => x.id === l.from); const b = sharedMap.nodes.find((x) => x.id === l.to); return a && b ? <line key={`l${i}`} x1={a.x + 200} y1={a.y + 19} x2={b.x} y2={b.y + 19} stroke="var(--accent, #07594a)" strokeDasharray="5 4" /> : null; })}
               </svg>
               {sharedMap.nodes.map((n) => (
-                <div key={n.id} style={{ position: "absolute", left: n.x, top: n.y, width: 200, minHeight: 38, boxSizing: "border-box", padding: "8px 10px", border: "1px solid var(--line, #ccc)", borderRadius: 8, background: "var(--bg, #fff)", color: "var(--ink, inherit)", overflowWrap: "anywhere" }}>
+                <div key={n.id} className="km-share-node" role="button" tabIndex={0} aria-label={`${Object.values(n.text).filter(Boolean)[0] ?? ""} — ${t.shareTapHint}`} onClick={() => setClipNotice(t.shareTapHint)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setClipNotice(t.shareTapHint); } }} style={{ left: n.x, top: n.y }}>
                   <div>{Object.values(n.text).filter(Boolean)[0] ?? ""}</div>
                   {Object.values(n.text).filter(Boolean).slice(1).map((v, i) => <div key={i} style={{ opacity: 0.7, fontSize: "0.85em" }}>{v}</div>)}
                 </div>
