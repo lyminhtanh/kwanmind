@@ -200,6 +200,9 @@ test("library: create a map, then switch back to the sample", async ({ page }) =
   await page.getByRole("button", { name: "Thư viện" }).click();
   await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
   await expect(page.locator('[data-node-id="1"]')).toContainText("Ý mới");
+  // B1: creating a map closes the library panel; reopen it to switch back.
+  await expect(page.locator(".km-libdrawer")).toHaveCount(0);
+  await page.getByRole("button", { name: "Thư viện" }).click();
   await expect(page.locator(".km-outline-item").filter({ hasText: "Bản đồ mới" })).toBeVisible();
   await page
     .locator(".km-outline-item")
@@ -2338,9 +2341,14 @@ test("library folders: create inline, move by menu and drag, rename, delete retu
   await page.locator(".km-popscrim").click();
   await expect(page.locator(".km-libtree")).toContainText("Vietnam Through Its Three Regions");
   // Create a second map at the root so the root group row exists, then drag back.
+  // B1: creating closes the panel, so reopen before dragging.
   await drawer.getByRole("button", { name: "＋ Bản đồ mới" }).click();
-  // Create a second map at the root so the root group row exists, then drag back.
-  await drawer.getByRole("button", { name: "＋ Bản đồ mới" }).click();
+  await page.getByRole("button", { name: "Thư viện" }).click();
+  await expect(drawer).toBeVisible();
+  // Reopening the panel collapses folders; expand Học tập so its entry is visible to drag.
+  const folderItem = page.getByRole("treeitem", { name: /Học tập, Thư mục/ });
+  if ((await folderItem.getAttribute("aria-expanded")) !== "true") await folderItem.click();
+  await expect(page.locator('.km-libdrawer .km-outline-item:has-text("Vietnam Through Its Three Regions")')).toBeVisible();
   await page.dragAndDrop('.km-libdrawer .km-outline-item:has-text("Vietnam Through Its Three Regions")', '.km-libfolder:has-text("Chưa vào thư mục")');
   await expect(page.locator(".km-libtree")).toContainText("Chưa vào thư mục");
   // Rename the folder via its menu, then delete it (maps return to root, none lost).
@@ -2615,6 +2623,8 @@ test("lock state persists per map across reload and switching; export carries no
   await page.getByRole("button", { name: "Thư viện" }).click();
   await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
   await expect(page.locator(".km-lockchip")).toHaveCount(0);
+  // B1: creating closes the panel, so reopen it to switch back.
+  await page.getByRole("button", { name: "Thư viện" }).click();
   await page.locator(".km-libdrawer .km-outline-item", { hasText: "Vietnam Through Its Three Regions" }).click();
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -4122,6 +4132,8 @@ test("library search: creating a map while filtering clears the query first", as
   await search.fill("duong");
   await expect(page.locator('[data-entry-row="m-duong"]')).toBeVisible();
   await page.getByRole("button", { name: "＋ Bản đồ mới" }).click();
+  // B1: creating closes the panel (and clears the query); reopen to verify both.
+  await page.getByRole("button", { name: "Mở Thư viện" }).click();
   await expect(search).toHaveValue("");
   await expect(page.locator(".km-libentry", { hasText: "Bản đồ mới" })).toBeVisible();
 });

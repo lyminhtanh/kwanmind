@@ -3590,7 +3590,7 @@ export function MindmapStudio() {
                 ui={ui}
                 lib={lib}
                 onCreate={createMap}
-                onCreateFromTemplate={(id) => { void createMapFromTemplate(id); }}
+                onCreateFromTemplate={(id) => createMapFromTemplate(id)}
                 userTemplates={userTemplates}
                 onCreateFromUserTemplate={createMapFromUserTemplate}
                 onSaveCurrentAsTemplate={saveCurrentAsUserTemplate}
@@ -5416,7 +5416,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             {t.addFirstTopic}
           </button>
           <button type="button" className="km-samplechip-close" aria-label={t.closePanel} onClick={() => { setSampleChipClosed(true); if (obStateRef.current.step === "sample") void runObEvent({ type: "DISMISS_SAMPLE" }); }}>
-            {"×"}
+            <span aria-hidden="true">{"×"}</span> {t.obSampleClose}
           </button>
         </div>
       ) : null}

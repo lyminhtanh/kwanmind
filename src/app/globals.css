@@ -297,7 +297,7 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-helphead { display: flex; align-items: center; justify-content: space-between; }
 
 /* ADR 0064 amend: Cloud split-pane modal (desktop rail + detail; narrow pill strip). */
-.km-iosplit { display: flex; flex-direction: column; width: min(960px, 94vw); max-height: 88dvh; overflow: hidden; padding: var(--space-md); }
+.km-iosplit { display: flex; flex-direction: column; box-sizing: border-box; width: min(960px, 94vw); max-width: calc(100vw - var(--space-sm) * 2); max-height: 88dvh; overflow: hidden; padding: var(--space-md); }
 .km-iohead { gap: var(--space-sm); padding-bottom: var(--space-sm); }
 .km-iobadge { flex: 0 1 auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-sm); }
 .km-iobody { display: flex; min-height: 0; flex: 1; gap: var(--space-md); }
@@ -309,8 +309,12 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-iofoot-status { flex: 1; min-width: 0; margin: 0; }
 @media (max-width: 719px) {
   .km-iobody { flex-direction: column; }
-  .km-iorail { flex-direction: row; width: auto; overflow-x: auto; overflow-y: hidden; padding-bottom: var(--space-xs); }
-  .km-iorail button { flex: none; border-radius: var(--radius-pill); }
+  .km-iobody { min-width: 0; }
+  .km-iobody > * { min-width: 0; max-width: 100%; }
+  .km-iorail { flex-direction: row; width: auto; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding-bottom: var(--space-xs); }
+  .km-iorail button { flex: none; border-radius: var(--radius-pill); white-space: nowrap; }
+  .km-displaypop { position: fixed; top: calc(var(--control-min) + var(--space-xl) + env(safe-area-inset-top, 0px)); left: var(--space-sm); right: var(--space-sm); width: auto; max-width: calc(100vw - var(--space-sm) * 2); box-sizing: border-box; }
+  .km-displaypop button { white-space: normal; overflow-wrap: break-word; min-width: 0; }
 }
 
 .km-help .km-keys { margin-top: var(--space-xs); }
@@ -332,7 +336,7 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-ob-bar { position: fixed; left: var(--space-sm); bottom: calc(264px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); min-height: 48px; padding: var(--space-xs) var(--space-md); font-size: 17px; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow); }
 @media (min-width: 900px) { .km-ob-card { right: auto; width: min(560px, calc(100vw - var(--space-sm) * 2)); bottom: calc(var(--control-min) + 96px + env(safe-area-inset-bottom, 0px)); } .km-ob-bar { bottom: calc(var(--control-min) + 96px + env(safe-area-inset-bottom, 0px)); } }
 .km-samplechip { position: fixed; left: var(--space-sm); bottom: calc(var(--space-xl) * 7); z-index: var(--z-pop); display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; background: var(--chip); color: var(--ink); border-radius: var(--radius-pill); padding: calc(var(--space-xs) * 1.5) var(--space-sm) calc(var(--space-xs) * 1.5) var(--space-lg); box-shadow: var(--shadow), 0 0 0 1px var(--line); max-width: min(calc(100vw - var(--space-sm) * 2), 560px); font-size: var(--text-easy); pointer-events: none; }
-.km-samplechip-close { pointer-events: auto; width: var(--control-min); height: var(--control-min); min-width: var(--control-min); padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-control); background: transparent; color: var(--ink); font-size: var(--text-lg); line-height: 1; flex: none; }
+.km-samplechip-close { pointer-events: auto; width: auto; height: var(--control-min); min-width: var(--control-min); padding: 0 var(--space-sm); gap: var(--space-xs); font-size: var(--text-easy); display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-control); background: transparent; color: var(--ink); font-size: var(--text-lg); line-height: 1; flex: none; }
 .km-samplechip-close:hover { background: var(--line); }
 .km-samplechip-btn { pointer-events: auto; min-width: var(--control-min); min-height: var(--control-min); padding: 2px calc(var(--space-xs) * 2.5); flex: none; font-size: var(--text-easy); background: var(--ink); color: var(--bg); }
 .km-floatbar { transition: opacity var(--motion-fast) ease; position: absolute; z-index: var(--z-floatbar); pointer-events: auto; display: flex; gap: var(--space-sm); align-items: center; background: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-xs); }
@@ -646,7 +650,7 @@ html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }
 .km-libcloud { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .km-libdate { flex: none; }
 @media (max-width: 480px) { .km-libdate { display: none; } }
-.km-libpop { top: 100%; left: auto; right: 0; width: max-content; min-width: 190px; z-index: 41; }
+.km-libpop { top: 100%; left: auto; right: 0; width: max-content; min-width: 190px; max-width: calc(100vw - var(--space-md) * 2); max-height: calc(100dvh - var(--space-xl) * 3); overflow-y: auto; overscroll-behavior: contain; z-index: 41; }
 .km-main.presenting .km-top, .km-main.presenting .km-dockw, .km-main.presenting .km-welcome, .km-main.presenting .km-samplechip, .km-main.presenting .km-smartchip, .km-main.presenting .km-savedchip, .km-main.presenting .km-toast, .km-main.presenting .km-guidefab, .km-main.presenting .km-exfocus, .km-main.presenting .km-lockchip { display: none; }
 .km-main.presenting .km-wrap { margin-top: 0; }
 .km-main.presenting .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr); }
