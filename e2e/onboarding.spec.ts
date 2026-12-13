@@ -33,6 +33,41 @@ test("first run: theme step visible, Light persists, skip-all finishes", async (
   expect(requests.some((u) => u.includes("onboarding"))).toBe(false);
 });
 
+test("mobile 360x740: stylesheet card fits viewport, presets scroll inside, Next advances, outside tap keeps card", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  const card = page.getByTestId("onboarding-card");
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAttribute("data-step", "theme");
+  // Plain forward path on the first step, no theme commitment needed.
+  await page.getByTestId("onboarding-next").click();
+  await expect(card).toHaveAttribute("data-step", "stylesheet");
+
+  const box = await card.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(740);
+  // No horizontal overflow at this width.
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  // Preset list scrolls inside the card instead of pushing it off-screen.
+  const presetsScroll = await page.getByTestId("onboarding-preset-bright-white").evaluate((el) => {
+    const list = el.closest(".km-ob-presets") as HTMLElement | null;
+    return list ? list.scrollHeight >= list.clientHeight : false;
+  });
+  expect(presetsScroll).toBe(true);
+  // Footer buttons stay reachable (not clipped by the card bottom).
+  const skipAll = await page.getByTestId("onboarding-skip-all").boundingBox();
+  expect(skipAll).not.toBeNull();
+  expect(skipAll!.y + skipAll!.height).toBeLessThanOrEqual(740);
+
+  // Tapping the canvas outside the card must not collapse it away. The card
+  // spans left/right 8px margins, so tap the margin strip beside it.
+  await page.mouse.click(356, 300);
+  await expect(card).toBeVisible();
+  await expect(page.getByTestId("onboarding-bar")).toHaveCount(0);
+});
+
 test("corrupt onboarding state resets without crashing", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("kwanmind.onboarding.v1", "{broken"));
   await page.goto("/");

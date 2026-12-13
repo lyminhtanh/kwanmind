@@ -62,6 +62,13 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
       {t.obBack}
     </button>
   ) : null;
+  // First step offers a plain "Tiếp" (keep the current/default Gam màu) so
+  // the forward path does not require committing to a theme choice first.
+  const next = state.step === "theme" ? (
+    <button type="button" className="km-ob-btn" data-testid="onboarding-next" onClick={() => onEvent({ type: "NEXT" })}>
+      {t.obNext}
+    </button>
+  ) : null;
 
   let body: React.ReactNode = null;
   if (state.step === "theme") {
@@ -131,7 +138,7 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
     <section className="km-ob-card" data-testid="onboarding-card" data-step={state.step} aria-label={t.obThemeTitle}>
       {closeBtn}
       {body}
-      <div className="km-ob-row km-ob-foot">{back}{skip}{skipAll}</div>
+      <div className="km-ob-row km-ob-foot">{back}{next}{skip}{skipAll}</div>
     </section>
   );
 }
