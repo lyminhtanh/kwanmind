@@ -2291,7 +2291,10 @@ export function MindmapStudio() {
 
   const clampZoom = clampManualZoom;
   const onStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    setObCollapsed(true);
+    // Outside tap must not collapse the onboarding card: an accidental touch
+    // on the canvas loses the learner's place. The card's own labelled
+    // "Đóng" button is the only collapse path; the card is non-modal, so
+    // canvas outside its rect stays tappable while it is open.
     if (presentation) {
       pokePresentChrome();
       if (e.pointerType !== "mouse") {
