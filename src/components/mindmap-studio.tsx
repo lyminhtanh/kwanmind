@@ -311,7 +311,7 @@ export function MindmapStudio() {
   };
   const tbBtnRef = useRef<HTMLButtonElement | null>(null);
   const [ioOpen, setIoOpen] = useState(false);
-  const [ioInitialTab, setIoInitialTab] = useState<"file" | "cloud">("file");
+  const [ioInitialTab, setIoInitialTab] = useState<"file" | "cloud" | "share">("file");
   const [libOpen, setLibOpen] = useState(false);
   // EU v5 flow6: rename the open Bản đồ straight from the topbar name,
   // through the same renameMap path the Thư viện uses.
@@ -4080,49 +4080,49 @@ export function MindmapStudio() {
                 <div className="km-menucol" role="menu">
                   <div className="km-moregroup">{t.moreGroupView}</div>
                   <button ref={displayRowRef} role="menuitem" aria-haspopup="menu" onClick={() => { setMorePage("display"); requestAnimationFrame(() => backBtnRef.current?.focus()); }}>
-                    <span>{t.display}</span> <span aria-hidden="true">{"›"}</span>
+                    <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="display" size={18} /></span><span>{t.display}</span> <span aria-hidden="true">{"›"}</span>
                   </button>
                   <button role="menuitem" className="km-menuitemrow" onClick={() => { closeMore(); openPalette(); }}>
-                    <span>{t.findCommand}</span>
+                    <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="search" size={18} /></span><span>{t.findCommand}</span>
                     <span className="km-palettekey">{"⌘K"}</span>
                   </button>
                   {narrow480 ? (
                     <button role="menuitem" onClick={() => { closeMore(); libOpenerRef.current = "more"; setLibOpen(true); }}>
-                      {t.library}
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="burger" size={18} /></span>{t.library}
                     </button>
                   ) : null}
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO side-panel toggle state */}
                   {!sharedMap ? (<button role="menuitem" className="km-togrow" aria-pressed={railOpen} onClick={() => { closeMore(); toggleRail(); }}>
-                    <span className="km-togrow-main"><span className="km-togrow-label">{t.railToggle}</span></span>
+                    <span className="km-togrow-main"><span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="rail" size={18} /></span><span className="km-togrow-label">{t.railToggle}</span></span>
                     <span aria-hidden="true" className={`km-togglepill${railOpen ? " on" : ""}`}>{railOpen ? t.featureOn : t.featureOff}</span>
                   </button>) : null}
                   {!sharedMap ? (<button role="menuitem" onClick={() => { closeMore(); enterFocus(); }}>
-                    <span className="km-menuitemrow"><span>{t.focusMode}</span><span className="km-layoutdesc">{t.focusTip}</span></span>
+                    <span className="km-menuitemrow"><span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="focus" size={18} /></span><span>{t.focusMode}</span><span className="km-layoutdesc">{t.focusTip}</span></span>
                   </button>) : null}
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupMap}</div>
                   {narrow480 ? (
                     <button role="menuitem" onClick={() => { closeMore(); enterPresentation(); }}>
-                      {t.present}
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="present" size={18} /></span>{t.present}
                     </button>
                   ) : null}
                   {!sharedMap ? (<button role="menuitem" aria-disabled={expandAllDisabled || undefined} title={expandAllReason ?? undefined} aria-label={expandAllReason ? `${t.expandAll} — ${expandAllReason}` : undefined} onClick={() => { if (expandAllDisabled) return; closeMore(); expandAll(); }}>
-                    {t.expandAll}{expandAllReason ? <span className="km-disabledreason">{" — "}{expandAllReason}</span> : null}
+                    <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="expand" size={18} /></span>{t.expandAll}{expandAllReason ? <span className="km-disabledreason">{" — "}{expandAllReason}</span> : null}
                   </button>) : null}
                   {!sharedMap ? (<button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
-                    {t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
+                    <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="collapse" size={18} /></span>{t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
                   </button>) : null}
                   <button role="menuitem" data-testid="more-guide-assistant" onClick={() => { setGuideOpen(true); closeMore(); }}>
-                    {t.help}
+                    <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="guide" size={18} /></span>{t.help}
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupStudy}</div>
                   {!sharedMap ? (<button role="menuitem" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
-                    <span>{t.moreStudyHint}</span>
+                    <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="book" size={18} /></span><span>{t.moreStudyHint}</span>
                   </button>) : null}
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO read-aloud toggle state */}
                   <button role="menuitem" className="km-togrow" data-testid="more-read-aloud" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
-                    <span className="km-togrow-main"><span className="km-togrow-label">{t.readAloudMenu}</span></span>
+                    <span className="km-togrow-main"><span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="speaker" size={18} /></span><span className="km-togrow-label">{t.readAloudMenu}</span></span>
                     <span aria-hidden="true" className={`km-togglepill${enabledFeatures.has(TTS_MANIFEST.id) ? " on" : ""}`}>{enabledFeatures.has(TTS_MANIFEST.id) ? t.featureOn : t.featureOff}</span>
                   </button>
                   {!sharedMap ? (<>
@@ -4130,27 +4130,30 @@ export function MindmapStudio() {
                   <div className="km-moregroup">{t.moreGroupFile}</div>
                   </>) : null}
                   {!sharedMap ? (<button role="menuitem" onClick={() => { closeMore(); void exportPng(); }}>
-                    {t.exportPng}
+                    <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="image" size={18} /></span>{t.exportPng}
                   </button>) : null}
                   {!sharedMap ? (<button role="menuitem" onClick={() => { closeMore(); void exportPdf(); }}>
-                    {t.exportPdf}
+                    <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="fileDoc" size={18} /></span>{t.exportPdf}
                   </button>) : null}
                   {!sharedMap ? (<button role="menuitem" onClick={() => { setIoInitialTab("file"); setIoOpen((v) => !v); closeMore(); }}>
-                    {t.fileMap}
+                    <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="folder" size={18} /></span>{t.fileMap}
+                  </button>) : null}
+                  {!sharedMap ? (<button role="menuitem" data-testid="more-share-direct" onClick={() => { setIoInitialTab("share"); setIoOpen(true); closeMore(); }}>
+                    <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="share" size={18} /></span>{t.shareMapDirect}
                   </button>) : null}
                   {!sharedMap ? (<button role="menuitem" data-save-template-menu="true" onClick={() => { closeMore(); saveCurrentAsUserTemplate(); }}>
-                    {t.saveAsTemplate}
+                    <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="template" size={18} /></span>{t.saveAsTemplate}
                   </button>) : null}
                   {narrow480 ? (
                     <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
-                      {locked ? t.unlockEditing : t.lockEditing}
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id={locked ? "unlock" : "lock"} size={18} /></span>{locked ? t.unlockEditing : t.lockEditing}
                     </button>
                   ) : null}
                   <button role="menuitem" className="km-menu-narrowonly" aria-pressed={easyRead} onClick={() => { closeMore(); setEasyRead(!easyRead); }}>
-                    {`${t.easyRead} — ${easyRead ? t.easyReadOn : t.easyReadOff}`}
+                    <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="text" size={18} /></span>{`${t.easyRead} — ${easyRead ? t.easyReadOn : t.easyReadOff}`}
                   </button>
                   <button role="menuitem" className="km-menu-narrowonly" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
-                    {cloudStatusLabel}
+                    <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="cloud" size={18} cloudState={activeCloudStatus} /></span>{cloudStatusLabel}
                   </button>
                 </div>
                 )}

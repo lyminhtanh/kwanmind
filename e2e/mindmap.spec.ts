@@ -1030,6 +1030,22 @@ test("more menu groups commands, Display is a sub-page with back step (ADR 0055)
   await expect(moreBtn).toBeFocused();
 });
 
+test("more menu Share shortcut opens Share & Publish panel directly", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  const shareItem = page.getByTestId("more-share-direct");
+  await expect(shareItem).toBeVisible();
+  await expect(shareItem).toContainText("Chia sẻ");
+  await expect(shareItem.locator("svg")).toBeVisible();
+  // Every more-menu item carries a meaningful icon (aria-hidden svg).
+  const menu = page.locator(".km-menucol");
+  await expect(menu.locator('button[role="menuitem"] svg').first()).toBeVisible();
+  await shareItem.click();
+  await expect(page.getByRole("heading", { name: "Chia sẻ và xuất bản" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Chia sẻ và xuất bản" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("button", { name: "Tạo liên kết chỉ-đọc" })).toBeVisible();
+});
+
 test("detail panel has Học và tập trung with 3 feature toggles (ADR 0062)", async ({ page }) => {
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
