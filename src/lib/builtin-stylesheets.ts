@@ -109,8 +109,10 @@ const ROYAL_BRANCH: BranchColor[] = [
   { bg: "#4fc9a0", text: "#fff7e0", tint: "#123d3a" },
   { bg: "#a98bff", text: "#fff7e0", tint: "#2b2260" },
 ];
+// ADR 0128 spec-exact Steamboat: spec fill/text pairs verbatim (yellow keeps
+// black text). Red/white 5.02 and brown/white 6.18 pass R7 text >=4.5.
 const STEAMBOAT_BRANCH: BranchColor[] = [
-  { bg: "#ac1e18", text: W }, { bg: "#6f5402", text: W }, { bg: "#2a4b7c", text: W }, { bg: "#645643", text: W },
+  { bg: "#d7261e", text: W }, { bg: "#f2b705", text: "#111111" }, { bg: "#2a4b7c", text: W }, { bg: "#6e5f4a", text: W },
 ];
 /** 10 original presets: seeded asym jitter + subtree width (colours unchanged). */
 const ORIGINAL_ASYM: BranchStyle = { wMin: 1.8, wBase: 2, wMax: 2.7, jitter: true };
@@ -156,8 +158,9 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
   { id: "royal-twilight", nameVi: "Hoàng hôn hoàng gia", nameEn: "Royal twilight", tone: "dark", defaultShape: "rounded", mode: "lines", branchColors: ROYAL_BRANCH, branchStyle: { wMin: 1.2, wBase: 1.2, wMax: 1.2, jitter: true, family: "royal", goldLine: true, fixedLine: true, royalRootTop: true, leafPad8: true, subtitleWrap2: true, specExact: true, curlRadius: 8, diamondSize: 7, diamondColor: "#f2c14e", leafBorderColor: "#5c6bb1", fillByDepth: { 1: "tint", 2: "tint" }, leafFill: "nodeBg", leafBorderWidth: 1, borderWidthByDepth: { 0: 0, 1: 1.5, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1 }, radiiByDepth: { 0: [22, 22, 4, 4], 1: [13, 13, 3, 3], 2: [11, 11, 3, 3], 3: [9, 9, 2, 2], 4: [9, 9, 2, 2], 5: [9, 9, 2, 2], 6: [9, 9, 2, 2] }, edgeWidthByDepth: { 1: 1.2, 2: 1.2, 3: 1.2, 4: 1.2, 5: 1.2, 6: 1.2 } },
     rootSolid: { bg: "#f2c14e", text: "#121c4a" },
     colors: { bg: "#121c4a", nodeBg: "#1f2c6b", nodeText: "#fff7e0", line: "#c9a94b", root: "#f2c14e", progress: "#c9a94b", hullLine: "#c9a94b", hullFill: "#3d2150", subColor: "#b8c0e6", selectionColor: "#ffffff", selectionRing: { width: 2, glow: true, glowColor: "#f2c14e" } } },
-  { id: "steamboat-ink", nameVi: "Mực tàu", nameEn: "Steamboat ink", tone: "light", defaultShape: "rect", mode: "fill", branchColors: STEAMBOAT_BRANCH, branchStyle: { wMin: 2.5, wBase: 2.5, wMax: 3.4, jitter: true, labelOnLine: "leaf", labelMinDepth: 1, wobble: true, level1Tilt: true, hardShadow: true, leafPad8: true, subtitleWrap2: true },
-    colors: { bg: "#f4efe1", nodeBg: "#ffffff", nodeText: "#111111", line: "#111111", root: "#111111", progress: "#111111" } },
+  { id: "steamboat-ink", nameVi: "Mực tàu", nameEn: "Steamboat ink", tone: "light", defaultShape: "rect", mode: "fill", branchColors: STEAMBOAT_BRANCH, branchStyle: { wMin: 2.5, wBase: 2.5, wMax: 2.5, jitter: true, labelOnLine: "leaf", labelMinDepth: 1, wobble: true, level1Tilt: true, geometricTilt: true, subTitle90: true, hardShadow: true, leafPad8: true, subtitleWrap2: true, specExact: true, fillByDepth: { 1: "solid", 2: "solid" }, leafFill: "none", borderWidthByDepth: { 0: 2.5, 1: 2.5, 2: 2 }, leafBorderWidth: 0, radiiByDepth: { 0: [3, 3, 3, 3], 1: [3, 3, 3, 3], 2: [3, 3, 3, 3] }, edgeWidthByDepth: { 1: 2.5, 2: 2.2, 3: 2, 4: 2, 5: 2, 6: 2 }, shadowByDepth: { 0: "3px 3px 0 #111111", 1: "3px 3px 0 #111111", 2: "2px 2px 0 #111111" }, fixedLine: true, shelfByDepth: { 1: { thickness: 2, minWidth: 8, pad: 16, horizontal: true }, 2: { thickness: 2, minWidth: 8, pad: 16, horizontal: true }, 3: { thickness: 2, minWidth: 8, pad: 16, horizontal: true }, 4: { thickness: 2, minWidth: 8, pad: 16, horizontal: true }, 5: { thickness: 2, minWidth: 8, pad: 16, horizontal: true }, 6: { thickness: 2, minWidth: 8, pad: 16, horizontal: true } } },
+    rootSolid: { bg: "#111111", text: "#f4efe1", border: "#111111", borderWidth: 2.5, shadow: "3px 3px 0 #111111" },
+    colors: { bg: "#f4efe1", nodeBg: "#f4efe1", nodeText: "#111111", line: "#111111", root: "#111111", progress: "#111111", hullLine: "#111111", hullFill: "#ffffff", subColor: "#4a4a4a", selectionColor: "#ffffff", selectionRing: { width: 2, doubleRing: true, outerColor: "#111111" } } },
 ];
 
 export const BUILTIN_STYLESHEET_IDS: readonly string[] = BUILTIN_STYLESHEETS.map((s) => s.id);

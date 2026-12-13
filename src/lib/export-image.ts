@@ -11,7 +11,7 @@ import { branchHulls, progressOf, visibleTopics } from "./visibility.ts";
 import type { MapState, Topic } from "./types.ts";
 import { LINK_ICON_PATHS, TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
 import { assignBranchColors, type BranchAssignment, type BranchColor, type StyleSheetMode } from "./style-sheet.ts";
-import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, rootCapsFor, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, resolveDepthPaint, roundedRectPathAsym, type BranchStyle, type CornerRadii } from "./branch-geometry.ts";
+import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, subOnFillColor, starPoints, isLabelOnLine, rootCapsFor, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, resolveDepthPaint, roundedRectPathAsym, type BranchStyle, type CornerRadii } from "./branch-geometry.ts";
 
 export interface ExportPalette {
   bg: string;
@@ -27,7 +27,7 @@ export interface ExportPalette {
   /** ADR 0118 optional subtitle/selection colours (absent = legacy). */
   subColor?: string;
   selectionColor?: string;
-  selectionRing?: { width?: number; glow?: boolean; glowColor?: string; doubleRing?: boolean };
+  selectionRing?: { width?: number; glow?: boolean; glowColor?: string; doubleRing?: boolean; outerColor?: string };
   /** ADR 0122: solid root paint (Meadow rootSolid); absent = legacy. */
   rootSolid?: { bg: string; text: string; border?: string; borderWidth?: number; shadow?: string };
   /** Style-sheet branch paint (ADR 0069); absent = one-colour connectors. */
@@ -45,18 +45,18 @@ export function branchAssignments(state: MapState, palette: ExportPalette): Map<
 
 /** Node fill/text/stroke for one topic under export palette (ADR 0069 parity). */
 export interface NodePaintResult { fill: string; text: string; stroke: string; width: number; radii?: CornerRadii; subColor?: string; selectionColor?: string; selectionRing?: ExportPalette["selectionRing"]; shadow?: string; orb?: boolean }
-/** ADR 0124: parse "0 <dy>px 0 <colour>" hard shadow -> {dy, colour} or null. */
-export function parseHardShadow(s: string | undefined): { dy: number; color: string } | null {
+/** ADR 0124/0128: parse "<dx>px <dy>px 0 <colour>" hard shadow -> {dx,dy,color} or null. */
+export function parseHardShadow(s: string | undefined): { dx: number; dy: number; color: string } | null {
   if (!s) return null;
-  const m = s.trim().match(/^0\s+([\d.]+)px\s+0\s+(#[0-9a-fA-F]{3,8})$/);
-  return m ? { dy: parseFloat(m[1]), color: m[2] } : null;
+  const m = s.trim().match(/^(-?[\d.]+)(?:px)?\s+(-?[\d.]+)px\s+0\s+(#[0-9a-fA-F]{3,8})$/);
+  return m ? { dx: parseFloat(m[1]), dy: parseFloat(m[2]), color: m[3] } : null;
 }
 /** ADR 0118: legacy paint by default; opts.style depth fields override fill kind / radii / border width when present. PO-S1: no depth scale field exists. */
 export function nodePaint(palette: ExportPalette, root: boolean, a: BranchAssignment | undefined, opts?: { style?: BranchStyle; depth?: number; isLeaf?: boolean }): NodePaintResult {
   const base: NodePaintResult = (() => {
     if (root || !a || !palette.sheet) return root && palette.rootSolid ? { fill: palette.rootSolid.bg, text: palette.rootSolid.text, stroke: palette.rootSolid.border ?? palette.rootSolid.bg, width: palette.rootSolid.borderWidth ?? 0, shadow: palette.rootSolid.shadow } : { fill: palette.nodeBg, text: palette.nodeText, stroke: root ? palette.root : palette.line, width: root ? 2.5 : 1.5 };
     switch (palette.sheet.mode) {
-      case "fill": return { fill: a.bg, text: a.text, stroke: a.line, width: 1.5 };
+      case "fill": return { fill: a.bg, text: a.text, stroke: opts?.style?.fixedLine ? palette.line : a.line, width: 1.5 };
       case "outline": return { fill: palette.nodeBg, text: palette.nodeText, stroke: a.line, width: 2.5 };
       case "lines": return { fill: palette.nodeBg, text: palette.nodeText, stroke: palette.line, width: 1.5 };
       case "slate": return { fill: palette.nodeBg, text: palette.nodeText, stroke: a.line, width: 1.5 };
@@ -82,6 +82,8 @@ export function nodePaint(palette: ExportPalette, root: boolean, a: BranchAssign
     else if (spec.kind === "nodeBg") { base.fill = palette.nodeBg; base.text = palette.nodeText; }
     // "none" handled by caller's onLine/boxed logic; paint unchanged here.
   }
+  if (opts?.style?.subTitle90 && !root) base.subColor = subOnFillColor(base.text, base.fill);
+  if (opts?.style?.subTitle90 && root && palette.rootSolid) base.subColor = subOnFillColor(palette.rootSolid.text, palette.rootSolid.bg);
   return base;
 }
 
@@ -324,8 +326,8 @@ function nodeSvg(
   if (!onLine) {
     const sh = parseHardShadow(paint.shadow);
     if (sh) svg += paint.radii
-      ? `<path d="${roundedRectPathAsym(x, y + sh.dy, size.width, size.height, paint.radii)}" fill="${sh.color}" stroke="none"/>`
-      : `<rect x="${fmt(x)}" y="${fmt(y + sh.dy)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, effShape))}" fill="${sh.color}" stroke="none"/>`;
+      ? `<path d="${roundedRectPathAsym(x + sh.dx, y + sh.dy, size.width, size.height, paint.radii)}" fill="${sh.color}" stroke="none"/>`
+      : `<rect x="${fmt(x + sh.dx)}" y="${fmt(y + sh.dy)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, effShape))}" fill="${sh.color}" stroke="none"/>`;
     svg = paint.radii
       ? `<path d="${roundedRectPathAsym(x, y, size.width, size.height, paint.radii)}" fill="${paint.fill}" stroke="${paint.stroke}" stroke-width="${paint.width}"/>`
       : `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, effShape))}" fill="${paint.fill}" stroke="${paint.stroke}" stroke-width="${paint.width}"/>`;
@@ -373,7 +375,7 @@ function nodeSvg(
     const segs = LINK_ICON_PATHS.map((seg) => `<path d="${seg.d}"/>`).join("");
     svg += `<g transform="translate(${fmt(linkX)} ${fmt(iconY)}) scale(0.6667)" fill="none" stroke="${paint.text}" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">${segs}</g>`;
   }
-  const tiltAttr = tiltDeg ? ` transform="rotate(${fmt(tiltDeg)} ${fmt(textX)} ${fmt(blockTop + blockH / 2)})"` : "";
+  const tiltAttr = ""; // ADR 0128: whole-node geometric tilt wraps svg below; no per-text rotate.
   primaryLines.forEach((line, i) => {
     svg += `<text${tiltAttr} x="${fmt(textX)}" y="${fmt(blockTop + 13 + i * 18)}" font-size="${role !== "leaf" ? 14 : 12}" data-role="${role}" fill="${paint.text}">${escXml(line)}</text>`;
   });
@@ -392,5 +394,7 @@ function nodeSvg(
     svg += `<rect x="${fmt(x + 12)}" y="${fmt(y + size.height - 6)}" width="${fmt(progress * (size.width - 24))}" height="3.5" rx="2" fill="${palette.progress}"/>`;
   }
 
+  // ADR 0128: rotate WHOLE node (frame+shadow+icons+all text) about centre.
+  if (tiltDeg) svg = `<g transform="rotate(${fmt(tiltDeg)} ${fmt(x + size.width / 2)} ${fmt(y + size.height / 2)})">${svg}</g>`;
   return svg;
 }

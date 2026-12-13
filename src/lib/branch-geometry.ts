@@ -89,6 +89,10 @@ export interface BranchStyle {
   shelfByDepth?: Partial<Record<number, { thickness: number; minWidth: number; pad: number; horizontal?: boolean }>>;
   /** ADR 0122 Meadow: selection is a 3px underline (not an outline ring). */
   selectionUnderline?: boolean;
+  /** ADR 0128 Steamboat: geometric whole-node tilt (root + d1/d2 boxed), cycle deg. */
+  geometricTilt?: boolean;
+  /** ADR 0128 Steamboat: subtitle on solid fill = title@90% composite (fallback title@100% if <4.5). */
+  subTitle90?: boolean;
   /** ADR 0125 Lantern: absolute swag sag range (px, seeded by node id) below the chord. */
   swagSag?: readonly [number, number];
   beadDiameter?: number;
@@ -153,22 +157,47 @@ export function roundedRectPathAsym(x: number, y: number, w: number, h: number, 
   return `M${f(x + tl)} ${f(y)}H${f(x + w - tr)}A${f(tr)} ${f(tr)} 0 0 1 ${f(x + w)} ${f(y + tr)}V${f(y + h - br)}A${f(br)} ${f(br)} 0 0 1 ${f(x + w - br)} ${f(y + h)}H${f(x + bl)}A${f(bl)} ${f(bl)} 0 0 1 ${f(x)} ${f(y + h - bl)}V${f(y + tl)}A${f(tl)} ${f(tl)} 0 0 1 ${f(x + tl)} ${f(y)}Z`;
 }
 
-/** Steamboat L1 tag tilt (deg), seeded `${presetId}:${topicId}:tilt` in
- *  [-2, 2]. Only depth 1, only when the style opts in, and never for a node
- *  carrying Việc/ảnh/đính kèm (those keep their boxed form untilted). */
+/** ADR 0128 Steamboat geometric tilt (deg): root -1; d1/d2 boxed cycle
+ *  [-1.5, +1.2, -1] seeded by node id (never ~0). Only when style opts in
+ *  (geometricTilt, or legacy level1Tilt). Done/image/attachment nodes keep
+ *  untilted (legacy guard) except root. Layout rect invariant; renderers
+ *  rotate the whole node frame about its centre. */
 export function labelTiltFor(
   style: BranchStyle,
   presetId: string,
   topic: LabelTopicLike,
   depth: number,
 ): number {
-  if (!style.level1Tilt || depth !== 1) return 0;
+  if (!style.geometricTilt && !style.level1Tilt) return 0;
+  if (depth === 0) return style.geometricTilt ? -1 : 0;
+  if (depth > 2) return 0;
+  if (!style.geometricTilt && depth !== 1) return 0;
   if (topic.done !== null) return 0;
   if (topic.image) return 0;
   if (topic.attachments && topic.attachments.length > 0) return 0;
-  // Seeded discrete set incl. mockup signs (-1.5/+1.2/-1): guaranteed visible.
-  const tilts = [-1.5, -1.2, -1.0, 1.2, 1.5];
+  const tilts = style.geometricTilt ? [-1.5, 1.2, -1] : [-1.5, -1.2, -1.0, 1.2, 1.5];
   return tilts[Math.floor(hash01(`${presetId}:${topic.id ?? 0}:tilt`) * tilts.length) % tilts.length];
+}
+
+/** ADR 0128: rotate a point about (cx,cy) by deg (screen/SVG y-down). */
+export function rotatePoint(pt: Pt, cx: number, cy: number, deg: number): Pt {
+  const a = (deg * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+  const dx = pt.x - cx, dy = pt.y - cy;
+  return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+}
+
+/** ADR 0128 Steamboat subtitle on solid fill: title colour at 90% over fill;
+ *  if that composite fails 4.5:1 vs fill, use title at 100% (measured red case). */
+export function subOnFillColor(title: string, fill: string): string {
+  const parse = (h: string) => { const m = /^#([0-9a-f]{6})$/i.exec(h.trim()); return m ? [0,2,4].map(i=>parseInt(m[1].slice(i,i+2),16)) : null; };
+  const t = parse(title), f = parse(fill);
+  if (!t || !f) return title;
+  const mix = t.map((c,i)=>Math.round(c*0.9+f[i]*0.1));
+  const hex = "#"+mix.map(c=>c.toString(16).padStart(2,"0")).join("");
+  const lum = (ch:number[]) => { const c=ch.map(v=>{const s=v/255; return s<=0.04045?s/12.92:Math.pow((s+0.055)/1.055,2.4);}); return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]; };
+  const ratio = (lum(mix)+0.05)/(lum(f)+0.05) >= 1 ? (lum(mix)+0.05)/(lum(f)+0.05) : (lum(f)+0.05)/(lum(mix)+0.05);
+  const r = Math.max(lum(mix),lum(f))+0.05, r2 = Math.min(lum(mix),lum(f))+0.05;
+  return (r/r2 >= 4.5) ? hex : title.toLowerCase();
 }
 
 /** HQ depth-1 neutral line: preset neutral `line` at depth 1 only; every
@@ -337,8 +366,8 @@ export interface ConnectorGeometry {
   points?: Pt[];
   /** ADR 0109 filled taper outline (screen/PNG/PDF share d); absent = stroke fallback. */
   taper?: TaperOutline;
-  /** Wobbly (Steamboat lat D1): two quadratic segments p0-Q(c1,mid)-Q(c2,p3). */
-  wobble?: { c1: Pt; mid: Pt; c2: Pt };
+  /** ADR 0128 Steamboat wobble: quadratic segments ~14px, controls offset perpendicular ±1.5px alternating, seeded by child id. */
+  wobble?: { c: Pt; end: Pt }[];
   /** ADR 0125 Lantern swag: single quadratic control below the chord. */
   swag?: { c: Pt };
 }
@@ -547,13 +576,17 @@ export function connectorGeometry(args: {
     const seeded = (k: string) => hash01(`${args.presetId}:${args.childId}:wob${k}`);
     const tmp: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind: "cubic" };
     const at = (tt: number) => cubicPoint(tmp, tt);
-    const amp = Math.min(9, Math.max(3.5, dist * 0.09));
+    // ADR 0128: segments of ~14px along the cubic (min 2), control offset
+    // perpendicular ±1.5px alternating, starting sign seeded by node id.
+    const nSeg = Math.max(2, Math.round(dist / 14));
     const s1 = seeded("1") < 0.5 ? -1 : 1;
-    const o1 = s1 * (0.55 + 0.45 * seeded("1a")) * amp;
-    const oMid = (seeded("m") - 0.5) * amp * 0.4;
-    const o2 = -s1 * (0.55 + 0.45 * seeded("2")) * amp;
     const off = (q: Pt, o: number): Pt => ({ x: q.x + nx * o, y: q.y + ny * o });
-    wobble = { c1: off(at(0.25), o1), mid: off(at(0.5), oMid), c2: off(at(0.75), o2) };
+    wobble = [];
+    for (let i = 0; i < nSeg; i++) {
+      const t0 = i / nSeg, t1 = (i + 1) / nSeg, tm = (t0 + t1) / 2;
+      const sign = (i % 2 === 0 ? s1 : -s1);
+      wobble.push({ c: off(at(tm), sign * 1.5), end: i === nSeg - 1 ? p3 : at(t1) });
+    }
   }
   const geo: ConnectorGeometry = { p0, p1, p2, p3, width, jitter, kind, swag, joints, jointColor: args.style.family === "toy" ? args.style.jointColor : undefined, jointR: args.style.family === "toy" && joints?.length ? (args.childDepth === 1 ? (args.style.jointRadiusPrimary ?? 5) : (args.style.jointRadiusDeep ?? 4)) : undefined, jointStroke: args.style.family === "toy" ? args.style.jointStroke : undefined, ornament, points, wobble, curl, dash: args.style.family === "lantern" && (args.childDepth !== undefined ? args.childDepth >= (args.style.dashDepthsFrom ?? 3) : !!args.style.dashLeaf && !!args.isLeaf) };
   if (args.style.taper && args.presetId === MEADOW_TAPER_PRESET && args.childDepth === 1 && geo.kind === "cubic") {
@@ -602,7 +635,7 @@ export function connectorSamplePoints(g: ConnectorGeometry, segments = 32): Pt[]
 export function connectorPath(g: ConnectorGeometry): string {
   if (g.curl) return connectorSamplePoints(g).map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
   if (g.kind === "swag" && g.swag) return `M${fmt(g.p0.x)} ${fmt(g.p0.y)}Q${fmt(g.swag.c.x)} ${fmt(g.swag.c.y)} ${fmt(g.p3.x)} ${fmt(g.p3.y)}`;
-  if (g.kind === "wobbly" && g.wobble) return `M${fmt(g.p0.x)} ${fmt(g.p0.y)}Q${fmt(g.wobble.c1.x)} ${fmt(g.wobble.c1.y)} ${fmt(g.wobble.mid.x)} ${fmt(g.wobble.mid.y)}Q${fmt(g.wobble.c2.x)} ${fmt(g.wobble.c2.y)} ${fmt(g.p3.x)} ${fmt(g.p3.y)}`;
+  if (g.kind === "wobbly" && g.wobble) return `M${fmt(g.p0.x)} ${fmt(g.p0.y)}` + g.wobble.map((s) => `Q${fmt(s.c.x)} ${fmt(s.c.y)} ${fmt(s.end.x)} ${fmt(s.end.y)}`).join("");
   if (g.kind === "straight" && g.points) return g.points.map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
   if (g.kind === "jointed" && g.points) return g.points.map((pt, i) => `${i ? "L" : "M"}${fmt(pt.x)} ${fmt(pt.y)}`).join("");
   return `M${fmt(g.p0.x)} ${fmt(g.p0.y)}C${fmt(g.p1.x)} ${fmt(g.p1.y)} ${fmt(g.p2.x)} ${fmt(g.p2.y)} ${fmt(g.p3.x)} ${fmt(g.p3.y)}`;
@@ -717,11 +750,11 @@ export function connectorPoints(g: ConnectorGeometry, segments = 24): Pt[] {
   if (g.kind === "swag" && g.swag) { const out: Pt[] = []; for (let i = 0; i <= segments; i++) out.push(quadraticPoint(g.p0, g.swag.c, g.p3, i / segments)); return out; }
   if (g.points) return g.points;
   if (g.kind === "wobbly" && g.wobble) {
-    const q = (a: Pt, c: Pt, b: Pt, t: number): Pt => { const u = 1 - t; return { x: u*u*a.x + 2*u*t*c.x + t*t*b.x, y: u*u*a.y + 2*u*t*c.y + t*t*b.y }; };
-    const out: Pt[] = [];
-    const half = Math.max(1, Math.floor(segments / 2));
-    for (let i = 0; i <= half; i++) out.push(q(g.p0, g.wobble.c1, g.wobble.mid, i / half));
-    for (let i = 1; i <= half; i++) out.push(q(g.wobble.mid, g.wobble.c2, g.p3, i / half));
+    const out: Pt[] = [g.p0];
+    const per = Math.max(2, Math.round(segments / g.wobble.length));
+    const q = (a: Pt, c: Pt, b: Pt, t: number): Pt => ({ x: (1-t)*(1-t)*a.x + 2*(1-t)*t*c.x + t*t*b.x, y: (1-t)*(1-t)*a.y + 2*(1-t)*t*c.y + t*t*b.y });
+    let prev = g.p0;
+    for (const s of g.wobble) { for (let k = 1; k <= per; k++) out.push(q(prev, s.c, s.end, k / per)); prev = s.end; }
     return out;
   }
   return connectorSamplePoints(g, segments);

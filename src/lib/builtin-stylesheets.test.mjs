@@ -50,9 +50,14 @@ test("ADR 0102/0042 gate: every preset text >=7:1, lines >=3:1, branch text >=7:
     assert.ok(contrastRatio(c.line, c.bg) >= 3, `${s.id} line`);
     for (const bc of s.branchColors) {
       if (s.branchStyle?.specExact) {
-        // ADR 0122: text sits on tint (nodeText), bg is border/line vs canvas.
-        assert.ok(bc.tint && contrastRatio(c.nodeText, bc.tint) >= 7, `${s.id} nodeText on tint ${bc.tint}`);
-        assert.ok(contrastRatio(bc.bg, c.bg) >= 3, `${s.id} border vs canvas ${bc.bg}`);
+        if (bc.tint) {
+          // ADR 0122: text sits on tint (nodeText), bg is border/line vs canvas.
+          assert.ok(contrastRatio(c.nodeText, bc.tint) >= 7, `${s.id} nodeText on tint ${bc.tint}`);
+          assert.ok(contrastRatio(bc.bg, c.bg) >= 3, `${s.id} border vs canvas ${bc.bg}`);
+        } else {
+          // ADR 0128 Steamboat solid: text on fill >=4.5 (R7); edge carried by #111 border/line vs canvas >=3 (via c.line above).
+          assert.ok(contrastRatio(bc.text, bc.bg) >= 4.5, `${s.id} text on fill ${bc.bg}`);
+        }
         continue;
       }
       for (let level = 1; level <= 4; level++) {
@@ -167,7 +172,7 @@ import { assignBranchColors } from "./style-sheet.ts";
 // stroke / width keyed by mode) for root, depth-1 and leaf nodes.
 test("ADR 0118: PR-0 leaves all 16 shipped presets' paint unchanged (snapshot)", () => {
   for (const s of BUILTIN_STYLESHEETS) {
-    if (s.id === "meadow-wind" || s.id === "toy-room" || s.id === "lantern-night" || s.id === "royal-twilight" || s.id === "headquarters") continue; // ADR 0122/0124/0125/0126/0127 spec-exact (covered in *-spec.test.mjs)
+    if (s.id === "meadow-wind" || s.id === "toy-room" || s.id === "lantern-night" || s.id === "royal-twilight" || s.id === "headquarters" || s.id === "steamboat-ink") continue; // ADR 0122/0124/0125/0126/0127/0128 spec-exact (covered in *-spec.test.mjs)
     assert.equal(s.branchStyle?.fillByDepth, undefined, s.id);
     assert.equal(s.branchStyle?.leafFill, undefined, s.id);
     assert.equal(s.branchStyle?.radiiByDepth, undefined, s.id);
