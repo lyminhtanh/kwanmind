@@ -24,7 +24,7 @@ import { radialLayout } from "@/lib/radial-layout";
 import { normalizeLayoutMode, topicSize, type LayoutMode } from "@/lib/layout-mode";
 import { flattenOutline } from "@/lib/outline-flatten";
 import { serializeMindmap } from "@/lib/serialize";
-import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot } from "@/lib/presentation";
+import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, presentationStepCounter, resolvePresentationBranchRoot } from "@/lib/presentation";
 import { branchHulls, progressOf, visibleTopics } from "@/lib/visibility";
 import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, shelfSegment, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, resolveDepthPaint, cssRadii } from "@/lib/branch-geometry";
 import { setLibraryEntryLayout, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, liveEntries, setActiveLibraryEntry, MAX_LIBRARY_FOLDERS, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, TRASH_RETENTION_MS } from "@/lib/library";
@@ -4839,8 +4839,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       <span className="km-mapname">{active.name}</span>
                       <span>
                         {t.presentStepOf
-                          .replace("{n}", String(Math.min(presentIndex + 1, presentation.steps.length)))
-                          .replace("{total}", String(presentation.steps.length))}
+                          .replace("{n}", String(presentationStepCounter(presentation.steps, presentIndex).current))
+                          .replace("{total}", String(presentationStepCounter(presentation.steps, presentIndex).total))}
                       </span>
                       <span>
                         {presentation.scopeKind === "whole" || presentation.scopeRootId === null
@@ -4859,11 +4859,11 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       className="km-present-progress"
                       role="progressbar"
                       aria-valuemin={0}
-                      aria-valuemax={presentation.steps.length}
-                      aria-valuenow={Math.min(presentIndex + 1, presentation.steps.length)}
+                      aria-valuemax={presentationStepCounter(presentation.steps, presentIndex).total}
+                      aria-valuenow={presentationStepCounter(presentation.steps, presentIndex).current}
                       aria-label={t.present}
                     >
-                      <span style={{ width: `${Math.round((Math.min(presentIndex + 1, presentation.steps.length) / presentation.steps.length) * 100)}%` }} />
+                      <span style={{ width: `${Math.round((presentationStepCounter(presentation.steps, presentIndex).current / presentationStepCounter(presentation.steps, presentIndex).total) * 100)}%` }} />
                     </div>
                     <div className="km-present-controls">
                       <button

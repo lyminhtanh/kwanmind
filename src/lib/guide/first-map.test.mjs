@@ -54,6 +54,28 @@ test("happy path START→goal→center→branches→review→CONFIRM applies exa
   assert.equal(calls.length, 1);
 });
 
+test("QA F: NEXT at center/branches only drafts (apply never runs); CANCEL after step 2 leaves no apply; branches are exactly user-entered", async () => {
+  const { services, calls } = fakeServices();
+  let s = await runFirstMap(INITIAL_FIRST_MAP, { type: "START" }, services);
+  s = await runFirstMap(s, { type: "PICK_GOAL", goal: "plan" }, services);
+  s = await runFirstMap(s, { type: "NEXT", name: "Kế hoạch QA F" }, services);
+  assert.equal(s.step, "branches");
+  assert.equal(calls.length, 0);
+  const cancelled = await runFirstMap(s, { type: "CANCEL" }, services);
+  assert.deepEqual(cancelled, INITIAL_FIRST_MAP);
+  assert.equal(calls.length, 0);
+  // Only branches the user actually entered survive to review — an explicit
+  // empty list must not fall back to any suggested branch names.
+  let s2 = await runFirstMap(s, { type: "NEXT", branches: ["Việc 1"] }, services);
+  assert.deepEqual(s2.branches, ["Việc 1"]);
+  assert.equal(calls.length, 0);
+  let s3 = await runFirstMap(INITIAL_FIRST_MAP, { type: "START" }, services);
+  s3 = await runFirstMap(s3, { type: "PICK_GOAL", goal: "plan" }, services);
+  s3 = await runFirstMap(s3, { type: "NEXT", name: "X" }, services);
+  s3 = await runFirstMap(s3, { type: "NEXT", branches: [] }, services);
+  assert.deepEqual(s3.branches, []);
+});
+
 test("wrong-step events are no-ops", async () => {
   const { services, calls } = fakeServices();
   assert.deepEqual(await runFirstMap(INITIAL_FIRST_MAP, { type: "NEXT" }, services), INITIAL_FIRST_MAP);

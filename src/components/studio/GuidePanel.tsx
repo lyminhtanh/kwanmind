@@ -386,8 +386,10 @@ function StepCard({
   locked?: boolean;
 }) {
   const [centerDraft, setCenterDraft] = useState(flow.centerName ?? currentRootName);
+  // QA F (2026-12-13): suggestions are placeholders only — never prefill them
+  // as drafts, or untouched suggestions get submitted as user branches.
   const [branchDrafts, setBranchDrafts] = useState<string[]>(
-    [0, 1, 2].map((i) => flow.branches[i] ?? suggestions[i] ?? ""),
+    [0, 1, 2].map((i) => flow.branches[i] ?? ""),
   );
   const goals: { id: GoalId; label: string }[] = [
     { id: "learn", label: t.goalLearn },
@@ -432,6 +434,7 @@ function StepCard({
               key={i}
               type="text"
               value={v}
+              placeholder={suggestions[i] ?? ""}
               aria-label={`${t.branchesPrompt} ${i + 1}`}
               onChange={(e) =>
                 setBranchDrafts((d) => d.map((x, j) => (j === i ? e.target.value : x)))
