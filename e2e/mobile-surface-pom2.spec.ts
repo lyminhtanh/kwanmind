@@ -49,6 +49,8 @@ test.describe("PO-M2/M7 mobile surface 360px", () => {
     await page.locator(".km-dock-more > button").click();
     await expect(page.locator(".km-zoompop")).toBeVisible();
     await expect(page.locator(".km-zoompop")).toContainText(/100%/);
+    await expect(page.locator(".km-zoompop .km-dock-redo-pop")).toBeVisible();
+    await expect(page.locator(".km-zoompop .km-dock-root-pop")).toBeVisible();
     await page.keyboard.press("Escape");
   });
 
