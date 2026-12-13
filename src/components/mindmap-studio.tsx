@@ -225,6 +225,23 @@ export function MindmapStudio() {
     probeSystemClip: () => { void probeSystemClip(); },
   });
   const { map, sel, multi, editing, editDraft: editText, editSelectAll, linkFrom } = session;
+  const requestDeleteSelected = () => {
+    if (locked) return;
+    const ids = multi.filter((id) => id !== 1);
+    if (!ids.length) return;
+    const idSet = new Set(ids);
+    let below = 0;
+    for (const tp of map.nodes) if (!idSet.has(tp.id) && tp.parent !== 0) {
+      let cur: number | undefined = tp.parent;
+      while (cur !== undefined && cur !== 0) { if (idSet.has(cur)) { below++; break; } cur = map.nodes.find((x) => x.id === cur)?.parent; }
+    }
+    let msg: string;
+    if (ids.length > 1) msg = t.deleteTopicsConfirm.replace("{n}", String(ids.length));
+    else if (below > 0) { const nm = textOf(getTopic(map, ids[0])); msg = t.deleteTopicTreeConfirm.replace("{name}", nm).replace("{n}", String(below)); }
+    else msg = t.deleteTopicConfirm.replace("{name}", textOf(getTopic(map, ids[0])));
+    if (!window.confirm(msg)) return;
+    deleteSelected();
+  };
   const {
     ui, setUi, setUiOverride, easyRead, setEasyRead, textScale, setTextScale, savedChip,
     railOpen, setRailOpen, setRailOverride, railWidth, effRailWidth, setRailWidth, railMin, railMax, vw,
@@ -1027,6 +1044,7 @@ export function MindmapStudio() {
   const [sysClipOk, setSysClipOk] = useState(false);
   const probeSystemClip = useCallback(async () => { try { const txt = await navigator.clipboard?.readText(); setSysClipOk(!!(txt && parseTopicClipboard(txt))); } catch { /* permission denied: rely on in-tab memory, no error */ } }, []);
   const { morePage, setMorePage, displayOpen, moreOpen, displayRowRef, backBtnRef, closeMore, backToMore, tbMenuSel, setTbMenuSel, tbMenuOpen, ctxMenu, setCtxMenu, ctxMenuOpen, closeCtxMenu, openCtxMenu, emptyCtxMenu, setEmptyCtxMenu, emptyCtxOpen, closeEmptyCtxMenu, openEmptyCtxMenu, emptyLongPressRef, cancelEmptyLongPress, nodeLongPressRef, ctxRef, iconPopSel, setIconPopSel, iconPopOpen, shapePopSel, setShapePopSel, shapePopOpen } = useMenus({ sel, multi, editing, presentation, learnHint, probeSystemClip, pick, setSession, canvasRef, zoomRef, panRef });
+  const lastNodeTapRef = useRef<{ id: number; t: number; x: number; y: number } | null>(null);
   const canPasteAny = !!topicClip || sysClipOk;
   useEffect(() => { const onFocus = () => void probeSystemClip(); window.addEventListener("focus", onFocus); document.addEventListener("visibilitychange", onFocus); return () => { window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); }; }, [probeSystemClip]);
   useEffect(() => { if (!clipNotice) return; const id = setTimeout(() => setClipNotice(null), 4000); return () => clearTimeout(id); }, [clipNotice]);
@@ -1466,7 +1484,7 @@ export function MindmapStudio() {
         addSiblingAndEdit(sel);
       } else if ((e.key === "Delete" || e.key === "Backspace") && inStage) {
         e.preventDefault();
-        deleteSelected();
+        requestDeleteSelected();
       } else if (e.key.toLowerCase() === "l" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         toggleCrosslink();
@@ -2111,6 +2129,23 @@ export function MindmapStudio() {
       setFocusedBranchId(node.id);
       pick(node.id);
       return;
+    }
+    // Touch double-tap edits (QA A lỗi 1): second tap on same node within 1000ms
+    // opens the editor (before the overview-zoom tap guard below); first tap only
+    // selects/drag-arms, so canvas drag after a single tap is unchanged.
+    if (e.pointerType !== "mouse" && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      const nowD = e.timeStamp;
+      const prevD = lastNodeTapRef.current;
+      if (prevD && prevD.id === node.id && nowD - prevD.t < 1000 && Math.hypot(e.clientX - prevD.x, e.clientY - prevD.y) < 28) {
+        lastNodeTapRef.current = null;
+        if (nodeLongPressRef.current) { clearTimeout(nodeLongPressRef.current.timer); nodeLongPressRef.current.el.classList.remove("km-lp-pending"); nodeLongPressRef.current = null; }
+        // Defer past this tap's click/pointerup: opening on pointerdown lets the
+        // synthesized click land on the fresh editor and close it again.
+        const editId = node.id;
+        setTimeout(() => beginEditTopic(editId), 80);
+        return;
+      }
+      lastNodeTapRef.current = { id: node.id, t: nowD, x: e.clientX, y: e.clientY };
     }
     // ADR 0071: at overview zoom (< manual floor) a tap is jump-to-branch, not edit.
     if (isOverviewZoom(zoomLevel) && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
@@ -3364,7 +3399,7 @@ export function MindmapStudio() {
           cmd("multi", V.multi, E.multi, () => pick(sel)),
           cmd("crosslink", V.crosslink, E.crosslink, toggleCrosslink, "Ctrl/⌘+L", locked),
           cmd("openRail", V.openRail, E.openRail, openRail),
-          cmd("del", V.del, E.del, deleteSelected, "Del", locked),
+          cmd("del", V.del, E.del, requestDeleteSelected, "Del", locked),
         );
         if (selChildren.length > 0) {
           out.push(
@@ -4540,6 +4575,9 @@ export function MindmapStudio() {
                         <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.floatChild}</span>
                       </button>
                       )}
+                      <button className="km-float-primary" aria-label={t.outlineEditTopic} title={t.outlineEditTopic} disabled={locked} onClick={() => beginEditTopic(sel)}>
+                        <span aria-hidden="true">{"✎"}</span><span className="km-docklab">{t.floatEdit}</span>
+                      </button>
                       {selTopic.id !== 1 ? (
                         <>
                           <button
@@ -4619,7 +4657,7 @@ export function MindmapStudio() {
                                     openShape: () => setShapePopSel(sel),
                                     toggleCrosslink: () => toggleCrosslink(),
                                     openRail: () => openRail(),
-                                    delete: () => deleteSelected(),
+                                    delete: () => requestDeleteSelected(),
                                   }}
                                   onClose={() => setTbMenuSel(null)}
                                   locked={locked}
@@ -4724,7 +4762,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                             openShape: () => setShapePopSel(ctxMenu.id),
                             toggleCrosslink: () => toggleCrosslink(),
                             openRail: () => openRail(),
-                            delete: () => deleteSelected(),
+                            delete: () => requestDeleteSelected(),
                           }}
                           onClose={closeCtxMenu}
                           locked={locked}
