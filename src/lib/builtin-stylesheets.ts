@@ -65,8 +65,16 @@ const EMBER_BRANCH: BranchColor[] = [
 // pass at level 4 (shadeByLevel darkens ×0.46; even pure black on the
 // level-4 shade of pure white is 4.56:1), so white text + darkened bg is
 // the minimal-change route the gate allows.
+// ADR 0122 (spec-exact Meadow): bg = border/line colour, tint = spec fill.
+// Three border hexes are the PO-S8 contrast replacements vs canvas #F1F5E6
+// (all >=3:1): #5E9E5A->#558e51 (3.52), #E58F65->#b77251 (3.42),
+// #D9A82E->#ae8625 (3.04). Blue #4A90B8 already >=3:1, kept. Text on tint is
+// the preset nodeText #26352E (>=7:1 on every tint), never white on bg.
 const MEADOW_BRANCH: BranchColor[] = [
-  { bg: "#3a6137", text: W }, { bg: "#305d77", text: W }, { bg: "#7c4d37", text: W }, { bg: "#6e5517", text: W },
+  { bg: "#558e51", text: "#26352e", tint: "#ddebd3" },
+  { bg: "#4a90b8", text: "#26352e", tint: "#d6e9f2" },
+  { bg: "#b77251", text: "#26352e", tint: "#f9e0d2" },
+  { bg: "#ae8625", text: "#26352e", tint: "#f7ebc4" },
 ];
 const LANTERN_BRANCH: BranchColor[] = [
   { bg: "#794f25", text: W }, { bg: "#2a615d", text: W }, { bg: "#894152", text: W }, { bg: "#56518b", text: W },
@@ -113,8 +121,8 @@ export const BUILTIN_STYLESHEETS: BuiltinStylesheet[] = [
   // designer root fill is carried by `root` (the root border/line colour,
   // as in every preset above), sub/selected text use nodeText, and corner
   // radii map to the nearest shape token (see ADR 0107 limitations).
-  { id: "meadow-wind", nameVi: "Gió đồng", nameEn: "Meadow wind", tone: "light", defaultShape: "rounded", mode: "outline", branchColors: MEADOW_BRANCH, branchStyle: { wMin: 1.5, wBase: 1.5, wMax: 3.4, jitter: true, labelOnLine: "all", labelMinDepth: 1, taper: true, asym: true, leafPad8: true, subtitleWrap2: true }, rootSolid: { bg: "#1f4d3a", text: "#ffffff" },
-    colors: { bg: "#f1f5e6", nodeBg: "#ffffff", nodeText: "#26352e", line: "#809279", root: "#2f6b5e", progress: "#809279", hullLine: "#2f6b5e", hullFill: "#ddebd3" } },
+  { id: "meadow-wind", nameVi: "Gió đồng", nameEn: "Meadow wind", tone: "light", defaultShape: "rounded", mode: "outline", branchColors: MEADOW_BRANCH, branchStyle: { wMin: 1.5, wBase: 1.5, wMax: 3.4, jitter: true, labelOnLine: "all", labelMinDepth: 1, taper: true, asym: true, leafPad8: true, subtitleWrap2: true, specExact: true, fillByDepth: { 1: "tint", 2: "tint", 3: "none" }, leafFill: "none", borderWidthByDepth: { 0: 0, 1: 2, 2: 1.5, 3: 1.5 }, radiiByDepth: { 0: [18, 18, 6, 6], 1: [13, 13, 5, 5], 2: [13, 13, 5, 5] }, edgeWidthByDepth: { 2: 2.5, 3: 1.5, 4: 1.5, 5: 1.5, 6: 1.5 }, shelfByDepth: { 1: { thickness: 2, minWidth: 60, pad: 0, horizontal: true }, 2: { thickness: 2.5, minWidth: 8, pad: 8, horizontal: true }, 3: { thickness: 1.5, minWidth: 8, pad: 8, horizontal: true }, 4: { thickness: 1.5, minWidth: 8, pad: 8, horizontal: true }, 5: { thickness: 1.5, minWidth: 8, pad: 8, horizontal: true }, 6: { thickness: 1.5, minWidth: 8, pad: 8, horizontal: true } }, selectionUnderline: true }, rootSolid: { bg: "#2f6b5e", text: "#fffdf2" },
+    colors: { bg: "#f1f5e6", nodeBg: "#ffffff", nodeText: "#26352e", line: "#809279", root: "#2f6b5e", progress: "#809279", hullLine: "#2f6b5e", hullFill: "#ddebd3", subColor: "#5b6b61", selectionColor: "#e4572e" } },
   { id: "lantern-night", nameVi: "Đèn lồng đêm", nameEn: "Lantern night", tone: "dark", defaultShape: "pill", mode: "outline", branchColors: LANTERN_BRANCH, branchStyle: { wMin: 2, wBase: 2, wMax: 3, jitter: true, family: "lantern", dashLeaf: true, asym: true, leafPad8: true, subtitleWrap2: true },
     colors: { bg: "#1c1626", nodeBg: "#2a2236", nodeText: "#f6ebd6", line: "#7c6a88", root: "#c8392f", progress: "#7c6a88", hullLine: "#c8392f", hullFill: "#3b2616" } },
   { id: "toy-room", nameVi: "Phòng đồ chơi", nameEn: "Toy room", tone: "light", defaultShape: "pill", mode: "outline", branchColors: TOY_BRANCH, branchStyle: { wMin: 3, wBase: 3, wMax: 4.5, jitter: true, family: "toy", jointColor: "#f6c453", leafPad8: true, subtitleWrap2: true },

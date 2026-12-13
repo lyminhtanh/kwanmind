@@ -271,7 +271,7 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
     if (g.ornament?.kind === "star") { const sp = starPoints(g.ornament.at, g.ornament.r); const d = sp.map((q,i)=>`${i?"L":"M"}${q.x.toFixed(1)} ${(H-q.y).toFixed(1)}`).join("") + "Z"; page.drawSvgPath(d, { color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 }); }
     else if (g.ornament?.kind === "diamond") { const dp = diamondPoints(g.ornament.at, g.ornament.r); const d = dp.map((q,i)=>`${i?"L":"M"}${q.x.toFixed(1)} ${(H-q.y).toFixed(1)}`).join("") + "Z"; page.drawSvgPath(d, { color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 }); }
     else if (g.ornament) page.drawCircle({ x: g.ornament.at.x, y: H - g.ornament.at.y, size: g.ornament.r, color: rgb(lineRgb.r, lineRgb.g, lineRgb.b), opacity: 0.85 });
-    if (g.shelf) strokePolyline([{ x: g.shelf.x1, y: H - g.shelf.y1 }, { x: g.shelf.x2, y: H - g.shelf.y2 }], hexRgb(connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)), g.width, 1);
+    if (g.shelf) strokePolyline([{ x: g.shelf.x1, y: H - g.shelf.y1 }, { x: g.shelf.x2, y: H - g.shelf.y2 }], hexRgb(connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)), g.shelf.thickness ?? g.width, 1);
   }
 
   for (const link of state.links) {

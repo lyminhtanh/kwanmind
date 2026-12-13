@@ -6,7 +6,7 @@ import {
   branchWidth,
   connectorGeometry,
   isLabelOnLine,
-  jitterFor,
+  jitterFor, hash01, TAPER_SAMPLES,
   shelfSegment,
   treeDepths,
   visibleDescendantCounts,
@@ -301,7 +301,7 @@ test("ADR 0109: outline endpoints are p0/p3 offset corners, centreline endpoints
   assert.deepEqual(mid(pts[n-1], pts[n]), g.p3);
   assert.deepEqual(g.p0,{x:100,y:20}); // auto anchor root right edge
   const d0=Math.hypot(pts[0].x-g.p0.x, pts[0].y-g.p0.y); assert.ok(d0>g.taper.wRoot/2*0.7 && d0<g.taper.wRoot/2*1.35); // uneven edge swell
-  assert.deepEqual(taperOutline(g,g.taper.wRoot,g.taper.wTip), g.taper); // pure/deterministic
+  assert.deepEqual(taperOutline(g,g.taper.wRoot,g.taper.wTip,TAPER_SAMPLES, hash01("meadow-wind:7:taperPhase")*Math.PI*2), g.taper); // pure/deterministic (seeded phase, ADR 0122)
   assert.ok(g.taper.d.startsWith("M") && g.taper.d.endsWith("Z"));
   assert.equal(taperPath(pts), g.taper.d);
 });
