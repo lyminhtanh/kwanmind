@@ -17,7 +17,7 @@ import {type LibraryState} from "@/lib/library";
 import {cloneState, rootsOf} from "@/lib/tree";
 import {blankState, libraryFromMap, mapTitle, sampleLibrary, sampleState} from "@/lib/sample";
 import { loadShareList } from "@/lib/share-list";
-import {childrenOf, hiddenDescendantCount, getTopic, treeNavTarget, topicSubtreeText} from "@/lib/tree";
+import {childrenOf, hiddenDescendantCount, getTopic, treeNavTarget, visibleNavTarget, topicSubtreeText} from "@/lib/tree";
 import {setTopicImage, addAttachment, removeAttachment} from "@/lib/node-media";
 import {normalizeTopicColor, topicColorDimmedIds, type TopicColor} from "@/lib/topic-color";
 import { boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, fitView, MANUAL_MIN_ZOOM, clampManualZoom, stepManualZoom, isOverviewZoom } from "@/lib/fit";
@@ -1080,6 +1080,10 @@ export function MindmapStudio() {
   const probeSystemClip = useCallback(async () => { try { const txt = await navigator.clipboard?.readText(); setSysClipOk(!!(txt && parseTopicClipboard(txt))); } catch { /* permission denied: rely on in-tab memory, no error */ } }, []);
   const { morePage, setMorePage, displayOpen, moreOpen, displayRowRef, backBtnRef, closeMore, backToMore, tbMenuSel, setTbMenuSel, tbMenuOpen, ctxMenu, setCtxMenu, ctxMenuOpen, closeCtxMenu, openCtxMenu, emptyCtxMenu, setEmptyCtxMenu, emptyCtxOpen, closeEmptyCtxMenu, openEmptyCtxMenu, emptyLongPressRef, cancelEmptyLongPress, nodeLongPressRef, ctxRef, iconPopSel, setIconPopSel, iconPopOpen, shapePopSel, setShapePopSel, shapePopOpen } = useMenus({ sel, multi, editing, presentation, learnHint, probeSystemClip, pick, setSession, canvasRef, zoomRef, panRef });
   const lastNodeTapRef = useRef<{ id: number; t: number; x: number; y: number } | null>(null);
+  // Touch/QA A7: a long-press that already opened the node menu leaves its
+  // drag-start here, so a continued slide closes the menu and restarts the
+  // node drag instead of dying on the aborted first drag.
+  const lpDragRef = useRef<{ pointerId: number; nodeId: number; x: number; y: number } | null>(null);
   const canPasteAny = !!topicClip || sysClipOk;
   useEffect(() => { const onFocus = () => void probeSystemClip(); window.addEventListener("focus", onFocus); document.addEventListener("visibilitychange", onFocus); return () => { window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); }; }, [probeSystemClip]);
   useEffect(() => { if (!clipNotice) return; const id = setTimeout(() => setClipNotice(null), 4000); return () => clearTimeout(id); }, [clipNotice]);
@@ -1504,14 +1508,40 @@ export function MindmapStudio() {
         e.preventDefault();
         beginEditSelected();
       } else if (
-        view === "map" && inStage &&
+        view === "map" &&
+        !paletteOpen && !frOpen && !libOpen && !displayOpen &&
+        !moreOpen && !tbMenuOpen && !iconPopOpen &&         !guideOpen && !cloudConfirm && !ctxMenu && !emptyCtxMenu && !railOpen &&
         (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") &&
         !e.metaKey && !e.ctrlKey && !e.altKey
       ) {
+        // QA A5/A8: arrows work whenever focus is not in a text field (the
+        // guard above already returned for inputs/editing) — not only when
+        // focus sits inside the stage. Up/Down move in visible reading
+        // order; Right on a collapsed node expands it, Left on an expanded
+        // branch collapses it, otherwise Right/Left step child/parent.
+        // DOM focus follows the selection so the next key stays inStage.
         e.preventDefault();
-        setFbArmedId(treeNavTarget(map, sel, e.key as "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown"));
-        pickByKeyboard(e.key as "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown");
-      } else if (e.key === "Tab") {
+        const navKey = e.key as "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown";
+        const selNode = getTopic(map, sel);
+        const focusNodeEl = (id: number) => requestAnimationFrame(() => {
+          document.querySelector<HTMLElement>(`[data-node-id="${id}"]`)?.focus({ preventScroll: true });
+        });
+        if (navKey === "ArrowRight" && selNode?.collapsed && childrenOf(map, sel).length > 0) {
+          commit(setCollapsed(map, sel, false));
+          focusNodeEl(sel);
+        } else if (navKey === "ArrowLeft" && selNode && !selNode.collapsed && childrenOf(map, sel).length > 0) {
+          commit(setCollapsed(map, sel, true));
+          focusNodeEl(sel);
+        } else {
+          const targetId = visibleNavTarget(displayMap, sel, navKey, maxLevel);
+          setFbArmedId(targetId);
+          pick(targetId);
+          focusNodeEl(targetId);
+        }
+      } else if (e.key === "Tab" && view === "map" && !railOpen && !paletteOpen && !frOpen && !libOpen && !displayOpen && !moreOpen && !tbMenuOpen && !iconPopOpen && !guideOpen && !cloudConfirm && !ctxMenu && !emptyCtxMenu) {
+        // QA A8: Tab = add child (existing convention, also shown in the
+        // command palette). preventDefault keeps Tab out of any hidden
+        // new-topic field; Tab inside a real text field never reaches here.
         e.preventDefault();
         addChildAndEdit(sel);
       } else if (e.key === "Enter" && sel !== 1) {
@@ -2138,6 +2168,7 @@ export function MindmapStudio() {
       const lp = { id: e.pointerId, nodeId: node.id, x: e.clientX, y: e.clientY, el: e.currentTarget as HTMLElement, timer: undefined as unknown as ReturnType<typeof setTimeout> };
       lp.el.classList.add("km-lp-pending");
       lp.timer = setTimeout(() => {
+        lpDragRef.current = { pointerId: e.pointerId, nodeId: node.id, x: lp.x, y: lp.y };
         nodeLongPressRef.current = null;
         lp.el.classList.remove("km-lp-pending");
         dragAbortRef.current?.();
@@ -2402,6 +2433,33 @@ export function MindmapStudio() {
       nodeLongPressRef.current.el.classList.remove("km-lp-pending");
       nodeLongPressRef.current = null;
     }
+    // QA A7: the long-press already opened the menu (finger held ~900ms,
+    // then slid). A continued slide past the threshold means "drag this
+    // node", not "open the menu": close it and restart the node drag from
+    // the original touch point; dropping on a new parent then asks to
+    // confirm (#515) exactly like a mouse drag.
+    const lpDrag = lpDragRef.current;
+    if (lpDrag && lpDrag.pointerId === e.pointerId && ctxMenu?.id === lpDrag.nodeId && Math.hypot(e.clientX - lpDrag.x, e.clientY - lpDrag.y) > 10) {
+      lpDragRef.current = null;
+      setCtxMenu(null);
+      const restartIds = multi.includes(lpDrag.nodeId) && multi.length > 1 ? multi : [lpDrag.nodeId];
+      pick(lpDrag.nodeId);
+      startNodeDrag({
+        start: { ids: restartIds, startX: lpDrag.x, startY: lpDrag.y, dx: 0, dy: 0, moved: false },
+        zoomLevel, mode, map, displayMap, maxLevel, dragRef, dragAbortRef, setDrag, setSession, learnHint,
+        requestReparentConfirm: (req) => {
+          const topic = getTopic(map, req.ids[0]); const target = getTopic(map, req.targetId);
+          if (!topic || !target) return false;
+          setPendingMoveConfirm({ topicName: textOf(topic), targetName: textOf(target), kind: "canvas", drop: req });
+          return true;
+        },
+        showMoveToast: () => {
+          if (moveToastTimer.current) clearTimeout(moveToastTimer.current);
+          setMoveToast(true);
+          moveToastTimer.current = setTimeout(() => setMoveToast(false), 8000);
+        },
+      });
+    }
     if (locked && lockDownRef.current && Math.hypot(e.clientX - lockDownRef.current.x, e.clientY - lockDownRef.current.y) > 6) {
       noteLockAttempt();
       lockDownRef.current = null;
@@ -2462,6 +2520,7 @@ export function MindmapStudio() {
       nodeLongPressRef.current.el.classList.remove("km-lp-pending");
       nodeLongPressRef.current = null;
     }
+    if (lpDragRef.current?.pointerId === e.pointerId) lpDragRef.current = null;
     stagePointersRef.current.delete(e.pointerId);
     const pinch = pinchRef.current;
     if (pinch && pinch.ids.includes(e.pointerId)) {
@@ -4726,7 +4785,7 @@ export function MindmapStudio() {
                       style={{ left: fbLeft, top: fbTop, opacity: fbMeasured ? undefined : 0, pointerEvents: fbMeasured ? undefined : "none" }}
                       onDoubleClick={(e) => e.stopPropagation()}
                     >
-                      <button className="km-float-primary" aria-label={t.child} title={t.child} disabled={locked} onClick={() => addChildAndEdit(sel)}>
+                      <button className="km-float-primary" aria-label={t.child} title={`${t.child} (Tab)`} disabled={locked} onClick={() => addChildAndEdit(sel)}>
                         <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.floatChild}</span>
                       </button>
                       <button className="km-float-edit" aria-label={t.outlineEditTopic} title={t.outlineEditTopic} disabled={locked} onClick={() => beginEditTopic(sel)}>
@@ -4744,7 +4803,7 @@ export function MindmapStudio() {
                             <span aria-hidden="true">{"◎"}</span><span className="km-docklab">{t.branchFocus}</span>
                           </button>
                           {!narrow480 ? (
-                          <button aria-label={t.sibling} title={t.sibling} disabled={locked} onClick={() => addSiblingAndEdit(sel)}>
+                          <button aria-label={t.sibling} title={`${t.sibling} (Enter)`} disabled={locked} onClick={() => addSiblingAndEdit(sel)}>
                             <span aria-hidden="true">{"⊕"}</span><span className="km-docklab">{t.floatSibling}</span>
                           </button>
                           ) : null}
