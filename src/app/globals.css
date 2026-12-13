@@ -1004,6 +1004,19 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 .km-share-readonly .km-lockchip { top: auto; bottom: var(--km-toast-clear); }
 .km-share-readonly .km-morebtn .km-easy-label { font-size: var(--text-easy); }
 .km-share-readonly .km-scaleval-btn { font-size: var(--text-easy); }
+/* Verify-B mobile residuals: Present bar must wrap inside 360/390 (Exit never
+   clipped), and the header More button stays a >=48px / 17px target. */
+@media (max-width: 640px) {
+  .km-present-bar { width: calc(100vw - var(--space-md) * 2); max-width: calc(100vw - var(--space-md) * 2); box-sizing: border-box; }
+  .km-present-meta { flex-wrap: wrap; white-space: normal; justify-content: center; text-align: center; min-width: 0; }
+  .km-present-meta > * { min-width: 0; overflow-wrap: anywhere; }
+  .km-present-controls { flex-wrap: wrap; width: 100%; }
+  .km-present-controls button { flex: 0 1 auto; }
+  .km-present-controls button.km-present-exit { flex: 1 1 auto; }
+  .km-share-readonly .km-top .km-morebtn { min-width: var(--control-min); min-height: var(--control-min); width: auto; height: auto; padding-inline: var(--space-sm); }
+  .km-share-readonly .km-top .km-morebtn .km-easy-label, .km-share-readonly .km-top .km-morebtn .km-more-label { display: block; font-size: var(--text-easy); }
+  .km-share-readonly .km-top .km-mapname, .km-share-readonly .km-top .km-mapname-btn, .km-share-readonly .km-top .km-mapname-text { min-width: 0; }
+}
 @media (max-width: 640px) {
   .km-top .km-seg { gap: var(--space-sm); }
   .km-top .km-seg button { min-height: var(--control-min); font-size: var(--text-easy); padding-inline: var(--space-sm); }
