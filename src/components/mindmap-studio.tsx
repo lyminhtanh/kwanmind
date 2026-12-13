@@ -8,7 +8,7 @@ import { parseStoredPomodoro } from "@/features/pomodoro/storage";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
 import type { MapState, Topic } from "@/lib/types";
-import { activeEntry, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, withActiveState, effectiveShape, normalizePresetStampedShapes } from "@/lib/mindmap";
+import { activeEntry, addLang, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, withActiveState, effectiveShape, normalizePresetStampedShapes } from "@/lib/mindmap";
 import {autoLayout} from "@/lib/auto-layout";
 import {topDownLayout} from "@/lib/topdown-layout";
 import {balancedLayout} from "@/lib/balanced-layout";
@@ -5254,7 +5254,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             parentLevel={getTopic(map, selected?.parent ?? 0)?.level ?? 1}
             definition={selected?.def[curLang] ?? ""}
             curLang={curLang}
-            langs={map.langs}
+            langs={[...new Set([...map.langs, "vi", "en"])]}
             rows={asideRows}
             onLevelChange={(level) => {
               if (selected) commit(setLevel(map, selected.id, level));
@@ -5278,7 +5278,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             onDefinitionChange={(value) => {
               if (selected) changeDefinitionDraft(value);
             }}
-            onLangChange={setCurLang}
+            onLangChange={(lang) => { if (!locked && !map.langs.includes(lang)) commit(addLang(map, lang)); setCurLang(lang); }}
             onJump={goToTopic}
             iconValue={selected?.icon ?? null}
             dueValue={selected?.due ?? null}
