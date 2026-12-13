@@ -986,6 +986,8 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 }
 /* B-mobile share recipient (2026-12-13): view-only, own sample canvas hidden behind share, >=17px banner, >=48px targets. */
 .km-share-banner { margin-bottom: var(--space-md); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-md); background: var(--surface); color: var(--ink); font-size: var(--text-easy); }
+/* ADR 0122: while a shared map is presenting, its read-only banner/canvas stay hidden behind Present mode. */
+.km-main.presenting .km-share-banner, .km-main.presenting .km-share-canvas { display: none; }
 .km-share-banner .km-hint { color: var(--ink); font-size: var(--text-easy); }
 .km-share-banner strong { font-size: var(--text-easy); }
 .km-share-save { min-height: var(--control-min); min-width: var(--control-min); font-size: var(--text-easy); font-weight: 600; padding-inline: var(--space-md); }
