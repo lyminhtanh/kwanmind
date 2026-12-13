@@ -332,7 +332,7 @@ export function MindmapStudio() {
   const frReturnRef = useRef<HTMLElement | null>(null);
   const [defFocused, setDefFocused] = useState(false);
   // First-open welcome line (ADR 0049): device-local seen state, separate from hint counts.
-  const [sampleChipClosed, setSampleChipClosed] = useState(false);
+  const [pendingMoveConfirm, setPendingMoveConfirm] = useState<null | {topicName:string;targetName:string;kind:"canvas";drop:{ids:number[];targetId:number|null;dx:number;dy:number;free:boolean;reorderBeforeId:number|null}} | {topicName:string;targetName:string;kind:"outline";id:number;targetId:number}>(null);
   const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => {
     try { return welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY)); } catch { return false; }
   });
@@ -560,7 +560,7 @@ export function MindmapStudio() {
   // Tapping empty canvas or opening any other overlay clears the arm; the
   // selection itself is untouched.
   const [fbArmedId, setFbArmedId] = useState<number | null>(null);
-  const [rootMargin, setRootMargin] = useState({ l: 0, t: 0 });
+  const [rootMargin, setRootMargin] = useState({ l: 0, t: 0, b: 0 });
   const dragRef = useRef<DragState | null>(null);
   const dragAbortRef = useRef<(() => void) | null>(null);
 
@@ -609,7 +609,7 @@ export function MindmapStudio() {
   };
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing the centreRoot margin on zoom change
-    setRootMargin({ l: 0, t: 0 });
+    setRootMargin({ l: 0, t: 0, b: 0 });
     zoomRef.current = zoomLevel;
     const stage = stageRef.current;
     const pend = pendingScrollRef.current;
@@ -1560,7 +1560,7 @@ export function MindmapStudio() {
   // stage bottom, so narrow canvases need extra bottom scroll room or the
   // lowest nodes can never be scrolled clear of the dock.
   // Narrow: the mobile floatbar docks above the dock (ADR 0060), so scroll room must clear both overlays.
-  const canvasBottomPad = dockH + 16 + (narrow480 ? 64 : 0) + (active.id === "sample" && view === "map" ? 160 : 0);
+  const canvasBottomPad = dockH + 16 + (narrow480 ? 64 : 0);
   const canvasH =
     Math.max(320, ...sizedVisible.map((n) => n.y + n.height + canvasBottomPad)) +
     (editing !== null ? kbInset : 0);
@@ -1636,17 +1636,16 @@ export function MindmapStudio() {
     // load. While the Bản mẫu is open, reserve the chip's band (measured from
     // the DOM, so it tracks the token-driven CSS) in the bottom inset; the
     // matching canvasBottomPad room above keeps the fit scroll unclamped.
-    let bottomInset = dockHRef.current + 16;
-    if (active.id === "sample" && view === "map" && !focusMode && !presentation) {
-      const chip = stage.ownerDocument.querySelector(".km-samplechip");
-      if (chip) {
-        const sr = stage.getBoundingClientRect();
-        const cr = chip.getBoundingClientRect();
-        bottomInset = Math.max(bottomInset, sr.bottom - cr.top + 40);
-      } else {
-        bottomInset += 160;
-      }
-    }
+    // Measure the dock live: dockHRef still holds its 72px default until the
+    // ResizeObserver fires, and a first-load fit against that stale value
+    // under-reserves the bottom inset (the removed sample chip's band used
+    // to mask this by dominating the inset).
+    const liveDockH = stage.ownerDocument.querySelector(".km-dockw")?.getBoundingClientRect().height;
+    // +32: when the scaled canvas is shorter than the stage, flex centring
+    // adds a marginFor() y-shift the clamped scroll cannot cancel; reserving
+    // one top-inset of extra bottom room keeps the fitted tree inside the
+    // safe area instead of spilling ~half that shift under the dock.
+    const bottomInset = (liveDockH && liveDockH > 0 ? liveDockH : dockHRef.current) + 16 + 32;
     const fit = fitView(treeBounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: bottomInset });
     lastFitZoomRef.current = fit.zoom;
     zoomRef.current = fit.zoom;
@@ -1683,7 +1682,8 @@ export function MindmapStudio() {
     });
     const bounds = boundsOfSized(subset);
     if (!bounds) return false;
-    const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: dockHRef.current + 16 });
+    const liveDockH2 = stage.ownerDocument.querySelector(".km-dockw")?.getBoundingClientRect().height;
+    const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: (liveDockH2 && liveDockH2 > 0 ? liveDockH2 : dockHRef.current) + 16 });
     const zoom = Math.min(1, Math.max(fit.zoom));
     lastFitZoomRef.current = null;
     zoomRef.current = zoom;
@@ -2060,7 +2060,7 @@ export function MindmapStudio() {
       // Add a temporary wrapper margin for the shortfall (cleared on zoom/fit).
       const needL = stage.clientWidth / 2 - (m.x + (root.x + rs.width / 2) * z - stage.scrollLeft);
       const needT = stage.clientHeight / 2 - (m.y + (root.y + rs.height / 2) * z - stage.scrollTop);
-      setRootMargin({ l: Math.max(0, needL), t: Math.max(0, needT) });
+      setRootMargin({ l: Math.max(0, needL), t: Math.max(0, needT), b: 0 });
       // The margin shifts content by max(0,need), so the scroll target must
       // include it (previously assumed scroll≈0, broken by centre-keeping zoom).
       stage.scrollTo({
@@ -2077,7 +2077,17 @@ export function MindmapStudio() {
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
       const h = el.getBoundingClientRect().height;
-      if (h > 0) { dockHRef.current = h; setDockH((prev) => (Math.abs(prev - h) > 0.5 ? h : prev)); }
+      if (h > 0) {
+        const prev = dockHRef.current;
+        dockHRef.current = h;
+        setDockH((p) => (Math.abs(p - h) > 0.5 ? h : p));
+        // A first-load fit measured before this observer fired used a stale
+        // dock height; re-fit once the real height lands, while the view is
+        // still sitting exactly at the fit zoom (user zoom/pan untouched).
+        if (Math.abs(h - prev) > 0.5 && lastFitZoomRef.current !== null && Math.abs(zoomRef.current - lastFitZoomRef.current) < 1e-9 && stageRef.current) {
+          applyFitToStage(stageRef.current);
+        }
+      }
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -2210,6 +2220,12 @@ export function MindmapStudio() {
       setDrag,
       setSession,
       learnHint,
+      requestReparentConfirm: (req) => {
+        const topic = getTopic(map, req.ids[0]); const target = getTopic(map, req.targetId);
+        if (!topic || !target) return false;
+        setPendingMoveConfirm({ topicName: textOf(topic), targetName: textOf(target), kind: "canvas", drop: req });
+        return true;
+      },
       showMoveToast: () => {
         if (moveToastTimer.current) clearTimeout(moveToastTimer.current);
         setMoveToast(true);
@@ -2509,9 +2525,32 @@ export function MindmapStudio() {
     pickExpanded(id);
     setView("map");
     window.setTimeout(() => {
-      document
-        .querySelector(`[data-node-id="${id}"]`)
-        ?.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+      const el = document.querySelector(`[data-node-id="${id}"]`);
+      const stage = document.querySelector(".km-stage") as HTMLElement | null;
+      if (!el || !stage) return;
+      el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+      // scrollIntoView clamps at the scroll bounds: with the shortened
+      // canvas (sample pad removed) a bottom node stops ~190px below
+      // centre at max scroll. Add temporary bottom room (cleared on zoom,
+      // the centreRoot margin family) and re-centre into it; a node above
+      // centre gets the symmetric top push.
+      const nudge = (attempt: number) => {
+        const er = el.getBoundingClientRect();
+        const sr = stage.getBoundingClientRect();
+        const dy = sr.y + sr.height / 2 - (er.y + er.height / 2);
+        const dx = sr.x + sr.width / 2 - (er.x + er.width / 2);
+        if (dy > 4) {
+          setRootMargin((r) => ({ ...r, t: r.t + dy }));
+        } else if (dy < -4) {
+          setRootMargin((r) => ({ ...r, b: r.b - dy }));
+          el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+        }
+        if (dx > 4) {
+          setRootMargin((r) => ({ ...r, l: r.l + dx }));
+        }
+        if (attempt < 4) window.setTimeout(() => nudge(attempt + 1), 300);
+      };
+      window.setTimeout(() => nudge(0), 400);
     }, 60);
   };
   const jumpFirstSearchResult = () => {
@@ -2528,16 +2567,63 @@ export function MindmapStudio() {
     pick(id);
     if (view === "map") {
       window.setTimeout(() => {
-        document.querySelector(`[data-node-id="${id}"]`)?.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+        const el = document.querySelector(`[data-node-id="${id}"]`);
+        const stage = document.querySelector(".km-stage") as HTMLElement | null;
+        if (!el || !stage) return;
+        el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+        // scrollIntoView clamps at the scroll bounds: a node above centre
+        // after scrolling (short canvas, flex-centred) stays off-centre.
+        // Push the canvas down by the remaining shortfall (the temporary
+        // margin centreRoot uses; cleared on zoom) so the node can centre.
+        const nudge = (attempt: number) => {
+          const er = el.getBoundingClientRect();
+          const sr = stage.getBoundingClientRect();
+          const dy = sr.y + sr.height / 2 - (er.y + er.height / 2);
+          const dx = sr.x + sr.width / 2 - (er.x + er.width / 2);
+          if (dy > 4) {
+            setRootMargin((r) => ({ ...r, t: r.t + dy }));
+          } else if (dy < -4) {
+            // Node clamped below centre at max scroll: add temporary
+            // bottom room (cleared on zoom) then re-centre into it.
+            setRootMargin((r) => ({ ...r, b: r.b - dy }));
+            el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+          }
+          if (dx > 4) {
+            setRootMargin((r) => ({ ...r, l: r.l + dx }));
+          }
+          if (attempt < 4) window.setTimeout(() => nudge(attempt + 1), 300);
+        };
+        window.setTimeout(() => nudge(0), 400);
       }, 60); // ADR 0071: outline select in map view centres the node
     }
     if (view !== "map") {
       clearOutlineSearch();
       setView("map");
       window.setTimeout(() => {
-        document
-          .querySelector(`[data-node-id="${id}"]`)
-          ?.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+        const el = document.querySelector(`[data-node-id="${id}"]`);
+        const stage = document.querySelector(".km-stage") as HTMLElement | null;
+        if (!el || !stage) return;
+        el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+        // Same clamped-centre nudge as the map branch above.
+        const nudge = (attempt: number) => {
+          const er = el.getBoundingClientRect();
+          const sr = stage.getBoundingClientRect();
+          const dy = sr.y + sr.height / 2 - (er.y + er.height / 2);
+          const dx = sr.x + sr.width / 2 - (er.x + er.width / 2);
+          if (dy > 4) {
+            setRootMargin((r) => ({ ...r, t: r.t + dy }));
+          } else if (dy < -4) {
+            // Node clamped below centre at max scroll: add temporary
+            // bottom room (cleared on zoom) then re-centre into it.
+            setRootMargin((r) => ({ ...r, b: r.b - dy }));
+            el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+          }
+          if (dx > 4) {
+            setRootMargin((r) => ({ ...r, l: r.l + dx }));
+          }
+          if (attempt < 4) window.setTimeout(() => nudge(attempt + 1), 300);
+        };
+        window.setTimeout(() => nudge(0), 400);
       }, 60);
     }
   };
@@ -3202,10 +3288,6 @@ export function MindmapStudio() {
   }, [obEligible, obState.step]);
   const showWelcome = !sharedRecipientVisit && !welcomeSeen && !obActive && view === "map" && !focusMode && !presentation;
 
-  // Sample-map signpost (#7): unlike the dismissible welcome line, this label
-  // stays on the canvas while the bundled sample map is open, so nobody mistakes
-  // it for their own finished map; its button adds a topic in one tap (no double-tap).
-  const showSampleChip = !sharedRecipientVisit && !sampleChipClosed && active.id === "sample" && view === "map" && !focusMode && !presentation;
   const selTopic = selected;
   const ctxTopic = ctxMenu ? getTopic(map, ctxMenu.id) : undefined;
   const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
@@ -4286,7 +4368,7 @@ export function MindmapStudio() {
                   }
                 }}
               >
-                <div className="km-center" style={{ marginLeft: rootMargin.l || undefined, marginTop: rootMargin.t || undefined }}>
+                <div className="km-center" style={{ marginLeft: rootMargin.l || undefined, marginTop: rootMargin.t || undefined, marginBottom: rootMargin.b || undefined }}>
                 <div
                   ref={canvasRef}
                   className="km-canvas"
@@ -4618,11 +4700,9 @@ export function MindmapStudio() {
                       style={{ left: fbLeft, top: fbTop, opacity: fbMeasured ? undefined : 0, pointerEvents: fbMeasured ? undefined : "none" }}
                       onDoubleClick={(e) => e.stopPropagation()}
                     >
-                      {showSampleChip && selTopic.id === 1 ? null : (
                       <button className="km-float-primary" aria-label={t.child} title={t.child} disabled={locked} onClick={() => addChildAndEdit(sel)}>
                         <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.floatChild}</span>
                       </button>
-                      )}
                       <button className="km-float-edit" aria-label={t.outlineEditTopic} title={t.outlineEditTopic} disabled={locked} onClick={() => beginEditTopic(sel)}>
                         <span aria-hidden="true">{"✎"}</span><span className="km-docklab">{t.floatEdit}</span>
                       </button>
@@ -5023,7 +5103,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onAddChild={sharedMap ? undefined : (id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang, undefined, null); if (r.id < 0) return -1; commit(r.state); return r.id; }}
                 onIndent={sharedMap ? undefined : (id, value) => { if (locked) return false; const par = outlineIndentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
                 onOutdent={sharedMap ? undefined : (id, value) => { if (locked) return false; const par = outlineOutdentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
-                onMove={sharedMap ? undefined : (id, targetId) => { if (!locked) { commit(applyOutlineDrop(map, id, targetId)); learnHint("grip"); } }}
+                onMove={sharedMap ? undefined : (id, targetId) => { if (locked) return; const topic = getTopic(map, id); const target = getTopic(map, targetId); if (topic && target && topic.parent !== target.parent) { setPendingMoveConfirm({ topicName: textOf(topic), targetName: textOf(target), kind: "outline", id, targetId }); learnHint("grip"); return; } commit(applyOutlineDrop(map, id, targetId)); learnHint("grip"); }}
                 onEditStart={() => learnHint("doubletap")}
                 onGripEngage={() => bumpGripSeq()}
                 lockedNote={t.blockedLockedNote}
@@ -5280,6 +5360,19 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           </div>
         </div>
       ) : null}
+      {pendingMoveConfirm ? (
+        <div className="km-helpwrap">
+          <button className="km-helpscrim" aria-label={t.cancel} onClick={() => setPendingMoveConfirm(null)} />
+          <div className="km-help km-confirm" role="alertdialog" aria-modal="true" aria-label={t.moveConfirmTitle} data-testid="move-confirm-dialog">
+            <b>{t.moveConfirmTitle}</b>
+            <p>{t.moveConfirmBody.replace("{topic}", pendingMoveConfirm.topicName).replace("{target}", pendingMoveConfirm.targetName)}</p>
+            <div className="km-confirmrow">
+              <button autoFocus onClick={() => setPendingMoveConfirm(null)}>{t.cancel}</button>
+              <button onClick={() => { const pm = pendingMoveConfirm; setPendingMoveConfirm(null); if (pm.kind === "canvas") { applyDropSession(pm.drop); } else { commit(applyOutlineDrop(map, pm.id, pm.targetId)); } }}>{t.confirmBtn}</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {!guideOpen && !focusMode ? (
         <button
           type="button"
@@ -5460,17 +5553,6 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           <span>{pdfError}</span>
         </div>
       ) : null}
-      {showSampleChip ? (
-        <div className="km-samplechip" role="status">
-          <span className="km-samplechip-text">{t.sampleMapLabel}</span>
-          <button type="button" className="km-samplechip-btn" disabled={locked} onClick={() => { markWelcome("acted"); addChildAndEdit(sel); }}>
-            {t.addFirstTopic}
-          </button>
-          <button type="button" className="km-samplechip-close" aria-label={t.closePanel} onClick={() => { setSampleChipClosed(true); if (obStateRef.current.step === "sample") void runObEvent({ type: "DISMISS_SAMPLE" }); }}>
-            <span aria-hidden="true">{"×"}</span> {t.obSampleClose}
-          </button>
-        </div>
-      ) : null}
       {obActive ? (
         <OnboardingCard
           state={obState}
@@ -5506,7 +5588,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         activeHint={activeHint}
         candidateSig={candidate?.sig ?? null}
         focusMode={focusMode}
-        suppressForSampleChild={Boolean(activeHint && showSampleChip && activeHint.id === "child")}
+        suppressForSampleChild={false}
         t={t}
         onDismiss={dismissHint}
       />

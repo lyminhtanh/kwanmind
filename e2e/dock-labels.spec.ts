@@ -53,13 +53,11 @@ test("overflow (⋯) menu stays inside a short viewport and scrolls internally (
   expect(overflowY).toBe("auto");
 });
 
-test("sample map: only the sample-chip CTA asks to add the first topic (audit A mục 8)", async ({ page }) => {
+test("sample map: no sample-chip guide; root floatbar offers adding a child topic", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".km-samplechip")).toBeVisible();
-  await expect(page.locator(".km-samplechip-btn")).toContainText(/Thêm Chủ đề của bạn vào Bản đồ mẫu/);
-  // The root floatbar's competing "+ Add child topic" CTA stays hidden while
-  // the sample chip is shown; other topics keep theirs.
-  await expect(page.locator(".km-floatbar button[aria-label='＋ Chủ đề con']")).toHaveCount(0);
+  await expect(page.locator(".km-samplechip")).toHaveCount(0);
+  await page.locator('[data-node-id="1"]').click();
+  await expect(page.locator(".km-floatbar").getByRole("button", { name: /Chủ đề con/ })).toBeVisible();
 });
 
 test("narrow viewport: one-row PO-M2 dock, Redo in Thu phóng popover, no horizontal scroll, ≥48px targets", async ({ page }) => {
