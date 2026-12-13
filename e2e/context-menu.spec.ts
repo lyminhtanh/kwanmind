@@ -1,4 +1,21 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+// At 360px the first-load Fit can land the target node under the onboarding
+// card / sample chip (both intercept clicks). Dismiss those overlays the way
+// a user would, and wait for the stage to settle, before aiming at the node.
+async function dismissOverlays(page: Page) {
+  await expect(page.locator(".km-stage")).toBeVisible();
+  // The onboarding card mounts a beat after the stage; wait for it, then
+  // close through its steps until it is gone.
+  const card = page.getByTestId("onboarding-card");
+  await card.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+  for (let i = 0; i < 6 && (await card.isVisible().catch(() => false)); i++) {
+    await page.getByTestId("onboarding-close").click();
+    await card.waitFor({ state: "hidden", timeout: 2000 }).catch(() => {});
+  }
+  const chipClose = page.locator(".km-samplechip-close");
+  if (await chipClose.isVisible().catch(() => false)) await chipClose.click();
+}
 
 test("right-click a canvas node opens the shared floatbar command list at the cursor, Esc closes and refocuses the node", async ({ page }) => {
   await page.goto("/");
@@ -128,6 +145,7 @@ test("mobile 360px: right-click ctx menu near the bottom stays in viewport and s
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await dismissOverlays(page);
   const node = page.locator('[data-node-id="2"]');
   await expect(node).toBeVisible();
   await node.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
@@ -238,6 +256,7 @@ test("mobile 360px: tap outside the node context menu closes it; tap inside its 
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await dismissOverlays(page);
   const node = page.locator('[data-node-id="2"]');
   await expect(node).toBeVisible();
   await node.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
