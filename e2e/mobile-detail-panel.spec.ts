@@ -46,6 +46,24 @@ test("mobile 360px: VI-only definition hints EN->VI switch, secondary folded, la
   expect(levelBox!.y).toBeGreaterThanOrEqual(segBox!.y + segBox!.height - 1);
 });
 
+test("breadcrumb hidden on mobile 360px, visible on desktop 1440px (detail panel)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  await page.locator(".km-node").first().waitFor();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  const rail = page.locator(".km-rail");
+  await expect(rail).toBeVisible();
+  await expect(rail.locator(".km-railcrumbs")).toBeHidden();
+  // Other railhead controls move up into the vacated row space / stay usable.
+  await expect(rail.locator(".km-railclose")).toBeVisible();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(300);
+  await expect(rail.locator(".km-railcrumbs")).toBeVisible();
+});
+
 test("mobile outline: explicit Ngăn chi tiết open lands inside viewport after transition", async ({ page }) => {
   for (const vp of [{ width: 360, height: 740 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(vp);
