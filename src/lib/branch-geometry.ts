@@ -69,6 +69,12 @@ export interface BranchStyle {
   borderWidthByDepth?: Partial<Record<number, number>>;
   /** Data-only tilt (deg) for Steamboat geometric tilt; renderers in PR-0 do not rotate boxes by this field alone. */
   tiltDeg?: number;
+  /** ADR 0122 Meadow: fixed edge width by depth (d2=2.5 secondary, d3+=1.5 tertiary); absent = descendant-count width. */
+  edgeWidthByDepth?: Partial<Record<number, number>>;
+  /** ADR 0122 Meadow: shelf/underline spec by depth (horizontal, label-width based). */
+  shelfByDepth?: Partial<Record<number, { thickness: number; minWidth: number; pad: number; horizontal?: boolean }>>;
+  /** ADR 0122 Meadow: selection is a 3px underline (not an outline ring). */
+  selectionUnderline?: boolean;
 }
 
 export type DepthFillKind = "tint" | "solid" | "nodeBg" | "none";
@@ -271,7 +277,7 @@ export interface ConnectorGeometry {
   jitter: BranchJitter;
   /** Lat B shelf under an on-the-line label (same module for all renderers);
    *  absent unless the caller says this child renders on the line. */
-  shelf?: { x1: number; y1: number; x2: number; y2: number };
+  shelf?: { x1: number; y1: number; x2: number; y2: number; thickness?: number };
   /** Lat C shape: cubic (default/lat A-B), straight (HQ), jointed polyline (Toy). */
   kind: "cubic" | "straight" | "jointed" | "wobbly";
   /** Toy ball joints: the knee point(s) only (ADR 0115); gold when jointColor set. */
@@ -302,7 +308,17 @@ export interface TaperOutline {
 /** Shelf segment at the end of a branch (§2): under the label, length scaled
  *  by the §3 length jitter and tilted by the angle jitter. Pure in
  *  (child rect, jitter) — screen/PNG/PDF share it. */
-export function shelfSegment(child: Rect, j: BranchJitter): { x1: number; y1: number; x2: number; y2: number } {
+export function shelfSegment(child: Rect, j: BranchJitter, spec?: { thickness: number; minWidth: number; pad: number; horizontal?: boolean }): { x1: number; y1: number; x2: number; y2: number; thickness?: number } {
+  if (spec) {
+    // Label width approximation: node rect minus side padding (12px each side
+    // in the renderers) minus `pad` beyond the text. d1 min 60 (spec); d3+
+    // text+8 => pad 16 total in-rect (rect-24+8). Horizontal per spec.
+    const labelW = Math.max(0, child.width - 24);
+    const len = Math.max(spec.minWidth, labelW + spec.pad);
+    const x1 = child.x + 12;
+    const y1 = child.y + child.height - 8;
+    return { x1, y1, x2: x1 + len, y2: y1, thickness: spec.thickness };
+  }
   const avail = Math.max(24, child.width - 24);
   const len = Math.min(avail, Math.max(24, avail * Math.min(1, 0.85 * j.len + 0.1)));
   const x1 = child.x + 12;
@@ -374,7 +390,7 @@ export function connectorGeometry(args: {
     p1 = jitteredControl(mid, p1, jEff);
     p2 = jitteredControl(mid, p2, jEff);
   }
-  let width = branchWidth(args.style, args.descendantCount);
+  let width = (args.childDepth !== undefined && args.style.edgeWidthByDepth?.[args.childDepth] !== undefined) ? args.style.edgeWidthByDepth[args.childDepth]! : branchWidth(args.style, args.descendantCount);
   let kind: ConnectorGeometry["kind"] = "cubic";
   let joints: Pt[] | undefined;
   let ornament: ConnectorGeometry["ornament"];
@@ -499,11 +515,11 @@ export function connectorGeometry(args: {
     const wTip = Math.max(TAPER_TIP_WIDTH, Math.min(width, 2.6));
     const wRoot = taperRootWidth(wTip);
     if (cubicLength(geo) >= TAPER_MIN_LENGTH) {
-      const outline = taperOutline(geo, wRoot, wTip);
+      const outline = taperOutline(geo, wRoot, wTip, TAPER_SAMPLES, hash01(`${args.presetId}:${args.childId}:taperPhase`) * Math.PI * 2);
       if (!outlineSelfIntersects(outline.points)) geo.taper = outline;
     }
   }
-  if (args.labelOnLine) geo.shelf = shelfSegment(c, jitter);
+  if (args.labelOnLine) geo.shelf = shelfSegment(c, jitter, args.childDepth !== undefined ? args.style.shelfByDepth?.[args.childDepth] : undefined);
   return geo;
 }
 
@@ -601,16 +617,20 @@ function cubicDerivative(g: ConnectorGeometry, t: number): Pt {
   };
 }
 /** Closed filled outline: left offsets forward, right offsets back. Centreline endpoints p0/p3 unchanged. */
-export function taperOutline(g: ConnectorGeometry, wRoot: number, wTip: number, samples = TAPER_SAMPLES): TaperOutline {
+export function taperOutline(g: ConnectorGeometry, wRoot: number, wTip: number, samples = TAPER_SAMPLES, phase = 0.7): TaperOutline {
   const left: Pt[] = []; const right: Pt[] = [];
   for (let i = 0; i <= samples; i++) {
     const t = i / samples; const c = cubicPoint(g, t); const dv = cubicDerivative(g, t);
     const len = Math.hypot(dv.x, dv.y) || 1;
     const hw = taperWidthAt(wRoot, wTip, t) / 2;
     const nx = -dv.y / len, ny = dv.x / len;
-    const swell = 1 + 0.3 * Math.sin(t * Math.PI * 2 + 0.7);
-    left.push({ x: c.x + nx * hw * swell, y: c.y + ny * hw * swell });
-    right.push({ x: c.x - nx * hw * swell, y: c.y - ny * hw * swell });
+    // ADR 0122: the two edges curve differently (seeded phase per node id);
+    // endpoints/centreline unchanged. Default phase keeps legacy shape.
+    const env = Math.sin(t * Math.PI); // 0 at endpoints: corners stay symmetric offsets of p0/p3
+    const swellL = 1 + 0.3 * env * Math.sin(t * Math.PI * 2 + phase);
+    const swellR = 1 + 0.18 * env * Math.sin(t * Math.PI * 2 + phase + 1.3);
+    left.push({ x: c.x + nx * hw * swellL, y: c.y + ny * hw * swellL });
+    right.push({ x: c.x - nx * hw * swellR, y: c.y - ny * hw * swellR });
   }
   const points = [...left, ...right.reverse()];
   return { wRoot, wTip, samples, points, d: taperPath(points) };

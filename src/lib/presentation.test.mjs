@@ -10,6 +10,7 @@ import {
   presentationStepCounter,
   presentationVirtualState,
   resolvePresentationBranchRoot,
+  shouldAutoPresentSharedMap,
 } from "./presentation.ts";
 import {parseMindmap} from "./parse.ts";
 import { buildPresentationSteps as viaBarrelSteps, presentationVirtualState as viaBarrelVirtual } from "./presentation.ts";
@@ -72,4 +73,13 @@ test("presentation.ts: virtual state expands ancestors without mutating snapshot
   const view = presentationVirtualState(collapsed, steps, idx);
   assert.equal(view.nodes.find((n) => n.text.en === "A").collapsed, false);
   assert.equal(collapsed.nodes.find((n) => n.text.en === "A").collapsed, true);
+});
+
+test("ADR 0122: auto-present shared map only once, never on error/expired", () => {
+  const base = { sharedMap: null, entered: false, sharedError: false, sharedExpired: false };
+  assert.equal(shouldAutoPresentSharedMap(base), false);
+  assert.equal(shouldAutoPresentSharedMap({ ...base, sharedMap: {} }), true);
+  assert.equal(shouldAutoPresentSharedMap({ ...base, sharedMap: {}, entered: true }), false);
+  assert.equal(shouldAutoPresentSharedMap({ ...base, sharedMap: {}, sharedError: true }), false);
+  assert.equal(shouldAutoPresentSharedMap({ ...base, sharedMap: {}, sharedExpired: true }), false);
 });

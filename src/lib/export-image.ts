@@ -28,6 +28,8 @@ export interface ExportPalette {
   subColor?: string;
   selectionColor?: string;
   selectionRing?: { width?: number; glow?: boolean; doubleRing?: boolean };
+  /** ADR 0122: solid root paint (Meadow rootSolid); absent = legacy. */
+  rootSolid?: { bg: string; text: string };
   /** Style-sheet branch paint (ADR 0069); absent = one-colour connectors. */
   sheet?: { mode: StyleSheetMode; branchColors: BranchColor[]; specExact?: boolean };
 }
@@ -46,7 +48,7 @@ export interface NodePaintResult { fill: string; text: string; stroke: string; w
 /** ADR 0118: legacy paint by default; opts.style depth fields override fill kind / radii / border width when present. PO-S1: no depth scale field exists. */
 export function nodePaint(palette: ExportPalette, root: boolean, a: BranchAssignment | undefined, opts?: { style?: BranchStyle; depth?: number; isLeaf?: boolean }): NodePaintResult {
   const base: NodePaintResult = (() => {
-    if (root || !a || !palette.sheet) return { fill: palette.nodeBg, text: palette.nodeText, stroke: root ? palette.root : palette.line, width: root ? 2.5 : 1.5 };
+    if (root || !a || !palette.sheet) return root && palette.rootSolid ? { fill: palette.rootSolid.bg, text: palette.rootSolid.text, stroke: palette.rootSolid.bg, width: 0 } : { fill: palette.nodeBg, text: palette.nodeText, stroke: root ? palette.root : palette.line, width: root ? 2.5 : 1.5 };
     switch (palette.sheet.mode) {
       case "fill": return { fill: a.bg, text: a.text, stroke: a.line, width: 1.5 };
       case "outline": return { fill: palette.nodeBg, text: palette.nodeText, stroke: a.line, width: 2.5 };
@@ -231,13 +233,13 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
     });
     if (g.taper) parts.push(`<path d="${g.taper.d}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke="none" opacity="0.7"/>`);
     else parts.push(
-      `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke-width="${fmt(g.width)}" opacity="0.7"${g.dash ? ` stroke-dasharray="0.1 6" stroke-linecap="round"` : ""}/>`,
+      `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke-width="${fmt(g.shelf?.thickness ?? g.width)}" opacity="0.7"${g.dash ? ` stroke-dasharray="0.1 6" stroke-linecap="round"` : ""}/>`,
     );
     for (const j of g.joints ?? []) parts.push(`<circle cx="${fmt(j.x)}" cy="${fmt(j.y)}" r="${fmt(Math.max(3.5, g.width * 1.7))}" fill="${g.jointColor ?? connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
     if (g.ornament?.kind === "star") parts.push(`<polygon points="${starPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
     else if (g.ornament?.kind === "diamond") parts.push(`<polygon points="${diamondPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
     else if (g.ornament) parts.push(`<circle cx="${fmt(g.ornament.at.x)}" cy="${fmt(g.ornament.at.y)}" r="${fmt(g.ornament.r)}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
-    if (g.shelf) parts.push(`<line x1="${fmt(g.shelf.x1)}" y1="${fmt(g.shelf.y1)}" x2="${fmt(g.shelf.x2)}" y2="${fmt(g.shelf.y2)}" stroke="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke-width="${fmt(g.width)}" stroke-linecap="round"/>`);
+    if (g.shelf) parts.push(`<line x1="${fmt(g.shelf.x1)}" y1="${fmt(g.shelf.y1)}" x2="${fmt(g.shelf.x2)}" y2="${fmt(g.shelf.y2)}" stroke="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke-width="${fmt(g.shelf?.thickness ?? g.width)}" stroke-linecap="round"/>`);
   }
 
   for (const link of state.links) {

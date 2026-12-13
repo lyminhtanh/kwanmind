@@ -24,7 +24,7 @@ import { radialLayout } from "@/lib/radial-layout";
 import { normalizeLayoutMode, topicSize, type LayoutMode } from "@/lib/layout-mode";
 import { flattenOutline } from "@/lib/outline-flatten";
 import { serializeMindmap } from "@/lib/serialize";
-import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, presentationStepCounter, resolvePresentationBranchRoot } from "@/lib/presentation";
+import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, presentationStepCounter, resolvePresentationBranchRoot, shouldAutoPresentSharedMap } from "@/lib/presentation";
 import { branchHulls, progressOf, visibleTopics } from "@/lib/visibility";
 import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, shelfSegment, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, resolveDepthPaint, cssRadii } from "@/lib/branch-geometry";
 import { setLibraryEntryLayout, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, liveEntries, setActiveLibraryEntry, MAX_LIBRARY_FOLDERS, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, TRASH_RETENTION_MS } from "@/lib/library";
@@ -1788,18 +1788,21 @@ export function MindmapStudio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusedBranchId]);
 
-  const enterPresentation = (scope?: { rootId: number | null; kind: PresentationSession["scopeKind"] }) => {
+  const enterPresentation = (scope?: { rootId: number | null; kind: PresentationSession["scopeKind"] }, sourceState?: MapState) => {
     if (presentationRef.current) return;
     const scopeRootId = scope?.rootId ?? null;
     const scopeKind = scope?.kind ?? "whole";
     const stage = stageRef.current;
-    const collapsedAtEntry = map.nodes.filter((n) => n.collapsed).map((n) => n.id);
+    // ADR 0122: a shared map presents from the decoded payload itself, never
+    // from the recipient's own active map.
+    const src = sourceState ?? map;
+    const collapsedAtEntry = src.nodes.filter((n) => n.collapsed).map((n) => n.id);
     const sess: PresentationSession = {
-      snapshotState: cloneState(map),
+      snapshotState: cloneState(src),
       maxLevel,
       collapsedAtEntry,
-      lang: curLang,
-      steps: buildPresentationSteps(map, maxLevel, new Set(collapsedAtEntry), scopeRootId),
+      lang: sourceState ? (src.langs[0] ?? curLang) : curLang,
+      steps: buildPresentationSteps(src, maxLevel, new Set(collapsedAtEntry), scopeRootId),
       scopeRootId,
       scopeKind,
       mode,
@@ -1844,6 +1847,17 @@ export function MindmapStudio() {
       // No fullscreen here: the in-app stage below is the silent fallback.
     }
   };
+
+  // ADR 0122: a valid #map= recipient lands in Present mode (once per page
+  // load); exiting returns to the read-only shared view + save-copy banner.
+  const sharedPresentEnteredRef = useRef(false);
+  useEffect(() => {
+    if (!shouldAutoPresentSharedMap({ sharedMap, entered: sharedPresentEnteredRef.current, sharedError, sharedExpired })) return;
+    sharedPresentEnteredRef.current = true;
+    enterPresentation(undefined, sharedMap ?? undefined);
+    // enterPresentation is rebuilt every render; the guards make this once-only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sharedMap, sharedError, sharedExpired]);
 
   const fitDoneRef = useRef(false);
   // PO-MB3: a narrow first load of a large tree opens in the outline; the
@@ -2526,6 +2540,7 @@ export function MindmapStudio() {
     // branch paint travels with it, preview = PNG = PDF.
     return {
       ...activePreset.colors,
+      rootSolid: activePreset.rootSolid,
       sheet: { mode: activePreset.mode, branchColors: activePreset.branchColors, specExact: activePreset.branchStyle?.specExact },
     };
   };
@@ -3126,7 +3141,7 @@ export function MindmapStudio() {
   }));
 
   const sheetAssigns = activeSheet ? assignBranchColors(displayMap.nodes, activeSheet) : null;
-  const lines: { taperD?: string; d: string; id: number; width: number; shelf?: string; dash?: boolean; lineColor?: string; joints?: {x:number;y:number;r:number}[]; jointColor?: string; ornament?: {kind:string;x:number;y:number;r:number;points?:string} }[] = [];
+  const lines: { taperD?: string; d: string; id: number; width: number; shelf?: string; shelfWidth?: number; dash?: boolean; lineColor?: string; joints?: {x:number;y:number;r:number}[]; jointColor?: string; ornament?: {kind:string;x:number;y:number;r:number;points?:string} }[] = [];
   const descCounts = visibleDescendantCounts(visible);
   const branchStyle = activePreset.branchStyle ?? DEFAULT_BRANCH_STYLE;
   const depths = treeDepths(visible);
@@ -3155,7 +3170,7 @@ export function MindmapStudio() {
       childDepth: depths.get(n.id) ?? 0,
     });
     const shelf = g.shelf ? `M${shelfSegment({ x: c.x, y: c.y, width: cSize.width, height: cSize.height }, g.jitter).x1} ${shelfSegment({ x: c.x, y: c.y, width: cSize.width, height: cSize.height }, g.jitter).y1}L${g.shelf.x2} ${g.shelf.y2}` : undefined;
-    lines.push({ taperD: g.taper?.d, d: connectorPath(g), id: n.id, width: g.width, shelf, dash: g.dash, lineColor: activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(n.id) ? connectorLineColor(branchStyle, depths.get(n.id) ?? 0, sheetAssigns.get(n.id)!.line, activeSheet.colors.line) : undefined, joints: g.joints?.map((pt) => ({ x: pt.x, y: pt.y, r: Math.max(3.5, g.width * 1.7) })), jointColor: g.jointColor, ornament: g.ornament ? { kind: g.ornament.kind, x: g.ornament.at.x, y: g.ornament.at.y, r: g.ornament.r, ...(g.ornament.kind==="diamond" ? {points: diamondPoints(g.ornament.at, g.ornament.r).map(q=>`${Math.round(q.x*10)/10},${Math.round(q.y*10)/10}`).join(" ")} : g.ornament.kind==="star" ? {points: starPoints(g.ornament.at, g.ornament.r).map(q=>`${Math.round(q.x*10)/10},${Math.round(q.y*10)/10}`).join(" ")} : {}) } : undefined });
+    lines.push({ taperD: g.taper?.d, d: connectorPath(g), id: n.id, width: g.width, shelf, shelfWidth: g.shelf?.thickness, dash: g.dash, lineColor: activeSheet && activeSheet.mode !== "slate" && sheetAssigns?.get(n.id) ? connectorLineColor(branchStyle, depths.get(n.id) ?? 0, sheetAssigns.get(n.id)!.line, activeSheet.colors.line) : undefined, joints: g.joints?.map((pt) => ({ x: pt.x, y: pt.y, r: Math.max(3.5, g.width * 1.7) })), jointColor: g.jointColor, ornament: g.ornament ? { kind: g.ornament.kind, x: g.ornament.at.x, y: g.ornament.at.y, r: g.ornament.r, ...(g.ornament.kind==="diamond" ? {points: diamondPoints(g.ornament.at, g.ornament.r).map(q=>`${Math.round(q.x*10)/10},${Math.round(q.y*10)/10}`).join(" ")} : g.ornament.kind==="star" ? {points: starPoints(g.ornament.at, g.ornament.r).map(q=>`${Math.round(q.x*10)/10},${Math.round(q.y*10)/10}`).join(" ")} : {}) } : undefined });
   }
   const crossPaths: string[] = [];
   for (const link of map.links) {
@@ -3577,7 +3592,7 @@ export function MindmapStudio() {
   })();
   return (
     <main
-      className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}${sharedMap || sharedError || sharedExpired ? " km-share-readonly" : ""}`}
+      className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}${(sharedMap && !presentation) || sharedError || sharedExpired ? " km-share-readonly" : ""}`}
       style={{
         background: activeRuntime.colors.bg,
       }}
@@ -4316,7 +4331,7 @@ export function MindmapStudio() {
                           style={l.lineColor ? { stroke: l.lineColor } : undefined}
                         />
                         ),
-                        ...(l.shelf ? [<path key={`s${i}`} className="km-line km-shelf" d={l.shelf} strokeWidth={l.width} strokeLinecap="round" opacity={1} style={l.lineColor ? { stroke: l.lineColor } : undefined} />] : []),
+                        ...(l.shelf ? [<path key={`s${i}`} className="km-line km-shelf" d={l.shelf} strokeWidth={l.shelfWidth ?? l.width} strokeLinecap="round" opacity={1} style={l.lineColor ? { stroke: l.lineColor } : undefined} />] : []),
                         ...(l.joints ? l.joints.map((j, jj) => <circle key={`j${i}-${jj}`} className="km-joint" cx={j.x} cy={j.y} r={j.r} style={{ fill: l.jointColor ?? l.lineColor ?? undefined }} />) : []),
                         ...(l.ornament ? [l.ornament.kind === "star" && l.ornament.points ? <polygon key={`o${i}`} className="km-star" points={l.ornament.points} style={l.lineColor ? { fill: l.lineColor } : undefined} /> : <circle key={`o${i}`} className="km-bead" cx={l.ornament.x} cy={l.ornament.y} r={l.ornament.r} style={l.lineColor ? { fill: l.lineColor } : undefined} />] : []),
                         ]
@@ -4350,7 +4365,8 @@ export function MindmapStudio() {
                         ...(depthSpec.borderWidth !== undefined && !onLineIds.has(n.id) ? { borderWidth: depthSpec.borderWidth } : {}),
                         ...(depthSpec.radii && !onLineIds.has(n.id) ? { borderRadius: cssRadii(depthSpec.radii) } : {}),
                       };
-                      const selRing = activePreset.colors.selectionColor && !presentation && multi.includes(n.id) ? {
+                      const selUnderline = branchStyle.selectionUnderline && activePreset.colors.selectionColor && !presentation && multi.includes(n.id) && onLineIds.has(n.id) ? { textDecorationLine: "underline" as const, textDecorationColor: activePreset.colors.selectionColor, textDecorationThickness: "3px", textDecorationSkipInk: "none" as const } : {};
+                      const selRing = activePreset.colors.selectionColor && branchStyle.selectionUnderline && !presentation && multi.includes(n.id) && onLineIds.has(n.id) ? {} : activePreset.colors.selectionColor && !presentation && multi.includes(n.id) ? {
                         outline: `${activePreset.colors.selectionRing?.width ?? 2}px solid ${activePreset.colors.selectionColor}`,
                         ...(activePreset.colors.selectionRing?.glow ? { boxShadow: `0 0 8px ${activePreset.colors.selectionColor}` } : {}),
                         ...(activePreset.colors.selectionRing?.doubleRing ? { boxShadow: `0 0 0 2px ${activePreset.colors.selectionColor}, 0 0 0 4px ${activePreset.colors.nodeBg}` } : {}),
@@ -4400,9 +4416,9 @@ export function MindmapStudio() {
                                     : {}
                               : {}),
                             ...(onLineIds.has(n.id) ? { background: "transparent", borderColor: "transparent", color: activePreset.colors.nodeText } : {}),
-                            ...(n.parent === 0 && activePreset.rootSolid ? { background: activePreset.rootSolid.bg, color: activePreset.rootSolid.text, borderColor: "transparent", borderRadius: 999 } : {}),
+                            ...(n.parent === 0 && activePreset.rootSolid ? { background: activePreset.rootSolid.bg, color: activePreset.rootSolid.text, borderColor: "transparent", borderWidth: 0, borderRadius: cssRadii(resolveDepthPaint(branchStyle, 0, false).radii ?? [18, 18, 6, 6]) } : {}),
                             ...specStyle,
-                            ...selRing,
+                            ...selRing, ...selUnderline,
                           }}
                           onPointerDown={(e) => onNodePointerDown(e, n)}
                           onContextMenu={(e) => {

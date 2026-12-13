@@ -175,6 +175,12 @@ export function styleSheetPassesContrast(sheet: StyleSheet): boolean {
   if (contrastRatio(colors.nodeText, colors.nodeBg) < 7) return false;
   if (contrastRatio(colors.nodeText, colors.bg) < 7) return false;
   for (const bc of sheet.branchColors) {
+    if (sheet.specExact) {
+      // ADR 0122: text sits on the tint fill (nodeText), bg is border/line only.
+      if (bc.tint && contrastRatio(colors.nodeText, bc.tint) < 7) return false;
+      if (contrastRatio(bc.bg, colors.bg) < 3) return false;
+      continue;
+    }
     for (let level = 1; level <= 4; level++) {
       const bg = shadeByLevel(bc.bg, level);
       if (contrastRatio(bc.text, bg) < 7) return false;
