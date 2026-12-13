@@ -29,7 +29,7 @@ export interface ExportPalette {
   selectionColor?: string;
   selectionRing?: { width?: number; glow?: boolean; doubleRing?: boolean };
   /** ADR 0122: solid root paint (Meadow rootSolid); absent = legacy. */
-  rootSolid?: { bg: string; text: string };
+  rootSolid?: { bg: string; text: string; border?: string; borderWidth?: number; shadow?: string };
   /** Style-sheet branch paint (ADR 0069); absent = one-colour connectors. */
   sheet?: { mode: StyleSheetMode; branchColors: BranchColor[]; specExact?: boolean };
 }
@@ -44,11 +44,17 @@ export function branchAssignments(state: MapState, palette: ExportPalette): Map<
 }
 
 /** Node fill/text/stroke for one topic under export palette (ADR 0069 parity). */
-export interface NodePaintResult { fill: string; text: string; stroke: string; width: number; radii?: CornerRadii; subColor?: string; selectionColor?: string; selectionRing?: ExportPalette["selectionRing"] }
+export interface NodePaintResult { fill: string; text: string; stroke: string; width: number; radii?: CornerRadii; subColor?: string; selectionColor?: string; selectionRing?: ExportPalette["selectionRing"]; shadow?: string }
+/** ADR 0123: parse "0 <dy>px 0 <colour>" hard shadow -> {dy, colour} or null. */
+export function parseHardShadow(s: string | undefined): { dy: number; color: string } | null {
+  if (!s) return null;
+  const m = s.trim().match(/^0\s+([\d.]+)px\s+0\s+(#[0-9a-fA-F]{3,8})$/);
+  return m ? { dy: parseFloat(m[1]), color: m[2] } : null;
+}
 /** ADR 0118: legacy paint by default; opts.style depth fields override fill kind / radii / border width when present. PO-S1: no depth scale field exists. */
 export function nodePaint(palette: ExportPalette, root: boolean, a: BranchAssignment | undefined, opts?: { style?: BranchStyle; depth?: number; isLeaf?: boolean }): NodePaintResult {
   const base: NodePaintResult = (() => {
-    if (root || !a || !palette.sheet) return root && palette.rootSolid ? { fill: palette.rootSolid.bg, text: palette.rootSolid.text, stroke: palette.rootSolid.bg, width: 0 } : { fill: palette.nodeBg, text: palette.nodeText, stroke: root ? palette.root : palette.line, width: root ? 2.5 : 1.5 };
+    if (root || !a || !palette.sheet) return root && palette.rootSolid ? { fill: palette.rootSolid.bg, text: palette.rootSolid.text, stroke: palette.rootSolid.border ?? palette.rootSolid.bg, width: palette.rootSolid.borderWidth ?? 0, shadow: palette.rootSolid.shadow } : { fill: palette.nodeBg, text: palette.nodeText, stroke: root ? palette.root : palette.line, width: root ? 2.5 : 1.5 };
     switch (palette.sheet.mode) {
       case "fill": return { fill: a.bg, text: a.text, stroke: a.line, width: 1.5 };
       case "outline": return { fill: palette.nodeBg, text: palette.nodeText, stroke: a.line, width: 2.5 };
@@ -62,6 +68,7 @@ export function nodePaint(palette: ExportPalette, root: boolean, a: BranchAssign
   if (palette.selectionColor) base.selectionColor = palette.selectionColor;
   if (palette.selectionRing) base.selectionRing = palette.selectionRing;
   const spec = resolveDepthPaint(opts?.style, opts?.depth ?? (root ? 0 : 1), opts?.isLeaf ?? false);
+  if (spec.shadow && !base.shadow) base.shadow = spec.shadow;
   if (spec.borderWidth !== undefined) base.width = spec.borderWidth;
   if (spec.radii) base.radii = spec.radii;
   if (spec.kind && a) {
@@ -235,7 +242,7 @@ export function buildMapSvg(state: MapState, opts: ExportOptions): string {
     else parts.push(
       `<path d="${connectorPath(g)}" fill="none" stroke="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" stroke-width="${fmt(g.shelf?.thickness ?? g.width)}" opacity="0.7"${g.dash ? ` stroke-dasharray="0.1 6" stroke-linecap="round"` : ""}/>`,
     );
-    for (const j of g.joints ?? []) parts.push(`<circle cx="${fmt(j.x)}" cy="${fmt(j.y)}" r="${fmt(Math.max(3.5, g.width * 1.7))}" fill="${g.jointColor ?? connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
+    for (const j of g.joints ?? []) parts.push(`<circle cx="${fmt(j.x)}" cy="${fmt(j.y)}" r="${fmt(g.jointR ?? Math.max(3.5, g.width * 1.7))}" fill="${g.jointColor ?? connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}"${g.jointStroke ? ` stroke="${g.jointStroke}" stroke-width="2"` : ""} opacity="0.85"/>`);
     if (g.ornament?.kind === "star") parts.push(`<polygon points="${starPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
     else if (g.ornament?.kind === "diamond") parts.push(`<polygon points="${diamondPoints(g.ornament.at, g.ornament.r).map((q)=>`${fmt(q.x)},${fmt(q.y)}`).join(" ")}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
     else if (g.ornament) parts.push(`<circle cx="${fmt(g.ornament.at.x)}" cy="${fmt(g.ornament.at.y)}" r="${fmt(g.ornament.r)}" fill="${connectorStroke(palette, assigns?.get(n.id), depths.get(n.id) ?? 0, branchStyle)}" opacity="0.85"/>`);
@@ -308,6 +315,10 @@ function nodeSvg(
 
   let svg = "";
   if (!onLine) {
+    const sh = parseHardShadow(paint.shadow);
+    if (sh) svg += paint.radii
+      ? `<path d="${roundedRectPathAsym(x, y + sh.dy, size.width, size.height, paint.radii)}" fill="${sh.color}" stroke="none"/>`
+      : `<rect x="${fmt(x)}" y="${fmt(y + sh.dy)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, effShape))}" fill="${sh.color}" stroke="none"/>`;
     svg = paint.radii
       ? `<path d="${roundedRectPathAsym(x, y, size.width, size.height, paint.radii)}" fill="${paint.fill}" stroke="${paint.stroke}" stroke-width="${paint.width}"/>`
       : `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(size.width)}" height="${fmt(size.height)}" rx="${fmt(topicShapeRadius(size.width, size.height, effShape))}" fill="${paint.fill}" stroke="${paint.stroke}" stroke-width="${paint.width}"/>`;
