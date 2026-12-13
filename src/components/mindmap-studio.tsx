@@ -505,17 +505,23 @@ export function MindmapStudio() {
       active.scrollIntoView({ block: "nearest" });
     }
   }, [kbInset, vvHeight]);
+  const [railExplicitView, setRailExplicitView] = useState<string | null>(null);
   const openRail = () => {
     setStopState({ narrow, stop: "expanded" });
     setRailOpen(true);
+    setRailExplicitView(view);
   };
   const closeRail = () => {
     setRailOpen(false);
+    setRailExplicitView(null);
     setDragSheetH(null);
   };
-  const toggleRail = () => (railOpen ? closeRail() : openRail());
-  // Audit Outline mục 6: trên mobile Dàn ý chiếm toàn bộ chiều cao xem, Ngăn chi tiết không hiện đè nửa dưới cây (rail-open bị kìm ở nơi render).
-  const railShown = railOpen && !(view === "outline" && narrow480);
+  // Audit Outline #6: panel must not auto-overlay the mobile outline when
+  // merely carried over from Map; an explicit open made while in Outline
+  // (More -> Ngăn chi tiết / node More -> Open side panel) must show there,
+  // so the toggle keys off what is shown, not the underlying flag.
+  const railShown = railOpen && !(view === "outline" && narrow480 && railExplicitView !== view);
+  const toggleRail = () => (railShown ? closeRail() : openRail());
   const gripMovedRef = useRef(false);
   const [ioText, setIoText] = useState("");
   const [shareOver, setShareOver] = useState<{ length: number; overBy: number; max: number } | null>(null);
