@@ -1079,6 +1079,7 @@ export function MindmapStudio() {
   const [topicClipText, setTopicClipText] = useState<string | null>(null);
   const topicClip = topicClipText ? parseTopicClipboard(topicClipText) : null;
   const [clipNotice, setClipNotice] = useState<string | null>(null);
+  const [shareFit, setShareFit] = useState<{ scale: number; minX: number; minY: number; w: number; h: number } | null>(null);
   const [sysClipOk, setSysClipOk] = useState(false);
   const probeSystemClip = useCallback(async () => { try { const txt = await navigator.clipboard?.readText(); setSysClipOk(!!(txt && parseTopicClipboard(txt))); } catch { /* permission denied: rely on in-tab memory, no error */ } }, []);
   const { morePage, setMorePage, displayOpen, moreOpen, displayRowRef, backBtnRef, closeMore, backToMore, tbMenuSel, setTbMenuSel, tbMenuOpen, ctxMenu, setCtxMenu, ctxMenuOpen, closeCtxMenu, openCtxMenu, emptyCtxMenu, setEmptyCtxMenu, emptyCtxOpen, closeEmptyCtxMenu, openEmptyCtxMenu, emptyLongPressRef, cancelEmptyLongPress, nodeLongPressRef, ctxRef, iconPopSel, setIconPopSel, iconPopOpen, shapePopSel, setShapePopSel, shapePopOpen } = useMenus({ sel, multi, editing, presentation, learnHint, probeSystemClip, pick, setSession, canvasRef, zoomRef, panRef });
@@ -1889,21 +1890,28 @@ export function MindmapStudio() {
   // canvas, not the pre-Present clipped scroll (48% cut). Scroll the shared
   // canvas so the root node sits in view (existing fit-scroll pattern).
   const wasPresentingRef = useRef(false);
+  // Shared canvas fit: scale the whole shared tree into the canvas viewport
+  // on desktop AND mobile widths, on landing after leaving Present and on
+  // resize — never just scroll to the root, which left it clipped.
   useEffect(() => {
     const was = wasPresentingRef.current;
     wasPresentingRef.current = !!presentation;
-    if (!was || presentation || !sharedMap) return;
-    setView("map");
+    if (presentation || !sharedMap) return;
+    if (was) setView("map");
     const fit = () => {
       const canvas = document.querySelector<HTMLElement>(".km-share-canvas");
-      if (!canvas || !sharedMap.nodes.length) return;
+      if (!canvas || !sharedMap.nodes.length || canvas.clientWidth === 0) return;
       const minX = Math.min(...sharedMap.nodes.map((n) => n.x));
       const minY = Math.min(...sharedMap.nodes.map((n) => n.y));
-      canvas.scrollLeft = Math.max(0, minX - 20);
-      canvas.scrollTop = Math.max(0, minY - 20);
+      const w = Math.max(...sharedMap.nodes.map((n) => n.x + 220)) - minX;
+      const h = Math.max(...sharedMap.nodes.map((n) => n.y + 80)) - minY;
+      const scale = Math.min(1, (canvas.clientWidth - 32) / w, (canvas.clientHeight - 32) / h);
+      setShareFit({ scale: Math.max(scale, 0.05), minX, minY, w, h });
+      canvas.scrollLeft = 0; canvas.scrollTop = 0;
     };
     const raf = requestAnimationFrame(() => requestAnimationFrame(fit));
-    return () => cancelAnimationFrame(raf);
+    window.addEventListener("resize", fit);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", fit); };
   }, [presentation, sharedMap]);
 
   const fitDoneRef = useRef(false);
@@ -4229,7 +4237,9 @@ export function MindmapStudio() {
             <p className="km-hint">{t.shareReadonlyNote}</p>
             {sharedCreatedAt ? <p className="km-hint">{t.shareCreatedOn.replace("{date}", new Date(sharedCreatedAt).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US"))}</p> : null}
             <button type="button" className="km-share-save" onClick={saveSharedCopy}>{t.saveCopyToLibrary}</button>
-            <div className="km-share-canvas" onClick={() => setClipNotice(t.shareTapHint)} style={{ height: Math.max(...sharedMap.nodes.map((n) => n.y + 80), 360) }}>
+            <p className="km-hint km-share-taphint" role="status">{t.shareTapHint}</p>
+            <div className="km-share-canvas" onClick={() => setClipNotice(t.shareTapHint)}>
+              <div className="km-share-world" style={{ width: shareFit?.w ?? Math.max(...sharedMap.nodes.map((n) => n.x + 220), 640), height: shareFit?.h ?? Math.max(...sharedMap.nodes.map((n) => n.y + 80), 360), transform: shareFit ? `translate(${-shareFit.minX * shareFit.scale + 16}px, ${-shareFit.minY * shareFit.scale + 16}px) scale(${shareFit.scale})` : undefined, transformOrigin: "0 0", position: "absolute", left: 0, top: 0 }}>
               <svg style={{ position: "absolute", inset: 0 }} width={Math.max(...sharedMap.nodes.map((n) => n.x + 220), 640)} height={Math.max(...sharedMap.nodes.map((n) => n.y + 60), 360)} aria-hidden="true">
                 {sharedMap.nodes.filter((n) => n.parent !== 0).map((n) => { const p = sharedMap.nodes.find((x) => x.id === n.parent); return p ? <line key={`e${n.id}`} x1={p.x + 200} y1={p.y + 19} x2={n.x} y2={n.y + 19} stroke="var(--muted, #888)" /> : null; })}
                 {sharedMap.links.map((l, i) => { const a = sharedMap.nodes.find((x) => x.id === l.from); const b = sharedMap.nodes.find((x) => x.id === l.to); return a && b ? <line key={`l${i}`} x1={a.x + 200} y1={a.y + 19} x2={b.x} y2={b.y + 19} stroke="var(--accent, #07594a)" strokeDasharray="5 4" /> : null; })}
@@ -4240,6 +4250,7 @@ export function MindmapStudio() {
                   {Object.values(n.text).filter(Boolean).slice(1).map((v, i) => <div key={i} style={{ opacity: 0.7, fontSize: "0.85em" }}>{v}</div>)}
                 </div>
               ))}
+              </div>
             </div>
           </div>
         ) : sharedExpired ? (

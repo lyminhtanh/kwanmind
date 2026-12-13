@@ -1000,7 +1000,15 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 .km-share-banner .km-hint { color: var(--ink); font-size: var(--text-easy); }
 .km-share-banner strong { font-size: var(--text-easy); }
 .km-share-save { min-height: var(--control-min); min-width: var(--control-min); font-size: var(--text-easy); font-weight: 600; padding-inline: var(--space-md); }
-.km-share-canvas { overflow: auto; position: relative; height: 360px; margin-top: var(--space-md); max-width: 100%; }
+.km-share-canvas { overflow: hidden; position: relative; height: min(64dvh, 720px); margin-top: var(--space-md); max-width: 100%; }
+.km-share-world { pointer-events: none; }
+.km-share-world .km-share-node { pointer-events: auto; }
+.km-share-taphint { font-size: var(--text-easy); margin-top: var(--space-sm); }
+/* Dev-only Next.js portal badge ("1 Issue") must not sit over the shared
+   canvas in the read-only scope; production has no portal. */
+.km-share-readonly nextjs-portal { display: none !important; }
+/* Panel Share tabs at readable size, scoped to the panel showing Share. */
+.km-iosplit:has(.km-sharecard) .km-iorail button { font-size: var(--text-easy); }
 .km-share-node { position: absolute; width: 200px; min-height: var(--control-min); box-sizing: border-box; padding: var(--space-sm) var(--space-md); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; font-size: var(--text-easy); cursor: pointer; }
 .km-share-readonly .km-stage, .km-share-readonly .km-minimap, .km-share-readonly .km-floatbar, .km-share-readonly .km-dockw, .km-share-readonly .km-welcome, .km-share-readonly .km-ob-card, .km-share-readonly .km-ob-bar, .km-share-readonly .km-mobilecrumbs { display: none !important; }
 .km-share-readonly .km-top .km-seg button { min-height: var(--control-min); min-width: var(--control-min); font-size: var(--text-easy); }
@@ -1014,7 +1022,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 /* Verify-B mobile residuals: Present bar must wrap inside 360/390 (Exit never
    clipped), and the header More button stays a >=48px / 17px target. */
 @media (max-width: 640px) {
-  .km-present-bar { width: calc(100vw - var(--space-md) * 2); max-width: calc(100vw - var(--space-md) * 2); box-sizing: border-box; }
+  .km-present-bar { width: calc(100vw - var(--space-md) * 2); max-width: calc(100vw - var(--space-md) * 2); box-sizing: border-box; max-height: calc(100dvh - var(--space-xl) * 2 - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
   .km-present-meta { flex-wrap: wrap; white-space: normal; justify-content: center; text-align: center; min-width: 0; }
   .km-present-meta > * { min-width: 0; overflow-wrap: anywhere; }
   .km-present-controls { flex-wrap: wrap; width: 100%; }
