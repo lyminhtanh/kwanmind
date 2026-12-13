@@ -6,6 +6,20 @@
 import { childrenOf, cloneState, getTopic, rootsOf } from "./tree.ts";
 import type { MapState, Topic } from "./types.ts";
 
+/** ADR 0122: a valid shared map auto-enters Present mode exactly once per
+ *  page load. Expired/invalid links (no sharedMap, error/expired set) never
+ *  enter; after entering/exiting, `entered` stays true so the recipient is
+ *  never pulled back — only a reload with `#map=` still in the URL (fresh
+ *  ref) enters again. */
+export function shouldAutoPresentSharedMap(args: {
+  sharedMap: MapState | null;
+  entered: boolean;
+  sharedError: boolean;
+  sharedExpired: boolean;
+}): boolean {
+  return !!args.sharedMap && !args.entered && !args.sharedError && !args.sharedExpired;
+}
+
 /** Presentation start (ADR 0071): step of the selected topic when present in
  *  the frozen step list, otherwise the overview step (0). */
 export function presentationStartIndex(steps: PresentationStep[], selectedId: number | null): number {

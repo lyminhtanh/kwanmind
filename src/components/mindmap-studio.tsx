@@ -24,7 +24,7 @@ import { radialLayout } from "@/lib/radial-layout";
 import { normalizeLayoutMode, topicSize, type LayoutMode } from "@/lib/layout-mode";
 import { flattenOutline } from "@/lib/outline-flatten";
 import { serializeMindmap } from "@/lib/serialize";
-import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot } from "@/lib/presentation";
+import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot, shouldAutoPresentSharedMap } from "@/lib/presentation";
 import { branchHulls, progressOf, visibleTopics } from "@/lib/visibility";
 import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, starPoints, isLabelOnLine, shelfSegment, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, resolveDepthPaint, cssRadii } from "@/lib/branch-geometry";
 import { setLibraryEntryLayout, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, liveEntries, setActiveLibraryEntry, MAX_LIBRARY_FOLDERS, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, TRASH_RETENTION_MS } from "@/lib/library";
@@ -1788,18 +1788,21 @@ export function MindmapStudio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusedBranchId]);
 
-  const enterPresentation = (scope?: { rootId: number | null; kind: PresentationSession["scopeKind"] }) => {
+  const enterPresentation = (scope?: { rootId: number | null; kind: PresentationSession["scopeKind"] }, sourceState?: MapState) => {
     if (presentationRef.current) return;
     const scopeRootId = scope?.rootId ?? null;
     const scopeKind = scope?.kind ?? "whole";
     const stage = stageRef.current;
-    const collapsedAtEntry = map.nodes.filter((n) => n.collapsed).map((n) => n.id);
+    // ADR 0122: a shared map presents from the decoded payload itself, never
+    // from the recipient's own active map.
+    const src = sourceState ?? map;
+    const collapsedAtEntry = src.nodes.filter((n) => n.collapsed).map((n) => n.id);
     const sess: PresentationSession = {
-      snapshotState: cloneState(map),
+      snapshotState: cloneState(src),
       maxLevel,
       collapsedAtEntry,
-      lang: curLang,
-      steps: buildPresentationSteps(map, maxLevel, new Set(collapsedAtEntry), scopeRootId),
+      lang: sourceState ? (src.langs[0] ?? curLang) : curLang,
+      steps: buildPresentationSteps(src, maxLevel, new Set(collapsedAtEntry), scopeRootId),
       scopeRootId,
       scopeKind,
       mode,
@@ -1844,6 +1847,17 @@ export function MindmapStudio() {
       // No fullscreen here: the in-app stage below is the silent fallback.
     }
   };
+
+  // ADR 0122: a valid #map= recipient lands in Present mode (once per page
+  // load); exiting returns to the read-only shared view + save-copy banner.
+  const sharedPresentEnteredRef = useRef(false);
+  useEffect(() => {
+    if (!shouldAutoPresentSharedMap({ sharedMap, entered: sharedPresentEnteredRef.current, sharedError, sharedExpired })) return;
+    sharedPresentEnteredRef.current = true;
+    enterPresentation(undefined, sharedMap ?? undefined);
+    // enterPresentation is rebuilt every render; the guards make this once-only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sharedMap, sharedError, sharedExpired]);
 
   const fitDoneRef = useRef(false);
   // PO-MB3: a narrow first load of a large tree opens in the outline; the
@@ -3577,7 +3591,7 @@ export function MindmapStudio() {
   })();
   return (
     <main
-      className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}${sharedMap || sharedError || sharedExpired ? " km-share-readonly" : ""}`}
+      className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}${(sharedMap && !presentation) || sharedError || sharedExpired ? " km-share-readonly" : ""}`}
       style={{
         background: activeRuntime.colors.bg,
       }}
