@@ -49,6 +49,12 @@ test("ADR 0102/0042 gate: every preset text >=7:1, lines >=3:1, branch text >=7:
     assert.ok(contrastRatio(c.nodeText, c.bg) >= 7, `${s.id} nodeOnStage`);
     assert.ok(contrastRatio(c.line, c.bg) >= 3, `${s.id} line`);
     for (const bc of s.branchColors) {
+      if (s.branchStyle?.specExact) {
+        // ADR 0122: text sits on tint (nodeText), bg is border/line vs canvas.
+        assert.ok(bc.tint && contrastRatio(c.nodeText, bc.tint) >= 7, `${s.id} nodeText on tint ${bc.tint}`);
+        assert.ok(contrastRatio(bc.bg, c.bg) >= 3, `${s.id} border vs canvas ${bc.bg}`);
+        continue;
+      }
       for (let level = 1; level <= 4; level++) {
         const bg = shadeByLevel(bc.bg, level);
         assert.ok(contrastRatio(bc.text, bg) >= 7, `${s.id} branch L${level} ${bg}`);
@@ -161,6 +167,7 @@ import { assignBranchColors } from "./style-sheet.ts";
 // stroke / width keyed by mode) for root, depth-1 and leaf nodes.
 test("ADR 0118: PR-0 leaves all 16 shipped presets' paint unchanged (snapshot)", () => {
   for (const s of BUILTIN_STYLESHEETS) {
+    if (s.id === "meadow-wind") continue; // ADR 0122: Meadow is now spec-exact (covered in meadow-spec.test.mjs)
     assert.equal(s.branchStyle?.fillByDepth, undefined, s.id);
     assert.equal(s.branchStyle?.leafFill, undefined, s.id);
     assert.equal(s.branchStyle?.radiiByDepth, undefined, s.id);
