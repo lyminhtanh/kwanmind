@@ -425,6 +425,7 @@ html.easy-read .km-top .km-easy-label { display: block; }
   .km-floatbar { gap: 0; padding: 2px; }
   .km-floatbar > button, .km-floatbar .km-popwrap > button { padding-inline: 2px; }
   .km-floatbar .km-docklab { font-size: calc(var(--text-caption) * 0.75); }
+  .km-floatbar > button.km-float-focus .km-docklab, .km-floatbar > button.km-float-done .km-docklab { display: none; }
   .km-floatbar .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); text-align: center; overflow-wrap: normal; white-space: normal; }
   html.easy-read .km-floatbar .km-docklab { font-size: calc(var(--text-caption) * 0.875 * var(--text-scale, 1)); }
   /* Mobile floatbar is pinned above the dock near the viewport bottom, so its
@@ -825,16 +826,19 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
    (its layout slot reserves EDIT_ACTIONS_H — see node-size.ts). A fixed
    2-column grid keeps the four pills compact at any node width; the pill
    radius would otherwise turn the tall editor into a huge oval. */
-.km-node .km-edit-actions { display: grid; grid-template-columns: repeat(2, minmax(var(--control-min), 1fr)); width: 100%; min-width: 0; }
-/* M8: the canvas world is scale(zoom) (~0.28 at 360px fit), which shrinks the
-   editor pills to ~10px on screen. Counter-scale the action row by
-   --km-inv-zoom (set on the scaled world, >=1) so each button's on-screen
-   box stays >= --control-min; layout height is unchanged (visual overflow
-   below the node, nodes are absolutely positioned so nothing reflows). */
-.km-node .km-edit-actions { transform: scale(var(--km-inv-zoom, 1)); transform-origin: top left; }
+.km-node .tx span.km-edit-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; min-width: 0; }
+.km-node .tx span.km-edit-actions.km-edit-actions-stack { grid-template-columns: minmax(0, 1fr); }
+/* M8: the canvas world is scale(zoom) (~0.28 at 360px fit), which would
+   shrink a 48px-local pill to ~10px on screen. Size the pills in LOCAL
+   units instead: min-height 48 * --km-inv-zoom, so the on-screen box is
+   really >= --control-min. No transform: the row stays inside the node's
+   own box at any zoom (the layout slot reserves EDIT_ACTIONS_H/zoom when
+   editing, see node-size.ts), and width stays 100% of the editing node
+   (min EDIT_NODE_MIN_W local wide). */
+.km-node .km-edit-btn { min-height: calc(var(--control-min) * var(--km-inv-zoom, 1)); }
 .km-node.editing { border-radius: var(--radius-node); }
 .km-edit-btn { min-width: var(--control-min); min-height: var(--control-min); padding: var(--space-xs) var(--space-sm); touch-action: manipulation; }
-.km-node .km-edit-btn { min-width: var(--control-min); min-height: var(--control-min); font-size: var(--text-caption); white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.km-node .km-edit-btn { min-width: 0; font-size: var(--text-caption); white-space: normal; overflow-wrap: anywhere; text-align: center; }
 .km-ol .km-ol-hint { font-size: var(--text-sm); color: var(--ink-soft); }
 .km-ol .km-ol-filtered { color: var(--ink-soft); font-size: var(--text-sm); }
 .km-hidden-count { display: flex; align-items: center; gap: var(--space-sm); color: var(--muted); font-size: var(--text-sm); padding: var(--space-xs) var(--space-sm); }

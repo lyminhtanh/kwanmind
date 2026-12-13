@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { isImeComposing, normalizeEditDraft } from "../../lib/studio";
 
 type Props = {
@@ -16,34 +16,13 @@ type Props = {
   onOutdent: () => void;
   onLearnEdit: () => void;
   registerRef: (el: HTMLTextAreaElement | null) => void;
-  /** M8: canvas zoom so the action row counter-scales (>=48px on-screen)
-      and can shift left inside the viewport near the right edge. */
+  /** Canvas zoom: below 0.3 the 2-column grid would make each button
+   *  <48px wide on screen, so the actions stack in 1 column. */
   zoom?: number;
 };
 
 export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChange, onFinish, onCancel, onSplit, onCommitSibling, onCommitChild, onIndent, onOutdent, onLearnEdit, registerRef, zoom = 1 }: Props) {
   const composingRef = useRef(false);
-  const invZoom = zoom > 0 ? Math.max(1, 1 / zoom) : 1;
-  const actionsRef = useRef<HTMLSpanElement>(null);
-  const [shift, setShift] = useState(0);
-  const shiftRef = useRef(0);
-  // M8: the counter-scaled row can extend past the right viewport edge when
-  // the edited node sits near it; shift left (local units, pre-zoom) so the
-  // row's on-screen right edge stays inside the viewport.
-  useLayoutEffect(() => {
-    const el = actionsRef.current;
-    if (!el) return;
-    const measure = () => {
-      const rect = el.getBoundingClientRect();
-      const unshiftedRight = rect.right + shiftRef.current * zoom;
-      const overflow = unshiftedRight - (document.documentElement.clientWidth - 8);
-      const next = overflow > 0 && zoom > 0 ? Math.round(overflow / zoom) : 0;
-      if (Math.abs(shiftRef.current - next) > 1) { shiftRef.current = next; setShift(next); }
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [invZoom, zoom]);
   return (
     <>
       <textarea
@@ -97,7 +76,7 @@ export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChan
           }
         }}
       />
-      <span className="km-edit-actions" ref={actionsRef} style={{ transform: `translateX(${-shift}px) scale(${invZoom})`, transformOrigin: "top left" }}>
+      <span className={zoom > 0 && zoom < 0.3 ? "km-edit-actions km-edit-actions-stack" : "km-edit-actions"}>
         <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCommitChild(); }}>{labels.addChild}</button>
         {nodeId !== 1 ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCommitSibling(); }}>{labels.addSibling}</button> : null}
         <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onFinish(); }}>{labels.done}</button>

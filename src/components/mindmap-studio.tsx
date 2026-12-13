@@ -830,6 +830,7 @@ export function MindmapStudio() {
           orbDiameter: activePreset.branchStyle?.orbDiameter,
           orbMaxChars: activePreset.branchStyle?.orbMaxChars,
           subtitleWrap2: activePreset.branchStyle?.subtitleWrap2,
+          zoom: zoomLevel,
         };
         return presentation.mode === "auto"
           ? autoLayout(virtual, presentation.maxLevel, layoutOpts)
@@ -853,6 +854,7 @@ export function MindmapStudio() {
           orbDiameter: activePreset.branchStyle?.orbDiameter,
           orbMaxChars: activePreset.branchStyle?.orbMaxChars,
           subtitleWrap2: activePreset.branchStyle?.subtitleWrap2,
+          zoom: zoomLevel,
         })
       : map);
   const effectiveMode: LayoutMode = presentation ? presentation.mode : mode;
@@ -867,6 +869,7 @@ export function MindmapStudio() {
           orbDiameter: activePreset.branchStyle?.orbDiameter,
           orbMaxChars: activePreset.branchStyle?.orbMaxChars,
           subtitleWrap2: activePreset.branchStyle?.subtitleWrap2,
+          zoom: zoomLevel,
       isLeaf: childrenOf(displayMap, n.id).length === 0,
     });
   const visible = visibleTopics(displayMap, presentation ? presentation.maxLevel : maxLevel);
@@ -4812,7 +4815,7 @@ export function MindmapStudio() {
                           </button>
                           ) : null}
                           <button
-                            className={selTopic.done !== null ? "on" : ""}
+                            className={(selTopic.done !== null ? "on " : "") + "km-float-done"}
                             aria-pressed={selTopic.done !== null}
                             disabled={locked}
                             aria-label={t.checkbox}

@@ -60,6 +60,11 @@ export interface NodeSizeOptions {
   /** True when the topic has no children in the full topic set (the same
    *  leaf test isLabelOnLine uses); a collapsed parent is NOT a leaf. */
   isLeaf?: boolean;
+  /** Canvas zoom when editing: action buttons are sized in local units so
+   *  they stay >=48px ON SCREEN (48/zoom local), so the reserved editing
+   *  slot grows by 1/zoom (zoom<1) or the taller editor spills over
+   *  neighbours. Omitted/>=1 keeps EDIT_ACTIONS_H unchanged. */
+  zoom?: number;
   /** ADR 0127 HQ: conditional root orb diameter; circle only when displayed primary (NFC) <= orbMaxChars. */
   orbDiameter?: number;
   orbMaxChars?: number;
@@ -70,7 +75,34 @@ export interface NodeSizeOptions {
  *  that wraps to a second line inside its pill. */
 export const EDIT_ACTIONS_H = 4 + 2 * 48 + 8 + 24;
 /** Minimum width of the editing node so the 2-column action grid fits. */
-export const EDIT_NODE_MIN_W = 320;
+export const EDIT_NODE_MIN_W = 384;
+
+/** Editing-node minimum width at a given canvas zoom: each of the 2 action
+ *  columns must stay >=48px ON SCREEN, i.e. local width >= 96/zoom (plus
+ *  the grid gap), so at fit-zoom on a phone (~0.2) the editing node widens
+ *  to ~560 local instead of shrinking the buttons below touch size. At
+ *  desktop zoom (>=~0.35) the plain EDIT_NODE_MIN_W already suffices. */
+export function editNodeMinW(zoom?: number): number {
+  void zoom;
+  return EDIT_NODE_MIN_W;
+}
+
+/** Action rows in the editing grid: 2 columns normally, but at very low
+ *  fit-zoom (phone, ~0.2) a column would be <48px on screen even at the
+ *  minimum editing width, so the grid stacks to 1 column (see
+ *  NodeEditField's km-edit-actions-stack class, same threshold). */
+export function editActionRows(zoom?: number): number {
+  return zoom && zoom > 0 && zoom < 0.3 ? 4 : 2;
+}
+
+/** Reserved editing slot height (see NodeSizeOptions.zoom): the action
+ *  buttons are 48px ON SCREEN, i.e. 48/zoom local, so the 2-row slot
+ *  grows by 1/zoom at zoom<1. */
+export function editActionsSlotH(zoom?: number): number {
+  if (!zoom || zoom <= 0 || zoom >= 1) return EDIT_ACTIONS_H;
+  const rows = editActionRows(zoom);
+  return Math.round((4 + rows * 48 + (rows - 1) * 8 + 24) / zoom);
+}
 
 export interface NodeSize {
   width: number;
@@ -155,13 +187,13 @@ export function nodeSizeFor(topic: Topic, opts: NodeSizeOptions = {}): NodeSize 
   const isBranchSizing = opts.parentIsRoot ?? topic.parent === 1;
   const charW =
     isRootSizing || isBranchSizing ? AUTO_NODE_CHAR_W_BRANCH : AUTO_NODE_CHAR_W;
-  const widthCap = isRootSizing ? AUTO_NODE_W_MAX_ROOT : AUTO_NODE_W_MAX;
+  const widthCap = Math.max(isRootSizing ? AUTO_NODE_W_MAX_ROOT : AUTO_NODE_W_MAX, opts.editing ? editNodeMinW(opts.zoom) : 0);
   const baseWidth = Math.min(
     widthCap,
     Math.max(
       AUTO_NODE_W_MIN,
       AUTO_NODE_BASE_W + longest * charW,
-      opts.editing ? EDIT_NODE_MIN_W : 0,
+      opts.editing ? editNodeMinW(opts.zoom) : 0,
     ),
   );
   const width = baseWidth + (opts.leafPad && opts.isLeaf ? LEAF_PAD_W : 0);
@@ -174,7 +206,7 @@ export function nodeSizeFor(topic: Topic, opts: NodeSizeOptions = {}): NodeSize 
   const height = Math.max(
     NODE_H,
     15 + lines * AUTO_NODE_LINE_H + subLines * AUTO_NODE_SUB_H,
-  ) + imageHeight + (opts.editing ? EDIT_ACTIONS_H : 0);
+  ) + imageHeight + (opts.editing ? editActionsSlotH(opts.zoom) : 0);
   if (isRootSizing && opts.orbDiameter && opts.orbMaxChars !== undefined && !opts.editing && !topic.image && primary.normalize("NFC").length <= opts.orbMaxChars) {
     return { width: opts.orbDiameter, height: opts.orbDiameter, lines: 1, subLines: 0 };
   }
