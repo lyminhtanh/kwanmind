@@ -997,6 +997,13 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 .km-share-node { position: absolute; width: 200px; min-height: var(--control-min); box-sizing: border-box; padding: var(--space-sm) var(--space-md); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; font-size: var(--text-easy); cursor: pointer; }
 .km-share-readonly .km-stage, .km-share-readonly .km-minimap, .km-share-readonly .km-floatbar, .km-share-readonly .km-dockw, .km-share-readonly .km-samplechip, .km-share-readonly .km-welcome, .km-share-readonly .km-ob-card, .km-share-readonly .km-ob-bar, .km-share-readonly .km-mobilecrumbs { display: none !important; }
 .km-share-readonly .km-top .km-seg button { min-height: var(--control-min); min-width: var(--control-min); font-size: var(--text-easy); }
+/* Verify-A residuals (share scope only): the fixed "Locked" chip sat over the
+   banner's first characters and the invalid-link error's first letter — move
+   it to the bottom-left in this scope; lift More-options/zoom labels to the
+   easy-read token here without touching the global chrome. */
+.km-share-readonly .km-lockchip { top: auto; bottom: var(--km-toast-clear); }
+.km-share-readonly .km-morebtn .km-easy-label { font-size: var(--text-easy); }
+.km-share-readonly .km-scaleval-btn { font-size: var(--text-easy); }
 @media (max-width: 640px) {
   .km-top .km-seg { gap: var(--space-sm); }
   .km-top .km-seg button { min-height: var(--control-min); font-size: var(--text-easy); padding-inline: var(--space-sm); }
