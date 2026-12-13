@@ -195,6 +195,11 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-rail { display: none; position: relative; height: 100%; max-height: none; overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-sheet); padding: var(--space-lg); background: var(--surface); }
 .km-railhead { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: var(--space-sm); background: var(--surface); padding: var(--space-xs) 0 calc(var(--space-xs) * 0.5); border-bottom: 1px solid var(--line); margin-bottom: var(--space-xs); }
 .km-railcrumbs { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-base); }
+/* Mobile detail panel: breadcrumb row hidden at <=480px (existing repo breakpoint);
+   desktop keeps the clickable ancestor crumbs. Navigation logic unchanged. */
+@media (max-width: 480px) {
+  .km-railcrumbs { display: none; }
+}
 .km-rail { scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
 .km-rail::-webkit-scrollbar { width: 6px; }
 .km-rail::-webkit-scrollbar-thumb { background: var(--muted); border-radius: var(--radius-pill); }
@@ -289,6 +294,7 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 @media (hover: hover) and (pointer: fine) { .km-menucol button { min-height: 32px; padding-block: var(--space-xs); } }
 .km-rail.km-rail-can-down { mask-image: linear-gradient(to bottom, black calc(100% - var(--space-xl)), transparent); -webkit-mask-image: linear-gradient(to bottom, black calc(100% - var(--space-xl)), transparent); }
 .km-menucol button { text-align: left; }
+.km-menuitemicon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; margin-right: var(--space-xs); vertical-align: -4px; }
 .km-menucol button.km-togrow { min-height: var(--control-min); }
 .km-menucol button[aria-current="true"] { background: var(--chip); color: var(--ink); font-weight: 600; }
 .km-disabledreason { color: var(--ink); font-size: var(--text-sm); }

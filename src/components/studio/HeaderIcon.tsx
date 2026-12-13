@@ -2,7 +2,7 @@
 
 import type { CloudStatus } from "@/lib/cloud-status";
 
-export type HeaderIconId = "burger" | "rail" | "guide" | "focus" | "more" | "lock" | "unlock" | "cloud" | "trash";
+export type HeaderIconId = "burger" | "rail" | "guide" | "focus" | "more" | "lock" | "unlock" | "cloud" | "trash" | "display" | "search" | "present" | "expand" | "collapse" | "book" | "speaker" | "share" | "image" | "fileDoc" | "folder" | "template" | "text";
 
 export function HeaderIcon({ id, size = 20, cloudState = "unlinked" }: { id: HeaderIconId; size?: number; cloudState?: CloudStatus }) {
   return (
@@ -38,6 +38,64 @@ export function HeaderIcon({ id, size = 20, cloudState = "unlinked" }: { id: Hea
         </>
       ) : id === "focus" ? (
         <path d="M4 9 L4 4 L9 4 M15 4 L20 4 L20 9 M20 15 L20 20 L15 20 M9 20 L4 20 L4 15" />
+      ) : id === "display" ? (
+        <>
+          <path d="M4 8.5h16M4 15.5h16" />
+          <circle cx={9} cy={8.5} r={2.2} fill="var(--paper, #fff)" />
+          <circle cx={15} cy={15.5} r={2.2} fill="var(--paper, #fff)" />
+        </>
+      ) : id === "search" ? (
+        <>
+          <circle cx={10.5} cy={10.5} r={5.5} />
+          <path d="M14.8 14.8 L20 20" />
+        </>
+      ) : id === "present" ? (
+        <>
+          <rect x={4} y={5} width={16} height={11} rx={1.5} />
+          <path d="M10.5 8.8 L15 10.6 L10.5 12.4 Z" fill="currentColor" stroke="none" />
+          <path d="M12 16 L12 19 M8.5 20 L15.5 20" />
+        </>
+      ) : id === "expand" ? (
+        <path d="M9 4 L4 4 L4 9 M15 4 L20 4 L20 9 M20 15 L20 20 L15 20 M9 20 L4 20 L4 15" />
+      ) : id === "collapse" ? (
+        <path d="M13 5 L19 5 L19 11 M19 13 L19 19 L13 19 M11 19 L5 19 L5 13 M5 11 L5 5 L11 5" />
+      ) : id === "book" ? (
+        <>
+          <path d="M5 4 a2 2 0 0 1 2 -1.8 h12 V19 L7 16.6 a2 2 0 0 0 -2 1.4 Z" />
+          <path d="M5 18 V7.5" />
+        </>
+      ) : id === "speaker" ? (
+        <>
+          <path d="M4 10 L9 10 L14 5.5 L14 18.5 L9 14 L4 14 Z" fill="currentColor" stroke="none" />
+          <path d="M16.5 9.5 a4 4 0 0 1 0 5 M19 7 a7.4 7.4 0 0 1 0 10" />
+        </>
+      ) : id === "share" ? (
+        <>
+          <circle cx={6} cy={12} r={2.4} />
+          <circle cx={17} cy={5.5} r={2.4} />
+          <circle cx={17} cy={18.5} r={2.4} />
+          <path d="M8.2 10.8 L14.8 6.7 M8.2 13.2 L14.8 17.3" />
+        </>
+      ) : id === "image" ? (
+        <>
+          <rect x={4} y={5} width={16} height={14} rx={1.5} />
+          <circle cx={9} cy={10} r={1.6} />
+          <path d="M5 17 L10 12.5 L13.5 15.5 L16 13.5 L19 16.5" />
+        </>
+      ) : id === "fileDoc" ? (
+        <>
+          <path d="M7 3.5 L14 3.5 L18 7.5 L18 20.5 L7 20.5 Z" />
+          <path d="M14 3.5 L14 7.5 L18 7.5" />
+        </>
+      ) : id === "folder" ? (
+        <path d="M4 7 a1.5 1.5 0 0 1 1.5 -1.5 H9 l2 2.5 h7.5 A1.5 1.5 0 0 1 20 9.5 v8 A1.5 1.5 0 0 1 18.5 19 H5.5 A1.5 1.5 0 0 1 4 17.5 Z" />
+      ) : id === "template" ? (
+        <>
+          <rect x={4} y={4.5} width={16} height={15} rx={1.5} />
+          <path d="M4 10 L20 10 M10 10 L10 19.5" />
+        </>
+      ) : id === "text" ? (
+        <path d="M5 19 L12 5.5 L19 19 M7.4 14.5 L16.6 14.5" />
       ) : id === "lock" ? (
         <>
           <path d="M8 10 V7 a4 4 0 0 1 8 0 V10" />
