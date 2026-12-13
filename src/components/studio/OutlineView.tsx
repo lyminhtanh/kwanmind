@@ -45,6 +45,8 @@ interface Props {
   // ADR 0048 inline editing (host wires these through commit()).
   selectedId?: number;
   locked?: boolean;
+  /** Shared-map view-only: edit tools are not rendered at all (not CSS-hidden). */
+  readOnly?: boolean;
   onSelect?: (id: number) => void;
   onRename?: (id: number, value: string) => void;
   onAddSibling?: (id: number, value: string) => number;
@@ -109,8 +111,8 @@ export function OutlineView(p: Props) {
     window.setTimeout(() => setMoveNotice((cur) => (cur && cur.text === text ? null : cur)), 8000);
   };
   const filtered = !!foldForSearch(query.trim()) || onlyUnfinished;
-  const canEdit = !!p.onRename && !p.locked && !filtered; // structural ops
-  const canRename = !!p.onRename && !p.locked; // ADR 0049: rename allowed while filtered
+  const canEdit = !p.readOnly && !!p.onRename && !p.locked && !filtered; // structural ops
+  const canRename = !p.readOnly && !!p.onRename && !p.locked; // ADR 0049: rename allowed while filtered
 
   const dimmed = topicColorDimmedIds(displayMap, colorFilter);
   const present = topicColorsInState(displayMap).colors.filter((c) => c !== "neutral");
@@ -135,7 +137,7 @@ export function OutlineView(p: Props) {
     const t = p.secondTextOf?.(n);
     return t ? <span className="km-ol-second" lang={p.secondLangCode ?? undefined}>{t}</span> : null;
   };
-  const checkbox = (n: Topic) => n.done !== null ? (<input type="checkbox" aria-label={textOf(n)} checked={n.done} onChange={(e) => onToggleDone(n.id, e.target.checked)} />) : null;
+  const checkbox = (n: Topic) => !p.readOnly && n.done !== null ? (<input type="checkbox" aria-label={textOf(n)} checked={n.done} onChange={(e) => onToggleDone(n.id, e.target.checked)} />) : null;
 
   const startEdit = (n: Topic, initial?: string) => {
     if (!canRename) return;
@@ -190,6 +192,7 @@ export function OutlineView(p: Props) {
     );
   };
   const grip = (n: Topic) => {
+    if (p.readOnly) return null;
     if (n.id === 1) return null;
     if (!canEdit) {
       const label = p.dragLabel ?? "⋮⋮";
@@ -236,15 +239,15 @@ export function OutlineView(p: Props) {
     const blocked = !canEdit;
     return (
       <span className="km-ol-actions">
-        {p.dragShort ? <span className="km-ol-griplabel">⋮⋮ {p.dragShort}</span> : null}
-        {canRename && editing !== n.id ? btn(`✎ ${p.editTopicLabel ?? "Sửa"}`, p.editTopicLabel, () => startEdit(n)) : null}
+        {!p.readOnly && p.dragShort ? <span className="km-ol-griplabel">⋮⋮ {p.dragShort}</span> : null}
+        {!p.readOnly && canRename && editing !== n.id ? btn(`✎ ${p.editTopicLabel ?? "Sửa"}`, p.editTopicLabel, () => startEdit(n)) : null}
         {btn(`⤢ ${p.jumpShort ?? "Bản đồ"}`, p.jumpLabel, () => onJump(n.id))}
-        {btn(`＋ ${p.addChildShort ?? "Con"}`, p.addChildLabel, () => { const id = p.onAddChild?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }, blocked)}
-        {n.id !== 1 ? btn(`＋ ${p.addSiblingShort ?? "Ngang hàng"}`, p.addSiblingLabel, () => { const id = p.onAddSibling?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }, blocked) : null}
-        {n.id !== 1 ? btn(`↪ ${p.indentShort ?? "Thụt"}`, p.indentLabel, () => { p.onIndent?.(n.id, val); }, blocked) : null}
-        {n.id !== 1 ? btn(`↩ ${p.outdentShort ?? "Lùi"}`, p.outdentLabel, () => { p.onOutdent?.(n.id, val); }, blocked) : null}
-        {n.id !== 1 && p.onMoveStep ? btn(`↑ ${p.moveUpShort ?? "Lên"}`, p.moveUpLabel, () => moveStep(n, -1), blocked) : null}
-        {n.id !== 1 && p.onMoveStep ? btn(`↓ ${p.moveDownShort ?? "Xuống"}`, p.moveDownLabel, () => moveStep(n, 1), blocked) : null}
+        {!p.readOnly ? btn(`＋ ${p.addChildShort ?? "Con"}`, p.addChildLabel, () => { const id = p.onAddChild?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }, blocked) : null}
+        {!p.readOnly && n.id !== 1 ? btn(`＋ ${p.addSiblingShort ?? "Ngang hàng"}`, p.addSiblingLabel, () => { const id = p.onAddSibling?.(n.id, val); if (id && id > 0) { setDraft(""); setEditing(id); } }, blocked) : null}
+        {!p.readOnly && n.id !== 1 ? btn(`↪ ${p.indentShort ?? "Thụt"}`, p.indentLabel, () => { p.onIndent?.(n.id, val); }, blocked) : null}
+        {!p.readOnly && n.id !== 1 ? btn(`↩ ${p.outdentShort ?? "Lùi"}`, p.outdentLabel, () => { p.onOutdent?.(n.id, val); }, blocked) : null}
+        {!p.readOnly && n.id !== 1 && p.onMoveStep ? btn(`↑ ${p.moveUpShort ?? "Lên"}`, p.moveUpLabel, () => moveStep(n, -1), blocked) : null}
+        {!p.readOnly && n.id !== 1 && p.onMoveStep ? btn(`↓ ${p.moveDownShort ?? "Xuống"}`, p.moveDownLabel, () => moveStep(n, 1), blocked) : null}
         {blockedNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{blockedNote.text}</span> : null}
       </span>
     );
@@ -341,7 +344,7 @@ export function OutlineView(p: Props) {
   const hiddenLine = (count: number, label?: string) => count > 0 && label && p.onExpandDetail && maxLevel < 3 ? (
     <div className="km-hidden-count" role="status"><span>{label.replace("{n}", String(count))}</span>{p.onShowAllLevels && p.showAllLevelsLabel ? <button type="button" onClick={() => p.onShowAllLevels?.()}>{p.showAllLevelsLabel}</button> : null}<button type="button" aria-label={p.expandDetailLabel} onClick={() => p.onExpandDetail?.()}>{p.expandDetailLabel}</button></div>
   ) : null;
-  const keysHintLine = p.keysHint ? <p className="km-ol-hint km-ol-keyshint">{p.keysHint}</p> : null;
+  const keysHintLine = p.keysHint && !p.readOnly ? <p className="km-ol-hint km-ol-keyshint">{p.keysHint}</p> : null;
   const selectedLine = p.selectedTopicLabel && p.selectedId ? (() => { const sel = displayMap.nodes.find((t) => t.id === p.selectedId); return sel ? <p className="km-ol-hint km-ol-selectedline" role="status">{p.selectedTopicLabel.replace("{text}", textOf(sel))}</p> : null; })() : null;
   const foldedQuery = foldForSearch(query.trim());
   if (foldedQuery) {

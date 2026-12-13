@@ -1879,13 +1879,16 @@ export function MindmapStudio() {
     const was = wasPresentingRef.current;
     wasPresentingRef.current = !!presentation;
     if (!was || presentation || !sharedMap) return;
-    const raf = requestAnimationFrame(() => {
+    setView("map");
+    const fit = () => {
       const canvas = document.querySelector<HTMLElement>(".km-share-canvas");
-      const root = sharedMap.nodes.find((n) => n.parent === 0) ?? sharedMap.nodes[0];
-      if (!canvas || !root) return;
-      canvas.scrollLeft = Math.max(0, root.x - 20);
-      canvas.scrollTop = Math.max(0, root.y - 20);
-    });
+      if (!canvas || !sharedMap.nodes.length) return;
+      const minX = Math.min(...sharedMap.nodes.map((n) => n.x));
+      const minY = Math.min(...sharedMap.nodes.map((n) => n.y));
+      canvas.scrollLeft = Math.max(0, minX - 20);
+      canvas.scrollTop = Math.max(0, minY - 20);
+    };
+    const raf = requestAnimationFrame(() => requestAnimationFrame(fit));
     return () => cancelAnimationFrame(raf);
   }, [presentation, sharedMap]);
 
@@ -3714,7 +3717,7 @@ export function MindmapStudio() {
             data-testid="topbar-mapname"
             aria-disabled={true}
             aria-label={t.blockedLockedReason.replace("{label}", t.rename)}
-            title={`${active.name} — ${t.blockedLockedReason.replace("{label}", t.rename)}`}
+            title={`${sharedMap ? mapTitle(sharedMap) : active.name} — ${t.blockedLockedReason.replace("{label}", t.rename)}`}
           ><span className="km-mapname-text">{sharedMap ? mapTitle(sharedMap) : active.name}</span></button>
         ) : (
           <button
@@ -3722,7 +3725,7 @@ export function MindmapStudio() {
             className="km-mapname km-mapname-btn"
             data-testid="topbar-mapname"
             aria-label={`${t.rename}: ${active.name}`}
-            title={active.name}
+            title={sharedMap ? mapTitle(sharedMap) : active.name}
             onClick={() => { topRenameCancelledRef.current = false; setTopRenameDraft(active.name); }}
           ><span className="km-mapname-text">{sharedMap ? mapTitle(sharedMap) : active.name}</span><span className="km-mapname-edit" aria-hidden="true">{"✎"}</span></button>
         )}
@@ -4169,7 +4172,7 @@ export function MindmapStudio() {
             <p className="km-hint">{t.shareReadonlyNote}</p>
             {sharedCreatedAt ? <p className="km-hint">{t.shareCreatedOn.replace("{date}", new Date(sharedCreatedAt).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US"))}</p> : null}
             <button type="button" className="km-share-save" onClick={saveSharedCopy}>{t.saveCopyToLibrary}</button>
-            <div className="km-share-canvas" style={{ height: Math.max(...sharedMap.nodes.map((n) => n.y + 80), 360) }}>
+            <div className="km-share-canvas" onClick={() => setClipNotice(t.shareTapHint)} style={{ height: Math.max(...sharedMap.nodes.map((n) => n.y + 80), 360) }}>
               <svg style={{ position: "absolute", inset: 0 }} width={Math.max(...sharedMap.nodes.map((n) => n.x + 220), 640)} height={Math.max(...sharedMap.nodes.map((n) => n.y + 60), 360)} aria-hidden="true">
                 {sharedMap.nodes.filter((n) => n.parent !== 0).map((n) => { const p = sharedMap.nodes.find((x) => x.id === n.parent); return p ? <line key={`e${n.id}`} x1={p.x + 200} y1={p.y + 19} x2={n.x} y2={n.y + 19} stroke="var(--muted, #888)" /> : null; })}
                 {sharedMap.links.map((l, i) => { const a = sharedMap.nodes.find((x) => x.id === l.from); const b = sharedMap.nodes.find((x) => x.id === l.to); return a && b ? <line key={`l${i}`} x1={a.x + 200} y1={a.y + 19} x2={b.x} y2={b.y + 19} stroke="var(--accent, #07594a)" strokeDasharray="5 4" /> : null; })}
@@ -5026,16 +5029,17 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 searchResultsLabel={t.outlineSearchResults}
                 selectedTopicLabel={t.outlineSelectedTopic}
                 selectedId={sel}
-                locked={locked}
+                locked={locked || !!sharedMap}
+                readOnly={!!sharedMap}
                 onSelect={pick}
-                onRename={(id, value) => { const v = value.trim(); const cur = getTopic(map, id); if (cur && v && v !== textOf(cur)) commit(setText(map, id, curLang, v)); }}
-                onAddSibling={(id, value) => { if (locked || id === 1) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addSibling(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
-                onSplit={(id, left, right) => { if (locked || id === 1) return -1; const l = left.trim(); const r = right.trim(); const base = l ? setText(map, id, curLang, l) : map; const added = addSibling(base, id, curLang, r || "Ý mới"); if (added.id < 0) return -1; commit(added.state); return added.id; }}
+                onRename={sharedMap ? undefined : (id, value) => { const v = value.trim(); const cur = getTopic(map, id); if (cur && v && v !== textOf(cur)) commit(setText(map, id, curLang, v)); }}
+                onAddSibling={sharedMap ? undefined : (id, value) => { if (locked || id === 1) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addSibling(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
+                onSplit={sharedMap ? undefined : (id, left, right) => { if (locked || id === 1) return -1; const l = left.trim(); const r = right.trim(); const base = l ? setText(map, id, curLang, l) : map; const added = addSibling(base, id, curLang, r || "Ý mới"); if (added.id < 0) return -1; commit(added.state); return added.id; }}
                 keptPreviousLabel={t.outlineKeptPreviousText}
-                onAddChild={(id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang, undefined, null); if (r.id < 0) return -1; commit(r.state); return r.id; }}
-                onIndent={(id, value) => { if (locked) return false; const par = outlineIndentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
-                onOutdent={(id, value) => { if (locked) return false; const par = outlineOutdentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
-                onMove={(id, targetId) => { if (!locked) { commit(applyOutlineDrop(map, id, targetId)); learnHint("grip"); } }}
+                onAddChild={sharedMap ? undefined : (id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang, undefined, null); if (r.id < 0) return -1; commit(r.state); return r.id; }}
+                onIndent={sharedMap ? undefined : (id, value) => { if (locked) return false; const par = outlineIndentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
+                onOutdent={sharedMap ? undefined : (id, value) => { if (locked) return false; const par = outlineOutdentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
+                onMove={sharedMap ? undefined : (id, targetId) => { if (!locked) { commit(applyOutlineDrop(map, id, targetId)); learnHint("grip"); } }}
                 onEditStart={() => learnHint("doubletap")}
                 onGripEngage={() => bumpGripSeq()}
                 lockedNote={t.blockedLockedNote}
@@ -5067,8 +5071,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 movedToLabel={t.outlineMovedTo}
                 movedUndoLabel={t.movedUndo}
                 undoLabel={t.undone}
-                onMoveStep={(id, dir) => { if (!locked) { const next = outlineMoveByStep(map, id, dir); if (next !== map) commit(next); } }}
-                onUndoMove={() => { if (!locked) undo(); }}
+                onMoveStep={sharedMap ? undefined : (id, dir) => { if (!locked) { const next = outlineMoveByStep(map, id, dir); if (next !== map) commit(next); } }}
+                onUndoMove={sharedMap ? undefined : () => { if (!locked) undo(); }}
                 iconLabels={iconLabels}
                 externalLinkLabel={t.openExternalLink}
                 colorFilter={topicColorFilter}
