@@ -204,6 +204,28 @@ test("ADR 0114 lat C: Lantern drooping swag + bead at lowest point + dotted leaf
   assert.equal(dense.ornament, undefined); assert.equal(dense.dash, true);
 });
 
+test("ADR 0123: Toy spec-exact — knee bend 20-45deg, ball joint r5/r4 fill #FFD21F stroke 2px #1B2A5E", () => {
+  const st = builtinStylesheetById("toy-room").branchStyle;
+  const base = { parent:{x:0,y:0,width:100,height:40}, mode:"auto", style:st, presetId:"toy-room" };
+  const child = {x:220,y:90,width:120,height:44};
+  let kneeN = 0;
+  for (let id = 1; id <= 60; id++) {
+    for (const dep of [1,2,3]) {
+      const gg = connectorGeometry({ ...base, child, childId:id, descendantCount:0, childDepth:dep });
+      if (gg.points.length !== 3) continue;
+      kneeN++;
+      const [a,b,c] = gg.points;
+      const v1 = {x:b.x-a.x,y:b.y-a.y}, v2 = {x:c.x-b.x,y:c.y-b.y};
+      const ang = Math.acos(Math.min(1,Math.max(-1,(v1.x*v2.x+v1.y*v2.y)/(Math.hypot(v1.x,v1.y)*Math.hypot(v2.x,v2.y)))))*180/Math.PI;
+      assert.ok(ang >= 15 && ang <= 50, `bend ${ang.toFixed(1)}deg near 20-45 (id ${id} d${dep})`);
+      assert.equal(gg.jointStroke, "#1b2a5e");
+      assert.equal(gg.jointR, dep === 1 ? 5 : 4);
+      assert.equal(gg.jointColor, "#ffd21f");
+    }
+  }
+  assert.ok(kneeN > 60, `~55% knees across depths (got ${kneeN}/180)`);
+});
+
 test("ADR 0115: Toy jointed arms — diagonal knee or straight, gold joint, 4px/3px widths", () => {
   const st = builtinStylesheetById("toy-room").branchStyle;
   const base = { parent:{x:0,y:0,width:100,height:40}, mode:"auto", style:st, presetId:"toy-room" };
@@ -219,10 +241,12 @@ test("ADR 0115: Toy jointed arms — diagonal knee or straight, gold joint, 4px/
     const elbow = (Math.abs(b.x-a.x) < 1e-9 || Math.abs(b.y-a.y) < 1e-9) && (Math.abs(c.x-b.x) < 1e-9 || Math.abs(c.y-b.y) < 1e-9);
     assert.ok(!elbow, "knee must not be a 90-degree elbow");
   } else assert.equal(g.joints, undefined);
-  assert.equal(g.jointColor, "#f6c453");
-  assert.ok(g.width >= 4 && g.width <= 4.5, `depth-1 width ~4px (got ${g.width})`);
+  assert.equal(g.jointColor, "#ffd21f"); // ADR 0123 spec-exact
+  assert.equal(g.width, 4, "depth-1 primary 4px exact (ADR 0123)");
   const deep = connectorGeometry({ ...base, child, childId:3, descendantCount:2, childDepth:2 });
-  assert.ok(deep.width >= 3 && deep.width <= 3.5, `deeper width ~3px (got ${deep.width})`);
+  assert.equal(deep.width, 3.5, "depth-2 secondary 3.5px exact (ADR 0123)");
+  const tert = connectorGeometry({ ...base, child, childId:3, descendantCount:2, childDepth:3 });
+  assert.equal(tert.width, 3, "depth-3+ tertiary 3px exact (ADR 0123)");
   // seeded mix: some straight, some kneed; deterministic per id
   let straightN = 0;
   for (let id = 1; id <= 40; id++) {
@@ -230,7 +254,7 @@ test("ADR 0115: Toy jointed arms — diagonal knee or straight, gold joint, 4px/
     if (gg.points.length === 2) straightN++;
     assert.deepEqual(connectorGeometry({ ...base, child, childId:id, descendantCount:0, childDepth:1 }).points, gg.points, "deterministic");
   }
-  assert.ok(straightN >= 4 && straightN <= 24, `straight share seeded ~30% (got ${straightN}/40)`);
+  assert.ok(straightN >= 10 && straightN <= 26, `straight share seeded ~45% / knee ~55% (got ${straightN}/40 straight)`);
   assert.ok(connectorPath(g).startsWith("M") && !connectorPath(g).includes("C"));
   assert.equal(g.ornament, undefined); assert.ok(!g.dash);
 });
@@ -391,7 +415,7 @@ test("ADR 0108 gap: HQ depth-1 neutral line, deeper/other presets keep branch li
     if (s.id === "headquarters") continue;
     const st = s.branchStyle ?? DEFAULT_BRANCH_STYLE;
     assert.ok(!st.neutralRootLine, s.id);
-    if (s.branchStyle?.goldLine) assert.equal(connectorLineColor(st, 1, "#branch", s.colors.line), s.colors.line, s.id);
+    if (s.branchStyle?.goldLine || s.branchStyle?.fixedLine) assert.equal(connectorLineColor(st, 1, "#branch", s.colors.line), s.colors.line, s.id);
     else assert.equal(connectorLineColor(st, 1, "#branch", s.colors.line), "#branch", s.id);
   }
 });
