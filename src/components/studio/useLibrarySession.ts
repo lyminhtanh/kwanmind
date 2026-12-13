@@ -75,16 +75,22 @@ import type { StudioStrings } from "./strings";
 // pointer multi-select, lasso, expand-ancestors, keyboard begin-edit/pick.
 
 export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs) {
-  const [session, setSession] = useState<SessionState>(() => createSession(active.state, active.locked === true));
+  // QA C-bottombar #4: stored history must restore on FIRST load too, not
+  // only when switching maps mid-session — otherwise after a reload Undo
+  // stays disabled even though the persisted edits are on device (ADR 0041).
+  const freshSession = (entry: LibraryEntry) => {
+    const fresh = createSession(entry.state, entry.locked === true);
+    try {
+      const raw = window.localStorage.getItem(`kwanmind.history.v1:${entry.id}`);
+      if (raw) return applyStoredHistory(fresh, JSON.parse(raw) as StoredHistory);
+    } catch { /* corrupt/quota: start RAM-only */ }
+    return fresh;
+  };
+  const [session, setSession] = useState<SessionState>(() => freshSession(active));
   const [sessionEntryId, setSessionEntryId] = useState(active.id);
   if (sessionEntryId !== active.id) {
     setSessionEntryId(active.id);
-    let fresh = createSession(active.state, active.locked === true);
-    try {
-      const raw = window.localStorage.getItem(`kwanmind.history.v1:${active.id}`);
-      if (raw) fresh = applyStoredHistory(fresh, JSON.parse(raw) as StoredHistory);
-    } catch { /* corrupt/quota: start RAM-only */ }
-    setSession(fresh);
+    setSession(freshSession(active));
   }
   const [historyOpen, setHistoryOpen] = useState(false);
   const [HistoryPanelComp, setHistoryPanelComp] = useState<ComponentType<{ t: StudioStrings; session: SessionState; mapName: string; persistFailed?: boolean; onJump: (i:number)=>void; onClear: ()=>void; onTrim: (s: SessionState)=>void; onClose: ()=>void }> | null>(null);
