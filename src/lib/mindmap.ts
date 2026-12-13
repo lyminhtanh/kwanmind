@@ -262,6 +262,14 @@ export function setText(state: MapState, id: number, lang: string, value: string
   return patch(state, id, { text: { ...topic.text, [lang]: value } });
 }
 
+/** Append a language to the map's `langs` (no-op if present). Serialize only
+ *  writes text/def for langs in this list, so a definition written in a new
+ *  language must register it here first or it would be dropped on save. */
+export function addLang(state: MapState, lang: string): MapState {
+  if (!lang || state.langs.includes(lang)) return state;
+  return { ...state, langs: [...state.langs, lang] };
+}
+
 export function setDefinition(state: MapState, id: number, lang: string, value: string): MapState {
   const topic = getTopic(state, id);
   if (!topic) return state;

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {autoLayout} from "./auto-layout.ts";
 import {topDownLayout} from "./topdown-layout.ts";
 import {balancedLayout} from "./balanced-layout.ts";
-import {addCrossLink, addLibraryEntry, addSibling, addTopic, setTopicColor, setTopicColorForBranch, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, setTopicShape, topicShapeRadius, topicShapeInset, effectiveShape, normalizePresetStampedShapes, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, setTopicUrl, setText, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
+import {addCrossLink, addLang, addLibraryEntry, addSibling, addTopic, setTopicColor, setTopicColorForBranch, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, setTopicShape, topicShapeRadius, topicShapeInset, effectiveShape, normalizePresetStampedShapes, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, setTopicUrl, setText, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
 import {normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS} from "./topic-color.ts";
 import {blankState, libraryFromMap, sampleLibrary, sampleState} from "./sample.ts";
 import {childrenOf, hiddenDescendantCount, getTopic} from "./tree.ts";
@@ -19,6 +19,16 @@ import { applyFindReplace, countFindReplace, listFindMatches, foldForSearch, hig
 import { setLibraryEntryLayout, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, expiringTrashEntries, liveEntries, trashedEntries, TRASH_RETENTION_MS, setActiveLibraryEntry, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, MAX_LIBRARY_FOLDERS } from "./library.ts";
 import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, resolvePresentationBranchRoot } from "./presentation.ts";
 import { progressOf, visibleTopics, countTopicsHiddenByDetailLevel } from "./visibility.ts";
+
+test("addLang appends a missing language once so its defs survive serialize", () => {
+  const enOnly = parseMindmap({ langs: ["en"], root: { t: { en: "Root" }, l: 1 } });
+  const withVi = addLang(enOnly, "vi");
+  assert.deepEqual(withVi.langs, ["en", "vi"]);
+  assert.equal(addLang(withVi, "vi"), withVi);
+  const { file } = serializeMindmap({ ...withVi, nodes: withVi.nodes.map((n) => n.id === 1 ? { ...n, def: { en: "root en", vi: "gốc vi" } } : n) }, "en");
+  assert.deepEqual(file.langs, ["en", "vi"]);
+  assert.equal(file.root.d.vi, "gốc vi");
+});
 
 const smallFile = {
   langs: ["en", "vi"],
