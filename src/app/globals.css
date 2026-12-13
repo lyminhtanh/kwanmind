@@ -422,8 +422,6 @@ html.easy-read .km-top .km-easy-label { display: block; }
   .km-floatbar { gap: 2px; padding: 2px; flex-wrap: wrap; }
   .km-floatbar > button, .km-floatbar .km-popwrap > button { padding-inline: var(--space-xs); }
   .km-floatbar > button.km-float-primary { gap: 2px; padding-inline: var(--space-xs); }
-  .km-floatbar > button.km-float-edit .km-docklab { display: none; }
-  .km-floatbar > button.km-float-focus .km-docklab { display: none; }
   .km-floatbar { gap: 0; padding: 2px; }
   .km-floatbar > button, .km-floatbar .km-popwrap > button { padding-inline: 2px; }
   .km-floatbar .km-docklab { font-size: calc(var(--text-caption) * 0.75); }
@@ -827,10 +825,16 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
    (its layout slot reserves EDIT_ACTIONS_H — see node-size.ts). A fixed
    2-column grid keeps the four pills compact at any node width; the pill
    radius would otherwise turn the tall editor into a huge oval. */
-.km-node .km-edit-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; min-width: 0; }
+.km-node .km-edit-actions { display: grid; grid-template-columns: repeat(2, minmax(var(--control-min), 1fr)); width: 100%; min-width: 0; }
+/* M8: the canvas world is scale(zoom) (~0.28 at 360px fit), which shrinks the
+   editor pills to ~10px on screen. Counter-scale the action row by
+   --km-inv-zoom (set on the scaled world, >=1) so each button's on-screen
+   box stays >= --control-min; layout height is unchanged (visual overflow
+   below the node, nodes are absolutely positioned so nothing reflows). */
+.km-node .km-edit-actions { transform: scale(var(--km-inv-zoom, 1)); transform-origin: top left; }
 .km-node.editing { border-radius: var(--radius-node); }
 .km-edit-btn { min-width: var(--control-min); min-height: var(--control-min); padding: var(--space-xs) var(--space-sm); touch-action: manipulation; }
-.km-node .km-edit-btn { min-width: 0; font-size: var(--text-caption); white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.km-node .km-edit-btn { min-width: var(--control-min); min-height: var(--control-min); font-size: var(--text-caption); white-space: normal; overflow-wrap: anywhere; text-align: center; }
 .km-ol .km-ol-hint { font-size: var(--text-sm); color: var(--ink-soft); }
 .km-ol .km-ol-filtered { color: var(--ink-soft); font-size: var(--text-sm); }
 .km-hidden-count { display: flex; align-items: center; gap: var(--space-sm); color: var(--muted); font-size: var(--text-sm); padding: var(--space-xs) var(--space-sm); }
@@ -913,7 +917,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-topright { min-width: 0; flex: none; }
   .km-topright > *, .km-top .km-libwrap, .km-top .km-seg { flex: none; }
   .km-top .km-morebtn { min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; }
-  .km-welcome { top: auto; bottom: calc(205px + env(safe-area-inset-bottom, 0px)); left: var(--space-sm); right: var(--space-sm); transform: none; width: auto; max-width: calc(100vw - var(--space-sm) * 2); max-height: 38dvh; overflow-y: auto; overflow-x: hidden; flex-direction: column; align-items: stretch; justify-content: flex-start; border-radius: var(--radius-panel); text-align: left; pointer-events: none; }
+  .km-welcome { top: auto; bottom: calc(205px + env(safe-area-inset-bottom, 0px)); left: var(--space-sm); right: var(--space-sm); transform: none; width: auto; max-width: calc(100vw - var(--space-sm) * 2); max-height: 38dvh; overflow-y: auto; overflow-x: hidden; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; border-radius: var(--radius-panel); text-align: left; pointer-events: none; }
   .km-welcome > * { min-width: 0; max-width: 100%; }
   .km-welcome button { pointer-events: auto; white-space: normal; overflow-wrap: anywhere; }
   /* Stack secondary actions (template / got-it) below the primary instead of hiding them:
@@ -992,7 +996,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 .km-ob-card, .km-ob-bar { pointer-events: auto; }
 @media (max-width: 480px) { .km-header-save-time { display: none; } }
 
-@media (max-width: 480px) { .km-top .km-mapname { min-width: 0; } .km-top .km-seg { flex: none; } .km-top .km-seg button { padding-inline: calc(var(--space-xs) * 0.75); font-size: var(--text-caption); } .km-header-save-text { display: none; } .km-top .km-mapname-edit { display: none; } }
+@media (max-width: 480px) { .km-top .km-mapname { min-width: 0; } .km-top .km-seg { flex: none; } .km-top .km-seg button { padding-inline: calc(var(--space-xs) * 0.75); font-size: var(--text-caption); } .km-top .km-mapname-edit { display: none; } }
 /* Audit Outline 2026-12-12: selected row, branch toggles, guide lines, mobile toolbar */
 .km-ol li.km-ol-sel { background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); }
 .km-ol li.km-ol-sel > ul { background: var(--surface); }
