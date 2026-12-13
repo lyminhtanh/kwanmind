@@ -12,8 +12,20 @@ test.beforeEach(async ({ page }) => {
 async function expectActionsInsideNode(page: Page, label: string) {
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
+  // First-load Fit at 360px can land the node under the onboarding card /
+  // sample chip; dismiss those overlays and wait for the stage to settle.
+  await expect(page.locator(".km-stage")).toBeVisible();
+  const card = page.getByTestId("onboarding-card");
+  await card.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+  for (let i = 0; i < 6 && (await card.isVisible().catch(() => false)); i++) {
+    await page.getByTestId("onboarding-close").click();
+    await card.waitFor({ state: "hidden", timeout: 2000 }).catch(() => {});
+  }
+  const chipClose = page.locator(".km-samplechip-close");
+  if (await chipClose.isVisible().catch(() => false)) await chipClose.click();
   const node = page.locator('[data-node-id="2"]');
   await expect(node).toBeVisible();
+  await node.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
   await node.dblclick();
   const editingNode = page.locator(".km-node.editing");
   await expect(editingNode).toBeVisible();

@@ -19,7 +19,7 @@ import {blankState, libraryFromMap, mapTitle, sampleLibrary, sampleState} from "
 import {childrenOf, hiddenDescendantCount, getTopic, treeNavTarget, topicSubtreeText} from "@/lib/tree";
 import {setTopicImage, addAttachment, removeAttachment} from "@/lib/node-media";
 import {normalizeTopicColor, topicColorDimmedIds, type TopicColor} from "@/lib/topic-color";
-import { boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, fitView, MANUAL_MIN_ZOOM, clampManualZoom, stepManualZoom, isOverviewZoom, shouldOpenOutlineFirst } from "@/lib/fit";
+import { boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, fitView, MANUAL_MIN_ZOOM, clampManualZoom, stepManualZoom, isOverviewZoom } from "@/lib/fit";
 import { radialLayout } from "@/lib/radial-layout";
 import { normalizeLayoutMode, topicSize, type LayoutMode } from "@/lib/layout-mode";
 import { flattenOutline } from "@/lib/outline-flatten";
@@ -1883,25 +1883,14 @@ export function MindmapStudio() {
   }, [presentation, sharedMap]);
 
   const fitDoneRef = useRef(false);
-  // PO-MB3: a narrow first load of a large tree opens in the outline; the
-  // first manual switch to Bản đồ then applies the PO-M5 first load (zoom
-  // 1.0 anchored on the root) exactly once, whenever it happens.
-  const outlineFirstPendingRef = useRef(false);
+  // Default view is always Bản đồ (map) at every screen size; Dàn ý opens
+  // only when the person picks it. A narrow first load of a large tree
+  // auto-Fits (below) instead of switching views.
   const stageCallbackRef = (el: HTMLDivElement | null) => {
     stageRef.current = el;
     if (el && !fitDoneRef.current) {
       fitDoneRef.current = true;
       if (firstNarrowRef.current) {
-        if (
-          shouldOpenOutlineFirst(treeBounds, {
-            width: el.clientWidth,
-            height: el.clientHeight,
-          })
-        ) {
-          outlineFirstPendingRef.current = true;
-          setView("outline");
-          return;
-        }
         // Audit B-mobile #3: at <=640px a tree wider than the viewport would
         // be clipped by the root anchor; auto-Fit once on first open instead.
         if (el.clientWidth <= 640 && treeBounds && treeBounds.width > el.clientWidth) {
@@ -1927,36 +1916,7 @@ export function MindmapStudio() {
     }
   };
 
-  useEffect(() => {
-    if (view !== "map" || !outlineFirstPendingRef.current) return;
-    setZoomLevel(1);
-    const raf = window.requestAnimationFrame(() => {
-      // Clear only once applied: a StrictMode remount cancels the first
-      // frame, and the flag must survive so the remount can re-apply.
-      outlineFirstPendingRef.current = false;
-      const stage = stageRef.current;
-      // Audit B-mobile #3: same first-open Fit when returning from the
-      // outline-first view at <=640px with a tree wider than the viewport.
-      if (stage && stage.clientWidth <= 640 && treeBounds && treeBounds.width > stage.clientWidth) {
-        applyFitToStage(stage);
-        return;
-      }
-      if (stage && stage.clientWidth > 480 && applyRootLevelFit(stage)) return;
-      const root = getTopic(displayMap, 1);
-      if (stage && root) {
-        if (rootsOf(displayMap).length > 1 && treeBounds) {
-          stage.scrollLeft = Math.max(0, treeBounds.x + treeBounds.width / 2 - stage.clientWidth / 2);
-          stage.scrollTop = Math.max(0, treeBounds.y + treeBounds.height / 2 - stage.clientHeight / 2);
-        } else {
-          stage.scrollLeft = Math.max(0, root.x - 20);
-          stage.scrollTop = Math.max(0, root.y + sizeOf(root).height / 2 - stage.clientHeight / 2);
-        }
-      }
-    });
-    return () => window.cancelAnimationFrame(raf);
-    // Runs once per entry into the map view by design.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view]);
+  // (removed: outline-first pending effect — the app never auto-opens Dàn ý)
 
   const fitZoom = () => {
     const stage = stageRef.current;

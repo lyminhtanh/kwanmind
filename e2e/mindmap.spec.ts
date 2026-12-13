@@ -2736,19 +2736,29 @@ async function seedFlatMap(page: import("@playwright/test").Page, childCount: nu
   }, childCount);
 }
 
-test("PO-MB3 tall tree opens in the outline at 390px; first Bản đồ switch anchors the root at zoom 1.0", async ({ page }) => {
+test("PO-MB3 tall tree opens straight on Bản đồ at 390px; explicit Dàn ý switch shows Con 40, back to Bản đồ fits root", async ({ page }) => {
   await seedFlatMap(page, 40);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  // Large displayed tree: narrow first load goes to the outline.
+  // New default (supersedes PO-MB3 outline-first): every first load opens on
+  // Bản đồ, however large the tree or narrow the screen.
+  await expect(page.locator(".km-stage")).toBeVisible();
+  await expect(page.locator(".km-ol")).toHaveCount(0);
+  const overflow = await page.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+  }));
+  expect(overflow.scrollW).toBeLessThanOrEqual(overflow.innerW);
+  await page.screenshot({ path: "/tmp/km19-mobile-outline.png" });
+  // Explicit switch to Dàn ý via the segmented control.
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator(".km-ol")).toBeVisible();
   await expect(page.locator(".km-stage")).toHaveCount(0);
   await expect(page.locator(".km-ol")).toContainText("Con 40");
-  await page.screenshot({ path: "/tmp/km19-mobile-outline.png" });
-  // Manual switch to Bản đồ: Audit B #3 applies now (first-open Fit when wider than viewport).
-  // Poll: the anchor scroll lands on the next frame after the stage mounts.
+  // Back to Bản đồ: first-open Fit already applied; root stays anchored in view.
   await page.getByRole("button", { name: "Tới Bản đồ", exact: true }).click();
   await expect(page.locator(".km-stage")).toBeVisible();
+  await expect(page.locator(".km-ol")).toHaveCount(0);
   await expect
     .poll(
       async () =>
@@ -2818,16 +2828,27 @@ test("PO-MB3 small tree keeps the PO-M5 canvas first load at 390px", async ({ pa
     .toBeLessThanOrEqual(120);
 });
 
-test("PO-MB4 tall tree at 360x740 opens in the outline with no horizontal overflow", async ({ page }) => {
+test("PO-MB4 tall tree at 360x740 opens straight on Bản đồ with no horizontal overflow, in both views", async ({ page }) => {
   await seedFlatMap(page, 40);
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  await expect(page.locator(".km-ol")).toBeVisible();
+  // New default: Bản đồ first, even for a tall tree on a narrow screen.
+  await expect(page.locator(".km-stage")).toBeVisible();
+  await expect(page.locator(".km-ol")).toHaveCount(0);
   const overflow = await page.evaluate(() => ({
     scrollW: document.documentElement.scrollWidth,
     innerW: window.innerWidth,
   }));
   expect(overflow.scrollW).toBeLessThanOrEqual(overflow.innerW);
+  // Explicit switch to Dàn ý: outline shows the tree, still no overflow.
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+  await expect(page.locator(".km-ol")).toContainText("Con 40");
+  const olOverflow = await page.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+  }));
+  expect(olOverflow.scrollW).toBeLessThanOrEqual(olOverflow.innerW);
   await page.getByRole("button", { name: "Tới Bản đồ", exact: true }).click();
   await expect(page.locator(".km-stage")).toBeVisible();
   const stageOverflow = await page.evaluate(() => {
