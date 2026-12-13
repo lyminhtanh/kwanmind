@@ -18,9 +18,9 @@ interface Props {
   ui: UiLang;
   lib: LibraryState;
   onCreate: () => void;
-  onCreateFromTemplate?: (templateId: string) => void;
+  onCreateFromTemplate?: (templateId: string) => void | Promise<boolean>;
   userTemplates?: UserTemplate[];
-  onCreateFromUserTemplate?: (templateId: string) => void;
+  onCreateFromUserTemplate?: (templateId: string) => boolean | void;
   onSaveCurrentAsTemplate?: () => void;
   onSwitch: (id: string) => void;
   onRename: (id: string, name: string) => void;
@@ -114,6 +114,9 @@ export function LibraryPanel({
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
   const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
+  // B3: flip the card menu up when its anchor sits in the lower half, so Delete stays inside the panel/viewport.
+  const [menuFlip, setMenuFlip] = useState(false);
+  const libPopStyle = menuFlip ? ({ top: "auto", bottom: "100%" } as const) : undefined;
   const [moveForEntry, setMoveForEntry] = useState<string | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -437,6 +440,7 @@ export function LibraryPanel({
                 aria-expanded={openMenuKey === key}
                 onClick={(e) => {
                   e.stopPropagation();
+                  setMenuFlip(e.currentTarget.getBoundingClientRect().bottom > window.innerHeight * 0.55);
                   setOpenMenuKey(openMenuKey === key ? null : key);
                   setMoveForEntry(null);
                 }}
@@ -453,7 +457,7 @@ export function LibraryPanel({
                       setMoveForEntry(null);
                     }}
                   />
-                    <div className="km-pop km-libpop" data-library-menu={key}>
+                    <div className="km-pop km-libpop" data-library-menu={key} style={libPopStyle}>
                     <div className="km-menucol" role="menu">
                       <button
                         role="menuitem"
@@ -614,6 +618,7 @@ export function LibraryPanel({
                   aria-expanded={openMenuKey === rowKey}
                   onClick={(e) => {
                     e.stopPropagation();
+                    setMenuFlip(e.currentTarget.getBoundingClientRect().bottom > window.innerHeight * 0.55);
                     setOpenMenuKey(openMenuKey === rowKey ? null : rowKey);
                   }}
                 >
@@ -626,7 +631,7 @@ export function LibraryPanel({
                       aria-label={t.moreActions}
                       onClick={() => setOpenMenuKey(null)}
                     />
-                  <div className="km-pop km-libpop" data-library-menu={rowKey}>
+                  <div className="km-pop km-libpop" data-library-menu={rowKey} style={libPopStyle}>
                       <div className="km-menucol" role="menu">
                         <button
                           role="menuitem"
@@ -803,7 +808,7 @@ export function LibraryPanel({
           onClick={() => {
             if (filtering) clearSearch(false);
             onCreate();
-            if (closeOnSelect) onClose();
+            onClose();
           }}
         >
           {t.newMap}
@@ -854,7 +859,7 @@ export function LibraryPanel({
                   type="button"
                   data-user-template-use={tpl.id}
                   disabled={!onCreateFromUserTemplate}
-                  onClick={() => { onCreateFromUserTemplate?.(tpl.id); if (closeOnSelect) onClose(); }}
+                  onClick={async () => { const ok = onCreateFromUserTemplate?.(tpl.id); if (ok !== false) onClose(); }}
                 >
                   {tpl.name} ({t.templateNodes.replace("{n}", String(tpl.nodes.length))})
                 </button>
@@ -865,7 +870,7 @@ export function LibraryPanel({
               key={tmpl.id}
               type="button"
               data-template-use={tmpl.id}
-              onClick={() => { onCreateFromTemplate(tmpl.id); if (closeOnSelect) onClose(); }}
+              onClick={async () => { const ok = await onCreateFromTemplate(tmpl.id); if (ok !== false) onClose(); }}
             >
               {tmpl.name[ui]} ({t.templateNodes.replace("{n}", String(tmpl.nodeCount))})
             </button>
@@ -876,7 +881,7 @@ export function LibraryPanel({
         <p className="km-libempty" role="status" data-lib-search-truncated="true">{t.libSearchTruncated}</p>
       ) : null}
       {!filtering && liveAll.length === 0 ? (
-        <div className="km-libemptywrap" role="status"><p className="km-libempty"><b>{t.libEmptyMaps}</b></p><p className="km-libempty">{t.libEmptyMapsHint}</p><button type="button" className="km-lib-newmap" onClick={() => { onCreate(); if (closeOnSelect) onClose(); }}>{t.newMap}</button></div>
+        <div className="km-libemptywrap" role="status"><p className="km-libempty"><b>{t.libEmptyMaps}</b></p><p className="km-libempty">{t.libEmptyMapsHint}</p><button type="button" className="km-lib-newmap" onClick={() => { onCreate(); onClose(); }}>{t.newMap}</button></div>
       ) : filtering && !visibleRows.some((r) => r.kind === "entry") ? (
         <div className="km-libemptywrap"><p className="km-libempty">{t.noMapsFound}</p><button type="button" onClick={() => clearSearch()}>{t.clearSearch}</button></div>
       ) : (
