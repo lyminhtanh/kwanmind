@@ -126,10 +126,21 @@ export function JsonPanel({
   const [shareList, setShareList] = useState<ShareListEntry[]>(() => loadShareList());
   const [shareNow] = useState(() => Date.now());
   const [shareListVer, setShareListVer] = useState(shareListVersion ?? 0);
+  const [newLinkId, setNewLinkId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [removeArmId, setRemoveArmId] = useState<string | null>(null);
+  const newLinkRef = useRef<HTMLTextAreaElement | null>(null);
   if (shareListVer !== (shareListVersion ?? 0)) {
     setShareListVer(shareListVersion ?? 0);
-    setShareList(loadShareList());
+    const list = loadShareList();
+    setShareList(list);
+    setNewLinkId(list[0]?.id ?? null);
+    setCopiedId(list[0]?.id ?? null);
+    setRemoveArmId(null);
   }
+  useEffect(() => {
+    if (newLinkId) newLinkRef.current?.scrollIntoView({ block: "nearest" });
+  }, [newLinkId]);
   const [extPreview, setExtPreview] = useState<string | null>(null);
   const [extPreviewLines, setExtPreviewLines] = useState<{ lines: PreviewLine[]; total: number } | null>(null);
   const [extError, setExtError] = useState<string | null>(null);
@@ -264,9 +275,7 @@ export function JsonPanel({
           ? { label: t.saveToCloud, run: onSaveCloud }
           : activeTab === "opml" && onExportOpml
           ? { label: t.exportOpml, run: onExportOpml }
-          : activeTab === "share" && onShareLink
-            ? { label: t.shareLink, run: onShareLink }
-            : null;
+          : null;
 
   const extDestFolderId = extFolderId === "" ? null : extFolderId;
   const extDuplicate = extPreviewName && extAiEntries?.some((e) => e.name.trim().toLowerCase() === extPreviewName.trim().toLowerCase() && (e.folderId ?? null) === extDestFolderId)
@@ -645,11 +654,11 @@ export function JsonPanel({
         </section>
       ) : null}
             {activeTab === "share" && onShareLink ? (
-              <section className="km-iocard" aria-label={t.ioCardShare}>
+              <section className="km-iocard km-sharecard" aria-label={t.ioCardShare}>
                 <h3 className="km-iocard-t">{t.ioCardShare}</h3>
                 {onShareExpiryChange ? (
                   <>
-                    <label className="km-hint" htmlFor="km-share-expiry">{t.shareExpiryLabel}</label>
+                    <label className="km-hint km-sharehint" htmlFor="km-share-expiry">{t.shareExpiryLabel}</label>
                     <div className="km-cloudrow">
                       <select id="km-share-expiry" value={shareExpiryDays} onChange={(e) => onShareExpiryChange(Number(e.target.value) as 0 | 1 | 7 | 30)}>
                         <option value={0}>{t.shareExpiryNever}</option>
@@ -658,22 +667,50 @@ export function JsonPanel({
                         <option value={30}>{t.shareExpiry30d}</option>
                       </select>
                     </div>
-                    <p className="km-hint">{t.shareExpiryNote}</p>
+                    <p className="km-hint km-sharehint">{t.shareExpiryNote}</p>
                   </>
                 ) : null}
                 <div className="km-cloudrow">
                   <button onClick={onShareLink}>{t.shareLink}</button>
                 </div>
-                <p className="km-hint">{t.sharePrivacy}</p>
+                <p className="km-hint km-sharehint">{t.sharePrivacy}</p>
+                {newLinkId && shareList.find((e) => e.id === newLinkId) ? (
+                  <div className="km-sharenew">
+                    <p className="km-sharebanner" role="status">{t.shareCopiedBanner}</p>
+                    <label className="km-hint km-sharehint" htmlFor="km-share-newlink">{t.shareNewLinkLabel}</label>
+                    <textarea
+                      id="km-share-newlink"
+                      ref={newLinkRef}
+                      className="km-sharelinkbox"
+                      rows={4}
+                      readOnly
+                      spellCheck={false}
+                      value={shareList.find((e) => e.id === newLinkId)!.url}
+                      onFocus={(e) => e.currentTarget.select()}
+                    />
+                    <div className="km-cloudrow">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const e = shareList.find((x) => x.id === newLinkId);
+                          if (!e) return;
+                          try { await navigator.clipboard.writeText(e.url); setCopiedId(e.id); } catch { onTextChange(e.url); }
+                        }}
+                      >
+                        {t.shareListCopyAgain}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
                 {shareList.length ? (
                   <>
                     <h4 className="km-iocard-t">{t.shareListHeading}</h4>
-                    <p className="km-hint">{t.shareListRemoveNote}</p>
+                    <p className="km-hint km-sharehint">{t.shareListRemoveNote}</p>
                     {shareList.map((e) => {
                       const expired = isShareEntryExpired(e, shareNow);
                       const fmt = (ts: number) => new Date(ts).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US");
                       return (
-                        <div key={e.id} className="km-cloudrow">
+                        <div key={e.id} className="km-cloudrow km-shareentry">
                           <span>
                             {e.title} — {t.shareListCreated.replace("{date}", fmt(e.createdAt))} ·{" "}
                             {e.expiresAt ? t.shareListExpires.replace("{date}", fmt(e.expiresAt)) : t.shareListNoExpiry}
@@ -681,13 +718,28 @@ export function JsonPanel({
                           </span>
                           <button
                             type="button"
-                            onClick={async () => { try { await navigator.clipboard.writeText(e.url); } catch { onTextChange(e.url); } }}
+                            onClick={async () => { try { await navigator.clipboard.writeText(e.url); setCopiedId(e.id); setNewLinkId(e.id); } catch { onTextChange(e.url); } }}
                           >
                             {t.shareListCopyAgain}
                           </button>
-                          <button type="button" onClick={() => setShareList(forgetShareLink(e.id))}>
-                            {t.shareListRemove}
-                          </button>
+                          {copiedId === e.id ? <span className="km-sharebanner" role="status">{t.shareCopiedBanner}</span> : null}
+                          {removeArmId === e.id ? (
+                            <>
+                              <p className="km-hint km-sharehint" role="alert">{t.shareListRemoveConfirm.replace("{title}", e.title)}</p>
+                              <button
+                                type="button"
+                                className="km-danger"
+                                onClick={() => { setShareList(forgetShareLink(e.id)); setRemoveArmId(null); if (newLinkId === e.id) setNewLinkId(null); }}
+                              >
+                                {t.shareListRemove}
+                              </button>
+                              <button type="button" onClick={() => setRemoveArmId(null)}>{t.cancel}</button>
+                            </>
+                          ) : (
+                            <button type="button" onClick={() => setRemoveArmId(e.id)}>
+                              {t.shareListRemove}
+                            </button>
+                          )}
                         </div>
                       );
                     })}
