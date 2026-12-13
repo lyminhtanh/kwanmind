@@ -970,3 +970,11 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-ol-toolbar > button, .km-ol-toolbar > select { flex: 0 1 auto; }
   .km-ol ul { padding-left: calc(var(--space-xs) * 7.5); }
 }
+/* A-shared-view audit (desktop recipient): banner/buttons >=17px via tokens, >=7:1 ink, own canvas hidden behind share, nodes tappable for view-only hint. Overlaps PR #503 mobile rules — dedupe on merge. */
+.km-share-banner { margin-bottom: var(--space-md); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-md); background: var(--surface); color: var(--ink); font-size: var(--text-easy); }
+.km-share-banner .km-hint { color: var(--ink); font-size: var(--text-easy); }
+.km-share-banner strong { font-size: var(--text-easy); }
+.km-share-save { min-height: var(--control-min); min-width: var(--control-min); font-size: var(--text-easy); font-weight: 600; padding-inline: var(--space-md); }
+.km-share-canvas { overflow: auto; position: relative; margin-top: var(--space-md); max-width: 100%; }
+.km-share-node { position: absolute; width: 200px; min-height: var(--control-min); box-sizing: border-box; padding: var(--space-sm) var(--space-md); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; font-size: var(--text-base); cursor: pointer; }
+.km-share-readonly .km-stage, .km-share-readonly .km-minimap, .km-share-readonly .km-floatbar, .km-share-readonly .km-dockw, .km-share-readonly .km-samplechip, .km-share-readonly .km-welcome, .km-share-readonly .km-ob-card, .km-share-readonly .km-ob-bar { display: none !important; }

@@ -633,7 +633,13 @@ export function MindmapStudio() {
   const recentChangesVersion = process.env.NEXT_PUBLIC_APP_VERSION ?? "1.3.0";
   const recentChangesBuild = process.env.NEXT_PUBLIC_BUILD_ID ?? "";
   const recentChangesStampNow = recentChangesSeenStamp(recentChangesVersion, recentChangesBuild);
+  // A-shared-view audit: a #map= recipient must not get Recent changes/onboarding
+  // over the read-only banner; both resume after the copy is saved (or on a plain visit).
+  const [shareLinkOpen, setShareLinkOpen] = useState<boolean>(() => typeof window !== "undefined" && window.location.hash.startsWith("#map="));
+  const [shareSavedNotice, setShareSavedNotice] = useState(false);
+  useEffect(() => { if (!shareSavedNotice) return; const id = setTimeout(() => setShareSavedNotice(false), 6000); return () => clearTimeout(id); }, [shareSavedNotice]);
   const [recentChangesOpen, setRecentChangesOpen] = useState<boolean>(() => {
+    if (typeof window !== "undefined" && window.location.hash.startsWith("#map=")) return false;
     try {
       return shouldShowRecentChanges(parseRecentChangesSeen(window.localStorage.getItem(RECENT_CHANGES_SEEN_KEY)), recentChangesStampNow);
     } catch {
@@ -683,6 +689,10 @@ export function MindmapStudio() {
     lib, map, activeUpdatedAt: active.updatedAt,
     setLibEdited, setIoOpen, setIoText, setIoErr, setIoMsg,
     shareSaved: t.shareSaved,
+    onCopySaved: () => {
+      setShareLinkOpen(false); setShareSavedNotice(true);
+      try { if (shouldShowRecentChanges(parseRecentChangesSeen(window.localStorage.getItem(RECENT_CHANGES_SEEN_KEY)), recentChangesStampNow)) setRecentChangesOpen(true); } catch { /* deferred dialog stays closed */ }
+    },
   });
   const chromeResolution = resolveChromeTheme(theme, activePreset.tone, systemDark);
   // ADR 0106: in preset-driven mode the System label names the real chrome
@@ -3125,18 +3135,18 @@ export function MindmapStudio() {
   }
 
   // Welcome line is the single active hint while visible (ADR 0049): smart hints stay suppressed.
-  const obEligible = view === "map" && !focusMode && !presentation && !lib.entries.some((e) => e.id !== "sample" && !e.trashedAt);
+  const obEligible = !shareLinkOpen && view === "map" && !focusMode && !presentation && !lib.entries.some((e) => e.id !== "sample" && !e.trashedAt);
   const obActive = obEligible && obState.step !== "done" && obState.step !== "idle";
   useEffect(() => {
     if (obEligible && obState.step === "idle") void runObEvent({ type: "START" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [obEligible, obState.step]);
-  const showWelcome = !welcomeSeen && !obActive && view === "map" && !focusMode && !presentation;
+  const showWelcome = !shareLinkOpen && !welcomeSeen && !obActive && view === "map" && !focusMode && !presentation;
 
   // Sample-map signpost (#7): unlike the dismissible welcome line, this label
   // stays on the canvas while the bundled sample map is open, so nobody mistakes
   // it for their own finished map; its button adds a topic in one tap (no double-tap).
-  const showSampleChip = !sampleChipClosed && active.id === "sample" && view === "map" && !focusMode && !presentation;
+  const showSampleChip = !shareLinkOpen && !sampleChipClosed && active.id === "sample" && view === "map" && !focusMode && !presentation;
   const selTopic = selected;
   const ctxTopic = ctxMenu ? getTopic(map, ctxMenu.id) : undefined;
   const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
@@ -3530,7 +3540,7 @@ export function MindmapStudio() {
   })();
   return (
     <main
-      className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}`}
+      className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}${sharedMap || sharedError || sharedExpired ? " km-share-readonly" : ""}`}
       style={{
         background: activeRuntime.colors.bg,
       }}
@@ -3623,7 +3633,7 @@ export function MindmapStudio() {
             aria-disabled={true}
             aria-label={t.blockedLockedReason.replace("{label}", t.rename)}
             title={`${active.name} — ${t.blockedLockedReason.replace("{label}", t.rename)}`}
-          ><span className="km-mapname-text">{active.name}</span></button>
+          ><span className="km-mapname-text">{sharedMap ? mapTitle(sharedMap) : active.name}</span></button>
         ) : (
           <button
             type="button"
@@ -3632,12 +3642,13 @@ export function MindmapStudio() {
             aria-label={`${t.rename}: ${active.name}`}
             title={active.name}
             onClick={() => { topRenameCancelledRef.current = false; setTopRenameDraft(active.name); }}
-          ><span className="km-mapname-text">{active.name}</span><span className="km-mapname-edit" aria-hidden="true">{"✎"}</span></button>
+          ><span className="km-mapname-text">{sharedMap ? mapTitle(sharedMap) : active.name}</span><span className="km-mapname-edit" aria-hidden="true">{"✎"}</span></button>
         )}
+        {shareLinkOpen ? (<span className="km-header-save" role="status" data-testid="header-share-viewing"><span className="km-header-save-text">{t.shareViewing}</span></span>) : (
         <span className="km-header-save" role="status" aria-label={headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort} title={headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort} data-testid="header-save-state" data-save-state={headerSaveState}>
           <span className="km-header-save-icon" aria-hidden="true">{headerSaveState === "saved" ? "✓" : headerSaveState === "saving" ? "…" : "!"}</span><span className="km-header-save-text">{headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort}</span>
           {headerSaveState === "saved" && headerSavedAt !== null ? <span className="km-header-save-time">{" "}{new Date(headerSavedAt).toLocaleTimeString(ui === "vi" ? "vi-VN" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span> : null}
-        </span>
+        </span>)}
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
           <button className={view === "map" ? "on" : ""} aria-label={t.map} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
             <span className="km-seglabel">{t.map}</span>
@@ -3935,13 +3946,13 @@ export function MindmapStudio() {
                     </button>
                   ) : null}
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO side-panel toggle state */}
-                  <button role="menuitem" className="km-togrow" aria-pressed={railOpen} onClick={() => { closeMore(); toggleRail(); }}>
+                  {!sharedMap ? (<button role="menuitem" className="km-togrow" aria-pressed={railOpen} onClick={() => { closeMore(); toggleRail(); }}>
                     <span className="km-togrow-main"><span className="km-togrow-label">{t.railToggle}</span></span>
                     <span aria-hidden="true" className={`km-togglepill${railOpen ? " on" : ""}`}>{railOpen ? t.featureOn : t.featureOff}</span>
-                  </button>
-                  <button role="menuitem" onClick={() => { closeMore(); enterFocus(); }}>
+                  </button>) : null}
+                  {!sharedMap ? (<button role="menuitem" onClick={() => { closeMore(); enterFocus(); }}>
                     <span className="km-menuitemrow"><span>{t.focusMode}</span><span className="km-layoutdesc">{t.focusTip}</span></span>
-                  </button>
+                  </button>) : null}
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupMap}</div>
                   {narrow480 ? (
@@ -3949,20 +3960,20 @@ export function MindmapStudio() {
                       {t.present}
                     </button>
                   ) : null}
-                  <button role="menuitem" aria-disabled={expandAllDisabled || undefined} title={expandAllReason ?? undefined} aria-label={expandAllReason ? `${t.expandAll} — ${expandAllReason}` : undefined} onClick={() => { if (expandAllDisabled) return; closeMore(); expandAll(); }}>
+                  {!sharedMap ? (<button role="menuitem" aria-disabled={expandAllDisabled || undefined} title={expandAllReason ?? undefined} aria-label={expandAllReason ? `${t.expandAll} — ${expandAllReason}` : undefined} onClick={() => { if (expandAllDisabled) return; closeMore(); expandAll(); }}>
                     {t.expandAll}{expandAllReason ? <span className="km-disabledreason">{" — "}{expandAllReason}</span> : null}
-                  </button>
-                  <button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
+                  </button>) : null}
+                  {!sharedMap ? (<button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
                     {t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
-                  </button>
+                  </button>) : null}
                   <button role="menuitem" data-testid="more-guide-assistant" onClick={() => { setGuideOpen(true); closeMore(); }}>
                     {t.help}
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupStudy}</div>
-                  <button role="menuitem" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
+                  {!sharedMap ? (<button role="menuitem" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
                     <span>{t.moreStudyHint}</span>
-                  </button>
+                  </button>) : null}
                   {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO read-aloud toggle state */}
                   <button role="menuitem" className="km-togrow" data-testid="more-read-aloud" aria-pressed={enabledFeatures.has(TTS_MANIFEST.id)} onClick={() => { closeMore(); void (async () => { if (!("speechSynthesis" in window)) { setPomodoroToast(t.ttsUnsupported); globalThis.setTimeout(() => setPomodoroToast(null), 6000); return; } if (!enabledFeatures.has(TTS_MANIFEST.id)) await toggleFeature(TTS_MANIFEST); else if (!loadedFeatures.has("tts")) await loadFeature(TTS_MANIFEST); featureHandlesRef.current.get("tts")?.runCommand("tts.toggle"); })(); }}>
                     <span className="km-togrow-main"><span className="km-togrow-label">{t.readAloudMenu}</span></span>
@@ -3970,18 +3981,18 @@ export function MindmapStudio() {
                   </button>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupFile}</div>
-                  <button role="menuitem" onClick={() => { closeMore(); void exportPng(); }}>
+                  {!sharedMap ? (<button role="menuitem" onClick={() => { closeMore(); void exportPng(); }}>
                     {t.exportPng}
-                  </button>
-                  <button role="menuitem" onClick={() => { closeMore(); void exportPdf(); }}>
+                  </button>) : null}
+                  {!sharedMap ? (<button role="menuitem" onClick={() => { closeMore(); void exportPdf(); }}>
                     {t.exportPdf}
-                  </button>
-                  <button role="menuitem" onClick={() => { setIoInitialTab("file"); setIoOpen((v) => !v); closeMore(); }}>
+                  </button>) : null}
+                  {!sharedMap ? (<button role="menuitem" onClick={() => { setIoInitialTab("file"); setIoOpen((v) => !v); closeMore(); }}>
                     {t.fileMap}
-                  </button>
-                  <button role="menuitem" data-save-template-menu="true" onClick={() => { closeMore(); saveCurrentAsUserTemplate(); }}>
+                  </button>) : null}
+                  {!sharedMap ? (<button role="menuitem" data-save-template-menu="true" onClick={() => { closeMore(); saveCurrentAsUserTemplate(); }}>
                     {t.saveAsTemplate}
-                  </button>
+                  </button>) : null}
                   {narrow480 ? (
                     <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
                       {locked ? t.unlockEditing : t.lockEditing}
@@ -4069,18 +4080,18 @@ export function MindmapStudio() {
         ) : null}
 
         {sharedMap ? (
-          <div role="region" aria-label={t.shareReadonlyTitle} style={{ marginBottom: 12, border: "1px solid var(--line, #ccc)", borderRadius: 10, padding: 12, background: "var(--surface, #fff)" }}>
+          <div role="region" aria-label={t.shareReadonlyTitle} className="km-share-banner">
             <strong>{t.shareReadonlyTitle}: {mapTitle(sharedMap)}</strong>
             <p className="km-hint">{t.shareReadonlyNote}</p>
             {sharedCreatedAt ? <p className="km-hint">{t.shareCreatedOn.replace("{date}", new Date(sharedCreatedAt).toLocaleDateString(ui === "vi" ? "vi-VN" : "en-US"))}</p> : null}
-            <button onClick={saveSharedCopy}>{t.saveCopyToLibrary}</button>
-            <div style={{ overflow: "auto", position: "relative", height: 360, marginTop: 10 }}>
+            <button type="button" className="km-share-save" onClick={saveSharedCopy}>{t.saveCopyToLibrary}</button>
+            <div className="km-share-canvas" style={{ height: Math.max(...sharedMap.nodes.map((n) => n.y + 80), 360) }}>
               <svg style={{ position: "absolute", inset: 0 }} width={Math.max(...sharedMap.nodes.map((n) => n.x + 220), 640)} height={Math.max(...sharedMap.nodes.map((n) => n.y + 60), 360)} aria-hidden="true">
                 {sharedMap.nodes.filter((n) => n.parent !== 0).map((n) => { const p = sharedMap.nodes.find((x) => x.id === n.parent); return p ? <line key={`e${n.id}`} x1={p.x + 200} y1={p.y + 19} x2={n.x} y2={n.y + 19} stroke="var(--muted, #888)" /> : null; })}
                 {sharedMap.links.map((l, i) => { const a = sharedMap.nodes.find((x) => x.id === l.from); const b = sharedMap.nodes.find((x) => x.id === l.to); return a && b ? <line key={`l${i}`} x1={a.x + 200} y1={a.y + 19} x2={b.x} y2={b.y + 19} stroke="var(--accent, #07594a)" strokeDasharray="5 4" /> : null; })}
               </svg>
               {sharedMap.nodes.map((n) => (
-                <div key={n.id} style={{ position: "absolute", left: n.x, top: n.y, width: 200, minHeight: 38, boxSizing: "border-box", padding: "8px 10px", border: "1px solid var(--line, #ccc)", borderRadius: 8, background: "var(--bg, #fff)", color: "var(--ink, inherit)", overflowWrap: "anywhere" }}>
+                <div key={n.id} className="km-share-node" role="button" tabIndex={0} aria-label={`${Object.values(n.text).filter(Boolean)[0] ?? ""} — ${t.shareTapHint}`} onClick={() => setClipNotice(t.shareTapHint)} onDoubleClick={() => setClipNotice(t.shareTapHint)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setClipNotice(t.shareTapHint); } }} style={{ left: n.x, top: n.y }}>
                   <div>{Object.values(n.text).filter(Boolean)[0] ?? ""}</div>
                   {Object.values(n.text).filter(Boolean).slice(1).map((v, i) => <div key={i} style={{ opacity: 0.7, fontSize: "0.85em" }}>{v}</div>)}
                 </div>
@@ -4088,7 +4099,7 @@ export function MindmapStudio() {
             </div>
           </div>
         ) : sharedExpired ? (
-          <div role="alert" style={{ marginBottom: 12, border: "1px solid var(--line, #ccc)", borderRadius: 10, padding: 12, background: "var(--surface, #fff)" }}>
+          <div role="alert" className="km-share-banner">
             <strong>{t.shareExpiredTitle}</strong>
             <p className="km-hint">{t.shareExpiredNote}</p>
           </div>
@@ -5361,7 +5372,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           <span>{t.narrowLocked}</span>
         </div>
       ) : null}
-      {savedChip && easyRead ? (
+      {shareSavedNotice ? (<div className="km-savedchip" role="status" data-testid="share-saved-notice">{t.shareSaved}</div>) : null}
+      {savedChip && easyRead && !shareLinkOpen ? (
         <div className="km-savedchip" role="status">
           {t.saved}
         </div>
