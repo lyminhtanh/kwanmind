@@ -647,7 +647,7 @@ test("ADR 0060 mobile 360px: dock redo never folded; contextual bar Con/Tập tr
   // root shrinks the contextual bar to its root form (no buttons; the
   // sample chip carries the first-topic CTA, audit A mục 8).
   await tapNode("1");
-  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(0);
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(1); // + Sửa chữ on root (QA A lỗi 1)
   await expect(page.getByRole("button", { name: /^Làm lại/ })).toBeVisible();
 });
 
@@ -1296,9 +1296,10 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await expect(page.getByRole("button", { name: "Thu nhỏ", exact: true })).toHaveCount(0);
 });
 
-test("delete removes a topic without confirmation and undo restores it", async ({ page }) => {
+test("delete asks for confirmation (QA A) and undo restores it", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
+  page.once("dialog", (d) => d.accept());
   await page.keyboard.press("Delete");
   await expect(page.locator('[data-node-id="2"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Hoàn tác" }).click();
@@ -1854,7 +1855,7 @@ test("desktop keeps library, redo and full floatbar visible at 1440px", async ({
   await expect(page.getByRole("button", { name: "Thư viện" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Làm lại" })).toBeVisible();
   await page.locator('[data-node-id="5"]').click();
-  await expect(page.locator(".km-floatbar > button, .km-floatbar .km-popwrap > button")).toHaveCount(5);
+  await expect(page.locator(".km-floatbar > button, .km-floatbar .km-popwrap > button")).toHaveCount(6); // + Sửa chữ (QA A lỗi 1)
   await page.locator(".km-floatbar").getByRole("button", { name: "＋ Chủ đề con" }).click();
   await expect(page.locator(".km-node .edit")).toBeVisible();
   await page.keyboard.press("Escape");

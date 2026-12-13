@@ -31,13 +31,15 @@ test("mobile: double-tap a node opens the editor; floatbar Sửa also opens it",
   const editor = page.locator(".km-node .edit");
   await expect(editor).toBeVisible({ timeout: 5000 });
   await page.screenshot({ path: process.env.QA_SHOT_DIR ? `${process.env.QA_SHOT_DIR}/mobile-double-tap-edit.png` : undefined }).catch(() => undefined);
-  await page.keyboard.press("Escape");
+  // Touch path: editor not keyboard-focused, so dismiss via its Hủy button.
+  await page.getByRole("button", { name: "Hủy", exact: true }).click();
   await expect(editor).toBeHidden();
   // Alternate clear touch path: floatbar Edit button on the selected node.
   await node.tap();
   await page.locator(".km-floatbar").getByRole("button", { name: "Sửa Chủ đề" }).click();
   await expect(editor).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Hủy", exact: true }).click();
+  await expect(editor).toBeHidden();
 });
 
 test("delete asks first (names descendants), cancel keeps, accept deletes, Undo restores", async ({ page }) => {

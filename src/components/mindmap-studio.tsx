@@ -2136,7 +2136,7 @@ export function MindmapStudio() {
     if (e.pointerType !== "mouse" && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       const nowD = e.timeStamp;
       const prevD = lastNodeTapRef.current;
-      if (prevD && prevD.id === node.id && nowD - prevD.t < 1000 && Math.hypot(e.clientX - prevD.x, e.clientY - prevD.y) < 28) {
+      if (prevD && prevD.id === node.id && nowD - prevD.t < 400 && Math.hypot(e.clientX - prevD.x, e.clientY - prevD.y) < 28) {
         lastNodeTapRef.current = null;
         if (nodeLongPressRef.current) { clearTimeout(nodeLongPressRef.current.timer); nodeLongPressRef.current.el.classList.remove("km-lp-pending"); nodeLongPressRef.current = null; }
         // Defer past this tap's click/pointerup: opening on pointerdown lets the
@@ -2264,7 +2264,7 @@ export function MindmapStudio() {
     // on the stage that is not on a node disarms the bar at once. Node
     // presses arm via onNodePointerDown (child handler runs first).
     if ((e.target as HTMLElement).closest(".km-floatbar")) return;
-    if (!(e.target as HTMLElement).closest(".km-node")) setFbArmedId(null);
+    if (!(e.target as HTMLElement).closest(".km-node")) { setFbArmedId(null); lastNodeTapRef.current = null; }
     stagePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (stagePointersRef.current.size === 2 && !pinchRef.current) {
       if (editing === null && !anyPopoverOpen) {
@@ -4575,13 +4575,13 @@ export function MindmapStudio() {
                         <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.floatChild}</span>
                       </button>
                       )}
-                      <button className="km-float-primary" aria-label={t.outlineEditTopic} title={t.outlineEditTopic} disabled={locked} onClick={() => beginEditTopic(sel)}>
+                      <button className="km-float-edit" aria-label={t.outlineEditTopic} title={t.outlineEditTopic} disabled={locked} onClick={() => beginEditTopic(sel)}>
                         <span aria-hidden="true">{"✎"}</span><span className="km-docklab">{t.floatEdit}</span>
                       </button>
                       {selTopic.id !== 1 ? (
                         <>
                           <button
-                            className={focusedBranchId === sel ? "on" : ""}
+                            className={(focusedBranchId === sel ? "on " : "") + "km-float-focus"}
                             aria-pressed={focusedBranchId === sel}
                             aria-label={t.branchFocus}
                             title={`${t.branchFocus} (F)`}

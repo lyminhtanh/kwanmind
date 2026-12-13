@@ -393,6 +393,11 @@ html.easy-read .km-top .km-easy-label { display: block; }
   .km-floatbar { gap: 2px; padding: 2px; flex-wrap: wrap; }
   .km-floatbar > button, .km-floatbar .km-popwrap > button { padding-inline: var(--space-xs); }
   .km-floatbar > button.km-float-primary { gap: 2px; padding-inline: var(--space-xs); }
+  .km-floatbar > button.km-float-edit .km-docklab { display: none; }
+  .km-floatbar > button.km-float-focus .km-docklab { display: none; }
+  .km-floatbar { gap: 0; padding: 2px; }
+  .km-floatbar > button, .km-floatbar .km-popwrap > button { padding-inline: 2px; }
+  .km-floatbar .km-docklab { font-size: calc(var(--text-caption) * 0.75); }
   .km-floatbar .km-docklab { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); text-align: center; overflow-wrap: normal; white-space: normal; }
   html.easy-read .km-floatbar .km-docklab { font-size: calc(var(--text-caption) * 0.875 * var(--text-scale, 1)); }
   /* Mobile floatbar is pinned above the dock near the viewport bottom, so its
