@@ -659,6 +659,11 @@ export function MindmapStudio() {
   // A-shared-view audit: a #map= recipient must not get Recent changes/onboarding
   // over the read-only banner; both resume after the copy is saved (or on a plain visit).
   const [shareLinkOpen, setShareLinkOpen] = useState<boolean>(() => typeof window !== "undefined" && window.location.hash.startsWith("#map="));
+  // Verify-A residual: a #map= recipient keeps the deferred-dialog deferral for
+  // the WHOLE visit — after "Save a copy" the shareSaved toast must not be
+  // covered, so Recent changes/onboarding stay closed until a plain visit
+  // (no #map=), reusing the existing seen-stamp mechanism untouched.
+  const [sharedRecipientVisit] = useState<boolean>(() => typeof window !== "undefined" && window.location.hash.startsWith("#map="));
   const [shareSavedNotice, setShareSavedNotice] = useState(false);
   useEffect(() => { if (!shareSavedNotice) return; const id = setTimeout(() => setShareSavedNotice(false), 6000); return () => clearTimeout(id); }, [shareSavedNotice]);
   const [recentChangesOpen, setRecentChangesOpen] = useState<boolean>(() => {
@@ -714,7 +719,8 @@ export function MindmapStudio() {
     shareSaved: t.shareSaved,
     onCopySaved: () => {
       setShareLinkOpen(false); setShareSavedNotice(true);
-      try { if (shouldShowRecentChanges(parseRecentChangesSeen(window.localStorage.getItem(RECENT_CHANGES_SEEN_KEY)), recentChangesStampNow)) setRecentChangesOpen(true); } catch { /* deferred dialog stays closed */ }
+      // Verify-A residual: do NOT pop Recent changes over the saved toast in
+      // this visit; the unseen stamp re-offers it on the next plain visit.
     },
   });
   // B-mobile audit: a share recipient must not land in editable Outline of their own sample map.
@@ -1864,6 +1870,24 @@ export function MindmapStudio() {
     // enterPresentation is rebuilt every render; the guards make this once-only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharedMap, sharedError, sharedExpired]);
+
+  // Verify-A residual: leaving Present on a shared map must land on a fitted
+  // canvas, not the pre-Present clipped scroll (48% cut). Scroll the shared
+  // canvas so the root node sits in view (existing fit-scroll pattern).
+  const wasPresentingRef = useRef(false);
+  useEffect(() => {
+    const was = wasPresentingRef.current;
+    wasPresentingRef.current = !!presentation;
+    if (!was || presentation || !sharedMap) return;
+    const raf = requestAnimationFrame(() => {
+      const canvas = document.querySelector<HTMLElement>(".km-share-canvas");
+      const root = sharedMap.nodes.find((n) => n.parent === 0) ?? sharedMap.nodes[0];
+      if (!canvas || !root) return;
+      canvas.scrollLeft = Math.max(0, root.x - 20);
+      canvas.scrollTop = Math.max(0, root.y - 20);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [presentation, sharedMap]);
 
   const fitDoneRef = useRef(false);
   // PO-MB3: a narrow first load of a large tree opens in the outline; the
@@ -3193,18 +3217,18 @@ export function MindmapStudio() {
   }
 
   // Welcome line is the single active hint while visible (ADR 0049): smart hints stay suppressed.
-  const obEligible = !shareLinkOpen && view === "map" && !focusMode && !presentation && !lib.entries.some((e) => e.id !== "sample" && !e.trashedAt);
+  const obEligible = !sharedRecipientVisit && view === "map" && !focusMode && !presentation && !lib.entries.some((e) => e.id !== "sample" && !e.trashedAt);
   const obActive = obEligible && obState.step !== "done" && obState.step !== "idle";
   useEffect(() => {
     if (obEligible && obState.step === "idle") void runObEvent({ type: "START" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [obEligible, obState.step]);
-  const showWelcome = !shareLinkOpen && !welcomeSeen && !obActive && view === "map" && !focusMode && !presentation;
+  const showWelcome = !sharedRecipientVisit && !welcomeSeen && !obActive && view === "map" && !focusMode && !presentation;
 
   // Sample-map signpost (#7): unlike the dismissible welcome line, this label
   // stays on the canvas while the bundled sample map is open, so nobody mistakes
   // it for their own finished map; its button adds a topic in one tap (no double-tap).
-  const showSampleChip = !shareLinkOpen && !sampleChipClosed && active.id === "sample" && view === "map" && !focusMode && !presentation;
+  const showSampleChip = !sharedRecipientVisit && !sampleChipClosed && active.id === "sample" && view === "map" && !focusMode && !presentation;
   const selTopic = selected;
   const ctxTopic = ctxMenu ? getTopic(map, ctxMenu.id) : undefined;
   const selChildren = selTopic ? childrenOf(map, selTopic.id) : [];
@@ -4037,8 +4061,10 @@ export function MindmapStudio() {
                     <span className="km-togrow-main"><span className="km-togrow-label">{t.readAloudMenu}</span></span>
                     <span aria-hidden="true" className={`km-togglepill${enabledFeatures.has(TTS_MANIFEST.id) ? " on" : ""}`}>{enabledFeatures.has(TTS_MANIFEST.id) ? t.featureOn : t.featureOff}</span>
                   </button>
+                  {!sharedMap ? (<>
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupFile}</div>
+                  </>) : null}
                   {!sharedMap ? (<button role="menuitem" onClick={() => { closeMore(); void exportPng(); }}>
                     {t.exportPng}
                   </button>) : null}
