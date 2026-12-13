@@ -4328,7 +4328,7 @@ export function MindmapStudio() {
                         ),
                         ...(l.shelf ? [<path key={`s${i}`} className="km-line km-shelf" d={l.shelf} strokeWidth={l.shelfWidth ?? l.width} strokeLinecap="round" opacity={1} style={l.lineColor ? { stroke: l.lineColor } : undefined} />] : []),
                         ...(l.joints ? l.joints.map((j, jj) => <circle key={`j${i}-${jj}`} className="km-joint" cx={j.x} cy={j.y} r={j.r} style={{ fill: l.jointColor ?? l.lineColor ?? undefined, ...(l.jointStroke ? { stroke: l.jointStroke, strokeWidth: 2 } : {}) }} />) : []),
-                        ...(l.ornament ? [l.ornament.kind === "star" && l.ornament.points ? <polygon key={`o${i}`} className="km-star" points={l.ornament.points} style={l.lineColor ? { fill: l.lineColor } : undefined} /> : <circle key={`o${i}`} className="km-bead" cx={l.ornament.x} cy={l.ornament.y} r={l.ornament.r} style={l.lineColor ? { fill: l.lineColor } : undefined} />] : []),
+                        ...(l.ornament ? [l.ornament.kind === "star" && l.ornament.points ? <polygon key={`o${i}`} className="km-star" points={l.ornament.points} style={l.lineColor ? { fill: l.lineColor } : undefined} /> : l.ornament.kind === "diamond" && l.ornament.points ? <polygon key={`o${i}`} className="km-diamond" points={l.ornament.points} fill={branchStyle.diamondColor ?? l.lineColor} /> : <circle key={`o${i}`} className="km-bead" cx={l.ornament.x} cy={l.ornament.y} r={l.ornament.r} style={l.lineColor ? { fill: l.lineColor } : undefined} />] : []),
                         ]
                       ))}
                       {crossPaths.map((d, i) => (
@@ -4351,7 +4351,7 @@ export function MindmapStudio() {
                       const depthSpec = resolveDepthPaint(branchStyle, depths.get(n.id) ?? 0, childrenOf(map, n.id).length === 0);
                       const specAssign = sheetAssigns?.get(n.id);
                       const specStyle = depthSpec.kind && specAssign && !onLineIds.has(n.id) ? {
-                        ...(depthSpec.kind === "tint" ? { background: specAssign.tint ?? specAssign.bg, color: activeSheet?.colors.nodeText } : {}),
+                        ...(depthSpec.kind === "tint" ? { background: specAssign.tint ?? specAssign.bg, color: activeSheet?.colors.nodeText, borderColor: specAssign.bg } : {}),
                         ...(depthSpec.kind === "solid" ? { background: specAssign.bg, color: specAssign.text } : {}),
                         ...(depthSpec.kind === "nodeBg" ? { background: activeSheet?.colors.nodeBg, color: activeSheet?.colors.nodeText } : {}),
                         ...(depthSpec.borderWidth !== undefined ? { borderWidth: depthSpec.borderWidth } : {}),
@@ -4369,7 +4369,7 @@ export function MindmapStudio() {
                       const selUnderline = branchStyle.selectionUnderline && activePreset.colors.selectionColor && !presentation && multi.includes(n.id) && onLineIds.has(n.id) ? { textDecorationLine: "underline" as const, textDecorationColor: activePreset.colors.selectionColor, textDecorationThickness: "3px", textDecorationSkipInk: "none" as const } : {};
                       const selRing = activePreset.colors.selectionColor && branchStyle.selectionUnderline && !presentation && multi.includes(n.id) && onLineIds.has(n.id) ? {} : activePreset.colors.selectionColor && !presentation && multi.includes(n.id) ? {
                         outline: `${activePreset.colors.selectionRing?.width ?? 2}px solid ${activePreset.colors.selectionColor}`,
-                        ...(activePreset.colors.selectionRing?.glow ? { boxShadow: `0 0 8px ${activePreset.colors.selectionColor}` } : {}),
+                        ...(activePreset.colors.selectionRing?.glow ? { boxShadow: `0 0 8px ${activePreset.colors.selectionRing.glowColor ?? activePreset.colors.selectionColor}` } : {}),
                         ...(activePreset.colors.selectionRing?.doubleRing ? { boxShadow: `0 0 0 2px ${activePreset.colors.selectionColor}, 0 0 0 4px ${activePreset.colors.nodeBg}` } : {}),
                       } : {};
                       return (
