@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 // ADR 0097 slice 5: tree-lookup helpers moved verbatim to ./tree.ts;
 // ./mindmap.ts imports + re-exports them. Pin the direct import path.
-import { getTopic, childrenOf, descendantsOf, hiddenDescendantCount, topicSubtreeText, treeNavTarget } from "./tree.ts";
+import { getTopic, childrenOf, descendantsOf, hiddenDescendantCount, topicSubtreeText, treeNavTarget, visiblePreorderIds, visibleNavTarget } from "./tree.ts";
 import {getTopic as viaBarrelTopic, childrenOf as viaBarrelChildren, descendantsOf as viaBarrelDesc, topicSubtreeText as viaBarrelText, treeNavTarget as viaBarrelNav, hiddenDescendantCount as viaBarrelCount} from "./tree.ts";
 
 const T = (id, parent, level, text) => ({ id, parent, level, text: { vi: text }, done: false, collapsed: false });
@@ -26,6 +26,21 @@ test("tree.ts: lookup helpers behave as before", () => {
   assert.deepEqual(descendantsOf(state, 2), [4, 6, 5]);
   assert.equal(hiddenDescendantCount(state, 2), 3);
   assert.equal(hiddenDescendantCount(state, 3), 0);
+});
+
+test("tree.ts: visible preorder nav crosses levels and skips collapsed subtrees (QA A5)", () => {
+  assert.deepEqual(visiblePreorderIds(state), [1, 2, 4, 6, 5, 3]);
+  // Down from A1a(6) goes to A1's sibling A2(5) in reading order, not stuck at siblings of 6.
+  assert.equal(visibleNavTarget(state, 6, "ArrowDown"), 5);
+  assert.equal(visibleNavTarget(state, 5, "ArrowDown"), 3);
+  assert.equal(visibleNavTarget(state, 3, "ArrowUp"), 5);
+  assert.equal(visibleNavTarget(state, 2, "ArrowRight"), 4);
+  assert.equal(visibleNavTarget(state, 4, "ArrowLeft"), 2);
+  const collapsed = { ...state, nodes: state.nodes.map((n) => n.id === 2 ? { ...n, collapsed: true } : n) };
+  assert.deepEqual(visiblePreorderIds(collapsed), [1, 2, 3]);
+  assert.equal(visibleNavTarget(collapsed, 2, "ArrowDown"), 3);
+  assert.equal(visibleNavTarget(collapsed, 2, "ArrowRight"), 2); // caller expands first
+  assert.deepEqual(visiblePreorderIds(state, 2), [1, 2, 4, 5, 3]);
 });
 
 test("tree.ts: nav and subtree text behave as before", () => {
