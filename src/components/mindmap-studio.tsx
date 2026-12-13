@@ -2512,7 +2512,7 @@ export function MindmapStudio() {
     setView("map");
     window.setTimeout(() => {
       const el = document.querySelector(`[data-node-id="${id}"]`);
-      const stage = stageRef.current;
+      const stage = document.querySelector(".km-stage") as HTMLElement | null;
       if (!el || !stage) return;
       el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
       // scrollIntoView clamps at the scroll bounds: with the shortened
@@ -2554,7 +2554,7 @@ export function MindmapStudio() {
     if (view === "map") {
       window.setTimeout(() => {
         const el = document.querySelector(`[data-node-id="${id}"]`);
-        const stage = stageRef.current;
+        const stage = document.querySelector(".km-stage") as HTMLElement | null;
         if (!el || !stage) return;
         el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
         // scrollIntoView clamps at the scroll bounds: a node above centre
@@ -2587,7 +2587,7 @@ export function MindmapStudio() {
       setView("map");
       window.setTimeout(() => {
         const el = document.querySelector(`[data-node-id="${id}"]`);
-        const stage = stageRef.current;
+        const stage = document.querySelector(".km-stage") as HTMLElement | null;
         if (!el || !stage) return;
         el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
         // Same clamped-centre nudge as the map branch above.
