@@ -9,6 +9,9 @@ test.setTimeout(120_000);
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+    // Premise: capped depth (Chi tiet=2) so parent/child sit opposite edges;
+    // the app default is now Full (3) -- opted into explicitly here.
+    localStorage.setItem("kwanmind.maxLevel.v1", "2");
     const hintIds = ["child", "auto", "topdown", "balanced", "radial", "free", "edit", "crosslink", "outline", "level", "lock", "longpress", "doubletap", "grip"];
     localStorage.setItem("kwanmind.hints.v1", JSON.stringify(Object.fromEntries(hintIds.map((id) => [id, { n: 99, off: true }]))));
   });
