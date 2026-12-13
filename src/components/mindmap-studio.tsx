@@ -1546,7 +1546,7 @@ export function MindmapStudio() {
   // stage bottom, so narrow canvases need extra bottom scroll room or the
   // lowest nodes can never be scrolled clear of the dock.
   // Narrow: the mobile floatbar docks above the dock (ADR 0060), so scroll room must clear both overlays.
-  const canvasBottomPad = dockH + 16 + (narrow480 ? 64 : 0) + (active.id === "sample" && view === "map" ? 160 : 0);
+  const canvasBottomPad = dockH + 16 + (narrow480 ? 64 : 0);
   const canvasH =
     Math.max(320, ...sizedVisible.map((n) => n.y + n.height + canvasBottomPad)) +
     (editing !== null ? kbInset : 0);
@@ -1622,7 +1622,16 @@ export function MindmapStudio() {
     // load. While the Bản mẫu is open, reserve the chip's band (measured from
     // the DOM, so it tracks the token-driven CSS) in the bottom inset; the
     // matching canvasBottomPad room above keeps the fit scroll unclamped.
-    const bottomInset = dockHRef.current + 16;
+    // Measure the dock live: dockHRef still holds its 72px default until the
+    // ResizeObserver fires, and a first-load fit against that stale value
+    // under-reserves the bottom inset (the removed sample chip's band used
+    // to mask this by dominating the inset).
+    const liveDockH = stage.ownerDocument.querySelector(".km-dockw")?.getBoundingClientRect().height;
+    // +24: when the scaled canvas is shorter than the stage, flex centring
+    // adds a marginFor() y-shift the clamped scroll cannot cancel; reserving
+    // one top-inset of extra bottom room keeps the fitted tree inside the
+    // safe area instead of spilling ~half that shift under the dock.
+    const bottomInset = (liveDockH && liveDockH > 0 ? liveDockH : dockHRef.current) + 16 + 24;
     const fit = fitView(treeBounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: bottomInset });
     lastFitZoomRef.current = fit.zoom;
     zoomRef.current = fit.zoom;
@@ -1659,7 +1668,8 @@ export function MindmapStudio() {
     });
     const bounds = boundsOfSized(subset);
     if (!bounds) return false;
-    const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: dockHRef.current + 16 });
+    const liveDockH2 = stage.ownerDocument.querySelector(".km-dockw")?.getBoundingClientRect().height;
+    const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, { left: FIT_INSETS.left, top: FIT_INSETS.top, right: FIT_INSETS.right, bottom: (liveDockH2 && liveDockH2 > 0 ? liveDockH2 : dockHRef.current) + 16 });
     const zoom = Math.min(1, Math.max(fit.zoom));
     lastFitZoomRef.current = null;
     zoomRef.current = zoom;
@@ -2053,7 +2063,17 @@ export function MindmapStudio() {
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
       const h = el.getBoundingClientRect().height;
-      if (h > 0) { dockHRef.current = h; setDockH((prev) => (Math.abs(prev - h) > 0.5 ? h : prev)); }
+      if (h > 0) {
+        const prev = dockHRef.current;
+        dockHRef.current = h;
+        setDockH((p) => (Math.abs(p - h) > 0.5 ? h : p));
+        // A first-load fit measured before this observer fired used a stale
+        // dock height; re-fit once the real height lands, while the view is
+        // still sitting exactly at the fit zoom (user zoom/pan untouched).
+        if (Math.abs(h - prev) > 0.5 && lastFitZoomRef.current !== null && Math.abs(zoomRef.current - lastFitZoomRef.current) < 1e-9 && stageRef.current) {
+          applyFitToStage(stageRef.current);
+        }
+      }
     });
     ro.observe(el);
     return () => ro.disconnect();

@@ -570,8 +570,7 @@ button.on.km-togrow, button.on.km-togrow:hover { background: var(--chip); color:
      sits mid-row after the bar wraps to two rows at 360px (pop x was -10). */
   .km-floatbar .km-pop { position: fixed; left: 50%; right: auto; top: auto; transform: translateX(-50%); bottom: calc(100% + var(--space-sm)); max-width: calc(100vw - var(--space-md) * 2); }
   .km-main:has(.km-dockw-collapsed) .km-floatbar { bottom: calc(var(--space-xs) * 3.5 + 88px + env(safe-area-inset-bottom, 0px)); }
-  /* PR #196: the wider zoom pill makes the expanded narrow dock taller; lift the sample chip clear of its collapse button. */
-  .km-main:has(.km-dock-narrow)   html.easy-read .km-top .km-guidebtn { display: none; }
+  html.easy-read .km-top .km-guidebtn { display: none; }
 .km-easymorehint { text-align: right; padding: 0 var(--space-md) var(--space-xs); color: var(--muted); font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
   html.easy-read .km-easy-label { font-size: calc(var(--text-caption) * 0.875); max-width: 56px; text-align: center; }
 }
@@ -666,6 +665,7 @@ html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }
 .km-libdate { flex: none; }
 @media (max-width: 480px) { .km-libdate { display: none; } }
 .km-libpop { top: 100%; left: auto; right: 0; width: max-content; min-width: 190px; max-width: calc(100vw - var(--space-md) * 2); max-height: calc(100dvh - var(--space-xl) * 3); overflow-y: auto; overscroll-behavior: contain; z-index: 41; }
+.km-main.presenting .km-top, .km-main.presenting .km-dockw, .km-main.presenting .km-welcome, .km-main.presenting .km-smartchip, .km-main.presenting .km-savedchip, .km-main.presenting .km-toast, .km-main.presenting .km-guidefab, .km-main.presenting .km-exfocus, .km-main.presenting .km-lockchip { display: none; }
 .km-main.presenting .km-wrap { margin-top: 0; }
 .km-main.presenting .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr); }
 .km-main.presenting .km-rail { display: none; }
@@ -999,6 +999,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 .km-share-save { min-height: var(--control-min); min-width: var(--control-min); font-size: var(--text-easy); font-weight: 600; padding-inline: var(--space-md); }
 .km-share-canvas { overflow: auto; position: relative; height: 360px; margin-top: var(--space-md); max-width: 100%; }
 .km-share-node { position: absolute; width: 200px; min-height: var(--control-min); box-sizing: border-box; padding: var(--space-sm) var(--space-md); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; font-size: var(--text-easy); cursor: pointer; }
+.km-share-readonly .km-stage, .km-share-readonly .km-minimap, .km-share-readonly .km-floatbar, .km-share-readonly .km-dockw, .km-share-readonly .km-welcome, .km-share-readonly .km-ob-card, .km-share-readonly .km-ob-bar, .km-share-readonly .km-mobilecrumbs { display: none !important; }
 .km-share-readonly .km-top .km-seg button { min-height: var(--control-min); min-width: var(--control-min); font-size: var(--text-easy); }
 /* Verify-A residuals (share scope only): the fixed "Locked" chip sat over the
    banner's first characters and the invalid-link error's first letter — move
