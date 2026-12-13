@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 test("ADR 0056: outline ↑/↓ buttons reorder without dragging, announce position, undo restores", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Dàn ý" }).click({ force: true });
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   const rows = page.locator(".km-ol li[data-outline-id]");
   await expect(rows.first()).toBeVisible();
   // Select the first non-root row by clicking its text.

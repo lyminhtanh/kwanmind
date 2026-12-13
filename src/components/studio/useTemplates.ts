@@ -33,7 +33,7 @@ const createMapFromTemplate = async (templateId: string) => {
   try {
   const { loadTemplateBody, templateIndexEntry } = await import("@/lib/templates/templates");
   const entry_meta = templateIndexEntry(templateId);
-  if (!entry_meta) return;
+  if (!entry_meta) return false;
   const body = await loadTemplateBody(templateId);
   const { buildMapStateFromTemplate } = await import("@/lib/templates/build");
   const flushed = withActiveState(lib, map, Date.now());
@@ -46,9 +46,11 @@ const createMapFromTemplate = async (templateId: string) => {
   };
   setLibEdited(addLibraryEntry(flushed, entry));
   markWelcome("acted");
+  return true;
   } catch {
     ioFeedback(t.templateCreateError, true);
   }
+  return false;
 };
 
 const saveCurrentAsUserTemplate = () => {
@@ -69,7 +71,7 @@ const saveCurrentAsUserTemplate = () => {
 
 const createMapFromUserTemplate = (templateId: string) => {
   const tpl = userTemplates.find((x) => x.id === templateId);
-  if (!tpl) return;
+  if (!tpl) return false;
   try {
     const flushed = withActiveState(lib, map, Date.now());
     const entry = {
@@ -81,9 +83,11 @@ const createMapFromUserTemplate = (templateId: string) => {
     };
     setLibEdited(addLibraryEntry(flushed, entry));
     markWelcome("acted");
+    return true;
   } catch {
     ioFeedback(t.templateCreateError, true);
   }
+  return false;
 };
   return { createMapFromTemplate, saveCurrentAsUserTemplate, createMapFromUserTemplate };
 }
