@@ -1676,7 +1676,11 @@ export function MindmapStudio() {
       visible.map((n, i) => ({ id: n.id, ...sizedVisible[i], color: normalizeTopicColor(n.color), role: branchRoles.get(n.id) ?? "in" })),
       treeBounds, viewportMap, mmMax.maxW, mmMax.maxH,
     );
-    return { model, left: stageView.x + stageView.w - model.width - 16, top: stageView.y + 8 };
+    // ADR 0139/E3: account for card chrome (padding+border = 10px) and the
+    // hint line (max-width 180px, hidden <=560px) so the rendered right edge
+    // lands 16px inside the visible stage even when the hint drives the width.
+    const cardW = Math.max(model.width, !minimapHintSeen && mmMax.maxW > 96 ? 180 : 0) + 26;
+    return { model, w: cardW, left: stageView.x + stageView.w - cardW, top: stageView.y + 8 };
   })();
   // ADR 0104 slice 6 (§8): edge cards for the SELECTED topic only, gated on an
   // explicit pick (fbArmedId — no pick yet, no cards, §8.1/Q7). Pan keeps zoom
@@ -3809,7 +3813,7 @@ export function MindmapStudio() {
     const visL = stageView.x - Math.max(0, (W - canvasW * zoomLevel) / 2);
     const visT = stageView.y - Math.max(0, (H - canvasH * zoomLevel) / 2);
     const forbidden: EdgeRect[] = [];
-    if (minimap) forbidden.push({ x: minimap.left - visL, y: minimap.top - visT, width: minimap.model.width + 16, height: minimap.model.height + (W > 560 ? 44 : 16) });
+    if (minimap) forbidden.push({ x: minimap.left - visL, y: minimap.top - visT, width: minimap.w ?? minimap.model.width + 26, height: minimap.model.height + (W > 560 ? 44 : 16) });
     if (showFloatbar) forbidden.push(narrow480
       ? { x: (W - fbEstW) / 2, y: H - 102 - fbEstH, width: fbEstW, height: fbEstH }
       : { x: fbLeft - visL, y: fbTop - visT, width: fbEstW, height: fbEstH });

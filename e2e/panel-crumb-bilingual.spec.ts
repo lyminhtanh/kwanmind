@@ -15,9 +15,14 @@ test.beforeEach(async ({ page }) => {
 
 async function openRail(page: import("@playwright/test").Page) {
   const rail = page.locator(".km-rail");
-  if (!(await rail.isVisible().catch(() => false))) {
+  // ADR 0138 §4: rail open-state restores after a deferred tick, so a single
+  // menu toggle can land on the wrong side of the restored state. Toggle at
+  // most twice, checking visibility between attempts; final assert unchanged.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await rail.isVisible().catch(() => false)) break;
     await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
     await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+    await page.waitForTimeout(300);
   }
   await expect(rail).toBeVisible();
   return rail;
