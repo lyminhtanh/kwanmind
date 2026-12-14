@@ -58,6 +58,7 @@ export function RecentChangesDialog({
         }}
       >
         <h2 className="km-rc-title">{t.recentChangesTitle}</h2>
+        <div className="km-rc-body">
         {groups.feature.length ? (
           <>
             <p className="km-rc-group">{t.recentChangesFeatures}</p>
@@ -80,6 +81,7 @@ export function RecentChangesDialog({
         >
           {t.recentChangesReload}
         </button>
+        </div>
         <button type="button" ref={closeRef} className="km-rc-close" onClick={onClose}>
           {t.recentChangesClose}
         </button>

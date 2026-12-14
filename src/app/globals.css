@@ -217,7 +217,13 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-scrim { display: none; }
 @media (max-width: 899px) {
   .km-wrap, .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr); }
-  .km-rail { display: block; position: fixed; left: 0; right: 0; bottom: calc(var(--control-min) * 2 + var(--space-xs) * 3.5 + env(safe-area-inset-bottom, 0px)); top: auto; height: min(58dvh, calc(100dvh - var(--control-min) * 5 - var(--space-xl) * 3)); width: auto; max-height: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 0 var(--space-lg) calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; z-index: var(--z-sheet); transform: translateY(calc(105% + var(--control-min) * 2 + var(--space-xs) * 3.5)); transition: transform 0.2s ease; box-shadow: var(--shadow); scroll-padding-bottom: var(--space-lg); }
+  .km-rail { display: block; position: fixed; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); top: auto; height: min(58dvh, calc(100dvh - var(--control-min) * 5 - var(--space-xl) * 3)); width: auto; max-height: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 0 var(--space-lg) calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; z-index: var(--z-sheet); transform: translateY(calc(105% + var(--space-xs) * 3.5)); transition: transform 0.2s ease; box-shadow: var(--shadow); scroll-padding-bottom: var(--space-lg); }
+  /* Audit C #1: while the detail sheet is open it owns the bottom edge alone —
+     the dock, onboarding card/bar and saved chip yield (hidden) instead of
+     overlapping the sheet's last rows; the sheet sits to the safe area. */
+  .km-main:has(.km-wrap.rail-open) .km-dockw { display: none; }
+  .km-main:has(.km-wrap.rail-open) .km-ob-card, .km-main:has(.km-wrap.rail-open) .km-ob-bar { display: none; }
+  .km-main:has(.km-wrap.rail-open) .km-savedchip { display: none; }
   /* PO-M7 (ADR 0123): panel sits ABOVE the dock, never under it; the floatbar
      yields while the panel is open instead of being half-covered by it. */
   .km-main:has(.km-wrap.rail-open) .km-floatbar { display: none; }
@@ -543,7 +549,9 @@ button.on.km-togrow, button.on.km-togrow:hover { background: var(--chip); color:
 /* ADR 0113: "Thay đổi gần đây" dialog (KwanTalk-style sheet). Text >=17px via
    --text-easy, targets >=48px via --control-min, tokens only. Narrow screens
    turn .km-helpwrap into a bottom sheet (see media rule below). */
-.km-recentchanges { max-width: 560px; font-size: var(--text-easy); color: var(--ink); }
+.km-recentchanges { max-width: 560px; font-size: var(--text-easy); color: var(--ink); display: flex; flex-direction: column; max-height: calc(100dvh - var(--space-xl) * 2 - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow: hidden; }
+.km-rc-body { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.km-rc-close { flex: none; }
 .km-rc-title { font-size: var(--text-lg); margin: 0 0 var(--space-md); }
 .km-rc-group { color: var(--ink); margin: var(--space-lg) 0 var(--space-xs); }
 .km-rc-row { margin: 0 0 var(--space-sm); padding-left: var(--space-lg); color: var(--ink); }
@@ -553,7 +561,7 @@ button.on.km-togrow, button.on.km-togrow:hover { background: var(--chip); color:
 .km-rc-close { display: block; width: 100%; min-height: var(--control-min); margin-top: var(--space-sm); border-radius: var(--radius-pill); background: var(--ink); color: var(--bg); font-size: var(--text-easy); font-weight: 600; }
 @media (max-width: 640px) {
   .km-helpwrap:has(.km-recentchanges) { place-items: end center; padding: 0; }
-  .km-recentchanges { width: 100%; max-width: none; max-height: 88dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); }
+  .km-recentchanges { width: 100%; max-width: none; max-height: calc(100dvh - var(--space-xl) * 2 - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); }
 }
 .km-confirmrow { display: flex; gap: var(--space-sm); justify-content: flex-end; margin-top: calc(var(--space-xs) * 3.5); }
 .km-confirmrow button { min-width: 48px; min-height: 48px; font-size: var(--text-easy); padding: var(--space-xs) var(--space-md); }
@@ -1124,6 +1132,11 @@ html:not(.easy-read) .km-dock-guide { white-space: nowrap; }
 @media (max-width: 480px) {
   html:not(.easy-read) .km-top .km-header-save-text { display: none; }
 }
+/* Audit C #12: in Trinh bay, out-of-step nodes keep readable primary text (ADR 0134). */
+.km-main.presenting .km-node.branch-out { opacity: 0.8; }
+.km-main.presenting .km-node.branch-ancestor { opacity: 0.9; }
+/* Audit C #7: row action buttons stay on their own surface over the selected tint. */
+.km-ol li.km-ol-sel button { background: var(--bg); border: 1px solid var(--line); }
 
 /* ADR 0132 (audit B-mobile 2026-12-14): Easy Read mobile layout, both modes.
    ON ≤480: narrow dock stays ONE row (html.easy-read .km-dock wrap used to win

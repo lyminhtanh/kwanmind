@@ -17,6 +17,7 @@ export interface NodeMenuLabels {
   mark: string;
   shape: string;
   crosslink: string;
+  editTopic?: string;
   openRail: string;
   del: string;
   copyTopic?: string;
@@ -40,6 +41,7 @@ export interface NodeMenuActions {
   toggleCrosslink: () => void;
   openRail: () => void;
   delete: () => void;
+  editTopic?: () => void;
   copyTopic?: () => void;
   pasteAsChild?: () => void;
   pasteAsSibling?: () => void;
@@ -206,6 +208,11 @@ export function NodeActionsMenu({
           <button role="menuitem" onClick={run(actions.openRail)}>
             {t.openRail}
           </button>
+          {t.editTopic && actions.editTopic ? (
+            <button role="menuitem" {...lockedItem(t.editTopic, actions.editTopic)}>
+              {t.editTopic}
+            </button>
+          ) : null}
           {t.presentBranch && actions.presentBranch ? (
             <button role="menuitem" onClick={run(actions.presentBranch)}>
               {t.presentBranch}
@@ -226,7 +233,23 @@ export function NodeActionsMenu({
           </button>
           {note ? <p className="km-menu-blockednote" role="status">{note}</p> : null}
         </>
-      ) : null}
+      ) : (
+        <>
+          {/* Audit C #5: the root Chủ đề keeps the same discoverable exits as
+              the floatbar — edit its text and open Ngăn chi tiết (no delete:
+              the root cannot be deleted). */}
+          <span className="km-sep km-seph" aria-hidden="true" />
+          {t.editTopic && actions.editTopic ? (
+            <button role="menuitem" {...lockedItem(t.editTopic, actions.editTopic)}>
+              {t.editTopic}
+            </button>
+          ) : null}
+          <button role="menuitem" onClick={run(actions.openRail)}>
+            {t.openRail}
+          </button>
+          {note ? <p className="km-menu-blockednote" role="status">{note}</p> : null}
+        </>
+      )}
     </div>
   );
 }

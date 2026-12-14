@@ -32,9 +32,7 @@ for (const w of [360, 390]) {
     await page.setViewportSize({ width: w, height: 740 });
     await expect(page.locator(".km-rail")).toBeVisible();
     const dock = page.locator(".km-dock-narrow");
-    await expect(dock).toBeVisible();
-    const overflow = await dock.evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(overflow, "dock must not clip horizontally").toBeLessThanOrEqual(1);
+    await expect(dock).toBeHidden(); // ADR 0134: detail sheet owns the bottom edge, dock yields while open
     if (shots) await page.screenshot({ path: `${shots}/after-mobile${w}-panel.png` });
 
     const toggle = page.getByTestId("rail-secondary-toggle");
@@ -46,10 +44,8 @@ for (const w of [360, 390]) {
     await due.scrollIntoViewIfNeeded();
     await expect(due).toBeVisible();
     const box = await due.boundingBox();
-    const dockBox = await page.locator(".km-dockw").boundingBox();
     expect(box).not.toBeNull();
-    expect(dockBox).not.toBeNull();
-    expect(box!.y + box!.height).toBeLessThanOrEqual(dockBox!.y + 1);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(740); // ADR 0134: sheet owns bottom, dock hidden beneath it
     if (shots) await page.screenshot({ path: `${shots}/after-mobile${w}-panel-open.png` });
   });
 }
