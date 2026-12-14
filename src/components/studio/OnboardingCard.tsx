@@ -15,9 +15,10 @@ interface Props {
   onEvent: (ev: OnboardingEvent) => void;
   collapsed: boolean;
   onCollapsedChange: (v: boolean) => void;
+  onPickEasy?: () => void;
 }
 
-export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, onCollapsedChange }: Props) {
+export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, onCollapsedChange, onPickEasy }: Props) {
   const setCollapsed = onCollapsedChange;
   const effCollapsed = collapsed;
   if (state.step === "idle" || state.step === "done") return null;
@@ -80,6 +81,7 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
           <button type="button" className="km-ob-btn" data-testid="onboarding-theme-dark" onClick={() => onEvent({ type: "PICK_THEME", choice: "dark" })}>{t.obThemeDark}</button>
           <button type="button" className="km-ob-btn" data-testid="onboarding-theme-system" onClick={() => onEvent({ type: "PICK_THEME", choice: "system" })}>{t.obThemeSystem}</button>
         </div>
+        {onPickEasy ? <div className="km-ob-row"><button type="button" className="km-ob-btn" data-testid="onboarding-easy-large" onClick={onPickEasy}>{t.obEasyLarge}</button></div> : null}
       </>
     );
   } else if (state.step === "stylesheet") {

@@ -1065,3 +1065,48 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-recentchanges { max-height: calc(100dvh - var(--space-xl) * 2); overflow-y: auto; overscroll-behavior: contain; }
   .km-rc-close { position: sticky; bottom: 0; }
 }
+
+/* ADR 0130 PO-E1..E6: OFF (compact) layout branch. ON rules above unchanged. */
+html:not(.easy-read) .km-top { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; }
+html:not(.easy-read) .km-top .km-seg { justify-self: center; }
+html:not(.easy-read) .km-topright { justify-self: end; margin-left: 0; }
+html:not(.easy-read) .km-top .km-mapname-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* OFF header right keeps only Present + More visible; others live in the ⋯ menu */
+html:not(.easy-read) .km-topright .km-easybtn,
+html:not(.easy-read) .km-topright .km-themebtn,
+html:not(.easy-read) .km-topright .km-cloudbtn,
+html:not(.easy-read) .km-topright .km-lockbtn,
+html:not(.easy-read) .km-topright .km-guidebtn,
+html:not(.easy-read) .km-narrow-lockchip,
+html:not(.easy-read) .km-narrow-clouddot { display: none !important; }
+/* PO-E2 OFF: icon-only Library toggle 40px */
+html:not(.easy-read) .km-top .km-libwrap > button { min-width: 40px; min-height: 40px; width: 40px; height: 40px; padding: 0; }
+html:not(.easy-read) .km-top .km-libwrap .km-easy-label { display: none !important; }
+html:not(.easy-read) .km-top .km-libwrap > button.on { box-shadow: 0 0 0 2px var(--line-strong, var(--line)); }
+/* PO-E4 OFF: no separate FAB; Assistant lives in the dock */
+html:not(.easy-read) .km-guidefab { display: none !important; }
+html:not(.easy-read) .km-dock-guide { white-space: nowrap; }
+.km-easyoffhint { display: flex; align-items: center; gap: var(--space-sm); white-space: normal; }
+/* PO-E5 OFF mobile <=720: two-row dock wrap, detail first row + guide last */
+@media (max-width: 720px) {
+  html:not(.easy-read) .km-dock { flex-wrap: wrap; }
+  html:not(.easy-read) .km-dock .km-detailcol { order: 1; margin-right: auto; }
+  html:not(.easy-read) .km-dock-guide { order: 2; margin-left: auto; white-space: nowrap; }
+  html:not(.easy-read) .km-dock-undo { order: 3; }
+  html:not(.easy-read) .km-dock-redo { order: 4; }
+  html:not(.easy-read) .km-dock-fit { order: 5; }
+  html:not(.easy-read) .km-dock-collapse { order: 6; }
+  html:not(.easy-read) .km-dock .km-seg button, html:not(.easy-read) .km-dock-guide { white-space: nowrap; }
+}
+/* PO-E5 OFF desktop minimap card top-right (existing tokens, existing gated render) */
+@media (min-width: 721px) {
+  html:not(.easy-read) .km-minimap { top: var(--space-md); right: var(--space-md); }
+}
+@media (max-width: 720px) {
+  html:not(.easy-read) .km-top { gap: var(--space-xs); padding-inline: var(--space-xs); }
+  html:not(.easy-read) .km-top .km-seg button { padding-inline: var(--space-xs); }
+  html:not(.easy-read) .km-top .km-header-save-time { display: none; }
+}
+@media (max-width: 480px) {
+  html:not(.easy-read) .km-top .km-header-save-text { display: none; }
+}

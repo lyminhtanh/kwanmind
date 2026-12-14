@@ -19,13 +19,13 @@ test("header shortcut toggles Easy Read with word pill, in Map and Outline", asy
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   const btn = shortcut(page);
+  // ADR 0130: in OFF the switch lives in ⋯; the header shortcut is the ON layout.
+  await expect(btn).toBeHidden();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await expect(page.getByTestId("more-easy-read-off")).toBeVisible();
+  await page.getByTestId("more-easy-read-off").click();
   await expect(btn).toBeVisible();
-  await expect(btn).toContainText("Dễ đọc");
-  await expect(btn).toContainText("Tắt");
-  await expect(btn).toHaveAttribute("aria-pressed", "false");
   await expect.poll(async () => (await btn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
-
-  await btn.click();
   await expect(btn).toHaveAttribute("aria-pressed", "true");
   await expect(btn).toContainText("Bật ✓");
   await expect(page.locator("html")).toHaveClass(/easy-read/);
@@ -70,7 +70,8 @@ test("screen leaf measures 14px and branch 16px; Easy Read leaf floor ≥16px", 
   if ((await branchNode.count()) > 0) {
     await expect(branchNode).toHaveCSS("font-size", "16px");
   }
-  await shortcut(page).click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByTestId("more-easy-read-off").click();
   await expect(leafNode).toHaveCSS("font-size", "16px");
 });
 
@@ -100,9 +101,12 @@ test("narrow + Easy Read: hint shows, wide/off hides it; Lock reachable from ⋯
   const hint = page.getByTestId("easy-more-hint");
   await expect(hint).toHaveCount(0);
   // Audit B-mobile #1: toggle via the ... menu at narrow width.
+  let menuCalls = 0;
   const viaMenu = async () => {
+    menuCalls += 1;
     await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-    await page.locator(".km-menu-narrowonly").first().click();
+    if (menuCalls === 1) await page.getByTestId("more-easy-read-off").click();
+    else await page.locator(".km-menu-narrowonly", { hasText: "Bật" }).first().click();
   };
   await viaMenu();
   await expect(hint).toBeVisible();
@@ -117,7 +121,8 @@ test("narrow + Easy Read: hint shows, wide/off hides it; Lock reachable from ⋯
   await expect(hint).toHaveCount(0);
   // Wide + Easy Read on -> no hint (nothing hidden).
   await page.setViewportSize({ width: 1280, height: 800 });
-  await shortcut(page).click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByTestId("more-easy-read-off").click();
   await expect(page.locator("html")).toHaveClass(/easy-read/);
   await expect(hint).toHaveCount(0);
 });
