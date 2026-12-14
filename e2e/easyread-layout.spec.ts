@@ -102,8 +102,11 @@ test("ADR0135 OFF mobile 360: scrim covers viewport, Library >=48, zoom labels h
   await page.goto("/"); await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "off")); await page.reload();
   // ADR 0138 §4: post-mount hydration tick — wait for the header to settle before measuring.
   await expect(page.locator(".km-libwrap > button:not(.km-drawerscrim)").first()).toBeVisible();
-  const libBox = await page.locator(".km-libwrap > button:not(.km-drawerscrim)").first().boundingBox();
-  expect(libBox && libBox.width >= 48 && libBox.height >= 48).toBeTruthy();
+  // ADR 0138 §4: boundingBox can still be null in the first frame after the
+  // hydration tick re-renders the header — poll until a box exists.
+  let libBox: { width: number; height: number } | null = null;
+  await expect.poll(async () => { libBox = await page.locator(".km-libwrap > button:not(.km-drawerscrim)").first().boundingBox(); return libBox !== null; }, { timeout: 10000 }).toBe(true);
+  expect(libBox && (libBox as { width: number }).width >= 48 && (libBox as { height: number }).height >= 48).toBeTruthy();
   await page.setViewportSize({ width: 1000, height: 720 }); await page.waitForTimeout(400); await page.setViewportSize({ width: 360, height: 720 });
   await page.waitForFunction(() => document.querySelectorAll(".km-zoomstep").length > 0, undefined, { timeout: 20000 }).catch(() => {});
   if (await page.locator(".km-dock-expand").isVisible().catch(() => false)) await page.locator(".km-dock-expand").click();
