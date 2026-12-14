@@ -707,13 +707,15 @@ export function MindmapStudio() {
   const onboardingSettled = obState.step === "done" || lib.entries.some((e) => e.id !== "sample" && !e.trashedAt);
   const rcAutoTriedRef = useRef(false);
   useEffect(() => {
-    if (rcAutoTriedRef.current || sharedRecipientVisit || !onboardingSettled) return;
+    // Audit C #1/#9: never auto-cover an open Ngăn chi tiết sheet — defer
+    // until it closes (the tried flag stays unset while it is shown).
+    if (rcAutoTriedRef.current || sharedRecipientVisit || !onboardingSettled || railShown) return;
     rcAutoTriedRef.current = true;
     let stored: string | null = null;
     try { stored = parseRecentChangesSeen(window.localStorage.getItem(RECENT_CHANGES_SEEN_KEY)); } catch { stored = null; }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot deferred Recent changes after onboarding settles
     if (shouldShowRecentChanges(stored, recentChangesStampNow, true)) setRecentChangesOpen(true);
-  }, [onboardingSettled, sharedRecipientVisit, recentChangesStampNow]);
+  }, [onboardingSettled, sharedRecipientVisit, recentChangesStampNow, railShown]);
   const t = STR[ui];
   const {
     activeHint, dismissHint, endCrosslinkEpisode,
@@ -4954,6 +4956,7 @@ export function MindmapStudio() {
                                     openShape: () => setShapePopSel(sel),
                                     toggleCrosslink: () => toggleCrosslink(),
                                     openRail: () => openRail(),
+                                    editTopic: () => beginEditTopic(sel),
                                     delete: () => requestDeleteSelected(),
                                   }}
                                   onClose={() => setTbMenuSel(null)}
@@ -5059,6 +5062,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                             openShape: () => setShapePopSel(ctxMenu.id),
                             toggleCrosslink: () => toggleCrosslink(),
                             openRail: () => openRail(),
+                            editTopic: () => beginEditTopic(ctxMenu.id),
                             delete: () => requestDeleteSelected(),
                           }}
                           onClose={closeCtxMenu}
@@ -5170,6 +5174,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                       >
                         <span aria-hidden="true">{"»"}</span>
                         <span className="km-easy-label">{t.presentNextBranch}</span>
+                        {presentAtLastBranch ? <span className="km-easy-label" role="status">{t.presentLastBranchReason}</span> : null}
                       </button>
                       <button
                         type="button"
@@ -5179,8 +5184,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                         onClick={() => setPresentNotesOn((v) => !v)}
                       >
                         <span aria-hidden="true">{"☰"}</span>
-                        <span className="km-easy-label">{t.presentNotes}</span>
-                        <span aria-hidden="true" className={`km-togglepill${presentNotesOn ? " on" : ""}`}>{presentNotesOn ? t.featureOn : t.featureOff}</span>
+                        <span className="km-easy-label">{`${t.presentNotes} · ${presentNotesOn ? t.featureOn : t.featureOff}`}</span>
                       </button>
                       <button
                         type="button"

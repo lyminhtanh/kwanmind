@@ -193,6 +193,14 @@ async function outsidePoint(page: import("@playwright/test").Page, sel: string) 
         const el = document.elementFromPoint(x, y);
         if (el && el.closest(".km-stage") && !el.closest(".km-node")) return { x, y };
       }
+    // fallback: beside the menu (a tall menu flipped to the viewport top
+    // leaves no above/below point, but the strip beside it is still outside)
+    for (let y = st.top + 10; y < st.bottom - 10; y += 20)
+      for (let x = st.left + 10; x < st.right - 10; x += 20) {
+        if (x >= mr.left - 5 && x <= mr.right + 5) continue;
+        const el = document.elementFromPoint(x, y);
+        if (el && el.closest(".km-stage") && !el.closest(".km-node")) return { x, y };
+      }
     throw new Error("no outside point");
   }, sel);
 }
