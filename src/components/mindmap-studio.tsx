@@ -4899,7 +4899,7 @@ export function MindmapStudio() {
                     })}
                   </div>
                   {minimap ? (
-                    <div className="km-minimap" data-km-minimap="" style={{ left: minimap.left, top: minimap.top }} aria-hidden="true">
+                    <div className="km-minimap" data-km-minimap="" style={{ left: minimap.left, top: minimap.top, width: minimap.w }} aria-hidden="true">
                       <svg
                         width={minimap.model.width} height={minimap.model.height}
                         onPointerDown={(e) => { e.stopPropagation(); (e.target as Element).setPointerCapture?.(e.pointerId); panMinimapTo(e.clientX, e.clientY, e.currentTarget); }}
@@ -5781,7 +5781,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           (detail sheet, ⋯ menu, library, palette, IO, guide, node menus) —
           the user can act on that layer immediately; onboarding returns
           untouched once the layer closes. */}
-      {obActive && !railShown && !libOpen && !moreOpen && !tbMenuOpen && !paletteOpen && !ioOpen && !guideOpen && !ctxMenuOpen && !emptyCtxOpen && !iconPopOpen && !displayOpen ? (
+      {obActive && !railShown && !libOpen && !moreOpen && !tbMenuOpen && !paletteOpen && !ioOpen && !guideOpen && !ctxMenuOpen && !emptyCtxOpen && !iconPopOpen && !shapePopOpen && !dockZoomOpen && !displayOpen && !recentChangesOpen ? (
         <OnboardingCard
           state={obState}
           t={t}
