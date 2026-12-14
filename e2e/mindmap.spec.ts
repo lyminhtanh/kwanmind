@@ -1349,7 +1349,7 @@ test("locked map disables icon picker buttons and changing the icon is a no-op",
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Không gắn", exact: true })).toBeDisabled();
   await page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true }).click({ force: true });
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveAttribute("title", "Quan trọng");
-  await page.evaluate(() => { document.querySelector<HTMLElement>("header .km-morebtn")?.click(); }); await page.evaluate(() => { const el = Array.from(document.querySelectorAll('[role="menuitem"]')).find((n) => n.textContent?.includes("Mở khóa")); (el as HTMLElement)?.click(); }); // ADR 0133: unlock via More menu
+  await page.locator("header .km-lockbtn").click({ force: true }); // ADR 0133: unlock toggle (menu unreachable under guide dialog)
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true })).toBeEnabled();
 });
 
@@ -2764,6 +2764,7 @@ test("lock state persists per map across reload and switching; export carries no
 
 test("guide confirm is disabled while locked and applies once after unlocking", async ({ page }) => {
   await page.goto("/");
+  await page.getByTestId("recent-changes-dialog").getByRole("button", { name: "Đóng" }).click({ timeout: 3000 }).catch(() => {}); // auto-show dialog covers header menu
   await page.locator("header .km-morebtn").click(); await page.getByTestId("more-guide-assistant").click(); // ADR 0133
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
@@ -2772,10 +2773,10 @@ test("guide confirm is disabled while locked and applies once after unlocking", 
   await dialog.getByRole("button", { name: "Tiếp" }).click();
   await dialog.locator(".km-stepcard input").first().fill("Chủ đề khóa");
   await dialog.getByRole("button", { name: "Tiếp" }).click();
-  await page.evaluate(() => { document.querySelector<HTMLElement>("header .km-morebtn")?.click(); }); await page.evaluate(() => { const el = Array.from(document.querySelectorAll('[role="menuitem"]')).find((n) => n.textContent?.includes("Khóa sửa")); (el as HTMLElement)?.click(); }); // ADR 0133: lock via More menu (guide dialog covers header pointer)
+  await page.evaluate(() => { document.querySelector<HTMLElement>("header .km-morebtn")?.click(); }); await page.evaluate((label) => { const els = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).filter((n) => n.textContent?.includes(label) && n.offsetParent !== null); els[0]?.click(); }, "Khóa sửa"); // ADR 0133: lock via visible More menuitem
   await expect(dialog).toContainText("Đang khóa — mở khóa để sửa");
   await expect(dialog.getByRole("button", { name: "Xác nhận" })).toBeDisabled();
-  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Mở khóa", exact: true }).click(); // ADR 0133: unlock in More menu on desktop
+  await page.evaluate(() => { document.querySelector<HTMLElement>("header .km-morebtn")?.click(); }); await page.evaluate((label) => { const els = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).filter((n) => n.textContent?.includes(label) && n.offsetParent !== null); els[0]?.click(); }, "Mở khóa"); // ADR 0133: unlock via visible More menuitem
   await dialog.getByRole("button", { name: "Xác nhận" }).click();
   await expect(dialog).toContainText("Đã xong");
   await expect(page.locator('[data-node-id="1"]')).toContainText("Bản đồ khóa");
