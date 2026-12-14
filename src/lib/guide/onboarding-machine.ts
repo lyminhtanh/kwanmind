@@ -34,6 +34,7 @@ const Graph = Annotation.Root({
   firstMapStarted: Annotation<boolean>(),
   history: Annotation<OnboardingState["history"]>(),
   error: Annotation<OnboardingErrorCode | null>(),
+  collapsed: Annotation<boolean>(),
   busy: Annotation<boolean | undefined>(),
   lang: Annotation<"vi" | "en">(),
   event: Annotation<OnboardingEvent | null>(),
@@ -83,7 +84,8 @@ const graph = new StateGraph(Graph)
     const svc = servicesOf(c); if (!svc) return fail(s);
     try {
       await withTimeout(svc.applyStylesheet(ev.id), svc.timeoutMs ?? 20000);
-      return { ...go(s, "sample"), stylesheetChoice: ev.id, completed: addStep(without(s.completed, "stylesheet"), "stylesheet"), skipped: without(s.skipped, "stylesheet") };
+      // Live preview only: stay on the stylesheet step until explicit NEXT/SKIP.
+      return { stylesheetChoice: ev.id, error: null };
     } catch { return { ...fail(s), stylesheetChoice: ev.id }; }
   })
   .addNode("openSample", async (s: G, c: RunnableConfig): Promise<Update> => {
@@ -107,6 +109,8 @@ const graph = new StateGraph(Graph)
   .addNode("next", (s: G): Update => {
     if (s.event?.type !== "NEXT") return {};
     if (s.step === "sample" && (s.sampleViewed || s.sampleDismissed)) return go(s, "firstMap");
+    if (s.step === "stylesheet" && s.stylesheetChoice)
+      return { ...go(s, nextAfter(s.step)), completed: addStep(without(s.completed, "stylesheet"), "stylesheet"), skipped: without(s.skipped, "stylesheet") };
     if (s.step === "theme" || s.step === "stylesheet" || s.step === "firstMap") return go(s, nextAfter(s.step));
     return {};
   })
@@ -190,6 +194,7 @@ export async function runOnboarding(
     firstMapStarted: out.firstMapStarted === true,
     history: out.history ?? [],
     error: out.error ?? null,
+    collapsed: out.collapsed === true,
     lang: out.lang ?? state.lang,
     ...(out.busy ? { busy: out.busy } : {}),
   };
