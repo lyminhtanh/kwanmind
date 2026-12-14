@@ -1349,8 +1349,7 @@ test("locked map disables icon picker buttons and changing the icon is a no-op",
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Không gắn", exact: true })).toBeDisabled();
   await page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true }).click({ force: true });
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveAttribute("title", "Quan trọng");
-  await page.locator(".km-morebtn").click();
-  await page.getByRole("menuitem", { name: "Mở khóa" }).click();
+  await page.locator("header").getByRole("button", { name: "Mở khóa", exact: true }).click();
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true })).toBeEnabled();
 });
 
@@ -1404,8 +1403,10 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByTestId("easy-read-display-toggle").click();
   await expect(page.locator("html")).not.toHaveClass(/easy-read/);
-  // ADR 0131 OFF layout: easy-only text-step controls are gone (icon chrome).
-  await expect(page.getByRole("button", { name: "Tăng cỡ chữ" })).toBeHidden();
+  // ADR 0131 OFF layout: dock word labels hide again (icon chrome).
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator(".km-docklab").first()).toBeHidden();
 });
 
 test("delete asks for confirmation (QA A) and undo restores it", async ({ page }) => {
@@ -2728,7 +2729,8 @@ test("lock mode blocks every edit path but keeps reading open; unlocking restore
   await expect(page.locator(".km-rail textarea")).toHaveAttribute("readonly", "");
   await expect(page.locator(".km-rail select")).toBeDisabled();
   await page.keyboard.press("Escape");
-  await page.locator("header").getByRole("button", { name: "Mở khóa", exact: true }).click();
+  await page.locator(".km-morebtn").click();
+  await page.getByRole("menuitem", { name: "Mở khóa" }).click();
   await expect(page.locator(".km-lockchip")).toHaveCount(0);
   await node.dblclick();
   const editor = page.locator(".km-node .edit");
