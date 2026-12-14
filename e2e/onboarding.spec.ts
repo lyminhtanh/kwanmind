@@ -12,7 +12,10 @@ test("first run: theme step visible, Light persists, skip-all finishes", async (
   await expect(card).toBeVisible();
   await expect(card).toHaveAttribute("data-step", "theme");
   const close = page.getByTestId("onboarding-close");
-  await expect(close).toHaveText("Đóng");
+  await expect(close).toHaveText("Thu nhỏ");
+  await expect(page.getByTestId("onboarding-step")).toHaveText("Bước 1/4");
+  // Recent changes must not cover first-run onboarding (audit A-1/B-1).
+  await expect(page.getByTestId("recent-changes-dialog")).toHaveCount(0);
   const box = await close.boundingBox();
   expect(box?.height).toBeGreaterThanOrEqual(48);
 

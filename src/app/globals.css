@@ -359,6 +359,8 @@ body:has(.km-iosplit) nextjs-portal { display: none; }
 .km-ob-text, .km-ob-foot { flex: none; }
 .km-ob-close { position: absolute; top: var(--space-xs); right: var(--space-xs); min-width: 48px; min-height: 48px; padding: 0 var(--space-sm); display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-control); background: transparent; color: var(--bg); font-size: 17px; flex: none; }
 .km-ob-text { font-size: 17px; margin: 0 calc(var(--control-min) + var(--space-xs)) var(--space-xs) 0; }
+.km-ob-title { font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-normal); margin: 0 calc(var(--control-min) + var(--space-xs)) var(--space-xs) 0; }
+.km-ob-step { font-size: var(--text-sm); font-weight: 600; margin: 0 0 var(--space-xs) 0; }
 .km-ob-row { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
 .km-ob-foot { margin-top: var(--space-xs); }
 .km-ob-btn { min-width: 48px; min-height: 48px; padding: var(--space-xs) var(--space-md); font-size: 17px; border-radius: var(--radius-pill); flex: none; }
