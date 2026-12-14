@@ -42,6 +42,7 @@ export function balancedLayoutOne(state: MapState, maxLevel: number, opts: AutoL
       orbDiameter: opts.orbDiameter,
       orbMaxChars: opts.orbMaxChars,
       subtitleWrap2: opts.subtitleWrap2,
+      zoom: opts.zoom,
       isLeaf: childrenOf(state, n.id).length === 0,
     });
   const kidsOf = (n: Topic): Topic[] =>

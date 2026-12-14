@@ -830,6 +830,7 @@ export function MindmapStudio() {
           orbDiameter: activePreset.branchStyle?.orbDiameter,
           orbMaxChars: activePreset.branchStyle?.orbMaxChars,
           subtitleWrap2: activePreset.branchStyle?.subtitleWrap2,
+          zoom: zoomLevel,
         };
         return presentation.mode === "auto"
           ? autoLayout(virtual, presentation.maxLevel, layoutOpts)
@@ -853,6 +854,7 @@ export function MindmapStudio() {
           orbDiameter: activePreset.branchStyle?.orbDiameter,
           orbMaxChars: activePreset.branchStyle?.orbMaxChars,
           subtitleWrap2: activePreset.branchStyle?.subtitleWrap2,
+          zoom: zoomLevel,
         })
       : map);
   const effectiveMode: LayoutMode = presentation ? presentation.mode : mode;
@@ -867,6 +869,7 @@ export function MindmapStudio() {
           orbDiameter: activePreset.branchStyle?.orbDiameter,
           orbMaxChars: activePreset.branchStyle?.orbMaxChars,
           subtitleWrap2: activePreset.branchStyle?.subtitleWrap2,
+          zoom: zoomLevel,
       isLeaf: childrenOf(displayMap, n.id).length === 0,
     });
   const visible = visibleTopics(displayMap, presentation ? presentation.maxLevel : maxLevel);
@@ -4464,7 +4467,10 @@ export function MindmapStudio() {
                       height: canvasH,
                       transform: `scale(${zoomLevel})`,
                       transformOrigin: "0 0",
-                    }}
+                      // M8: inverse-zoom var so the node editor's action row can
+                      // counter-scale to keep >=48px on-screen touch targets.
+                      "--km-inv-zoom": String(zoomLevel > 0 ? Math.max(1, 1 / zoomLevel) : 1),
+                    } as React.CSSProperties}
                   >
                     <svg className="km-lines" width={canvasW} height={canvasH} aria-hidden="true">
                       {hullOn
@@ -4703,6 +4709,7 @@ export function MindmapStudio() {
                                 onIndent={() => { guardFinishing(); commitEditIndent(); }}
                                 onOutdent={() => { guardFinishing(); commitEditOutdent(); }}
                                 onLearnEdit={() => { learnHint("edit"); }}
+                                zoom={zoomLevel}
                                 registerRef={(el) => { editRef.current = el; if (el) resizeEdit(el); }}
                               />
                             ) : (
@@ -4808,7 +4815,7 @@ export function MindmapStudio() {
                           </button>
                           ) : null}
                           <button
-                            className={selTopic.done !== null ? "on" : ""}
+                            className={(selTopic.done !== null ? "on " : "") + "km-float-done"}
                             aria-pressed={selTopic.done !== null}
                             disabled={locked}
                             aria-label={t.checkbox}
@@ -4837,7 +4844,7 @@ export function MindmapStudio() {
                               aria-expanded={tbMenuOpen}
                               onClick={() => { if (!tbMenuOpen) void probeSystemClip(); setTbMenuSel(tbMenuOpen ? null : sel); }}
                             >
-                              <span aria-hidden="true">{"⋯"}</span>
+                              <span aria-hidden="true">{"⋯"}</span><span className="km-docklab">{t.moreActions}</span>
                               {multi.length > 1 ? (
                                 <span className="km-badge" aria-hidden="true">
                                   {`×${multi.length}`}

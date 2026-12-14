@@ -31,6 +31,7 @@ export function autoLayoutOne(state: MapState, maxLevel: number, opts: AutoLayou
       orbDiameter: opts.orbDiameter,
       orbMaxChars: opts.orbMaxChars,
       subtitleWrap2: opts.subtitleWrap2,
+      zoom: opts.zoom,
       isLeaf: childrenOf(state, n.id).length === 0,
     });
   const kidsOf = (n: Topic): Topic[] =>

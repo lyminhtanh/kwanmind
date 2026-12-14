@@ -16,9 +16,12 @@ type Props = {
   onOutdent: () => void;
   onLearnEdit: () => void;
   registerRef: (el: HTMLTextAreaElement | null) => void;
+  /** Canvas zoom: below 0.3 the 2-column grid would make each button
+   *  <48px wide on screen, so the actions stack in 1 column. */
+  zoom?: number;
 };
 
-export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChange, onFinish, onCancel, onSplit, onCommitSibling, onCommitChild, onIndent, onOutdent, onLearnEdit, registerRef }: Props) {
+export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChange, onFinish, onCancel, onSplit, onCommitSibling, onCommitChild, onIndent, onOutdent, onLearnEdit, registerRef, zoom = 1 }: Props) {
   const composingRef = useRef(false);
   return (
     <>
@@ -73,7 +76,7 @@ export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChan
           }
         }}
       />
-      <span className="km-edit-actions">
+      <span className={zoom > 0 && zoom < 0.3 ? "km-edit-actions km-edit-actions-stack" : "km-edit-actions"}>
         <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCommitChild(); }}>{labels.addChild}</button>
         {nodeId !== 1 ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCommitSibling(); }}>{labels.addSibling}</button> : null}
         <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onFinish(); }}>{labels.done}</button>

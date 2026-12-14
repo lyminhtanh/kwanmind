@@ -19,8 +19,14 @@ test("fresh mobile context: sample Bản đồ opens at Full — all 28 topics v
   await page.goto("/");
   await expect(page.locator('[data-node-id="1"]')).toBeVisible();
   await expect(page.locator(".km-node")).toHaveCount(28);
-  // The Đầy đủ dock segment is the pressed one.
-  const seg = page.locator('.km-seg[aria-label="Chi tiết tối đa"]');
+  // At ≤480px the Chi tiết tối đa segment lives in the zoom popover (ADR 0123):
+  // the inline dock segment unmounts once useViewport syncs narrow480, so
+  // asserting it inline races that sync (element-not-found flake on CI).
+  // Open the popover first, then check Đầy đủ is the pressed segment.
+  await page.locator(".km-dock-more > button").click();
+  const pop = page.locator(".km-zoompop");
+  await expect(pop).toBeVisible();
+  const seg = pop.locator(".km-seg[aria-label='Chi tiết tối đa']");
   await expect(seg.getByRole("button", { name: "Đầy đủ" })).toHaveAttribute("aria-pressed", "true");
 });
 
