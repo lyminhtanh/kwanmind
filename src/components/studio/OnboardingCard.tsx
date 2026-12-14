@@ -48,7 +48,7 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
     </button>
   );
   const skipAll = (
-    <button type="button" className="km-ob-btn" data-testid="onboarding-skip-all" onClick={() => onEvent({ type: "CANCEL" })}>
+    <button type="button" className="km-ob-btn km-ob-btn-skipall" data-testid="onboarding-skip-all" onClick={() => onEvent({ type: "CANCEL" })}>
       {t.obSkipAll}
     </button>
   );
@@ -76,10 +76,13 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
       <>
         <p className="km-ob-title">{t.obThemeTitle}</p>
         <div className="km-ob-row" role="group" aria-label={t.obThemeTitle}>
-          <button type="button" className="km-ob-btn" data-testid="onboarding-theme-light" onClick={() => onEvent({ type: "PICK_THEME", choice: "light" })}>{t.obThemeLight}</button>
-          <button type="button" className="km-ob-btn" data-testid="onboarding-theme-dark" onClick={() => onEvent({ type: "PICK_THEME", choice: "dark" })}>{t.obThemeDark}</button>
-          <button type="button" className="km-ob-btn" data-testid="onboarding-theme-system" onClick={() => onEvent({ type: "PICK_THEME", choice: "system" })}>{t.obThemeSystem}</button>
+          {([["light", t.obThemeLight, "onboarding-theme-light"], ["dark", t.obThemeDark, "onboarding-theme-dark"], ["system", t.obThemeSystem, "onboarding-theme-system"]] as const).map(([choice, label, tid]) => (
+            <button key={choice} type="button" className={state.themeChoice === choice ? "km-ob-btn km-ob-btn-selected" : "km-ob-btn"} data-testid={tid} aria-pressed={state.themeChoice === choice} onClick={() => onEvent({ type: "PICK_THEME", choice })}>
+              {state.themeChoice === choice ? <span aria-hidden="true" data-testid={`${tid}-check`}>✓ </span> : null}{label}
+            </button>
+          ))}
         </div>
+        <p className="km-ob-text" data-testid="onboarding-theme-system-hint">{t.obThemeSystemHint}</p>
       </>
     );
   } else if (state.step === "stylesheet") {
@@ -108,6 +111,7 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
             </button>
           ))}
         </div>
+        <p className="km-ob-text km-ob-scrollhint" data-testid="onboarding-presets-scroll-hint">{t.obScrollHint}</p>
         {mismatch ? <p className="km-ob-text" data-testid="onboarding-mismatch">{t.obMismatchHint}</p> : null}
       </>
     );
@@ -127,7 +131,7 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
         <p className="km-ob-title">{t.obFirstMapTitle}</p>
         <div className="km-ob-row">
           <button type="button" className="km-ob-btn" data-testid="onboarding-first-map-guide" onClick={() => onEvent({ type: "START_FIRST_MAP" })}>{t.obFirstMapGuide}</button>
-          <button type="button" className="km-ob-btn" data-testid="onboarding-first-map-template" onClick={() => onEvent({ type: "START_FIRST_MAP" })}>{t.obFirstMapTemplate}</button>
+          <button type="button" className="km-ob-btn" data-testid="onboarding-first-map-template" onClick={() => onEvent({ type: "START_FROM_TEMPLATE" })}>{t.obFirstMapTemplate}</button>
         </div>
       </>
     );

@@ -159,3 +159,106 @@ test("picking a stylesheet stays on step with visible selection, Next advances, 
   await expect(card).toHaveAttribute("data-step", "stylesheet");
   await expect(firstPreset).toHaveClass(/km-ob-btn-selected/);
 });
+
+test("theme step: System hint visible and selection shows check mark", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByTestId("onboarding-card");
+  await expect(card).toBeVisible();
+  await expect(page.getByTestId("onboarding-theme-system-hint")).toContainText("theo cài đặt máy của bạn");
+  await page.getByTestId("onboarding-theme-system").click();
+  // Picking a theme advances to stylesheet; go Back and verify visible mark.
+  await page.getByTestId("onboarding-back").click();
+  await expect(page.getByTestId("onboarding-theme-system-check")).toBeVisible();
+  await expect(page.getByTestId("onboarding-theme-system")).toHaveClass(/km-ob-btn-selected/);
+});
+
+test("finish step: template button opens library (not guide), first-map button opens guide with no Recent-changes overlap", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByTestId("onboarding-card");
+  await expect(card).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem("kwanmind.recentChanges.seen.v1"));
+  await page.getByTestId("onboarding-next").click(); // stylesheet
+  await page.getByTestId("onboarding-skip").click(); // sample
+  await page.getByTestId("onboarding-skip").click(); // firstMap
+  await expect(card).toHaveAttribute("data-step", "firstMap");
+  const guideBtn = page.getByTestId("onboarding-first-map-guide");
+  const tplBtn = page.getByTestId("onboarding-first-map-template");
+  await expect(guideBtn).toBeVisible(); await expect(tplBtn).toBeVisible();
+  for (const b of [guideBtn, tplBtn]) {
+    const box = await b.boundingBox(); expect(box!.height).toBeGreaterThanOrEqual(48);
+  }
+  await tplBtn.click();
+  await expect(page.getByTestId("onboarding-card")).toHaveCount(0);
+  // Library opened (burger toggles to close-library state), guide did NOT auto-open, Recent changes deferred behind library.
+  await expect(page.getByRole("button", { name: /Đóng Thư viện|Close library/i })).toBeVisible();
+  await expect(page.getByTestId("recent-changes-dialog")).toHaveCount(0);
+  const st = await page.evaluate(() => JSON.parse(localStorage.getItem("kwanmind.onboarding.v1") ?? "{}"));
+  expect(st.state.step).toBe("done");
+  expect(st.state.firstMapStarted).toBe(false);
+});
+
+test("finish via first-map: guide opens and Recent changes stays hidden until guide closed", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByTestId("onboarding-card");
+  await expect(card).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem("kwanmind.recentChanges.seen.v1"));
+  await page.getByTestId("onboarding-next").click();
+  await page.getByTestId("onboarding-skip").click();
+  await page.getByTestId("onboarding-skip").click();
+  await page.getByTestId("onboarding-first-map-guide").click();
+  await expect(page.getByTestId("onboarding-card")).toHaveCount(0);
+  // Guide panel open (guide fab gone), Recent changes must not overlap it.
+  await expect(page.locator(".km-guidefab")).toHaveCount(0);
+  await expect(page.getByTestId("recent-changes-dialog")).toHaveCount(0);
+  await page.locator(".km-guidebtn").click();
+  await expect(page.locator(".km-guidefab")).toBeVisible();
+  await expect(page.getByTestId("recent-changes-dialog")).toBeVisible();
+});
+
+test("mobile stylesheet: scroll hint visible, swatch enlarged, collapsed bar anchored low", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  const card = page.getByTestId("onboarding-card");
+  await expect(card).toBeVisible();
+  // Distinct skip labels (re-audit C #2).
+  await expect(page.getByTestId("onboarding-skip")).toContainText("Bỏ qua bước này");
+  await expect(page.getByTestId("onboarding-skip-all")).toContainText("Bỏ qua tất cả");
+  await page.getByTestId("onboarding-next").click();
+  await expect(card).toHaveAttribute("data-step", "stylesheet");
+  await expect(page.getByTestId("onboarding-presets-scroll-hint")).toBeVisible();
+  await expect(page.getByTestId("onboarding-presets-scroll-hint")).toContainText("Cuộn để xem thêm");
+  const sw = await page.getByTestId("onboarding-preset-swatch-bright-white").boundingBox();
+  expect(sw!.width).toBeGreaterThanOrEqual(34);
+  expect(sw!.height).toBeGreaterThanOrEqual(34);
+  await page.getByTestId("onboarding-close").click();
+  const bar = page.getByTestId("onboarding-bar");
+  await expect(bar).toBeVisible();
+  const bb = await bar.boundingBox();
+  // Anchored to bottom area, not mid-screen (was y≈428 at 740h).
+  expect(bb!.y + bb!.height).toBeGreaterThan(740 - 140);
+});
+
+test("replay requires confirm: cancel keeps progress, confirm restarts", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("onboarding-skip-all").click();
+  await expect(page.getByTestId("onboarding-card")).toHaveCount(0);
+  const before = await page.evaluate(() => localStorage.getItem("kwanmind.onboarding.v1"));
+  // Recent changes auto-shows after onboarding settles on this build; dismiss it first.
+  const rc = page.getByTestId("recent-changes-dialog");
+  if (await rc.isVisible().catch(() => false)) await rc.getByRole("button", { name: "Đóng" }).first().click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click(); await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByTestId("onboarding-replay").click();
+  // Confirm step appears BEFORE any reset.
+  await expect(page.getByTestId("onboarding-replay-confirm")).toBeVisible();
+  await expect(page.getByTestId("onboarding-replay-confirm")).toContainText("Tiến trình cũ sẽ bị xóa");
+  await expect(page.getByTestId("onboarding-replay-no")).toBeVisible();
+  const yesBox = await page.getByTestId("onboarding-replay-yes").boundingBox();
+  expect(yesBox!.height).toBeGreaterThanOrEqual(48);
+  await page.getByTestId("onboarding-replay-no").click();
+  await expect(page.getByTestId("onboarding-replay-confirm")).toHaveCount(0);
+  const afterCancel = await page.evaluate(() => localStorage.getItem("kwanmind.onboarding.v1"));
+  expect(afterCancel).toBe(before);
+  await page.getByTestId("onboarding-replay").click();
+  await page.getByTestId("onboarding-replay-yes").click();
+  await expect(page.getByTestId("onboarding-card")).toHaveAttribute("data-step", "theme");
+});
