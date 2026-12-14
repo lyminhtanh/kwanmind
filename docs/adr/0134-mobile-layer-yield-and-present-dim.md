@@ -1,4 +1,4 @@
-# 0132 — One bottom owner on mobile: detail sheet yields/dock hides (amends ADR 0130/0131 layering)
+# 0134 — One bottom owner on mobile: detail sheet yields/dock hides (amends ADR 0130/0131 layering)
 
 - Status: Accepted
 - Amends: ADR 0130 (card fit) layering only; ADR 0131 layout switch untouched.
