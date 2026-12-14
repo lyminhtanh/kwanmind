@@ -75,9 +75,9 @@ test.describe("PO-M2/M7 mobile surface 360px", () => {
     await expect(rail).toBeVisible();
     await page.waitForTimeout(350); // sheet transition
     const railBox = await rail.boundingBox();
-    const dockBox = await page.locator(".km-dockw").boundingBox();
+    await expect(page.locator(".km-dockw")).toBeHidden(); // ADR 0134: sheet owns bottom edge, dock yields
     expect(railBox!.y).toBeGreaterThanOrEqual(0);
-    expect(railBox!.y + railBox!.height, "panel bottom must clear the dock").toBeLessThanOrEqual(dockBox!.y + 1);
+    expect(railBox!.y + railBox!.height, "panel bottom sits at viewport bottom").toBeLessThanOrEqual(741);
     await expect(page.locator(".km-guidefab")).toBeHidden();
 
     const toggle = page.getByTestId("rail-secondary-toggle");
@@ -88,7 +88,7 @@ test.describe("PO-M2/M7 mobile surface 360px", () => {
     await due.scrollIntoViewIfNeeded();
     await expect(due).toBeVisible();
     const dueBox = await due.boundingBox();
-    expect(dueBox!.y + dueBox!.height).toBeLessThanOrEqual(dockBox!.y + 1);
+    expect(dueBox!.y + dueBox!.height).toBeLessThanOrEqual(741); // ADR 0134: sheet owns bottom
     if (shots) await page.screenshot({ path: `${shots}/after-360-panel.png` });
   });
 
