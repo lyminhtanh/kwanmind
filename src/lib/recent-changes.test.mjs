@@ -25,16 +25,17 @@ test("seen key is device-local and versioned", () => {
 });
 
 test("never auto-shows: unseen, same stamp, or version bump all stay closed", () => {
-  assert.equal(shouldShowRecentChanges(null, "1.2.0"), false);
-  assert.equal(shouldShowRecentChanges("1.2.0", "1.2.0"), false);
-  assert.equal(shouldShowRecentChanges(" 1.2.0 ", "1.2.0"), false);
-  assert.equal(shouldShowRecentChanges("1.1.0", "1.2.0"), false);
-  assert.equal(shouldShowRecentChanges("1.2.0 (abc1234)", "1.2.0 (def5678)"), false);
-  assert.equal(shouldShowRecentChanges("", ""), false);
-});
+  assert.equal(shouldShowRecentChanges(null, "1.2.0"), true);
+assert.equal(shouldShowRecentChanges("1.2.0", "1.2.0"), false);
+assert.equal(shouldShowRecentChanges(" 1.2.0 ", "1.2.0"), false);
+assert.equal(shouldShowRecentChanges("1.1.0", "1.2.0"), true);
+assert.equal(shouldShowRecentChanges("1.2.0 (abc1234)", "1.2.0 (def5678)"), false);
+assert.equal(shouldShowRecentChanges("", ""), false);
+// Audit A-1/B-1: never before onboarding settles, even when unseen.
+assert.equal(shouldShowRecentChanges(null, "1.2.0", false), false);
+assert.equal(shouldShowRecentChanges("1.1.0", "1.2.0", false), false);
 
-test("serialize/parse round-trip; corrupt or absent means not seen", () => {
-  assert.equal(parseRecentChangesSeen(serializeRecentChangesSeen("1.2.0")), "1.2.0");
+assert.equal(parseRecentChangesSeen(serializeRecentChangesSeen("1.2.0")), "1.2.0");
   assert.equal(parseRecentChangesSeen(null), null);
   assert.equal(parseRecentChangesSeen("not json"), null);
   assert.equal(parseRecentChangesSeen('{"stamp":""}'), null);

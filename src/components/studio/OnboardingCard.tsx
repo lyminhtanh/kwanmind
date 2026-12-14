@@ -4,7 +4,7 @@
 // >=17px, collapses to a slim bar on canvas touch without disappearing.
 
 import { BUILTIN_STYLESHEETS } from "@/lib/builtin-stylesheets";
-import type { OnboardingEvent, OnboardingState } from "@/lib/guide/onboarding";
+import { ONBOARDING_ORDER, type OnboardingEvent, type OnboardingState } from "@/lib/guide/onboarding";
 import type { StudioStrings } from "./strings";
 
 interface Props {
@@ -74,7 +74,7 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
   if (state.step === "theme") {
     body = (
       <>
-        <p className="km-ob-text">{t.obThemeTitle}</p>
+        <p className="km-ob-title">{t.obThemeTitle}</p>
         <div className="km-ob-row" role="group" aria-label={t.obThemeTitle}>
           <button type="button" className="km-ob-btn" data-testid="onboarding-theme-light" onClick={() => onEvent({ type: "PICK_THEME", choice: "light" })}>{t.obThemeLight}</button>
           <button type="button" className="km-ob-btn" data-testid="onboarding-theme-dark" onClick={() => onEvent({ type: "PICK_THEME", choice: "dark" })}>{t.obThemeDark}</button>
@@ -85,7 +85,7 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
   } else if (state.step === "stylesheet") {
     body = (
       <>
-        <p className="km-ob-text">{t.obStylesheetTitle}</p>
+        <p className="km-ob-title">{t.obStylesheetTitle}</p>
         <div className="km-ob-row km-ob-presets" role="group" aria-label={t.obStylesheetTitle}>
           {BUILTIN_STYLESHEETS.map((sh) => (
             <button
@@ -114,7 +114,7 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
   } else if (state.step === "sample") {
     body = (
       <>
-        <p className="km-ob-text">{t.obSampleTitle}</p>
+        <p className="km-ob-title">{t.obSampleTitle}</p>
         <div className="km-ob-row">
           <button type="button" className="km-ob-btn" data-testid="onboarding-open-sample" onClick={() => onEvent({ type: "OPEN_SAMPLE" })}>{t.obSampleOpen}</button>
           <button type="button" className="km-ob-btn" data-testid="onboarding-dismiss-sample" onClick={() => onEvent({ type: "DISMISS_SAMPLE" })}>{t.obSampleClose}</button>
@@ -124,7 +124,7 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
   } else if (state.step === "firstMap") {
     body = (
       <>
-        <p className="km-ob-text">{t.obFirstMapTitle}</p>
+        <p className="km-ob-title">{t.obFirstMapTitle}</p>
         <div className="km-ob-row">
           <button type="button" className="km-ob-btn" data-testid="onboarding-first-map-guide" onClick={() => onEvent({ type: "START_FIRST_MAP" })}>{t.obFirstMapGuide}</button>
           <button type="button" className="km-ob-btn" data-testid="onboarding-first-map-template" onClick={() => onEvent({ type: "START_FIRST_MAP" })}>{t.obFirstMapTemplate}</button>
@@ -142,9 +142,12 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
     );
   }
 
+  const stepIdx = ONBOARDING_ORDER.indexOf(state.step as (typeof ONBOARDING_ORDER)[number]);
+  const stepLabel = stepIdx >= 0 ? t.obStep.replace("{n}", String(stepIdx + 1)).replace("{total}", String(ONBOARDING_ORDER.length)) : null;
   return (
     <section className="km-ob-card" data-testid="onboarding-card" data-step={state.step} aria-label={t.obThemeTitle}>
       {closeBtn}
+      {stepLabel ? <p className="km-ob-step" data-testid="onboarding-step">{stepLabel}</p> : null}
       {body}
       <div className="km-ob-row km-ob-foot">{back}{next}{skip}{skipAll}</div>
     </section>
