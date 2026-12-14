@@ -75,6 +75,7 @@ test("desktop: % opens shared zoom popover with 100%; zoom-in steps x1.2 from fi
 });
 
 test("undo restores from stored history on first load after reload", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); // ADR 0131: ON layout
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();

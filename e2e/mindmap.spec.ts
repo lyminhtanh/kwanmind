@@ -8,7 +8,11 @@ import { expect, test } from "@playwright/test";
 test.beforeEach(async ({ page }, testInfo) => {
   // Hint-behaviour tests themselves need the live hint system.
   const hintTest = testInfo.title.includes("smart hint") || testInfo.title.includes("lock mode blocks");
-  await page.addInitScript((hintTest) => {
+  // ADR 0131 two-mode layout: most specs assert the ON layout; the toggle
+  // tests below switch it on themselves and must start OFF.
+  const turnsEasyOn = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode"].some((s) => testInfo.title.includes(s));
+  await page.addInitScript(([hintTest, turnsEasyOn]: [boolean, boolean]) => {
+    if (!turnsEasyOn) localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: ON layout
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
       sessionStorage.setItem("seeded-welcome-seen", "1");
@@ -19,7 +23,7 @@ test.beforeEach(async ({ page }, testInfo) => {
       const hintIds = ["child", "auto", "topdown", "balanced", "radial", "free", "edit", "crosslink", "outline", "level", "lock", "longpress", "doubletap", "grip"];
       localStorage.setItem("kwanmind.hints.v1", JSON.stringify(Object.fromEntries(hintIds.map((id) => [id, { n: 99, off: true }]))));
     }
-  }, hintTest);
+  }, [hintTest, turnsEasyOn] as [boolean, boolean]);
 });
 
 test("loads the sample map and adds a child topic", async ({ page }) => {

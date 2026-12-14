@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); }); // ADR 0131: this spec asserts the ON layout
+
 // PO-M2 + PO-M7 (ADR 0123): at 360px the expanded dock is ONE priority row
 // (Hoàn tác / Vừa khung / Thu phóng / Ẩn thanh công cụ with word labels),
 // the Trợ lý FAB is a labelled >=48px pill that never intersects the dock,

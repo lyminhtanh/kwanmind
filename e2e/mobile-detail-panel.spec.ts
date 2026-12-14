@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); }); // ADR 0131: this spec asserts the ON layout
+
 // Mobile detail-panel clarity (screenshot 2026-12-11): definition in the other
 // language gets a one-tap switch hint; Language and Shown depth are separate
 // rows at <=640px; secondary options (Explain, Due date …) collapse behind

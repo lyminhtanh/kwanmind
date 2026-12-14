@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); }); // ADR 0131: this spec asserts the ON layout
+
 // M8 (qa-fullapp-2026-12-13/M8-core-flow): mobile surface fixes at 360px —
 // (1) canvas editor buttons >=48px on-screen and the row stays inside the
 // viewport; (2) floatbar Edit ("Sửa chữ") and More ("Xem thêm") carry visible

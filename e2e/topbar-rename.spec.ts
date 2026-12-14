@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 // a locked map cannot be renamed and the name button carries the reason.
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript(() => { localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: ON layout
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
       sessionStorage.setItem("seeded-welcome-seen", "1");
