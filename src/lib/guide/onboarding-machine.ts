@@ -20,6 +20,7 @@ export interface OnboardingServices {
   applyStylesheet: (id: string) => Promise<void> | void;
   openSample?: () => Promise<void> | void;
   startFirstMap?: () => Promise<void> | void;
+  openTemplateLibrary?: () => Promise<void> | void;
   timeoutMs?: number;
 }
 
@@ -106,6 +107,13 @@ const graph = new StateGraph(Graph)
     catch { return fail(s); }
     return { ...go(s, "done"), firstMapStarted: true, completed: addStep(without(s.completed, "firstMap"), "firstMap"), skipped: without(s.skipped, "firstMap") };
   })
+  .addNode("startFromTemplate", async (s: G, c: RunnableConfig): Promise<Update> => {
+    if (s.step !== "firstMap" || s.event?.type !== "START_FROM_TEMPLATE") return {};
+    const svc = servicesOf(c);
+    try { if (svc?.openTemplateLibrary) await withTimeout(svc.openTemplateLibrary(), svc?.timeoutMs ?? 20000); }
+    catch { return fail(s); }
+    return { ...go(s, "done"), completed: addStep(without(s.completed, "firstMap"), "firstMap"), skipped: without(s.skipped, "firstMap") };
+  })
   .addNode("next", (s: G): Update => {
     if (s.event?.type !== "NEXT") return {};
     if (s.step === "sample" && (s.sampleViewed || s.sampleDismissed)) return go(s, "firstMap");
@@ -159,6 +167,7 @@ const graph = new StateGraph(Graph)
       case "OPEN_SAMPLE": return "openSample";
       case "DISMISS_SAMPLE": return "dismissSample";
       case "START_FIRST_MAP": return "startFirstMap";
+      case "START_FROM_TEMPLATE": return "startFromTemplate";
       case "NEXT": return "next";
       case "BACK": return s.step === "theme" || s.step === "idle" || s.step === "done" ? "ignore" : "back";
       case "SKIP": return "skip";
@@ -169,7 +178,7 @@ const graph = new StateGraph(Graph)
     }
   })
   .addEdge("start", END).addEdge("pickTheme", END).addEdge("pickStylesheet", END)
-  .addEdge("openSample", END).addEdge("dismissSample", END).addEdge("startFirstMap", END)
+  .addEdge("openSample", END).addEdge("dismissSample", END).addEdge("startFirstMap", END).addEdge("startFromTemplate", END)
   .addEdge("next", END).addEdge("skip", END).addEdge("cancel", END)
   .addEdge("back", END).addEdge("retry", END).addEdge("help", END).addEdge("ignore", END)
   .compile();

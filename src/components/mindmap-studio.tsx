@@ -1059,6 +1059,7 @@ export function MindmapStudio() {
         applyStylesheet: (id) => { choosePresetWithNormalization(id); },
         openSample: () => undefined,
         startFirstMap: () => { markWelcome("acted"); setGuideOpen(true); },
+        openTemplateLibrary: () => { libOpenerRef.current = "burger"; setLibOpen(true); setGuideOpen(false); },
       });
       obStateRef.current = next;
       setObState(next);
@@ -5607,7 +5608,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         </div>
       ) : null}
       {viewerImageSrc ? <ImageViewer src={viewerImageSrc} alt={t.viewImageFull} closeLabel={t.closeImageViewer} onClose={() => setViewerImageSrc(null)} /> : null}
-      {recentChangesOpen && onboardingSettled ? (
+      {recentChangesOpen && onboardingSettled && !guideOpen && !libOpen ? (
         <RecentChangesDialog t={t} lang={ui} version={recentChangesVersion} build={recentChangesBuild} onClose={closeRecentChanges} />
       ) : null}
       {paletteOpen ? (
