@@ -121,8 +121,11 @@ test("ADR0135 ON mobile 360: header save hidden, title wider", async ({ page }) 
   await page.setViewportSize({ width: 360, height: 720 });
   await page.goto("/"); await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "on")); await page.reload();
   await expect(page.locator(".km-top .km-header-save")).toBeHidden();
-  const titleBox = await page.locator(".km-top .km-mapname").first().boundingBox();
-  expect(titleBox && titleBox.width > 40).toBeTruthy();
+  await expect(page.locator(".km-top .km-mapname").first()).toBeVisible();
+  // ADR 0138 §4: same post-hydration first-frame race as the OFF scrim spec — poll for a box.
+  let titleBox: { width: number } | null = null;
+  await expect.poll(async () => { titleBox = await page.locator(".km-top .km-mapname").first().boundingBox(); return titleBox !== null; }, { timeout: 10000 }).toBe(true);
+  expect(titleBox && (titleBox as { width: number }).width > 40).toBeTruthy();
 });
 
 // ADR 0138 §1 (rerun3 B-mobile): OFF ≤480 the fit button is icon-only like
