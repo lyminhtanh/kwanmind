@@ -1,4 +1,4 @@
-# 0137 — Mobile rerun 3: icon-only OFF fit, onboarding yields to sheet/menu, collapsed bar above dock, hydration-safe onboarding state
+# 0138 — Mobile rerun 3: icon-only OFF fit, onboarding yields to sheet/menu, collapsed bar above dock, hydration-safe onboarding state
 
 Status: Accepted (audit `audit-easyread-layout-2026-12-14/rerun3/B-mobile/report.md`
 items 1–4, on origin/main 9bb6267). Amends ADR 0135 §1 (OFF zoom words) and

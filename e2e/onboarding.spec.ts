@@ -237,7 +237,7 @@ test("mobile stylesheet: scroll hint visible, swatch enlarged, collapsed bar anc
   await expect(bar).toBeVisible();
   const bb = await bar.boundingBox();
   // Anchored above the dock in the bottom area, not mid-screen and not over
-  // the dock buttons (ADR 0137 §3; was y≈428 at 740h, then over the dock).
+  // the dock buttons (ADR 0138 §3; was y≈428 at 740h, then over the dock).
   expect(bb!.y + bb!.height).toBeGreaterThan(740 - 200);
   expect(bb!.y + bb!.height).toBeLessThanOrEqual(740 - 140);
 });
@@ -267,10 +267,10 @@ test("replay requires confirm: cancel keeps progress, confirm restarts", async (
   await expect(page.getByTestId("onboarding-card")).toHaveAttribute("data-step", "theme");
 });
 
-// ADR 0137 §2/§3 (rerun3 B-mobile): opening ⋯ yields onboarding underneath
+// ADR 0138 §2/§3 (rerun3 B-mobile): opening ⋯ yields onboarding underneath
 // (layer tappable now, onboarding returns on close); collapsed bar sits
 // above the dock at mobile widths, fully inside the viewport.
-test("ADR0137: ⋯ menu yields onboarding, close restores it; collapsed bar above dock", async ({ page }) => {
+test("ADR0138: ⋯ menu yields onboarding, close restores it; collapsed bar above dock", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByTestId("onboarding-card")).toBeVisible();

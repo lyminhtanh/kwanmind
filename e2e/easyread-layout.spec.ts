@@ -120,16 +120,16 @@ test("ADR0135 ON mobile 360: header save hidden, title wider", async ({ page }) 
   expect(titleBox && titleBox.width > 40).toBeTruthy();
 });
 
-// ADR 0137 §1 (rerun3 B-mobile): OFF ≤480 the fit button is icon-only like
+// ADR 0138 §1 (rerun3 B-mobile): OFF ≤480 the fit button is icon-only like
 // −/＋ — no visible "Vừa khung" text, cells ≥48px, no neighbour overlap.
-test("ADR0137 OFF 360+390: zoom fit icon-only, no overlap, no h-overflow", async ({ page }) => {
+test("ADR0138 OFF 360+390: zoom fit icon-only, no overlap, no h-overflow", async ({ page }) => {
   await page.addInitScript(seed("off"));
   for (const w of [360, 390]) {
     await page.setViewportSize({ width: w, height: 740 });
     await page.goto("/");
     const fit = page.locator(".km-dock .km-zoomfit, .km-dock .km-dock-fit").first();
     await expect(fit).toBeVisible();
-    // ADR 0137 §1: no visible fit word overflow at ≤480 OFF — label hidden
+    // ADR 0138 §1: no visible fit word overflow at ≤480 OFF — label hidden
     // (icon-only seg cell) or fully inside a wide-enough button.
     const fitOk = await fit.evaluate((el) => {
       const lab = el.querySelector(".km-docklab");

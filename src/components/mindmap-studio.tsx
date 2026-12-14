@@ -345,7 +345,7 @@ export function MindmapStudio() {
   const [defFocused, setDefFocused] = useState(false);
   // First-open welcome line (ADR 0049): device-local seen state, separate from hint counts.
   const [pendingMoveConfirm, setPendingMoveConfirm] = useState<null | {topicName:string;targetName:string;kind:"canvas";drop:{ids:number[];targetId:number|null;dx:number;dy:number;free:boolean;reorderBeforeId:number|null}} | {topicName:string;targetName:string;kind:"outline";id:number;targetId:number}>(null);
-  // ADR 0137 §4 (React #418): welcome/onboarding state must NOT be read from
+  // ADR 0138 §4 (React #418): welcome/onboarding state must NOT be read from
   // localStorage in the first-render initializer — the server renders the
   // defaults while a returning client renders the stored step, which is a
   // hydration text mismatch on every reload. Start from the server snapshot
@@ -358,7 +358,7 @@ export function MindmapStudio() {
   const [obCollapsed, setObCollapsed] = useState(false);
   const [obHydrated, setObHydrated] = useState(false);
   const obStartRef = useRef<((loaded: OnboardingState) => void) | null>(null);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot mount hydration from device storage (ADR 0137 §4)
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot mount hydration from device storage (ADR 0138 §4)
   useEffect(() => {
     // Deferred one tick past the mount commit: updates issued synchronously
     // in the mount effect were observed to be lost with the mount batch
@@ -392,7 +392,7 @@ export function MindmapStudio() {
     setObHydrated(true);
     // Fire START directly here: eligibility at mount is already decided, and
     // re-running the gated START effect alone proved unreliable when the
-    // mount-commit hydration updates batch together (ADR 0137 §4). The
+    // mount-commit hydration updates batch together (ADR 0138 §4). The
     // gated effect below stays as a backstop (obBusyRef prevents doubles).
     obStartRef.current?.(loaded.state);
     }, 0);
@@ -4140,7 +4140,7 @@ export function MindmapStudio() {
                       data-testid="onboarding-replay-yes"
                       onClick={() => {
                         setObReplayConfirmOpen(false);
-                        closeMore(); // ADR 0137 §2: replay restarts onboarding visibly, not under the ⋯ layer
+                        closeMore(); // ADR 0138 §2: replay restarts onboarding visibly, not under the ⋯ layer
                         try { window.localStorage.removeItem(ONBOARDING_KEY); } catch { /* preference only */ }
                         const fresh = initialOnboarding(ui);
                         obStateRef.current = fresh;
@@ -5773,7 +5773,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           <span>{pdfError}</span>
         </div>
       ) : null}
-      {/* ADR 0137 §2: onboarding yields under any user-opened sheet/menu/popover
+      {/* ADR 0138 §2: onboarding yields under any user-opened sheet/menu/popover
           (detail sheet, ⋯ menu, library, palette, IO, guide, node menus) —
           the user can act on that layer immediately; onboarding returns
           untouched once the layer closes. */}
