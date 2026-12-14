@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); }); // ADR 0131: this spec asserts the ON layout
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { localStorage.setItem("kwanmind.easyRead", "on"); if (!sessionStorage.getItem("ob-fresh")) { sessionStorage.setItem("ob-fresh", "1"); localStorage.removeItem("kwanmind.onboarding.v1"); localStorage.removeItem("kwanmind.welcome.v1"); } }); }); // ADR 0131 ON layout; ADR 0138: seed is a returning user (onboarding done) — this spec needs the fresh-user premise explicit
 
 // New-user onboarding (ADR 0111): first run shows the card at step theme;
 // picking Light persists kwanmind.theme=light; Skip-all finishes and the
@@ -236,8 +236,10 @@ test("mobile stylesheet: scroll hint visible, swatch enlarged, collapsed bar anc
   const bar = page.getByTestId("onboarding-bar");
   await expect(bar).toBeVisible();
   const bb = await bar.boundingBox();
-  // Anchored to bottom area, not mid-screen (was y≈428 at 740h).
-  expect(bb!.y + bb!.height).toBeGreaterThan(740 - 140);
+  // Anchored above the dock in the bottom area, not mid-screen and not over
+  // the dock buttons (ADR 0138 §3; was y≈428 at 740h, then over the dock).
+  expect(bb!.y + bb!.height).toBeGreaterThan(740 - 200);
+  expect(bb!.y + bb!.height).toBeLessThanOrEqual(740 - 140);
 });
 
 test("replay requires confirm: cancel keeps progress, confirm restarts", async ({ page }) => {
@@ -263,4 +265,31 @@ test("replay requires confirm: cancel keeps progress, confirm restarts", async (
   await page.getByTestId("onboarding-replay").click();
   await page.getByTestId("onboarding-replay-yes").click();
   await expect(page.getByTestId("onboarding-card")).toHaveAttribute("data-step", "theme");
+});
+
+// ADR 0138 §2/§3 (rerun3 B-mobile): opening ⋯ yields onboarding underneath
+// (layer tappable now, onboarding returns on close); collapsed bar sits
+// above the dock at mobile widths, fully inside the viewport.
+test("ADR0138: ⋯ menu yields onboarding, close restores it; collapsed bar above dock", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByTestId("onboarding-card")).toBeVisible();
+  await page.locator(".km-morebtn").click();
+  await expect(page.locator(".km-displaypop")).toBeVisible();
+  await expect(page.getByTestId("onboarding-card")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-bar")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-displaypop")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-card")).toBeVisible();
+
+  await page.getByTestId("onboarding-close").click();
+  const bar = page.getByTestId("onboarding-bar");
+  await expect(bar).toBeVisible();
+  const barBox = await bar.boundingBox();
+  expect(barBox).not.toBeNull();
+  expect(barBox!.x).toBeGreaterThanOrEqual(0);
+  expect(barBox!.x + barBox!.width).toBeLessThanOrEqual(390);
+  // Above the dock strip (bottom 140px reserved for the dock at mobile widths).
+  expect(barBox!.y + barBox!.height).toBeLessThanOrEqual(844 - 140);
+  expect(barBox!.y + barBox!.height).toBeGreaterThan(844 - 200);
 });

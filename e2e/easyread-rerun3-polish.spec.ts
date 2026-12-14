@@ -16,6 +16,7 @@ test("palette placeholder names Ctrl+K (vi + en)", async ({ page }) => {
 
 test("Welcome yields to detail sheet on clean storage (real clicks), returns on close", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => { if (!sessionStorage.getItem("fresh-user")) { sessionStorage.setItem("fresh-user", "1"); localStorage.removeItem("kwanmind.onboarding.v1"); localStorage.removeItem("kwanmind.welcome.v1"); } }); // ADR 0138: seed returning-user — fresh premise explicit
   await page.goto("/");
   // Finish onboarding for real: theme step -> skip-all.
   await expect(page.getByTestId("onboarding-card")).toBeVisible();
@@ -37,6 +38,7 @@ test("Welcome yields to detail sheet on clean storage (real clicks), returns on 
 
 test("mobile sheet: definition label fully clear of sticky head at top and at scroll end", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => { if (!sessionStorage.getItem("fresh-user")) { sessionStorage.setItem("fresh-user", "1"); localStorage.removeItem("kwanmind.onboarding.v1"); localStorage.removeItem("kwanmind.welcome.v1"); } }); // ADR 0138: seed returning-user — fresh premise explicit
   await page.goto("/");
   await page.getByTestId("onboarding-card").waitFor().catch(() => {});
   await page.locator(".km-node").first().waitFor();

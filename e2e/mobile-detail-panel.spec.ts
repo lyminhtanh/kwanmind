@@ -73,8 +73,13 @@ test("mobile outline: explicit Ngăn chi tiết open lands inside viewport after
     await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
     await page.waitForTimeout(300);
     await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-    await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+    // ADR 0138 §4: open state now restores reliably after goto (deferred hydration),
+    // so the second viewport iteration may already be open — the menu item toggles.
+    const alreadyOpen = (await page.locator(".km-rail").evaluate((el) => (el.closest(".km-wrap") as HTMLElement)?.className ?? "")).includes("rail-open");
+    if (alreadyOpen) { await page.keyboard.press("Escape"); } else { await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click(); }
     await page.waitForTimeout(600);
+    // ADR 0138 §4: hydration is deferred one tick; poll for the open state instead of sampling once.
+    await expect.poll(() => page.locator(".km-rail").evaluate((el) => (el.closest(".km-wrap") as HTMLElement)?.className ?? "")).toContain("rail-open");
     const m = await page.locator(".km-rail").evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { top: r.top, bottom: r.bottom, transform: getComputedStyle(el).transform, wrap: (el.closest(".km-wrap") as HTMLElement)?.className, vh: innerHeight };
