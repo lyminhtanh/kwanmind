@@ -345,12 +345,26 @@ export function MindmapStudio() {
   const [defFocused, setDefFocused] = useState(false);
   // First-open welcome line (ADR 0049): device-local seen state, separate from hint counts.
   const [pendingMoveConfirm, setPendingMoveConfirm] = useState<null | {topicName:string;targetName:string;kind:"canvas";drop:{ids:number[];targetId:number|null;dx:number;dy:number;free:boolean;reorderBeforeId:number|null}} | {topicName:string;targetName:string;kind:"outline";id:number;targetId:number}>(null);
-  const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => {
-    try { return welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY)); } catch { return false; }
-  });
+  // ADR 0137 §4 (React #418): welcome/onboarding state must NOT be read from
+  // localStorage in the first-render initializer — the server renders the
+  // defaults while a returning client renders the stored step, which is a
+  // hydration text mismatch on every reload. Start from the server snapshot
+  // (not seen / idle / expanded) and hydrate once after mount (the pattern
+  // NotePanel's dueToday already uses).
+  const [welcomeSeen, setWelcomeSeen] = useState<boolean>(false);
   // New-user onboarding (PO-O1..O10, ADR 0111): absorbs the ADR 0049 welcome
   // seen-state on first load (PO-O10) — a seen welcome never re-shows the flow.
-  const [obState, setObState] = useState<OnboardingState>(() => {
+  const [obState, setObState] = useState<OnboardingState>(() => initialOnboarding("vi"));
+  const [obCollapsed, setObCollapsed] = useState(false);
+  const [obHydrated, setObHydrated] = useState(false);
+  const obStartRef = useRef<((loaded: OnboardingState) => void) | null>(null);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot mount hydration from device storage (ADR 0137 §4)
+  useEffect(() => {
+    // Deferred one tick past the mount commit: updates issued synchronously
+    // in the mount effect were observed to be lost with the mount batch
+    // (START effect never re-ran, stored collapsed state never applied).
+    const t = window.setTimeout(() => {
+    try { setWelcomeSeen(welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY))); } catch { /* keep false */ }
     const loaded = loadOnboarding();
     if (!loaded.existed) {
       try {
@@ -366,13 +380,25 @@ export function MindmapStudio() {
             firstMapStarted: seen === "acted",
           };
           saveOnboarding(absorbed);
-          return absorbed;
+          setObState(absorbed);
+          setObCollapsed(absorbed.collapsed === true);
+          setObHydrated(true);
+          return;
         }
       } catch { /* fall through to fresh state */ }
     }
-    return loaded.state;
-  });
-  const [obCollapsed, setObCollapsed] = useState(() => loadOnboarding().state.collapsed === true);
+    setObState(loaded.state);
+    setObCollapsed(loaded.state.collapsed === true);
+    setObHydrated(true);
+    // Fire START directly here: eligibility at mount is already decided, and
+    // re-running the gated START effect alone proved unreliable when the
+    // mount-commit hydration updates batch together (ADR 0137 §4). The
+    // gated effect below stays as a backstop (obBusyRef prevents doubles).
+    obStartRef.current?.(loaded.state);
+    }, 0);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-once hydration from device storage
+  }, []);
   const [obReplayConfirmOpen, setObReplayConfirmOpen] = useState(false);
   const locked = active.locked === true || (typeof window !== "undefined" && window.location.hash.startsWith("#map="));
   // ADR 0110 §2: on the FIRST preset change after this fix, topics stamped
@@ -3403,9 +3429,14 @@ export function MindmapStudio() {
   const obEligible = !sharedRecipientVisit && view === "map" && !focusMode && !presentation && !lib.entries.some((e) => e.id !== "sample" && !e.trashedAt);
   const obActive = obEligible && obState.step !== "done" && obState.step !== "idle";
   useEffect(() => {
-    if (obEligible && obState.step === "idle") void runObEvent({ type: "START" });
+    obStartRef.current = (loaded: OnboardingState) => {
+      if (obEligible && loaded.step === "idle") { obStateRef.current = loaded; void runObEvent({ type: "START" }); }
+    };
+  });
+  useEffect(() => {
+    if (obHydrated && obEligible && obState.step === "idle") void runObEvent({ type: "START" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [obEligible, obState.step]);
+  }, [obHydrated, obEligible, obState]);
   const showWelcome = !sharedRecipientVisit && !welcomeSeen && !obActive && view === "map" && !focusMode && !presentation && !railShown && !recentChangesOpen;
 
   const selTopic = selected;
@@ -4109,6 +4140,7 @@ export function MindmapStudio() {
                       data-testid="onboarding-replay-yes"
                       onClick={() => {
                         setObReplayConfirmOpen(false);
+                        closeMore(); // ADR 0137 §2: replay restarts onboarding visibly, not under the ⋯ layer
                         try { window.localStorage.removeItem(ONBOARDING_KEY); } catch { /* preference only */ }
                         const fresh = initialOnboarding(ui);
                         obStateRef.current = fresh;
@@ -5741,7 +5773,11 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           <span>{pdfError}</span>
         </div>
       ) : null}
-      {obActive ? (
+      {/* ADR 0137 §2: onboarding yields under any user-opened sheet/menu/popover
+          (detail sheet, ⋯ menu, library, palette, IO, guide, node menus) —
+          the user can act on that layer immediately; onboarding returns
+          untouched once the layer closes. */}
+      {obActive && !railShown && !libOpen && !moreOpen && !tbMenuOpen && !paletteOpen && !ioOpen && !guideOpen && !ctxMenuOpen && !emptyCtxOpen && !iconPopOpen && !displayOpen ? (
         <OnboardingCard
           state={obState}
           t={t}

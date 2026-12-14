@@ -382,7 +382,10 @@ body:has(.km-iosplit) nextjs-portal { display: none; }
 .km-ob-replay-btn { min-width: var(--control-min); min-height: var(--control-min); padding: var(--space-xs) var(--space-md); font-size: 17px; border-radius: var(--radius-pill); }
 .km-ob-swatch { width: calc(var(--control-min) * 0.75); height: calc(var(--control-min) * 0.75); border-radius: var(--radius-control); border: 2px solid currentColor; flex: none; display: inline-block; }
 .km-ob-replay-note { display: block; font-size: 14px; font-weight: normal; margin-top: var(--space-xs); }
-.km-ob-bar { position: fixed; left: var(--space-sm); bottom: calc(var(--space-sm) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); min-height: 48px; max-width: calc(100vw - var(--space-sm) * 2); padding: var(--space-xs) var(--space-md); font-size: 17px; text-align: left; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow); }
+.km-ob-bar { position: fixed; left: var(--space-sm); bottom: calc(var(--space-sm) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); min-height: 48px; max-width: calc(100vw - var(--space-sm) * 2); box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; line-height: var(--leading-normal); padding: var(--space-xs) var(--space-md); font-size: 17px; text-align: left; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow); }
+/* ADR 0137 §3: the collapsed bar sits ABOVE the dock on mobile (never over it)
+   and wraps inside the viewport instead of spilling its text past both edges. */
+@media (max-width: 899px) { .km-ob-bar { bottom: calc(var(--control-min) * 3 + var(--space-lg) + env(safe-area-inset-bottom, 0px)); } }
 @media (min-width: 900px) { .km-ob-card { right: auto; width: min(560px, calc(100vw - var(--space-sm) * 2)); bottom: calc(var(--control-min) + 96px + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - var(--control-min) - 96px - env(safe-area-inset-bottom, 0px) - var(--space-sm) * 2); } .km-ob-bar { bottom: calc(var(--control-min) + 96px + env(safe-area-inset-bottom, 0px)); } }
 .km-floatbar { transition: opacity var(--motion-fast) ease; position: absolute; z-index: var(--z-floatbar); pointer-events: auto; display: flex; gap: var(--space-sm); align-items: center; background: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-xs); }
 /* ADR 0104 slice 2: dim (never move) the floatbar while the stage is panned/pinched, restore on release. */
@@ -1214,6 +1217,11 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
   html:not(.easy-read) .km-dock .km-dockroot, html:not(.easy-read) .km-dock-root, html:not(.easy-read) .km-dock-collapse { display: none; }
   html:not(.easy-read) .km-dock .km-zoomstep .km-docklab { display: none; }
   html:not(.easy-read) .km-dock .km-zoomstep { min-width: var(--control-min); }
+  /* ADR 0137 §1: the fit button's word label overflowed its equal-flex 48px
+     cell at 360/390 (amends ADR 0135 §1 "Vừa khung keeps its word" for OFF ≤480) —
+     icon-only here, aria-label/title keep the full command. */
+  html:not(.easy-read) .km-dock .km-zoomfit .km-docklab { display: none; }
+  html:not(.easy-read) .km-dock .km-zoomfit { min-width: var(--control-min); }
   html.easy-read .km-top .km-header-save { display: none; }
 }
 @media (max-width: 720px) {

@@ -119,3 +119,36 @@ test("ADR0135 ON mobile 360: header save hidden, title wider", async ({ page }) 
   const titleBox = await page.locator(".km-top .km-mapname").first().boundingBox();
   expect(titleBox && titleBox.width > 40).toBeTruthy();
 });
+
+// ADR 0137 §1 (rerun3 B-mobile): OFF ≤480 the fit button is icon-only like
+// −/＋ — no visible "Vừa khung" text, cells ≥48px, no neighbour overlap.
+test("ADR0137 OFF 360+390: zoom fit icon-only, no overlap, no h-overflow", async ({ page }) => {
+  await page.addInitScript(seed("off"));
+  for (const w of [360, 390]) {
+    await page.setViewportSize({ width: w, height: 740 });
+    await page.goto("/");
+    const fit = page.locator(".km-dock .km-zoomfit, .km-dock .km-dock-fit").first();
+    await expect(fit).toBeVisible();
+    // ADR 0137 §1: no visible fit word overflow at ≤480 OFF — label hidden
+    // (icon-only seg cell) or fully inside a wide-enough button.
+    const fitOk = await fit.evaluate((el) => {
+      const lab = el.querySelector(".km-docklab");
+      if (!lab) return true;
+      const st = getComputedStyle(lab);
+      if (st.display === "none") return true;
+      return lab.scrollWidth <= el.clientWidth + 1;
+    });
+    expect(fitOk).toBe(true);
+    const cells = page.locator(".km-dock .km-seg > button");
+    const boxes = [];
+    for (let i = 0; i < (await cells.count()); i++) boxes.push(await cells.nth(i).boundingBox());
+    for (const b of boxes) { expect(b).not.toBeNull(); expect(b!.width).toBeGreaterThanOrEqual(48); expect(b!.height).toBeGreaterThanOrEqual(48); }
+    const sorted = boxes.filter(Boolean).sort((a, b) => a!.y - b!.y || a!.x - b!.x);
+    for (let i = 1; i < sorted.length; i++) {
+      if (Math.abs(sorted[i]!.y - sorted[i - 1]!.y) > 4) continue; // different dock row
+      expect(sorted[i]!.x).toBeGreaterThanOrEqual(sorted[i - 1]!.x + sorted[i - 1]!.width - 6);
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
+});
