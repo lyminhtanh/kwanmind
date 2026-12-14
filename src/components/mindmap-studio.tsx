@@ -2597,8 +2597,17 @@ export function MindmapStudio() {
       const el = document.querySelector(`[data-node-id="${id}"]`);
       const stage = document.querySelector(".km-stage") as HTMLElement | null;
       if (!el || !stage) return;
+      // A jump must not steal focus from an open editor OR from inside the
+      // Find/Replace panel: its Next/Prev buttons call this jump, and the
+      // delayed nudges below (400ms + 300ms×4) kept re-focusing the node
+      // after the user moved from "Tìm" to "Thay bằng" (CI: toBeFocused red
+      // on main). The panel fields are <input>, not textarea.edit, so the
+      // editor check alone never protected them.
+      const focusIsBusy = () =>
+        !!document.querySelector("textarea.edit") ||
+        !!(document.activeElement as HTMLElement | null)?.closest?.(".km-frpanel");
       el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
-      if (!document.querySelector("textarea.edit")) (el as HTMLElement).focus?.({ preventScroll: true }); // Jump đích: node nhận focus, nhưng không cướp focus khỏi editor đang mở (nudge chạy lại sau 300-400ms có thể phá phiên sửa vừa tạo từ palette/Enter)
+      if (!focusIsBusy()) (el as HTMLElement).focus?.({ preventScroll: true }); // Jump đích: node nhận focus, nhưng không cướp focus khỏi editor/panel đang dùng (nudge chạy lại sau 300-400ms có thể phá phiên sửa vừa tạo từ palette/Enter)
       // scrollIntoView clamps at the scroll bounds: with the shortened
       // canvas (sample pad removed) a bottom node stops ~190px below
       // centre at max scroll. Add temporary bottom room (cleared on zoom,
@@ -2614,7 +2623,7 @@ export function MindmapStudio() {
         } else if (dy < -4) {
           setRootMargin((r) => ({ ...r, b: r.b - dy }));
           el.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
-          if (!document.querySelector("textarea.edit")) (el as HTMLElement).focus?.({ preventScroll: true }); // Jump đích: node nhận focus, nhưng không cướp focus khỏi editor đang mở (nudge chạy lại sau 300-400ms có thể phá phiên sửa vừa tạo từ palette/Enter)
+          if (!focusIsBusy()) (el as HTMLElement).focus?.({ preventScroll: true }); // Jump đích: node nhận focus, nhưng không cướp focus khỏi editor/panel đang dùng (nudge chạy lại sau 300-400ms có thể phá phiên sửa vừa tạo từ palette/Enter)
         }
         if (dx > 4) {
           setRootMargin((r) => ({ ...r, l: r.l + dx }));
