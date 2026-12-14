@@ -19,6 +19,9 @@ const d = (date: string, kind: RecentChangeKind, textVI: string, textEN: string)
 // Unreleased-on-main items carry the date this dialog shipped (2026-12-12);
 // 1.2.0 items carry the 1.2.0 release date from CHANGELOG.md (2026-12-11).
 export const RECENT_CHANGES: RecentChange[] = [
+  d("2026-12-14", "feature", "Mobile: nút sửa ô >=48px, chữ Đã lưu và thẻ Welcome vừa 360px (#534); màn Hiển thị trần 640px (PO-M3/M4/M5, #532)", "Mobile: editor targets >=48px, saved text and Welcome card fit at 360px (#534); Display capped at 640px (PO-M3/M4/M5, #532)"),
+  d("2026-12-14", "fix", "Ngăn chi tiết có segmented EN|VI; phím Dàn ý và Jump to Map nháy nút an toàn (#530, #531)", "Detail panel offers EN|VI segmented; Outline keys and Jump to Map focus safely (#530, #531)"),
+  d("2026-12-14", "fix", "Kéo-thả bằng cảm ứng và dẫn hướng cây bằng bàn phím (#533)", "Touch hold+slide reparent drag and keyboard tree navigation (#533)"),
   d("2026-12-13", "feature", "6 Bảng phong cách vẽ đúng mẫu: Meadow, Toy room, Lantern, Royal, Headquarters và Steamboat (ADR 0122, 0124-0128)", "6 Stylesheets painted spec-exact: Meadow, Toy room, Lantern, Royal, Headquarters and Steamboat (ADR 0122, 0124-0128)"),
   d("2026-12-13", "feature", "App luôn mở ở Bản đồ với mức chi tiết Đầy đủ; không tự hiện Thay đổi gần đây", "App always opens on the map at full detail; Recent changes no longer auto-opens"),
   d("2026-12-13", "feature", "Chia sẻ: người nhận xem chỉ đọc (mobile) và mở bản sao chỉnh sửa được", "Sharing: recipients get a read-only view (mobile) and an editable copy"),
@@ -70,7 +73,7 @@ export const RECENT_CHANGES_RELEASE_DATE = RECENT_CHANGES.reduce((max, e) => (e.
  * when the deploy sets NEXT_PUBLIC_BUILD_ID; otherwise version + date only.
  */
 export function recentChangesStamp(opts: { version?: string; build?: string; dateISO: string }): string {
-  const version = opts.version?.trim() || "1.4.0";
+  const version = opts.version?.trim() || "1.4.1";
   const build = opts.build?.trim();
   return `Kwanmind · v${version}${build ? ` (${build})` : ""} · ${formatRecentChangeDate(opts.dateISO)}`;
 }
