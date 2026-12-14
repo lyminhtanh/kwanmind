@@ -103,7 +103,8 @@ test("narrow 360px: visible entries, FAB above dock, input font, node height (AD
 
   // Lock chip (read-only at narrow width, ADR 0060): lock at wide width first.
   await page.setViewportSize({ width: 1200, height: 800 });
-  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.locator("header .km-morebtn").click(); // ADR 0133: ON desktop lock lives in ⋯ menu
+  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(page.locator(".km-narrow-lockchip")).toBeVisible();
   await expect(page.locator(".km-narrow-lockchip")).toContainText("Đang khóa");

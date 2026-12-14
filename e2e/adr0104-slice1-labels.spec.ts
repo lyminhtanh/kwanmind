@@ -10,6 +10,7 @@ test.beforeEach(async ({ page }) => {
   // intercept the node click at 360px (same seed as desktop-labels.spec.ts).
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
+      localStorage.setItem("kwanmind.recentChanges.seen.v1", JSON.stringify({ stamp: "1.4.1" }));
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
       sessionStorage.setItem("seeded-welcome-seen", "1");
     }

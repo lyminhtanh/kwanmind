@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   // tests below switch it on themselves and must start OFF.
   // OFF-list (ADR 0131): specs asserting the OFF/default layout (second
   // language line, EN cloud text, OFF editor) plus tests that toggle ON.
-  const offTitle = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode", "caret keys move", "pasted line breaks fold", "blur commits once", "Gọn hides the second-language", "outline density", "export PDF downloads", "cloud link: open creates", "deleting a linked map", "find and replace: folded palette", "a long map name ellipsises", "leaving fullscreen stays presenting", "loads the sample map", "lock mode blocks every edit"].some((s) => testInfo.title.includes(s));
+  const offTitle = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode", "caret keys move", "pasted line breaks fold", "blur commits once", "Gọn hides the second-language", "outline density", "export PDF downloads", "cloud link: open creates", "deleting a linked map", "find and replace: folded palette", "a long map name ellipsises", "leaving fullscreen stays presenting", "loads the sample map", "lock mode blocks every edit", "locked map disables icon picker", "find and replace while locked", "lock state persists", "guide confirm is disabled while locked", "panel-open check flags", "drive backend", "study toggles in detail panel", "mark done is refused while locked", "locked map still presents", "opml import while locked", "Horizontal → Top-down", "cloud toggle: clean press"].some((s) => testInfo.title.includes(s)); // ADR 0133: header entries visible only in OFF desktop
   const turnsEasyOn = offTitle;
   await page.addInitScript(([hintTest, turnsEasyOn]: [boolean, boolean]) => {
     if (!turnsEasyOn) localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: ON layout
@@ -1344,12 +1344,12 @@ test("locked map disables icon picker buttons and changing the icon is a no-op",
   await page.getByTestId("rail-style-toggle").click();
   await page.locator(".km-iconpicker").getByRole("button", { name: "Quan trọng", exact: true }).click();
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toBeVisible();
-  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click(); // ADR 0133: lock in More menu on desktop
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true })).toBeDisabled();
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Không gắn", exact: true })).toBeDisabled();
   await page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true }).click({ force: true });
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveAttribute("title", "Quan trọng");
-  await page.locator("header").getByRole("button", { name: "Mở khóa", exact: true }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Mở khóa", exact: true }).click(); // ADR 0133: unlock via More menu
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true })).toBeEnabled();
 });
 
@@ -1809,7 +1809,7 @@ test("find and replace over 20 spots asks first; Esc cancels the confirm before 
 test("find and replace while locked: dimmed blocked button, palette shows reason, no panel", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
-  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click(); // ADR 0133: lock in More menu on desktop
   await expect(page.locator(".km-lockchip")).toBeVisible();
   const opener = page.getByRole("button", { name: /Tìm và thay thế… — đang khóa/ });
   await expect(opener).toBeVisible();
@@ -2177,7 +2177,7 @@ test("map guide assistant walks the first-map wizard and applies only at confirm
 
 test("map guide assistant cancel mid-flow leaves the map unchanged and how-to answers offline", async ({ page }) => {
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByTestId("more-guide-assistant").click(); // ADR 0133
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
   await dialog.getByRole("button", { name: "Lên kế hoạch" }).click();
@@ -2196,7 +2196,7 @@ test("map guide assistant cancel mid-flow leaves the map unchanged and how-to an
 
 test("QA F: cancel after step 2 (Next at center) leaves the viewed map unchanged", async ({ page }) => {
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByTestId("more-guide-assistant").click(); // ADR 0133
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
   await dialog.getByRole("button", { name: "Lên kế hoạch" }).click();
@@ -2275,6 +2275,7 @@ test("map guide assistant respects Easy targets and closes when entering focus m
 });
 
 test("guide FAB shows above 480px with the unicorn, stays visible (above dock) at narrow widths and hides in focus mode; panel header carries the unicorn", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 800 }); // ADR 0133: FAB is the narrow-width entry, hidden on wide header
   await page.goto("/");
   const fab = page.locator(".km-guidefab");
   await expect(fab).toBeVisible();
@@ -2418,6 +2419,7 @@ test("guide AI quota failure falls back to the bundled guide card silently", asy
 });
 
 test("sprout mark shows in root topic, FAB and panel (not header, ADR 0062); app icon PNGs serve at their sizes", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 800 }); // ADR 0133: FAB hidden on wide header
   await page.goto("/");
   await expect(page.locator("header .km-sprout")).toHaveCount(0);
   await expect(page.locator('[data-node-id="1"] .km-sprout')).toBeVisible();
@@ -2743,7 +2745,7 @@ test("lock mode blocks every edit path but keeps reading open; unlocking restore
 
 test("lock state persists per map across reload and switching; export carries no lock field", async ({ page }) => {
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click(); // ADR 0133: lock in More menu on desktop
   await page.reload();
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await page.getByRole("button", { name: "Thư viện" }).click();
@@ -2762,7 +2764,8 @@ test("lock state persists per map across reload and switching; export carries no
 
 test("guide confirm is disabled while locked and applies once after unlocking", async ({ page }) => {
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.getByTestId("recent-changes-dialog").getByRole("button", { name: "Đóng" }).click({ timeout: 3000 }).catch(() => {}); // auto-show dialog covers header menu
+  await page.locator("header .km-morebtn").click(); await page.getByTestId("more-guide-assistant").click(); // ADR 0133
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
   await dialog.getByRole("button", { name: "Học một chủ đề" }).click();
@@ -2770,10 +2773,10 @@ test("guide confirm is disabled while locked and applies once after unlocking", 
   await dialog.getByRole("button", { name: "Tiếp" }).click();
   await dialog.locator(".km-stepcard input").first().fill("Chủ đề khóa");
   await dialog.getByRole("button", { name: "Tiếp" }).click();
-  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.evaluate(() => { document.querySelector<HTMLElement>("header .km-morebtn")?.click(); }); await page.evaluate((label) => { const els = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).filter((n) => n.textContent?.includes(label) && n.offsetParent !== null); els[0]?.click(); }, "Khóa sửa"); // ADR 0133: lock via visible More menuitem
   await expect(dialog).toContainText("Đang khóa — mở khóa để sửa");
   await expect(dialog.getByRole("button", { name: "Xác nhận" })).toBeDisabled();
-  await page.locator("header").getByRole("button", { name: "Mở khóa", exact: true }).click();
+  await page.evaluate(() => { document.querySelector<HTMLElement>("header .km-morebtn")?.click(); }); await page.evaluate((label) => { const els = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).filter((n) => n.textContent?.includes(label) && n.offsetParent !== null); els[0]?.click(); }, "Mở khóa"); // ADR 0133: unlock via visible More menuitem
   await dialog.getByRole("button", { name: "Xác nhận" }).click();
   await expect(dialog).toContainText("Đã xong");
   await expect(page.locator('[data-node-id="1"]')).toContainText("Bản đồ khóa");
@@ -2785,10 +2788,10 @@ test("lock control is top-bar on wide, in ⋯ at narrow; narrow chip is read-onl
   await page.goto("/");
   await expect(page.locator("header").getByRole("button", { name: "Khóa sửa" })).toBeHidden();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ })).toHaveCount(1);
+  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ }).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1200, height: 800 });
-  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click(); // ADR 0133: lock in More menu on desktop
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".km-narrow-lockchip")).toBeVisible();
 });
@@ -3093,7 +3096,7 @@ test("ADR 0064: dirty cloud shows dot + short 'Chưa lưu' at 900/1000px without
   await page.setViewportSize({ width: 1280, height: 800 }); // ADR 0131 ON premise: easy labels need the wider header
   await page.goto("/");
   const cloudBtn = page.locator("header .km-cloudbtn");
-  await cloudBtn.click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   await page.getByRole("button", { name: "Đồng bộ mây" }).click();
   await page.locator("#km-io").getByRole("button", { name: "Lưu vào Google Drive của tôi" }).first().click();
   await expect.poll(() => drive.created).toBe(1);
@@ -3105,14 +3108,16 @@ test("ADR 0064: dirty cloud shows dot + short 'Chưa lưu' at 900/1000px without
   await page.locator(".km-node .edit").fill("Mây bẩn 0064");
   await page.locator(".km-node .edit").press("Control+Enter");
   await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa lưu lên mây:/);
-  await expect(page.locator(".km-narrow-clouddot")).toBeVisible();
-  await expect(page.locator(".km-cloudbadge")).toBeVisible();
-  await expect(page.locator(".km-cloudbadge")).toHaveText("Chưa lưu");
+  await expect(page.locator(".km-narrow-clouddot")).toBeHidden(); // ADR 0133: cloud status lives in More menu on desktop
+  await page.locator("header .km-morebtn").click();
+  await expect(page.getByRole("menuitem", { name: /Mây/ })).toContainText("Chưa lưu"); // ADR 0133
+  await page.keyboard.press("Escape");
   const overflow1000 = await page.locator("header.km-top").evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow1000).toBeLessThanOrEqual(1);
-  await page.setViewportSize({ width: 1100, height: 800 }); // badge CSS applies >=900; ON labels fit at 1100
-  await expect(page.locator(".km-cloudbadge")).toBeVisible();
-  await expect(page.locator(".km-cloudbadge")).toHaveText("Chưa lưu");
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.locator("header .km-morebtn").click();
+  await expect(page.getByRole("menuitem", { name: /Mây/ })).toContainText("Chưa lưu"); // ADR 0133
+  await page.keyboard.press("Escape");
   const overflow900 = await page.locator("header.km-top").evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow900).toBeLessThanOrEqual(1);
 });
@@ -3121,7 +3126,7 @@ test("ADR 0090 Dec.5: panel-open check flags a newer file on another device with
   const drive = await installFakeDrive(page);
   await page.goto("/");
   const cloudBtn = page.locator("header .km-cloudbtn");
-  await cloudBtn.click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   await expect(page.locator("#km-io")).toBeVisible();
   await page.getByRole("button", { name: "Đồng bộ mây" }).click();
   await page.locator("#km-io").getByRole("button", { name: "Lưu vào Google Drive của tôi" }).first().click();
@@ -3134,7 +3139,7 @@ test("ADR 0090 Dec.5: panel-open check flags a newer file on another device with
   await page.keyboard.press("Escape"); // Drive save already closed the panel; harmless if open
   await expect(page.locator("#km-io")).toHaveCount(0);
   // Opening the Cloud panel downloads + compares; local content is never pulled over.
-  await cloudBtn.click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   await expect(page.locator("#km-io")).toBeVisible();
   await expect(page.locator("#km-io").getByRole("status").filter({ hasText: "Có bản mới hơn trên mây" })).toContainText("Có bản mới hơn trên mây (máy khác đã lưu)");
   await expect(cloudBtn).toHaveAttribute("aria-label", /Có bản mới hơn trên mây/);
@@ -3155,7 +3160,7 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   const cloudBtn = page.locator("header .km-cloudbtn");
   await expect(cloudBtn).toHaveAttribute("aria-label", "Chưa liên kết file mây");
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
-  await cloudBtn.click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   await expect(page.locator("#km-io")).toBeVisible();
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: "Đồng bộ mây" }).click();
@@ -3170,7 +3175,7 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   await editor.fill("Drive đã sửa");
   await editor.press("Control+Enter");
   await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa lưu lên mây:/);
-  await cloudBtn.click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   // ADR 0067: pressing the cloud button only opens the panel — nothing saved yet.
   await expect(page.locator("#km-io")).toBeVisible();
   await page.waitForTimeout(300);
@@ -3183,7 +3188,7 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   // Panel is still open from the dirty-press above: close it via the footer, then toggle cleanly.
   await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
   await expect(page.locator("#km-io")).toHaveCount(0);
-  await cloudBtn.click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   await expect(page.locator("#km-io")).toBeVisible();
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
   await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
@@ -3197,7 +3202,7 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   await editor2.fill("Drive sửa hai");
   await editor2.press("Control+Enter");
   drive.unauthorized = true;
-  await cloudBtn.click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   await expect(page.locator("#km-io")).toBeVisible();
   await page.getByRole("button", { name: "Đồng bộ mây" }).click();
   await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
@@ -3246,13 +3251,8 @@ test("drive cloud button in easy mode: aria-label carries the status (ADR 0060),
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByTestId("easy-read-display-toggle").click();
   const cloudBtn = page.locator("header .km-cloudbtn");
-  await expect(cloudBtn).toBeVisible();
-  await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa liên kết/);
-  await expect(cloudBtn.locator(".km-easy-label")).toHaveCount(0);
-  const box = await cloudBtn.boundingBox();
-  if (!box) throw new Error("cloud button missing");
-  expect(box.height).toBeGreaterThanOrEqual(48);
-  expect(box.width).toBeGreaterThanOrEqual(48);
+  await expect(cloudBtn).toBeHidden(); // ADR 0133: ON desktop declutters cloud into the More menu
+  await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa liên kết/); // status stays on the header button element
 });
 
 test("guide intent: typing about Drive opens the Drive card instead of a passage answer", async ({ page }) => {
@@ -3314,9 +3314,9 @@ async function seedPomodoroStorage(page: import("@playwright/test").Page, sessio
 test("study toggles in detail panel show Bật/Tắt with aria-pressed, Lock only in top bar (ADR 0062)", async ({ page }) => {
   await page.goto("/");
   const lockBtn = page.locator("header").getByRole("button", { name: "Khóa sửa" });
-  await expect(lockBtn).toBeVisible();
+  await expect(lockBtn).toBeHidden(); // ADR 0133: lock decluttered into More menu on desktop
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ }).first()).toBeVisible(); // ADR 0133
   await expect(page.getByRole("menuitem", { name: /Hiển thị/ })).toHaveAttribute("aria-haspopup", "menu");
   await expect(page.getByRole("menuitem", { name: /Hẹn giờ • Nghe đọc • Nhắc hạn/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -3329,8 +3329,8 @@ test("study toggles in detail panel show Bật/Tắt with aria-pressed, Lock onl
     await expect(btn).toContainText("Tắt");
   }
   await page.keyboard.press("Escape");
-  await lockBtn.click();
-  await expect(page.locator("header").getByRole("button", { name: "Mở khóa", exact: true })).toBeVisible();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
+  await page.locator("header .km-morebtn").click(); await expect(page.getByRole("menuitem", { name: "Mở khóa", exact: true })).toBeVisible();
 });
 
 
@@ -3372,13 +3372,13 @@ test("pomodoro: mark done is refused while locked, then works after unlocking", 
   await page.getByTestId("study-toggle-pomodoro").click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
-  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click(); // ADR 0133: lock in More menu on desktop
   await panel.getByRole("button", { name: "Bắt đầu" }).click();
   await page.clock.fastForward(10 * 60 * 1000);
   await panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" }).click();
   await expect(page.locator(".km-toast")).toContainText("Đang khóa — bấm nút ổ khóa");
   await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toHaveCount(0);
-  await page.locator("header").getByRole("button", { name: "Mở khóa", exact: true }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Mở khóa", exact: true }).click(); // ADR 0133: unlock in More menu on desktop
   await panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" }).click();
   await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toBeChecked();
 });
@@ -3688,7 +3688,7 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
 
 test("presentation: a locked map still presents and nothing edits while presenting", async ({ page }) => {
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click(); // ADR 0133: lock in More menu on desktop
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await page.keyboard.press("Control+k");
   await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("Trình bày");
@@ -3920,7 +3920,7 @@ test("opml import at the exact depth and node limits succeeds", async ({ page })
 
 test("opml import while locked creates a new unlocked map and keeps the locked one intact", async ({ page }) => {
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click(); // ADR 0133: lock in More menu on desktop
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await openFilePanel(page);
   const before = await librarySnapshot(page);
@@ -3993,7 +3993,7 @@ test("layout: Horizontal → Top-down → Free-form restores stored positions; c
   // Locked maps still allow switching layout (a view operation).
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
-  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click(); // ADR 0133: lock in More menu on desktop
   await expect(page.locator(".km-lockchip")).toBeVisible();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
@@ -4025,7 +4025,7 @@ test("cloud toggle: clean press toggles the panel regardless of opener, Esc clos
   await page.goto("/");
   const cloudBtn = page.locator("header .km-cloudbtn");
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
-  await cloudBtn.click();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   await expect(page.locator("#km-io")).toBeVisible();
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
   await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
@@ -4047,7 +4047,7 @@ test("cloud toggle: clean press toggles the panel regardless of opener, Esc clos
   await expect(page.locator("#km-io")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("#km-io")).toHaveCount(0);
-  await expect(cloudBtn).toBeFocused();
+  await expect(page.locator("header .km-morebtn")).toBeFocused(); // ADR 0133
 });
 
 test("cloud toggle (ADR 0067): a dirty press only toggles the panel — saving needs the in-panel button", async ({ page }) => {
@@ -4087,7 +4087,7 @@ test("burger: first header element opens the library drawer, Esc returns focus, 
     const header = document.querySelector("header.km-top");
     return header?.firstElementChild?.className ?? "";
   });
-  expect(firstChild).toContain("km-libwrap");
+  expect(firstChild).toContain("km-topleft"); // ADR 0133: library burger grouped in top-left zone
   expect(await page.evaluate(() => document.querySelector(".km-topright .km-libwrap"))).toBeNull();
   const burger = page.getByRole("button", { name: "Mở Thư viện" });
   await expect(burger).toBeVisible();

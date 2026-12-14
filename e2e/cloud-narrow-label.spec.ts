@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
-      localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: this spec asserts the ON layout
+      localStorage.setItem("kwanmind.easyRead", "off") // ADR 0133: header entries visible in OFF layout; // ADR 0131: this spec asserts the ON layout
       sessionStorage.setItem("seeded-welcome-seen", "1");
     }
   });
@@ -30,6 +30,7 @@ for (const width of [360, 390, 480, 640]) {
 test("Audit A#3: 1200px — cloud word visible (always labelled)", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto("/");
-  await expect(page.locator("header .km-cloudbtn")).toBeVisible();
-  await expect(page.locator(".km-cloudword")).toBeVisible();
+  await expect(page.locator("header .km-cloudbtn")).toBeHidden(); // ADR 0133: desktop cloud lives in More menu
+  await page.locator("header .km-morebtn").click();
+  await expect(page.getByRole("menuitem", { name: /Mây/ })).toBeVisible();
 });
