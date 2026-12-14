@@ -11,15 +11,15 @@ test("header gam màu button opens a picker menu instead of cycling", async ({ p
       state: { v: 1, step: "done", completed: ["theme", "stylesheet", "sample", "firstMap"], skipped: [], themeChoice: null, stylesheetChoice: null, sampleViewed: false, sampleDismissed: false, firstMapStarted: false, history: ["done"], error: null, lang: "vi" },
     }));
     localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
-      localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: this spec asserts the ON layout
+      localStorage.setItem("kwanmind.easyRead", "on") // ADR 0133: ON narrow keeps theme toggle in header // ADR 0133: header entries visible in OFF layout; // ADR 0131: this spec asserts the ON layout
   });
+  await page.setViewportSize({ width: 700, height: 800 }); // ADR 0133: theme toggle stays in header at narrow widths
   await page.goto("/");
   const btn = page.locator("header").getByTestId("theme-quick-toggle");
   await expect(btn).toBeVisible();
   await expect(btn).toHaveAttribute("aria-label", /Gam màu/);
   const before = await btn.getAttribute("aria-label");
   await btn.click();
-  // Menu opens; the theme itself has not changed yet.
   await expect(page.getByRole("menu", { name: "Chọn gam màu" })).toBeVisible();
   await expect(btn).toHaveAttribute("aria-label", before ?? "");
   await expect(page.getByTestId("theme-pick-auto")).toBeVisible();
@@ -30,7 +30,6 @@ test("header gam màu button opens a picker menu instead of cycling", async ({ p
   await page.getByTestId("theme-pick-dark").click();
   await expect(page.getByRole("menu", { name: "Chọn gam màu" })).toBeHidden();
   await expect(btn).toHaveAttribute("aria-label", /Gam màu: Tối/);
-  // Reopening marks the current mode.
   await btn.click();
   await expect(page.getByTestId("theme-pick-dark")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("theme-pick-light")).toHaveAttribute("aria-checked", "false");
