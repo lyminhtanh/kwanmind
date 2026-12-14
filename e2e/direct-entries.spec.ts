@@ -13,24 +13,24 @@ test("header gam màu button opens a picker menu instead of cycling", async ({ p
     localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
       localStorage.setItem("kwanmind.easyRead", "off") // ADR 0133: header entries visible in OFF layout; // ADR 0131: this spec asserts the ON layout
   });
+  await page.setViewportSize({ width: 390, height: 800 }); // ADR 0133: theme toggle stays in header at narrow widths
   await page.goto("/");
   const btn = page.locator("header").getByTestId("theme-quick-toggle");
-  await expect(btn).toBeHidden(); // ADR 0133: theme toggle decluttered into More menu on desktop
-  await page.locator("header .km-morebtn").click();
-  await expect(page.getByRole("menuitem", { name: /Gam màu/ })).toBeVisible();
-  await page.getByRole("menuitem", { name: /Gam màu/ }).click();
-  await expect(page.getByTestId("theme-pick-auto")).toBeVisible();
+  await expect(btn).toBeVisible();
+  await expect(btn).toHaveAttribute("aria-label", /Gam màu/);
+  const before = await btn.getAttribute("aria-label");
+  await btn.click();
+  await expect(page.getByRole("menu", { name: "Chọn gam màu" })).toBeVisible();
+  await expect(btn).toHaveAttribute("aria-label", before ?? "");
   await expect(page.getByTestId("theme-pick-auto")).toBeVisible();
   await expect(page.getByTestId("theme-pick-light")).toBeVisible();
   await expect(page.getByTestId("theme-pick-dark")).toBeVisible();
   await expect(page.getByTestId("theme-pick-contrast")).toHaveCount(0);
   // Picking a mode applies it and closes the menu.
   await page.getByTestId("theme-pick-dark").click();
-  await expect(page.getByTestId("theme-pick-dark")).toHaveAttribute("aria-checked", "true");
-  // Reopening marks the current mode.
-  await page.keyboard.press("Escape");
-  await page.locator("header .km-morebtn").click();
-  await page.getByRole("menuitem", { name: /Gam màu/ }).click();
+  await expect(page.getByRole("menu", { name: "Chọn gam màu" })).toBeHidden();
+  await expect(btn).toHaveAttribute("aria-label", /Gam màu: Tối/);
+  await btn.click();
   await expect(page.getByTestId("theme-pick-dark")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("theme-pick-light")).toHaveAttribute("aria-checked", "false");
 });

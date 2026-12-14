@@ -2772,7 +2772,7 @@ test("guide confirm is disabled while locked and applies once after unlocking", 
   await dialog.getByRole("button", { name: "Tiếp" }).click();
   await dialog.locator(".km-stepcard input").first().fill("Chủ đề khóa");
   await dialog.getByRole("button", { name: "Tiếp" }).click();
-  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click(); // ADR 0133: lock in More menu on desktop
+  await page.getByTestId("recent-changes-dialog").getByRole("button", { name: "Đóng" }).click({ timeout: 2000 }).catch(() => {}); await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click(); // ADR 0133
   await expect(dialog).toContainText("Đang khóa — mở khóa để sửa");
   await expect(dialog.getByRole("button", { name: "Xác nhận" })).toBeDisabled();
   await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Mở khóa", exact: true }).click(); // ADR 0133: unlock in More menu on desktop
@@ -3107,14 +3107,16 @@ test("ADR 0064: dirty cloud shows dot + short 'Chưa lưu' at 900/1000px without
   await page.locator(".km-node .edit").fill("Mây bẩn 0064");
   await page.locator(".km-node .edit").press("Control+Enter");
   await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa lưu lên mây:/);
-  await expect(page.locator(".km-narrow-clouddot")).toBeVisible();
-  await expect(page.locator(".km-cloudbadge")).toBeVisible();
-  await expect(page.locator(".km-cloudbadge")).toHaveText("Chưa lưu");
+  await expect(page.locator(".km-narrow-clouddot")).toBeHidden(); // ADR 0133: cloud status lives in More menu on desktop
+  await page.locator("header .km-morebtn").click();
+  await expect(page.getByRole("menuitem", { name: /Mây/ })).toContainText("Chưa lưu"); // ADR 0133
+  await page.keyboard.press("Escape");
   const overflow1000 = await page.locator("header.km-top").evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow1000).toBeLessThanOrEqual(1);
-  await page.setViewportSize({ width: 1100, height: 800 }); // badge CSS applies >=900; ON labels fit at 1100
-  await expect(page.locator(".km-cloudbadge")).toBeVisible();
-  await expect(page.locator(".km-cloudbadge")).toHaveText("Chưa lưu");
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.locator("header .km-morebtn").click();
+  await expect(page.getByRole("menuitem", { name: /Mây/ })).toContainText("Chưa lưu"); // ADR 0133
+  await page.keyboard.press("Escape");
   const overflow900 = await page.locator("header.km-top").evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow900).toBeLessThanOrEqual(1);
 });
