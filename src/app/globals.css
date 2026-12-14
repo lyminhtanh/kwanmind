@@ -1124,3 +1124,28 @@ html:not(.easy-read) .km-dock-guide { white-space: nowrap; }
 @media (max-width: 480px) {
   html:not(.easy-read) .km-top .km-header-save-text { display: none; }
 }
+
+/* ADR 0133 (audit A-desktop 2026-12-14): one-row 3-zone topbar in both modes;
+   ON desktop declutters rare toggles into ⋯, single Assistant entry (header). */
+.km-topleft { display: flex; align-items: center; gap: calc(var(--space-xs) * 2.5); min-width: 0; }
+html:not(.easy-read) .km-topleft { justify-self: start; }
+.km-topright .km-displaypop { max-height: min(calc(100dvh - 120px), 640px); overflow-y: auto; overscroll-behavior: contain; }
+.km-menu-wideonly { display: none; }
+@media (min-width: 721px) {
+  html.easy-read .km-top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
+  html.easy-read .km-topleft { justify-self: start; }
+  html.easy-read .km-top .km-seg { justify-self: center; }
+  html.easy-read .km-topright { justify-self: end; margin-left: 0; }
+  html.easy-read .km-topright .km-themebtn,
+  html.easy-read .km-topright .km-cloudbtn,
+  html.easy-read .km-topright .km-lockbtn,
+  html.easy-read .km-narrow-lockchip,
+  html.easy-read .km-narrow-clouddot { display: none !important; }
+  html.easy-read .km-guidefab { display: none !important; }
+  .km-menu-wideonly { display: block; width: 100%; }
+  html:not(.easy-read) .km-libclosebtn { display: none !important; }
+}
+@media (max-width: 720px) {
+  .km-topleft { flex: 1 1 0; min-width: 0; }
+  .km-topleft .km-mapname { flex: 1 1 0; min-width: 0; }
+}

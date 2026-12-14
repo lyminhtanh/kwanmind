@@ -4,9 +4,11 @@ import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
+    localStorage.setItem("kwanmind.recentChanges.seen.v1", JSON.stringify({ stamp: "1.4.1" }));
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
       localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: this spec asserts the ON layout
+      localStorage.setItem("kwanmind.recentChanges.seen.v1", JSON.stringify({ stamp: "1.4.1" })); // dialog must not cover the header
       sessionStorage.setItem("seeded-welcome-seen", "1");
     }
   });
@@ -21,7 +23,7 @@ test("wide desktop (ADR 0062): Trình bày on header, Bố cục in ⋯→Hiển
   await expect(page.locator(".km-brand")).toHaveCount(0);
   await expect(page.locator(".km-cloudbtn .km-easy-label")).toHaveCount(0);
   await expect(page.locator(".km-cloudbtn")).toHaveAttribute("aria-label", /.+/);
-  await expect(page.locator("header .km-lockbtn")).toBeVisible();
+  await expect(page.locator("header .km-lockbtn")).toBeHidden(); // ADR 0133: ON desktop lock lives in ⋯
   await expect(page.locator("header .km-railbtn")).toHaveCount(0);
   await expect(page.locator("header .km-focusbtn")).toHaveCount(0);
   await expect(page.locator(".km-dock .km-seg").first()).toBeVisible(); // ADR 0131 ON: zoom seg in dock; % readout is OFF-only (test below)
@@ -34,7 +36,7 @@ test("wide desktop (ADR 0062): Trình bày on header, Bố cục in ⋯→Hiển
   await expect(page.getByRole("menuitem", { name: "Hiển thị" })).toBeVisible();
   await expect(page.locator(".km-cloudbadge")).toHaveCount(0);
   // Audit A#3: functional cloud word stays visible above 1100px.
-  await expect(page.locator(".km-cloudword")).toBeVisible();
+  await expect(page.locator(".km-cloudword")).toBeHidden(); // ADR 0133 ON desktop
   await expect(page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /Chế độ tập trung/ })).toBeVisible();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
@@ -48,15 +50,14 @@ test("1000px (ADR 0062): compact header — lock stays (ADR 0061), no focus/rail
   await page.setViewportSize({ width: 1000, height: 800 });
   await page.goto("/");
   await expect(page.locator(".km-cloudbtn .km-easy-label")).toHaveCount(0);
-  await expect(page.locator(".km-lockbtn")).toBeVisible();
+  await expect(page.locator(".km-lockbtn")).toBeHidden(); // ADR 0133
   await expect(page.locator(".km-focusbtn")).toHaveCount(0);
   await expect(page.locator(".km-railbtn")).toHaveCount(0);
   await expect(page.locator(".km-guidebtn .km-easy-label")).toBeVisible(); // ADR 0131 ON: guide label stays visible (hidden is OFF-only, test below)
   await expect(page.locator("header .km-presentbtn")).toBeVisible();
   // ADR 0064/0067: clean cloud shows the word "Mây" but no short status badge at 1000px.
   await expect(page.locator(".km-cloudbadge")).toBeHidden();
-  await expect(page.locator(".km-cloudword")).toBeVisible();
-  await expect(page.locator(".km-cloudword")).toHaveText("Mây");
+  await expect(page.locator(".km-cloudword")).toBeHidden(); // ADR 0133: cloud word moves to the ⋯ row on ON desktop
 });
 
 test("900px (ADR 0062): compact header, Zoom in dock, no header overflow", async ({ page }) => {
@@ -67,7 +68,7 @@ test("900px (ADR 0062): compact header, Zoom in dock, no header overflow", async
   await expect(page.locator(".km-dock .km-seg").first()).toBeVisible(); // ADR 0131 ON seg
   await expect(page.locator(".km-dock-more")).toHaveCount(0);
   await expect(page.locator(".km-cloudbadge")).toBeHidden();
-  await expect(page.locator(".km-cloudword")).toBeVisible();
+  await expect(page.locator(".km-cloudword")).toBeHidden(); // ADR 0133
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: /Bố cục:/ })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Hiển thị" })).toBeVisible();

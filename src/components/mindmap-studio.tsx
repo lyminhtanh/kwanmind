@@ -3806,6 +3806,7 @@ export function MindmapStudio() {
     >
       {focusMode ? null : (
       <header className="km-top">
+        <span className="km-topleft">
         <span className="km-popwrap km-libwrap">
           <button ref={burgerBtnRef} className={libOpen ? "on" : ""} aria-label={libOpen ? t.closeLibrary : t.openLibrary} title={libOpen ? t.closeLibrary : t.openLibrary} aria-expanded={libOpen} onClick={() => { libOpenerRef.current = "burger"; setLibOpen((v) => !v); closeMore(); }}>
             <HeaderIcon id="burger" />
@@ -3909,6 +3910,7 @@ export function MindmapStudio() {
           <span className="km-header-save-icon" aria-hidden="true">{headerSaveState === "saved" ? "✓" : headerSaveState === "saving" ? "…" : "!"}</span><span className="km-header-save-text">{headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort}</span>
           {headerSaveState === "saved" && headerSavedAt !== null ? <span className="km-header-save-time">{" "}{new Date(headerSavedAt).toLocaleTimeString(ui === "vi" ? "vi-VN" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span> : null}
         </span>)}
+        </span>
         <div className="km-seg" role="group" aria-label={t.viewGroup}>
           <button className={view === "map" ? "on" : ""} aria-label={t.map} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
             <span className="km-seglabel">{t.map}</span>
@@ -4209,6 +4211,12 @@ export function MindmapStudio() {
                 ) : (
                 <div className="km-menucol" role="menu">
                   <div className="km-moregroup">{t.moreGroupView}</div>
+                  {!easyRead ? (<>
+                    <button role="menuitem" className="km-togrow km-offmodeitem" data-testid="more-easy-read-off" aria-pressed={false} onClick={() => { setEasyRead(true); closeMore(); }}>
+                      <span className="km-togrow-main"><span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="text" size={18} /></span><span className="km-togrow-label">{t.easyRead}</span></span>
+                      <span aria-hidden="true" className="km-togglepill">{t.easyReadOff}</span>
+                    </button>
+                  </>) : null}
                   <button ref={displayRowRef} role="menuitem" aria-haspopup="menu" onClick={() => { setMorePage("display"); requestAnimationFrame(() => backBtnRef.current?.focus()); }}>
                     <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="display" size={18} /></span><span>{t.display}</span> <span aria-hidden="true">{"›"}</span>
                   </button>
@@ -4280,10 +4288,6 @@ export function MindmapStudio() {
                     </button>
                   ) : null}
                   {!easyRead ? (<>
-                    <button role="menuitem" className="km-togrow km-offmodeitem" data-testid="more-easy-read-off" aria-pressed={false} onClick={() => { setEasyRead(true); closeMore(); }}>
-                      <span className="km-togrow-main"><span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="text" size={18} /></span><span className="km-togrow-label">{t.easyRead}</span></span>
-                      <span aria-hidden="true" className="km-togglepill">{t.easyReadOff}</span>
-                    </button>
                     <button role="menuitem" onClick={() => { setMorePage("display"); requestAnimationFrame(() => backBtnRef.current?.focus()); }}>
                       <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="display" size={18} /></span><span>{t.themeAuto}</span><span aria-hidden="true">{"›"}</span>
                     </button>
@@ -4291,6 +4295,17 @@ export function MindmapStudio() {
                       <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id={locked ? "unlock" : "lock"} size={18} /></span>{locked ? t.unlockEditing : t.lockEditing}
                     </button>
                     <button role="menuitem" className="km-offmodeitem" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="cloud" size={18} cloudState={activeCloudStatus} /></span>{`${t.cloudWord} — ${cloudStatusLabel}`}
+                    </button>
+                  </>) : null}
+                  {easyRead ? (<>
+                    <button role="menuitem" className="km-menu-wideonly" aria-haspopup="menu" onClick={() => { setMorePage("display"); requestAnimationFrame(() => backBtnRef.current?.focus()); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="display" size={18} /></span><span>{t.themeAuto}</span><span aria-hidden="true">{"›"}</span>
+                    </button>
+                    <button role="menuitem" className="km-menu-wideonly" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id={locked ? "unlock" : "lock"} size={18} /></span>{locked ? t.unlockEditing : t.lockEditing}
+                    </button>
+                    <button role="menuitem" className="km-menu-wideonly" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
                       <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="cloud" size={18} cloudState={activeCloudStatus} /></span>{`${t.cloudWord} — ${cloudStatusLabel}`}
                     </button>
                   </>) : null}
