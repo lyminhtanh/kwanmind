@@ -709,13 +709,13 @@ export function MindmapStudio() {
   useEffect(() => {
     // Audit C #1/#9: never auto-cover an open Ngăn chi tiết sheet — defer
     // until it closes (the tried flag stays unset while it is shown).
-    if (rcAutoTriedRef.current || sharedRecipientVisit || !onboardingSettled || railShown) return;
+    if (rcAutoTriedRef.current || sharedRecipientVisit || !onboardingSettled || railShown || !welcomeSeen || libOpen || paletteOpen || frOpen) return;
     rcAutoTriedRef.current = true;
     let stored: string | null = null;
     try { stored = parseRecentChangesSeen(window.localStorage.getItem(RECENT_CHANGES_SEEN_KEY)); } catch { stored = null; }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot deferred Recent changes after onboarding settles
     if (shouldShowRecentChanges(stored, recentChangesStampNow, true)) setRecentChangesOpen(true);
-  }, [onboardingSettled, sharedRecipientVisit, recentChangesStampNow, railShown]);
+  }, [onboardingSettled, sharedRecipientVisit, recentChangesStampNow, railShown, welcomeSeen, libOpen, paletteOpen, frOpen]);
   const t = STR[ui];
   const {
     activeHint, dismissHint, endCrosslinkEpisode,
@@ -3406,7 +3406,7 @@ export function MindmapStudio() {
     if (obEligible && obState.step === "idle") void runObEvent({ type: "START" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [obEligible, obState.step]);
-  const showWelcome = !sharedRecipientVisit && !welcomeSeen && !obActive && view === "map" && !focusMode && !presentation;
+  const showWelcome = !sharedRecipientVisit && !welcomeSeen && !obActive && view === "map" && !focusMode && !presentation && !railShown && !recentChangesOpen;
 
   const selTopic = selected;
   const ctxTopic = ctxMenu ? getTopic(map, ctxMenu.id) : undefined;

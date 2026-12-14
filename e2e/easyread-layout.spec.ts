@@ -26,7 +26,7 @@ test("OFF desktop: right zone only Present+More visible, one Assistant (dock), s
   await expect(page.locator(".km-dock-guide")).toBeVisible();
   const lib = page.locator(".km-libwrap > button").first();
   const box = await lib.boundingBox();
-  expect(box?.width).toBeLessThanOrEqual(44);
+  expect(box?.width).toBeGreaterThanOrEqual(48); // ADR 0135: OFF Library >=48px
   const segBox = await page.locator("header.km-top .km-seg").boundingBox();
   const moreBox = await page.locator(".km-morebtn").boundingBox();
   const libBox = await page.locator(".km-libwrap > button").first().boundingBox();
@@ -93,4 +93,29 @@ test("ON mobile 360: narrow dock stays one row (PO-M2 class)", async ({ page }) 
   await page.setViewportSize({ width: 360, height: 720 });
   await expect.poll(async () => page.locator(".km-dock-narrow").count(), { timeout: 15000 }).toBe(1);
   await page.screenshot({ path: process.env.EASYSHOT_DIR ? `${process.env.EASYSHOT_DIR}/on-mobile.png` : undefined, timeout: 5000 }).catch(() => {});
+});
+
+// ADR 0135 rerun (B-mobile): OFF scrim full viewport, Library >=48, zoom steppers symbol-only; ON header-save hidden <=480.
+test("ADR0135 OFF mobile 360: scrim covers viewport, Library >=48, zoom labels hidden", async ({ page }) => {
+  await page.addInitScript(seed("off"));
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.goto("/"); await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "off")); await page.reload();
+  const libBox = await page.locator(".km-libwrap > button:not(.km-drawerscrim)").first().boundingBox();
+  expect(libBox && libBox.width >= 48 && libBox.height >= 48).toBeTruthy();
+  await page.setViewportSize({ width: 1000, height: 720 }); await page.waitForTimeout(400); await page.setViewportSize({ width: 360, height: 720 });
+  await page.waitForFunction(() => document.querySelectorAll(".km-zoomstep").length > 0, undefined, { timeout: 20000 }).catch(() => {});
+  if (await page.locator(".km-dock-expand").isVisible().catch(() => false)) await page.locator(".km-dock-expand").click();
+  await expect(page.locator(".km-zoomstep .km-docklab").first()).toBeHidden();
+  await expect(page.locator(".km-zoomstep").first()).toHaveAttribute("aria-label", /Giảm|Zoom out/);
+  await page.locator(".km-libwrap > button:not(.km-drawerscrim)").first().click();
+  const scrim = await page.locator(".km-drawerscrim").boundingBox();
+  expect(scrim && scrim.width > 300 && scrim.height > 600).toBeTruthy();
+});
+test("ADR0135 ON mobile 360: header save hidden, title wider", async ({ page }) => {
+  await page.addInitScript(seed("on"));
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.goto("/"); await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "on")); await page.reload();
+  await expect(page.locator(".km-top .km-header-save")).toBeHidden();
+  const titleBox = await page.locator(".km-top .km-mapname").first().boundingBox();
+  expect(titleBox && titleBox.width > 40).toBeTruthy();
 });

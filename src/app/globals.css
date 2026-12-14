@@ -222,7 +222,7 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
      the dock, onboarding card/bar and saved chip yield (hidden) instead of
      overlapping the sheet's last rows; the sheet sits to the safe area. */
   .km-main:has(.km-wrap.rail-open) .km-dockw { display: none; }
-  .km-main:has(.km-wrap.rail-open) .km-ob-card, .km-main:has(.km-wrap.rail-open) .km-ob-bar { display: none; }
+  .km-main:has(.km-wrap.rail-open) .km-ob-card, .km-main:has(.km-wrap.rail-open) .km-ob-bar, .km-main:has(.km-wrap.rail-open) .km-welcome { display: none; }
   .km-main:has(.km-wrap.rail-open) .km-savedchip { display: none; }
   /* PO-M7 (ADR 0123): panel sits ABOVE the dock, never under it; the floatbar
      yields while the panel is open instead of being half-covered by it. */
@@ -292,7 +292,7 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-exfocusrow { position: fixed; left: 14px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 21; display: flex; gap: var(--space-sm); flex-wrap: wrap; max-width: 92vw; }
 .km-exfocus { box-shadow: var(--shadow), 0 0 0 1px var(--line); }
 .km-iconbtn { min-width: var(--control-min); padding: calc(var(--space-xs) * 1.75) calc(var(--space-xs) * 2.5); }
-.km-menucol { display: flex; flex-direction: column; gap: 2px; min-width: 180px; max-width: calc(100vw - var(--space-md) * 4); max-height: calc(100dvh - 140px); overflow-y: auto; }
+.km-menucol { display: flex; flex-direction: column; gap: 2px; min-width: 180px; max-width: calc(100vw - var(--space-md) * 4); max-height: calc(100dvh - 140px); overflow-y: auto; padding-bottom: var(--space-sm); }
 .km-topright .km-pop { left: auto; right: 0; max-width: calc(100vw - var(--space-md) * 2); box-sizing: border-box; }
 /* PO-M7 (ADR 0123): the header ⋯ "Xem thêm" menu must never sit half-under
    the Ngăn chi tiết sheet (z-sheet) on mobile. */
@@ -1102,7 +1102,8 @@ html:not(.easy-read) .km-topright .km-guidebtn,
 html:not(.easy-read) .km-narrow-lockchip,
 html:not(.easy-read) .km-narrow-clouddot { display: none !important; }
 /* PO-E2 OFF: icon-only Library toggle 40px */
-html:not(.easy-read) .km-top .km-libwrap > button { min-width: 40px; min-height: 40px; width: 40px; height: 40px; padding: 0; }
+html:not(.easy-read) .km-top .km-libwrap > button:not(.km-drawerscrim) { min-width: var(--control-min); min-height: var(--control-min); width: var(--control-min); height: var(--control-min); padding: 0; }
+.km-drawerscrim { width: auto; height: auto; }
 html:not(.easy-read) .km-top .km-libwrap .km-easy-label { display: none !important; }
 html:not(.easy-read) .km-top .km-libwrap > button.on { box-shadow: 0 0 0 2px var(--line-strong, var(--line)); }
 /* PO-E4 OFF: no separate FAB; Assistant lives in the dock */
@@ -1174,7 +1175,7 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
   /* ⋯ ≥48px in both modes (audit #8; overrides the ≤399 44px rule) */
   .km-top .km-morebtn { min-width: var(--control-min); min-height: var(--control-min); width: auto; height: auto; }
   /* More menu (⋯): capped height, internal scroll, never clipped by dock (audit #7) */
-  .km-top .km-displaypop { max-height: calc(100dvh - var(--km-top-h, 64px) - var(--control-min) * 5 - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+  .km-top .km-displaypop { max-height: calc(100dvh - var(--km-top-h, 64px) - var(--control-min) * 2 - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; scroll-padding-bottom: var(--space-sm); }
   /* Library scrim also covers the topbar strip; header stays above it so the
      Thư viện toggle stays tappable to close, its label cluster hidden (audit #6) */
   .km-drawerscrim { top: 0; }
@@ -1211,6 +1212,9 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
   html:not(.easy-read) .km-dock > .km-seg button { flex: 1 1 0; min-width: var(--control-min); white-space: nowrap; }
   html:not(.easy-read) .km-dock-undo, html:not(.easy-read) .km-dock-redo { flex: none; min-width: var(--control-min); }
   html:not(.easy-read) .km-dock .km-dockroot, html:not(.easy-read) .km-dock-root, html:not(.easy-read) .km-dock-collapse { display: none; }
+  html:not(.easy-read) .km-dock .km-zoomstep .km-docklab { display: none; }
+  html:not(.easy-read) .km-dock .km-zoomstep { min-width: var(--control-min); }
+  html.easy-read .km-top .km-header-save { display: none; }
 }
 @media (max-width: 720px) {
   html:not(.easy-read) .km-top { display: flex; flex-wrap: nowrap; align-items: center; }

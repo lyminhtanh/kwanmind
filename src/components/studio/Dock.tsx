@@ -171,7 +171,7 @@ export function Dock({
         )}
         {((mini || easy) && !narrowDock) || offNarrow ? (
           <div className="km-seg" role="group" aria-label={t.zoomGroup}>
-            <button aria-label={t.zoomOut} onClick={onZoomOut}>
+            <button className="km-zoomstep" aria-label={t.zoomOut} title={t.zoomOut} onClick={onZoomOut}>
               <span aria-hidden="true">{"−"}</span><span className="km-docklab">{t.zoomOut}</span>
             </button>
             {easy && !narrow480 ? (
@@ -184,7 +184,7 @@ export function Dock({
               <FitIcon />
               <span className="km-docklab">{t.fit}</span>
             </button>
-            <button aria-label={t.zoomIn} onClick={onZoomIn}>
+            <button className="km-zoomstep" aria-label={t.zoomIn} title={t.zoomIn} onClick={onZoomIn}>
               <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.zoomIn}</span>
             </button>
           </div>
