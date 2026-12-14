@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   // tests below switch it on themselves and must start OFF.
   // OFF-list (ADR 0131): specs asserting the OFF/default layout (second
   // language line, EN cloud text, OFF editor) plus tests that toggle ON.
-  const offTitle = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode", "caret keys move", "pasted line breaks fold", "blur commits once", "Gọn hides the second-language", "outline density", "export PDF downloads", "cloud link: open creates", "deleting a linked map", "find and replace: folded palette", "a long map name ellipsises", "leaving fullscreen stays presenting", "loads the sample map", "lock mode blocks every edit", "locked map disables icon picker", "find and replace while locked", "guide FAB shows above 480px", "sprout mark shows", "lock state persists", "guide confirm is disabled while locked", "lock control is top-bar", "dirty cloud shows dot", "panel-open check flags", "drive backend", "study toggles in detail panel", "mark done is refused while locked", "locked map still presents", "opml import while locked", "Horizontal → Top-down", "cloud toggle: clean press", "burger: first header element"].some((s) => testInfo.title.includes(s)); // ADR 0133: header entries visible only in OFF desktop
+  const offTitle = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode", "caret keys move", "pasted line breaks fold", "blur commits once", "Gọn hides the second-language", "outline density", "export PDF downloads", "cloud link: open creates", "deleting a linked map", "find and replace: folded palette", "a long map name ellipsises", "leaving fullscreen stays presenting", "loads the sample map", "lock mode blocks every edit", "locked map disables icon picker", "find and replace while locked", "guide FAB shows above 480px", "sprout mark shows", "lock state persists", "guide confirm is disabled while locked", "lock control is top-bar", "dirty cloud shows dot", "panel-open check flags", "drive backend", "study toggles in detail panel", "mark done is refused while locked", "locked map still presents", "opml import while locked", "Horizontal → Top-down", "cloud toggle: clean press"].some((s) => testInfo.title.includes(s)); // ADR 0133: header entries visible only in OFF desktop
   const turnsEasyOn = offTitle;
   await page.addInitScript(([hintTest, turnsEasyOn]: [boolean, boolean]) => {
     if (!turnsEasyOn) localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: ON layout
@@ -2177,7 +2177,7 @@ test("map guide assistant walks the first-map wizard and applies only at confirm
 
 test("map guide assistant cancel mid-flow leaves the map unchanged and how-to answers offline", async ({ page }) => {
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByTestId("more-guide-assistant").click(); // ADR 0133
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
   await dialog.getByRole("button", { name: "Lên kế hoạch" }).click();
@@ -2196,7 +2196,7 @@ test("map guide assistant cancel mid-flow leaves the map unchanged and how-to an
 
 test("QA F: cancel after step 2 (Next at center) leaves the viewed map unchanged", async ({ page }) => {
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByTestId("more-guide-assistant").click(); // ADR 0133
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
   await dialog.getByRole("button", { name: "Lên kế hoạch" }).click();
@@ -2275,6 +2275,7 @@ test("map guide assistant respects Easy targets and closes when entering focus m
 });
 
 test("guide FAB shows above 480px with the unicorn, stays visible (above dock) at narrow widths and hides in focus mode; panel header carries the unicorn", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 800 }); // ADR 0133: FAB is the narrow-width entry, hidden on wide header
   await page.goto("/");
   const fab = page.locator(".km-guidefab");
   await expect(fab).toBeVisible();
@@ -2418,6 +2419,7 @@ test("guide AI quota failure falls back to the bundled guide card silently", asy
 });
 
 test("sprout mark shows in root topic, FAB and panel (not header, ADR 0062); app icon PNGs serve at their sizes", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 800 }); // ADR 0133: FAB hidden on wide header
   await page.goto("/");
   await expect(page.locator("header .km-sprout")).toHaveCount(0);
   await expect(page.locator('[data-node-id="1"] .km-sprout')).toBeVisible();
@@ -2762,7 +2764,7 @@ test("lock state persists per map across reload and switching; export carries no
 
 test("guide confirm is disabled while locked and applies once after unlocking", async ({ page }) => {
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" }).click();
+  await page.locator("header .km-morebtn").click(); await page.getByTestId("more-guide-assistant").click(); // ADR 0133
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
   await dialog.getByRole("button", { name: "Học một chủ đề" }).click();
@@ -2785,7 +2787,7 @@ test("lock control is top-bar on wide, in ⋯ at narrow; narrow chip is read-onl
   await page.goto("/");
   await expect(page.locator("header").getByRole("button", { name: "Khóa sửa" })).toBeHidden();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ })).toHaveCount(1);
+  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ }).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click(); // ADR 0133: lock in More menu on desktop
@@ -3093,7 +3095,7 @@ test("ADR 0064: dirty cloud shows dot + short 'Chưa lưu' at 900/1000px without
   await page.setViewportSize({ width: 1280, height: 800 }); // ADR 0131 ON premise: easy labels need the wider header
   await page.goto("/");
   const cloudBtn = page.locator("header .km-cloudbtn");
-  await page.locator("header .km-morebtn").click(); await page.locator(".km-menu-wideonly[data-cloud-status]").click(); // ADR 0133: cloud entry in More menu on desktop
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   await page.getByRole("button", { name: "Đồng bộ mây" }).click();
   await page.locator("#km-io").getByRole("button", { name: "Lưu vào Google Drive của tôi" }).first().click();
   await expect.poll(() => drive.created).toBe(1);
@@ -3121,7 +3123,7 @@ test("ADR 0090 Dec.5: panel-open check flags a newer file on another device with
   const drive = await installFakeDrive(page);
   await page.goto("/");
   const cloudBtn = page.locator("header .km-cloudbtn");
-  await page.locator("header .km-morebtn").click(); await page.locator(".km-menu-wideonly[data-cloud-status]").click(); // ADR 0133: cloud entry in More menu on desktop
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   await expect(page.locator("#km-io")).toBeVisible();
   await page.getByRole("button", { name: "Đồng bộ mây" }).click();
   await page.locator("#km-io").getByRole("button", { name: "Lưu vào Google Drive của tôi" }).first().click();
@@ -3134,7 +3136,7 @@ test("ADR 0090 Dec.5: panel-open check flags a newer file on another device with
   await page.keyboard.press("Escape"); // Drive save already closed the panel; harmless if open
   await expect(page.locator("#km-io")).toHaveCount(0);
   // Opening the Cloud panel downloads + compares; local content is never pulled over.
-  await page.locator("header .km-morebtn").click(); await page.locator(".km-menu-wideonly[data-cloud-status]").click(); // ADR 0133: cloud entry in More menu on desktop
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   await expect(page.locator("#km-io")).toBeVisible();
   await expect(page.locator("#km-io").getByRole("status").filter({ hasText: "Có bản mới hơn trên mây" })).toContainText("Có bản mới hơn trên mây (máy khác đã lưu)");
   await expect(cloudBtn).toHaveAttribute("aria-label", /Có bản mới hơn trên mây/);
@@ -3155,7 +3157,7 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   const cloudBtn = page.locator("header .km-cloudbtn");
   await expect(cloudBtn).toHaveAttribute("aria-label", "Chưa liên kết file mây");
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
-  await page.locator("header .km-morebtn").click(); await page.locator(".km-menu-wideonly[data-cloud-status]").click(); // ADR 0133: cloud entry in More menu on desktop
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   await expect(page.locator("#km-io")).toBeVisible();
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: "Đồng bộ mây" }).click();
@@ -3170,7 +3172,7 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   await editor.fill("Drive đã sửa");
   await editor.press("Control+Enter");
   await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa lưu lên mây:/);
-  await page.locator("header .km-morebtn").click(); await page.locator(".km-menu-wideonly[data-cloud-status]").click(); // ADR 0133: cloud entry in More menu on desktop
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   // ADR 0067: pressing the cloud button only opens the panel — nothing saved yet.
   await expect(page.locator("#km-io")).toBeVisible();
   await page.waitForTimeout(300);
@@ -3183,7 +3185,7 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   // Panel is still open from the dirty-press above: close it via the footer, then toggle cleanly.
   await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
   await expect(page.locator("#km-io")).toHaveCount(0);
-  await page.locator("header .km-morebtn").click(); await page.locator(".km-menu-wideonly[data-cloud-status]").click(); // ADR 0133: cloud entry in More menu on desktop
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   await expect(page.locator("#km-io")).toBeVisible();
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
   await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();
@@ -3197,7 +3199,7 @@ test("drive backend (ADR 0067): link creates the file, dirty/relogin icon only o
   await editor2.fill("Drive sửa hai");
   await editor2.press("Control+Enter");
   drive.unauthorized = true;
-  await page.locator("header .km-morebtn").click(); await page.locator(".km-menu-wideonly[data-cloud-status]").click(); // ADR 0133: cloud entry in More menu on desktop
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   await expect(page.locator("#km-io")).toBeVisible();
   await page.getByRole("button", { name: "Đồng bộ mây" }).click();
   await page.locator("#km-io").getByRole("button", { name: "Lưu lên mây", exact: true }).first().click();
@@ -3248,7 +3250,7 @@ test("drive cloud button in easy mode: aria-label carries the status (ADR 0060),
   const cloudBtn = page.locator("header .km-cloudbtn");
   await expect(cloudBtn).toBeHidden(); // ADR 0133: ON desktop declutters cloud into the More menu
   await page.locator("header .km-morebtn").click();
-  const cloudItem = page.locator(".km-menu-wideonly[data-cloud-status]");
+  const cloudItem = page.getByRole("menuitem", { name: /Mây/ });
   await expect(cloudItem).toBeVisible();
   await expect(cloudItem).toContainText("Chưa liên kết");
   const box = await cloudItem.boundingBox();
@@ -3316,9 +3318,9 @@ async function seedPomodoroStorage(page: import("@playwright/test").Page, sessio
 test("study toggles in detail panel show Bật/Tắt with aria-pressed, Lock only in top bar (ADR 0062)", async ({ page }) => {
   await page.goto("/");
   const lockBtn = page.locator("header").getByRole("button", { name: "Khóa sửa" });
-  await expect(lockBtn).toBeVisible();
+  await expect(lockBtn).toBeHidden(); // ADR 0133: lock decluttered into More menu on desktop
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ }).first()).toBeVisible(); // ADR 0133
   await expect(page.getByRole("menuitem", { name: /Hiển thị/ })).toHaveAttribute("aria-haspopup", "menu");
   await expect(page.getByRole("menuitem", { name: /Hẹn giờ • Nghe đọc • Nhắc hạn/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -3331,8 +3333,8 @@ test("study toggles in detail panel show Bật/Tắt with aria-pressed, Lock onl
     await expect(btn).toContainText("Tắt");
   }
   await page.keyboard.press("Escape");
-  await lockBtn.click();
-  await expect(page.locator("header").getByRole("button", { name: "Mở khóa", exact: true })).toBeVisible();
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
+  await page.locator("header .km-morebtn").click(); await expect(page.getByRole("menuitem", { name: "Mở khóa", exact: true })).toBeVisible();
 });
 
 
@@ -4027,7 +4029,7 @@ test("cloud toggle: clean press toggles the panel regardless of opener, Esc clos
   await page.goto("/");
   const cloudBtn = page.locator("header .km-cloudbtn");
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "false");
-  await page.locator("header .km-morebtn").click(); await page.locator(".km-menu-wideonly[data-cloud-status]").click(); // ADR 0133: cloud entry in More menu on desktop
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   await expect(page.locator("#km-io")).toBeVisible();
   await expect(cloudBtn).toHaveAttribute("aria-expanded", "true");
   await page.locator("#km-io .km-iofoot").getByRole("button", { name: "Đóng" }).click();

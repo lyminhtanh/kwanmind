@@ -92,7 +92,7 @@ test("mobile 390px: pill strip replaces the rail and stays tappable", async ({ p
 test("header cloud button opens on the cloud card: rail current matches content, one Drive button, media warning", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  await page.locator("header .km-morebtn").click(); await page.locator(".km-menu-wideonly[data-cloud-status]").click(); // ADR 0133: cloud entry in More menu on desktop
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: /Mây/ }).click(); // ADR 0133: cloud entry in More menu on desktop
   const dialog = page.getByRole("dialog", { name: "Tệp và đồng bộ mây" });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator(".km-iocard")).toContainText("Đồng bộ mây");

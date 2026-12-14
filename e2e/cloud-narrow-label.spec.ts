@@ -32,6 +32,5 @@ test("Audit A#3: 1200px — cloud word visible (always labelled)", async ({ page
   await page.goto("/");
   await expect(page.locator("header .km-cloudbtn")).toBeHidden(); // ADR 0133: desktop cloud lives in More menu
   await page.locator("header .km-morebtn").click();
-  await expect(page.locator(".km-menu-wideonly[data-cloud-status]")).toBeVisible();
-  await expect(page.locator(".km-menu-wideonly[data-cloud-status]")).toContainText("Mây");
+  await expect(page.getByRole("menuitem", { name: /Mây/ })).toBeVisible();
 });
