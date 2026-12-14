@@ -148,6 +148,8 @@ def build_remotion_props(scenes: list[Scene], stage: Path) -> dict:
             "clip": None,
             "audio": None,
             "highlight": scene.get("highlight"),
+            "highlightFromFrames": max(0, round(float(scene.get("highlight_at_sec") or 0) * FPS)),
+            "callout": scene.get("callout"),
             "push_in": bool(scene.get("push_in")),
         }
         clip = scene.get("ui_clip_path")
@@ -161,8 +163,8 @@ def build_remotion_props(scenes: list[Scene], stage: Path) -> dict:
             shutil.copyfile(audio, stage / name)
             entry["audio"] = f"stage/{name}"
         out_scenes.append(entry)
-        start += frames
-    return {"scenes": out_scenes, "durationInFrames": start, "fps": FPS, "width": W, "height": H}
+        start += frames + 12  # 0.4s breathing gap between scenes
+    return {"scenes": out_scenes, "durationInFrames": max(1, start - 12) if out_scenes else start, "fps": FPS, "width": W, "height": H}
 
 
 def render_remotion(scenes: list[Scene], workdir: Path, out_mp4: Path) -> Path:

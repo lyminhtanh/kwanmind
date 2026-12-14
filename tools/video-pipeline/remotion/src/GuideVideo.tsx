@@ -41,6 +41,8 @@ export type SceneProp = {
   clip: string | null;
   audio: string | null;
   highlight: Highlight;
+  highlightFromFrames?: number;
+  callout?: string | null;
   push_in?: boolean;
 };
 
@@ -72,6 +74,11 @@ const SceneView: React.FC<{scene: SceneProp}> = ({scene}) => {
         <div style={{color: TOKENS.primary, fontFamily: 'sans-serif', fontSize: 96, fontWeight: 700, textAlign: 'center', lineHeight: 1.25}}>
           {scene.overlay_text ?? scene.narration_vi}
         </div>
+        {scene.callout ? (
+          <div style={{position: 'absolute', top: 64, left: '50%', transform: 'translateX(-50%)', backgroundColor: TOKENS.primary, borderRadius: 999, padding: '16px 32px'}}>
+            <div style={{color: '#0B0B0B', fontFamily: 'sans-serif', fontSize: 40, fontWeight: 700}}>{scene.callout}</div>
+          </div>
+        ) : null}
         {scene.audio ? <Audio src={staticFile(scene.audio)} /> : null}
       </AbsoluteFill>
     );
@@ -82,9 +89,13 @@ const SceneView: React.FC<{scene: SceneProp}> = ({scene}) => {
         <div style={{width: '100%', height: '100%', transform: `scale(${scale})`, transformOrigin: origin}}>
           <OffthreadVideo src={staticFile(scene.clip)} style={{width: '100%', height: '100%', objectFit: 'contain'}} />
         </div>
-        {scene.highlight ? (
-          <div style={{position: 'absolute', left: scene.highlight.x, top: scene.highlight.y, width: scene.highlight.width, height: scene.highlight.height, border: `6px solid ${TOKENS.highlight}`, borderRadius: 18}} />
-        ) : null}
+        {scene.highlight && frame >= (scene.highlightFromFrames ?? 0) ? (() => {
+          const hf = scene.highlightFromFrames ?? 0;
+          const pressed = frame >= hf + 24 && frame < hf + 36;
+          return (
+            <div style={{position: 'absolute', left: scene.highlight.x, top: scene.highlight.y, width: scene.highlight.width, height: scene.highlight.height, border: `6px solid ${TOKENS.highlight}`, borderRadius: 18, backgroundColor: pressed ? 'rgba(110,231,207,0.35)' : 'transparent', transform: pressed ? 'scale(0.96)' : 'scale(1)', boxShadow: '0 0 0 4px rgba(110,231,207,0.35)'}} />
+          );
+        })() : null}
       </div>
       <div style={{flex: 1, position: 'relative', backgroundColor: TOKENS.surface}}>
         {scene.narration_vi ? (
@@ -95,8 +106,28 @@ const SceneView: React.FC<{scene: SceneProp}> = ({scene}) => {
           </div>
         ) : null}
       </div>
-      {scene.audio ? <Audio src={staticFile(scene.audio)} /> : null}
+      {scene.audio ? (
+        <Sequence from={scene.clip ? Math.max(0, (scene.highlightFromFrames ?? 0) - 15) : 0}>
+          <Audio src={staticFile(scene.audio)} />
+        </Sequence>
+      ) : null}
+      {scene.callout ? (
+        <div style={{position: 'absolute', top: 64, left: APP_W + 48, right: 48, backgroundColor: TOKENS.primary, borderRadius: 18, padding: '20px 28px'}}>
+          <div style={{color: '#0B0B0B', fontFamily: 'sans-serif', fontSize: 40, fontWeight: 700, lineHeight: 1.25}}>{scene.callout}</div>
+        </div>
+      ) : null}
     </AbsoluteFill>
+  );
+};
+
+const CtaBanner: React.FC<{scene: SceneProp}> = ({scene}) => {
+  const frame = useCurrentFrame();
+  const remain = scene.durationInFrames - frame;
+  if (scene.id !== 's5-saved' || remain > 90 || remain < 0) return null;
+  return (
+    <div style={{position: 'absolute', left: APP_W + 48, right: 48, top: '38%', backgroundColor: TOKENS.primary, borderRadius: 20, padding: '28px 32px'}}>
+      <div style={{color: '#0B0B0B', fontFamily: 'sans-serif', fontSize: 46, fontWeight: 800, lineHeight: 1.3, textAlign: 'center'}}>Mở Kwanmind — tạo Bản đồ đầu tiên của bạn ngay!</div>
+    </div>
   );
 };
 
@@ -105,6 +136,7 @@ export const GuideVideo: React.FC<GuideProps> = ({scenes}) => (
     {scenes.map((scene) => (
       <Sequence key={scene.id} from={scene.from} durationInFrames={scene.durationInFrames}>
         <SceneView scene={scene} />
+        <CtaBanner scene={scene} />
       </Sequence>
     ))}
   </AbsoluteFill>

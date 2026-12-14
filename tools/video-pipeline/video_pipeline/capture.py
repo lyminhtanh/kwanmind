@@ -16,6 +16,7 @@ capture ever shows an empty screen.
 """
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 
@@ -68,7 +69,7 @@ def _click_new_map(page):
     btn.wait_for(state="visible", timeout=15_000)
     hl = _rect(page, btn)
     btn.evaluate("e => e.click()")
-    page.wait_for_timeout(1000)
+    page.wait_for_timeout(1800)
     return hl
 
 
@@ -86,7 +87,7 @@ def capture_scene(
     out_dir: Path,
     base_url: str,
     viewport: tuple[int, int] = (390, 844),
-) -> tuple[Path, dict | None]:
+) -> tuple[Path, dict | None, float | None]:
     from playwright.sync_api import sync_playwright
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -113,6 +114,12 @@ def capture_scene(
             device_scale_factor=2,
         )
         page = context.new_page()
+        t0 = time.monotonic()
+        highlight_at = None
+
+        def mark():
+            return round(time.monotonic() - t0, 3)
+
         from .seed import seed_init_script
 
         page.add_init_script(seed_init_script())
@@ -123,15 +130,28 @@ def capture_scene(
                 # and switch to the sample map so a real, populated map shows.
                 _goto_home(page, base_url)
                 _open_library(page)
-                page.wait_for_timeout(600)
-                page.get_by_text("Việt Nam ba miền", exact=True).first.evaluate("e => (e.closest('button')||e).click()")
-                page.wait_for_timeout(1200)
+                entry = page.get_by_text("Việt Nam ba miền", exact=True).first
+                entry.wait_for(state="visible", timeout=15_000)
+                highlight = _rect(page, entry)
+                highlight_at = mark()
+                page.wait_for_timeout(900)
+                entry.evaluate("e => (e.closest('button')||e).click()")
+                page.wait_for_selector('[data-node-id="2"]', timeout=15_000)
+                page.wait_for_timeout(800)
                 highlight = _rect(page, page.locator('[data-node-id="1"]'))
+                highlight_at = mark()
+                page.wait_for_timeout(1800)
             elif ui_action == "open_library_create":
                 _goto_home(page, base_url)
                 hl = _open_library(page)
-                highlight = _rect(page, page.get_by_role("button", name="＋ Bản đồ mới", exact=True).first) or hl
+                new_btn = page.get_by_role("button", name="＋ Bản đồ mới", exact=True).first
+                new_btn.wait_for(state="visible", timeout=15_000)
+                highlight = _rect(page, new_btn) or hl
+                highlight_at = mark()
+                page.wait_for_timeout(1000)
                 _click_new_map(page)
+                page.wait_for_selector('[data-node-id="1"]', timeout=15_000)
+                page.wait_for_timeout(1200)
             elif ui_action == "add_root_child":
                 _goto_home(page, base_url)
                 # Library -> create a fresh blank map, then grow it.
@@ -148,12 +168,14 @@ def capture_scene(
                 add_child = page.get_by_role("button", name="Thêm Chủ đề con", exact=True)
                 add_child.wait_for(state="visible", timeout=15_000)
                 highlight = _rect(page, add_child)
+                highlight_at = mark()
+                page.wait_for_timeout(1000)
                 add_child.evaluate("e => e.click()")
                 page.wait_for_timeout(500)
                 editor2 = page.locator(".km-node .edit")
                 editor2.fill("Nhánh con đầu tiên")
                 page.keyboard.press("Enter")
-                page.wait_for_timeout(1200)
+                page.wait_for_timeout(2200)
             elif ui_action == "rename_map":
                 _goto_home(page, base_url)
                 name_btn = page.get_by_test_id("topbar-mapname")
@@ -163,10 +185,13 @@ def capture_scene(
                 page.wait_for_timeout(600)
                 rename_input = page.get_by_test_id("topbar-rename-input")
                 rename_input.wait_for(state="visible", timeout=15_000)
+                highlight = _rect(page, rename_input)
+                highlight_at = mark()
+                page.wait_for_timeout(800)
                 rename_input.fill("Bản đồ đầu tiên của tôi")
-                page.wait_for_timeout(500)
+                page.wait_for_timeout(700)
                 rename_input.press("Enter")
-                page.wait_for_timeout(1200)
+                page.wait_for_timeout(2200)
             elif ui_action == "show_saved_map":
                 _goto_home(page, base_url)
                 chip = page.locator("[data-testid='header-save-state']")
@@ -174,7 +199,8 @@ def capture_scene(
                     highlight = _rect(page, chip)
                 except Exception:
                     highlight = _rect(page, page.locator('[data-node-id="1"]'))
-                page.wait_for_timeout(1600)
+                highlight_at = mark()
+                page.wait_for_timeout(2600)
             else:
                 raise CaptureError(f"unknown ui_action: {ui_action}")
             video = page.video
@@ -190,4 +216,4 @@ def capture_scene(
             raise
     if not clip_path:
         raise CaptureError("no video recorded")
-    return Path(clip_path), highlight
+    return Path(clip_path), highlight, highlight_at

@@ -47,6 +47,8 @@ class Scene(TypedDict, total=False):
     error: str | None
     purpose: str | None
     highlight: dict | None
+    highlight_at_sec: float | None
+    callout: str | None
     push_in: bool
 
 

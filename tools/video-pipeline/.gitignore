@@ -1,4 +1,6 @@
 out/
+out2/
+out3/
 out-v2/
 **/__pycache__/
 remotion/node_modules/

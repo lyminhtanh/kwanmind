@@ -25,12 +25,12 @@ from .state import (
 from .tts import audio_filename, select_adapter
 
 DEFAULT_SCENES: list[Scene] = [
-    {"id": "s0-title", "kind": "title", "narration_vi": "Tạo Bản đồ đầu tiên của bạn với Kwanmind, thật dễ dàng.", "ui_action": None, "overlay_text": "Kwanmind — Tạo Bản đồ đầu tiên", "planned_duration_sec": 4.0, "status": "pending", "purpose": "Brand opening, name the task", "highlight": None, "push_in": False},
-    {"id": "s1-sample", "kind": "ui_capture", "narration_vi": "Mở app là thấy ngay Bản đồ mẫu đang học — có sẵn nút gốc và các nhánh.", "ui_action": "show_sample_map", "overlay_text": None, "planned_duration_sec": 6.0, "status": "pending", "purpose": "Seeded sample map on screen, never an empty screen", "highlight": None, "push_in": True},
-    {"id": "s2-create", "kind": "ui_capture", "narration_vi": "Mở Thư viện, bấm nút Bản đồ mới để tạo một Bản đồ trống.", "ui_action": "open_library_create", "overlay_text": None, "planned_duration_sec": 6.0, "status": "pending", "purpose": "Library -> create new map button highlighted", "highlight": None, "push_in": False},
-    {"id": "s3-child", "kind": "ui_capture", "narration_vi": "Chạm đúp vào nút gốc, gõ ý chính, rồi bấm Thêm Chủ đề con để thêm nhánh đầu tiên.", "ui_action": "add_root_child", "overlay_text": None, "planned_duration_sec": 8.0, "status": "pending", "purpose": "Root edited, first child added via editor button", "highlight": None, "push_in": False},
-    {"id": "s4-rename", "kind": "ui_capture", "narration_vi": "Đổi tên Bản đồ ngay trên thanh trên cùng — gõ tên mới và bấm Enter.", "ui_action": "rename_map", "overlay_text": None, "planned_duration_sec": 6.0, "status": "pending", "purpose": "Topbar rename in place, Enter saves", "highlight": None, "push_in": False},
-    {"id": "s5-saved", "kind": "ui_capture", "narration_vi": "Vậy là xong — Bản đồ tự lưu trên máy, mở app là thấy lại ngay.", "ui_action": "show_saved_map", "overlay_text": None, "planned_duration_sec": 5.0, "status": "pending", "purpose": "Saved state chip + finished map proof", "highlight": None, "push_in": False},
+    {"id": "s0-title", "kind": "title", "narration_vi": "Ý tưởng vừa nảy ra mà không ghi lại là bay mất — tạo Bản đồ đầu tiên của bạn ngay bây giờ.", "ui_action": None, "overlay_text": "Ý tưởng vừa nảy ra là bay mất? Tạo Bản đồ đầu tiên ngay!", "planned_duration_sec": 4.0, "status": "pending", "purpose": "Brand opening, name the task", "callout": "Hook: ý tưởng bay mất", "highlight": None, "push_in": False},
+    {"id": "s1-sample", "kind": "ui_capture", "narration_vi": "Đây là nút gốc của Bản đồ mẫu — mọi bản đồ đều bắt đầu từ một nút gốc.", "ui_action": "show_sample_map", "overlay_text": None, "planned_duration_sec": 11.0, "status": "pending", "purpose": "Seeded sample map on screen, never an empty screen", "callout": "① Nút gốc Bản đồ mẫu", "highlight": None, "push_in": True},
+    {"id": "s2-create", "kind": "ui_capture", "narration_vi": "Muốn tự tạo? Bấm nút + Bản đồ mới ở đầu panel Thư viện.", "ui_action": "open_library_create", "overlay_text": None, "planned_duration_sec": 11.0, "status": "pending", "purpose": "Library -> create new map button highlighted", "callout": "② + Bản đồ mới", "highlight": None, "push_in": False},
+    {"id": "s3-child", "kind": "ui_capture", "narration_vi": "Thấy nút Thêm Chủ đề con chưa? Bấm vào để thêm nhánh đầu tiên.", "ui_action": "add_root_child", "overlay_text": None, "planned_duration_sec": 16.0, "status": "pending", "purpose": "Root edited, first child added via editor button", "callout": "③ Thêm Chủ đề con", "highlight": None, "push_in": False},
+    {"id": "s4-rename", "kind": "ui_capture", "narration_vi": "Muốn đặt tên cho dễ nhớ? Gõ tên mới vào ô này rồi bấm Enter.", "ui_action": "rename_map", "overlay_text": None, "planned_duration_sec": 11.0, "status": "pending", "purpose": "Topbar rename in place, Enter saves", "callout": "④ Ô đổi tên", "highlight": None, "push_in": False},
+    {"id": "s5-saved", "kind": "ui_capture", "narration_vi": "Thấy chữ Đã lưu ở thanh trên cùng? Bản đồ đã nằm trên máy — mở Kwanmind, tạo bản đồ đầu tiên của bạn ngay.", "ui_action": "show_saved_map", "overlay_text": None, "planned_duration_sec": 8.0, "status": "pending", "purpose": "Saved state chip + finished map proof", "callout": "✓ Đã lưu — tạo ngay!", "highlight": None, "push_in": False},
 ]
 
 
@@ -101,12 +101,13 @@ def capture_node(state: VideoPipelineState) -> dict[str, Any]:
             continue
         while True:
             try:
-                clip, highlight = capture_scene(
+                clip, highlight, highlight_at = capture_scene(
                     str(scene.get("ui_action")),
                     workdir / "raw" / scene["id"],
                     base_url,
                 )
                 scene["highlight"] = highlight
+                scene["highlight_at_sec"] = highlight_at
                 scene["ui_clip_path"] = str(clip)
                 scene["status"] = "captured"
                 scene["error"] = None
@@ -139,7 +140,11 @@ def tts_node(state: VideoPipelineState) -> dict[str, Any]:
                 out_wav = workdir / "audio" / audio_filename(str(scene["id"]), adapter)
                 dur = adapter.synthesize(text, out_wav)
                 scene["audio_path"] = str(out_wav)
-                scene["duration_sec"] = dur  # measured overwrites planned
+                planned = float(scene.get("planned_duration_sec") or 0)
+                ha = float(scene.get("highlight_at_sec") or 0)
+                # hold image >=1.5x voice AND narration locked to the beat
+                # where the anchored element appears on screen
+                scene["duration_sec"] = max(dur * 1.5, planned, ha + dur + 2.5)
                 scene["error"] = None
                 break
             except Exception as exc:  # noqa: BLE001

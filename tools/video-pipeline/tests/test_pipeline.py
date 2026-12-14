@@ -210,8 +210,8 @@ class TestRemotionAndEdgeTts(unittest.TestCase):
                 _scene(id="s1", ui_clip_path=str(clip), audio_path=str(audio), duration_sec=3.0),
             ]
             props = build_remotion_props(scenes, root / "stage")
-            self.assertEqual(props["durationInFrames"], 150)
-            self.assertEqual([s["from"] for s in props["scenes"]], [0, 60])
+            self.assertEqual(props["durationInFrames"], 162)  # 150 + 12f gap
+            self.assertEqual([s["from"] for s in props["scenes"]], [0, 72])  # +12f gap after scene 0
             self.assertIsNone(props["scenes"][0]["clip"])
             self.assertTrue(props["scenes"][1]["clip"].endswith(".webm"))
             self.assertTrue((root / "stage" / Path(props["scenes"][1]["clip"]).name).exists())

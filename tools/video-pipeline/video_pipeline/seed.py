@@ -115,6 +115,9 @@ def seed_init_script() -> str:
         "localStorage.setItem('kwanmind.uiLang',"
         + json.dumps(seed_settings()["uiLang"], ensure_ascii=False)
         + ");"
+        "localStorage.setItem('kwanmind.recentChanges.seen.v1',"
+        + json.dumps(json.dumps({"stamp": "1.4.1"}, ensure_ascii=False))
+        + ");"
         "localStorage.setItem('kwanmind.welcome.v1',"
         + json.dumps(json.dumps({"seen": "dismissed", "at": "video-seed"}, ensure_ascii=False))
         + ");"
