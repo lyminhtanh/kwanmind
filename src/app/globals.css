@@ -1148,6 +1148,7 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
 @media (max-width: 720px) {
   .km-topleft { flex: 1 1 0; min-width: 0; }
   .km-topleft .km-mapname { flex: 1 1 0; min-width: 0; }
+}
 /* ADR 0132 (audit B-mobile 2026-12-14): Easy Read mobile layout, both modes.
    ON ≤480: narrow dock stays ONE row (html.easy-read .km-dock wrap used to win
    on specificity and break it into 3-4 rows under the FAB); FAB sits above it.
