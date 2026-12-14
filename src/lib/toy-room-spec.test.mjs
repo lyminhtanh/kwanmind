@@ -51,7 +51,7 @@ test("ADR 0124 Toy export nodePaint: root gold/border/shadow, d1 tint, leaf whit
   const leaf = nodePaint(pal, false, a, { style: T.branchStyle, depth: 2, isLeaf: true });
   assert.deepEqual([leaf.fill,leaf.width], ["#ffffff",2]);
 });
-test("ADR 0135/C6: present dim 0.9 out / 0.95 ancestor keeps Toy primary text >=7:1 blended over canvas", () => {
+test("ADR 0136/C6: present dim 0.9 out / 0.95 ancestor keeps Toy primary text >=7:1 blended over canvas", () => {
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
   const lum = (c) => c.map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
     .reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);

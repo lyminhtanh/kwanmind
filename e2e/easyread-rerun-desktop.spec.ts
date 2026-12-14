@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// ADR 0135 (audit A-desktop rerun V5/N1/N2/N3 + V8): desktop worded header,
+// ADR 0136 (audit A-desktop rerun V5/N1/N2/N3 + V8): desktop worded header,
 // one Library label, ⋯ popover ceiling follows measured topbar, theme pill
 // ellipsis, ON dock zoom readout.
 const seed = (easy: string) => () => {

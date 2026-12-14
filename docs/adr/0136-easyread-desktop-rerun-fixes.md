@@ -1,4 +1,4 @@
-# 0135 — Easy Read desktop rerun fixes (V5/N1/N2/N3, V8 zoom readout, V10/C6 verification)
+# 0136 — Easy Read desktop rerun fixes (V5/N1/N2/N3, V8 zoom readout, V10/C6 verification)
 
 Status: Accepted (audit rerun A-desktop + C-surfaces desktop items, 2026-12-14). Amends ADR 0131/0133 decor only; no state change.
 

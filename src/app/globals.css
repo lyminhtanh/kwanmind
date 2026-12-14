@@ -1133,7 +1133,7 @@ html:not(.easy-read) .km-dock-guide { white-space: nowrap; }
   html:not(.easy-read) .km-top .km-header-save-text { display: none; }
 }
 /* Audit C #12: in Trinh bay, out-of-step nodes keep readable primary text (ADR 0134). */
-/* ADR 0135/C6: 0.9/0.95 keeps Toy-room primary text >=7:1 blended over canvas (0.8 measured 6.2-7.7). */
+/* ADR 0136/C6: 0.9/0.95 keeps Toy-room primary text >=7:1 blended over canvas (0.8 measured 6.2-7.7). */
 .km-main.presenting .km-node.branch-out { opacity: 0.9; }
 .km-main.presenting .km-node.branch-ancestor { opacity: 0.95; }
 /* Audit C #7: row action buttons stay on their own surface over the selected tint. */
@@ -1218,7 +1218,7 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
   html:not(.easy-read) .km-top .km-seg { flex: none; flex-wrap: nowrap; }
 }
 
-/* ADR 0135 (audit A-desktop rerun V5/N1/N2/N3): desktop ⋯ popover ceiling
+/* ADR 0136 (audit A-desktop rerun V5/N1/N2/N3): desktop ⋯ popover ceiling
    follows the measured topbar (--km-top-h), inner scroll only; worded ON
    header buttons size to their label on one line; Library shows ONE visible
    label; Display-page theme pills ellipsise inside the pill, never spill. */
