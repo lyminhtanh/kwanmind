@@ -1349,7 +1349,7 @@ test("locked map disables icon picker buttons and changing the icon is a no-op",
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Không gắn", exact: true })).toBeDisabled();
   await page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true }).click({ force: true });
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveAttribute("title", "Quan trọng");
-  await page.locator("header .km-lockbtn").click({ force: true }); // ADR 0133: unlock toggle (menu unreachable under guide dialog)
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Mở khóa", exact: true }).click(); // ADR 0133: unlock via More menu
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true })).toBeEnabled();
 });
 
