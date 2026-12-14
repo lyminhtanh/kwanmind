@@ -18,6 +18,7 @@ export interface OnboardingState {
   firstMapStarted: boolean;
   history: OnboardingStep[];
   error: OnboardingErrorCode | null;
+  collapsed: boolean;
   /** Transient lock, never persisted. */
   busy?: boolean;
   lang: "vi" | "en";
@@ -42,7 +43,7 @@ export function initialOnboarding(lang: "vi" | "en" = "vi"): OnboardingState {
     v: 1, step: "idle", completed: [], skipped: [],
     themeChoice: null, stylesheetChoice: null,
     sampleViewed: false, sampleDismissed: false, firstMapStarted: false,
-    history: [], error: null, lang,
+    history: [], error: null, collapsed: false, lang,
   };
 }
 
@@ -96,6 +97,7 @@ export function restoreOnboarding(raw: string | null, fallbackLang: "vi" | "en" 
           ? (st.history.filter((h) => typeof h === "string" && STEPS.includes(h as OnboardingStep)) as OnboardingStep[]).slice(-HISTORY_CAP)
           : [],
         error: st.error === "save" || st.error === "apply" ? st.error : null,
+        collapsed: st.collapsed === true,
         lang: st.lang === "en" ? "en" : st.lang === "vi" ? "vi" : fallbackLang,
       },
     };
