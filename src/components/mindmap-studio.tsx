@@ -1676,7 +1676,7 @@ export function MindmapStudio() {
       visible.map((n, i) => ({ id: n.id, ...sizedVisible[i], color: normalizeTopicColor(n.color), role: branchRoles.get(n.id) ?? "in" })),
       treeBounds, viewportMap, mmMax.maxW, mmMax.maxH,
     );
-    // ADR 0138/E3: account for card chrome (padding+border = 10px) and the
+    // ADR 0139/E3: account for card chrome (padding+border = 10px) and the
     // hint line (max-width 180px, hidden <=560px) so the rendered right edge
     // lands 16px inside the visible stage even when the hint drives the width.
     const cardW = Math.max(model.width, !minimapHintSeen && mmMax.maxW > 96 ? 180 : 0) + 26;

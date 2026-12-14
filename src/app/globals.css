@@ -1243,21 +1243,21 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
   html.easy-read .km-top .km-libwrap > button .km-libwrap-short { display: block; }
 }
 @media (min-width: 721px) {
-  /* ADR 0138/E1: icon BESIDE the word (row), not stacked above it — the base
+  /* ADR 0139/E1: icon BESIDE the word (row), not stacked above it — the base
      `.km-topright > button` column direction made the ON guide pill 69x55
      with "?" over "Trợ lý" even though the label itself was nowrap. Row +
      auto width sizes the pill to icon+word like Trình bày/Xem thêm, one
      line, ≥48px tall. */
   html.easy-read .km-top .km-guidebtn { width: auto; flex: none; flex-direction: row; align-items: center; gap: var(--space-xs); white-space: nowrap; padding-inline: var(--space-md); min-height: var(--control-min); }
   html.easy-read .km-top .km-guidebtn .km-easy-label { display: block; white-space: nowrap; font-size: var(--text-easy); }
-  /* ADR 0138/E2: desktop ON Library shows ONE visible label (the full
+  /* ADR 0139/E2: desktop ON Library shows ONE visible label (the full
      "Mở Thư viện" span, row with its icon); the short span never shows
      ≥721px. The button's aria-label keeps the full open/close wording. */
   html.easy-read .km-top .km-libwrap > button { flex-direction: row; align-items: center; gap: var(--space-xs); white-space: nowrap; }
   html.easy-read .km-top .km-libwrap > button .km-libwrap-short { display: none; }
   html.easy-read .km-top .km-libwrap > button .km-libwrap-full { display: block; white-space: nowrap; }
 }
-/* ADR 0138/E3: border-box so the JS left offset (which now accounts for
+/* ADR 0139/E3: border-box so the JS left offset (which now accounts for
    padding+border+hint width) matches the rendered card width exactly. */
 .km-minimap { box-sizing: border-box; }
 .km-displaypop .km-popseg button { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

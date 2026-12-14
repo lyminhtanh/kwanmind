@@ -1,4 +1,4 @@
-# 0138 — Easy Read desktop rerun3 residuals (N1/N2/minimap right edge)
+# 0139 — Easy Read desktop rerun3 residuals (N1/N2/minimap right edge)
 
 Status: Accepted (audit `rerun3/A-desktop`, 2026-12-14). Amends ADR 0136
 §2/§3/§6; no state, token or canvas change (minimap gating/pan unchanged). ADR 0131/0133/0136
