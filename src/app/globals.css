@@ -217,7 +217,7 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-scrim { display: none; }
 @media (max-width: 899px) {
   .km-wrap, .km-wrap.rail-open { grid-template-columns: minmax(0, 1fr); }
-  .km-rail { display: block; position: fixed; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); top: auto; height: min(58dvh, calc(100dvh - var(--control-min) * 5 - var(--space-xl) * 3)); width: auto; max-height: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 0 var(--space-lg) calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; z-index: var(--z-sheet); transform: translateY(calc(105% + var(--space-xs) * 3.5)); transition: transform 0.2s ease; box-shadow: var(--shadow); scroll-padding-bottom: var(--space-lg); }
+  .km-rail { display: block; position: fixed; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); top: auto; height: min(58dvh, calc(100dvh - var(--control-min) * 5 - var(--space-xl) * 3)); width: auto; max-height: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding: 0 var(--space-lg) calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; z-index: var(--z-sheet); transform: translateY(calc(105% + var(--space-xs) * 3.5)); transition: transform 0.2s ease; box-shadow: var(--shadow); scroll-padding-bottom: var(--space-lg); scroll-padding-top: calc(var(--control-min) + var(--space-md)); padding-top: var(--space-sm); }
   /* Audit C #1: while the detail sheet is open it owns the bottom edge alone —
      the dock, onboarding card/bar and saved chip yield (hidden) instead of
      overlapping the sheet's last rows; the sheet sits to the safe area. */
@@ -233,6 +233,7 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
      could not be scrolled clear. The extra bottom padding above lets the
      scroll reach them; scroll-margin keeps focused/opened rows clear too. */
   .km-rail-secondary-toggle { scroll-margin-bottom: calc(var(--control-min) * 2 + var(--space-md)); }
+  .km-rail .km-note > label { scroll-margin-top: calc(var(--control-min) + var(--space-md)); }
   .km-wrap.rail-open .km-rail { transform: translateY(0); }
   .km-gripwrap { display: none; }
   .km-railresize { display: none; }
@@ -709,15 +710,15 @@ html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }
 .km-node.present-dim { opacity: 0.9; }
 .km-pickerlab { font-size: var(--text-xs, 0.75rem); line-height: 1.15; overflow-wrap: anywhere; }
 .km-present-hintstrip { position: fixed; left: 50%; transform: translateX(-50%); bottom: env(safe-area-inset-bottom, 0px); z-index: var(--z-pop); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-bottom: none; border-radius: var(--radius-panel) var(--radius-panel) 0 0; padding: 2px var(--space-md); font-size: var(--text-sm); opacity: 0.85; pointer-events: none; max-width: 96vw; box-sizing: border-box; white-space: normal; text-align: center; overflow-wrap: anywhere; }
-.km-present-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); display: flex; flex-direction: column; gap: var(--space-xs); align-items: center; max-width: min(720px, 96vw); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-sm) var(--space-md); transition: opacity 0.2s ease; }
+.km-present-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); display: flex; flex-direction: row; flex-wrap: wrap; gap: var(--space-xs) var(--space-sm); align-items: center; justify-content: center; max-width: min(720px, 96vw); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-sm) var(--space-md); transition: opacity 0.2s ease; }
 .km-present-meta { display: flex; align-items: center; gap: var(--space-md); font-size: var(--text-sm); white-space: nowrap; }
 .km-present-meta .km-mapname { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; }
-.km-present-progress { width: 100%; height: var(--space-xs); border-radius: var(--radius-pill); background: var(--chip); overflow: hidden; }
+.km-present-progress { order: 3; flex: 1 1 100%; width: 100%; height: calc(var(--space-xs) / 2); border-radius: var(--radius-pill); background: var(--chip); overflow: hidden; }
 .km-present-progress > span { display: block; height: 100%; background: var(--accent); }
 .km-present-controls { display: flex; gap: var(--space-sm); align-items: center; justify-content: center; }
 .km-present-controls button { min-width: var(--control-min); min-height: var(--control-min); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .km-present-controls button.km-present-exit { min-width: calc(var(--control-min) * 2); min-height: calc(var(--control-min) * 1.5); padding: var(--space-sm) var(--space-md); font-weight: 700; }
-.km-present-notes { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-md) * 9 + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); width: min(640px, 94vw); max-height: 30vh; overflow: auto; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-md); font-size: var(--text-base); }
+.km-present-notes { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--control-min) * 2 + var(--space-md) * 2 + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); width: min(640px, 94vw); max-height: 30vh; overflow: auto; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-md); font-size: var(--text-base); }
 html.easy-read .km-present-notes { font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
 .km-present-end { position: fixed; top: calc(var(--space-xl) + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: var(--z-pop); display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-lg); max-width: 92vw; text-align: center; }
 .km-stage-present-hidecursor { cursor: none; }
