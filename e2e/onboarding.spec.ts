@@ -212,8 +212,8 @@ test("finish via first-map: guide opens and Recent changes stays hidden until gu
   // Guide panel open (guide fab gone), Recent changes must not overlap it.
   await expect(page.locator(".km-guidefab")).toHaveCount(0);
   await expect(page.getByTestId("recent-changes-dialog")).toHaveCount(0);
-  await page.locator(".km-guidebtn").click();
-  await expect(page.locator(".km-guidefab")).toBeVisible();
+  await page.locator(".km-guide-scrim").click();
+  await expect(page.locator(".km-guidefab")).toBeHidden(); // ADR 0133: no FAB on ON desktop, entry is More menu
   await expect(page.getByTestId("recent-changes-dialog")).toBeVisible();
 });
 

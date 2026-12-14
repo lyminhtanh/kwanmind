@@ -4,7 +4,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
-      localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: this spec asserts the ON layout
+      localStorage.setItem("kwanmind.easyRead", "off") // ADR 0133: header entries visible in OFF layout; // ADR 0131: this spec asserts the ON layout
       sessionStorage.setItem("seeded-welcome-seen", "1");
     }
   });
@@ -64,7 +64,7 @@ test("Esc closes one layer and returns focus; backdrop click closes; dock is cov
   expect(Number(wrapZ)).toBeGreaterThan(Number(dockZ));
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator("header .km-cloudbtn")).toBeFocused();
+  await expect(page.locator("header .km-morebtn")).toBeFocused(); // ADR 0133: opener is More button
   const dialog2 = await openCloudPanel(page);
   await expect(dialog2).toBeVisible();
   await page.mouse.click(5, 5); // backdrop scrim
@@ -92,7 +92,7 @@ test("mobile 390px: pill strip replaces the rail and stays tappable", async ({ p
 test("header cloud button opens on the cloud card: rail current matches content, one Drive button, media warning", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  await page.locator("header .km-cloudbtn").click();
+  await page.locator("header .km-morebtn").click(); await page.locator(".km-menu-wideonly[data-cloud-status]").click(); // ADR 0133: cloud entry in More menu on desktop
   const dialog = page.getByRole("dialog", { name: "Tệp và đồng bộ mây" });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator(".km-iocard")).toContainText("Đồng bộ mây");
