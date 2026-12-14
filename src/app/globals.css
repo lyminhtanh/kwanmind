@@ -362,6 +362,9 @@ body:has(.km-iosplit) nextjs-portal { display: none; }
 .km-ob-row { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
 .km-ob-foot { margin-top: var(--space-xs); }
 .km-ob-btn { min-width: 48px; min-height: 48px; padding: var(--space-xs) var(--space-md); font-size: 17px; border-radius: var(--radius-pill); flex: none; }
+.km-ob-btn-selected { background: var(--bg); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 3px var(--ink); }
+.km-ob-swatch { width: 24px; height: 24px; border-radius: var(--radius-control); border: 2px solid currentColor; flex: none; display: inline-block; }
+.km-ob-replay-note { display: block; font-size: 14px; font-weight: normal; margin-top: var(--space-xs); }
 .km-ob-bar { position: fixed; left: var(--space-sm); bottom: calc(264px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); min-height: 48px; padding: var(--space-xs) var(--space-md); font-size: 17px; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow); }
 @media (min-width: 900px) { .km-ob-card { right: auto; width: min(560px, calc(100vw - var(--space-sm) * 2)); bottom: calc(var(--control-min) + 96px + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - var(--control-min) - 96px - env(safe-area-inset-bottom, 0px) - var(--space-sm) * 2); } .km-ob-bar { bottom: calc(var(--control-min) + 96px + env(safe-area-inset-bottom, 0px)); } }
 .km-floatbar { transition: opacity var(--motion-fast) ease; position: absolute; z-index: var(--z-floatbar); pointer-events: auto; display: flex; gap: var(--space-sm); align-items: center; background: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-xs); }
