@@ -1,0 +1,19 @@
+{
+  "name": "kwanmind-video-remotion",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Remotion compositions for the Kwanmind first-map video guide (ADR 0114). Tooling-side only; never bundled into the app.",
+  "scripts": {
+    "render": "remotion render GuideVideo",
+    "studio": "remotion studio"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@remotion/cli": "4.0.549",
+    "@types/react": "^19"
+  }
+}

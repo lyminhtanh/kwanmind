@@ -1,0 +1,8 @@
+out/
+out-v2/
+**/__pycache__/
+remotion/node_modules/
+remotion/public/stage/*
+!remotion/public/stage/.gitkeep
+*.mp4
+*.webm
