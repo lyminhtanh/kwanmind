@@ -119,3 +119,40 @@ test("user with own map never sees onboarding on fresh onboarding state", async 
   // Sample-only library: card shows (consistency anchor for the guard).
   await expect(page.getByTestId("onboarding-card")).toBeVisible();
 });
+
+test("closing mid-onboarding persists collapsed across reload", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("onboarding-card")).toBeVisible();
+  await page.getByTestId("onboarding-close").click();
+  await expect(page.getByTestId("onboarding-bar")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("onboarding-bar")).toBeVisible();
+  await expect(page.getByTestId("onboarding-card")).toHaveCount(0);
+  const collapsed = await page.evaluate(() => JSON.parse(localStorage.getItem("kwanmind.onboarding.v1") ?? "{}").state.collapsed);
+  expect(collapsed).toBe(true);
+  await page.getByTestId("onboarding-bar").click();
+  await expect(page.getByTestId("onboarding-card")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("onboarding-card")).toBeVisible();
+});
+
+test("picking a stylesheet stays on step with visible selection, Next advances, Back keeps selection", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByTestId("onboarding-card");
+  await expect(card).toBeVisible();
+  await page.getByTestId("onboarding-next").click();
+  await expect(card).toHaveAttribute("data-step", "stylesheet");
+  const firstPreset = page.locator("[data-testid^='onboarding-preset-']").first();
+  const testId = await firstPreset.getAttribute("data-testid");
+  const id = testId!.replace("onboarding-preset-", "");
+  await expect(page.getByTestId(`onboarding-preset-swatch-${id}`)).toBeVisible();
+  await firstPreset.click();
+  await expect(card).toHaveAttribute("data-step", "stylesheet");
+  await expect(firstPreset).toHaveClass(/km-ob-btn-selected/);
+  await expect(page.getByTestId(`onboarding-preset-check-${id}`)).toBeVisible();
+  await page.getByTestId("onboarding-next").click();
+  await expect(card).toHaveAttribute("data-step", "sample");
+  await page.getByTestId("onboarding-back").click();
+  await expect(card).toHaveAttribute("data-step", "stylesheet");
+  await expect(firstPreset).toHaveClass(/km-ob-btn-selected/);
+});

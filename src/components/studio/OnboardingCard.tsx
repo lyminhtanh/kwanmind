@@ -64,7 +64,7 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
   ) : null;
   // First step offers a plain "Tiếp" (keep the current/default Gam màu) so
   // the forward path does not require committing to a theme choice first.
-  const next = state.step === "theme" ? (
+  const next = state.step === "theme" || state.step === "stylesheet" ? (
     <button type="button" className="km-ob-btn" data-testid="onboarding-next" onClick={() => onEvent({ type: "NEXT" })}>
       {t.obNext}
     </button>
@@ -91,11 +91,19 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
             <button
               key={sh.id}
               type="button"
-              className="km-ob-btn"
+              className={state.stylesheetChoice === sh.id ? "km-ob-btn km-ob-btn-selected" : "km-ob-btn"}
               data-testid={`onboarding-preset-${sh.id}`}
               aria-pressed={state.stylesheetChoice === sh.id}
               onClick={() => onEvent({ type: "PICK_STYLESHEET", id: sh.id })}
+              style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
             >
+              <span
+                aria-hidden="true"
+                data-testid={`onboarding-preset-swatch-${sh.id}`}
+                className="km-ob-swatch"
+                style={{ background: `linear-gradient(90deg, ${sh.colors.bg} 50%, ${sh.branchColors[0]?.bg ?? sh.colors.bg} 50%)` }}
+              />
+              {state.stylesheetChoice === sh.id ? <span aria-hidden="true" data-testid={`onboarding-preset-check-${sh.id}`}>✓</span> : null}
               {lang === "vi" ? sh.nameVi : sh.nameEn}
             </button>
           ))}

@@ -360,7 +360,7 @@ export function MindmapStudio() {
     }
     return loaded.state;
   });
-  const [obCollapsed, setObCollapsed] = useState(false);
+  const [obCollapsed, setObCollapsed] = useState(() => loadOnboarding().state.collapsed === true);
   const locked = active.locked === true || (typeof window !== "undefined" && window.location.hash.startsWith("#map="));
   // ADR 0110 §2: on the FIRST preset change after this fix, topics stamped
   // with the old preset's defaultShape become null (one commit/Undo step,
@@ -1051,6 +1051,11 @@ export function MindmapStudio() {
     } catch { /* machine load failure leaves state untouched */ }
     finally { obBusyRef.current = false; }
   }, [setTheme, choosePresetWithNormalization, setGuideOpen]);
+  const setObCollapsedPersisted = useCallback((v: boolean) => {
+    setObCollapsed(v);
+    const next = { ...obStateRef.current, collapsed: v };
+    obStateRef.current = next; setObState(next); saveOnboarding(next);
+  }, []);
   useEffect(() => { obStateRef.current = obState; }, [obState]);
 
   const pomodoroCommitRef = useRef(commit);
@@ -4066,6 +4071,7 @@ export function MindmapStudio() {
                   }}
                 >
                   <span>{t.obReplay}</span>
+                  <span className="km-ob-replay-note" data-testid="onboarding-replay-confirm">{t.obReplayConfirm}</span>
                 </button>
                 <>
                 <span className="km-sep km-seph" aria-hidden="true" />
@@ -5661,7 +5667,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           lang={ui}
           mismatch={stylesheetMismatch}
           collapsed={obCollapsed}
-          onCollapsedChange={setObCollapsed}
+          onCollapsedChange={setObCollapsedPersisted}
           onEvent={(ev) => void runObEvent(ev)}
         />
       ) : null}
