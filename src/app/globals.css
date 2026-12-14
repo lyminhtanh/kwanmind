@@ -354,15 +354,25 @@ body:has(.km-iosplit) nextjs-portal { display: none; }
 /* ADR 0079: dismiss is a square corner button, never a full-width pill row. */
 .km-welcome-close { position: absolute; top: var(--space-xs); right: var(--space-xs); width: var(--control-min); height: var(--control-min); min-width: var(--control-min); padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-control); background: transparent; color: var(--bg); font-size: var(--text-lg); line-height: 1; flex: none; }
 .km-welcome-close:hover { background: var(--line); }
-.km-ob-card { position: fixed; left: var(--space-sm); right: var(--space-sm); bottom: calc(264px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); background: var(--ink); color: var(--bg); border-radius: var(--radius-panel); padding: var(--space-md) var(--space-md) var(--space-sm); box-shadow: var(--shadow); font-size: var(--text-easy); max-width: 560px; max-height: calc(100dvh - 264px - env(safe-area-inset-bottom, 0px) - var(--space-sm) * 2); display: flex; flex-direction: column; overflow: hidden; }
-.km-ob-presets { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.km-ob-card { position: fixed; left: var(--space-sm); right: var(--space-sm); bottom: calc(264px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); background: var(--ink); color: var(--bg); border-radius: var(--radius-panel); padding: var(--space-md) var(--space-md) var(--space-sm); box-shadow: var(--shadow); font-size: var(--text-easy); max-width: 560px; max-height: calc(100dvh - 264px - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px) - var(--space-sm) * 2); display: flex; flex-direction: column; overflow: hidden; }
+.km-ob-presets { overflow-y: auto; min-height: 0; flex-shrink: 1; overscroll-behavior: contain; }
+/* Short viewports (landscape, dvh shrunk by browser chrome): the 264px dock
+   offset would push the card over the top edge. Drop the card to just above
+   the safe-area bottom so its top stays >= safe-area-inset-top; the preset
+   list keeps scrolling internally and title/Close/footer stay pinned. */
+@media (max-height: 600px) { .km-ob-card { bottom: calc(var(--space-sm) + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--space-sm) * 2); } .km-ob-bar { bottom: calc(var(--space-sm) + env(safe-area-inset-bottom, 0px)); } }
 .km-ob-text, .km-ob-foot { flex: none; }
 .km-ob-close { position: absolute; top: var(--space-xs); right: var(--space-xs); min-width: 48px; min-height: 48px; padding: 0 var(--space-sm); display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-control); background: transparent; color: var(--bg); font-size: 17px; flex: none; }
 .km-ob-text { font-size: 17px; margin: 0 calc(var(--control-min) + var(--space-xs)) var(--space-xs) 0; }
+.km-ob-title { font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-normal); margin: 0 calc(var(--control-min) + var(--space-xs)) var(--space-xs) 0; }
+.km-ob-step { font-size: var(--text-sm); font-weight: 600; margin: 0 0 var(--space-xs) 0; }
 .km-ob-row { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
 .km-ob-foot { margin-top: var(--space-xs); }
 .km-ob-btn { min-width: 48px; min-height: 48px; padding: var(--space-xs) var(--space-md); font-size: 17px; border-radius: var(--radius-pill); flex: none; }
-.km-ob-bar { position: fixed; left: var(--space-sm); bottom: calc(264px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); min-height: 48px; padding: var(--space-xs) var(--space-md); font-size: 17px; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow); }
+.km-ob-btn-selected { background: var(--bg); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 3px var(--ink); }
+.km-ob-swatch { width: 24px; height: 24px; border-radius: var(--radius-control); border: 2px solid currentColor; flex: none; display: inline-block; }
+.km-ob-replay-note { display: block; font-size: 14px; font-weight: normal; margin-top: var(--space-xs); }
+.km-ob-bar { position: fixed; left: var(--space-sm); bottom: calc(264px + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); min-height: 48px; max-width: calc(100vw - var(--space-sm) * 2); padding: var(--space-xs) var(--space-md); font-size: 17px; text-align: left; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow); }
 @media (min-width: 900px) { .km-ob-card { right: auto; width: min(560px, calc(100vw - var(--space-sm) * 2)); bottom: calc(var(--control-min) + 96px + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - var(--control-min) - 96px - env(safe-area-inset-bottom, 0px) - var(--space-sm) * 2); } .km-ob-bar { bottom: calc(var(--control-min) + 96px + env(safe-area-inset-bottom, 0px)); } }
 .km-floatbar { transition: opacity var(--motion-fast) ease; position: absolute; z-index: var(--z-floatbar); pointer-events: auto; display: flex; gap: var(--space-sm); align-items: center; background: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-xs); }
 /* ADR 0104 slice 2: dim (never move) the floatbar while the stage is panned/pinched, restore on release. */

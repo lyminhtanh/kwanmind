@@ -113,7 +113,7 @@ import { LibraryPanel } from "./studio/LibraryPanel";
 import { NotePanel, type AsideRow } from "./studio/NotePanel";
 import { ImageViewer } from "./studio/ImageViewer";
 import { RecentChangesDialog } from "./studio/RecentChangesDialog";
-import { RECENT_CHANGES_SEEN_KEY, recentChangesSeenStamp, serializeRecentChangesSeen } from "@/lib/recent-changes";
+import { RECENT_CHANGES_SEEN_KEY, parseRecentChangesSeen, recentChangesSeenStamp, serializeRecentChangesSeen, shouldShowRecentChanges } from "@/lib/recent-changes";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { useUiPrefs } from "./studio/useUiPrefs";
@@ -372,7 +372,7 @@ export function MindmapStudio() {
     }
     return loaded.state;
   });
-  const [obCollapsed, setObCollapsed] = useState(false);
+  const [obCollapsed, setObCollapsed] = useState(() => loadOnboarding().state.collapsed === true);
   const locked = active.locked === true || (typeof window !== "undefined" && window.location.hash.startsWith("#map="));
   // ADR 0110 §2: on the FIRST preset change after this fix, topics stamped
   // with the old preset's defaultShape become null (one commit/Undo step,
@@ -686,8 +686,8 @@ export function MindmapStudio() {
   const [sharedRecipientVisit] = useState<boolean>(() => typeof window !== "undefined" && window.location.hash.startsWith("#map="));
   const [shareSavedNotice, setShareSavedNotice] = useState(false);
   useEffect(() => { if (!shareSavedNotice) return; const id = setTimeout(() => setShareSavedNotice(false), 6000); return () => clearTimeout(id); }, [shareSavedNotice]);
-  // Recent changes never auto-opens on first load (any version/device);
-  // it opens only manually from Settings (recent-changes-open button).
+  // Recent changes auto-shows once per version only after onboarding
+  // settles (see effect below); it also opens manually from Settings.
   // The seen-stamp write on close is kept for manual-close bookkeeping.
   const [recentChangesOpen, setRecentChangesOpen] = useState<boolean>(false);
   const closeRecentChanges = useCallback(() => {
@@ -698,6 +698,21 @@ export function MindmapStudio() {
       /* private mode: dialog simply reappears next load */
     }
   }, [recentChangesStampNow]);
+  // Audit A-1/B-1 (onboarding-2026-12-13): Recent changes must never cover a
+  // first-run onboarding card. Defer the once-per-version auto-show until
+  // onboarding is done/dismissed (step === "done", incl. Skip-all/absorbed
+  // welcome) or the user already has a non-sample map (never onboarded).
+  // Shared-link recipients keep the whole-visit deferral (above).
+  const onboardingSettled = obState.step === "done" || lib.entries.some((e) => e.id !== "sample" && !e.trashedAt);
+  const rcAutoTriedRef = useRef(false);
+  useEffect(() => {
+    if (rcAutoTriedRef.current || sharedRecipientVisit || !onboardingSettled) return;
+    rcAutoTriedRef.current = true;
+    let stored: string | null = null;
+    try { stored = parseRecentChangesSeen(window.localStorage.getItem(RECENT_CHANGES_SEEN_KEY)); } catch { stored = null; }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot deferred Recent changes after onboarding settles
+    if (shouldShowRecentChanges(stored, recentChangesStampNow, true)) setRecentChangesOpen(true);
+  }, [onboardingSettled, sharedRecipientVisit, recentChangesStampNow]);
   const t = STR[ui];
   const {
     activeHint, dismissHint, endCrosslinkEpisode,
@@ -1063,6 +1078,11 @@ export function MindmapStudio() {
     } catch { /* machine load failure leaves state untouched */ }
     finally { obBusyRef.current = false; }
   }, [setTheme, choosePresetWithNormalization, setGuideOpen]);
+  const setObCollapsedPersisted = useCallback((v: boolean) => {
+    setObCollapsed(v);
+    const next = { ...obStateRef.current, collapsed: v };
+    obStateRef.current = next; setObState(next); saveOnboarding(next);
+  }, []);
   useEffect(() => { obStateRef.current = obState; }, [obState]);
 
   const pomodoroCommitRef = useRef(commit);
@@ -4078,6 +4098,7 @@ export function MindmapStudio() {
                   }}
                 >
                   <span>{t.obReplay}</span>
+                  <span className="km-ob-replay-note" data-testid="onboarding-replay-confirm">{t.obReplayConfirm}</span>
                 </button>
                 <>
                 <span className="km-sep km-seph" aria-hidden="true" />
@@ -5616,7 +5637,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         </div>
       ) : null}
       {viewerImageSrc ? <ImageViewer src={viewerImageSrc} alt={t.viewImageFull} closeLabel={t.closeImageViewer} onClose={() => setViewerImageSrc(null)} /> : null}
-      {recentChangesOpen ? (
+      {recentChangesOpen && onboardingSettled ? (
         <RecentChangesDialog t={t} lang={ui} version={recentChangesVersion} build={recentChangesBuild} onClose={closeRecentChanges} />
       ) : null}
       {paletteOpen ? (
@@ -5691,7 +5712,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           lang={ui}
           mismatch={stylesheetMismatch}
           collapsed={obCollapsed}
-          onCollapsedChange={setObCollapsed}
+          onCollapsedChange={setObCollapsedPersisted}
           onEvent={(ev) => void runObEvent(ev)}
           onPickEasy={() => setEasyRead(true)}
         />

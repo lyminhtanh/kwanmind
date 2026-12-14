@@ -52,6 +52,9 @@ test("happy path theme->stylesheet->sample->firstMap->done applies choices", asy
   assert.equal(s.step, "stylesheet");
   assert.equal(s.themeChoice, "light");
   s = await runOnboarding(s, { type: "PICK_STYLESHEET", id: "night" }, services);
+  assert.equal(s.step, "stylesheet"); // live preview only, no auto-advance
+  assert.equal(s.stylesheetChoice, "night");
+  s = await runOnboarding(s, { type: "NEXT" }, services);
   assert.equal(s.step, "sample");
   s = await runOnboarding(s, { type: "OPEN_SAMPLE" }, services);
   assert.equal(s.step, "firstMap");
@@ -61,6 +64,14 @@ test("happy path theme->stylesheet->sample->firstMap->done applies choices", asy
   assert.equal(s.firstMapStarted, true);
   assert.deepEqual(calls.map((c) => c.kind), ["theme", "stylesheet", "openSample", "startFirstMap"]);
   assert.equal(ONBOARDING_KEY, "kwanmind.onboarding.v1");
+});
+
+test("collapsed flag round-trips through serialize/restore; absent defaults false", () => {
+  const s = { ...initialOnboarding("vi"), step: "stylesheet", collapsed: true };
+  assert.equal(restoreOnboarding(serializeOnboarding(s)).state.collapsed, true);
+  const legacy = { ...initialOnboarding("vi"), step: "theme" };
+  delete legacy.collapsed;
+  assert.equal(restoreOnboarding(JSON.stringify({ v: 1, state: legacy })).state.collapsed, false);
 });
 
 test("system theme, skip clears choice, cancel marks remaining skipped without undoing choices", async () => {

@@ -12,7 +12,10 @@ test("first run: theme step visible, Light persists, skip-all finishes", async (
   await expect(card).toBeVisible();
   await expect(card).toHaveAttribute("data-step", "theme");
   const close = page.getByTestId("onboarding-close");
-  await expect(close).toHaveText("Đóng");
+  await expect(close).toHaveText("Thu nhỏ");
+  await expect(page.getByTestId("onboarding-step")).toHaveText("Bước 1/4");
+  // Recent changes must not cover first-run onboarding (audit A-1/B-1).
+  await expect(page.getByTestId("recent-changes-dialog")).toHaveCount(0);
   const box = await close.boundingBox();
   expect(box?.height).toBeGreaterThanOrEqual(48);
 
@@ -66,6 +69,42 @@ test("mobile 360x740: stylesheet card fits viewport, presets scroll inside, Next
   await page.mouse.click(356, 300);
   await expect(card).toBeVisible();
   await expect(page.getByTestId("onboarding-bar")).toHaveCount(0);
+
+  // The explicit worded Close collapses to the labelled >=48px bar (never a
+  // silent loss), and tapping the bar reopens the same step.
+  await page.getByTestId("onboarding-close").click();
+  const bar = page.getByTestId("onboarding-bar");
+  await expect(bar).toBeVisible();
+  await expect(bar).toContainText("chạm để mở");
+  const barBox = await bar.boundingBox();
+  expect(barBox?.height).toBeGreaterThanOrEqual(48);
+  expect(barBox!.x + barBox!.width).toBeLessThanOrEqual(360);
+  await bar.click();
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAttribute("data-step", "stylesheet");
+});
+
+test("mobile 390x844 + 360x740: every step fits, no horizontal overflow", async ({ page }) => {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    const card = page.getByTestId("onboarding-card");
+    await expect(card).toBeVisible();
+    const advance = ["onboarding-next", "onboarding-skip", "onboarding-skip"];
+    for (let i = 0; i < 4; i++) {
+      const box = await card.boundingBox();
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+      if (i < advance.length) {
+        await page.getByTestId(advance[i]).click();
+      }
+    }
+  }
 });
 
 test("corrupt onboarding state resets without crashing", async ({ page }) => {
@@ -82,4 +121,41 @@ test("user with own map never sees onboarding on fresh onboarding state", async 
   await page.reload();
   // Sample-only library: card shows (consistency anchor for the guard).
   await expect(page.getByTestId("onboarding-card")).toBeVisible();
+});
+
+test("closing mid-onboarding persists collapsed across reload", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("onboarding-card")).toBeVisible();
+  await page.getByTestId("onboarding-close").click();
+  await expect(page.getByTestId("onboarding-bar")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("onboarding-bar")).toBeVisible();
+  await expect(page.getByTestId("onboarding-card")).toHaveCount(0);
+  const collapsed = await page.evaluate(() => JSON.parse(localStorage.getItem("kwanmind.onboarding.v1") ?? "{}").state.collapsed);
+  expect(collapsed).toBe(true);
+  await page.getByTestId("onboarding-bar").click();
+  await expect(page.getByTestId("onboarding-card")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("onboarding-card")).toBeVisible();
+});
+
+test("picking a stylesheet stays on step with visible selection, Next advances, Back keeps selection", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByTestId("onboarding-card");
+  await expect(card).toBeVisible();
+  await page.getByTestId("onboarding-next").click();
+  await expect(card).toHaveAttribute("data-step", "stylesheet");
+  const firstPreset = page.locator("[data-testid^='onboarding-preset-']").first();
+  const testId = await firstPreset.getAttribute("data-testid");
+  const id = testId!.replace("onboarding-preset-", "");
+  await expect(page.getByTestId(`onboarding-preset-swatch-${id}`)).toBeVisible();
+  await firstPreset.click();
+  await expect(card).toHaveAttribute("data-step", "stylesheet");
+  await expect(firstPreset).toHaveClass(/km-ob-btn-selected/);
+  await expect(page.getByTestId(`onboarding-preset-check-${id}`)).toBeVisible();
+  await page.getByTestId("onboarding-next").click();
+  await expect(card).toHaveAttribute("data-step", "sample");
+  await page.getByTestId("onboarding-back").click();
+  await expect(card).toHaveAttribute("data-step", "stylesheet");
+  await expect(firstPreset).toHaveClass(/km-ob-btn-selected/);
 });

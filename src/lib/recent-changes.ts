@@ -83,12 +83,17 @@ export function recentChangesSeenStamp(version: string, build = ""): string {
 }
 
 /**
- * Auto-show is retired: the dialog never opens by itself on first load,
- * regardless of stored stamp / version bump. It opens only manually
- * from Settings. Kept returning false so any existing call site stays safe.
+ * Show once per version, but never before onboarding settles (audit
+ * A-1/B-1 onboarding-2026-12-13): a first-run user finishes/dismisses
+ * onboarding first; the dialog then appears once per version. A build-only
+ * change within the same version does not re-show it.
  */
-export function shouldShowRecentChanges(_storedStamp: string | null, _currentStamp: string): boolean {
-  return false;
+export function shouldShowRecentChanges(storedStamp: string | null, currentStamp: string, onboardingDone = true): boolean {
+  if (!onboardingDone) return false;
+  const cur = currentStamp.trim().split(" (")[0]?.trim();
+  if (!cur) return false;
+  const stored = storedStamp?.trim().split(" (")[0]?.trim();
+  return stored !== cur;
 }
 
 export function parseRecentChangesSeen(raw: string | null): string | null {
