@@ -66,6 +66,42 @@ test("mobile 360x740: stylesheet card fits viewport, presets scroll inside, Next
   await page.mouse.click(356, 300);
   await expect(card).toBeVisible();
   await expect(page.getByTestId("onboarding-bar")).toHaveCount(0);
+
+  // The explicit worded Close collapses to the labelled >=48px bar (never a
+  // silent loss), and tapping the bar reopens the same step.
+  await page.getByTestId("onboarding-close").click();
+  const bar = page.getByTestId("onboarding-bar");
+  await expect(bar).toBeVisible();
+  await expect(bar).toContainText("chạm để mở");
+  const barBox = await bar.boundingBox();
+  expect(barBox?.height).toBeGreaterThanOrEqual(48);
+  expect(barBox!.x + barBox!.width).toBeLessThanOrEqual(360);
+  await bar.click();
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAttribute("data-step", "stylesheet");
+});
+
+test("mobile 390x844 + 360x740: every step fits, no horizontal overflow", async ({ page }) => {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    const card = page.getByTestId("onboarding-card");
+    await expect(card).toBeVisible();
+    const advance = ["onboarding-next", "onboarding-skip", "onboarding-skip"];
+    for (let i = 0; i < 4; i++) {
+      const box = await card.boundingBox();
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+      if (i < advance.length) {
+        await page.getByTestId(advance[i]).click();
+      }
+    }
+  }
 });
 
 test("corrupt onboarding state resets without crashing", async ({ page }) => {
