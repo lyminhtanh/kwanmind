@@ -25,6 +25,8 @@ interface Props {
   onCollapsedChange?: (collapsed: boolean) => void;
   wide900?: boolean;
   zoomLevel?: number;
+  onGuide?: () => void;
+  guideOpen?: boolean;
 }
 
 function FitIcon() {
@@ -65,6 +67,8 @@ export function Dock({
   onCollapsedChange,
   wide900 = false,
   zoomLevel = 1,
+  onGuide,
+  guideOpen = false,
 }: Props) {
   const [zoomOpen, setZoomOpen] = useState(false);
   const undoReason = undoDisabled ? t.undoNoneReason : null;
@@ -73,7 +77,7 @@ export function Dock({
   // ADR 0104 lát 3 (supersedes the ADR 0060 two-row narrow layout): on
   // narrow screens the dock is ONE row — Undo/Redo/Fit/Hide/Root stay
   // visible, the detail level moves into the "…" popover with zoom.
-  const narrowDock = narrow480;
+  const narrowDock = narrow480 && easy;
   // PO-M2 (ADR 0123): narrow dock is ONE priority row — Hoàn tác / Vừa khung /
   // Thu phóng / Ẩn thanh công cụ. Redo, Root and the detail level move into
   // the Thu phóng popover so nothing is lost and no edit/delete sits on row 2.
@@ -233,6 +237,7 @@ export function Dock({
           <span className="km-docklab">{t.rootShort}</span>
         </button>
         )}
+        {!easy && onGuide ? <button className="km-dock-guide" aria-label={t.guideAssistant} title={t.guideAssistant} aria-pressed={guideOpen} onClick={onGuide}><span className="km-docklab">{t.guideShort}</span></button> : null}
         <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><span className="km-docklab" aria-hidden="true">{t.hideToolbar}</span></button>
       </div>
     </div>

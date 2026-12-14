@@ -6,6 +6,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: this spec asserts the ON layout
       sessionStorage.setItem("seeded-welcome-seen", "1");
     }
   });
@@ -23,7 +24,7 @@ test("wide desktop (ADR 0062): Trình bày on header, Bố cục in ⋯→Hiển
   await expect(page.locator("header .km-lockbtn")).toBeVisible();
   await expect(page.locator("header .km-railbtn")).toHaveCount(0);
   await expect(page.locator("header .km-focusbtn")).toHaveCount(0);
-  await expect(page.locator(".km-dock .km-scaleval")).toContainText("%");
+  await expect(page.locator(".km-dock .km-seg").first()).toBeVisible(); // ADR 0131 ON: zoom seg in dock; % readout is OFF-only (test below)
   await expect(page.locator(".km-dock-more")).toHaveCount(0);
   // Bố cục via ⋯ row → Hiển thị subpage; choosing a layout marks it on.
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
@@ -50,7 +51,7 @@ test("1000px (ADR 0062): compact header — lock stays (ADR 0061), no focus/rail
   await expect(page.locator(".km-lockbtn")).toBeVisible();
   await expect(page.locator(".km-focusbtn")).toHaveCount(0);
   await expect(page.locator(".km-railbtn")).toHaveCount(0);
-  await expect(page.locator(".km-guidebtn .km-easy-label")).toBeHidden();
+  await expect(page.locator(".km-guidebtn .km-easy-label")).toBeVisible(); // ADR 0131 ON: guide label stays visible (hidden is OFF-only, test below)
   await expect(page.locator("header .km-presentbtn")).toBeVisible();
   // ADR 0064/0067: clean cloud shows the word "Mây" but no short status badge at 1000px.
   await expect(page.locator(".km-cloudbadge")).toBeHidden();
@@ -63,7 +64,7 @@ test("900px (ADR 0062): compact header, Zoom in dock, no header overflow", async
   await page.goto("/");
   await expect(page.locator(".km-cloudbtn .km-easy-label")).toHaveCount(0);
   await expect(page.locator("header").getByRole("button", { name: "Bố cục" })).toHaveCount(0);
-  await expect(page.locator(".km-dock .km-scaleval")).toContainText("%");
+  await expect(page.locator(".km-dock .km-seg").first()).toBeVisible(); // ADR 0131 ON seg
   await expect(page.locator(".km-dock-more")).toHaveCount(0);
   await expect(page.locator(".km-cloudbadge")).toBeHidden();
   await expect(page.locator(".km-cloudword")).toBeVisible();
@@ -82,4 +83,14 @@ test("first run shows onboarding instead of the welcome line (ADR 0111 supersede
   await page.reload();
   await expect(page.getByTestId("onboarding-card")).toBeVisible();
   await expect(page.locator(".km-welcome")).toHaveCount(0);
+});
+
+test("OFF layout (ADR 0131): dock zoom % readout + guide label hidden at 1000px", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "off"));
+  await page.reload();
+  await expect(page.locator(".km-dock .km-scaleval")).toContainText("%");
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await expect(page.locator(".km-guidebtn .km-easy-label")).toBeHidden();
 });

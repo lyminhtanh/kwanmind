@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); }); // ADR 0131: this spec asserts the ON layout
+
 // New-user onboarding (ADR 0111): first run shows the card at step theme;
 // picking Light persists kwanmind.theme=light; Skip-all finishes and the
 // card never returns; corrupt state resets without crashing.

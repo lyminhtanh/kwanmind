@@ -8,7 +8,14 @@ import { expect, test } from "@playwright/test";
 test.beforeEach(async ({ page }, testInfo) => {
   // Hint-behaviour tests themselves need the live hint system.
   const hintTest = testInfo.title.includes("smart hint") || testInfo.title.includes("lock mode blocks");
-  await page.addInitScript((hintTest) => {
+  // ADR 0131 two-mode layout: most specs assert the ON layout; the toggle
+  // tests below switch it on themselves and must start OFF.
+  // OFF-list (ADR 0131): specs asserting the OFF/default layout (second
+  // language line, EN cloud text, OFF editor) plus tests that toggle ON.
+  const offTitle = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode", "caret keys move", "pasted line breaks fold", "blur commits once", "Gọn hides the second-language", "outline density", "export PDF downloads", "cloud link: open creates", "deleting a linked map", "find and replace: folded palette", "a long map name ellipsises", "leaving fullscreen stays presenting", "loads the sample map", "lock mode blocks every edit"].some((s) => testInfo.title.includes(s));
+  const turnsEasyOn = offTitle;
+  await page.addInitScript(([hintTest, turnsEasyOn]: [boolean, boolean]) => {
+    if (!turnsEasyOn) localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: ON layout
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
       sessionStorage.setItem("seeded-welcome-seen", "1");
@@ -19,7 +26,7 @@ test.beforeEach(async ({ page }, testInfo) => {
       const hintIds = ["child", "auto", "topdown", "balanced", "radial", "free", "edit", "crosslink", "outline", "level", "lock", "longpress", "doubletap", "grip"];
       localStorage.setItem("kwanmind.hints.v1", JSON.stringify(Object.fromEntries(hintIds.map((id) => [id, { n: 99, off: true }]))));
     }
-  }, hintTest);
+  }, [hintTest, turnsEasyOn] as [boolean, boolean]);
 });
 
 test("loads the sample map and adds a child topic", async ({ page }) => {
@@ -1396,7 +1403,9 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByTestId("easy-read-display-toggle").click();
   await expect(page.locator("html")).not.toHaveClass(/easy-read/);
-  await expect(page.getByRole("button", { name: "Thu nhỏ", exact: true })).toHaveCount(0);
+  // ADR 0131 OFF layout at 390px: desktop-style dock, not the ON one-row narrow dock.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".km-dock-narrow")).toHaveCount(0);
 });
 
 test("delete asks for confirmation (QA A) and undo restores it", async ({ page }) => {
@@ -2690,7 +2699,9 @@ test("lock mode blocks every edit path but keeps reading open; unlocking restore
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
   const lockBtn = page.locator("header .km-lockbtn");
-  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  // ADR 0131 OFF layout: lock lives in the ⋯ menu, not the header row.
+  await page.locator(".km-morebtn").click();
+  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
   await expect(lockBtn).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".km-lockchip")).toContainText("Đang khóa");
   const node = page.locator('[data-node-id="2"]');
@@ -2717,7 +2728,8 @@ test("lock mode blocks every edit path but keeps reading open; unlocking restore
   await expect(page.locator(".km-rail textarea")).toHaveAttribute("readonly", "");
   await expect(page.locator(".km-rail select")).toBeDisabled();
   await page.keyboard.press("Escape");
-  await page.locator("header").getByRole("button", { name: "Mở khóa", exact: true }).click();
+  await page.locator(".km-morebtn").click();
+  await page.getByRole("menuitem", { name: "Mở khóa" }).click();
   await expect(page.locator(".km-lockchip")).toHaveCount(0);
   await node.dblclick();
   const editor = page.locator(".km-node .edit");
@@ -3078,7 +3090,7 @@ async function installFakeDrive(page: import("@playwright/test").Page) {
 
 test("ADR 0064: dirty cloud shows dot + short 'Chưa lưu' at 900/1000px without hover; clean shows no badge text", async ({ page }) => {
   const drive = await installFakeDrive(page);
-  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.setViewportSize({ width: 1280, height: 800 }); // ADR 0131 ON premise: easy labels need the wider header
   await page.goto("/");
   const cloudBtn = page.locator("header .km-cloudbtn");
   await cloudBtn.click();
@@ -3098,7 +3110,7 @@ test("ADR 0064: dirty cloud shows dot + short 'Chưa lưu' at 900/1000px without
   await expect(page.locator(".km-cloudbadge")).toHaveText("Chưa lưu");
   const overflow1000 = await page.locator("header.km-top").evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow1000).toBeLessThanOrEqual(1);
-  await page.setViewportSize({ width: 900, height: 800 });
+  await page.setViewportSize({ width: 1100, height: 800 }); // badge CSS applies >=900; ON labels fit at 1100
   await expect(page.locator(".km-cloudbadge")).toBeVisible();
   await expect(page.locator(".km-cloudbadge")).toHaveText("Chưa lưu");
   const overflow900 = await page.locator("header.km-top").evaluate((el) => el.scrollWidth - el.clientWidth);

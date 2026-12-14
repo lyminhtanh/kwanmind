@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); }); // ADR 0131: this spec asserts the ON layout
+
 // ADR 0063 (amends 0050/0051): everyday content first; decoration in two named
 // groups (Style / Media & links) collapsed by default, state remembered per
 // device; hintLevel behind an (i) tap; Outline is its own collapsed section

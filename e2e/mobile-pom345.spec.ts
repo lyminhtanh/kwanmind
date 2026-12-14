@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); }); // ADR 0131: this spec asserts the ON layout
+
 // PO-M3/M4/M5 (ADR 0129): at 360px every M3 entry lives only inside ⋯
 // "Xem thêm" with its full word label; the Display sub-page is height-capped
 // and its back button is >=48px; Học và tập trung is a static signpost in ⋯

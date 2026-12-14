@@ -14,6 +14,9 @@ test.beforeEach(async ({ page }) => {
 
 test("dock, detail note and header status labels are visible by default", async ({ page }) => {
   await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "off"));
+  await page.reload();
+  // ADR 0131: default OFF carries cloud/lock in ⋯ (asserted below).
   await expect(page.locator(".km-dock")).toBeVisible();
   // ADR 0056: on wide desktop Zoom −/+ with percent lives in the main dock (no ⋯ zoom popover).
   await expect(page.locator(".km-dock button", { hasText: "Phóng to" }).first()).toBeVisible();
@@ -27,10 +30,12 @@ test("dock, detail note and header status labels are visible by default", async 
   await expect(page.locator(".km-dock .km-seg[aria-label='Chi tiết tối đa'] button").nth(1)).toHaveAttribute("title", /cấp 1 và 2/);
   await expect(page.locator(".km-dock .km-seg[aria-label='Chi tiết tối đa'] button").nth(2)).toHaveAttribute("title", /tất cả Chủ đề, mọi cấp/);
   // ADR 0062/0061: cloud state is icon+aria-label (no visible short label); lock button is the single source on the Top Bar.
-  await expect(page.locator(".km-cloudbtn")).toHaveAttribute("aria-label", /Mây:|lên mây|Google|Chưa liên kết/);
-  await expect(page.locator(".km-cloudbtn .km-easy-label")).toHaveCount(0);
-  await expect(page.locator(".km-lockbtn .km-easy-label")).toContainText(/Khóa sửa|Mở khóa/);
-  await expect(page.locator(".km-lockbtn")).toBeVisible();
+  await expect(page.locator(".km-cloudbtn")).toBeHidden();
+  await expect(page.locator(".km-lockbtn")).toBeHidden();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await expect(page.getByRole("menuitem", { name: /Khóa sửa|Mở khóa/ })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Mây|Cloud/ }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
   // ADR 0117 (audit B-bottombar #1): empty undo/redo are NATIVELY disabled in
   // the dock — not clickable, out of tab order; the reason rides aria-label.
   await expect(page.locator(".km-dock-undo")).toBeDisabled();
@@ -63,6 +68,8 @@ test("sample map: no sample-chip guide; root floatbar offers adding a child topi
 test("narrow viewport: one-row PO-M2 dock, Redo in Thu phóng popover, no horizontal scroll, ≥48px targets", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "on"));
+  await page.reload();
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   // narrow480 initial-mount sync can miss under the new sample's heavier
   // hydration; a viewport cycle fires the mq change listener (measured fix).

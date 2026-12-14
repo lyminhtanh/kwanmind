@@ -21,7 +21,7 @@ for (const w of [360, 390]) {
     await page.setViewportSize({ width: w, height: 740 });
     // Premise: capped depth (Chi tiet=2), the pre-Full-default state this QA
     // ran under; app default is now Full (3).
-    await page.addInitScript(() => localStorage.setItem("kwanmind.maxLevel.v1", "2"));
+    await page.addInitScript(() => { localStorage.setItem("kwanmind.maxLevel.v1", "2"); localStorage.setItem("kwanmind.easyRead", "on"); }); // ADR 0131: narrow dock is the ON layout
     await openPanel(page);
     // Mount-time narrow480 sync does not always land when the viewport is
     // set before first mount (pre-existing useViewport behaviour, not this
@@ -75,6 +75,7 @@ test("desktop: % opens shared zoom popover with 100%; zoom-in steps x1.2 from fi
 });
 
 test("undo restores from stored history on first load after reload", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); // ADR 0131: ON layout
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();

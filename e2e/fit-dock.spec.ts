@@ -18,6 +18,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: this spec asserts the ON layout
       sessionStorage.setItem("seeded-welcome-seen", "1");
     }
   });
@@ -29,7 +30,7 @@ for (const vp of [{ width: 1200, height: 800 }, { width: 360, height: 740 }]) {
     await page.goto("/");
     await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
     await expect(page.locator(".km-dock")).toBeVisible();
-    await page.locator(".km-dock-fit").click();
+    await page.getByRole("button", { name: /Vừa khung/ }).first().click(); // ADR 0131 ON: Fit lives in the zoom seg (no .km-dock-fit class)
     await page.waitForTimeout(600);
     await lowestNodeClearOfDock(page);
   });
@@ -73,7 +74,7 @@ test("collapse dock keeps Undo/Redo clickable, expand restores (ADR 0067)", asyn
   // Undo/Redo are real visible buttons in the pill (enabled once stack non-empty).
   await expect(page.locator(".km-dock-collapsed .km-dock-undo")).toBeVisible();
   await page.getByRole("button", { name: /Hiện thanh công cụ/ }).click();
-  await expect(page.locator(".km-dock-fit")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Vừa khung/ }).first()).toBeVisible(); // ADR 0131 ON seg
 });
 
 test("Về gốc centres root at current zoom; disabled with reason when centred (ADR 0067)", async ({ page }) => {

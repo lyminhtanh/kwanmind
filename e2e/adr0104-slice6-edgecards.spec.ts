@@ -9,6 +9,7 @@ test.setTimeout(120_000);
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: this spec asserts the ON layout
     // Premise: capped depth (Chi tiet=2) so parent/child sit opposite edges;
     // the app default is now Full (3) -- opted into explicitly here.
     localStorage.setItem("kwanmind.maxLevel.v1", "2");

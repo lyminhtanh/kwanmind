@@ -313,6 +313,18 @@ export function MindmapStudio() {
   const [ioOpen, setIoOpen] = useState(false);
   const [ioInitialTab, setIoInitialTab] = useState<"file" | "cloud" | "share">("file");
   const [libOpen, setLibOpen] = useState(false);
+  const [easyOffHint, setEasyOffHint] = useState(false);
+  const prevEasyRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    const prev = prevEasyRef.current;
+    prevEasyRef.current = easyRead;
+    if (prev === true && !easyRead) {
+      let seen = false;
+      try { seen = window.localStorage.getItem("kwanmind.easyOffHintSeen") === "1"; } catch { seen = true; }
+      if (!seen) window.setTimeout(() => setEasyOffHint(true), 0);
+    }
+  }, [easyRead]);
+  const dismissEasyOffHint = () => { setEasyOffHint(false); try { window.localStorage.setItem("kwanmind.easyOffHintSeen", "1"); } catch { /* pref only */ } };
   // EU v5 flow6: rename the open Bản đồ straight from the topbar name,
   // through the same renameMap path the Thư viện uses.
   const [topRenameDraft, setTopRenameDraft] = useState<string | null>(null);
@@ -4267,6 +4279,21 @@ export function MindmapStudio() {
                       <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id={locked ? "unlock" : "lock"} size={18} /></span>{locked ? t.unlockEditing : t.lockEditing}
                     </button>
                   ) : null}
+                  {!easyRead ? (<>
+                    <button role="menuitem" className="km-togrow km-offmodeitem" data-testid="more-easy-read-off" aria-pressed={false} onClick={() => { setEasyRead(true); closeMore(); }}>
+                      <span className="km-togrow-main"><span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="text" size={18} /></span><span className="km-togrow-label">{t.easyRead}</span></span>
+                      <span aria-hidden="true" className="km-togglepill">{t.easyReadOff}</span>
+                    </button>
+                    <button role="menuitem" onClick={() => { setMorePage("display"); requestAnimationFrame(() => backBtnRef.current?.focus()); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="display" size={18} /></span><span>{t.themeAuto}</span><span aria-hidden="true">{"›"}</span>
+                    </button>
+                    <button role="menuitem" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id={locked ? "unlock" : "lock"} size={18} /></span>{locked ? t.unlockEditing : t.lockEditing}
+                    </button>
+                    <button role="menuitem" className="km-offmodeitem" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="cloud" size={18} cloudState={activeCloudStatus} /></span>{`${t.cloudWord} — ${cloudStatusLabel}`}
+                    </button>
+                  </>) : null}
                   <button role="menuitem" className="km-menu-narrowonly" aria-pressed={easyRead} onClick={() => { closeMore(); setEasyRead(!easyRead); }}>
                     <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="text" size={18} /></span>{`${t.easyRead} — ${easyRead ? t.easyReadOn : t.easyReadOff}`}
                   </button>
@@ -4284,6 +4311,9 @@ export function MindmapStudio() {
       )}
       {easyRead && narrow480 ? (
         <div className="km-easymorehint" data-testid="easy-more-hint" role="note">{t.easyMoreHint}</div>
+      ) : null}
+      {easyOffHint && !easyRead ? (
+        <div className="km-easymorehint km-easyoffhint" data-testid="easy-off-hint" role="status"><span>{t.easyOffHint}</span><button type="button" onClick={dismissEasyOffHint} aria-label={t.obClose}>{t.obClose}</button></div>
       ) : null}
 
       <section className="km-section" aria-label="Kwanmind studio">
@@ -5701,6 +5731,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
           collapsed={obCollapsed}
           onCollapsedChange={setObCollapsedPersisted}
           onEvent={(ev) => void runObEvent(ev)}
+          onPickEasy={() => setEasyRead(true)}
         />
       ) : null}
       {showWelcome ? (
@@ -5764,6 +5795,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onCollapsedChange={setDockCollapsed}
         wide900={!narrow}
         zoomLevel={zoomLevel}
+        onGuide={() => setGuideOpen((v) => !v)}
+        guideOpen={guideOpen}
       />
       {historyOpen && HistoryPanelComp ? (
         <HistoryPanelComp t={t} session={session} mapName={active.name} persistFailed={histPersistFailed} onJump={jumpHistory}
