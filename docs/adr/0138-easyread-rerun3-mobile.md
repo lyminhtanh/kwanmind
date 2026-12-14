@@ -26,15 +26,17 @@ extends ADR 0134/0135 layer yield to user-opened layers.
    the one/two-row dock), wraps text inside `100vw − space-sm*2`, and keeps
    ≥48px height — the explanation text is never clipped by the viewport edge
    or covered by dock buttons.
-4. **Onboarding/welcome state hydrates after mount, never in the initializer.**
-   `welcomeSeen`, `obState` and `obCollapsed` previously read localStorage in
-   `useState` initializers: the server rendered defaults while a returning
-   client rendered the stored step → React hydration text mismatch (#418) on
-   every reload once `kwanmind.onboarding.v1` existed. They now start from
-   the server snapshot (not-seen / `initialOnboarding("vi")` idle / expanded)
-   and load the stored value in a mount-once effect (welcome absorption
-   included); the onboarding START effect waits for that hydration. No console
-   suppression anywhere.
+4. **Onboarding/welcome state re-applies the stored snapshot after mount.**
+   `welcomeSeen`, `obState` and `obCollapsed` read localStorage in their
+   initializers (the server renders defaults while a returning client renders
+   the stored step → React hydration text mismatch (#418) on every reload once
+   `kwanmind.onboarding.v1` existed). A mount-once effect now re-applies the
+   stored snapshot (welcome absorption included) one tick after mount, and the
+   onboarding START effect waits for that hydration. The initializers stay
+   synchronous on purpose: deferring the state itself was bisected to reset
+   the library session on first render (stored undo history lost after reload,
+   e2e `dock-qa-fix` "undo restores…"), so the tick re-applies rather than
+   replaces. No console suppression anywhere.
 
 ## Invariants
 

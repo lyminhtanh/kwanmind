@@ -345,17 +345,17 @@ export function MindmapStudio() {
   const [defFocused, setDefFocused] = useState(false);
   // First-open welcome line (ADR 0049): device-local seen state, separate from hint counts.
   const [pendingMoveConfirm, setPendingMoveConfirm] = useState<null | {topicName:string;targetName:string;kind:"canvas";drop:{ids:number[];targetId:number|null;dx:number;dy:number;free:boolean;reorderBeforeId:number|null}} | {topicName:string;targetName:string;kind:"outline";id:number;targetId:number}>(null);
-  // ADR 0138 §4 (React #418): welcome/onboarding state must NOT be read from
-  // localStorage in the first-render initializer — the server renders the
-  // defaults while a returning client renders the stored step, which is a
-  // hydration text mismatch on every reload. Start from the server snapshot
-  // (not seen / idle / expanded) and hydrate once after mount (the pattern
-  // NotePanel's dueToday already uses).
-  const [welcomeSeen, setWelcomeSeen] = useState<boolean>(false);
+  // ADR 0138 §4 (React #418): the deferred tick below re-applies the stored
+  // snapshot after mount so SSR/first-paint text matches the server snapshot.
+  // The initializers stay synchronous on purpose: mount effects that read
+  // welcome/onboarding must see stored values on first render — deferring the
+  // state itself was observed to reset the library session (undo history lost
+  // after reload, ADR 0138 §4 bisect).
+  const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => { try { return welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY)); } catch { return false; } });
   // New-user onboarding (PO-O1..O10, ADR 0111): absorbs the ADR 0049 welcome
   // seen-state on first load (PO-O10) — a seen welcome never re-shows the flow.
-  const [obState, setObState] = useState<OnboardingState>(() => initialOnboarding("vi"));
-  const [obCollapsed, setObCollapsed] = useState(false);
+  const [obState, setObState] = useState<OnboardingState>(() => loadOnboarding().state);
+  const [obCollapsed, setObCollapsed] = useState(() => loadOnboarding().state.collapsed === true);
   const [obHydrated, setObHydrated] = useState(false);
   const obStartRef = useRef<((loaded: OnboardingState) => void) | null>(null);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot mount hydration from device storage (ADR 0138 §4)

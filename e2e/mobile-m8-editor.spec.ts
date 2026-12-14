@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); }); // ADR 0131: this spec asserts the ON layout
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { localStorage.setItem("kwanmind.easyRead", "on"); if (!sessionStorage.getItem("fresh-user")) { sessionStorage.setItem("fresh-user", "1"); localStorage.removeItem("kwanmind.onboarding.v1"); localStorage.removeItem("kwanmind.welcome.v1"); } }); }); // ADR 0131 ON layout; ADR 0138: seed is returning-user — fresh premise explicit
 
 // M8 (qa-fullapp-2026-12-13/M8-core-flow): mobile surface fixes at 360px —
 // (1) canvas editor buttons >=48px on-screen and the row stays inside the
