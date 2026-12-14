@@ -17,6 +17,10 @@ async function dismissOverlays(page: Page) {
   if (await chipClose.isVisible().catch(() => false)) await chipClose.click();
 }
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); // ADR 0131: ON layout
+});
+
 test("right-click a canvas node opens the shared floatbar command list at the cursor, Esc closes and refocuses the node", async ({ page }) => {
   await page.goto("/");
   const node = page.locator('[data-node-id="2"]');

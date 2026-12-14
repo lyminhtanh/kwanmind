@@ -1,4 +1,4 @@
-# 0130 — Easy Read as a two-mode layout switch
+# 0131 — Easy Read as a two-mode layout switch
 
 Status: Accepted (PO-E1..E6, 2026-12-14). Amends ADR 0066 and ADR 0123 as below; does not rewrite them.
 

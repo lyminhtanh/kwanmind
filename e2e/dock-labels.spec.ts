@@ -14,7 +14,9 @@ test.beforeEach(async ({ page }) => {
 
 test("dock, detail note and header status labels are visible by default", async ({ page }) => {
   await page.goto("/");
-  // ADR 0130: default OFF carries cloud/lock in ⋯ (asserted below).
+  await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "off"));
+  await page.reload();
+  // ADR 0131: default OFF carries cloud/lock in ⋯ (asserted below).
   await expect(page.locator(".km-dock")).toBeVisible();
   // ADR 0056: on wide desktop Zoom −/+ with percent lives in the main dock (no ⋯ zoom popover).
   await expect(page.locator(".km-dock button", { hasText: "Phóng to" }).first()).toBeVisible();

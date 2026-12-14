@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// ADR 0130 PO-E1..E6: Easy Read = two-mode layout switch on html.easy-read.
+// ADR 0131 PO-E1..E6: Easy Read = two-mode layout switch on html.easy-read.
 const seed = (easy: string) => () => {
   try {
     localStorage.setItem("kwanmind.easyRead", easy);
@@ -13,6 +13,8 @@ test("OFF desktop: right zone only Present+More visible, one Assistant (dock), s
   await page.addInitScript(seed("off"));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "off"));
+  await page.reload();
   await expect(page.locator("html")).not.toHaveClass(/easy-read/);
   await expect(page.locator(".km-topright .km-easybtn")).toBeHidden();
   await expect(page.locator(".km-topright .km-cloudbtn")).toBeHidden();
@@ -43,6 +45,8 @@ test("OFF mobile 360: dock wraps, Assistant + detail buttons inside viewport", a
   await page.addInitScript(seed("off"));
   await page.setViewportSize({ width: 360, height: 720 });
   await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "off"));
+  await page.reload();
   await expect(page.locator(".km-dock-guide")).toBeVisible();
   const boxes = await page.locator(".km-dock-guide, .km-dock .km-detailcol button").evaluateAll((els) =>
     els.map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width }; }),

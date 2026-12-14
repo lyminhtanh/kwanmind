@@ -1076,7 +1076,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-rc-close { position: sticky; bottom: 0; }
 }
 
-/* ADR 0130 PO-E1..E6: OFF (compact) layout branch. ON rules above unchanged. */
+/* ADR 0131 PO-E1..E6: OFF (compact) layout branch. ON rules above unchanged. */
 html:not(.easy-read) .km-top { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; }
 html:not(.easy-read) .km-top .km-seg { justify-self: center; }
 html:not(.easy-read) .km-topright { justify-self: end; margin-left: 0; }

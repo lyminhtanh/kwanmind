@@ -19,7 +19,7 @@ test("header shortcut toggles Easy Read with word pill, in Map and Outline", asy
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   const btn = shortcut(page);
-  // ADR 0130: in OFF the switch lives in ⋯; the header shortcut is the ON layout.
+  // ADR 0131: in OFF the switch lives in ⋯; the header shortcut is the ON layout.
   await expect(btn).toBeHidden();
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByTestId("more-easy-read-off")).toBeVisible();
