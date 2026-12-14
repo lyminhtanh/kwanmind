@@ -4,7 +4,18 @@
     {
       "origin": "http://127.0.0.1:3210",
       "localStorage": [
-        { "name": "kwanmind.recentChanges.seen.v1", "value": "{\"stamp\":\"1.4.1\"}" }
+        {
+          "name": "kwanmind.recentChanges.seen.v1",
+          "value": "{\"stamp\":\"1.4.1\"}"
+        },
+        {
+          "name": "kwanmind.onboarding.v1",
+          "value": "{\"v\": 1, \"state\": {\"v\": 1, \"step\": \"done\", \"completed\": [\"theme\", \"stylesheet\", \"sample\", \"firstMap\"], \"skipped\": [], \"themeChoice\": null, \"stylesheetChoice\": null, \"sampleViewed\": true, \"sampleDismissed\": false, \"firstMapStarted\": true, \"history\": [], \"error\": null, \"collapsed\": false, \"lang\": \"vi\"}}"
+        },
+        {
+          "name": "kwanmind.welcome.v1",
+          "value": "{\"seen\": \"dismissed\", \"at\": \"seed\"}"
+        }
       ]
     }
   ]

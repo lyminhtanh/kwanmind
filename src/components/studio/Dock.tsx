@@ -180,7 +180,7 @@ export function Dock({
                 {zoomPop}
               </span>
             ) : null}
-            <button aria-label={t.fitTip} title={t.fitTip} onClick={onFit}>
+            <button className="km-zoomfit" aria-label={t.fitTip} title={t.fitTip} onClick={onFit}>
               <FitIcon />
               <span className="km-docklab">{t.fit}</span>
             </button>
