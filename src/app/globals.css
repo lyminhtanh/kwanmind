@@ -893,7 +893,7 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
   .km-narrow-clouddot { display: inline-flex; align-items: center; flex: none; margin-left: -4px; }
 .km-narrow-clouddot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; }
   .km-guidefab { min-width: var(--control-min); height: var(--control-min); /* PO-M2/ADR 0123: pill FAB with the word "Trợ lý" sits just above the one-row dock (~110px incl. wrapper), never over dock/panel. */ }
-  html.easy-read .km-guidefab { bottom: calc(var(--space-xs) * 3.5 + var(--control-min) * 4 + var(--space-md) + env(safe-area-inset-bottom, 0px)); }
+  html.easy-read .km-guidefab { bottom: calc(var(--space-xs) * 3.5 + var(--control-min) * 5 + var(--space-md) + env(safe-area-inset-bottom, 0px)); } /* ADR 0138 §1: OFF fit icon-only shortened the OFF dock, but the wrapped easy dock at ≤480 is ~247px — FAB must clear its top edge, not overlap it */
 }
 
 /* Synthesis #8: at ≤380px stack the Easy-read label over its pill so both words fit the header. */

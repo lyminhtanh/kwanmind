@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); }); // ADR 0131: this spec asserts the ON layout
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { localStorage.setItem("kwanmind.easyRead", "on"); if (!sessionStorage.getItem("ob-fresh")) { sessionStorage.setItem("ob-fresh", "1"); localStorage.removeItem("kwanmind.onboarding.v1"); localStorage.removeItem("kwanmind.welcome.v1"); } }); }); // ADR 0131 ON layout; ADR 0138: seed is a returning user (onboarding done) — this spec needs the fresh-user premise explicit
 
 // New-user onboarding (ADR 0111): first run shows the card at step theme;
 // picking Light persists kwanmind.theme=light; Skip-all finishes and the
