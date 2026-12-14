@@ -41,10 +41,19 @@ test.describe("M8 mobile editor/floatbar/welcome at 360px", () => {
       await expect(welcome).toHaveCount(0);
     }
 
-    // (3) Header save state is visible WORD text at 360px.
+    // (3) ADR 0135 §4: ON at <=480px hides the header save cluster (width goes
+    // to the title; save state stays visible via the floating saved chip).
+    // The save WORD text is still in the header DOM, just not visible here.
     const saveText = page.locator(".km-header-save-text");
-    await expect(saveText).toBeVisible();
+    await expect(page.locator(".km-top .km-header-save")).toBeHidden();
     await expect(saveText).toContainText(/Đã lưu|Saved/);
+
+    // A once-per-version Recent-changes dialog may auto-show on an older seed;
+    // close it if present so it never intercepts the node click below.
+    const recentClose = page.getByRole("button", { name: /^Close$|^Đóng$/ }).last();
+    if ((await recentClose.count()) > 0 && (await recentClose.first().isVisible().catch(() => false))) {
+      await recentClose.first().click().catch(() => {});
+    }
 
     // Select a child topic -> floatbar appears with word labels (2).
     await page.locator(".km-node").nth(1).click();
