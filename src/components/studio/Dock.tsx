@@ -78,6 +78,9 @@ export function Dock({
   // narrow screens the dock is ONE row — Undo/Redo/Fit/Hide/Root stay
   // visible, the detail level moves into the "…" popover with zoom.
   const narrowDock = narrow480 && easy;
+  // ADR 0132 (audit B #3/#5): OFF at ≤480px gets the same −/Fit/+ zoom
+  // segmented as ON desktop, so row 2 is Undo/Redo + Thu phóng −/Vừa khung/+.
+  const offNarrow = narrow480 && !easy;
   // PO-M2 (ADR 0123): narrow dock is ONE priority row — Hoàn tác / Vừa khung /
   // Thu phóng / Ẩn thanh công cụ. Redo, Root and the detail level move into
   // the Thu phóng popover so nothing is lost and no edit/delete sits on row 2.
@@ -166,7 +169,7 @@ export function Dock({
           <span className="km-docklab">{t.redone}</span>
         </button>
         )}
-        {(mini || easy) && !narrowDock ? (
+        {((mini || easy) && !narrowDock) || offNarrow ? (
           <div className="km-seg" role="group" aria-label={t.zoomGroup}>
             <button aria-label={t.zoomOut} onClick={onZoomOut}>
               <span aria-hidden="true">{"−"}</span><span className="km-docklab">{t.zoomOut}</span>
@@ -238,6 +241,7 @@ export function Dock({
         </button>
         )}
         {!easy && onGuide ? <button className="km-dock-guide" aria-label={t.guideAssistant} title={t.guideAssistant} aria-pressed={guideOpen} onClick={onGuide}><span className="km-docklab">{t.guideShort}</span></button> : null}
+        {!easy ? <span className="km-dock-break" aria-hidden="true" /> : null}
         <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><span className="km-docklab" aria-hidden="true">{t.hideToolbar}</span></button>
       </div>
     </div>

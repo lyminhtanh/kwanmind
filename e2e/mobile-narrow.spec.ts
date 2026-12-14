@@ -7,6 +7,7 @@ test.use({ hasTouch: true, isMobile: true });
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: ON layout
+    localStorage.setItem("kwanmind.recentChanges.seen.v1", JSON.stringify({ stamp: "1.4.1" })); // ADR 0132: keep once-per-version dialog out of layout tests
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
       sessionStorage.setItem("seeded-welcome-seen", "1");
@@ -54,8 +55,8 @@ test("narrow 360px: visible entries, FAB above dock, input font, node height (AD
   await expect(more).toBeVisible();
   await expect(more.locator(".km-easy-label")).toBeHidden();
   const moreBox = await more.boundingBox();
-  expect(moreBox!.width).toBe(44);
-  expect(moreBox!.height).toBe(44);
+  expect(moreBox!.width).toBeGreaterThanOrEqual(48);
+  expect(moreBox!.height).toBeGreaterThanOrEqual(48);
 
   // Audit B-mobile: no horizontal overflow at 360px, welcome is a bottom card <=38dvh.
   const overflow = await page.evaluate(() => ({
@@ -137,8 +138,8 @@ test("audit B-mobile 360x740: floatbar inside viewport, drawer min(92vw,360px), 
   const moreBtn = drawer.locator(".km-libmore").first();
   if ((await moreBtn.count()) > 0) {
     const mBox = await moreBtn.boundingBox();
-    expect(mBox!.width).toBe(44);
-    expect(mBox!.height).toBe(44);
+    expect(mBox!.width).toBeGreaterThanOrEqual(48);
+    expect(mBox!.height).toBeGreaterThanOrEqual(48);
   }
   await page.keyboard.press("Escape");
   const doc = await page.evaluate(() => document.documentElement.scrollWidth);
