@@ -118,4 +118,6 @@ test("minimap visible shrunk at 360px after zoom (ADR 0104 slice 5 supersedes AD
   const box = await page.locator("[data-km-minimap]").boundingBox();
   if (!box) throw new Error("minimap missing");
   expect(box.width).toBeLessThanOrEqual(130);
+  // ADR 0138/E3: right edge stays inside the viewport (right-anchored).
+  expect(box.x + box.width).toBeLessThanOrEqual(360);
 });

@@ -21,14 +21,22 @@ test("ON desktop 1440x900: guidebtn one-line worded, Library single visible labe
   const measureGuide = () => page.locator(".km-guidebtn .km-easy-label").evaluate((el) => {
     const btn = el.closest("button")!;
     const r = btn.getBoundingClientRect();
-    return { w: r.width, h: r.height, lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight || "20")) };
+    const lr = el.getBoundingClientRect();
+    const svg = btn.querySelector("svg");
+    const sr = svg?.getBoundingClientRect();
+    return { w: r.width, h: r.height, lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight || "20")), labelH: lr.height, iconBeside: !!sr && sr.right <= lr.left + 1 && Math.abs(sr.top - lr.top) < Math.max(sr.height, lr.height) };
   });
   await expect.poll(async () => (await measureGuide()).w, { timeout: 10000 }).toBeGreaterThan(64);
   const guide = await measureGuide();
   expect(guide.h).toBeGreaterThanOrEqual(48);
+  expect(guide.h).toBeLessThanOrEqual(56);
   expect(guide.lines).toBe(1);
+  expect(guide.iconBeside).toBe(true);
   await expect(page.locator(".km-libwrap > button .km-libwrap-short")).toBeHidden();
   await expect(page.locator(".km-libwrap > button .km-libwrap-full")).toBeVisible();
+  await expect(page.locator(".km-libwrap > button")).toHaveAttribute("aria-label", /Thư viện|Library/);
+  const visibleLabels = await page.locator(".km-libwrap > button .km-easy-label:visible").count();
+  expect(visibleLabels).toBe(1);
   await expect(page.locator(".km-dock .km-scaleval-btn")).toBeVisible();
   await expect(page.locator(".km-dock .km-scaleval-btn")).toContainText("%");
 });
