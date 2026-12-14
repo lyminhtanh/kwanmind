@@ -15,6 +15,9 @@ async function openCanvas(page: import("@playwright/test").Page) {
       if (/Đóng|Đã hiểu|Bắt đầu|Close|Got it/.test(t)) (b as HTMLElement).click();
     });
   });
+  // Dismiss first-run onboarding (its card covers the centred node on mobile);
+  // same pattern as mobile-m8-editor.spec.ts. Unrelated to node editing.
+  await page.getByTestId("onboarding-skip-all").click({ timeout: 3000 }).catch(() => undefined);
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click({ timeout: 3000 }).catch(() => undefined);
   const node = page.locator('[data-node-id="3"]');
   await node.waitFor({ timeout: 15000 });
