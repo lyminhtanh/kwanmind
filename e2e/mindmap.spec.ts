@@ -1403,9 +1403,9 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByTestId("easy-read-display-toggle").click();
   await expect(page.locator("html")).not.toHaveClass(/easy-read/);
-  // ADR 0131 OFF layout: popovers closed, no word-labelled zoom-out button.
+  // ADR 0131 OFF layout at 390px: desktop-style dock, not the ON one-row narrow dock.
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Thu nhỏ", exact: true })).toHaveCount(0);
+  await expect(page.locator(".km-dock-narrow")).toHaveCount(0);
 });
 
 test("delete asks for confirmation (QA A) and undo restores it", async ({ page }) => {
