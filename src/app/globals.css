@@ -1075,13 +1075,17 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 /* Verify-B mobile residuals: Present bar must wrap inside 360/390 (Exit never
    clipped), and the header More button stays a >=48px / 17px target. */
 @media (max-width: 640px) {
-  .km-present-bar { width: calc(100vw - var(--space-md) * 2); max-width: calc(100vw - var(--space-md) * 2); box-sizing: border-box; max-height: calc(100dvh - var(--space-xl) * 2 - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
-  .km-present-meta { flex-wrap: nowrap; white-space: nowrap; justify-content: center; text-align: center; min-width: 0; }
+  .km-present-bar { width: calc(100vw - var(--space-md) * 2); max-width: calc(100vw - var(--space-md) * 2); box-sizing: border-box; max-height: calc(100dvh - var(--space-xl) * 2 - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; flex-wrap: wrap; column-gap: var(--space-xs); padding: var(--space-xs) var(--space-sm) calc(var(--space-xs) + 4px); }
+  .km-present-meta { flex-wrap: nowrap; white-space: nowrap; justify-content: flex-start; text-align: left; min-width: 0; flex: none; order: 1; }
   .km-present-bar .km-present-meta .km-mapname, .km-present-meta > span:last-child { display: none; }
   .km-present-meta > * { min-width: 0; overflow-wrap: anywhere; }
-  .km-present-controls { flex-wrap: wrap; width: 100%; }
-  .km-present-controls button { flex: 0 1 auto; }
-  .km-present-controls button.km-present-exit { flex: 1 1 auto; }
+  /* ADR 0141: progress shares the meta row; all controls (incl. Exit) share
+     one row at 360px instead of Exit dropping to its own row (140px bar). */
+  .km-present-progress { order: 2; flex: 1 1 auto; width: auto; height: 4px; margin-top: 0; align-self: center; }
+  .km-present-controls { flex-wrap: nowrap; width: 100%; order: 3; flex: 1 1 100%; gap: var(--space-xs); }
+  .km-present-controls button { flex: 1 1 0; min-width: var(--control-min); min-height: var(--control-min); padding-inline: calc(var(--space-xs) / 2); gap: calc(var(--space-xs) / 2); }
+  .km-present-controls button .km-easy-label { white-space: normal; overflow-wrap: anywhere; }
+  .km-present-controls button.km-present-exit { flex: 1 1 0; }
   .km-share-readonly .km-top .km-morebtn { min-width: var(--control-min); min-height: var(--control-min); width: auto; height: auto; padding-inline: var(--space-sm); }
   .km-share-readonly .km-top .km-morebtn .km-easy-label, .km-share-readonly .km-top .km-morebtn .km-more-label { display: block; font-size: var(--text-easy); }
   .km-share-readonly .km-top .km-mapname, .km-share-readonly .km-top .km-mapname-btn, .km-share-readonly .km-top .km-mapname-text { min-width: 0; }

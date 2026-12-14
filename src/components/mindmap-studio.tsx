@@ -1680,7 +1680,8 @@ export function MindmapStudio() {
     // hint line (max-width 180px, hidden <=560px) so the rendered right edge
     // lands 16px inside the visible stage even when the hint drives the width.
     const cardW = Math.max(model.width, !minimapHintSeen && mmMax.maxW > 96 ? 180 : 0) + 26;
-    return { model, w: cardW, left: stageView.x + stageView.w - cardW, top: stageView.y + 8 };
+    // ADR 0141: keep a 16px right gap to the stage/viewport edge (was flush 0px).
+    return { model, w: cardW, left: Math.max(stageView.x, stageView.x + stageView.w - cardW - 16), top: stageView.y + 8 };
   })();
   // ADR 0104 slice 6 (§8): edge cards for the SELECTED topic only, gated on an
   // explicit pick (fbArmedId — no pick yet, no cards, §8.1/Q7). Pan keeps zoom
@@ -1872,11 +1873,15 @@ export function MindmapStudio() {
       bounds = boundsOfSized(sizedVisible.filter((_, i) => ids.has(visible[i].id)));
     }
     if (!bounds) return;
+    // ADR 0141: reserve the present bar's occupied bottom strip (its top edge
+    // to the viewport bottom) so framed step nodes never sit under the bar.
+    const barEl = typeof document !== "undefined" ? document.querySelector(".km-present-bar") : null;
+    const barStrip = barEl ? Math.max(0, stage.getBoundingClientRect().bottom - barEl.getBoundingClientRect().top) + 28 : 0;
     const insets = {
       left: FIT_INSETS.left + 48,
       top: FIT_INSETS.top + 48,
       right: FIT_INSETS.right + 48,
-      bottom: FIT_INSETS.bottom + 48,
+      bottom: FIT_INSETS.bottom + 48 + barStrip,
     };
     const fit = fitView(bounds, { width: stage.clientWidth, height: stage.clientHeight }, insets);
     const zoom = Math.min(2, Math.max(fit.zoom)); // ADR 0071: fit floor, not manual 0.3
