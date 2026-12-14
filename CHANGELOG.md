@@ -6,6 +6,21 @@ Mọi thay đổi đáng chú ý của Kwanmind được ghi lại ở đây, th
 
 ## [Unreleased] — Chưa phát hành
 
+## [1.4.1] — 2026-12-14
+
+### Tính năng mới và thay đổi đáng chú ý
+
+- **Mặt mobile PO-M3/M4/M5 + trần 640px (ADR 0129, #532)** — sub-page Hiển thị
+  trần 640px, khoá bề mặt ⋯ ở 360px theo phiên PO mobile.
+- **Nút ô sửa >=48px, chữ Đã lưu mobile, thẻ Welcome vừa 360px (#534)** — editor
+  actions giữ trong node ở 48px thật, nhãn bằng chữ, floatbar một hàng.
+- **Segmented EN|VI trong Ngăn chi tiết (#530)** — luôn chọn được ngôn ngữ định
+  nghĩa EN/VI trên bản đồ đơn ngôn ngữ, kèm regression e2e breadcrumb.
+- **Phím Dàn ý + Jump to Map focus an toàn (#531)** — click hàng Dàn ý focus hàng
+  cho Enter/F2/mũi tên; Jump tập trung node đích mà không cướp focus từ editor đang mở.
+- **Kéo-thả cảm ứng + dẫn hướng bàn phím (#533)** — hold+slide reparent bằng chạm
+  và điều hướng cây bằng bàn phím (QA A7/A5/A8), cùng các sửa test tương ứng.
+
 ## [1.4.0] — 2026-12-13
 
 ### Tính năng mới và thay đổi đáng chú ý
