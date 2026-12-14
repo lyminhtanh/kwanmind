@@ -4034,7 +4034,7 @@ export function MindmapStudio() {
                       ["dark", t.themeDark],
                       ] as [ThemeMode, string][]
                   ).map(([value, label]) => (
-                    <button key={value} className={theme === value ? "on" : ""} aria-pressed={theme === value} onClick={() => setTheme(value)}>
+                    <button key={value} className={theme === value ? "on" : ""} aria-pressed={theme === value} title={label} onClick={() => setTheme(value)}>
                       {label}
                     </button>
                   ))}
