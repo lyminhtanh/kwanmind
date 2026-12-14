@@ -174,6 +174,12 @@ export function Dock({
             <button aria-label={t.zoomOut} onClick={onZoomOut}>
               <span aria-hidden="true">{"−"}</span><span className="km-docklab">{t.zoomOut}</span>
             </button>
+            {easy && !narrow480 ? (
+              <span className="km-popwrap">
+                <button ref={zoomBtnRef} className="km-scaleval km-scaleval-btn" aria-label={`${t.zoomGroup} · ${Math.round(zoomLevel * 100)}%`} title={`${t.zoomGroup} · ${Math.round(zoomLevel * 100)}%`} aria-expanded={zoomOpen} onClick={() => setZoomOpen((v) => !v)}>{Math.round(zoomLevel * 100)}%</button>
+                {zoomPop}
+              </span>
+            ) : null}
             <button aria-label={t.fitTip} title={t.fitTip} onClick={onFit}>
               <FitIcon />
               <span className="km-docklab">{t.fit}</span>

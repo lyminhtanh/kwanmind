@@ -703,7 +703,7 @@ html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }
 .km-main.presenting .km-rail { display: none; }
 .km-presenting-hidden-bar { opacity: 0; pointer-events: none; }
 .km-node.present-target { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--accent); z-index: 2; }
-.km-node.present-dim { opacity: 0.25; }
+.km-node.present-dim { opacity: 0.9; }
 .km-pickerlab { font-size: var(--text-xs, 0.75rem); line-height: 1.15; overflow-wrap: anywhere; }
 .km-present-hintstrip { position: fixed; left: 50%; transform: translateX(-50%); bottom: env(safe-area-inset-bottom, 0px); z-index: var(--z-pop); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-bottom: none; border-radius: var(--radius-panel) var(--radius-panel) 0 0; padding: 2px var(--space-md); font-size: var(--text-sm); opacity: 0.85; pointer-events: none; max-width: 96vw; box-sizing: border-box; white-space: normal; text-align: center; overflow-wrap: anywhere; }
 .km-present-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); display: flex; flex-direction: column; gap: var(--space-xs); align-items: center; max-width: min(720px, 96vw); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-sm) var(--space-md); transition: opacity 0.2s ease; }
@@ -1133,8 +1133,9 @@ html:not(.easy-read) .km-dock-guide { white-space: nowrap; }
   html:not(.easy-read) .km-top .km-header-save-text { display: none; }
 }
 /* Audit C #12: in Trinh bay, out-of-step nodes keep readable primary text (ADR 0134). */
-.km-main.presenting .km-node.branch-out { opacity: 0.8; }
-.km-main.presenting .km-node.branch-ancestor { opacity: 0.9; }
+/* ADR 0135/C6: 0.9/0.95 keeps Toy-room primary text >=7:1 blended over canvas (0.8 measured 6.2-7.7). */
+.km-main.presenting .km-node.branch-out { opacity: 0.9; }
+.km-main.presenting .km-node.branch-ancestor { opacity: 0.95; }
 /* Audit C #7: row action buttons stay on their own surface over the selected tint. */
 .km-ol li.km-ol-sel button { background: var(--bg); border: 1px solid var(--line); }
 
@@ -1216,3 +1217,18 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
   html:not(.easy-read) .km-top .km-mapname, html:not(.easy-read) .km-top .km-mapname-btn, html:not(.easy-read) .km-top .km-mapname-text { min-width: 0; }
   html:not(.easy-read) .km-top .km-seg { flex: none; flex-wrap: nowrap; }
 }
+
+/* ADR 0135 (audit A-desktop rerun V5/N1/N2/N3): desktop ⋯ popover ceiling
+   follows the measured topbar (--km-top-h), inner scroll only; worded ON
+   header buttons size to their label on one line; Library shows ONE visible
+   label; Display-page theme pills ellipsise inside the pill, never spill. */
+.km-top .km-displaypop { max-height: calc(100dvh - var(--km-top-h, 64px) - var(--space-md) * 2); box-sizing: border-box; }
+.km-top .km-libwrap > button .km-libwrap-short { display: none; }
+@media (max-width: 480px) {
+  html.easy-read .km-top .km-libwrap > button .km-libwrap-short { display: block; }
+}
+@media (min-width: 721px) {
+  html.easy-read .km-top .km-guidebtn { width: auto; flex: none; white-space: nowrap; padding-inline: var(--space-md); }
+  html.easy-read .km-top .km-guidebtn .km-easy-label { display: block; white-space: nowrap; font-size: var(--text-easy); }
+}
+.km-displaypop .km-popseg button { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
