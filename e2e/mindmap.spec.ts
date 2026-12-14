@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   // tests below switch it on themselves and must start OFF.
   // OFF-list (ADR 0131): specs asserting the OFF/default layout (second
   // language line, EN cloud text, OFF editor) plus tests that toggle ON.
-  const offTitle = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode", "caret keys move", "pasted line breaks fold", "blur commits once", "Gọn hides the second-language", "outline density", "export PDF downloads", "cloud link: open creates", "deleting a linked map", "find and replace: folded palette", "a long map name ellipsises", "leaving fullscreen stays presenting"].some((s) => testInfo.title.includes(s));
+  const offTitle = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode", "caret keys move", "pasted line breaks fold", "blur commits once", "Gọn hides the second-language", "outline density", "export PDF downloads", "cloud link: open creates", "deleting a linked map", "find and replace: folded palette", "a long map name ellipsises", "leaving fullscreen stays presenting", "loads the sample map", "lock mode blocks every edit"].some((s) => testInfo.title.includes(s));
   const turnsEasyOn = offTitle;
   await page.addInitScript(([hintTest, turnsEasyOn]: [boolean, boolean]) => {
     if (!turnsEasyOn) localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: ON layout
@@ -1349,7 +1349,8 @@ test("locked map disables icon picker buttons and changing the icon is a no-op",
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Không gắn", exact: true })).toBeDisabled();
   await page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true }).click({ force: true });
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveAttribute("title", "Quan trọng");
-  await page.locator("header").getByRole("button", { name: "Mở khóa", exact: true }).click();
+  await page.locator(".km-morebtn").click();
+  await page.getByRole("menuitem", { name: "Mở khóa" }).click();
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true })).toBeEnabled();
 });
 
@@ -1404,7 +1405,7 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await page.getByTestId("easy-read-display-toggle").click();
   await expect(page.locator("html")).not.toHaveClass(/easy-read/);
   // ADR 0131 OFF layout: easy-only text-step controls are gone (icon chrome).
-  await expect(page.getByRole("button", { name: "Tăng cỡ chữ" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tăng cỡ chữ" })).toBeHidden();
 });
 
 test("delete asks for confirmation (QA A) and undo restores it", async ({ page }) => {
@@ -2698,7 +2699,9 @@ test("lock mode blocks every edit path but keeps reading open; unlocking restore
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
   const lockBtn = page.locator("header .km-lockbtn");
-  await page.locator("header").getByRole("button", { name: "Khóa sửa" }).click();
+  // ADR 0131 OFF layout: lock lives in the ⋯ menu, not the header row.
+  await page.locator(".km-morebtn").click();
+  await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
   await expect(lockBtn).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".km-lockchip")).toContainText("Đang khóa");
   const node = page.locator('[data-node-id="2"]');
