@@ -311,6 +311,8 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-backbtn { min-height: var(--control-min); width: 100%; text-align: left; margin-bottom: var(--space-sm); }
 .km-main:has(.km-zoompop) .km-dockw { z-index: calc(var(--z-sheet) + 1); }
 .km-main:has(.km-zoompop) .km-ob-card, .km-main:has(.km-zoompop) .km-ob-bar { display: none; }
+/* ADR 0140: onboarding also yields under ⋯/display popovers and any .km-pop peer */
+.km-main:has(.km-displaypop) .km-ob-card, .km-main:has(.km-displaypop) .km-ob-bar, .km-main:has(.km-pop) .km-ob-card, .km-main:has(.km-pop) .km-ob-bar, .km-main:has(.km-recentchanges) .km-ob-card, .km-main:has(.km-recentchanges) .km-ob-bar { display: none; }
 .km-zoompop { position: fixed; left: auto; right: 14px; top: auto; bottom: 86px; width: max-content; min-width: 170px; z-index: var(--z-pop); }
 .km-helpwrap { position: fixed; inset: 0; z-index: var(--z-help); display: grid; place-items: center; padding: var(--space-lg); }
 .km-helpscrim { position: absolute; inset: 0; background: var(--scrim-strong); border-radius: 0; padding: 0; min-height: 0; }
@@ -710,14 +712,15 @@ html.easy-read .km-libfolder, html.easy-read .km-libentry { min-height: 48px; }
 .km-node.present-dim { opacity: 0.9; }
 .km-pickerlab { font-size: var(--text-xs, 0.75rem); line-height: 1.15; overflow-wrap: anywhere; }
 .km-present-hintstrip { position: fixed; left: 50%; transform: translateX(-50%); bottom: env(safe-area-inset-bottom, 0px); z-index: var(--z-pop); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-bottom: none; border-radius: var(--radius-panel) var(--radius-panel) 0 0; padding: 2px var(--space-md); font-size: var(--text-sm); opacity: 0.85; pointer-events: none; max-width: 96vw; box-sizing: border-box; white-space: normal; text-align: center; overflow-wrap: anywhere; }
-.km-present-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); display: flex; flex-direction: row; flex-wrap: wrap; gap: var(--space-xs) var(--space-sm); align-items: center; justify-content: center; max-width: min(720px, 96vw); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-sm) var(--space-md); transition: opacity 0.2s ease; }
-.km-present-meta { display: flex; align-items: center; gap: var(--space-md); font-size: var(--text-sm); white-space: nowrap; }
-.km-present-meta .km-mapname { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; }
-.km-present-progress { order: 3; flex: 1 1 100%; width: 100%; height: calc(var(--space-xs) / 2); border-radius: var(--radius-pill); background: var(--chip); overflow: hidden; }
+.km-present-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); display: flex; flex-direction: row; flex-wrap: wrap; gap: 2px var(--space-sm); align-items: center; justify-content: center; width: min(980px, 97vw); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-xs) var(--space-md) calc(var(--space-xs) + 4px); transition: opacity 0.2s ease; }
+.km-present-meta { display: flex; align-items: center; gap: var(--space-sm); font-size: var(--text-sm); white-space: nowrap; min-width: 0; flex: 0 1 auto; overflow: hidden; max-width: 240px; }
+.km-present-meta > span { overflow: hidden; text-overflow: ellipsis; }
+.km-present-meta .km-mapname { max-width: 140px; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.km-present-progress { order: 3; flex: 1 1 100%; width: 100%; height: 4px; margin-top: -2px; border-radius: var(--radius-pill); background: var(--chip); overflow: hidden; }
 .km-present-progress > span { display: block; height: 100%; background: var(--accent); }
-.km-present-controls { display: flex; gap: var(--space-sm); align-items: center; justify-content: center; }
-.km-present-controls button { min-width: var(--control-min); min-height: var(--control-min); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
-.km-present-controls button.km-present-exit { min-width: calc(var(--control-min) * 2); min-height: calc(var(--control-min) * 1.5); padding: var(--space-sm) var(--space-md); font-weight: 700; }
+.km-present-controls { display: flex; gap: var(--space-xs); align-items: center; justify-content: center; flex-wrap: nowrap; }
+.km-present-controls button { min-width: var(--control-min); min-height: var(--control-min); display: flex; flex-direction: row; align-items: center; justify-content: center; gap: var(--space-xs); white-space: nowrap; padding-inline: var(--space-xs); }
+.km-present-controls button.km-present-exit { min-width: var(--control-min); min-height: var(--control-min); padding: var(--space-xs) var(--space-sm); font-weight: 700; }
 .km-present-notes { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--control-min) * 2 + var(--space-md) * 2 + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); width: min(640px, 94vw); max-height: 30vh; overflow: auto; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-md); font-size: var(--text-base); }
 html.easy-read .km-present-notes { font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
 .km-present-end { position: fixed; top: calc(var(--space-xl) + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: var(--z-pop); display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: var(--shadow); padding: var(--space-lg); max-width: 92vw; text-align: center; }
@@ -1073,7 +1076,8 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
    clipped), and the header More button stays a >=48px / 17px target. */
 @media (max-width: 640px) {
   .km-present-bar { width: calc(100vw - var(--space-md) * 2); max-width: calc(100vw - var(--space-md) * 2); box-sizing: border-box; max-height: calc(100dvh - var(--space-xl) * 2 - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
-  .km-present-meta { flex-wrap: wrap; white-space: normal; justify-content: center; text-align: center; min-width: 0; }
+  .km-present-meta { flex-wrap: nowrap; white-space: nowrap; justify-content: center; text-align: center; min-width: 0; }
+  .km-present-bar .km-present-meta .km-mapname, .km-present-meta > span:last-child { display: none; }
   .km-present-meta > * { min-width: 0; overflow-wrap: anywhere; }
   .km-present-controls { flex-wrap: wrap; width: 100%; }
   .km-present-controls button { flex: 0 1 auto; }
@@ -1127,7 +1131,7 @@ html:not(.easy-read) .km-dock-guide { white-space: nowrap; }
 }
 /* PO-E5 OFF desktop minimap card top-right (existing tokens, existing gated render) */
 @media (min-width: 721px) {
-  html:not(.easy-read) .km-minimap { top: var(--space-md); right: var(--space-md); }
+  html:not(.easy-read) .km-minimap { top: var(--space-md); right: auto; }
 }
 @media (max-width: 720px) {
   html:not(.easy-read) .km-top { gap: var(--space-xs); padding-inline: var(--space-xs); }
