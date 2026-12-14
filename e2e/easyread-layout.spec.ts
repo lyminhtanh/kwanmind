@@ -100,6 +100,8 @@ test("ADR0135 OFF mobile 360: scrim covers viewport, Library >=48, zoom labels h
   await page.addInitScript(seed("off"));
   await page.setViewportSize({ width: 360, height: 720 });
   await page.goto("/"); await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "off")); await page.reload();
+  // ADR 0138 §4: post-mount hydration tick — wait for the header to settle before measuring.
+  await expect(page.locator(".km-libwrap > button:not(.km-drawerscrim)").first()).toBeVisible();
   const libBox = await page.locator(".km-libwrap > button:not(.km-drawerscrim)").first().boundingBox();
   expect(libBox && libBox.width >= 48 && libBox.height >= 48).toBeTruthy();
   await page.setViewportSize({ width: 1000, height: 720 }); await page.waitForTimeout(400); await page.setViewportSize({ width: 360, height: 720 });
