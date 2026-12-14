@@ -10,7 +10,10 @@ test.beforeEach(async ({ page }, testInfo) => {
   const hintTest = testInfo.title.includes("smart hint") || testInfo.title.includes("lock mode blocks");
   // ADR 0131 two-mode layout: most specs assert the ON layout; the toggle
   // tests below switch it on themselves and must start OFF.
-  const turnsEasyOn = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode"].some((s) => testInfo.title.includes(s));
+  // OFF-list (ADR 0131): specs asserting the OFF/default layout (second
+  // language line, EN cloud text, OFF editor) plus tests that toggle ON.
+  const offTitle = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode", "caret keys move", "pasted line breaks fold", "blur commits once", "Gọn hides the second-language", "outline density", "export PDF downloads", "cloud link: open creates", "deleting a linked map", "find and replace: folded palette", "a long map name ellipsises", "lock mode blocks every edit", "dirty cloud shows dot", "leaving fullscreen stays presenting"].some((s) => testInfo.title.includes(s));
+  const turnsEasyOn = offTitle;
   await page.addInitScript(([hintTest, turnsEasyOn]: [boolean, boolean]) => {
     if (!turnsEasyOn) localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: ON layout
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
@@ -1400,7 +1403,8 @@ test("easy-to-read mode persists with text step, labels dock, single language, s
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await page.getByTestId("easy-read-display-toggle").click();
   await expect(page.locator("html")).not.toHaveClass(/easy-read/);
-  await expect(page.getByRole("button", { name: "Thu nhỏ", exact: true })).toHaveCount(0);
+  // ADR 0131 OFF layout: zoom-out keeps its aria-label but carries no text label.
+  await expect(page.getByRole("button", { name: "Thu nhỏ", exact: true })).toHaveText("");
 });
 
 test("delete asks for confirmation (QA A) and undo restores it", async ({ page }) => {
