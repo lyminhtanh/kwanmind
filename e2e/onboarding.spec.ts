@@ -214,3 +214,51 @@ test("finish via first-map: guide opens and Recent changes stays hidden until gu
   await expect(page.locator(".km-guidefab")).toBeVisible();
   await expect(page.getByTestId("recent-changes-dialog")).toBeVisible();
 });
+
+test("mobile stylesheet: scroll hint visible, swatch enlarged, collapsed bar anchored low", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  const card = page.getByTestId("onboarding-card");
+  await expect(card).toBeVisible();
+  // Distinct skip labels (re-audit C #2).
+  await expect(page.getByTestId("onboarding-skip")).toContainText("Bỏ qua bước này");
+  await expect(page.getByTestId("onboarding-skip-all")).toContainText("Bỏ qua tất cả");
+  await page.getByTestId("onboarding-next").click();
+  await expect(card).toHaveAttribute("data-step", "stylesheet");
+  await expect(page.getByTestId("onboarding-presets-scroll-hint")).toBeVisible();
+  await expect(page.getByTestId("onboarding-presets-scroll-hint")).toContainText("Cuộn để xem thêm");
+  const sw = await page.getByTestId("onboarding-preset-swatch-bright-white").boundingBox();
+  expect(sw!.width).toBeGreaterThanOrEqual(34);
+  expect(sw!.height).toBeGreaterThanOrEqual(34);
+  await page.getByTestId("onboarding-close").click();
+  const bar = page.getByTestId("onboarding-bar");
+  await expect(bar).toBeVisible();
+  const bb = await bar.boundingBox();
+  // Anchored to bottom area, not mid-screen (was y≈428 at 740h).
+  expect(bb!.y + bb!.height).toBeGreaterThan(740 - 140);
+});
+
+test("replay requires confirm: cancel keeps progress, confirm restarts", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("onboarding-skip-all").click();
+  await expect(page.getByTestId("onboarding-card")).toHaveCount(0);
+  const before = await page.evaluate(() => localStorage.getItem("kwanmind.onboarding.v1"));
+  // Recent changes auto-shows after onboarding settles on this build; dismiss it first.
+  const rc = page.getByTestId("recent-changes-dialog");
+  if (await rc.isVisible().catch(() => false)) await rc.getByRole("button", { name: "Đóng" }).first().click();
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click(); await page.getByRole("menuitem", { name: "Hiển thị" }).click();
+  await page.getByTestId("onboarding-replay").click();
+  // Confirm step appears BEFORE any reset.
+  await expect(page.getByTestId("onboarding-replay-confirm")).toBeVisible();
+  await expect(page.getByTestId("onboarding-replay-confirm")).toContainText("Tiến trình cũ sẽ bị xóa");
+  await expect(page.getByTestId("onboarding-replay-no")).toBeVisible();
+  const yesBox = await page.getByTestId("onboarding-replay-yes").boundingBox();
+  expect(yesBox!.height).toBeGreaterThanOrEqual(48);
+  await page.getByTestId("onboarding-replay-no").click();
+  await expect(page.getByTestId("onboarding-replay-confirm")).toHaveCount(0);
+  const afterCancel = await page.evaluate(() => localStorage.getItem("kwanmind.onboarding.v1"));
+  expect(afterCancel).toBe(before);
+  await page.getByTestId("onboarding-replay").click();
+  await page.getByTestId("onboarding-replay-yes").click();
+  await expect(page.getByTestId("onboarding-card")).toHaveAttribute("data-step", "theme");
+});

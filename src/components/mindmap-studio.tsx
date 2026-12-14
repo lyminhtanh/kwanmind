@@ -361,6 +361,7 @@ export function MindmapStudio() {
     return loaded.state;
   });
   const [obCollapsed, setObCollapsed] = useState(() => loadOnboarding().state.collapsed === true);
+  const [obReplayConfirmOpen, setObReplayConfirmOpen] = useState(false);
   const locked = active.locked === true || (typeof window !== "undefined" && window.location.hash.startsWith("#map="));
   // ADR 0110 §2: on the FIRST preset change after this fix, topics stamped
   // with the old preset's defaultShape become null (one commit/Undo step,
@@ -4073,22 +4074,37 @@ export function MindmapStudio() {
                     {activePreset.tone === "dark" ? t.stylesheetChromeHintDark : t.stylesheetChromeHintLight}
                   </p>
                 ) : null}
+                {!obReplayConfirmOpen ? (
                 <button
                   type="button"
                   className={`km-togrow`}
                   data-testid="onboarding-replay"
-                  onClick={() => {
-                    try { window.localStorage.removeItem(ONBOARDING_KEY); } catch { /* preference only */ }
-                    const fresh = initialOnboarding(ui);
-                    obStateRef.current = fresh;
-                    setObState(fresh);
-                    setObCollapsed(false);
-                    void runObEvent({ type: "START" });
-                  }}
+                  onClick={() => setObReplayConfirmOpen(true)}
                 >
                   <span>{t.obReplay}</span>
-                  <span className="km-ob-replay-note" data-testid="onboarding-replay-confirm">{t.obReplayConfirm}</span>
                 </button>
+                ) : (
+                <div data-testid="onboarding-replay-confirm">
+                  <p className="km-ob-replay-note">{t.obReplayConfirm}</p>
+                  <div className="km-ob-replay-actions">
+                    <button
+                      type="button"
+                      className="km-ob-replay-btn"
+                      data-testid="onboarding-replay-yes"
+                      onClick={() => {
+                        setObReplayConfirmOpen(false);
+                        try { window.localStorage.removeItem(ONBOARDING_KEY); } catch { /* preference only */ }
+                        const fresh = initialOnboarding(ui);
+                        obStateRef.current = fresh;
+                        setObState(fresh);
+                        setObCollapsed(false);
+                        void runObEvent({ type: "START" });
+                      }}
+                    >{t.obReplayYes}</button>
+                    <button type="button" className="km-ob-replay-btn" data-testid="onboarding-replay-no" onClick={() => setObReplayConfirmOpen(false)}>{t.obCancel}</button>
+                  </div>
+                </div>
+                )}
                 <>
                 <span className="km-sep km-seph" aria-hidden="true" />
                 <div className="km-lb">{t.layoutGroup} · {t.scopeThisMap}</div>

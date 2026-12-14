@@ -48,7 +48,7 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
     </button>
   );
   const skipAll = (
-    <button type="button" className="km-ob-btn" data-testid="onboarding-skip-all" onClick={() => onEvent({ type: "CANCEL" })}>
+    <button type="button" className="km-ob-btn km-ob-btn-skipall" data-testid="onboarding-skip-all" onClick={() => onEvent({ type: "CANCEL" })}>
       {t.obSkipAll}
     </button>
   );
@@ -111,6 +111,7 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
             </button>
           ))}
         </div>
+        <p className="km-ob-text km-ob-scrollhint" data-testid="onboarding-presets-scroll-hint">{t.obScrollHint}</p>
         {mismatch ? <p className="km-ob-text" data-testid="onboarding-mismatch">{t.obMismatchHint}</p> : null}
       </>
     );
