@@ -11,12 +11,13 @@ test("header gam màu button opens a picker menu instead of cycling", async ({ p
       state: { v: 1, step: "done", completed: ["theme", "stylesheet", "sample", "firstMap"], skipped: [], themeChoice: null, stylesheetChoice: null, sampleViewed: false, sampleDismissed: false, firstMapStarted: false, history: ["done"], error: null, lang: "vi" },
     }));
     localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
-      localStorage.setItem("kwanmind.easyRead", "on") // ADR 0133: header entries visible in OFF layout; // ADR 0131: this spec asserts the ON layout
+      localStorage.setItem("kwanmind.easyRead", "off") // ADR 0133: header entries visible in OFF layout; // ADR 0131: this spec asserts the ON layout
   });
   await page.goto("/");
   const btn = page.locator("header").getByTestId("theme-quick-toggle");
   await expect(btn).toBeHidden(); // ADR 0133: theme toggle decluttered into More menu on desktop
   await page.locator("header .km-morebtn").click();
+  await expect(page.getByRole("menuitem", { name: /Gam màu/ })).toBeVisible();
   await page.getByRole("menuitem", { name: /Gam màu/ }).click();
   await expect(page.getByTestId("theme-pick-auto")).toBeVisible();
   await expect(page.getByTestId("theme-pick-auto")).toBeVisible();

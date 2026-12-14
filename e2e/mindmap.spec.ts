@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   // tests below switch it on themselves and must start OFF.
   // OFF-list (ADR 0131): specs asserting the OFF/default layout (second
   // language line, EN cloud text, OFF editor) plus tests that toggle ON.
-  const offTitle = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode", "caret keys move", "pasted line breaks fold", "blur commits once", "Gọn hides the second-language", "outline density", "export PDF downloads", "cloud link: open creates", "deleting a linked map", "find and replace: folded palette", "a long map name ellipsises", "leaving fullscreen stays presenting", "loads the sample map", "lock mode blocks every edit", "locked map disables icon picker", "find and replace while locked", "guide FAB shows above 480px", "sprout mark shows", "lock state persists", "guide confirm is disabled while locked", "lock control is top-bar", "dirty cloud shows dot", "panel-open check flags", "drive backend", "study toggles in detail panel", "mark done is refused while locked", "locked map still presents", "opml import while locked", "Horizontal → Top-down", "cloud toggle: clean press"].some((s) => testInfo.title.includes(s)); // ADR 0133: header entries visible only in OFF desktop
+  const offTitle = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode", "caret keys move", "pasted line breaks fold", "blur commits once", "Gọn hides the second-language", "outline density", "export PDF downloads", "cloud link: open creates", "deleting a linked map", "find and replace: folded palette", "a long map name ellipsises", "leaving fullscreen stays presenting", "loads the sample map", "lock mode blocks every edit", "locked map disables icon picker", "find and replace while locked", "lock state persists", "guide confirm is disabled while locked", "panel-open check flags", "drive backend", "study toggles in detail panel", "mark done is refused while locked", "locked map still presents", "opml import while locked", "Horizontal → Top-down", "cloud toggle: clean press"].some((s) => testInfo.title.includes(s)); // ADR 0133: header entries visible only in OFF desktop
   const turnsEasyOn = offTitle;
   await page.addInitScript(([hintTest, turnsEasyOn]: [boolean, boolean]) => {
     if (!turnsEasyOn) localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: ON layout
@@ -4091,7 +4091,7 @@ test("burger: first header element opens the library drawer, Esc returns focus, 
     const header = document.querySelector("header.km-top");
     return header?.firstElementChild?.className ?? "";
   });
-  expect(firstChild).toContain("km-libwrap");
+  expect(firstChild).toContain("km-topleft"); // ADR 0133: library burger grouped in top-left zone
   expect(await page.evaluate(() => document.querySelector(".km-topright .km-libwrap"))).toBeNull();
   const burger = page.getByRole("button", { name: "Mở Thư viện" });
   await expect(burger).toBeVisible();
