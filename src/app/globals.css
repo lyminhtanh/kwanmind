@@ -1225,8 +1225,10 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
 /* ADR 0136 (audit A-desktop rerun V5/N1/N2/N3): desktop ⋯ popover ceiling
    follows the measured topbar (--km-top-h), inner scroll only; worded ON
    header buttons size to their label on one line; Library shows ONE visible
-   label; Display-page theme pills ellipsise inside the pill, never spill. */
-.km-top .km-displaypop { max-height: calc(100dvh - var(--km-top-h, 64px) - var(--space-md) * 2); box-sizing: border-box; }
+   label; Display-page theme pills ellipsise inside the pill, never spill.
+   Merge with ADR 0135-mobile: keep ADR 0129's 640px Display cap as the outer
+   bound (min) so the topbar formula never re-opens the >640px regression. */
+.km-top .km-displaypop { max-height: min(640px, calc(100dvh - var(--km-top-h, 64px) - var(--space-md) * 2)); box-sizing: border-box; }
 .km-top .km-libwrap > button .km-libwrap-short { display: none; }
 @media (max-width: 480px) {
   html.easy-read .km-top .km-libwrap > button .km-libwrap-short { display: block; }
