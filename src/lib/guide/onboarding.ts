@@ -31,6 +31,7 @@ export type OnboardingEvent =
   | { type: "OPEN_SAMPLE" }
   | { type: "DISMISS_SAMPLE" }
   | { type: "START_FIRST_MAP" }
+  | { type: "START_FROM_TEMPLATE" }
   | { type: "NEXT" }
   | { type: "BACK" }
   | { type: "SKIP" }
