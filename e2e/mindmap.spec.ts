@@ -1349,7 +1349,7 @@ test("locked map disables icon picker buttons and changing the icon is a no-op",
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Không gắn", exact: true })).toBeDisabled();
   await page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true }).click({ force: true });
   await expect(page.locator('[data-node-id="2"] .km-nodeicon')).toHaveAttribute("title", "Quan trọng");
-  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Mở khóa", exact: true }).click(); // ADR 0133: unlock in More menu on desktop
+  await page.getByTestId("recent-changes-dialog").getByRole("button", { name: "Đóng" }).click({ timeout: 2000 }).catch(() => {}); await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Mở khóa", exact: true }).click(); // ADR 0133
   await expect(page.locator(".km-iconpicker").getByRole("button", { name: "Mốc chính", exact: true })).toBeEnabled();
 });
 
@@ -3251,6 +3251,7 @@ test("drive cloud button in easy mode: aria-label carries the status (ADR 0060),
   await page.getByTestId("easy-read-display-toggle").click();
   const cloudBtn = page.locator("header .km-cloudbtn");
   await expect(cloudBtn).toBeHidden(); // ADR 0133: ON desktop declutters cloud into the More menu
+  await page.keyboard.press("Escape");
   await page.locator("header .km-morebtn").click();
   const cloudItem = page.getByRole("menuitem", { name: /Mây/ });
   await expect(cloudItem).toBeVisible();

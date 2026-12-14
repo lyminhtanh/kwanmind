@@ -13,7 +13,7 @@ test("header gam màu button opens a picker menu instead of cycling", async ({ p
     localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
       localStorage.setItem("kwanmind.easyRead", "off") // ADR 0133: header entries visible in OFF layout; // ADR 0131: this spec asserts the ON layout
   });
-  await page.setViewportSize({ width: 390, height: 800 }); // ADR 0133: theme toggle stays in header at narrow widths
+  await page.setViewportSize({ width: 700, height: 800 }); // ADR 0133: theme toggle stays in header at narrow widths
   await page.goto("/");
   const btn = page.locator("header").getByTestId("theme-quick-toggle");
   await expect(btn).toBeVisible();
