@@ -9,6 +9,10 @@
 // (second half empty -> new "Ý mới" sibling) and in the middle.
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); // ADR 0145: spec needs Dàn ý
+});
+
 async function openOutline(page: import("@playwright/test").Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();

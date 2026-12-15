@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 // Returning user: the first-open welcome line (ADR 0049) suppresses smart
 // hints until resolved (same seed as mindmap.spec.ts).
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); // ADR 0145: spec needs Dàn ý/detail controls
+
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));

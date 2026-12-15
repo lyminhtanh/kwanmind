@@ -27,12 +27,12 @@ test("OFF desktop: right zone only Present+More visible, one Assistant (dock), s
   const lib = page.locator(".km-libwrap > button").first();
   const box = await lib.boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(48); // ADR 0135: OFF Library >=48px
-  const segBox = await page.locator("header.km-top .km-seg").boundingBox();
+  // ADR 0145: Clean mode hides the Bản đồ/Dàn ý seg entirely (no Dàn ý switch)
+  await expect(page.locator("header.km-top .km-seg")).toHaveCount(0);
   const moreBox = await page.locator(".km-morebtn").boundingBox();
   const libBox = await page.locator(".km-libwrap > button").first().boundingBox();
-  expect(segBox && moreBox && libBox).toBeTruthy();
-  expect(Math.abs((segBox!.y + segBox!.height / 2) - (moreBox!.y + moreBox!.height / 2))).toBeLessThan(24); // one row, centre zone
-  expect(Math.abs(segBox!.x + segBox!.width / 2 - 640)).toBeLessThan(80); // centred at 1280
+  expect(moreBox && libBox).toBeTruthy();
+  expect(Math.abs((libBox!.y + libBox!.height / 2) - (moreBox!.y + moreBox!.height / 2))).toBeLessThan(24); // one row
   expect(moreBox!.x + moreBox!.width).toBeGreaterThan(1240); // right zone at right edge
   expect(libBox!.x).toBeLessThan(60); // left zone
   await page.locator(".km-morebtn").click();

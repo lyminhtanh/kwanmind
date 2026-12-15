@@ -8,6 +8,7 @@ import { expect, test } from "@playwright/test";
 // đúng như người dùng thật.
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); // ADR 0145: spec needs the outline/detail controls
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));

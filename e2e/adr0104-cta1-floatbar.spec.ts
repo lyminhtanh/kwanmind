@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 // from slice 2 must keep the bar off the selected node's click centre.
 
 test.beforeEach(async ({ page }) => {
+
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.recentChanges.seen.v1", JSON.stringify({ stamp: "1.4.1" }));
@@ -19,7 +20,6 @@ test.beforeEach(async ({ page }) => {
 test("CTA-1: 360px floatbar has exactly one dark pill (Thêm Chủ đề con), one-line label, node centre clickable", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 844 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   const bar = page.locator(".km-floatbar");
   await expect
     .poll(

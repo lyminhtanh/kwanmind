@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); // ADR 0145: spec needs Dàn ý/detail controls
+});
+
 // QA C-bottombar (2026-12-13): mobile dock must not cover the Ngăn chi tiết
 // bottom actions, must fit 360px without horizontal clipping, Zoom steps
 // x1.2 from Fit scale, desktop % opens the shared zoom popover (100%),

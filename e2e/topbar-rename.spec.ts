@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 // a locked map cannot be renamed and the name button carries the reason.
 
 test.beforeEach(async ({ page }) => {
+
   await page.addInitScript(() => { localStorage.setItem("kwanmind.easyRead", "off") // ADR 0133: header entries visible in OFF layout; // ADR 0131: ON layout
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
@@ -38,7 +39,6 @@ test("topbar name renames in place on Enter, Esc cancels, locked blocks with rea
   await nameBtn(page).click();
   await renameInput(page).fill("Không Lưu Cái Này");
   await renameInput(page).press("Escape");
-  await page.locator("header").getByRole("button", { name: "Bản đồ", exact: true }).click();
   await expect(nameBtn(page).locator(".km-mapname-text")).toHaveText("Topbar Đổi Tên");
 
   // Blur saves.

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
+
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
@@ -11,7 +12,6 @@ test.beforeEach(async ({ page }) => {
 
 async function expectActionsInsideNode(page: Page, label: string) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   // First-load Fit at 360px can land the node under the onboarding card /
   // sample chip; dismiss those overlays and wait for the stage to settle.
   await expect(page.locator(".km-stage")).toBeVisible();

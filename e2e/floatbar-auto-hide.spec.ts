@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 // semantics are unchanged: hiding the bar never deselects.
 
 test.beforeEach(async ({ page }) => {
+
   await page.addInitScript(() => {
     localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
   });
@@ -49,11 +50,11 @@ test("desktop: select shows floatbar, empty-canvas click hides it (selection kep
 test("mobile 360px: tap node shows floatbar, tap empty canvas hides it, ⋯ menu hides it, tap node again shows it", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toHaveCount(0);
 
   const tapNode = async (id: string) => {
+    await expect(page.locator(`[data-node-id="${id}"]`)).toBeVisible(); // wait fit/hydration at 360px
     const box = await page.locator(`[data-node-id="${id}"]`).boundingBox();
     if (!box) throw new Error(`node ${id} missing`);
     await page.evaluate(

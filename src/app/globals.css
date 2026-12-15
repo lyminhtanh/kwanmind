@@ -1378,3 +1378,6 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
 @media (min-width: 1025px) {
   html:not(.easy-read) .km-libdrawer-clean { left: 0; top: var(--km-top-h, 0px); bottom: 0; width: min(100vw, 360px); border-radius: 0; }
 }
+/* ADR 0145: Clean hides the view seg — keep the right zone in column 3. */
+.km-top-clean .km-topright { grid-column: 3; justify-self: end; }
+.km-top-clean .km-topleft { grid-column: 1; }
