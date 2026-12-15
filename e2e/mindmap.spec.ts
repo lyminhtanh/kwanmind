@@ -77,7 +77,7 @@ test("outline ADR0143: Enter splits at caret, Backspace at start merges, Shift+A
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator(".km-ol")).toBeVisible();
-  const rowBtn = page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true });
+  const rowBtn = page.locator(".km-ol").locator('[data-outline-row="3"]');
   await rowBtn.click(); await rowBtn.dblclick();
   const editor = page.locator(".km-ol-edit");
   await expect(editor).toBeVisible();
