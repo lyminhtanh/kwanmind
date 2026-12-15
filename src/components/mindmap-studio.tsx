@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
+import { createPortal } from "react-dom";
 import { shouldCheckForUpdate, shouldReloadOnUpdate, shouldSendRefresh } from "@/lib/pwa-update";
 import { applyRestructureBranches, WEBMCP_RESTRUCTURE_SCHEMA } from "@/lib/webmcp-restructure";
 import { applyStudyConfig, applySyncBilingualTopics, WEBMCP_STUDY_SCHEMA, WEBMCP_SYNC_SCHEMA } from "@/lib/webmcp-study";
@@ -371,6 +372,33 @@ export function MindmapStudio() {
   // state itself was observed to reset the library session (undo history lost
   // after reload, ADR 0138 §4 bisect).
   const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => { try { return welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY)); } catch { return false; } });
+  // Cleanfix-B (audit B-mobile §5/§7): on coarse (touch) pointers the topic
+  // editor is a centred modal dialog (portal, outside the zoom/pan-transformed
+  // canvas), never the node-anchored field that clipped at the viewport edge.
+  const [coarsePointer, setCoarsePointer] = useState<boolean>(() => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(pointer: coarse)");
+    const sync = () => setCoarsePointer(mq.matches);
+    sync();
+    mq.addEventListener?.("change", sync);
+    return () => mq.removeEventListener?.("change", sync);
+  }, []);
+  // Starting an edit closes the Welcome card so it can never stack over the editor.
+  /* eslint-disable react-hooks/set-state-in-effect -- one-shot syncs at edit start (welcome close + coarse pointer), not cascades */
+  useEffect(() => { if (editing !== null && !welcomeSeen) setWelcomeSeen(true); }, [editing]);
+  // Re-sync coarse at edit start (pointer type can settle after mount on some engines).
+  useEffect(() => { if (editing !== null) setCoarsePointer(window.matchMedia("(pointer: coarse)").matches); }, [editing]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+  // Modal sizing follows the visual viewport (virtual keyboard shrinks it):
+  // publish its height as a CSS var the modal scrim consumes.
+  useEffect(() => {
+    if (editing === null || !coarsePointer) return;
+    const root = document.documentElement;
+    const upd = () => { const h = window.visualViewport?.height; if (h) root.style.setProperty("--km-vvh", `${Math.round(h)}px`); };
+    upd();
+    window.visualViewport?.addEventListener("resize", upd);
+    return () => { window.visualViewport?.removeEventListener("resize", upd); root.style.removeProperty("--km-vvh"); };
+  }, [editing, coarsePointer]);
   // New-user onboarding (PO-O1..O10, ADR 0111): absorbs the ADR 0049 welcome
   // seen-state on first load (PO-O10) — a seen welcome never re-shows the flow.
   const [obState, setObState] = useState<OnboardingState>(() => loadOnboarding().state);
@@ -4949,6 +4977,35 @@ export function MindmapStudio() {
                           ) : null}
                           <div className="tx">
                             {editing === n.id ? (
+                              coarsePointer ? (
+                                <>
+                                  <span>{textOf(n)}</span>
+                                  {createPortal(
+                                    <div className="km-editmodal-scrim" role="dialog" aria-modal="true" aria-label={t.editTopic} onPointerDown={(e) => e.stopPropagation()}>
+                                      <div className="km-editmodal">
+                                        <NodeEditField
+                                          nodeId={n.id}
+                                          ariaLabel={textOf(n)}
+                                          editText={editText}
+                                          labels={{ addChild: t.editAddChild, addSibling: t.editAddSibling, done: t.editDone, cancel: t.cancel }}
+                                          onDraftChange={(value, el) => { changeEditDraft(value); resizeEdit(el); }}
+                                          onFinish={finishEdit}
+                                          onCancel={() => { guardFinishing(); cancelEdit(); }}
+                                          onSplit={(pos) => { guardFinishing(); splitEdit(pos); }}
+                                          onCommitSibling={() => { guardFinishing(); commitEditAddSibling(null); }}
+                                          onCommitChild={() => { guardFinishing(); commitEditAddChild(null); }}
+                                          onIndent={() => { guardFinishing(); commitEditIndent(); }}
+                                          onOutdent={() => { guardFinishing(); commitEditOutdent(); }}
+                                          onLearnEdit={() => { learnHint("edit"); }}
+                                          zoom={1}
+                                          registerRef={(el) => { editRef.current = el; if (el) resizeEdit(el); }}
+                                        />
+                                      </div>
+                                    </div>,
+                                    document.body,
+                                  )}
+                                </>
+                              ) : (
                               <NodeEditField
                                 nodeId={n.id}
                                 ariaLabel={textOf(n)}
@@ -4966,6 +5023,7 @@ export function MindmapStudio() {
                                 zoom={zoomLevel}
                                 registerRef={(el) => { editRef.current = el; if (el) resizeEdit(el); }}
                               />
+                              )
                             ) : (
                               <>
                                 <span

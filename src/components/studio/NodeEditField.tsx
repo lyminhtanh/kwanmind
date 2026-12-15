@@ -81,10 +81,10 @@ export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChan
         }}
       />
       <span style={counter} className={zoom > 0 && zoom < 0.3 ? "km-edit-actions km-edit-actions-stack" : "km-edit-actions"}>
-        <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCommitChild(); }}>{labels.addChild}</button>
-        {nodeId !== 1 ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCommitSibling(); }}>{labels.addSibling}</button> : null}
-        <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onFinish(); }}>{labels.done}</button>
-        <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCancel(); }}>{labels.cancel}</button>
+        <button type="button" className="km-edit-btn km-edit-btn-child" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCommitChild(); }}>{labels.addChild}</button>
+        {nodeId !== 1 ? <button type="button" className="km-edit-btn km-edit-btn-sibling" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCommitSibling(); }}>{labels.addSibling}</button> : null}
+        <button type="button" className="km-edit-btn km-edit-btn-done" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onFinish(); }}>{labels.done}</button>
+        <button type="button" className="km-edit-btn km-edit-btn-cancel" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCancel(); }}>{labels.cancel}</button>
       </span>
     </>
   );

@@ -31,7 +31,7 @@ test("mobile: double-tap a node opens the editor; floatbar Sửa also opens it",
   const box = await node.boundingBox();
   await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
   await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
-  const editor = page.locator(".km-node .edit");
+  const editor = page.locator(".km-node .edit, .km-editmodal textarea.edit");
   await expect(editor).toBeVisible({ timeout: 5000 });
   await page.screenshot({ path: process.env.QA_SHOT_DIR ? `${process.env.QA_SHOT_DIR}/mobile-double-tap-edit.png` : undefined }).catch(() => undefined);
   // Touch path: editor not keyboard-focused, so dismiss via its Hủy button.

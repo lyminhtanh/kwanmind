@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-// Inline editor on touch: no multi-line keyboard hint inside the editor;
+// Touch editor (centred modal on coarse pointers, inline otherwise): no multi-line keyboard hint inside the editor;
 // Thêm Chủ đề con / Thêm Chủ đề cùng cấp commit the draft, create the topic
 // and open its editor. The short guidance lives in the smartchip toast
 // outside the editor (hintEdit).
@@ -22,7 +22,7 @@ test("mobile canvas editor: add-child and add-sibling buttons, no hint block ins
   const node = page.locator('[data-node-id="2"]');
   await expect(node).toBeVisible();
   await node.dblclick();
-  const editor = page.locator(".km-node .edit");
+  const editor = page.locator(".km-node .edit, .km-editmodal textarea.edit");
   await expect(editor).toBeVisible();
   await expect(page.locator(".km-node .km-ol-hint")).toHaveCount(0);
   await expect(editor).not.toHaveAttribute("aria-label", /Enter:/);
