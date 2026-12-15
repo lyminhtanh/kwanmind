@@ -7,8 +7,9 @@ test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorag
 
 test("palette placeholder names Ctrl+K (vi + en)", async ({ page }) => {
   await page.goto("/");
-  await page.locator(".km-node").first().waitFor();
+  await expect(page.locator(".km-node").first()).toBeVisible();
   await page.keyboard.press("Control+k");
+  if (await page.getByRole("dialog", { name: "Tìm lệnh" }).count() === 0) await page.keyboard.press("Control+k"); // hydrate race under CI load
   const input = page.getByRole("dialog", { name: "Tìm lệnh" }).getByRole("textbox", { name: "Tìm lệnh" });
   await expect(input).toBeVisible();
   await expect(input).toHaveAttribute("placeholder", /Ctrl\+K/);

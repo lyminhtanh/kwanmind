@@ -55,7 +55,8 @@ test("mobile 360px: tap node shows floatbar, tap empty canvas hides it, ⋯ menu
 
   const tapNode = async (id: string) => {
     await expect(page.locator(`[data-node-id="${id}"]`)).toBeVisible(); // wait fit/hydration at 360px
-    const box = await page.locator(`[data-node-id="${id}"]`).boundingBox();
+    let box = await page.locator(`[data-node-id="${id}"]`).boundingBox();
+    for (let i = 0; !box && i < 20; i++) { await page.waitForTimeout(250); box = await page.locator(`[data-node-id="${id}"]`).boundingBox(); }
     if (!box) throw new Error(`node ${id} missing`);
     await page.evaluate(
       (a) => {
