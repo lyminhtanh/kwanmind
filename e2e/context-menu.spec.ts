@@ -286,10 +286,19 @@ test("mobile 360px: tap outside the node context menu closes it; tap inside its 
   // boundingBox() is read, so a tap at box.y+4 lands on the scrim and closes
   // it. Wait for the box to stop changing, then pick a point verified (via
   // elementFromPoint) to be inside the pop frame but not on an item.
-  const settled = JSON.stringify(box);
-  await expect
-    .poll(async () => JSON.stringify(await pop.boundingBox()), { timeout: 3000 })
-    .toBe(settled);
+  // The menu can flip (e.g. y 313→108) a beat after first paint, so wait
+  // in-page until the pop rect is unchanged across 3 consecutive frames.
+  await page.evaluate(async () => {
+    const popEl = document.querySelector("[data-ctxmenu] .km-pop")!;
+    let prev = "", stable = 0;
+    for (let i = 0; i < 180 && stable < 3; i++) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const cur = JSON.stringify(popEl.getBoundingClientRect().toJSON());
+      stable = cur === prev ? stable + 1 : 0;
+      prev = cur;
+    }
+    if (stable < 3) throw new Error("menu pop never settled");
+  });
   const inside = await page.evaluate(() => {
     const popEl = document.querySelector("[data-ctxmenu] .km-pop")!;
     const r = popEl.getBoundingClientRect();
