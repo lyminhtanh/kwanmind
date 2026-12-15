@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   // tests below switch it on themselves and must start OFF.
   // OFF-list (ADR 0131): specs asserting the OFF/default layout (second
   // language line, EN cloud text, OFF editor) plus tests that toggle ON.
-  const offTitle = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode", "caret keys move", "pasted line breaks fold", "blur commits once", "Gọn hides the second-language", "Clean mode pins", "outline density", "export PDF downloads", "cloud link: open creates", "deleting a linked map", "find and replace: folded palette", "a long map name ellipsises", "leaving fullscreen stays presenting", "loads the sample map", "lock mode blocks every edit", "locked map disables icon picker", "find and replace while locked", "lock state persists", "guide confirm is disabled while locked", "panel-open check flags", "drive backend", "study toggles in detail panel", "mark done is refused while locked", "locked map still presents", "opml import while locked", "Horizontal → Top-down", "cloud toggle: clean press"].some((s) => testInfo.title.includes(s)); // ADR 0133: header entries visible only in OFF desktop
+  const offTitle = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode", "caret keys move", "pasted line breaks fold", "blur commits once", "Gọn hides the second-language", "Clean mode pins", "outline density", "export PDF downloads", "deleting a linked map", "find and replace: folded palette", "a long map name ellipsises", "leaving fullscreen stays presenting", "loads the sample map",].some((s) => testInfo.title.includes(s)); // ADR 0133: header entries visible only in OFF desktop
   const turnsEasyOn = offTitle;
   await page.addInitScript(([hintTest, turnsEasyOn]: [boolean, boolean]) => {
     if (!turnsEasyOn) localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: ON layout
@@ -338,8 +338,9 @@ test("pomodoro: timer chip stays visible in focus mode with exit, time-up toast 
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   await page.locator('[data-node-id="2"]').click();
-  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Ngăn chi tiết", exact: true }).click();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("textbox", { name: "Tìm lệnh" }).fill("Ngăn chi tiết");
+  await page.locator(".km-paletteitem", { hasText: "Ngăn chi tiết" }).first().click();
   await page.getByTestId("study-toggle-pomodoro").click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
@@ -1292,9 +1293,10 @@ test("export PDF downloads an editable one-page vector PDF with Vietnamese text 
   await page.goto("/");
   const downloadPdf = async () => {
     await page.getByRole("button", { name: "Xem thêm" }).click();
+    await page.getByTestId("more-export").click();
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("menuitem", { name: "Xuất PDF" }).click(),
+      page.getByTestId("export-pdf").click(),
     ]);
     const path = await download.path();
     return { name: download.suggestedFilename(), buf: readFileSync(path as string) };
@@ -1376,8 +1378,9 @@ test("locked map disables icon picker buttons and changing the icon is a no-op",
 test("easy-to-read mode persists with text step, labels dock, single language, saved chip, and off restores icon chrome", async ({ page }) => {
   await page.goto("/");
   await page.locator(".km-morebtn").click();
+  await page.getByTestId("more-easy-read-off").click(); // clean ⋯ fixed toggle
+  await page.locator(".km-morebtn").click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByTestId("easy-read-display-toggle").click();
   await page.getByRole("button", { name: "Tăng cỡ chữ" }).click();
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/easy-read/);
@@ -2276,8 +2279,7 @@ test("map guide assistant on mobile is a bottom sheet closable by scrim and grip
 test("map guide assistant respects Easy targets and closes when entering focus mode", async ({ page }) => {
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByTestId("easy-read-display-toggle").click();
+  await page.getByTestId("more-easy-read-off").click(); // clean ⋯ fixed toggle
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   const entry = page.locator("header").getByRole("button", { name: "Trợ lý vẽ bản đồ" });
@@ -2724,7 +2726,6 @@ test("lock mode blocks every edit path but keeps reading open; unlocking restore
   await page.goto("/");
   await page.locator('[data-node-id="2"]').click();
   const lockBtn = page.locator("header .km-lockbtn");
-  // ADR 0131 OFF layout: lock lives in the ⋯ menu, not the header row.
   await page.locator(".km-morebtn").click();
   await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
   await expect(lockBtn).toHaveAttribute("aria-pressed", "true");
@@ -2762,7 +2763,7 @@ test("lock mode blocks every edit path but keeps reading open; unlocking restore
   await editor.press("Control+Enter");
   await expect(node).toContainText("Tokens đã sửa");
   await page.getByRole("button", { name: "Hoàn tác" }).click();
-  await expect(node).toContainText("Miền Bắc");
+  await expect(node).toContainText("The North"); // Easy ON: primary language only
   await expect(node).not.toContainText("Tokens đã sửa");
 });
 
@@ -3271,8 +3272,7 @@ test("drive at 390px: the cloud status lives in the ⋯ menu and saving works fr
 test("drive cloud button in easy mode: aria-label carries the status (ADR 0060), button at least 48px", async ({ page }) => {
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByTestId("easy-read-display-toggle").click();
+  await page.getByTestId("more-easy-read-off").click(); // clean ⋯ fixed toggle
   const cloudBtn = page.locator("header .km-cloudbtn");
   await expect(cloudBtn).toBeHidden(); // ADR 0133: ON desktop declutters cloud into the More menu
   await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa liên kết/); // status stays on the header button element
@@ -3395,13 +3395,13 @@ test("pomodoro: mark done is refused while locked, then works after unlocking", 
   await page.getByTestId("study-toggle-pomodoro").click();
   const panel = page.getByTestId("pomodoro-panel");
   await expect(panel).toBeVisible();
-  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click(); // ADR 0133: lock in More menu on desktop
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click();
   await panel.getByRole("button", { name: "Bắt đầu" }).click();
   await page.clock.fastForward(10 * 60 * 1000);
   await panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" }).click();
   await expect(page.locator(".km-toast")).toContainText("Đang khóa — bấm nút ổ khóa");
   await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toHaveCount(0);
-  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Mở khóa", exact: true }).click(); // ADR 0133: unlock in More menu on desktop
+  await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Mở khóa", exact: true }).click();
   await panel.getByRole("button", { name: "Đánh dấu đã xong cho Chủ đề này" }).click();
   await expect(page.locator('[data-node-id="2"] input[type="checkbox"]')).toBeChecked();
 });
@@ -3695,8 +3695,7 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
   await page.waitForTimeout(500);
   await page.keyboard.press("Escape"); // second Esc (non-fullscreen) exits presentation
   await page.locator('button.km-iconbtn[aria-label="Xem thêm"]').click();
-  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByTestId("easy-read-display-toggle").click();
+  await page.getByTestId("more-easy-read-off").click(); // clean ⋯ fixed toggle
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.locator('button.km-iconbtn[aria-label="Xem thêm"]').click();
@@ -4161,8 +4160,7 @@ test("burger at 390px stays on the header (ADR 0056), opens the drawer, and Esc 
 test("burger in easy mode shows its dynamic label at at least 48px and hides with focus", async ({ page }) => {
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByTestId("easy-read-display-toggle").click();
+  await page.getByTestId("more-easy-read-off").click(); // clean ⋯ fixed toggle
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   const burger = page.getByRole("button", { name: "Mở Thư viện" });

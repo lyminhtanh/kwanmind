@@ -36,6 +36,7 @@ test("header gam màu button opens a picker menu instead of cycling", async ({ p
 });
 
 test("⋯ menu carries a direct read-aloud entry", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on"));
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByTestId("more-read-aloud")).toContainText("Đọc to Chủ đề đang chọn");

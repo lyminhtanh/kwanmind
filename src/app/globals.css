@@ -569,6 +569,14 @@ button.on.km-togrow, button.on.km-togrow:hover { background: var(--chip); color:
   .km-helpwrap:has(.km-recentchanges) { place-items: end center; padding: 0; }
   .km-recentchanges { width: 100%; max-width: none; max-height: calc(100dvh - var(--space-xl) * 2 - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); }
 }
+.km-exportdialog { max-width: 480px; font-size: var(--text-easy); color: var(--ink); }
+.km-exportlist { display: flex; flex-direction: column; gap: var(--space-xs); }
+.km-exportitem { display: block; width: 100%; min-height: var(--control-min); text-align: left; padding: var(--space-xs) var(--space-md); border-radius: var(--radius-pill); background: transparent; color: var(--ink); font-size: var(--text-easy); }
+.km-exportitem:hover { background: var(--chip); }
+@media (max-width: 640px) {
+  .km-helpwrap:has(.km-exportdialog) { place-items: end center; padding: 0; }
+  .km-exportdialog { width: 100%; max-width: none; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); }
+}
 .km-confirmrow { display: flex; gap: var(--space-sm); justify-content: flex-end; margin-top: calc(var(--space-xs) * 3.5); }
 .km-confirmrow button { min-width: 48px; min-height: 48px; font-size: var(--text-easy); padding: var(--space-xs) var(--space-md); }
 .km-confirm p { font-size: var(--text-easy); overflow-wrap: anywhere; }

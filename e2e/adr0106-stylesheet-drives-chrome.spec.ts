@@ -4,8 +4,12 @@ import { expect, test } from "@playwright/test";
 // selected preset's tone (and does not follow an OS flip).
 
 async function openDisplay(page: import("@playwright/test").Page) {
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on"));
   await page.goto("/");
   await page.locator(".km-morebtn").click();
+  if (!(await page.getByRole("menuitem", { name: "Hiển thị" }).isVisible().catch(() => false))) {
+    await page.locator(".km-morebtn").click();
+  }
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await expect(page.locator(".km-displaypop")).toBeVisible();
 }
