@@ -4,6 +4,8 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      // Advanced library controls (sort/filter) live in Easy Read; clean mode trims them.
+      localStorage.setItem("kwanmind.easyRead", "on");
       sessionStorage.setItem("seeded-welcome-seen", "1");
     }
   });

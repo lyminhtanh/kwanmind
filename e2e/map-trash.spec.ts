@@ -4,6 +4,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      localStorage.setItem("kwanmind.easyRead", "on"); // trash/templates are Easy Read (advanced) library actions
       sessionStorage.setItem("seeded-welcome-seen", "1");
     }
   });
