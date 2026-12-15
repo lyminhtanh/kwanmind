@@ -746,13 +746,13 @@ export function MindmapStudio() {
   useEffect(() => {
     // Audit C #1/#9: never auto-cover an open Ngăn chi tiết sheet — defer
     // until it closes (the tried flag stays unset while it is shown).
-    if (rcAutoTriedRef.current || sharedRecipientVisit || !onboardingSettled || railShown || !welcomeSeen || libOpen || paletteOpen || frOpen) return;
+    if (rcAutoTriedRef.current || sharedRecipientVisit || !onboardingSettled || railShown || !welcomeSeen || libOpen || paletteOpen || frOpen || themeModalOpen || exportOpen || presentation) return;
     rcAutoTriedRef.current = true;
     let stored: string | null = null;
     try { stored = parseRecentChangesSeen(window.localStorage.getItem(RECENT_CHANGES_SEEN_KEY)); } catch { stored = null; }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot deferred Recent changes after onboarding settles
     if (shouldShowRecentChanges(stored, recentChangesStampNow, true)) setRecentChangesOpen(true);
-  }, [onboardingSettled, sharedRecipientVisit, recentChangesStampNow, railShown, welcomeSeen, libOpen, paletteOpen, frOpen]);
+  }, [onboardingSettled, sharedRecipientVisit, recentChangesStampNow, railShown, welcomeSeen, libOpen, paletteOpen, frOpen, themeModalOpen, exportOpen, presentation]);
   const t = STR[ui];
   const {
     activeHint, dismissHint, endCrosslinkEpisode,
@@ -5840,7 +5840,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         </div>
       ) : null}
       {viewerImageSrc ? <ImageViewer src={viewerImageSrc} alt={t.viewImageFull} closeLabel={t.closeImageViewer} onClose={() => setViewerImageSrc(null)} /> : null}
-      {recentChangesOpen && onboardingSettled && !guideOpen && !libOpen ? (
+      {recentChangesOpen && onboardingSettled && !guideOpen && !libOpen && !railShown && !themeModalOpen && !exportOpen && !paletteOpen && !frOpen && !ctxMenuOpen && !emptyCtxOpen && !iconPopOpen && !shapePopOpen && !tbMenuOpen && !moreOpen && !displayOpen && !dockZoomOpen && !presentation ? (
         <RecentChangesDialog t={t} lang={ui} version={recentChangesVersion} build={recentChangesBuild} onClose={closeRecentChanges} />
       ) : null}
       {themeModalOpen ? (
@@ -5864,8 +5864,8 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               { testid: "export-pdf", label: t.exportPdf, run: () => void exportPdf() },
               { testid: "export-opml", label: t.exportOpml, run: () => exportOpml() },
               { testid: "export-map-file", label: t.expFile, run: () => exportJsonFile() },
-              { testid: "export-share-page", label: t.sharePage, run: () => void exportSharePage() },
-              { testid: "export-publish-page", label: t.publishPage, run: () => void exportPublishPage() },
+              { testid: "export-share-page", label: t.sharePage, hint: t.sharePageHint, run: () => void exportSharePage() },
+              { testid: "export-publish-page", label: t.publishPage, hint: t.publishPageHint, run: () => void exportPublishPage() },
             ]}
           />
         ) : null}
