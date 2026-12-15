@@ -1168,6 +1168,16 @@ html:not(.easy-read) .km-dock-guide { white-space: nowrap; }
   html:not(.easy-read) .km-dock-fit { order: 5; }
   html:not(.easy-read) .km-dock-collapse { order: 6; }
   html:not(.easy-read) .km-dock .km-seg button, html:not(.easy-read) .km-dock-guide { white-space: nowrap; }
+  /* Cleanfix-B (audit B-mobile §3): dock buttons must never shrink/overlap —
+     every target keeps ≥48px (token) and wraps whole to the next row. */
+  html:not(.easy-read) .km-dock > *, html:not(.easy-read) .km-dock .km-seg, html:not(.easy-read) .km-dock .km-popwrap { flex: none; }
+  html:not(.easy-read) .km-dock button { flex: none; min-width: var(--control-min); min-height: var(--control-min); }
+}
+@media (max-width: 480px) {
+  /* Cleanfix-B: at phone widths the text labels (aria-labels stay) yield so
+     the two-row dock fits without squeezing any target below 48px. */
+  html:not(.easy-read) .km-dock .km-docklab { display: none; }
+  html:not(.easy-read) .km-dock-collapse .km-docklab { display: revert; }
 }
 /* PO-E5 OFF desktop minimap card top-right (existing tokens, existing gated render) */
 @media (min-width: 721px) {
@@ -1257,7 +1267,7 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
   html:not(.easy-read) .km-dock-undo { order: 4; }
   html:not(.easy-read) .km-dock-redo { order: 5; }
   html:not(.easy-read) .km-dock > .km-seg { order: 6; flex: 1 1 0; min-width: 0; flex-wrap: nowrap; justify-content: flex-end; }
-  html:not(.easy-read) .km-dock > .km-seg button { flex: 1 1 0; min-width: var(--control-min); white-space: nowrap; }
+  html:not(.easy-read) .km-dock > .km-seg button { flex: none; min-width: var(--control-min); min-height: var(--control-min); white-space: nowrap; }
   html:not(.easy-read) .km-dock-undo, html:not(.easy-read) .km-dock-redo { flex: none; min-width: var(--control-min); }
   html:not(.easy-read) .km-dock .km-dockroot, html:not(.easy-read) .km-dock-root, html:not(.easy-read) .km-dock-collapse { display: none; }
   html:not(.easy-read) .km-dock .km-zoomstep .km-docklab { display: none; }
@@ -1375,12 +1385,12 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
   html:not(.easy-read) .km-top .km-guidebtn { display: inline-flex !important; }
 }
 @media (max-width: 720px) {
-  html:not(.easy-read) .km-dock { flex-wrap: nowrap !important; overflow: visible; }
+  html:not(.easy-read) .km-dock { flex-wrap: wrap; overflow: visible; }
   html:not(.easy-read) .km-dock .km-detailcol, html:not(.easy-read) .km-dock-break, html:not(.easy-read) .km-dock-root { display: none !important; }
   html:not(.easy-read) .km-dock-collapse { display: inline-flex !important; order: 9; flex: none; }
   html:not(.easy-read) .km-dock-guide { order: 8; margin-left: auto; flex: none; }
   html:not(.easy-read) .km-dock-undo { order: 1; } html:not(.easy-read) .km-dock-redo { order: 2; }
-  html:not(.easy-read) .km-dock > .km-seg { order: 3; flex: 1 1 0; min-width: 0; }
+  html:not(.easy-read) .km-dock > .km-seg { order: 3; flex: none; }
   html:not(.easy-read) .km-libdrawer-clean { top: auto; left: 0; right: 0; bottom: 0; width: 100vw; max-height: 85dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); }
 }
 @media (max-width: 480px) {
@@ -1397,3 +1407,16 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
 /* ADR 0145: Clean hides the view seg — keep the right zone in column 3. */
 .km-top-clean .km-topright { grid-column: 3; justify-self: end; }
 .km-top-clean .km-topleft { grid-column: 1; }
+
+/* Cleanfix-B (audit B-mobile §5/§7): touch topic edit = centred modal dialog.
+   Rendered via portal outside the zoom/pan canvas, so canvas zoom never
+   affects it; height follows the visual viewport (virtual keyboard). */
+.km-editmodal-scrim { position: fixed; inset: 0; height: var(--km-vvh, 100dvh); display: flex; align-items: flex-start; justify-content: center; padding: calc(var(--space-xl) * 2) var(--space-md) var(--space-md); background: color-mix(in srgb, var(--ink) 45%, transparent); z-index: calc(var(--z-sheet) + 20); box-sizing: border-box; }
+.km-editmodal { width: min(100%, calc(var(--space-xl) * 14)); background: var(--bg); border-radius: var(--radius-panel); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-lg); box-sizing: border-box; max-height: 100%; overflow-y: auto; }
+.km-editmodal .km-node .edit, .km-editmodal textarea.edit { width: 100%; min-height: calc(var(--control-min) * 1.25); font-size: max(1rem, calc(var(--text-control) * 1.5)); line-height: var(--leading-normal); background: transparent; border: 0; border-bottom: calc(var(--space-xs) / 2) solid var(--accent); border-radius: 0; padding: var(--space-sm) var(--space-xs); resize: none; box-sizing: border-box; }
+.km-editmodal .km-edit-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-md); }
+.km-editmodal .km-edit-btn { flex: 1 1 40%; min-width: var(--control-min); min-height: calc(var(--control-min) * 1.25); font-size: var(--text-control); padding: var(--space-sm) var(--space-md); }
+.km-editmodal .km-edit-btn-done { order: 1; background: var(--ink); color: var(--bg); font-weight: 700; }
+.km-editmodal .km-edit-btn-cancel { order: 2; }
+.km-editmodal .km-edit-btn-child { order: 3; }
+.km-editmodal .km-edit-btn-sibling { order: 4; }
