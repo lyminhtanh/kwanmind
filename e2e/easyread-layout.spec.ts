@@ -19,11 +19,11 @@ test("OFF desktop: right zone only Present+More visible, one Assistant (dock), s
   await expect(page.locator(".km-topright .km-easybtn")).toBeHidden();
   await expect(page.locator(".km-topright .km-cloudbtn")).toBeHidden();
   await expect(page.locator(".km-topright .km-lockbtn")).toBeHidden();
-  await expect(page.locator(".km-topright .km-guidebtn")).toBeHidden();
+  await expect(page.locator(".km-topright .km-guidebtn")).toBeVisible(); // clean desktop: Trợ lý own header button
   await expect(page.locator(".km-presentbtn")).toBeVisible();
   await expect(page.locator(".km-morebtn")).toBeVisible();
   await expect(page.locator(".km-guidefab")).toBeHidden();
-  await expect(page.locator(".km-dock-guide")).toBeVisible();
+  await expect(page.locator(".km-dock-guide")).toHaveCount(0); // clean desktop: Trợ lý in header, not dock
   const lib = page.locator(".km-libwrap > button").first();
   const box = await lib.boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(48); // ADR 0135: OFF Library >=48px
@@ -76,7 +76,8 @@ test("OFF mobile 360: dock wraps, Assistant + detail buttons inside viewport", a
   await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "off"));
   await page.reload();
   await expect(page.locator(".km-dock-guide")).toBeVisible();
-  const boxes = await page.locator(".km-dock-guide, .km-dock .km-detailcol button").evaluateAll((els) =>
+  await expect(page.locator(".km-dock .km-detailcol button").first()).toBeHidden(); // one-row clean dock: detail in zoom popover
+  const boxes = await page.locator(".km-dock-guide, .km-dock-undo, .km-dock-redo, .km-dock-collapse").evaluateAll((els) =>
     els.map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width }; }),
   );
   for (const b of boxes) { expect(b.width).toBeGreaterThan(0); expect(b.right).toBeLessThanOrEqual(361); }

@@ -84,7 +84,7 @@ export function Dock({
   // PO-M2 (ADR 0123): narrow dock is ONE priority row — Hoàn tác / Vừa khung /
   // Thu phóng / Ẩn thanh công cụ. Redo, Root and the detail level move into
   // the Thu phóng popover so nothing is lost and no edit/delete sits on row 2.
-  const detailInMore = narrowDock;
+  const detailInMore = narrowDock || offNarrow;
   useEffect(() => {
     onZoomMenuOpenChange?.(zoomOpen);
   }, [zoomOpen, onZoomMenuOpenChange]);
@@ -148,9 +148,6 @@ export function Dock({
           {/* Audit B-mobile #5: in the collapsed pill on narrow screens a
               disabled Undo/Redo is hidden instead of occupying dead space;
               the expanded dock always shows both (ADR 0060). */}
-          {!(narrowDock && undoDisabled) ? <button className="km-dock-undo" {...undoProps}><span aria-hidden="true">{"↶"}</span><span className="km-docklab">{t.undone}</span></button> : null}
-          {!(narrowDock && redoDisabled) ? <button className="km-dock-redo" {...redoProps}><span aria-hidden="true">{"↷"}</span><span className="km-docklab">{t.redone}</span></button> : null}
-          <button className="km-dock-fit" aria-label={t.fitTip} title={t.fitTip} onClick={onFit}><FitIcon /><span className="km-docklab">{t.fit}</span></button>
           <button className="km-dock-expand" aria-label={t.showToolbar} title={t.showToolbar} aria-expanded={false} onClick={() => onCollapsedChange?.(false)}><span className="km-docklab">{t.showToolbar}</span></button>
         </div>
       </div>
@@ -246,7 +243,7 @@ export function Dock({
           <span className="km-docklab">{t.rootShort}</span>
         </button>
         )}
-        {!easy && onGuide ? <button className="km-dock-guide" aria-label={t.guideAssistant} title={t.guideAssistant} aria-pressed={guideOpen} onClick={onGuide}><span className="km-docklab">{t.guideShort}</span></button> : null}
+        {!easy && narrow480 && onGuide ? <button className="km-dock-guide" aria-label={t.guideAssistant} title={t.guideAssistant} aria-pressed={guideOpen} onClick={onGuide}><span className="km-docklab">{t.guideShort}</span></button> : null}
         {!easy ? <span className="km-dock-break" aria-hidden="true" /> : null}
         <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><span className="km-docklab" aria-hidden="true">{t.hideToolbar}</span></button>
       </div>

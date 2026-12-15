@@ -64,6 +64,6 @@ test("delete asks first (names descendants), cancel keeps, accept deletes, Undo 
   await page.locator('[data-node-id="3"]').focus().catch(() => undefined);
   await page.keyboard.press("Delete");
   await expect(page.locator('[data-node-id="3"]')).toBeHidden();
-  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await page.keyboard.press("Control+z"); // Undo restores (dock Hoàn tác sits under the floatbar here)
   await expect(page.locator('[data-node-id="3"]')).toBeVisible();
 });

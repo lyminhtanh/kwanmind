@@ -3913,6 +3913,7 @@ export function MindmapStudio() {
                 onRenameFolder={renameFolder}
                 onDeleteFolder={deleteFolder}
                 onMoveEntry={moveEntryToFolder}
+                easy={easyRead}
               />
             </>
           ) : null}
@@ -4309,9 +4310,9 @@ export function MindmapStudio() {
                   {!sharedMap ? (<button role="menuitem" aria-disabled={collapseAllDisabled || undefined} title={collapseAllReason ?? undefined} aria-label={collapseAllReason ? `${t.collapseAll} — ${collapseAllReason}` : undefined} onClick={() => { if (collapseAllDisabled) return; closeMore(); collapseAll(); }}>
                     <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="collapse" size={18} /></span>{t.collapseAll}{collapseAllReason ? <span className="km-disabledreason">{" — "}{collapseAllReason}</span> : null}
                   </button>) : null}
-                  <button role="menuitem" data-testid="more-guide-assistant" onClick={() => { setGuideOpen(true); closeMore(); }}>
+                  {easyRead ? (<button role="menuitem" data-testid="more-guide-assistant" onClick={() => { setGuideOpen(true); closeMore(); }}>
                     <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="guide" size={18} /></span>{t.help}
-                  </button>
+                  </button>) : null}
                   <span className="km-sep km-seph" aria-hidden="true" />
                   <div className="km-moregroup">{t.moreGroupStudy}</div>
                   {!sharedMap ? (<button role="menuitem" onClick={() => { closeMore(); openRail(); requestAnimationFrame(() => window.setTimeout(() => { const el = document.querySelector<HTMLElement>('[data-testid="study-focus-group"]'); el?.scrollIntoView({ block: "start" }); el?.focus({ preventScroll: true }); }, 60)); }}>
