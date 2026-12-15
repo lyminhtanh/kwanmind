@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FULL_MAX_LEVEL, initialMaxLevel, parseStoredMaxLevel } from "./max-level.ts";
+import { FULL_MAX_LEVEL, effectiveMaxLevel, initialMaxLevel, isCleanMode, parseStoredMaxLevel } from "./max-level.ts";
 
 test("fresh user (nothing stored) defaults to Full — every level shown", () => {
   assert.equal(initialMaxLevel(null), FULL_MAX_LEVEL);
@@ -18,4 +18,11 @@ test("corrupt stored values fall back to Full", () => {
     assert.equal(parseStoredMaxLevel(raw), null, raw);
     assert.equal(initialMaxLevel(raw), FULL_MAX_LEVEL, raw);
   }
+});
+
+test("clean mode pins the cap to Full and keeps the stored choice for Easy Read", () => {
+  assert.equal(isCleanMode(false), true);
+  assert.equal(isCleanMode(true), false);
+  for (const stored of [1, 2, 3]) assert.equal(effectiveMaxLevel(stored, { clean: true }), FULL_MAX_LEVEL);
+  assert.equal(effectiveMaxLevel(1, { clean: false }), 1);
 });

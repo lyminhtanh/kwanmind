@@ -16,3 +16,10 @@ export function parseStoredMaxLevel(raw: string | null): number | null {
 export function initialMaxLevel(storedRaw: string | null): number {
   return parseStoredMaxLevel(storedRaw) ?? FULL_MAX_LEVEL;
 }
+
+/** Clean mode (Chế độ gọn, ADR 0145): Easy Read off. The view cap is pinned
+ * to Đầy đủ — the stored choice is kept for Easy Read, never overwritten. */
+export function isCleanMode(easyRead: boolean): boolean { return !easyRead; }
+export function effectiveMaxLevel(storedLevel: number, opts: { clean: boolean }): number {
+  return opts.clean ? FULL_MAX_LEVEL : storedLevel;
+}

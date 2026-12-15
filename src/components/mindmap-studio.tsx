@@ -24,6 +24,7 @@ import { boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, fitView, MANUAL_MIN_ZOOM, clam
 import { radialLayout } from "@/lib/radial-layout";
 import { normalizeLayoutMode, topicSize, type LayoutMode } from "@/lib/layout-mode";
 import { flattenOutline } from "@/lib/outline-flatten";
+import { effectiveMaxLevel, isCleanMode } from "@/lib/max-level";
 import { serializeMindmap } from "@/lib/serialize";
 import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, presentationStepCounter, resolvePresentationBranchRoot, shouldAutoPresentSharedMap } from "@/lib/presentation";
 import { branchHulls, progressOf, visibleTopics } from "@/lib/visibility";
@@ -280,7 +281,7 @@ export function MindmapStudio() {
   );
   const newTopicShapeRef = useRef<import("@/lib/types").TopicShape | null>(null);
   const {
-    view, setView, maxLevel, setMaxLevel, zoomLevel, setZoomLevel, stageView, setStageView,
+    view, setView, maxLevel: storedMaxLevel, setMaxLevel: setStoredMaxLevel, zoomLevel, setZoomLevel, stageView, setStageView,
     onlyUnfinished, setOnlyUnfinished, outlineSort, setOutlineSort, topicColorFilter, setTopicColorFilter,
     outlineQuery, setOutlineQuery, committedQuery, setCommittedQuery, saveView,
   } = useViewState({ activeId: lib.activeId, stageRef, zoomRef, pendingScrollRef, marginFor });
@@ -288,6 +289,12 @@ export function MindmapStudio() {
     presetId, activePreset, activeSheet, activeRuntime, choosePreset,
     migrationNotice, dismissMigrationNotice,
   } = useCanvasStyles({ ui, view });
+  // ADR 0145 Clean mode (Easy Read off): view pinned to Bản đồ + Đầy đủ.
+  const cleanMode = isCleanMode(easyRead);
+  const maxLevel = effectiveMaxLevel(storedMaxLevel, { clean: cleanMode });
+  const setMaxLevel = (v: number) => { if (!cleanMode) setStoredMaxLevel(v); };
+  useEffect(() => { if (cleanMode && view === "outline") setView("map"); }, [cleanMode, view, setView]);
+
   useEffect(() => {
     // ADR 0110: new topics are created with shape null (follow preset).
     newTopicShapeRef.current = null;
@@ -3709,7 +3716,7 @@ export function MindmapStudio() {
         clearOutlineSearch();
         setView("map");
       }),
-      cmd("outline", V.outline, E.outline, () => setView("outline")),
+      cmd("outline", V.outline, E.outline, () => { if (!cleanMode) setView("outline"); }),
       cmd("library", V.library, E.library, () => {
         libOpenerRef.current = narrow480 ? "more" : "burger";
         setLibOpen((v) => !v);
@@ -3859,13 +3866,13 @@ export function MindmapStudio() {
   })();
   return (
     <main
-      className={`km-main${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}${(sharedMap && !presentation) || sharedError || sharedExpired ? " km-share-readonly" : ""}`}
+      className={`km-main${cleanMode ? " km-clean-mode" : ""}${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}${(sharedMap && !presentation) || sharedError || sharedExpired ? " km-share-readonly" : ""}`}
       style={{
         background: activeRuntime.colors.bg,
       }}
     >
       {focusMode ? null : (
-      <header className="km-top">
+      <header className={cleanMode ? "km-top km-top-clean" : "km-top"} data-mode={cleanMode ? "clean" : "easy-read"}>
         <span className="km-topleft">
         <span className="km-popwrap km-libwrap">
           <button ref={burgerBtnRef} className={libOpen ? "on" : ""} aria-label={libOpen ? t.closeLibrary : t.openLibrary} title={libOpen ? t.closeLibrary : t.openLibrary} aria-expanded={libOpen} onClick={() => { libOpenerRef.current = "burger"; setLibOpen((v) => !v); closeMore(); }}>
@@ -3972,14 +3979,14 @@ export function MindmapStudio() {
           {headerSaveState === "saved" && headerSavedAt !== null ? <span className="km-header-save-time">{" "}{new Date(headerSavedAt).toLocaleTimeString(ui === "vi" ? "vi-VN" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span> : null}
         </span>)}
         </span>
-        <div className="km-seg" role="group" aria-label={t.viewGroup}>
+        {cleanMode ? null : (<div className="km-seg" role="group" aria-label={t.viewGroup}>
           <button className={view === "map" ? "on" : ""} aria-label={t.map} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
             <span className="km-seglabel">{t.map}</span>
           </button>
           <button className={view === "outline" ? "on" : ""} aria-label={t.outline} aria-pressed={view === "outline"} onClick={() => setView("outline")}>
             <span className="km-seglabel">{t.outline}</span>
           </button>
-        </div>
+        </div>)}
         <div className="km-topright">
         <button
           className={`km-easybtn${easyRead ? " on" : ""}`}
@@ -5920,6 +5927,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         t={t}
         mini={focusMode}
         easy={easyRead}
+        clean={cleanMode}
         narrow480={narrow480}
         undoDisabled={!session.undoStack.length}
         redoDisabled={!session.redoStack.length}

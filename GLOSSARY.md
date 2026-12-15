@@ -204,6 +204,22 @@ description in its aria-label/title.
 Screen leaf text floor is 14px with Easy Read off (16px ×
 text-scale when on); PNG/PDF export keeps leaf at 12px on purpose.
 
+**Chế độ gọn** (Clean mode):
+The default face of the app when Chế độ dễ đọc is off: a lean layout for
+people used to ordinary buttons, styled in Apple Design language —
+different on desktop, tablet and phone, and only in this mode (grill
+2026-12-15; the implementing PR carries the ADR). The header is leaner and always shows the full view
+(Đầy đủ); there is no Dàn ý switch and no Gọn/Chi tiết/Đầy đủ control in
+this mode, and search/export likewise show every level. Only the frame
+around the canvas changes — topics, the map and map data are untouched.
+The Library panel is trimmed to the map list, map search and New map;
+the More (⋯) menu to everyday actions only: Share, one Export button
+opening a dialog with the export choices inside, Dễ đọc, and Trình bày
+(Present). The Dễ đọc toggle keeps one fixed place in the More menu in both
+states (never moving with the state). The choice is remembered per
+device, never inside the map file; onboarding offers one tap to choose
+larger text instead. _Avoid_: "mode tắt", treating it as a theme.
+
 **Mã trợ lý**:
 The per-device assistant key generated on this device for the person's own
 Worker; it lives only in local storage here and as the `APP_KEY` secret on

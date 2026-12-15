@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 // --shadow-node-selected (box-shadow differs from an unselected node).
 
 test.beforeEach(async ({ page }) => {
+
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.recentChanges.seen.v1", JSON.stringify({ stamp: "1.4.1" }));
@@ -18,7 +19,6 @@ test.beforeEach(async ({ page }) => {
 test("ADR 0104 slice 4: 360px level hierarchy and selected anchor", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 844 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
 
   const levels = page.locator(".km-node[data-node-role]");
   await expect.poll(async () => levels.count(), { timeout: 20000 }).toBeGreaterThanOrEqual(3);

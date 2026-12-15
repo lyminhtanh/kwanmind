@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 test.use({ hasTouch: true, isMobile: true });
 
 test.beforeEach(async ({ page }) => {
+
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
@@ -18,7 +19,6 @@ test.beforeEach(async ({ page }) => {
 test("mobile canvas editor: add-child and add-sibling buttons, no hint block inside", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   const node = page.locator('[data-node-id="2"]');
   await expect(node).toBeVisible();
   await node.dblclick();

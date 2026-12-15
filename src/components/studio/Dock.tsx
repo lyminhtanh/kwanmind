@@ -7,6 +7,7 @@ interface Props {
   t: StudioStrings;
   mini?: boolean;
   easy?: boolean;
+  clean?: boolean;
   narrow480?: boolean;
   undoDisabled: boolean;
   redoDisabled: boolean;
@@ -49,6 +50,7 @@ export function Dock({
   t,
   mini = false,
   easy = false,
+  clean = false,
   narrow480 = false,
   undoDisabled,
   redoDisabled,
@@ -84,7 +86,7 @@ export function Dock({
   // PO-M2 (ADR 0123): narrow dock is ONE priority row — Hoàn tác / Vừa khung /
   // Thu phóng / Ẩn thanh công cụ. Redo, Root and the detail level move into
   // the Thu phóng popover so nothing is lost and no edit/delete sits on row 2.
-  const detailInMore = narrowDock || offNarrow;
+  const detailInMore = (narrowDock || offNarrow) && !clean;
   useEffect(() => {
     onZoomMenuOpenChange?.(zoomOpen);
   }, [zoomOpen, onZoomMenuOpenChange]);
@@ -221,7 +223,7 @@ export function Dock({
           </>
         )}
 
-        {mini || detailInMore ? null : (
+        {mini || detailInMore || clean ? null : (
         <div className="km-detailcol">
         <div className="km-seg" role="group" aria-label={t.detailLevel} title={t.levelDetailNote}>
           <button className={maxLevel === 1 ? "on" : ""} aria-pressed={maxLevel === 1} title={`${t.levelGonTip} — ${t.levelDetailNote}`} onClick={() => onLevel(1)}>

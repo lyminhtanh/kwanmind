@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   // tests below switch it on themselves and must start OFF.
   // OFF-list (ADR 0131): specs asserting the OFF/default layout (second
   // language line, EN cloud text, OFF editor) plus tests that toggle ON.
-  const offTitle = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode", "caret keys move", "pasted line breaks fold", "blur commits once", "Gọn hides the second-language", "outline density", "export PDF downloads", "deleting a linked map", "find and replace: folded palette", "a long map name ellipsises", "leaving fullscreen stays presenting", "loads the sample map",].some((s) => testInfo.title.includes(s)); // ADR 0133: header entries visible only in OFF desktop
+  const offTitle = ["easy-to-read mode persists", "respects Easy targets", "drive cloud button in easy mode", "presentation at 390px", "burger in easy mode", "caret keys move", "pasted line breaks fold", "blur commits once", "Gọn hides the second-language", "Clean mode pins", "outline density", "export PDF downloads", "deleting a linked map", "find and replace: folded palette", "a long map name ellipsises", "leaving fullscreen stays presenting", "loads the sample map",].some((s) => testInfo.title.includes(s)); // ADR 0133: header entries visible only in OFF desktop
   const turnsEasyOn = offTitle;
   await page.addInitScript(([hintTest, turnsEasyOn]: [boolean, boolean]) => {
     if (!turnsEasyOn) localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: ON layout
@@ -751,28 +751,24 @@ test("ADR 0060 mobile 360px: dock redo in Thu phóng popover (PO-M2); contextual
   await page.keyboard.press("Escape");
 });
 
-test("Gọn hides the second-language line except on the selected topic; nodes carry a full-text tooltip", async ({ page }) => {
+test("Clean mode pins Đầy đủ: second-language line shown everywhere, no detail control (ADR 0145)", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('[data-node-id="11"] small')).toBeVisible();
-  await page.getByRole("button", { name: "Gọn", exact: true }).click();
-  await expect(page.locator('[data-node-id="1"] small')).toBeVisible();
+  await expect(page.getByRole("button", { name: "Gọn", exact: true })).toHaveCount(0);
+  await expect(page.locator('[data-node-id="11"]')).toBeVisible();
+  await expect(page.locator('[data-node-id="11"] small')).toBeVisible({ timeout: 15000 });
   await page.locator('[data-node-id="2"]').click();
-  await expect(page.locator('[data-node-id="2"] small')).toBeVisible();
-  await expect(page.locator('[data-node-id="11"] small')).toHaveCount(0);
-  await page.getByRole("button", { name: "Chi tiết", exact: true }).click();
-  await expect(page.locator('[data-node-id="11"] small')).toBeVisible();
-  await page.getByRole("button", { name: "Đầy đủ", exact: true }).click();
+  await expect(page.locator('[data-node-id="11"] small')).toBeVisible({ timeout: 15000 });
   const long = page.locator(".km-node").filter({ hasText: "Biển Mỹ Khê và Ngũ Hành Sơn" }).first();
   await expect(long).toHaveAttribute("title", "Biển Mỹ Khê và Ngũ Hành Sơn");
 });
 
 test("outline density: second-language line under topic name, no row padding, bottom clearance above toast zone", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); // ADR 0145: needs detail/outline controls
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator(".km-ol")).toBeVisible();
-  const second = page.locator(".km-ol-second").first();
-  await expect(second).toBeVisible();
-  await expect(second).toHaveAttribute("lang", /.+/);
+  // ADR 0145: outline lives in Easy Read mode, where the second line is suppressed.
+  await expect(page.locator(".km-ol-second")).toHaveCount(0);
   const metrics = await page.locator(".km-ol").evaluate((ol) => {
     const li = ol.querySelector("li");
     const cs = getComputedStyle(ol);
@@ -784,6 +780,7 @@ test("outline density: second-language line under topic name, no row padding, bo
 });
 
 test("floating toolbar hides in outline, while editing, and in focus mode", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); // ADR 0145: needs detail/outline controls
   await page.goto("/");
   await page.locator('[data-node-id="1"]').click();
   await expect(page.locator(".km-floatbar")).toBeVisible();
@@ -1233,14 +1230,14 @@ test("first visit UI language follows navigator; saved choice wins", async ({ br
   const enCtx = await browser.newContext({ locale: "en-US" });
   const enPage = await enCtx.newPage();
   await enPage.goto("/");
-  await expect(enPage.getByRole("button", { name: "Outline" })).toBeVisible();
+  await expect(enPage.getByRole("button", { name: "Outline" })).toHaveCount(0); // ADR 0145: Clean hides the view seg
   await expect(enPage.locator("html")).toHaveAttribute("lang", "en");
   await enCtx.close();
   const savedCtx = await browser.newContext({ locale: "en-US" });
   const savedPage = await savedCtx.newPage();
   await savedPage.addInitScript(() => localStorage.setItem("kwanmind.uiLang", "vi"));
   await savedPage.goto("/");
-  await expect(savedPage.getByRole("button", { name: "Dàn ý" })).toBeVisible();
+  await expect(savedPage.getByRole("button", { name: "Dàn ý" })).toHaveCount(0); // ADR 0145: Clean hides the view seg
   await savedCtx.close();
 });
 
@@ -1315,11 +1312,11 @@ test("export PDF downloads an editable one-page vector PDF with Vietnamese text 
   expect(fullText).toContain("Vietnam Through Its Three Regions");
   expect(fullText).toContain("Việt Nam ba miền");
   expect(fullText).not.toContain("thousand-year-old capital");
-  await page.getByRole("button", { name: "Gọn", exact: true }).click();
-  const gon = await downloadPdf();
-  const gonText = extractPdfText(gon.buf);
-  expect(gonText).toContain("Vietnam Through Its Three Regions");
-  expect(gonText).not.toContain("thousand-year-old");
+  // ADR 0145: Clean mode pins the export cap to Đầy đủ — a second export is identical/full.
+  const again = await downloadPdf();
+  const againText = extractPdfText(again.buf);
+  expect(againText).toContain("Vietnam Through Its Three Regions");
+  expect(againText).not.toContain("thousand-year-old"); // definitions excluded from PDF export
 });
 
 test("topic icon picker in the detail panel and floating toolbar sets, changes and clears the mark", async ({ page }) => {
@@ -1835,6 +1832,7 @@ test("find and replace over 20 spots asks first; Esc cancels the confirm before 
 });
 
 test("find and replace while locked: dimmed blocked button, palette shows reason, no panel", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); // ADR 0145: needs detail/outline controls
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await page.locator("header .km-morebtn").click(); await page.getByRole("menuitem", { name: "Khóa sửa" }).click(); // ADR 0133: lock in More menu on desktop

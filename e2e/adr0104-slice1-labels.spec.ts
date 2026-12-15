@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 // never anywhere), reading in full within one row for the floatbar.
 
 test.beforeEach(async ({ page }) => {
+
   // Returning user: dismiss the first-open welcome card so it cannot cover or
   // intercept the node click at 360px (same seed as desktop-labels.spec.ts).
   await page.addInitScript(() => {
@@ -22,7 +23,6 @@ test("ADR 0104 slice 1: 360px floatbar labels intact, one row, inside viewport",
   await page.goto("/");
   // CI can land in Outline view at 360px (error-context snapshot), where canvas
   // nodes do not exist; force Map view first.
-  await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   // Node 11 appears/disappears between locator calls in CI at 360px (re-render
   // during first-open Fit), so poll: each round measures + dispatches atomically
   // in one evaluate when the node is present, until the floatbar shows labels.

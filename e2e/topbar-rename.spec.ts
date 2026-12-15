@@ -38,7 +38,6 @@ test("topbar name renames in place on Enter, Esc cancels, locked blocks with rea
   await nameBtn(page).click();
   await renameInput(page).fill("Không Lưu Cái Này");
   await renameInput(page).press("Escape");
-  await page.locator("header").getByRole("button", { name: "Bản đồ", exact: true }).click();
   await expect(nameBtn(page).locator(".km-mapname-text")).toHaveText("Topbar Đổi Tên");
 
   // Blur saves.
