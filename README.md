@@ -24,7 +24,7 @@ Xem cách tạo và sửa một Bản đồ trên bản desktop, rồi trình b�
 
 ## Cách dùng nhanh cho người mới
 
-1. Mở [kwanmind.pages.dev](https://kwanmind.pages.dev) — bạn sẽ thấy ngay **Bản mẫu** đầu tiên, cứ sửa thoải mái, không sợ làm hỏng.
+1. Mở [kwanmind.pages.dev](https://kwanmind.pages.dev) — lần đầu app tạo sẵn một Bản đồ mẫu, cứ sửa thoải mái, không sợ làm hỏng.
 2. Bấm vào một Chủ đề rồi bấm nút thêm Chủ đề con để viết ý mới. Nhấn Enter để thêm ý ngang hàng, phím Tab để thụt ý vào sâu hơn.
 3. Chuyển qua lại giữa màn hình vẽ và **Dàn ý** bằng nút trên màn hình — đó là cùng một Bản đồ, sửa ở đâu cũng thấy ở đó.
 4. Khi ưng ý, lưu Bản đồ vào Thư viện. Muốn gửi bạn bè xem, hãy dùng nút chia sẻ để tạo liên kết chỉ-đọc.
@@ -43,7 +43,7 @@ Chỉ vậy thôi — không cần đăng ký, không cần cài đặt.
 
 ![Ngăn chi tiết của một Chủ đề](docs/images/04-detail.png)
 
-*Ngăn chi tiết: Định nghĩa của Chủ đề được chọn, và các ghi chú đi kèm.*
+*Chọn một Chủ đề: thanh công cụ nổi hiện các việc thêm Chủ đề con, sửa chữ, tập trung nhánh, đánh dấu việc và thu gọn Chủ đề — chụp trên bản desktop với chủ đề Toy Room.*
 
 ![Bản đồ ở chế độ Trình bày](docs/images/05-present.png)
 
