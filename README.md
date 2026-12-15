@@ -6,6 +6,12 @@ Kwanmind giúp bạn vẽ một **Bản đồ** tư duy thật dễ: thêm **Ch�
 
 ![Bản đồ mẫu trên màn hình vẽ](docs/images/01-canvas.png)
 
+## Video giới thiệu
+
+![Video giới thiệu Kwanmind](docs/videos/kwanmind-intro.mp4)
+
+Xem cách tạo và sửa một Bản đồ trên bản desktop, rồi trình bày thử với chủ đề Toy Room.
+
 ## Tính năng chính
 
 - **Vẽ và sắp xếp dễ dàng** — thêm Chủ đề con, thu gọn hoặc mở rộng từng nhánh, kéo thả để sắp xếp lại. Nhiều cách bày trí để bạn chọn cách nhìn vừa mắt nhất.
