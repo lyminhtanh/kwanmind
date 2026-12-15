@@ -108,3 +108,23 @@ test("reaudit blocker 3: Alt+Enter at End on a child topic splits like Enter", a
   expect(await rows.count()).toBe(before);
   await commit(editor);
 });
+
+test("PO fix: split button in the editor splits at the caret (touch path, no Alt+Enter)", async ({ page }) => {
+  await openOutline(page);
+  const editor = await openEditor(page, "3");
+  await editor.fill("AlphaBeta");
+  await editor.evaluate((el) => { (el as HTMLInputElement).setSelectionRange(5, 5); });
+  await page.getByRole("button", { name: "Tách thành hai", exact: true }).click();
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("Beta");
+  await commit(editor);
+  await expect(page.locator(".km-ol")).toContainText("Alpha");
+});
+
+test("PO fix: selected branch row shows visible Thu gọn/Mở rộng text", async ({ page }) => {
+  await openOutline(page);
+  const row = page.locator(".km-ol").locator(`[data-outline-row="3"]`);
+  await row.click();
+  await expect(page.locator(".km-ol-branchbtn-labelled")).toBeVisible();
+  await expect(page.locator(".km-ol-branchbtn-labelled")).toContainText(/Thu gọn|Mở rộng/);
+});

@@ -1328,3 +1328,19 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
   html.easy-read .km-top .km-mapname-btn .km-mapname-text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; font-size: calc(var(--text-caption) * 0.9); line-height: var(--leading-normal); }
   .km-top .km-mapname-btn { overflow: visible; }
 }
+
+/* PO outline fixes 2026-12-15: touch wording, split button, branch label, checkbox gap */
+.km-ol-touchhint { display: none; }
+.km-ol-edittouchhint { display: none; }
+@media (pointer: coarse) {
+  .km-ol-touchhint { display: block; }
+  .km-ol-edittouchhint { display: block; margin-top: var(--space-xs); color: var(--ink-soft); font-size: var(--text-sm); }
+  .km-ol .km-ol-keyshint { display: none; }
+}
+@media (pointer: fine) {
+  .km-ol-touchhint, .km-ol-edittouchhint { display: none !important; }
+}
+.km-ol .km-ol-branchbtn-labelled { width: auto; min-width: var(--control-min); padding-inline: var(--space-sm); white-space: nowrap; }
+.km-ol .km-ol-branchlabel { font-size: var(--text-sm); }
+.km-ol input[type="checkbox"] { margin-right: var(--space-sm); }
+.km-ol-splitbtn { min-height: var(--control-min); }

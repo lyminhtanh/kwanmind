@@ -24,6 +24,10 @@ export interface OutlineExportLine {
   colorLabel?: string;
 }
 
+export function countOutlineHiddenByLevel(state: MapState, maxLevel: number): number {
+  return state.nodes.filter((n) => n.level > maxLevel).length;
+}
+
 export function buildOutlineLines(state: MapState, opts: OutlineExportOptions): OutlineExportLine[] {
   const topics = flattenOutline(state, opts.maxLevel, false);
   if (!topics.length) return [];
