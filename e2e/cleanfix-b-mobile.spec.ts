@@ -24,8 +24,9 @@ async function visibleNodePoints(page: Page): Promise<{ x: number; y: number }[]
 async function openEditorViaEditButton(page: Page) {
   // try distinct candidate nodes (at max zoom some taps land on canvas/edges)
   const pts = await visibleNodePoints(page);
-  expect(pts.length, "a node is visible to tap").toBeGreaterThan(0);
-  for (const c of pts) {
+  const pts2 = pts.length > 0 ? pts : await (await page.waitForTimeout(800), visibleNodePoints(page));
+  expect(pts2.length, "a node is visible to tap").toBeGreaterThan(0);
+  for (const c of pts2) {
     await page.touchscreen.tap(c.x, c.y);
     await page.waitForTimeout(700);
     const edit = page.locator(".km-floatbar button.km-float-edit");
@@ -119,6 +120,7 @@ test("Welcome closes when touch editing starts", async ({ browser }) => {
   const page = await ctx.newPage();
   await page.goto("/");
   await expect(page.locator(".km-welcome")).toBeVisible();
+  await page.waitForTimeout(1500); // let fit/layout settle before measuring nodes
   await openEditorViaEditButton(page);
   await expect(page.locator(".km-welcome")).toHaveCount(0);
   await ctx.close();
