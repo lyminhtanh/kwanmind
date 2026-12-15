@@ -431,7 +431,7 @@ export function LibraryPanel({
               ) : null}
             </span>
             {dateText ? <span className="km-lb km-libdate">{dateText}</span> : null}
-            {easy ? (
+            {(
             <span className="km-popwrap">
               <button
                 type="button" className="km-libmore"
@@ -458,6 +458,7 @@ export function LibraryPanel({
                   />
                     <div className="km-pop km-libpop" data-library-menu={key}>
                     <div className="km-menucol" role="menu">
+                      {easy ? (
                       <button
                         role="menuitem"
                         onClick={() => {
@@ -468,6 +469,7 @@ export function LibraryPanel({
                       >
                         {t.rename}
                       </button>
+                      ) : null}
                       <button
                         role="menuitem"
                         aria-expanded={moveForEntry === entry.id}
@@ -504,6 +506,7 @@ export function LibraryPanel({
                           ))}
                         </>
                       ) : null}
+                      {easy ? (<>
                       <span className="km-sep km-seph" aria-hidden="true" />
                       <button
                         role="menuitem"
@@ -515,12 +518,13 @@ export function LibraryPanel({
                       >
                         {t.deleteMap}
                       </button>
+                      </>) : null}
                     </div>
                   </div>
                 </>
               ) : null}
             </span>
-            ) : null}
+            )}
           </>
         )}
       </div>
@@ -609,7 +613,7 @@ export function LibraryPanel({
           <>
             <span className="km-libfoldername">{name}</span>
             <span className="km-lb km-libcount">{entries.length}</span>
-            {easy && folder ? (
+            {folder ? (
               <span className="km-popwrap">
                 <button
                   type="button" className="km-libmore"
@@ -819,7 +823,8 @@ export function LibraryPanel({
             {t.fromTemplate}
           </button>
         ) : null}
-        {easy ? (<>
+        {(
+        <>
         <button
           type="button"
           disabled={atFolderCap}
@@ -836,12 +841,12 @@ export function LibraryPanel({
         >
           {t.addFolder}
         </button>
-        {cloudSupported ? (
+        {easy && cloudSupported ? (
           <button type="button" onClick={onOpenFromCloud}>
             {t.openFromCloud}
           </button>
         ) : null}
-        </>) : null}
+        </>)}
       </div>
       {easy && showTemplates && onCreateFromTemplate ? (
         <div role="group" aria-label={t.starterMaps}>

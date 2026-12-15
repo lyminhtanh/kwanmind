@@ -4,6 +4,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
       localStorage.setItem("kwanmind.easyRead", "on"); // ADR 0131: this spec asserts the ON layout
+    localStorage.setItem("kwanmind.recentChanges.seen.v1", JSON.stringify({ stamp: "1.4.1" }));
     const hintIds = ["child", "auto", "topdown", "balanced", "radial", "free", "edit", "crosslink", "outline", "level", "lock", "longpress", "doubletap", "grip"];
     localStorage.setItem("kwanmind.hints.v1", JSON.stringify(Object.fromEntries(hintIds.map((id) => [id, { n: 99, off: true }]))));
   });
@@ -120,4 +121,23 @@ test("minimap visible shrunk at 360px after zoom (ADR 0104 slice 5 supersedes AD
   expect(box.width).toBeLessThanOrEqual(130);
   // ADR 0139/E3: right edge stays inside the viewport (right-anchored).
   expect(box.x + box.width).toBeLessThanOrEqual(360);
+});
+
+test("grill2: no visible node under the minimap rect at high zoom + panned", async ({ page }) => {
+  await zoomUntilMinimap(page);
+  const stage = page.locator("[data-km-stage]");
+  await stage.evaluate((el) => { el.scrollLeft = el.scrollWidth; el.scrollTop = el.scrollHeight; });
+  await page.waitForTimeout(500);
+  const mm = page.locator("[data-km-minimap]");
+  await expect(mm).toBeVisible();
+  const hits = await page.evaluate(() => {
+    const card = document.querySelector("[data-km-minimap]")!.getBoundingClientRect();
+    return [...document.querySelectorAll("[data-node-id]")]
+      .filter((n) => getComputedStyle(n).visibility !== "hidden")
+      .map((n) => n.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.x < card.right && r.right > card.left && r.y < card.bottom && r.bottom > card.top)
+      .map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height }));
+  });
+  expect(hits).toEqual([]);
+  await page.screenshot({ path: "docs/audits/grill2-library-2026-12-15/desktop-minimap-zoomed.png" });
 });
