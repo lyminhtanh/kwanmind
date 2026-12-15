@@ -39,7 +39,8 @@ cleared, clean markers) against the bounded dev server.
 ![After: labelled Library and Assistant header buttons](/home/lmt/workplace/kwanmind-cleanfix-a/docs/audits/cleanfix-a-2026-12-15/after/03-more-menu.png)
 
 4. **More-menu duplicates + unclear states — FIXED.** Removed the duplicate
-   Trình bày/Present row from clean ⋯ (header keeps it); the Easy Read row
+   Trình bày/Present row from clean ⋯ ≥721px (header keeps it; ≤480px
+   keeps the ⋯ row as its only entry); the Easy Read row
    now carries its description and a state-coloured Bật/Tắt pill.
 
 ![After: clean More menu without Present duplicate, Easy Read row with Off pill and description](/home/lmt/workplace/kwanmind-cleanfix-a/docs/audits/cleanfix-a-2026-12-15/after/03-more-menu.png)

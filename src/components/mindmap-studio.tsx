@@ -4347,7 +4347,14 @@ export function MindmapStudio() {
                       <span className="km-togrow-main"><span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="text" size={18} /></span><span className="km-togrow-label">{t.easyRead}</span><span className="km-togrow-desc">{t.easyReadDesc}</span></span>
                       <span aria-hidden="true" className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
                     </button>
-                    {/* Trình bày already lives in the header — no duplicate here (audit A-desktop #4) */}
+                    {/* Trình bày already lives in the header ≥721px — no duplicate
+                        there (audit A-desktop #4); ≤480px the header hides it, so
+                        the ⋯ row is its only entry and stays. */}
+                    {narrow480 ? (
+                      <button role="menuitem" data-testid="more-present" onClick={() => { closeMore(); enterPresentation(); }}>
+                        <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="present" size={18} /></span>{t.present}
+                      </button>
+                    ) : null}
                     <button role="menuitem" data-testid="more-clean-theme" aria-haspopup="dialog" title={t.cleanThemeMenu} onClick={() => { closeMore(); setThemeModalOpen(true); }}>
                       <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="display" size={18} /></span>{t.cleanThemeMenu}
                     </button>

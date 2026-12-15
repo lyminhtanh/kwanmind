@@ -11,8 +11,9 @@ Platform-agnostic rules only; Next/React wiring stays in the studio component.
 3. **Word labels on clean desktop header.** Library, Trợ lý and Chủ đề carry
    visible word labels beside their icons ≥721px; mobile keeps icon forms.
    Chủ đề also gets a direct header entry (same picker as the ⋯ entry).
-4. **More-menu dedupe.** Clean ⋯ no longer duplicates Trình bày (already in
-   the header); the Easy Read toggle row shows its description and a
+4. **More-menu dedupe.** Clean ⋯ no longer duplicates Trình bày where the header
+   shows it (≥721px; ≤480px the header hides it, so the ⋯ row stays
+   there as its only entry); the Easy Read toggle row shows its description and a
    state-coloured pill (on/off), matching the display-page toggle.
 5. **Fit centring.** Canvas margins are measured from border rects
    (canvas vs stage + scroll) so flex/root margins are included exactly;
