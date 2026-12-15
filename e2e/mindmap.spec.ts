@@ -73,6 +73,29 @@ test("editor shows visible Done/Cancel buttons on canvas and outline", async ({ 
   await expect(page.locator(".km-ol")).toContainText("Đổi ở Dàn ý");
 });
 
+test("outline ADR0143: Enter splits at caret, Backspace at start merges, Shift+Arrow selects rows", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+  const rowBtn = page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true });
+  await rowBtn.click(); await rowBtn.dblclick();
+  const editor = page.locator(".km-ol-edit");
+  await expect(editor).toBeVisible();
+  await editor.fill("Token phần hai");
+  await editor.evaluate((el) => { (el as HTMLInputElement).setSelectionRange(5, 5); });
+  await editor.press("Enter");
+  await expect(editor).toHaveValue("phần hai");
+  await editor.evaluate((el) => { (el as HTMLInputElement).setSelectionRange(0, 0); });
+  await editor.press("Backspace");
+  await expect(editor).toHaveValue("Token phần hai");
+  await expect.poll(async () => { if (await editor.count()) await editor.press("Control+Enter"); return editor.count(); }).toBe(0);
+  // multi-select via Shift+ArrowDown on a row span
+  const rows = page.locator("[data-outline-row]");
+  await rows.first().focus();
+  await page.keyboard.press("Shift+ArrowDown");
+  await expect(page.locator(".km-ol-multibar")).toBeVisible();
+});
+
 test("outline: ArrowDown/ArrowUp move focus+selection between rows when not editing, no wrap at ends (ADR 0094)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();

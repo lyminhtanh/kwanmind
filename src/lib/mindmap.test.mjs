@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {autoLayout} from "./auto-layout.ts";
 import {topDownLayout} from "./topdown-layout.ts";
 import {balancedLayout} from "./balanced-layout.ts";
-import {addCrossLink, addLang, addLibraryEntry, addSibling, addTopic, setTopicColor, setTopicColorForBranch, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, setTopicShape, topicShapeRadius, topicShapeInset, effectiveShape, normalizePresetStampedShapes, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, outlinePositionPath, outlineExtraKinds, setDone, setLevel, setPosition, setTopicIcon, setTopicUrl, setText, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
+import {addCrossLink, addLang, addLibraryEntry, addSibling, addTopic, setTopicColor, setTopicColorForBranch, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, setTopicShape, topicShapeRadius, topicShapeInset, effectiveShape, normalizePresetStampedShapes, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, outlinePositionPath, outlineExtraKinds, setDone, setLevel, setPosition, setTopicIcon, setTopicUrl, setText, countHiddenSearchMatches, withActiveState, splitTopicAt, mergeOutlineWithPrevious, setDoneForTopics} from "./mindmap.ts";
 import {normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS} from "./topic-color.ts";
 import {blankState, libraryFromMap, sampleLibrary, sampleState} from "./sample.ts";
 import {childrenOf, hiddenDescendantCount, getTopic} from "./tree.ts";
@@ -1491,7 +1491,7 @@ test("hiddenDescendantCount counts every topic under a branch; leaf/unknown are 
   assert.equal(hiddenDescendantCount(st, 999999), 0);
 });
 
-test("outlinePositionPath gives dotted SR path 1.2.1 (PO-O1/ADR 0142)", () => {
+test("outlinePositionPath gives dotted SR path 1.2.1 (PO-O1/ADR 0144)", () => {
   const s = parseMindmap(smallFile);
   const kids = s.nodes.filter((n) => n.parent === 1);
   assert.ok(kids.length >= 1);
@@ -1503,4 +1503,30 @@ test("outlineExtraKinds flags def/image/attachment/link by presence, missing blo
   const kinds = outlineExtraKinds({ ...root, image: { id: "x" }, attachments: [{ name: "a.pdf" }], url: "https://example.com" });
   assert.deepEqual(kinds, ["definition", "image", "attachment", "link"]);
   assert.deepEqual(outlineExtraKinds({ ...root, def: {}, image: null, attachments: [], url: null }), []);
+});
+test("ADR0143 splitTopicAt: left stays, right is next sibling", () => {
+  const st = parseMindmap({ langs:["vi"], root:{ t:{vi:"Gốc"}, l:1, c:[{t:{vi:"Một hai ba"},l:2},{t:{vi:"Cuối"},l:2}] } });
+  const one = st.nodes.find(n=>n.text.vi==="Một hai ba");
+  const r = splitTopicAt(st, one.id, "vi", "Một hai ba", 4);
+  assert.ok(r.id>0);
+  assert.equal(r.state.nodes.find(n=>n.id===one.id).text.vi, "Một");
+  assert.equal(r.state.nodes.find(n=>n.id===r.id).text.vi, "hai ba");
+  assert.equal(r.state.nodes.find(n=>n.id===r.id).parent, one.parent);
+  const sibs = childrenOf(r.state, one.parent).map(n=>n.text.vi);
+  assert.deepEqual(sibs, ["Một", "hai ba", "Cuối"]);
+  assert.equal(splitTopicAt(st, 1, "vi", "x", 0).id, -1);
+});
+test("ADR0143 mergeOutlineWithPrevious: at first sibling no-op, second merges once", () => {
+  const st = parseMindmap({ langs:["vi"], root:{ t:{vi:"Gốc"}, l:1, c:[{t:{vi:"Chào"},l:2},{t:{vi:"bạn"},l:2}] } });
+  const [a,b] = childrenOf(st,1);
+  assert.equal(mergeOutlineWithPrevious(st,a.id,"vi","Chào"), null);
+  const m = mergeOutlineWithPrevious(st,b.id,"vi","bạn");
+  assert.ok(m); assert.equal(m.id,a.id); assert.equal(m.text,"Chào bạn"); assert.equal(m.cursor,"Chào".length+1);
+  assert.equal(m.state.nodes.find(n=>n.id===b.id), undefined);
+});
+test("ADR0143 setDoneForTopics batches done", () => {
+  const st = parseMindmap({ langs:["vi"], root:{ t:{vi:"G"}, l:1, c:[{t:{vi:"A"},l:2},{t:{vi:"B"},l:2}] } });
+  const kids = childrenOf(st,1);
+  const n = setDoneForTopics(st, kids.map(k=>k.id), true, "2026-12-15");
+  assert.ok(kids.every(k=>n.nodes.find(x=>x.id===k.id).done===true));
 });

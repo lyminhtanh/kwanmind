@@ -1,6 +1,6 @@
 # Outline inline editing is core, sharing the canvas commit path
 
-Status: accepted, implemented (feat/outline-inline-edit)
+Status: accepted, implemented (feat/outline-inline-edit); Enter sentence superseded by ADR 0143
 
 The outline (`src/components/studio/OutlineView.tsx`) is a core view rendered inline in the studio shell, not an optional package, so inline editing there is **core** — not a lazy package under ADR 0027. ADR 0027 packages are off by default and load only when enabled; outline editing must work for every user who opens the outline and needs no new host port: it reuses the existing pure operations `setText`, `addSibling`, `addTopic`, `moveTopic`, `reorderTopic` in `src/lib/mindmap.ts` through the same `commit()` path the canvas uses, so the editing lock gate (`mindmap-studio.tsx`, `isCollapsedOnlyChange`) applies unchanged. No lazy chunk, no manifest, no registry entry.
 

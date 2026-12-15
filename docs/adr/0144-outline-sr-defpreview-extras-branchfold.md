@@ -1,4 +1,4 @@
-# 0142 — Dàn ý: nhãn cấp SR, hiện Định nghĩa rút gọn, biểu tượng nội dung phụ, thu/mở Nhánh trong Dàn ý
+# 0144 — Dàn ý: nhãn cấp SR, hiện Định nghĩa rút gọn, biểu tượng nội dung phụ, thu/mở Nhánh trong Dàn ý
 
 Status: Accepted (2026-12-15, issue 555, PO-O1/O3/O5/O6/O7; owner ruling accepts all PO items, drops PO verdicts)
 
