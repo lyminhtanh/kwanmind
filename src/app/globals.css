@@ -1344,3 +1344,25 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
 .km-ol .km-ol-branchlabel { font-size: var(--text-sm); }
 .km-ol input[type="checkbox"] { margin-right: var(--space-sm); }
 .km-ol-splitbtn { min-height: var(--control-min); }
+
+/* Clean panels (Easy Read OFF): dock hide = whole toolbar; one-row mobile dock; Trợ lý header on ≥721px; library presentation per form factor */
+.km-dock-expand { min-height: var(--control-min); min-width: var(--control-min); padding-inline: var(--space-md); white-space: nowrap; }
+html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
+@media (min-width: 721px) {
+  html:not(.easy-read) .km-top .km-guidebtn { display: inline-flex !important; }
+}
+@media (max-width: 720px) {
+  html:not(.easy-read) .km-dock { flex-wrap: nowrap !important; overflow: visible; }
+  html:not(.easy-read) .km-dock .km-detailcol, html:not(.easy-read) .km-dock-break, html:not(.easy-read) .km-dock-root { display: none !important; }
+  html:not(.easy-read) .km-dock-collapse { display: inline-flex !important; order: 9; flex: none; }
+  html:not(.easy-read) .km-dock-guide { order: 8; margin-left: auto; flex: none; }
+  html:not(.easy-read) .km-dock-undo { order: 1; } html:not(.easy-read) .km-dock-redo { order: 2; }
+  html:not(.easy-read) .km-dock > .km-seg { order: 3; flex: 1 1 0; min-width: 0; }
+  html:not(.easy-read) .km-libdrawer-clean { top: auto; left: 0; right: 0; bottom: 0; width: 100vw; max-height: 85dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); }
+}
+@media (min-width: 721px) and (max-width: 1024px) {
+  html:not(.easy-read) .km-libdrawer-clean { top: calc(var(--km-top-h, 0px) + var(--space-md)); left: var(--space-md); bottom: var(--space-md); width: min(100vw - var(--space-md) * 2, 360px); height: auto; border-radius: var(--radius-panel); box-shadow: var(--shadow); }
+}
+@media (min-width: 1025px) {
+  html:not(.easy-read) .km-libdrawer-clean { left: 0; top: var(--km-top-h, 0px); bottom: 0; width: min(100vw, 360px); border-radius: 0; }
+}

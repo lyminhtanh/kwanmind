@@ -52,10 +52,11 @@ test("Audit B-mobile #5: 360px starts with the dock OPEN (one row, >=48px); coll
   }
   await page.getByRole("button", { name: /Ẩn thanh công cụ/ }).click();
   await expect(page.locator(".km-dock-collapsed")).toBeVisible();
-  // Disabled Undo/Redo are omitted from the narrow collapsed pill.
+  // Clean panels: hide = whole toolbar, only the reopen CTA remains.
   await expect(page.locator(".km-dock-collapsed .km-dock-undo")).toHaveCount(0);
   await expect(page.locator(".km-dock-collapsed .km-dock-redo")).toHaveCount(0);
-  await expect(page.locator(".km-dock-collapsed .km-dock-fit")).toBeVisible();
+  await expect(page.locator(".km-dock-collapsed .km-dock-fit")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Hiện thanh công cụ/ })).toBeVisible();
   await page.getByRole("button", { name: /Hiện thanh công cụ/ }).click();
   await expect(page.locator(".km-dock-narrow")).toBeVisible();
   // PO-M2: Về gốc lives in the Thu phóng popover, not the priority row.
@@ -65,14 +66,13 @@ test("Audit B-mobile #5: 360px starts with the dock OPEN (one row, >=48px); coll
   await page.keyboard.press("Escape");
 });
 
-test("collapse dock keeps Undo/Redo clickable, expand restores (ADR 0067)", async ({ page }) => {
+test("collapse dock hides whole toolbar, only reopen CTA remains, expand restores", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Ẩn thanh công cụ/ }).click();
   await expect(page.locator(".km-dock-collapsed")).toBeVisible();
-  await expect(page.locator(".km-dock-collapsed .km-dock-undo")).toBeVisible();
-  await expect(page.locator(".km-dock-collapsed .km-dock-redo")).toBeVisible();
-  // Undo/Redo are real visible buttons in the pill (enabled once stack non-empty).
-  await expect(page.locator(".km-dock-collapsed .km-dock-undo")).toBeVisible();
+  await expect(page.locator(".km-dock-collapsed .km-dock-undo")).toHaveCount(0);
+  await expect(page.locator(".km-dock-collapsed .km-dock-redo")).toHaveCount(0);
+  await expect(page.locator(".km-dock-collapsed .km-dock-fit")).toHaveCount(0);
   await page.getByRole("button", { name: /Hiện thanh công cụ/ }).click();
   await expect(page.getByRole("button", { name: /Vừa khung/ }).first()).toBeVisible(); // ADR 0131 ON seg
 });
