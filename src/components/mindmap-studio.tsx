@@ -4143,6 +4143,12 @@ export function MindmapStudio() {
           <span className="km-easy-label">{locked ? t.unlockEditing : t.lockEditing}</span>
         </button>
         </>) : null}
+        {cleanMode && !sharedMap ? (
+          <button type="button" className={`km-iconbtn km-clean-themebtn${railShown ? " on" : ""}`} data-testid="clean-rail-header" aria-pressed={railShown} title={t.railToggle} aria-label={t.railToggle} onClick={toggleRail}>
+            <HeaderIcon id="rail" />
+            <span className="km-easy-label">{t.railToggle}</span>
+          </button>
+        ) : null}
         {cleanMode ? (
           <button type="button" className="km-iconbtn km-clean-themebtn" data-testid="clean-theme-header" aria-haspopup="dialog" title={t.cleanThemeMenu} aria-label={t.cleanThemeMenu} onClick={() => setThemeModalOpen(true)}>
             <HeaderIcon id="display" />
