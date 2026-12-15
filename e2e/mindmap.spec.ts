@@ -1496,6 +1496,7 @@ async function installFakeCloud(page: import("@playwright/test").Page) {
 
 test("cloud link: open creates a linked clean map, edits stay local until save, conflicts and errors follow PO-H", async ({ page }) => {
   await installFakeCloud(page);
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); // Mở từ mây is an Easy Read library action
   await page.goto("/");
   await page.getByRole("button", { name: "Thư viện" }).click();
   await page.getByRole("button", { name: "Mở từ mây" }).click();
@@ -1584,6 +1585,7 @@ test("without File System Access there are no cloud buttons and the old panel st
 
 test("deleting a linked map only unlinks; the cloud file can be opened again as a new map", async ({ page }) => {
   await installFakeCloud(page);
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); // Mở từ mây is an Easy Read library action
   await page.goto("/");
   page.on("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "Thư viện" }).click();
@@ -2200,7 +2202,7 @@ test("map guide assistant walks the first-map wizard and applies only at confirm
 
 test("map guide assistant cancel mid-flow leaves the map unchanged and how-to answers offline", async ({ page }) => {
   await page.goto("/");
-  await page.locator("header .km-morebtn").click(); await page.getByTestId("more-guide-assistant").click(); // ADR 0133
+  await page.locator("header .km-guidebtn").click(); // clean desktop: Trợ lý header button (ADR clean panels)
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
   await dialog.getByRole("button", { name: "Lên kế hoạch" }).click();

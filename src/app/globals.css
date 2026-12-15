@@ -1360,6 +1360,11 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
   html:not(.easy-read) .km-dock > .km-seg { order: 3; flex: 1 1 0; min-width: 0; }
   html:not(.easy-read) .km-libdrawer-clean { top: auto; left: 0; right: 0; bottom: 0; width: 100vw; max-height: 85dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px)); }
 }
+@media (max-width: 480px) {
+  html:not(.easy-read) .km-dock .km-docklab { display: none; }
+  html:not(.easy-read) .km-dock-guide .km-docklab, html:not(.easy-read) .km-dock-collapse .km-docklab { display: inline; }
+  html:not(.easy-read) .km-dock { max-width: calc(100vw - var(--space-xs) * 2); }
+}
 @media (min-width: 721px) and (max-width: 1024px) {
   html:not(.easy-read) .km-libdrawer-clean { top: calc(var(--km-top-h, 0px) + var(--space-md)); left: var(--space-md); bottom: var(--space-md); width: min(100vw - var(--space-md) * 2, 360px); height: auto; border-radius: var(--radius-panel); box-shadow: var(--shadow); }
 }
