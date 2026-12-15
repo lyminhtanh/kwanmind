@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {autoLayout} from "./auto-layout.ts";
 import {topDownLayout} from "./topdown-layout.ts";
 import {balancedLayout} from "./balanced-layout.ts";
-import {addCrossLink, addLang, addLibraryEntry, addSibling, addTopic, setTopicColor, setTopicColorForBranch, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, setTopicShape, topicShapeRadius, topicShapeInset, effectiveShape, normalizePresetStampedShapes, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, setDone, setLevel, setPosition, setTopicIcon, setTopicUrl, setText, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
+import {addCrossLink, addLang, addLibraryEntry, addSibling, addTopic, setTopicColor, setTopicColorForBranch, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, setTopicShape, topicShapeRadius, topicShapeInset, effectiveShape, normalizePresetStampedShapes, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, outlinePositionPath, outlineExtraKinds, setDone, setLevel, setPosition, setTopicIcon, setTopicUrl, setText, countHiddenSearchMatches, withActiveState} from "./mindmap.ts";
 import {normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS} from "./topic-color.ts";
 import {blankState, libraryFromMap, sampleLibrary, sampleState} from "./sample.ts";
 import {childrenOf, hiddenDescendantCount, getTopic} from "./tree.ts";
@@ -1489,4 +1489,18 @@ test("hiddenDescendantCount counts every topic under a branch; leaf/unknown are 
   assert.equal(hiddenDescendantCount(st, byText("A2")), 0);
   assert.equal(hiddenDescendantCount(st, byText("Root")), 5);
   assert.equal(hiddenDescendantCount(st, 999999), 0);
+});
+
+test("outlinePositionPath gives dotted SR path 1.2.1 (PO-O1/ADR 0142)", () => {
+  const s = parseMindmap(smallFile);
+  const kids = s.nodes.filter((n) => n.parent === 1);
+  assert.ok(kids.length >= 1);
+  assert.equal(outlinePositionPath(s, kids[0].id), "1." + (s.nodes.filter((n) => n.parent === 1).indexOf(kids[0]) + 1));
+  assert.equal(outlinePositionPath(s, 999999), null);
+});
+test("outlineExtraKinds flags def/image/attachment/link by presence, missing blob still counts (PO-O6)", () => {
+  const s = parseMindmap(smallFile); const root = s.nodes.find((n) => n.id === 1);
+  const kinds = outlineExtraKinds({ ...root, image: { id: "x" }, attachments: [{ name: "a.pdf" }], url: "https://example.com" });
+  assert.deepEqual(kinds, ["definition", "image", "attachment", "link"]);
+  assert.deepEqual(outlineExtraKinds({ ...root, def: {}, image: null, attachments: [], url: null }), []);
 });

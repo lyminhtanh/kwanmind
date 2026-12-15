@@ -334,6 +334,31 @@ export function isCollapsedOnlyChange(a: MapState, b: MapState): boolean {
   return true;
 }
 
+/** Dotted 1-based sibling path from the root (e.g. "1.2.1") for SR announcements (PO-O1, ADR 0142). Pure; null if unknown/cycle. */
+export function outlinePositionPath(state: MapState, id: number): string | null {
+  const segs: string[] = []; const seen = new Set<number>(); let cur: (typeof state.nodes)[number] | null = state.nodes.find((n) => n.id === id) ?? null;
+  while (cur && !seen.has(cur.id)) {
+    const node = cur;
+    seen.add(node.id);
+    const sibs = childrenOf(state, node.parent);
+    const at = sibs.findIndex((c) => c.id === node.id);
+    if (at < 0) return null;
+    segs.unshift(String(at + 1));
+    if (node.parent === 0) break;
+    cur = state.nodes.find((n) => n.id === node.parent) ?? null;
+  }
+  return segs.length ? segs.join(".") : null;
+}
+export type OutlineExtraKind = "definition" | "image" | "attachment" | "link";
+/** Secondary-content kinds present on a topic (PO-O6). Pure presence check only — a missing blob still counts (ADR 0142). */
+export function outlineExtraKinds(topic: Topic): OutlineExtraKind[] {
+  const out: OutlineExtraKind[] = [];
+  if (Object.values(topic.def ?? {}).some((v) => typeof v === "string" && v.trim())) out.push("definition");
+  if (topic.image) out.push("image");
+  if (topic.attachments?.length) out.push("attachment");
+  if (topic.url) out.push("link");
+  return out;
+}
 export function setCollapsed(state: MapState, id: number, collapsed: boolean): MapState {
   if (!getTopic(state, id)) return state;
   return patch(state, id, { collapsed });
