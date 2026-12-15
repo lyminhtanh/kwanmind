@@ -251,6 +251,46 @@ export function outlineMoveByStep(state: MapState, id: number, dir: -1 | 1): Map
   return dir < 0 ? reorderTopic(state, id, swapId) : reorderTopic(state, swapId, id);
 }
 
+/** Outline split at caret (ADR 0142): left stays, right becomes next sibling right after. */
+export function splitTopicAt(state: MapState, id: number, lang: string, value: string, pos: number): { state: MapState; id: number } {
+  const topic = getTopic(state, id);
+  if (!topic || topic.parent === 0 || id === 1) return { state, id: -1 };
+  const at = Math.max(0, Math.min(pos, value.length));
+  const right = value.slice(at).trim();
+  const left = value.slice(0, at).trim() || value.trim() || (topic.text[lang] ?? "");
+  let next = setText(state, id, lang, left);
+  const added = addSibling(next, id, lang, right || "Ý mới");
+  if (added.id < 0) return { state, id: -1 };
+  next = added.state;
+  const sibs = childrenOf(next, topic.parent);
+  const idx = sibs.findIndex((c) => c.id === id);
+  const after = sibs[idx + 1];
+  if (after && after.id !== added.id) next = reorderTopic(next, added.id, after.id);
+  return { state: next, id: added.id };
+}
+
+/** Outline Backspace at caret 0: merge into previous sibling; null when no-op (first sibling, root, or current has children). */
+export function mergeOutlineWithPrevious(state: MapState, id: number, lang: string, value: string): { state: MapState; id: number; text: string; cursor: number } | null {
+  const topic = getTopic(state, id);
+  if (!topic || id === 1 || topic.parent === 0) return null;
+  if (childrenOf(state, id).length) return null;
+  const sibs = childrenOf(state, topic.parent);
+  const at = sibs.findIndex((c) => c.id === id);
+  if (at <= 0) return null;
+  const prev = sibs[at - 1];
+  const prevText = prev.text[lang] ?? "";
+  const cur = value;
+  const needsSpace = prevText && cur && !prevText.endsWith(" ") && !cur.startsWith(" ");
+  const text = prevText + (needsSpace ? " " : "") + cur;
+  let next = setText(state, prev.id, lang, text);
+  next = removeTopics(next, [id]);
+  return { state: next, id: prev.id, text, cursor: prevText.length + (needsSpace ? 1 : 0) };
+}
+
+export function setDoneForTopics(state: MapState, ids: number[], done: boolean, todayISO: string = localTodayISO()): MapState {
+  return ids.reduce((st, id) => setDone(st, id, done, todayISO), state);
+}
+
 export function setPosition(state: MapState, id: number, x: number, y: number): MapState {
   if (!getTopic(state, id)) return state;
   return patch(state, id, { x: Math.max(0, x), y: Math.max(0, y) });
