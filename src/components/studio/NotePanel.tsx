@@ -244,7 +244,7 @@ export function NotePanel({
     <aside ref={railRef} aria-label={t.outlineAside.replace("{n}", String(rows.length))} className={`km-rail-scroll ${className ?? ""}${railCanDown ? " km-rail-can-down" : ""}`} style={style} onScroll={measureRail}>
       {resizeHandle}
       <div className="km-railhead">
-        <div className="km-lb km-railcrumbs" aria-label={crumbs.join(" › ")}>{crumbs.map((c, i) => {
+        <div className="km-lb km-railcrumbs" aria-label={crumbs.join(" › ")} title={crumbs.join(" › ")} data-testid="rail-crumbs">{crumbs.map((c, i) => {
           const id = crumbIds?.[i];
           const isLast = i === crumbs.length - 1;
           return (

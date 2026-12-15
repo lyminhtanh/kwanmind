@@ -9,6 +9,7 @@ import type { StudioStrings } from "./strings";
 export interface ExportAction {
   testid?: string;
   label: string;
+  hint?: string;
   run: () => void;
 }
 
@@ -57,6 +58,7 @@ export function ExportDialog({
               }}
             >
               {a.label}
+              {a.hint ? <span className="km-exporthint">{a.hint}</span> : null}
             </button>
           ))}
         </div>
