@@ -1032,6 +1032,8 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 @media (max-width: 480px) { .km-top .km-mapname { min-width: 0; } .km-top .km-seg { flex: none; } .km-top .km-seg button { padding-inline: calc(var(--space-xs) * 0.75); font-size: var(--text-caption); } .km-top .km-mapname-edit { display: none; } }
 /* Audit Outline 2026-12-12: selected row, branch toggles, guide lines, mobile toolbar */
 .km-ol li.km-ol-sel { background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); }
+.km-ol li.km-ol-multi { background: var(--accent-soft); }
+.km-ol-multibar { display:flex; gap:var(--space-xs); flex-wrap:wrap; align-items:center; padding:var(--space-xs) 0; }
 .km-ol li.km-ol-sel > ul { background: var(--surface); }
 .km-ol li.km-ol-sel > ul li.km-ol-sel { background: var(--accent-soft); }
 .km-ol .km-ol-branchbtn { min-width: 48px; min-height: 48px; flex: none; background: transparent; border: none; color: var(--ink-soft); font-size: var(--text-base); cursor: pointer; }

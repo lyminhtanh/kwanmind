@@ -8,7 +8,7 @@ import { parseStoredPomodoro } from "@/features/pomodoro/storage";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
 import type { MapState, Topic } from "@/lib/types";
-import { activeEntry, addLang, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, withActiveState, effectiveShape, normalizePresetStampedShapes } from "@/lib/mindmap";
+import { activeEntry, addLang, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, splitTopicAt, mergeOutlineWithPrevious, setDoneForTopics, removeTopics, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, withActiveState, effectiveShape, normalizePresetStampedShapes } from "@/lib/mindmap";
 import {autoLayout} from "@/lib/auto-layout";
 import {topDownLayout} from "@/lib/topdown-layout";
 import {balancedLayout} from "@/lib/balanced-layout";
@@ -5342,7 +5342,13 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onSelect={pick}
                 onRename={sharedMap ? undefined : (id, value) => { const v = value.trim(); const cur = getTopic(map, id); if (cur && v && v !== textOf(cur)) commit(setText(map, id, curLang, v)); }}
                 onAddSibling={sharedMap ? undefined : (id, value) => { if (locked || id === 1) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addSibling(base, id, curLang); if (r.id < 0) return -1; commit(r.state); return r.id; }}
-                onSplit={sharedMap ? undefined : (id, left, right) => { if (locked || id === 1) return -1; const l = left.trim(); const r = right.trim(); const base = l ? setText(map, id, curLang, l) : map; const added = addSibling(base, id, curLang, r || "Ý mới"); if (added.id < 0) return -1; commit(added.state); return added.id; }}
+                onSplit={sharedMap ? undefined : (id, value, pos) => { if (locked || id === 1) return -1; const r = splitTopicAt(map, id, curLang, value, pos); if (r.id < 0) return -1; commit(r.state); return r.id; }}
+                onMergePrevious={sharedMap ? undefined : (id, value) => { if (locked || id === 1) return null; const r = mergeOutlineWithPrevious(map, id, curLang, value); if (!r) return null; commit(r.state); return { id: r.id, text: r.text, cursor: r.cursor }; }}
+                onBatchRemove={sharedMap ? undefined : (ids) => { if (!locked) commit(removeTopics(map, ids)); }}
+                onBatchSetDone={sharedMap ? undefined : (ids, done) => { if (!locked) commit(setDoneForTopics(map, ids, done)); }}
+                multiSelectedLabel={t.outlineMultiSelected}
+                multiDeleteLabel={t.outlineMultiDelete}
+                multiDoneLabel={t.outlineMultiDone}
                 keptPreviousLabel={t.outlineKeptPreviousText}
                 onAddChild={sharedMap ? undefined : (id, value) => { if (locked) return -1; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; const r = addTopic(base, id, curLang, undefined, null); if (r.id < 0) return -1; commit(r.state); return r.id; }}
                 onIndent={sharedMap ? undefined : (id, value) => { if (locked) return false; const par = outlineIndentParentId(map, id); if (par === null) return false; const v = value.trim(); const base = v ? setText(map, id, curLang, v) : map; commit(moveTopic(base, id, par)); return true; }}
