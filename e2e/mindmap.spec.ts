@@ -695,7 +695,7 @@ test("floating toolbar: sample root adds its first topic from the floatbar; regu
   await expect(editor).toBeVisible();
   await editor.press("Escape");
   await page.locator('[data-node-id="2"]').click();
-  await expect(bar.getByRole("button")).toHaveCount(7); // + Sửa chữ floatbar edit (QA A lỗi 1)
+  await expect(bar.getByRole("button")).toHaveCount(8); // + Sửa chữ + Chi tiết (2026-12-15) floatbar edit (QA A lỗi 1)
   await expect(bar.locator("button:disabled")).toHaveCount(0);
   await bar.getByRole("button", { name: "Xem thêm", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "▣ Chọn nhiều" })).toBeVisible();
