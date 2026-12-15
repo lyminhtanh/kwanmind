@@ -5334,7 +5334,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 expandBranchLabel={t.outlineExpandBranch}
                 collapseBranchShort={t.outlineCollapseShort}
                 expandBranchShort={t.outlineExpandShort}
-                showDefinitionsLabel={t.outlineShowDefinitions}
+                showDefinitionsLabel={t.outlineShowDefinitions} showDefOnLabel={t.outlineStateOn} showDefOffLabel={t.outlineStateOff}
                 definitionLabel={t.definition}
                 srLabelTemplate={t.outlineSrLabel}
                 taskDoneLabel={t.outlineTaskDone}
