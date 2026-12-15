@@ -478,3 +478,53 @@ export async function buildMapPdf(state: MapState, opts: BuildPdfOptions): Promi
 
   return doc.save();
 }
+
+/** PO-O10: text-outline PDF (Dàn ý), paginated A4, reusing the same pdf-lib
+ *  + Be Vietnam Pro subset pipeline as buildMapPdf. Content model is the
+ *  pure buildOutlineLines (collapsed/over-cap rows excluded). */
+export async function buildOutlinePdf(state: MapState, opts: {
+  title: string; lang: string; maxLevel: number;
+  includeDef?: boolean; includeColor?: boolean;
+  colorLabelOf?: import("./outline-export.ts").OutlineExportOptions["colorLabelOf"];
+  defLabel?: string;
+}): Promise<Uint8Array> {
+  const { buildOutlineLines } = await import("./outline-export.ts");
+  const [{ PDFDocument, rgb }, fontkitMod] = await Promise.all([import("pdf-lib"), import("@pdf-lib/fontkit")]);
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkitMod.default);
+  const font = await doc.embedFont(await (await fetch(basePathUrl("/fonts/BeVietnamPro-Regular.ttf"))).arrayBuffer(), { subset: true });
+  doc.setTitle(opts.title);
+  const W = 595, H = 842, M = 48, LH = 22;
+  const ink = rgb(0.1, 0.1, 0.12), soft = rgb(0.35, 0.35, 0.4), accent = rgb(0.03, 0.35, 0.29);
+  let page = doc.addPage([W, H]);
+  let y = H - M;
+  const newPage = () => { page = doc.addPage([W, H]); y = H - M; };
+  const wrap = (text: string, size: number, maxW: number): string[] => {
+    const out: string[] = []; let cur = "";
+    for (const w of text.split(/\s+/).filter(Boolean)) {
+      const next = cur ? `${cur} ${w}` : w;
+      if (cur && font.widthOfTextAtSize(next, size) > maxW) { out.push(cur); cur = w; } else cur = next;
+    }
+    if (cur) out.push(cur);
+    return out.length ? out : [""];
+  };
+  page.drawText(opts.title, { x: M, y, size: 18, font, color: ink }); y -= LH * 1.6;
+  for (const line of buildOutlineLines(state, { lang: opts.lang, maxLevel: opts.maxLevel, includeDef: opts.includeDef, includeColor: opts.includeColor, colorLabelOf: opts.colorLabelOf })) {
+    const x = M + line.indent * 18;
+    const suffix = line.colorLabel ? `  [${line.colorLabel}]` : "";
+    for (const seg of wrap(`${line.text}${suffix}`, line.indent === 0 ? 14 : 12, W - M - x)) {
+      if (y < M + LH) newPage();
+      page.drawText(seg, { x, y, size: line.indent === 0 ? 14 : 12, font, color: ink }); y -= LH;
+    }
+    if (line.def) {
+      const label = opts.defLabel ? `${opts.defLabel}: ` : "";
+      for (const seg of wrap(`${label}${line.def}`, 11, W - M - x - 12)) {
+        if (y < M + LH) newPage();
+        page.drawText(seg, { x: x + 12, y, size: 11, font, color: soft }); y -= 16;
+      }
+      y -= 2;
+    }
+    void accent;
+  }
+  return doc.save();
+}
