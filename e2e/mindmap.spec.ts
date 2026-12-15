@@ -1499,11 +1499,12 @@ async function installFakeCloud(page: import("@playwright/test").Page) {
 
 test("cloud link: open creates a linked clean map, edits stay local until save, conflicts and errors follow PO-H", async ({ page }) => {
   await installFakeCloud(page);
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); // Mở từ mây is an Easy Read library action
   await page.goto("/");
   await page.getByRole("button", { name: "Thư viện" }).click();
   await page.getByRole("button", { name: "Mở từ mây" }).click();
   await expect(page.locator(".km-mapname")).toContainText("cloud-map");
-  await expect(page.locator('[data-node-id="2"]')).toContainText("Con mây") // Easy ON: primary (UI) language;
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Con mây"); // Easy Read: follows UI language (vi)
   const ev = <T,>(fn: () => T) => page.evaluate(fn);
   await page.locator('[data-node-id="2"]').dblclick();
   const editor = page.locator(".km-node .edit");
@@ -1587,6 +1588,7 @@ test("without File System Access there are no cloud buttons and the old panel st
 
 test("deleting a linked map only unlinks; the cloud file can be opened again as a new map", async ({ page }) => {
   await installFakeCloud(page);
+  await page.addInitScript(() => localStorage.setItem("kwanmind.easyRead", "on")); // Mở từ mây is an Easy Read library action
   await page.goto("/");
   page.on("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "Thư viện" }).click();
@@ -1599,7 +1601,7 @@ test("deleting a linked map only unlinks; the cloud file can be opened again as 
   await expect(page.locator(".km-mapname")).not.toContainText("cloud-map");
   await page.getByRole("button", { name: "Mở từ mây" }).click();
   await expect(page.locator(".km-mapname")).toContainText("cloud-map");
-  await expect(page.locator('[data-node-id="2"]')).toContainText("Cloud child");
+  await expect(page.locator('[data-node-id="2"]')).toContainText("Con mây"); // Easy Read: follows UI language (vi)
 });
 
 test("command palette at the root topic offers only the child command from the topic group", async ({ page }) => {
@@ -2203,7 +2205,7 @@ test("map guide assistant walks the first-map wizard and applies only at confirm
 
 test("map guide assistant cancel mid-flow leaves the map unchanged and how-to answers offline", async ({ page }) => {
   await page.goto("/");
-  await page.locator("header .km-morebtn").click(); await page.getByTestId("more-guide-assistant").click(); // ADR 0133
+  await page.locator("header .km-guidebtn").click(); // clean desktop: Trợ lý header button (ADR clean panels)
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
   await dialog.getByRole("button", { name: "Lên kế hoạch" }).click();
@@ -2789,7 +2791,7 @@ test("lock state persists per map across reload and switching; export carries no
 test("guide confirm is disabled while locked and applies once after unlocking", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("recent-changes-dialog").getByRole("button", { name: "Đóng" }).click({ timeout: 3000 }).catch(() => {}); // auto-show dialog covers header menu
-  await page.locator("header .km-morebtn").click(); await page.getByTestId("more-guide-assistant").click(); // ADR 0133
+  await page.locator("header .km-guidebtn").click(); // clean desktop Trợ lý header button
   const dialog = page.getByRole("dialog", { name: "Trợ lý vẽ bản đồ" });
   await dialog.getByRole("button", { name: "Vẽ Bản đồ đầu tiên" }).click();
   await dialog.getByRole("button", { name: "Học một chủ đề" }).click();
