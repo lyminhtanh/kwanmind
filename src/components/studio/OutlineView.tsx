@@ -155,10 +155,10 @@ export function OutlineView(p: Props) {
     return parts.join(", ");
   };
   const extras = (n: Topic) => {
-    const kinds = outlineExtraKinds(n).filter((k) => k !== "link");
+    const kinds = outlineExtraKinds(n);
     if (!kinds.length) return null;
-    const glyph = { definition: "▤", image: "▣", attachment: "⎘" } as const;
-    const labels = { definition: p.hasDefinitionLabel ?? "có Định nghĩa", image: p.hasImageLabel ?? "có ảnh", attachment: p.hasAttachmentLabel ?? "có file đính kèm" } as const;
+    const glyph = { definition: "▤", image: "▣", attachment: "⎘", link: "🔗" } as const;
+    const labels = { definition: p.hasDefinitionLabel ?? "có Định nghĩa", image: p.hasImageLabel ?? "có ảnh", attachment: p.hasAttachmentLabel ?? "có file đính kèm", link: p.externalLinkLabel ?? "Liên kết ngoài" } as const;
     return (<span className="km-ol-extra" title={extraLabel(n)} aria-label={extraLabel(n)}>{kinds.map((k) => <span key={k} aria-hidden="true">{glyph[k]} {labels[k]} </span>)}</span>);
   };
   const srLabel = (n: Topic): string => {
@@ -276,14 +276,20 @@ export function OutlineView(p: Props) {
     document.querySelector<HTMLElement>(`[data-outline-row="${n.id}"]`)?.focus();
   };
 
+  const [dragPreview, setDragPreview] = useState<{ id: number; dx: number } | null>(null);
   const rowDragLevel = (n: Topic) => ({
+    style: { touchAction: "pan-y" as const, transform: dragPreview?.id === n.id ? `translateX(${Math.max(-120, Math.min(120, dragPreview.dx))}px)` : undefined },
+    "data-drag-level": dragPreview?.id === n.id ? (dragPreview.dx >= 56 ? "in" : dragPreview.dx <= -56 ? "out" : "near") : undefined,
     onPointerDown: (e: React.PointerEvent) => {
       if (!canEdit || n.id === 1 || editing !== null || e.pointerType === "mouse" && e.button !== 0) return;
       const t = e.target as HTMLElement;
+      if (t.closest("li") !== e.currentTarget) return; // nested rows: only the pressed row drags, not ancestors (bubbling)
       if (t.closest(".km-ol-grip,a,input,button,.km-ol-editwrap")) return;
       const startX = e.clientX; let fired = false;
+      const move = (ev: PointerEvent) => setDragPreview({ id: n.id, dx: ev.clientX - startX });
       const up = (ev: PointerEvent) => {
-        window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+        window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); window.removeEventListener("pointermove", move);
+        setDragPreview(null);
         const dx = ev.clientX - startX;
         if (Math.abs(dx) >= 56) {
           fired = true; suppressClickRef.current = true;
@@ -291,6 +297,7 @@ export function OutlineView(p: Props) {
           window.setTimeout(() => { suppressClickRef.current = false; }, 0);
         }
       };
+      window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
       void fired;
     },
@@ -555,6 +562,7 @@ export function OutlineView(p: Props) {
     return (
       <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}${multiSel.includes(n.id) ? " km-ol-multi" : ""}${editing === n.id ? " km-ol-editing" : ""}`.trim() || undefined} {...rowDragLevel(n)}
         onDragOver={(e) => dropHandlers.onDragOver(e)} onDrop={(e) => dropHandlers.onDrop(e, n.id)} onClick={() => focusRow(n)}>
+        {dragPreview?.id === n.id ? <span className="km-ol-draghint" role="status" aria-label={p.dragLevelLabel ?? "Kéo để đổi cấp"}>{dragPreview.dx >= 56 ? `↪ ${p.indentShort ?? "Thụt"}` : dragPreview.dx <= -56 ? `↩ ${p.outdentShort ?? "Lùi"}` : "⋯"}</span> : null}
         {branchToggle(n, allKids.length)}{grip(n)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{extras(n)}{imageThumb(n)}{levelPath(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}{defPreview(n)}
         {collapsed && allKids.length && p.childCountLabel ? <button type="button" className="km-ol-morechildren" onClick={(e) => { e.stopPropagation(); toggleBranch(n); }}>{p.childCountLabel.replace("{n}", String(allKids.length))}</button> : null}
         {!collapsed && ordered.length ? <ul>{ordered.map(renderNode)}</ul> : null}
