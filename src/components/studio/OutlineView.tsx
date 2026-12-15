@@ -83,6 +83,8 @@ interface Props {
   onToggleBranch?: (id: number, collapsed: boolean) => void;
   editTopicLabel?: string;
   keysHint?: string;
+  /** Outline smart hint, rendered in-flow inside the panel (never an overlay). */
+  outlineHint?: ReactNode;
   searchResultsLabel?: string;
   selectedTopicLabel?: string;
   onEditStart?: () => void;
@@ -538,7 +540,7 @@ export function OutlineView(p: Props) {
     return (
       <div className="km-ol">{toolsBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
         {p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
-        {keysHintLine}{selectedLine}{multiBar}
+        {keysHintLine}{p.outlineHint}{selectedLine}{multiBar}
         {p.searchResultsLabel ? <p className="km-ol-hint" role="status">{p.searchResultsLabel.replace("{n}", String(hits.length))}</p> : null}
         {hiddenLine(countHiddenSearchMatches(displayMap, maxLevel, foldedQuery, onlyUnfinished, textOf), p.hiddenSearchLabel)}
         {hits.length ? (
@@ -584,7 +586,7 @@ export function OutlineView(p: Props) {
   return (
     <div className="km-ol">{toolsBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
       {onlyUnfinished && p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
-      {keysHintLine}{selectedLine}{multiBar}
+      {keysHintLine}{p.outlineHint}{selectedLine}{multiBar}
       {hiddenLine(countTopicsHiddenByDetailLevel(displayMap, maxLevel), p.hiddenByDetailLabel)}
       <ul>{onlyUnfinished ? renderFiltered(root) : (renderNode(root) ?? <li>{emptyText}</li>)}</ul>
     </div>

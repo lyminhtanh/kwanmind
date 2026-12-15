@@ -5346,6 +5346,12 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onToggleBranch={sharedMap || locked ? undefined : (id, collapsed) => { const topic = getTopic(map, id); if (topic) commit(setCollapsed(map, id, collapsed)); }}
                 editTopicLabel={t.outlineEditTopic}
                 keysHint={t.outlineKeysHint}
+                outlineHint={activeHint?.id === "outline" && candidate?.sig === activeHint.sig && !focusMode ? (
+                  <div className="km-smartchip km-smartchip-outline" data-hint-id="outline" role="status">
+                    <span>{t.hintOutline}</span>
+                    <button type="button" aria-label={t.dismissHint} onClick={() => dismissHint("outline")}>{"×"}</button>
+                  </div>
+                ) : null}
                 searchResultsLabel={t.outlineSearchResults}
                 selectedTopicLabel={t.outlineSelectedTopic}
                 selectedId={sel}
