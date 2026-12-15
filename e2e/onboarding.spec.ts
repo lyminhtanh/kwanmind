@@ -214,6 +214,10 @@ test("finish via first-map: guide opens and Recent changes stays hidden until gu
   await expect(page.getByTestId("recent-changes-dialog")).toHaveCount(0);
   await page.locator(".km-guidehead .km-railclose").click(); // close guide panel only
   await expect(page.locator(".km-guidefab")).toBeHidden(); // ADR 0133: no FAB on ON desktop, entry is More menu
+  // ADR 0147: a first load that mounted onboarding shows at most that one
+  // overlay — Recent changes is deferred to the next plain load.
+  await expect(page.getByTestId("recent-changes-dialog")).toHaveCount(0);
+  await page.reload();
   await expect(page.getByTestId("recent-changes-dialog")).toBeVisible();
 });
 
