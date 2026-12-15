@@ -1344,3 +1344,11 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
 .km-ol .km-ol-branchlabel { font-size: var(--text-sm); }
 .km-ol input[type="checkbox"] { margin-right: var(--space-sm); }
 .km-ol-splitbtn { min-height: var(--control-min); }
+
+/* ADR 0145 Clean mode (Easy Read off): lean header per form factor. Hooks
+   for panel agents: .km-main.km-clean-mode, .km-top-clean[data-mode=clean]. */
+.km-top-clean { min-height: var(--space-lg); }
+.km-top-clean button { min-height: 44px; min-width: 44px; }
+@media (max-width: 720px) { .km-top-clean { padding-block: var(--space-xs); border-radius: var(--radius-control); } }
+@media (min-width: 721px) and (max-width: 1100px) { .km-top-clean { border-radius: var(--radius-control); } }
+@media (min-width: 1101px) { .km-top-clean { padding-inline: var(--space-md); } }
