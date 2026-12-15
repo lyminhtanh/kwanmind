@@ -93,6 +93,7 @@ test("O3: definition preview is OFF by default and clamps to one ellipsised line
   await page.addInitScript(() => localStorage.removeItem("kwanmind.outlineShowDefs.v1"));
   await openOutline(page);
   const toggle = page.locator(".km-ol-showdefs");
+  await expect.poll(async () => page.locator(".km-ol-showdefs").count(), { timeout: 20000 }).toBeGreaterThan(0);
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".km-ol-defpreview")).toHaveCount(0);
   await toggle.click();
