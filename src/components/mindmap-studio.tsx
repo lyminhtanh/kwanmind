@@ -113,6 +113,7 @@ import { LibraryPanel } from "./studio/LibraryPanel";
 import { NotePanel, type AsideRow } from "./studio/NotePanel";
 import { ImageViewer } from "./studio/ImageViewer";
 import { RecentChangesDialog } from "./studio/RecentChangesDialog";
+import { ExportDialog } from "./studio/ExportDialog";
 import { RECENT_CHANGES_SEEN_KEY, parseRecentChangesSeen, recentChangesSeenStamp, serializeRecentChangesSeen, shouldShowRecentChanges } from "@/lib/recent-changes";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
@@ -706,6 +707,7 @@ export function MindmapStudio() {
   // A-shared-view audit: a #map= recipient must not get Recent changes/onboarding
   // over the read-only banner; both resume after the copy is saved (or on a plain visit).
   const [shareLinkOpen, setShareLinkOpen] = useState<boolean>(() => typeof window !== "undefined" && window.location.hash.startsWith("#map="));
+  const [exportOpen, setExportOpen] = useState(false);
   // Verify-A residual: a #map= recipient keeps the deferred-dialog deferral for
   // the WHOLE visit — after "Save a copy" the shareSaved toast must not be
   // covered, so Recent changes/onboarding stay closed until a plain visit
@@ -4270,19 +4272,32 @@ export function MindmapStudio() {
                   </>
                 ) : (
                 <div className="km-menucol" role="menu">
-                  <div className="km-moregroup">{t.moreGroupView}</div>
-                  {!easyRead ? (<>
-                    <button role="menuitem" className="km-togrow km-offmodeitem" data-testid="more-easy-read-off" aria-pressed={false} onClick={() => { setEasyRead(true); closeMore(); }}>
+                  {!easyRead && !sharedMap ? (<>
+                    <button role="menuitem" data-testid="more-share-direct" onClick={() => { setIoInitialTab("share"); setIoOpen(true); closeMore(); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="share" size={18} /></span>{t.shareMapDirect}
+                    </button>
+                    <button role="menuitem" data-testid="more-export" onClick={() => { closeMore(); setExportOpen(true); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="folder" size={18} /></span>{t.exportMenu}
+                    </button>
+                    <button role="menuitem" className="km-togrow km-menu-easytoggle" data-testid="more-easy-read-off" aria-pressed={easyRead} onClick={() => { setEasyRead(!easyRead); closeMore(); }}>
                       <span className="km-togrow-main"><span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="text" size={18} /></span><span className="km-togrow-label">{t.easyRead}</span></span>
                       <span aria-hidden="true" className="km-togglepill">{t.easyReadOff}</span>
                     </button>
-                  </>) : null}
+                    <button role="menuitem" data-testid="more-present" onClick={() => { closeMore(); enterPresentation(); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="present" size={18} /></span>{t.present}
+                    </button>
+                  </>) : (<>
+                  <div className="km-moregroup">{t.moreGroupView}</div>
                   <button ref={displayRowRef} role="menuitem" aria-haspopup="menu" onClick={() => { setMorePage("display"); requestAnimationFrame(() => backBtnRef.current?.focus()); }}>
                     <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="display" size={18} /></span><span>{t.display}</span> <span aria-hidden="true">{"›"}</span>
                   </button>
                   <button role="menuitem" className="km-menuitemrow" onClick={() => { closeMore(); openPalette(); }}>
                     <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="search" size={18} /></span><span>{t.findCommand}</span>
                     <span className="km-palettekey">{"⌘K"}</span>
+                  </button>
+                  <button role="menuitem" className="km-togrow km-menu-easytoggle" data-testid={easyRead ? "more-easy-read-on" : "more-easy-read-off"} aria-pressed={easyRead} onClick={() => { setEasyRead(!easyRead); closeMore(); }}>
+                    <span className="km-togrow-main"><span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="text" size={18} /></span><span className="km-togrow-label">{t.easyRead}</span></span>
+                    <span aria-hidden="true" className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
                   </button>
                   {narrow480 ? (
                     <button role="menuitem" onClick={() => { closeMore(); libOpenerRef.current = "more"; setLibOpen(true); }}>
@@ -4369,12 +4384,10 @@ export function MindmapStudio() {
                       <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="cloud" size={18} cloudState={activeCloudStatus} /></span>{`${t.cloudWord} — ${cloudStatusLabel}`}
                     </button>
                   </>) : null}
-                  <button role="menuitem" className="km-menu-narrowonly" aria-pressed={easyRead} onClick={() => { closeMore(); setEasyRead(!easyRead); }}>
-                    <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="text" size={18} /></span>{`${t.easyRead} — ${easyRead ? t.easyReadOn : t.easyReadOff}`}
-                  </button>
                   <button role="menuitem" className="km-menu-narrowonly" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
                     <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="cloud" size={18} cloudState={activeCloudStatus} /></span>{cloudStatusLabel}
                   </button>
+                </>)}
                 </div>
                 )}
               </div>
@@ -5769,6 +5782,20 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
       {recentChangesOpen && onboardingSettled && !guideOpen && !libOpen ? (
         <RecentChangesDialog t={t} lang={ui} version={recentChangesVersion} build={recentChangesBuild} onClose={closeRecentChanges} />
       ) : null}
+      {exportOpen ? (
+          <ExportDialog
+            t={t}
+            onClose={() => setExportOpen(false)}
+            actions={[
+              { testid: "export-png", label: t.exportPng, run: () => void exportPng() },
+              { testid: "export-pdf", label: t.exportPdf, run: () => void exportPdf() },
+              { testid: "export-opml", label: t.exportOpml, run: () => exportOpml() },
+              { testid: "export-map-file", label: t.expFile, run: () => exportJsonFile() },
+              { testid: "export-share-page", label: t.sharePage, run: () => void exportSharePage() },
+              { testid: "export-publish-page", label: t.publishPage, run: () => void exportPublishPage() },
+            ]}
+          />
+        ) : null}
       {paletteOpen ? (
         <div className="km-helpwrap">
           <button
