@@ -687,7 +687,7 @@ test("floating toolbar: sample root adds its first topic from the floatbar; regu
   await expect(bar).toBeVisible();
   // PR #515 removed the sample chip: the root floatbar now carries its own
   // add-child button alongside Sửa chữ, and no chip remains on the canvas.
-  await expect(bar.getByRole("button")).toHaveCount(2); // Con + Sửa chữ
+  await expect(bar.getByRole("button")).toHaveCount(3); // Con + Sửa chữ + Chi tiết (2026-12-15)
   await expect(page.locator(".km-samplechip")).toHaveCount(0);
   // The remaining first-topic path works: Con creates a child and opens its editor.
   await bar.getByRole("button", { name: "＋ Chủ đề con" }).click();
@@ -728,7 +728,7 @@ test("ADR 0060 mobile 360px: dock redo in Thu phóng popover (PO-M2); contextual
   await tapNode("2");
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
-  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(5); // + Sửa chữ (QA A lỗi 1)
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(6); // + Sửa chữ + Chi tiết (2026-12-15)
   await expect(bar.getByRole("button", { name: "☑ Checkbox" })).toBeVisible(); // icon-only ≤480px: aria-label carries Ô việc/Checkbox
   const dock = page.locator(".km-dock");
   const scrollW = await dock.evaluate((el) => el.scrollWidth);
@@ -745,7 +745,7 @@ test("ADR 0060 mobile 360px: dock redo in Thu phóng popover (PO-M2); contextual
   // root shrinks the contextual bar to its root form — Con + Sửa chữ (the
   // sample chip was removed in PR #515; the floatbar carries add-child now).
   await tapNode("1");
-  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(2); // Con + Sửa chữ on root (sample chip removed in PR #515)
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(3); // Con + Sửa chữ + Chi tiết on root (sample chip removed in PR #515)
   await page.locator(".km-dock-more > button").click();
   await expect(page.locator(".km-zoompop .km-dock-redo-pop")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -1882,7 +1882,7 @@ test("narrow 390px: Thư viện stays on header (ADR 0056), dock and floatbar co
   await page.locator('[data-node-id="3"]').click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
-  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(5); // + Sửa chữ (QA A lỗi 1) // ADR 0060: Con/Tập trung nhánh/Ô việc/⋯ on mobile
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(6); // + Sửa chữ + Chi tiết (2026-12-15) // ADR 0060: Con/Tập trung nhánh/Ô việc/⋯ on mobile
   await bar.getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "＋ Thêm dòng ngang hàng" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "☑ Checkbox" })).toBeVisible();
@@ -1946,7 +1946,7 @@ test("mobile floatbar at a deep right-edge topic stays clear of the selected nod
   await page.locator('[data-node-id="25"]').click();
   const bar = page.locator(".km-floatbar");
   await expect(bar).toBeVisible();
-  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(5); // + Sửa chữ (QA A lỗi 1) // ADR 0060 mobile bar
+  await expect(bar.locator("> button, .km-popwrap > button")).toHaveCount(6); // + Sửa chữ + Chi tiết (2026-12-15) // ADR 0060 mobile bar
   // The floatbar settles (position/transition) after first paint; probe once
   // hit-testing is stable or the center-hit check races the settle on slow CI.
   await page.waitForFunction(() => {
@@ -1994,7 +1994,7 @@ test("desktop keeps library, redo and full floatbar visible at 1440px", async ({
   await expect(page.getByRole("button", { name: "Thư viện" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Làm lại" })).toBeVisible();
   await page.locator('[data-node-id="5"]').click();
-  await expect(page.locator(".km-floatbar > button, .km-floatbar .km-popwrap > button")).toHaveCount(6); // + Sửa chữ (QA A lỗi 1)
+  await expect(page.locator(".km-floatbar > button, .km-floatbar .km-popwrap > button")).toHaveCount(7); // + Sửa chữ + Chi tiết (2026-12-15)
   await page.locator(".km-floatbar").getByRole("button", { name: "＋ Chủ đề con" }).click();
   await expect(page.locator(".km-node .edit")).toBeVisible();
   await page.keyboard.press("Escape");
