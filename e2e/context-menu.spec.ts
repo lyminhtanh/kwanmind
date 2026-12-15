@@ -282,7 +282,25 @@ test("mobile 360px: tap outside the node context menu closes it; tap inside its 
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 31 }] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   };
-  await tap(box.x + box.width / 2, box.y + 4);
+  // CI flake (PR #569, twice): the menu can still be settling/flipping when
+  // boundingBox() is read, so a tap at box.y+4 lands on the scrim and closes
+  // it. Wait for the box to stop changing, then pick a point verified (via
+  // elementFromPoint) to be inside the pop frame but not on an item.
+  const settled = JSON.stringify(box);
+  await expect
+    .poll(async () => JSON.stringify(await pop.boundingBox()), { timeout: 3000 })
+    .toBe(settled);
+  const inside = await page.evaluate(() => {
+    const popEl = document.querySelector("[data-ctxmenu] .km-pop")!;
+    const r = popEl.getBoundingClientRect();
+    for (let y = r.top + 2; y < r.bottom - 2; y += 2)
+      for (let x = r.left + r.width / 2 - 2; x <= r.left + r.width / 2 + 2; x += 2) {
+        const el = document.elementFromPoint(x, y);
+        if (el && el.closest(".km-pop") && !el.closest('[role="menuitem"]')) return { x, y };
+      }
+    throw new Error("no inside-frame point");
+  });
+  await tap(inside.x, inside.y);
   await expect(menu).toBeVisible();
   const pt = await outsidePoint(page, "[data-ctxmenu]");
   await tap(pt.x, pt.y);
