@@ -1,0 +1,234 @@
+{
+ "mobile_after_tap": {
+  "coarse": true,
+  "vw": 412,
+  "vh": 839,
+  "floatbarVis": true,
+  "floatBtns": [
+   {
+    "cls": "km-float-primary",
+    "label": "\uff0b Ch\u1ee7 \u0111\u1ec1 con",
+    "text": "\uff0b\nTh\u00eam Ch\u1ee7 \u0111\u1ec1 con"
+   },
+   {
+    "cls": "km-float-edit",
+    "label": "S\u1eeda Ch\u1ee7 \u0111\u1ec1",
+    "text": "\u270e\nS\u1eeda ch\u1eef"
+   },
+   {
+    "cls": "km-float-detail",
+    "label": "M\u1edf Ng\u0103n chi ti\u1ebft",
+    "text": "\u2630\nChi ti\u1ebft"
+   },
+   {
+    "cls": "km-float-focus",
+    "label": "Nh\u00e1nh t\u1eadp trung",
+    "text": "\u25ce"
+   },
+   {
+    "cls": "km-float-done",
+    "label": "\u2611 Checkbox",
+    "text": "\u2611"
+   },
+   {
+    "cls": "",
+    "label": "Xem th\u00eam",
+    "text": "\u22ef\nXem th\u00eam"
+   }
+  ],
+  "detail": {
+   "label": "M\u1edf Ng\u0103n chi ti\u1ebft",
+   "text": "\u2630\nChi ti\u1ebft",
+   "x": 193.3046875,
+   "y": 687,
+   "w": 48,
+   "h": 48,
+   "insidePopwrap": false,
+   "inFloatbar": true
+  },
+  "overlaps": [],
+  "rails": [
+   {
+    "cls": "km-rail-scroll km-rail km-rail-can-down",
+    "x": 0,
+    "y": 877.3304443359375,
+    "w": 412,
+    "h": 486.609375,
+    "vis": true,
+    "inView": false
+   }
+  ],
+  "editModalVis": false,
+  "editRect": null,
+  "selected": 1
+ },
+ "mobile_after_detail_tap": {
+  "coarse": true,
+  "vw": 412,
+  "vh": 839,
+  "floatbarVis": false,
+  "floatBtns": [],
+  "detail": null,
+  "overlaps": [],
+  "rails": [
+   {
+    "cls": "km-rail-scroll km-rail km-rail-can-down",
+    "x": 0,
+    "y": 352.390625,
+    "w": 412,
+    "h": 486.609375,
+    "vis": true,
+    "inView": true
+   }
+  ],
+  "editModalVis": false,
+  "editRect": null,
+  "selected": 1
+ },
+ "desktop_after_click": {
+  "coarse": false,
+  "vw": 1440,
+  "vh": 900,
+  "floatbarVis": true,
+  "floatBtns": [
+   {
+    "cls": "km-float-primary",
+    "label": "\uff0b Ch\u1ee7 \u0111\u1ec1 con",
+    "text": "\uff0b\nTh\u00eam Ch\u1ee7 \u0111\u1ec1 con"
+   },
+   {
+    "cls": "km-float-edit",
+    "label": "S\u1eeda Ch\u1ee7 \u0111\u1ec1",
+    "text": "\u270e\nS\u1eeda ch\u1eef"
+   },
+   {
+    "cls": "km-float-detail",
+    "label": "M\u1edf Ng\u0103n chi ti\u1ebft",
+    "text": "\u2630\nChi ti\u1ebft"
+   },
+   {
+    "cls": "km-float-focus",
+    "label": "Nh\u00e1nh t\u1eadp trung",
+    "text": "\u25ce\nNh\u00e1nh t\u1eadp trung"
+   },
+   {
+    "cls": "",
+    "label": "\uff0b Th\u00eam d\u00f2ng ngang h\u00e0ng",
+    "text": "\u2295\nTh\u00eam d\u00f2ng ngang h\u00e0ng"
+   },
+   {
+    "cls": "km-float-done",
+    "label": "\u2611 Checkbox",
+    "text": "\u2611\n\u00d4 vi\u1ec7c"
+   },
+   {
+    "cls": "",
+    "label": "Thu g\u1ecdn Ch\u1ee7 \u0111\u1ec1",
+    "text": "\u2212\nThu g\u1ecdn Ch\u1ee7 \u0111\u1ec1"
+   },
+   {
+    "cls": "",
+    "label": "Xem th\u00eam",
+    "text": "\u22ef\nXem th\u00eam"
+   }
+  ],
+  "detail": {
+   "label": "M\u1edf Ng\u0103n chi ti\u1ebft",
+   "text": "\u2630\nChi ti\u1ebft",
+   "x": 602.046875,
+   "y": 162.546875,
+   "w": 57.859375,
+   "h": 48,
+   "insidePopwrap": false,
+   "inFloatbar": true
+  },
+  "overlaps": [],
+  "rails": [
+   {
+    "cls": "km-rail-scroll km-rail",
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0,
+    "vis": false,
+    "inView": false
+   }
+  ],
+  "editModalVis": false,
+  "editRect": null,
+  "selected": 1
+ },
+ "desktop_after_detail": {
+  "coarse": false,
+  "vw": 1440,
+  "vh": 900,
+  "floatbarVis": false,
+  "floatBtns": [],
+  "detail": null,
+  "overlaps": [],
+  "rails": [
+   {
+    "cls": "km-rail-scroll km-rail km-rail-can-down",
+    "x": 1140,
+    "y": 71.546875,
+    "w": 300,
+    "h": 828.453125,
+    "vis": true,
+    "inView": true
+   }
+  ],
+  "editModalVis": false,
+  "editRect": null,
+  "selected": 1
+ },
+ "desktop_header_toggle": {
+  "cls": "km-iconbtn km-clean-themebtn on",
+  "label": "Ng\u0103n chi ti\u1ebft"
+ },
+ "desktop_after_header_toggle": {
+  "coarse": false,
+  "vw": 1440,
+  "vh": 900,
+  "floatbarVis": false,
+  "floatBtns": [],
+  "detail": null,
+  "overlaps": [],
+  "rails": [
+   {
+    "cls": "km-rail-scroll km-rail",
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0,
+    "vis": false,
+    "inView": false
+   }
+  ],
+  "editModalVis": false,
+  "editRect": null,
+  "selected": 1
+ },
+ "desktop_after_search_jump": {
+  "coarse": false,
+  "vw": 1440,
+  "vh": 900,
+  "floatbarVis": false,
+  "floatBtns": [],
+  "detail": null,
+  "overlaps": [],
+  "rails": [
+   {
+    "cls": "km-rail-scroll km-rail",
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0,
+    "vis": false,
+    "inView": false
+   }
+  ],
+  "editModalVis": false,
+  "editRect": null,
+  "selected": 1
+ }
+}
