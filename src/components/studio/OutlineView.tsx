@@ -98,6 +98,11 @@ interface Props {
   editDoneLabel?: string;
   editCancelLabel?: string;
   editHintFiltered?: string;
+  editTouchHint?: string;
+  touchKeysHint?: string;
+  splitTopicLabel?: string;
+  filteredCountLabel?: string;
+  filteredDueOrderLabel?: string;
   jumpLabel?: string;
   addChildLabel?: string;
   addSiblingLabel?: string;
@@ -331,9 +336,11 @@ export function OutlineView(p: Props) {
     if (!kidCount) return <span className="km-ol-branchspacer" aria-hidden="true" />;
     const open = !isCollapsed(n);
     const label = (open ? p.collapseBranchLabel : p.expandBranchLabel) ?? (open ? "Thu gọn Nhánh" : "Mở rộng Nhánh");
+    const short = open ? p.collapseBranchShort : p.expandBranchShort;
+    const labelled = p.selectedId === n.id && short ? short : null;
     return (
-      <button type="button" className="km-ol-branchbtn" aria-expanded={open} aria-label={`${label}: ${textOf(n)}`} title={label}
-        onClick={(e) => { e.stopPropagation(); toggleBranch(n); }}>{open ? "▾" : "▸"}</button>
+      <button type="button" className={`km-ol-branchbtn${labelled ? " km-ol-branchbtn-labelled" : ""}`} aria-expanded={open} aria-label={`${label}: ${textOf(n)}`} title={label}
+        onClick={(e) => { e.stopPropagation(); toggleBranch(n); }}>{open ? "▾" : "▸"}{labelled ? <span className="km-ol-branchlabel"> {labelled}</span> : null}</button>
     );
   };
   const grip = (n: Topic) => {
@@ -398,6 +405,17 @@ export function OutlineView(p: Props) {
     );
   };
 
+  const splitAtCaret = (n: Topic) => {
+    if (!canEdit || filtered || n.id === 1 || !p.onSplit) return;
+    const input = document.querySelector<HTMLInputElement>(`[data-outline-edit="${n.id}"]`);
+    const val = input?.value ?? draft;
+    let pos = val.length;
+    try { pos = input?.selectionStart ?? val.length; } catch { pos = val.length; }
+    const right = val.slice(pos).trim();
+    beginFinish(n.id);
+    const newId = p.onSplit(n.id, val, pos);
+    if (newId && newId > 0) { setDraft(right || "Ý mới"); setEditing(newId); } else setEditing(null);
+  };
   const topicSpan = (n: Topic, extra?: ReactNode, onActivate?: () => void) => {
     if (editing === n.id && canRename) {
       return (
@@ -445,11 +463,13 @@ export function OutlineView(p: Props) {
             }}
           />
           <span className="km-edit-actions">
+            {canEdit && n.id !== 1 && p.onSplit ? <button type="button" className="km-edit-btn km-ol-splitbtn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); splitAtCaret(n); }}>{p.splitTopicLabel ?? "Tách thành hai"}</button> : null}
             {canEdit ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); beginFinish(n.id); const id = p.onAddChild?.(n.id, draft); if (id && id > 0) { setDraft(""); setEditing(id); } }}>{p.editAddChildLabel ?? "Thêm Chủ đề con"}</button> : null}
             {canEdit && n.id !== 1 ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); beginFinish(n.id); const id = p.onAddSibling?.(n.id, draft); if (id && id > 0) { setDraft(""); setEditing(id); } }}>{p.editAddSiblingLabel ?? "Thêm Chủ đề cùng cấp"}</button> : null}
             <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); finish(draft); }}>{p.editDoneLabel ?? "Xong"}</button>
             <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); cancelEdit(); }}>{p.editCancelLabel ?? "Hủy"}</button>
           </span>
+          {p.editTouchHint ? <span className="km-ol-edittouchhint">{p.editTouchHint}</span> : null}
         </span>
       );
     }
@@ -518,6 +538,8 @@ export function OutlineView(p: Props) {
     <div className="km-hidden-count" role="status"><span>{label.replace("{n}", String(count))}</span>{p.onShowAllLevels && p.showAllLevelsLabel ? <button type="button" onClick={() => p.onShowAllLevels?.()}>{p.showAllLevelsLabel}</button> : null}<button type="button" aria-label={p.expandDetailLabel} onClick={() => p.onExpandDetail?.()}>{p.expandDetailLabel}</button></div>
   ) : null;
   const keysHintLine = p.keysHint && !p.readOnly ? <p className="km-ol-hint km-ol-keyshint">{p.keysHint}</p> : null;
+  const touchHintLine = p.touchKeysHint && !p.readOnly ? <p className="km-ol-hint km-ol-touchhint">{p.touchKeysHint}</p> : null;
+  const filteredCountLine = onlyUnfinished && p.filteredCountLabel ? <p className="km-ol-filtered" role="status">{p.filteredCountLabel.replace("{n}", String(displayMap.nodes.filter((x) => x.id !== 1 && unfinishedIds.has(x.id)).length))}{p.filteredDueOrderLabel ? ` · ${p.filteredDueOrderLabel}` : ""}</p> : null;
   const selectedLine = p.selectedTopicLabel && p.selectedId ? (() => { const sel = displayMap.nodes.find((t) => t.id === p.selectedId); return sel ? <p className="km-ol-hint km-ol-selectedline" role="status">{p.selectedTopicLabel.replace("{text}", textOf(sel))}</p> : null; })() : null;
   const foldedQuery = foldForSearch(query.trim());
   if (foldedQuery) {
@@ -540,7 +562,7 @@ export function OutlineView(p: Props) {
     return (
       <div className="km-ol">{toolsBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
         {p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
-        {keysHintLine}{p.outlineHint}{selectedLine}{multiBar}
+        {keysHintLine}{touchHintLine}{p.outlineHint}{selectedLine}{multiBar}
         {p.searchResultsLabel ? <p className="km-ol-hint" role="status">{p.searchResultsLabel.replace("{n}", String(hits.length))}</p> : null}
         {hiddenLine(countHiddenSearchMatches(displayMap, maxLevel, foldedQuery, onlyUnfinished, textOf), p.hiddenSearchLabel)}
         {hits.length ? (
@@ -585,8 +607,8 @@ export function OutlineView(p: Props) {
   };
   return (
     <div className="km-ol">{toolsBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
-      {onlyUnfinished && p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
-      {keysHintLine}{p.outlineHint}{selectedLine}{multiBar}
+      {onlyUnfinished && p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}{filteredCountLine}
+      {keysHintLine}{touchHintLine}{p.outlineHint}{selectedLine}{multiBar}
       {hiddenLine(countTopicsHiddenByDetailLevel(displayMap, maxLevel), p.hiddenByDetailLabel)}
       <ul>{onlyUnfinished ? renderFiltered(root) : (renderNode(root) ?? <li>{emptyText}</li>)}</ul>
     </div>

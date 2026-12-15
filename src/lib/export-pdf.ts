@@ -487,8 +487,9 @@ export async function buildOutlinePdf(state: MapState, opts: {
   includeDef?: boolean; includeColor?: boolean;
   colorLabelOf?: import("./outline-export.ts").OutlineExportOptions["colorLabelOf"];
   defLabel?: string;
+  hiddenLabel?: string;
 }): Promise<Uint8Array> {
-  const { buildOutlineLines } = await import("./outline-export.ts");
+  const { buildOutlineLines, countOutlineHiddenByLevel } = await import("./outline-export.ts");
   const [{ PDFDocument, rgb }, fontkitMod] = await Promise.all([import("pdf-lib"), import("@pdf-lib/fontkit")]);
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkitMod.default);
@@ -525,6 +526,14 @@ export async function buildOutlinePdf(state: MapState, opts: {
       y -= 2;
     }
     void accent;
+  }
+  const hidden = countOutlineHiddenByLevel(state, opts.maxLevel);
+  if (hidden > 0 && opts.hiddenLabel) {
+    if (y < M + LH) newPage();
+    for (const seg of wrap(opts.hiddenLabel.replace("{n}", String(hidden)), 11, W - M * 2)) {
+      if (y < M + LH) newPage();
+      page.drawText(seg, { x: M, y, size: 11, font, color: soft }); y -= LH;
+    }
   }
   return doc.save();
 }

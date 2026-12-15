@@ -2880,6 +2880,7 @@ export function MindmapStudio() {
         lang: curLang, maxLevel, title: base,
         includeDef: o.includeDef, includeColor: o.includeColor,
         defLabel: t.defLabelShort,
+        hiddenLabel: t.hiddenByDetail,
         colorLabelOf: (c) => topicColorLabels[c] ?? c,
       });
       const url = URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" }));
@@ -5379,6 +5380,11 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 blockedFilteredReason={t.blockedFilteredReason}
                 filteredHint={t.outlineFilteredHint}
                 editHint={t.outlineEditHint}
+                editTouchHint={t.outlineEditTouchHint}
+                touchKeysHint={t.outlineTouchKeysHint}
+                splitTopicLabel={t.splitTopicShort}
+                filteredCountLabel={t.outlineFilteredCount}
+                filteredDueOrderLabel={t.outlineFilteredDueOrder}
                 editAddChildLabel={t.editAddChild}
                 editAddSiblingLabel={t.editAddSibling}
                 editDoneLabel={t.editDone}
