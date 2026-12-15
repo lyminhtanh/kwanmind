@@ -70,6 +70,8 @@ export function ThemePickerModal({
               role="menuitemradio"
               aria-checked={theme === value}
               data-testid={`theme-modal-pick-${value}`}
+              title={label}
+              aria-label={label}
               onClick={() => onSetTheme(value)}
             >
               {label}
