@@ -1,6 +1,6 @@
 # Dàn ý: ảnh inline và xuất PDF từ Dàn ý kèm Định nghĩa/Nhãn màu
 
-PO-O4 and PO-O10 (MindNode outline audit, 2026-12-15; owner ruling accepts
+PO-O4 and PO-O10 (reference outline app audit, 2026-12-15; owner ruling accepts
 all PO items including Parked ones) extend the Dàn ý (ADR 0048/0049) without
 changing the default view: the app still opens on Bản đồ.
 
