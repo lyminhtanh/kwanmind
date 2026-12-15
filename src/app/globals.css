@@ -1040,6 +1040,11 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 .km-ol > ul > li > ul, .km-ol li > ul { border-left: 1px solid var(--line); margin-left: calc(var(--space-xs) * 6); padding-left: calc(var(--space-xs) * 7.5); }
 .km-ol .km-ol-keyshint, .km-ol .km-ol-selectedline { margin: var(--space-xs) 0; }
 .km-ol-toolbar { max-width: 100%; }
+.km-ol-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius-sm); flex: none; margin-left: var(--space-xs); vertical-align: middle; }
+.km-ol-thumbmissing { display: inline-flex; align-items: center; min-height: 48px; color: var(--ink-soft); font-size: var(--text-sm); margin-left: var(--space-xs); white-space: nowrap; }
+.km-ol-exportbar { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; margin: var(--space-xs) 0; }
+.km-ol-exportbar label { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 48px; font-size: var(--text-sm); }
+.km-ol-exportbar button { min-height: 48px; }
 @media (max-width: 480px) {
   .km-ol-toolbar { flex-wrap: wrap; }
   .km-ol-toolbar .km-searchbox { flex: 1 1 100%; min-width: 0; }
