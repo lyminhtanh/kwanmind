@@ -1351,7 +1351,8 @@ export function MindmapStudio() {
     }
     // ADR 0146: at high zoom centre the editing node in the stage so the
     // counter-scaled editor box lies fully on-screen (clamped by scroll bounds).
-    {
+    // Gated >100%: at <=100% the keyboard-visibility scroll above owns position (PO-MB4).
+    if (zoomLevel > 1) {
       const c = nodeEl.getBoundingClientRect();
       const dyC = (stageRect.y + stageRect.height / 2) - (c.y + c.height / 2);
       const dxC = (stageRect.x + stageRect.width / 2) - (c.x + c.width / 2);
@@ -1362,7 +1363,7 @@ export function MindmapStudio() {
     }
     // editText included: the auto-growing textarea can push the node's
     // bottom back under the keyboard as the person types.
-  }, [editing, kbInset, vvBottom, editText]);
+  }, [editing, kbInset, vvBottom, editText, zoomLevel]);
   useEffect(() => {
     if (editing !== null) return;
     const stage = stageRef.current;
@@ -2733,7 +2734,9 @@ export function MindmapStudio() {
     if (first) goToSearchResult(first.id);
   };
   const goToTopic = (id: number) => {
-    closeRail(); // ADR 0146: same no-sheet rule for outline jumps
+    // ADR 0146: no-sheet rule applies to search/library/main-outline picks;
+    // in-panel jumps (rail crumbs/outline) call this WITHOUT closing so the
+    // panel stays on the jumped topic (explicit in-panel action).
     if (view === "outline") learnHint("outline");
     setFbArmedId(id); // floatbar auto-hide: a jump to a topic arms its bar
     // ADR 0084: a jump target hidden under a collapsed branch opens its ancestors first.
@@ -5359,7 +5362,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 searchWhereText={t.searchWhereText}
                 searchWhereDef={t.searchWhereDef}
                 onToggleDone={(id, done) => commit(setDone(map, id, done))}
-                onJump={goToTopic}
+                onJump={(id) => { closeRail(); goToTopic(id); }}
                 onResultJump={goToSearchResult}
                 hiddenByDetailLabel={t.hiddenByDetail}
                 hiddenSearchLabel={t.hiddenSearchMatches}

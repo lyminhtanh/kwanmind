@@ -407,8 +407,7 @@ body:has(.km-iosplit) nextjs-portal { display: none; }
 .km-floatbar > button.km-float-primary, .km-floatbar > button.km-float-primary:hover { background: var(--ink); color: var(--bg); flex-direction: row; flex: none; gap: var(--space-xs); font-weight: 600; white-space: nowrap; }
 .km-floatbar > button.km-float-primary .km-docklab { white-space: nowrap; }
 /* ADR 0146: labelled Sửa is the primary touch edit path — prominent like the primary action, ≥48px (--control-min via floatbar rule). */
-.km-floatbar > button.km-float-edit { background: var(--ink); color: var(--bg); font-weight: 600; flex-direction: row; gap: var(--space-xs); white-space: nowrap; }
-.km-floatbar > button.km-float-edit .km-docklab { white-space: nowrap; }
+.km-floatbar > button.km-float-edit { font-weight: 700; }
 .km-badge { position: absolute; top: 3px; right: 5px; font-size: calc(var(--text-node-sub) * 0.73); color: var(--accent); pointer-events: none; }
 .km-tbpop { top: calc(100% + 6px); left: auto; right: 0; width: max-content; min-width: 190px; }
 .km-seph { width: auto; height: 1px; margin: var(--space-xs) 2px; }

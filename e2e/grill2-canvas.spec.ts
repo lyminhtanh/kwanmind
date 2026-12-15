@@ -12,14 +12,14 @@ const SHOT = "docs/audits/grill2-canvas-2026-12-15";
 // for the built server); dismiss any blocking helpwrap dialog after load.
 async function dismissBlockingDialog(page: import("@playwright/test").Page) {
   // The recent-changes dialog reveals asynchronously; poll for it, then close.
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 12; i++) {
     const dlg = page.getByRole("dialog", { name: "Thay đổi gần đây" });
     if (await dlg.count()) {
       await dlg.getByRole("button", { name: "Đóng" }).first().click().catch(() => {});
       await page.waitForTimeout(300);
       break;
     }
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(250);
   }
   const skipAll = page.getByRole("button", { name: /Skip all|Bỏ qua tất cả/ }).first();
   if (await skipAll.count()) { await skipAll.click().catch(() => {}); await page.waitForTimeout(300); }
@@ -86,9 +86,8 @@ test("high zoom: editor bounding rect fully inside viewport at max manual zoom",
       },
       { d: dy, x: cx, y: cy },
     );
-  for (let i = 0; i < 14; i++) { await wheel(-200); await page.waitForTimeout(120); }
+  for (let i = 0; i < 10; i++) { await wheel(-200); await page.waitForTimeout(90); }
   await page.waitForTimeout(400);
-  await dismissBlockingDialog(page);
   await page.locator('[data-node-id="2"]').dblclick();
   const editor = page.locator(".km-node .edit");
   await expect(editor).toBeVisible();
