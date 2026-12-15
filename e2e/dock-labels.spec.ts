@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 
 test("dock, detail note and header status labels are visible by default", async ({ page }) => {
   await page.goto("/");
-  await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "off"));
+  await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "on"));
   await page.reload();
   // ADR 0131: default OFF carries cloud/lock in ⋯ (asserted below).
   await expect(page.locator(".km-dock")).toBeVisible();

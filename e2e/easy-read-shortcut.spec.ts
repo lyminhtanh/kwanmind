@@ -57,6 +57,8 @@ test("Hiển thị row carries the same word pill and stays in sync", async ({ p
   await expect(page.getByRole("button", { name: "Ngôn ngữ giao diện: Tiếng Việt" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ngôn ngữ giao diện: English" })).toBeVisible();
   await row.click();
+  await expect(row).toContainText("Tắt");
+  await row.click();
   await expect(row).toContainText("Bật ✓");
   await expect(shortcut(page)).toContainText("Bật ✓");
   await page.keyboard.press("Escape");
