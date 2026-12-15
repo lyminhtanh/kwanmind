@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded-welcome-seen")) {
       localStorage.setItem("kwanmind.recentChanges.seen.v1", JSON.stringify({ stamp: "1.4.1" }));
-      localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
+      localStorage.setItem("kwanmind.easyRead", "on"); localStorage.setItem("kwanmind.welcome.v1", JSON.stringify({ seen: "dismissed", at: "test" }));
       sessionStorage.setItem("seeded-welcome-seen", "1");
     }
   });
@@ -57,12 +57,12 @@ test("CTA-3: Hiển thị toggle rows are clean rows at 360px, pill right, desc 
   const easy = page.getByTestId("easy-read-display-toggle");
   await expectCleanToggleRow(easy);
   await expect(page.getByTestId("easy-read-desc")).toBeVisible();
-  await expect(easy).toHaveAttribute("aria-pressed", "false");
-  await easy.click();
   await expect(easy).toHaveAttribute("aria-pressed", "true");
-  await expect(easy.locator(".km-togglepill")).toContainText("Bật ✓");
   await easy.click();
+  await expect(easy).toHaveAttribute("aria-pressed", "false");
   await expect(easy.locator(".km-togglepill")).toContainText("Tắt");
+  await easy.click();
+  await expect(easy.locator(".km-togglepill")).toContainText("Bật ✓");
 
   await expectCleanToggleRow(page.getByTestId("telemetry-errors-toggle"));
   await expect(page.getByTestId("telemetry-framing")).toBeVisible();

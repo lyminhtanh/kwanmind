@@ -44,11 +44,13 @@ test("Hiển thị row carries the same word pill and stays in sync", async ({ p
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByTestId("more-easy-read-off").click(); // clean ⋯: Display lives in the full (Easy ON) menu
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await expect(page.getByRole("menuitem", { name: "Hiển thị" })).toBeVisible();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   const row = page.getByTestId("easy-read-display-toggle");
   await expect(row).toContainText("Chế độ dễ đọc");
-  await expect(row).toContainText("Tắt");
+  await expect(row).toContainText("Bật ✓");
   // Description line under the toggle says what the mode does (EU round 2).
   await expect(page.getByTestId("easy-read-desc")).toContainText("Chữ lớn hơn, nút to hơn, mỗi lúc một ngôn ngữ");
   // Interface-language switch uses full names, not VI/EN codes.
@@ -88,6 +90,8 @@ test("Hiển thị has no duplicated Easy Read label", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
+  await page.getByTestId("more-easy-read-off").click(); // clean ⋯: Display lives in the full (Easy ON) menu
+  await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
   await page.getByRole("menuitem", { name: "Hiển thị" }).click();
   await expect(page.getByTestId("easy-read-display-toggle")).toContainText("Chế độ dễ đọc");
   // No standalone label line repeating the row text directly above it.
@@ -106,7 +110,7 @@ test("narrow + Easy Read: hint shows, wide/off hides it; Lock reachable from ⋯
     menuCalls += 1;
     await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
     if (menuCalls === 1) await page.getByTestId("more-easy-read-off").click();
-    else await page.locator(".km-menu-narrowonly", { hasText: "Bật" }).first().click();
+    else await page.getByTestId("more-easy-read-on").click();
   };
   await viaMenu();
   await expect(hint).toBeVisible();

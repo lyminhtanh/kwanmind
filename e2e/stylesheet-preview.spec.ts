@@ -10,7 +10,7 @@ test.use({ viewport: { width: 360, height: 740 } });
 
 test("360px: preset names untruncated, previews painted from preset data, Theme explicit-light untouched by preset pick", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("kwanmind.theme", "light");
+    localStorage.setItem("kwanmind.easyRead", "on"); localStorage.setItem("kwanmind.theme", "light");
     localStorage.setItem("kwanmind.canvasStyles.v1", JSON.stringify({ v: 1, selected: "bright-white", styles: [] }));
   });
   await page.goto("/");
