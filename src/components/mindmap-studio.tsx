@@ -115,6 +115,7 @@ import { NotePanel, type AsideRow } from "./studio/NotePanel";
 import { ImageViewer } from "./studio/ImageViewer";
 import { RecentChangesDialog } from "./studio/RecentChangesDialog";
 import { ExportDialog } from "./studio/ExportDialog";
+import { ThemePickerModal } from "./studio/ThemePickerModal";
 import { RECENT_CHANGES_SEEN_KEY, parseRecentChangesSeen, recentChangesSeenStamp, serializeRecentChangesSeen, shouldShowRecentChanges } from "@/lib/recent-changes";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
@@ -715,6 +716,7 @@ export function MindmapStudio() {
   // over the read-only banner; both resume after the copy is saved (or on a plain visit).
   const [shareLinkOpen, setShareLinkOpen] = useState<boolean>(() => typeof window !== "undefined" && window.location.hash.startsWith("#map="));
   const [exportOpen, setExportOpen] = useState(false);
+  const [themeModalOpen, setThemeModalOpen] = useState(false);
   // Verify-A residual: a #map= recipient keeps the deferred-dialog deferral for
   // the WHOLE visit — after "Save a copy" the shareSaved toast must not be
   // covered, so Recent changes/onboarding stay closed until a plain visit
@@ -4032,6 +4034,7 @@ export function MindmapStudio() {
             </>
           ) : null}
         </span>
+        {!cleanMode ? (<>
         <button
           ref={cloudBtnRef}
           className={`km-iconbtn km-cloudbtn${activeCloudStatus === "dirty" || (cloudTogglesPanel && ioOpen) ? " on" : ""}`}
@@ -4061,6 +4064,7 @@ export function MindmapStudio() {
           <HeaderIcon id={locked ? "lock" : "unlock"} />
           <span className="km-easy-label">{locked ? t.unlockEditing : t.lockEditing}</span>
         </button>
+        </>) : null}
         <button
           ref={guideBtnRef}
           className={`km-iconbtn km-guidebtn km-header-rare${guideOpen ? " on" : ""}`}
@@ -4292,6 +4296,15 @@ export function MindmapStudio() {
                     </button>
                     <button role="menuitem" data-testid="more-present" onClick={() => { closeMore(); enterPresentation(); }}>
                       <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="present" size={18} /></span>{t.present}
+                    </button>
+                    <button role="menuitem" data-testid="more-clean-theme" aria-haspopup="dialog" onClick={() => { closeMore(); setThemeModalOpen(true); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="display" size={18} /></span>{t.cleanThemeMenu}
+                    </button>
+                    <button role="menuitem" data-testid="more-clean-lock" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id={locked ? "unlock" : "lock"} size={18} /></span>{locked ? t.unlockEditing : t.lockEditing}
+                    </button>
+                    <button role="menuitem" className="km-offmodeitem" data-testid="more-clean-cloud" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="cloud" size={18} cloudState={activeCloudStatus} /></span>{`${t.cloudWord} — ${cloudStatusLabel}`}
                     </button>
                   </>) : (<>
                   <div className="km-moregroup">{t.moreGroupView}</div>
@@ -4551,7 +4564,7 @@ export function MindmapStudio() {
           style={{ ["--rail-w" as string]: `${effRailWidth}px` } as React.CSSProperties}
         >
           <div className="km-stagewrap" style={{ minWidth: 0, minHeight: 0, height: "100%" }}>
-            {view === "map" && !presentation && crumbs.length ? (
+            {view === "map" && !presentation && !cleanMode && crumbs.length ? (
               <nav className="km-mobilecrumbs" data-testid="mobile-crumbbar" aria-label={crumbs.join(" › ")}>
                 {crumbs.map((c, i) => {
                   const id = crumbIds[i];
@@ -5789,6 +5802,18 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
       {recentChangesOpen && onboardingSettled && !guideOpen && !libOpen ? (
         <RecentChangesDialog t={t} lang={ui} version={recentChangesVersion} build={recentChangesBuild} onClose={closeRecentChanges} />
       ) : null}
+      {themeModalOpen ? (
+          <ThemePickerModal
+            t={t}
+            ui={ui}
+            theme={theme}
+            themeAutoLabel={themeAutoLabel}
+            presetId={presetId}
+            onSetTheme={setTheme}
+            onChoosePreset={choosePresetWithNormalization}
+            onClose={() => setThemeModalOpen(false)}
+          />
+        ) : null}
       {exportOpen ? (
           <ExportDialog
             t={t}

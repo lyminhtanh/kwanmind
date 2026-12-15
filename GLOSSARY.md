@@ -212,10 +212,17 @@ different on desktop, tablet and phone, and only in this mode (grill
 (Đầy đủ); there is no Dàn ý switch and no Gọn/Chi tiết/Đầy đủ control in
 this mode, and search/export likewise show every level. Only the frame
 around the canvas changes — topics, the map and map data are untouched.
+The header carries no cloud/lock status icons (the two ✓ of the screenshot
+grill 2026-12-15); lock and cloud status live as rows in the More menu
+instead. The canvas breadcrumb path pill never shows in this mode.
 The Library panel is trimmed to the map list, map search and New map;
 the More (⋯) menu to everyday actions only: Share, one Export button
-opening a dialog with the export choices inside, Dễ đọc, and Trình bày
-(Present). The Dễ đọc toggle keeps one fixed place in the More menu in both
+opening a dialog with the export choices inside, Dễ đọc, Trình bày
+(Present), a Chủ đề (theme) button opening the theme picker modal
+(reused from the onboarding wizard's theme step, remembered per
+device), and the lock/cloud status rows. The minimap sits fixed at
+top-right below the header and the map never draws topics under it.
+The Dễ đọc toggle keeps one fixed place in the More menu in both
 states (never moving with the state). The choice is remembered per
 device, never inside the map file; onboarding offers one tap to choose
 larger text instead. _Avoid_: "mode tắt", treating it as a theme.
