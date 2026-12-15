@@ -18,8 +18,11 @@ export interface HintBannerArgs {
 
 export function HintBanner({ activeHint, candidateSig, focusMode, suppressForSampleChild, t, onDismiss }: HintBannerArgs) {
   if (!activeHint || candidateSig !== activeHint.sig || focusMode || suppressForSampleChild) return null;
+  // The outline hint renders in-flow inside the Dàn ý panel (OutlineView
+  // `outlineHint` prop) so it reserves layout space and never overlays rows.
+  if (activeHint.id === "outline") return null;
   return (
-    <div className={`km-smartchip${activeHint.id === "outline" ? " km-smartchip-outline" : ""}`} data-hint-id={activeHint.id} role="status">
+    <div className="km-smartchip" data-hint-id={activeHint.id} role="status">
       <span>
         {activeHint.id === "edit"
           ? t.hintEdit

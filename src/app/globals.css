@@ -1305,7 +1305,15 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
 @media (pointer: coarse) { .km-ol .km-ol-keyshint { display: none; } .km-smartchip-outline { display: none; } }
 /* Outline keyboard hint (ADR 0048): in-flow at its mount point, never a fixed
    overlay over rows/dock/Export; hidden entirely on coarse pointers. */
-.km-smartchip-outline { position: static; transform: none; margin: var(--space-xs) auto calc(var(--km-dock-clear, 0px) + var(--space-sm)); pointer-events: auto; max-width: min(92%, 560px); }
+.km-smartchip-outline { position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto; inset: auto; z-index: auto; margin: var(--space-xs) auto var(--space-sm); pointer-events: auto; max-width: min(100%, 560px); width: fit-content; box-shadow: none; }
+/* R4-UI: done-row checkboxes keep a ≥48px hit area but the visible glyph is a
+   ≤24px box (native 48px checked box rendered as an oversized black square). */
+.km-ol input[type="checkbox"] { appearance: none; -webkit-appearance: none; background: transparent; border: none; position: relative; cursor: pointer; }
+.km-ol input[type="checkbox"]::before { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); border: 1px solid var(--ink-soft); border-radius: calc(var(--radius-sm, 4px) / 2); background: var(--bg); box-sizing: border-box; }
+.km-ol input[type="checkbox"]:checked::before { background: var(--accent, var(--ink)); border-color: var(--accent, var(--ink)); }
+.km-ol input[type="checkbox"]::after { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; color: transparent; pointer-events: none; }
+.km-ol input[type="checkbox"]:checked::after { content: "✓"; color: var(--bg); }
+.km-ol input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent, var(--ink)); outline-offset: 2px; }
 /* Extras + level cue cluster (reaudit r3): separated, wraps inside the row. */
 .km-ol .km-ol-extra { display: inline-flex; flex-wrap: wrap; gap: var(--space-xs); flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; margin-right: var(--space-xs); }
 .km-ol .km-ol-level { margin-left: var(--space-xs); border-left: 1px solid var(--line); padding-left: var(--space-xs); margin-right: var(--space-xs); }
