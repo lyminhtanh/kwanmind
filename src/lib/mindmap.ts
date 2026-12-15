@@ -251,7 +251,7 @@ export function outlineMoveByStep(state: MapState, id: number, dir: -1 | 1): Map
   return dir < 0 ? reorderTopic(state, id, swapId) : reorderTopic(state, swapId, id);
 }
 
-/** Outline split at caret (ADR 0142): left stays, right becomes next sibling right after. */
+/** Outline split at caret (ADR 0143): left stays, right becomes next sibling right after. */
 export function splitTopicAt(state: MapState, id: number, lang: string, value: string, pos: number): { state: MapState; id: number } {
   const topic = getTopic(state, id);
   if (!topic || topic.parent === 0 || id === 1) return { state, id: -1 };

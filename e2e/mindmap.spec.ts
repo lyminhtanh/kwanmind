@@ -73,7 +73,7 @@ test("editor shows visible Done/Cancel buttons on canvas and outline", async ({ 
   await expect(page.locator(".km-ol")).toContainText("Đổi ở Dàn ý");
 });
 
-test("outline ADR0142: Enter splits at caret, Backspace at start merges, Shift+Arrow selects rows", async ({ page }) => {
+test("outline ADR0143: Enter splits at caret, Backspace at start merges, Shift+Arrow selects rows", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator(".km-ol")).toBeVisible();

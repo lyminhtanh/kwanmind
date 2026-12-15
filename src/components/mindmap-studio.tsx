@@ -2872,6 +2872,21 @@ export function MindmapStudio() {
       window.setTimeout(() => setPdfError(null), 6000);
     }
   };
+  const exportOutlinePdf = async (o: { includeDef: boolean; includeColor: boolean }) => {
+    try {
+      const { buildOutlinePdf } = await import("@/lib/export-pdf");
+      const base = slugMapName(active.name);
+      const bytes = await buildOutlinePdf(displayMap, {
+        lang: curLang, maxLevel, title: base,
+        includeDef: o.includeDef, includeColor: o.includeColor,
+        defLabel: t.defLabelShort,
+        colorLabelOf: (c) => topicColorLabels[c] ?? c,
+      });
+      const url = URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" }));
+      const a = document.createElement("a"); a.href = url; a.download = `${base}-dan-y.pdf`; a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch { setPdfError(t.pdfError); window.setTimeout(() => setPdfError(null), 6000); }
+  };
   const serializeMap = (m: MapState) =>
     JSON.stringify(serializeMindmap(m, m.langs[0]).file, null, 2);
   const normalizeCloudText = (text: string) =>
@@ -5378,6 +5393,12 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 onColorFilter={setTopicColorFilter}
                 colorLabels={topicColorLabels}
                 allColorLabel={t.topicColorAll}
+                imageUrls={imageUrls}
+                imageMissingLabel={t.outlineImageMissing}
+                onExportOutlinePdf={sharedMap ? undefined : exportOutlinePdf}
+                outlinePdfLabel={t.outlinePdfExport}
+                outlinePdfIncludeDefLabel={t.outlinePdfIncludeDef}
+                outlinePdfIncludeColorLabel={t.outlinePdfIncludeColor}
                 dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone, milestone: t.dueMilestone, recurDaily: t.rptDaily, recurWeekly: t.rptWeekly, recurMonthly: t.rptMonthly }}
               />
             )}
