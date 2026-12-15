@@ -5408,7 +5408,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 imageUrls={imageUrls}
                 imageMissingLabel={t.outlineImageMissing}
                 onExportOutlinePdf={sharedMap ? undefined : exportOutlinePdf}
-                outlinePdfLabel={t.outlinePdfExport}
+                outlinePdfLabel={t.outlinePdfExport} outlineToolsLabel={t.outlineToolsLabel}
                 outlinePdfIncludeDefLabel={t.outlinePdfIncludeDef}
                 outlinePdfIncludeColorLabel={t.outlinePdfIncludeColor}
                 dueLabels={{ today: t.dueToday, overdue1: t.dueOverdue1, overdue: t.dueOverdueDays, in1: t.dueIn1, inDays: t.dueInDays, done: t.dueDone, milestone: t.dueMilestone, recurDaily: t.rptDaily, recurWeekly: t.rptWeekly, recurMonthly: t.rptMonthly }}

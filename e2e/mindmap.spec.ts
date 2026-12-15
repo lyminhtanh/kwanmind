@@ -2351,7 +2351,7 @@ test("header buttons draw SVG icons that follow the theme and mark open states",
   expect(fontRequests).toEqual([]);
 });
 
-test("a long map name ellipsises on one line with title at 390px without horizontal overflow", async ({ page }) => {
+test("a long map name wraps to two lines with title at 390px without horizontal overflow", async ({ page }) => {
   await page.goto("/");
   const longName = "Bản đồ học tập rất dài để kiểm tra cắt chữ";
   await page.getByRole("button", { name: "Thư viện" }).click();
@@ -2368,7 +2368,7 @@ test("a long map name ellipsises on one line with title at 390px without horizon
   const box = await nameEl.boundingBox();
   if (!box) throw new Error("map name missing");
   expect(box.width).toBeGreaterThanOrEqual(48);
-  expect(box.height).toBeLessThan(40);
+  expect(box.height).toBeLessThan(90); // mobile audit 2026-12-15: full name wraps to 2 lines instead of ellipsising
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
