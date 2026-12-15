@@ -1,7 +1,7 @@
 // Reaudit final blocker 3 (2026-12-15): "Enter-split not reproduced live
 // (End+Enter on root and child rows: 28->28 rows, edit just committed)".
-// Replays the exact audit steps corrected: click into the row, double-click
-// to open the in-cell editor (focus asserted), place the caret with
+// Replays the exact audit steps corrected: click into the row, F2 to open
+// the in-cell editor (focus asserted), place the caret with
 // End / an explicit middle position, then Enter / Alt+Enter. Root has no
 // sibling topic to split into, so End+Enter on the root commits without
 // changing the row count by design (OutlineView excludes id 1; the pure
@@ -18,8 +18,15 @@ async function openOutline(page: import("@playwright/test").Page) {
 async function openEditor(page: import("@playwright/test").Page, id: string) {
   const row = page.locator(".km-ol").locator(`[data-outline-row="${id}"]`);
   await row.scrollIntoViewIfNeeded();
+  await expect(row).toBeVisible();
   await row.click();
-  await row.dblclick();
+  await expect(row).toBeFocused();
+  // F2 on the focused row opens the in-cell editor (OutlineView row
+  // onKeyDown). A click+double-click sequence races the row's own
+  // double-tap-to-edit click handler: the dblclick's second click can land
+  // after the editor replaced the span, so no editor appears (the observed
+  // root-row flake). F2 is deterministic.
+  await page.keyboard.press("F2");
   const editor = page.locator(".km-ol-edit");
   await expect(editor).toBeVisible();
   await expect(editor).toBeFocused();
@@ -44,7 +51,8 @@ test("reaudit blocker 3: End+Enter on the root commits without splitting (root h
   );
   await page.keyboard.press("Enter");
   await expect(editor).toHaveCount(0);
-  expect(await rows.count()).toBe(before);
+  // Count only after the commit has rendered (editor gone, row span back).
+  await expect.poll(() => rows.count()).toBe(before);
 });
 
 test("reaudit blocker 3: End+Enter on a child topic splits into a new sibling (row count +1)", async ({ page }) => {
