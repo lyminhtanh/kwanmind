@@ -120,6 +120,7 @@ interface Props {
   outlinePdfLabel?: string;
   outlinePdfIncludeDefLabel?: string;
   outlinePdfIncludeColorLabel?: string;
+  outlineToolsLabel?: string;
 }
 
 export function OutlineView(p: Props) {
@@ -218,12 +219,20 @@ export function OutlineView(p: Props) {
   };
   const checkbox = (n: Topic) => !p.readOnly && n.done !== null ? (<input type="checkbox" aria-label={srLabel(n)} checked={n.done} onChange={(e) => onToggleDone(n.id, e.target.checked)} />) : null;
   const [pdfDef, setPdfDef] = useState(false);
+  // Mobile audit 2026-12-15: collapse filter/export tools by default on small screens so the first row is visible.
+  const [toolsOpen, setToolsOpen] = useState<boolean>(() => { try { return !window.matchMedia("(max-width: 720px)").matches; } catch { return true; } });
   const [pdfColor, setPdfColor] = useState(false);
   const exportBar = p.onExportOutlinePdf ? (
     <div className="km-ol-exportbar">
-      <label><input type="checkbox" checked={pdfDef} onChange={(e) => setPdfDef(e.target.checked)} /> {p.outlinePdfIncludeDefLabel ?? "Định nghĩa"}</label>
-      <label><input type="checkbox" checked={pdfColor} onChange={(e) => setPdfColor(e.target.checked)} /> {p.outlinePdfIncludeColorLabel ?? "Nhãn màu"}</label>
+      <label className="km-ol-checklabel"><input type="checkbox" checked={pdfDef} onChange={(e) => setPdfDef(e.target.checked)} /> {p.outlinePdfIncludeDefLabel ?? "Định nghĩa"}</label>
+      <label className="km-ol-checklabel"><input type="checkbox" checked={pdfColor} onChange={(e) => setPdfColor(e.target.checked)} /> {p.outlinePdfIncludeColorLabel ?? "Nhãn màu"}</label>
       <button type="button" onClick={() => p.onExportOutlinePdf?.({ includeDef: pdfDef, includeColor: pdfColor })}>{p.outlinePdfLabel ?? "Xuất PDF Dàn ý"}</button>
+    </div>
+  ) : null;
+  const toolsBar = (showDefsToggle || filterBar || exportBar) ? (
+    <div className="km-ol-tools">
+      <button type="button" className="km-ol-toolstoggle" aria-expanded={toolsOpen} onClick={() => setToolsOpen((v) => !v)}>{toolsOpen ? "▾ " : "▸ "}{p.outlineToolsLabel ?? "Lọc và xuất PDF Dàn ý"}</button>
+      {toolsOpen ? <div className="km-ol-toolsbody">{showDefsToggle}{filterBar}{exportBar}</div> : null}
     </div>
   ) : null;
   const imageThumb = (n: Topic) => {
@@ -517,7 +526,7 @@ export function OutlineView(p: Props) {
       return notable.map((m) => p.searchMatchedIn!.replace("{lang}", m.lang ?? "").replace("{where}", m.field === "def" ? (p.searchWhereDef ?? "Định nghĩa") : (p.searchWhereText ?? "tên Chủ đề"))).join("; ");
     };
     return (
-      <div className="km-ol">{showDefsToggle}{filterBar}{exportBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
+      <div className="km-ol">{toolsBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
         {p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
         {keysHintLine}{selectedLine}{multiBar}
         {p.searchResultsLabel ? <p className="km-ol-hint" role="status">{p.searchResultsLabel.replace("{n}", String(hits.length))}</p> : null}
@@ -562,7 +571,7 @@ export function OutlineView(p: Props) {
     );
   };
   return (
-    <div className="km-ol">{showDefsToggle}{filterBar}{exportBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
+    <div className="km-ol">{toolsBar}{moveNotice ? (<div className="km-moveundo" role="status"><span>{moveNotice.text}</span>{moveNotice.undo ? <button type="button" onClick={() => { p.onUndoMove?.(); setMoveNotice(null); }}>{p.undoLabel ?? "Hoàn tác"}</button> : null}</div>) : null}
       {onlyUnfinished && p.filteredHint ? <p className="km-ol-filtered">{p.filteredHint}</p> : null}
       {keysHintLine}{selectedLine}{multiBar}
       {hiddenLine(countTopicsHiddenByDetailLevel(displayMap, maxLevel), p.hiddenByDetailLabel)}

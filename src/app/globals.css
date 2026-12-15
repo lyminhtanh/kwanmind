@@ -1280,3 +1280,20 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
    padding+border+hint width) matches the rendered card width exactly. */
 .km-minimap { box-sizing: border-box; }
 .km-displaypop .km-popseg button { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* Mobile outline audit 2026-12-15 (B-mobile): tools collapsed by default on
+   small screens (OutlineView state), dock clearance at scroll end + focus,
+   keyboard help only on fine pointers, ≥48px Việc/export checkboxes,
+   inline edit fits the row, header name wraps to 2 lines at ≤480px
+   (full name stays in title/aria). */
+.km-ol { padding-bottom: calc(var(--space-xs) * 4.5 + var(--km-toast-clear) + var(--km-dock-clear)); scroll-padding-bottom: calc(var(--km-toast-clear) + var(--km-dock-clear) + var(--space-lg)); }
+.km-ol-toolstoggle { min-width: var(--control-min); min-height: var(--control-min); margin-bottom: var(--space-xs); }
+.km-ol-toolsbody > div > button, .km-ol-toolsbody button { min-height: var(--control-min); }
+.km-ol-checklabel { display: inline-flex; align-items: center; gap: var(--space-sm); min-height: var(--control-min); padding-inline: var(--space-xs); cursor: pointer; }
+.km-ol input[type="checkbox"] { width: var(--control-min); height: var(--control-min); flex: none; margin-right: 0; }
+.km-ol .km-ol-editwrap { flex: 1 1 12rem; min-width: 0; max-width: 100%; }
+.km-ol .km-ol-edit { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+@media (pointer: coarse) { .km-ol .km-ol-keyshint { display: none; } }
+@media (max-width: 480px) {
+  html .km-top .km-mapname-btn .km-mapname-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
+}
