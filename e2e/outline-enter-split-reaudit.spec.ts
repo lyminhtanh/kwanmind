@@ -1,0 +1,102 @@
+// Reaudit final blocker 3 (2026-12-15): "Enter-split not reproduced live
+// (End+Enter on root and child rows: 28->28 rows, edit just committed)".
+// Replays the exact audit steps corrected: click into the row, double-click
+// to open the in-cell editor (focus asserted), place the caret with
+// End / an explicit middle position, then Enter / Alt+Enter. Root has no
+// sibling topic to split into, so End+Enter on the root commits without
+// changing the row count by design (OutlineView excludes id 1; the pure
+// rule splitTopicAt returns id -1 for the root). Child topics split at End
+// (second half empty -> new "Ý mới" sibling) and in the middle.
+import { expect, test } from "@playwright/test";
+
+async function openOutline(page: import("@playwright/test").Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
+  await expect(page.locator(".km-ol")).toBeVisible();
+}
+
+async function openEditor(page: import("@playwright/test").Page, id: string) {
+  const row = page.locator(".km-ol").locator(`[data-outline-row="${id}"]`);
+  await row.scrollIntoViewIfNeeded();
+  await row.click();
+  await row.dblclick();
+  const editor = page.locator(".km-ol-edit");
+  await expect(editor).toBeVisible();
+  await expect(editor).toBeFocused();
+  return editor;
+}
+
+async function commit(editor: import("@playwright/test").Locator) {
+  await expect.poll(async () => {
+    if (await editor.count()) await editor.press("Control+Enter");
+    return editor.count();
+  }).toBe(0);
+}
+
+test("reaudit blocker 3: End+Enter on the root commits without splitting (root has no sibling)", async ({ page }) => {
+  await openOutline(page);
+  const rows = page.locator("[data-outline-row]");
+  const before = await rows.count();
+  const editor = await openEditor(page, "1");
+  await page.keyboard.press("End");
+  await expect.poll(() => editor.evaluate((el) => (el as HTMLInputElement).selectionStart)).toBe(
+    await editor.evaluate((el) => (el as HTMLInputElement).value.length),
+  );
+  await page.keyboard.press("Enter");
+  await expect(editor).toHaveCount(0);
+  expect(await rows.count()).toBe(before);
+});
+
+test("reaudit blocker 3: End+Enter on a child topic splits into a new sibling (row count +1)", async ({ page }) => {
+  await openOutline(page);
+  const rows = page.locator("[data-outline-row]");
+  const before = await rows.count();
+  const editor = await openEditor(page, "3");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("Ý mới");
+  // While the new sibling is being edited, the original row renders as the
+  // input (no [data-outline-row]), so the visible row count is unchanged —
+  // the exact 28->28 reading from the audit. The split is proven by the
+  // editor content above and the count after committing below.
+  expect(await rows.count()).toBe(before);
+  await commit(editor);
+  await expect(page.locator(".km-ol")).toContainText("Ý mới");
+  expect(await rows.count()).toBe(before + 1);
+});
+
+test("reaudit blocker 3: Enter at caret middle splits; Backspace at position 0 merges back", async ({ page }) => {
+  await openOutline(page);
+  const rows = page.locator("[data-outline-row]");
+  const before = await rows.count();
+  const editor = await openEditor(page, "3");
+  await editor.fill("Token phần hai");
+  await editor.evaluate((el) => { (el as HTMLInputElement).setSelectionRange(5, 5); });
+  await page.keyboard.press("Enter");
+  await expect(editor).toHaveValue("phần hai");
+  expect(await rows.count()).toBe(before); // editing row is an input, see above
+  await editor.evaluate((el) => { (el as HTMLInputElement).setSelectionRange(0, 0); });
+  await page.keyboard.press("Backspace");
+  await expect(editor).toHaveValue("Token phần hai");
+  expect(await rows.count()).toBe(before - 1); // merged row is the editing input
+  await commit(editor);
+  expect(await rows.count()).toBe(before);
+});
+
+test("reaudit blocker 3: Alt+Enter at End on a child topic splits like Enter", async ({ page }) => {
+  await openOutline(page);
+  const rows = page.locator("[data-outline-row]");
+  const before = await rows.count();
+  const editor = await openEditor(page, "3");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Alt+Enter");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue("Ý mới");
+  // While the new sibling is being edited, the original row renders as the
+  // input (no [data-outline-row]), so the visible row count is unchanged —
+  // the exact 28->28 reading from the audit. The split is proven by the
+  // editor content above and the count after committing below.
+  expect(await rows.count()).toBe(before);
+  await commit(editor);
+});
