@@ -1226,6 +1226,8 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
 @media (max-width: 720px) {
   .km-topleft { flex: 1 1 0; min-width: 0; }
   .km-topleft .km-mapname { flex: 1 1 0; min-width: 0; }
+  /* Hint chips sit above the two-row mobile dock (--km-dock-clear), never over it. */
+  .km-smartchip { bottom: calc(var(--km-toast-clear) + var(--km-dock-clear)); }
 }
 /* ADR 0147 clean desktop header words: Library/Trợ lý/Chủ đề get visible word
    labels beside their icons ≥721px (audit A-desktop #2/#3). Mobile keeps the

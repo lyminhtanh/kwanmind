@@ -2364,13 +2364,16 @@ export function MindmapStudio() {
       pick(node.id);
       return;
     }
-    // Touch double-tap edits (QA A lỗi 1): second tap on same node within 1000ms
+    // Touch double-tap edits (QA A lỗi 1): second tap on same node within 800ms
     // opens the editor (before the overview-zoom tap guard below); first tap only
-    // selects/drag-arms, so canvas drag after a single tap is unchanged.
+    // selects/drag-arms, so canvas drag after a single tap is unchanged. No
+    // distance check: at overview zoom the first tap recentres/zooms the
+    // canvas, so the same node's second tap lands far from the first tap point
+    // — the handler firing on that node element is itself the position proof.
     if (e.pointerType !== "mouse" && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       const nowD = e.timeStamp;
       const prevD = lastNodeTapRef.current;
-      if (prevD && prevD.id === node.id && nowD - prevD.t < 400 && Math.hypot(e.clientX - prevD.x, e.clientY - prevD.y) < 28) {
+      if (prevD && prevD.id === node.id && nowD - prevD.t < 800) {
         lastNodeTapRef.current = null;
         if (nodeLongPressRef.current) { clearTimeout(nodeLongPressRef.current.timer); nodeLongPressRef.current.el.classList.remove("km-lp-pending"); nodeLongPressRef.current = null; }
         // Defer past this tap's click/pointerup: opening on pointerdown lets the
@@ -4049,12 +4052,12 @@ export function MindmapStudio() {
             onClick={() => { topRenameCancelledRef.current = false; setTopRenameDraft(active.name); }}
           ><span className="km-mapname-text">{sharedMap ? mapTitle(sharedMap) : active.name}</span><span className="km-mapname-edit" aria-hidden="true">{"✎"}</span></button>
         )}
-        {!sharedMap && hasCreatedShareLink ? (<span className="km-header-save" role="status" data-testid="header-share-created"><span className="km-header-save-icon" aria-hidden="true">✓</span><span className="km-header-save-text">{t.shareCreatedChip}</span></span>) : null}
-        {shareLinkOpen ? (<span className="km-header-save" role="status" data-testid="header-share-viewing"><span className="km-header-save-text">{t.shareViewing}</span></span>) : (
+        {!cleanMode && !sharedMap && hasCreatedShareLink ? (<span className="km-header-save" role="status" data-testid="header-share-created"><span className="km-header-save-icon" aria-hidden="true">✓</span><span className="km-header-save-text">{t.shareCreatedChip}</span></span>) : null}
+        {!cleanMode && shareLinkOpen ? (<span className="km-header-save" role="status" data-testid="header-share-viewing"><span className="km-header-save-text">{t.shareViewing}</span></span>) : !cleanMode ? (
         <span className="km-header-save" role="status" aria-label={headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort} title={headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort} data-testid="header-save-state" data-save-state={headerSaveState}>
           <span className="km-header-save-icon" aria-hidden="true">{headerSaveState === "saved" ? "✓" : headerSaveState === "saving" ? "…" : "!"}</span><span className="km-header-save-text">{headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort}</span>
           {headerSaveState === "saved" && headerSavedAt !== null ? <span className="km-header-save-time">{" "}{new Date(headerSavedAt).toLocaleTimeString(ui === "vi" ? "vi-VN" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span> : null}
-        </span>)}
+        </span>) : null}
         </span>
         {cleanMode ? null : (<div className="km-seg" role="group" aria-label={t.viewGroup}>
           <button className={view === "map" ? "on" : ""} aria-label={t.map} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
@@ -6057,7 +6060,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         </div>
       ) : null}
       <HintBanner
-        activeHint={activeHint}
+        activeHint={obActive ? null : activeHint}
         candidateSig={candidate?.sig ?? null}
         focusMode={focusMode}
         suppressForSampleChild={false}

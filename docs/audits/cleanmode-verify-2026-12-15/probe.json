@@ -1,0 +1,143 @@
+{
+  "coarse": true,
+  "fresh": {
+    "welcome": null,
+    "ob": {
+      "x": 8,
+      "y": 234.515625,
+      "w": 396,
+      "h": 340.484375,
+      "bottom": 575,
+      "text": "Thu nhỏBước 1/4Chọn Gam màu cho Bản đồ của bạnSángTốiHệ thốngChữ lớn, dễ dễ đọcH"
+    },
+    "hint": null,
+    "dock": {
+      "x": 12,
+      "y": 699,
+      "w": 388,
+      "h": 126,
+      "bottom": 825,
+      "text": "↶Hoàn tác↷Làm lại−Giảm32%＋Phóng toVừa khungVề gốcẨn thanh công cụ"
+    },
+    "topButtons": [
+      {
+        "cls": "",
+        "label": "Mở Thư viện",
+        "text": "Mở Thư việnThư viện",
+        "x": 4
+      },
+      {
+        "cls": "km-mapname km-mapname-btn",
+        "label": "Đổi tên: Vietnam Through Its Three Regions",
+        "text": "Vietnam Through Its Three Regi",
+        "x": 62
+      },
+      {
+        "cls": "km-iconbtn km-morebtn",
+        "label": "Xem thêm",
+        "text": "Xem thêm",
+        "x": 360
+      }
+    ]
+  },
+  "obButtons": [
+    "Thu nhỏ",
+    "Sáng",
+    "Tối",
+    "Hệ thống",
+    "Chữ lớn, dễ dễ đọc",
+    "Tiếp",
+    "Bỏ qua bước này",
+    "Bỏ qua tất cả"
+  ],
+  "cleanTop": [
+    {
+      "cls": "",
+      "label": "Mở Thư viện",
+      "text": "Mở Thư việnThư viện"
+    },
+    {
+      "cls": "km-mapname km-mapname-btn",
+      "label": "Đổi tên: Vietnam Through Its Three Regions",
+      "text": "Vietnam Through Its Three Regions✎"
+    },
+    {
+      "cls": "km-iconbtn km-morebtn",
+      "label": "Xem thêm",
+      "text": "Xem thêm"
+    }
+  ],
+  "nodePts": [
+    {
+      "x": 72.05718612670898,
+      "y": 430.408447265625,
+      "w": 101.30953979492188
+    },
+    {
+      "x": 170.76904296875,
+      "y": 298.90086364746094,
+      "w": 64.9420166015625
+    },
+    {
+      "x": 251.29714965820312,
+      "y": 266.5110321044922,
+      "w": 64.9420166015625
+    }
+  ],
+  "floatEdit": {
+    "label": "Sửa Chủ đề",
+    "text": "✎Sửa chữ",
+    "x": 243.4609375,
+    "y": 687,
+    "w": 50.953125,
+    "h": 48,
+    "vis": true
+  },
+  "modalViaFloat": {
+    "rect": {
+      "x": 38,
+      "y": 48,
+      "w": 336,
+      "h": 260.25,
+      "bottom": 308.25
+    },
+    "font": "21px",
+    "vw": 412,
+    "vh": 839
+  },
+  "doubleTap": {
+    "modal": true,
+    "inline": false,
+    "float": false
+  },
+  "search": {
+    "finds": [
+      {
+        "ph": "",
+        "cls": "",
+        "label": "Phở"
+      },
+      {
+        "ph": "",
+        "cls": "",
+        "label": "Vịnh Hạ Long"
+      },
+      {
+        "ph": "",
+        "cls": "",
+        "label": "Tìm"
+      },
+      {
+        "ph": "",
+        "cls": "",
+        "label": "Thay bằng"
+      },
+      {
+        "ph": "",
+        "cls": "",
+        "label": null
+      }
+    ],
+    "rail": "km-rail-scroll km-rail km-rail-can-down"
+  }
+}
