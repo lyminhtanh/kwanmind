@@ -70,6 +70,8 @@ interface Props {
   collapseBranchShort?: string;
   expandBranchShort?: string;
   showDefinitionsLabel?: string;
+  showDefOnLabel?: string;
+  showDefOffLabel?: string;
   definitionLabel?: string;
   srLabelTemplate?: string;
   taskDoneLabel?: string;
@@ -157,8 +159,7 @@ export function OutlineView(p: Props) {
     if (!kinds.length) return null;
     const glyph = { definition: "▤", image: "▣", attachment: "⎘" } as const;
     const labels = { definition: p.hasDefinitionLabel ?? "có Định nghĩa", image: p.hasImageLabel ?? "có ảnh", attachment: p.hasAttachmentLabel ?? "có file đính kèm" } as const;
-    const active = editing === n.id || (editing === null && p.selectedId === n.id);
-    return (<span className="km-ol-extra" title={extraLabel(n)} aria-label={extraLabel(n)}>{kinds.map((k) => <span key={k} aria-hidden="true">{glyph[k]}{active ? ` ${labels[k]}` : ""} </span>)}</span>);
+    return (<span className="km-ol-extra" title={extraLabel(n)} aria-label={extraLabel(n)}>{kinds.map((k) => <span key={k} aria-hidden="true">{glyph[k]} {labels[k]} </span>)}</span>);
   };
   const srLabel = (n: Topic): string => {
     const path = outlinePositionPath(displayMap, n.id) ?? "";
@@ -174,7 +175,8 @@ export function OutlineView(p: Props) {
     const d = p.definitionOf?.(n)?.trim(); if (!d) return null;
     return <span className="km-ol-defpreview"><span className="km-ol-deflabel">{p.definitionLabel ?? "Định nghĩa"}:</span> {d}</span>;
   };
-  const showDefsToggle = p.showDefinitionsLabel ? (<button type="button" className="km-ol-showdefs" aria-pressed={showDefs} onClick={(e) => { e.stopPropagation(); toggleShowDefs(); }}>{p.showDefinitionsLabel}</button>) : null;
+  const showDefsToggle = p.showDefinitionsLabel ? (<button type="button" className={`km-ol-showdefs${showDefs ? " km-ol-on" : ""}`} aria-pressed={showDefs} onClick={(e) => { e.stopPropagation(); toggleShowDefs(); }}>{p.showDefinitionsLabel} · {showDefs ? (p.showDefOnLabel ?? "Bật") : (p.showDefOffLabel ?? "Tắt")}</button>) : null;
+  const levelPath = (n: Topic) => { const path = outlinePositionPath(displayMap, n.id); return path ? <span className="km-ol-level" aria-hidden="true">{path}</span> : null; };
   const [multiSel, setMultiSel] = useState<number[]>([]);
   const multiAnchorRef = useRef<number | null>(null);
   const pendingCursorRef = useRef<number | null>(null);
@@ -224,9 +226,9 @@ export function OutlineView(p: Props) {
   const [pdfColor, setPdfColor] = useState(false);
   const exportBar = p.onExportOutlinePdf ? (
     <div className="km-ol-exportbar">
-      <label className="km-ol-checklabel"><input type="checkbox" checked={pdfDef} onChange={(e) => setPdfDef(e.target.checked)} /> {p.outlinePdfIncludeDefLabel ?? "Định nghĩa"}</label>
+<label className="km-ol-checklabel"><input type="checkbox" checked={pdfDef} onChange={(e) => setPdfDef(e.target.checked)} /> {p.outlinePdfIncludeDefLabel ?? "Định nghĩa"}</label>
       <label className="km-ol-checklabel"><input type="checkbox" checked={pdfColor} onChange={(e) => setPdfColor(e.target.checked)} /> {p.outlinePdfIncludeColorLabel ?? "Nhãn màu"}</label>
-      <button type="button" onClick={() => p.onExportOutlinePdf?.({ includeDef: pdfDef, includeColor: pdfColor })}>{p.outlinePdfLabel ?? "Xuất PDF Dàn ý"}</button>
+      <button type="button" className="km-ol-exportbtn" onClick={() => p.onExportOutlinePdf?.({ includeDef: pdfDef, includeColor: pdfColor })}>{p.outlinePdfLabel ?? "Xuất PDF Dàn ý"}</button>
     </div>
   ) : null;
   const toolsBar = (showDefsToggle || filterBar || exportBar) ? (
@@ -321,7 +323,7 @@ export function OutlineView(p: Props) {
     const label = (open ? p.collapseBranchLabel : p.expandBranchLabel) ?? (open ? "Thu gọn Nhánh" : "Mở rộng Nhánh");
     return (
       <button type="button" className="km-ol-branchbtn" aria-expanded={open} aria-label={`${label}: ${textOf(n)}`} title={label}
-        onClick={(e) => { e.stopPropagation(); toggleBranch(n); }}>{open ? "▾ " : "▸ "}{open ? (p.collapseBranchShort ?? "Thu gọn") : (p.expandBranchShort ?? "Mở rộng")}</button>
+        onClick={(e) => { e.stopPropagation(); toggleBranch(n); }}>{open ? "▾" : "▸"}</button>
     );
   };
   const grip = (n: Topic) => {
@@ -533,8 +535,8 @@ export function OutlineView(p: Props) {
         {hiddenLine(countHiddenSearchMatches(displayMap, maxLevel, foldedQuery, onlyUnfinished, textOf), p.hiddenSearchLabel)}
         {hits.length ? (
           <ul className="km-search">{hits.map(({ topic: n, matches }) => { const path = pathOf(n); const shown = textOf(n); const alt = matches.find((m) => m.field === "text" && m.text !== shown) ?? matches.find((m) => m.text !== shown); const note = matchNote(matches); return (
-            <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}${multiSel.includes(n.id) ? " km-ol-multi" : ""}`.trim() || undefined} onClick={() => { if (suppressClickRef.current) return; focusRow(n); }}>
-              {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{extras(n)}{imageThumb(n)}
+            <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}${multiSel.includes(n.id) ? " km-ol-multi" : ""}${editing === n.id ? " km-ol-editing" : ""}`.trim() || undefined} onClick={() => { if (suppressClickRef.current) return; focusRow(n); }}>
+              {checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{extras(n)}{imageThumb(n)}{levelPath(n)}
               {topicSpan(n, highlightedText(shown), () => onResultJump(n.id))}{defPreview(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}
               {alt ? <div className="km-path" onClick={() => onResultJump(n.id)}>{highlightedText(alt.text)}</div> : null}
               {note ? <div className="km-path">{note}</div> : null}
@@ -551,9 +553,9 @@ export function OutlineView(p: Props) {
     const ordered = p.outlineSort === "due" ? [...kids].sort((a, b) => compareDue(a, b, today)) : kids;
     const collapsed = isCollapsed(n);
     return (
-      <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}${multiSel.includes(n.id) ? " km-ol-multi" : ""}`.trim() || undefined} {...rowDragLevel(n)}
+      <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}${multiSel.includes(n.id) ? " km-ol-multi" : ""}${editing === n.id ? " km-ol-editing" : ""}`.trim() || undefined} {...rowDragLevel(n)}
         onDragOver={(e) => dropHandlers.onDragOver(e)} onDrop={(e) => dropHandlers.onDrop(e, n.id)} onClick={() => focusRow(n)}>
-        {branchToggle(n, allKids.length)}{grip(n)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{extras(n)}{imageThumb(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}{defPreview(n)}
+        {branchToggle(n, allKids.length)}{grip(n)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{extras(n)}{imageThumb(n)}{levelPath(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}{defPreview(n)}
         {collapsed && allKids.length && p.childCountLabel ? <button type="button" className="km-ol-morechildren" onClick={(e) => { e.stopPropagation(); toggleBranch(n); }}>{p.childCountLabel.replace("{n}", String(allKids.length))}</button> : null}
         {!collapsed && ordered.length ? <ul>{ordered.map(renderNode)}</ul> : null}
       </li>
@@ -564,8 +566,8 @@ export function OutlineView(p: Props) {
     const kidNodes = kids.map(renderFiltered).filter(Boolean);
     if (n.id !== 1 && !unfinishedIds.has(n.id)) return null;
     return (
-      <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}${multiSel.includes(n.id) ? " km-ol-multi" : ""}`.trim() || undefined} {...rowDragLevel(n)} onClick={() => { if (suppressClickRef.current) return; focusRow(n); }}>
-        {branchToggle(n, childrenOf(displayMap, n.id).length)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{imageThumb(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}{defPreview(n)}
+      <li key={n.id} data-outline-id={n.id} aria-current={p.selectedId === n.id ? true : undefined} className={`${dimmed.has(n.id) ? "color-dim " : ""}${p.selectedId === n.id ? "km-ol-sel" : ""}${multiSel.includes(n.id) ? " km-ol-multi" : ""}${editing === n.id ? " km-ol-editing" : ""}`.trim() || undefined} {...rowDragLevel(n)} onClick={() => { if (suppressClickRef.current) return; focusRow(n); }}>
+        {branchToggle(n, childrenOf(displayMap, n.id).length)}{checkbox(n)}{colorChip(n)}{icon(n)}{linkIcon(n)}{extras(n)}{imageThumb(n)}{levelPath(n)}{topicSpan(n)}{keptNote?.id === n.id ? <span className="km-ol-blockednote" role="status">{keptNote.text}</span> : null}{dueBadge(n)}{rowButtons(n)}{secondLine(n)}{defPreview(n)}
         {!isCollapsed(n) && kidNodes.length ? <ul>{kidNodes}</ul> : null}
       </li>
     );

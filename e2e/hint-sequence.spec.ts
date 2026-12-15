@@ -47,7 +47,7 @@ test("hint sequence: child -> edit (acted) -> outline (dismissed, persisted)", a
   // Next step of the sequence: outline view surfaces its own hint.
   await page.getByRole("button", { name: "Dàn ý" }).click();
   await expect(chip).toHaveCount(1);
-  await expect(chip).toContainText("Bấm một Chủ đề để chọn");
+  await expect(chip).toContainText("Enter/F2: sửa");
 
   // Dismiss persists: learned hints stay off after reload + re-entering outline.
   await page.getByRole("button", { name: "Tắt gợi ý này" }).click();
