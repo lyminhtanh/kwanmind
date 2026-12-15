@@ -44,9 +44,10 @@ test("ADR 0104 slice 4: 360px level hierarchy and selected anchor", async ({ pag
   expect(leaf, "a leaf node").toBeTruthy();
   expect(root.fontSize).toBeGreaterThan(branch.fontSize);
   expect(branch.fontSize).toBeGreaterThan(leaf.fontSize);
-  expect(root.radius).toBeGreaterThanOrEqual(18);
-  expect(leaf.radius).toBeLessThanOrEqual(12);
-  expect(branch.radius).toBeGreaterThanOrEqual(leaf.radius);
+  // ADR 0146 supersedes per-level preset radii: preset default Hình dạng
+  // corner radius is uniform at every level (root = branch = leaf).
+  expect(root.radius).toBe(leaf.radius);
+  expect(branch.radius).toBe(leaf.radius);
 
   // Select a branch node via real tap centre; its shadow must deepen (selected
   // anchor) while staying distinct from an unselected sibling.

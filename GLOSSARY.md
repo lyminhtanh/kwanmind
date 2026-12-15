@@ -149,6 +149,10 @@ _Avoid_: Nhãn (alone, for this concept), color tag, hex color
 The outline of a Chủ đề on the Bản đồ — Bo góc (default), Chữ nhật or
 Viên nang — at most one per Chủ đề, stored as the optional field `s` in
 the File bản đồ; an unknown value is dropped and reported on import.
+A Bảng phong cách preset's default Hình dạng applies the SAME shape and
+corner radius at every level (root, branch and leaf alike) — decided
+2026-12-15, superseding per-level preset shapes; a per-topic override
+still wins.
 _Avoid_: Shape (in Vietnamese UI text), node shape
 
 **Bảng phong cách** (Stylesheet, ADR 0102, ADR 0106):

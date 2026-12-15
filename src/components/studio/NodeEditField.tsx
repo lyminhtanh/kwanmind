@@ -23,11 +23,15 @@ type Props = {
 
 export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChange, onFinish, onCancel, onSplit, onCommitSibling, onCommitChild, onIndent, onOutdent, onLearnEdit, registerRef, zoom = 1 }: Props) {
   const composingRef = useRef(false);
+  // ADR 0146: above 100% zoom the editor counter-scales (1/zoom at natural
+  // 100% width) so screen size stays constant instead of ballooning/clipping.
+  const counter = zoom > 1 ? { transform: `scale(${1 / zoom})`, transformOrigin: "0 0" } : undefined;
   return (
     <>
       <textarea
         ref={registerRef}
         className="edit"
+        style={counter}
         rows={1}
         autoFocus
         value={editText}
@@ -76,7 +80,7 @@ export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChan
           }
         }}
       />
-      <span className={zoom > 0 && zoom < 0.3 ? "km-edit-actions km-edit-actions-stack" : "km-edit-actions"}>
+      <span style={counter} className={zoom > 0 && zoom < 0.3 ? "km-edit-actions km-edit-actions-stack" : "km-edit-actions"}>
         <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCommitChild(); }}>{labels.addChild}</button>
         {nodeId !== 1 ? <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCommitSibling(); }}>{labels.addSibling}</button> : null}
         <button type="button" className="km-edit-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onFinish(); }}>{labels.done}</button>
