@@ -89,7 +89,7 @@ test("O8: horizontal row drag shows live feedback, drags right to indent and lef
 });
 
 test("O3: definition preview is OFF by default and clamps to one ellipsised line when on", async ({ page }) => {
-  await page.setViewportSize({ width: 500, height: 900 });
+  await page.setViewportSize({ width: 380, height: 900 });
   await page.addInitScript(() => localStorage.removeItem("kwanmind.outlineShowDefs.v1"));
   await openOutline(page);
   const toggle = page.locator(".km-ol-showdefs");
@@ -98,12 +98,18 @@ test("O3: definition preview is OFF by default and clamps to one ellipsised line
   await expect(page.locator(".km-ol-defpreview")).toHaveCount(0);
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  const preview = page.locator(".km-ol-defpreview").first();
-  await expect(preview).toBeVisible();
-  const clipped = await preview.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, cs: getComputedStyle(el).textOverflow, ws: getComputedStyle(el).whiteSpace }));
+  const previews = page.locator(".km-ol-defpreview");
+  await expect.poll(async () => previews.count()).toBeGreaterThan(0);
+  await expect(previews.first()).toBeVisible();
+  // The longest definition preview must be visually truncated to one line.
+  const clipped = await previews.evaluateAll((els) => {
+    const rows = els.map((el) => ({ len: el.textContent?.length ?? 0, sw: el.scrollWidth, cw: el.clientWidth, cs: getComputedStyle(el).textOverflow, ws: getComputedStyle(el).whiteSpace }));
+    return rows.sort((a, b) => b.len - a.len)[0];
+  });
+  expect(clipped).toBeTruthy();
   expect(clipped.ws).toBe("nowrap");
   expect(clipped.cs).toBe("ellipsis");
-  expect(clipped.sw).toBeGreaterThan(clipped.cw); // long definition is visually truncated
+  expect(clipped.sw).toBeGreaterThan(clipped.cw);
 });
 
 test("O6+O4: link extra gets a visible glyph; present image renders thumbnail, missing blob renders placeholder", async ({ page }) => {
