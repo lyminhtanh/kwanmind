@@ -1,0 +1,43 @@
+{
+ "inputs": [
+  {
+   "ph": "",
+   "al": "Phở",
+   "cls": ""
+  },
+  {
+   "ph": "",
+   "al": "Vịnh Hạ Long",
+   "cls": ""
+  },
+  {
+   "ph": "",
+   "al": "Tìm",
+   "cls": ""
+  },
+  {
+   "ph": "",
+   "al": "Thay bằng",
+   "cls": ""
+  },
+  {
+   "ph": "",
+   "al": null,
+   "cls": ""
+  }
+ ],
+ "match": "3 chỗ khớp trong 3 Chủ đề.",
+ "after": {
+  "rails": [
+   {
+    "x": 0,
+    "y": 0,
+    "w": 0,
+    "h": 0
+   }
+  ],
+  "sels": [
+   "1"
+  ]
+ }
+}
