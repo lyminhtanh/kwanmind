@@ -86,12 +86,13 @@ test("first run shows onboarding instead of the welcome line (ADR 0111 supersede
   await expect(page.locator(".km-welcome")).toHaveCount(0);
 });
 
-test("OFF layout (ADR 0131): dock zoom % readout + guide label hidden at 1000px", async ({ page }) => {
+test("OFF layout (ADR 0131/0147): dock zoom % readout + guide label visible at 1000px", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "off"));
   await page.reload();
   await expect(page.locator(".km-dock .km-scaleval")).toContainText("%");
   await page.setViewportSize({ width: 1000, height: 800 });
-  await expect(page.locator(".km-guidebtn .km-easy-label")).toBeHidden();
+  // ADR 0147: clean desktop header carries visible word labels ≥721px.
+  await expect(page.locator(".km-guidebtn .km-easy-label")).toBeVisible();
 });

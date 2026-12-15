@@ -46,4 +46,8 @@ test("gate: hidden at fit/presentation/editing/overview; ADR 0104 slice 5 shows 
   assert.equal(shouldShowMinimap({ ...base, zoom: 0.2 }), false);
   assert.equal(shouldShowMinimap({ ...base, treeBounds: null }), false);
   assert.equal(shouldShowMinimap({ ...base, zoom: 0.5 }), false); // fits stage at this zoom
+  assert.equal(shouldShowMinimap({ ...base, zoom: 0.5, forceVisible: true }), true); // ADR 0147 clean desktop: pinned even when tree fits
+  assert.equal(shouldShowMinimap({ ...base, zoom: 0.2, forceVisible: true }), true);
+  assert.equal(shouldShowMinimap({ ...base, presenting: true, forceVisible: true }), false);
+  assert.equal(shouldShowMinimap({ ...base, treeBounds: null, forceVisible: true }), false);
 });
