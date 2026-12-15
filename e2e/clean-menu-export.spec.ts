@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-// Clean-mode More menu (Easy Read OFF): only Share / Export / Easy-read
-// toggle / Present. Export opens a dialog gathering every export action.
+// Clean-mode More menu (Easy Read OFF): Share / Export / Easy-read toggle /
+// Present / Theme / lock row / cloud row (grill2-chrome 2026-12-15: header
+// cloud+lock move into the menu; theme opens the picker modal). Export
+// opens a dialog gathering every export action.
 // Easy Read ON: full menu, toggle in the same fixed slot (3rd menu item).
 const OUT = "docs/audits/clean-menu-2026-12-15";
 
@@ -25,18 +27,26 @@ const openMore = async (page: import("@playwright/test").Page) => {
   }
 };
 
-test("clean More menu has only Share/Export/Easy/Present; Export dialog lists all actions", async ({ page }) => {
+test("clean More menu has Share/Export/Easy/Present/Theme/lock/cloud; Export dialog lists all actions", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await openMore(page);
   const items = page.locator(".km-menucol [role='menuitem']");
-  await expect(items).toHaveCount(4);
+  await expect(items).toHaveCount(7);
   await expect(items.nth(0)).toContainText("Chia sẻ");
   await expect(items.nth(1)).toContainText("Xuất");
   await expect(items.nth(2)).toContainText("Chế độ dễ đọc");
   await expect(items.nth(2)).toContainText("Tắt");
   await expect(items.nth(3)).toContainText("Trình bày");
+  await expect(items.nth(4)).toContainText("Chủ đề");
+  await expect(items.nth(5)).toContainText(/Khóa sửa|Mở khóa/);
+  await expect(items.nth(6)).toContainText("Mây");
   await page.screenshot({ path: `${OUT}/desktop-clean-more.png` });
+  await page.getByTestId("more-clean-theme").click();
+  await expect(page.getByTestId("theme-picker-modal")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("theme-picker-modal")).toBeHidden();
+  await openMore(page);
 
   await page.getByTestId("more-export").click();
   const dialog = page.getByTestId("export-dialog");
@@ -53,7 +63,7 @@ test("mobile clean menu + export bottom sheet; Easy ON toggle sits in same slot"
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await openMore(page);
-  await expect(page.locator(".km-menucol [role='menuitem']")).toHaveCount(4);
+  await expect(page.locator(".km-menucol [role='menuitem']")).toHaveCount(7);
   await page.screenshot({ path: `${OUT}/mobile-clean-more.png` });
   await page.getByTestId("more-export").click();
   await expect(page.getByTestId("export-dialog")).toBeVisible();

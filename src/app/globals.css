@@ -571,6 +571,13 @@ button.on.km-togrow, button.on.km-togrow:hover { background: var(--chip); color:
   .km-recentchanges { width: 100%; max-width: none; max-height: calc(100dvh - var(--space-xl) * 2 - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); }
 }
 .km-exportdialog { max-width: 480px; font-size: var(--text-easy); color: var(--ink); }
+/* grill2-chrome: clean-mode theme picker modal (More → Chủ đề) */
+.km-thememodal { max-width: 520px; max-height: calc(100dvh - var(--space-xl) * 2); overflow-y: auto; overscroll-behavior: contain; font-size: var(--text-easy); color: var(--ink); }
+.km-thememodal .km-ob-presets { max-height: calc(100dvh - var(--space-xl) * 6); }
+@media (max-width: 640px) {
+  .km-helpwrap:has(.km-thememodal) { place-items: end center; grid-template-rows: minmax(0, 1fr); padding: 0; }
+  .km-thememodal { align-self: end; width: 100%; max-width: none; max-height: 94dvh; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-bottom: calc(var(--space-lg) + env(safe-area-inset-bottom, 0px)); }
+}
 .km-exportlist { display: flex; flex-direction: column; gap: var(--space-xs); }
 .km-exportitem { display: block; width: 100%; min-height: var(--control-min); text-align: left; padding: var(--space-xs) var(--space-md); border-radius: var(--radius-pill); background: transparent; color: var(--ink); font-size: var(--text-easy); }
 .km-exportitem:hover { background: var(--chip); }

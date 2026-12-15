@@ -115,6 +115,7 @@ import { NotePanel, type AsideRow } from "./studio/NotePanel";
 import { ImageViewer } from "./studio/ImageViewer";
 import { RecentChangesDialog } from "./studio/RecentChangesDialog";
 import { ExportDialog } from "./studio/ExportDialog";
+import { ThemePickerModal } from "./studio/ThemePickerModal";
 import { RECENT_CHANGES_SEEN_KEY, parseRecentChangesSeen, recentChangesSeenStamp, serializeRecentChangesSeen, shouldShowRecentChanges } from "@/lib/recent-changes";
 import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
@@ -715,6 +716,7 @@ export function MindmapStudio() {
   // over the read-only banner; both resume after the copy is saved (or on a plain visit).
   const [shareLinkOpen, setShareLinkOpen] = useState<boolean>(() => typeof window !== "undefined" && window.location.hash.startsWith("#map="));
   const [exportOpen, setExportOpen] = useState(false);
+  const [themeModalOpen, setThemeModalOpen] = useState(false);
   // Verify-A residual: a #map= recipient keeps the deferred-dialog deferral for
   // the WHOLE visit — after "Save a copy" the shareSaved toast must not be
   // covered, so Recent changes/onboarding stay closed until a plain visit
@@ -1693,7 +1695,9 @@ export function MindmapStudio() {
       x: (stageView.x - mgn.x) / z, y: (stageView.y - mgn.y) / z,
       width: stageView.w / z, height: stageView.h / z,
     };
-    const mmMax = minimapMaxForViewport(typeof window !== "undefined" ? window.innerWidth : 1024);
+    const mmMax0 = minimapMaxForViewport(typeof window !== "undefined" ? window.innerWidth : 1024);
+    // Grill2: minimap shrinks on short stages so its exclusion rect stays small.
+    const mmMax = { maxW: mmMax0.maxW, maxH: Math.min(mmMax0.maxH, Math.max(48, Math.round(stageView.h * 0.35))) };
     const model = minimapModel(
       visible.map((n, i) => ({ id: n.id, ...sizedVisible[i], color: normalizeTopicColor(n.color), role: branchRoles.get(n.id) ?? "in" })),
       treeBounds, viewportMap, mmMax.maxW, mmMax.maxH,
@@ -1703,7 +1707,18 @@ export function MindmapStudio() {
     // lands 16px inside the visible stage even when the hint drives the width.
     const cardW = Math.max(model.width, !minimapHintSeen && mmMax.maxW > 96 ? 180 : 0) + 26;
     // ADR 0141: keep a 16px right gap to the stage/viewport edge (was flush 0px).
-    return { model, w: cardW, left: Math.max(stageView.x, stageView.x + stageView.w - cardW - 16), top: stageView.y + 8 };
+    // Grill2: the card lives inside .km-canvas (scaled-px space, offset by
+    // the flex-centre margin mgn), so subtract mgn from the viewport anchor
+    // — otherwise the card drifts right/down by the margin and can slide
+    // off-corner or over nodes. `rect` is the screen-space exclusion zone.
+    const visLeft = Math.max(stageView.x, stageView.x + stageView.w - cardW - 16);
+    const visTop = stageView.y + 8;
+    const hintH = !minimapHintSeen && mmMax.maxW > 96 ? 44 : 12;
+    return {
+      model, w: cardW,
+      left: visLeft - mgn.x, top: visTop - mgn.y, mgn,
+      rect: { x: visLeft - stageView.x, y: 8, width: cardW, height: model.height + hintH },
+    };
   })();
   // ADR 0104 slice 6 (§8): edge cards for the SELECTED topic only, gated on an
   // explicit pick (fbArmedId — no pick yet, no cards, §8.1/Q7). Pan keeps zoom
@@ -3860,7 +3875,7 @@ export function MindmapStudio() {
     const visL = stageView.x - Math.max(0, (W - canvasW * zoomLevel) / 2);
     const visT = stageView.y - Math.max(0, (H - canvasH * zoomLevel) / 2);
     const forbidden: EdgeRect[] = [];
-    if (minimap) forbidden.push({ x: minimap.left - visL, y: minimap.top - visT, width: minimap.w ?? minimap.model.width + 26, height: minimap.model.height + (W > 560 ? 44 : 16) });
+    if (minimap) forbidden.push({ x: minimap.rect.x, y: minimap.rect.y, width: minimap.rect.width, height: minimap.rect.height });
     if (showFloatbar) forbidden.push(narrow480
       ? { x: (W - fbEstW) / 2, y: H - 102 - fbEstH, width: fbEstW, height: fbEstH }
       : { x: fbLeft - visL, y: fbTop - visT, width: fbEstW, height: fbEstH });
@@ -4049,6 +4064,7 @@ export function MindmapStudio() {
             </>
           ) : null}
         </span>
+        {!cleanMode ? (<>
         <button
           ref={cloudBtnRef}
           className={`km-iconbtn km-cloudbtn${activeCloudStatus === "dirty" || (cloudTogglesPanel && ioOpen) ? " on" : ""}`}
@@ -4078,6 +4094,7 @@ export function MindmapStudio() {
           <HeaderIcon id={locked ? "lock" : "unlock"} />
           <span className="km-easy-label">{locked ? t.unlockEditing : t.lockEditing}</span>
         </button>
+        </>) : null}
         <button
           ref={guideBtnRef}
           className={`km-iconbtn km-guidebtn km-header-rare${guideOpen ? " on" : ""}`}
@@ -4309,6 +4326,15 @@ export function MindmapStudio() {
                     </button>
                     <button role="menuitem" data-testid="more-present" onClick={() => { closeMore(); enterPresentation(); }}>
                       <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="present" size={18} /></span>{t.present}
+                    </button>
+                    <button role="menuitem" data-testid="more-clean-theme" aria-haspopup="dialog" onClick={() => { closeMore(); setThemeModalOpen(true); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="display" size={18} /></span>{t.cleanThemeMenu}
+                    </button>
+                    <button role="menuitem" data-testid="more-clean-lock" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id={locked ? "unlock" : "lock"} size={18} /></span>{locked ? t.unlockEditing : t.lockEditing}
+                    </button>
+                    <button role="menuitem" className="km-offmodeitem" data-testid="more-clean-cloud" data-cloud-status={activeCloudStatus} onClick={() => { closeMore(); onCloudPress(); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="cloud" size={18} cloudState={activeCloudStatus} /></span>{`${t.cloudWord} — ${cloudStatusLabel}`}
                     </button>
                   </>) : (<>
                   <div className="km-moregroup">{t.moreGroupView}</div>
@@ -4568,7 +4594,7 @@ export function MindmapStudio() {
           style={{ ["--rail-w" as string]: `${effRailWidth}px` } as React.CSSProperties}
         >
           <div className="km-stagewrap" style={{ minWidth: 0, minHeight: 0, height: "100%" }}>
-            {view === "map" && !presentation && crumbs.length ? (
+            {view === "map" && !presentation && !cleanMode && crumbs.length ? (
               <nav className="km-mobilecrumbs" data-testid="mobile-crumbbar" aria-label={crumbs.join(" › ")}>
                 {crumbs.map((c, i) => {
                   const id = crumbIds[i];
@@ -4742,6 +4768,13 @@ export function MindmapStudio() {
                         ...(activePreset.colors.selectionRing?.glow ? { boxShadow: `0 0 8px ${activePreset.colors.selectionRing.glowColor ?? activePreset.colors.selectionColor}` } : {}),
                         ...(activePreset.colors.selectionRing?.doubleRing ? { boxShadow: `0 0 0 2px ${activePreset.colors.selectionColor}, 0 0 0 4px ${activePreset.colors.selectionRing.outerColor ?? activePreset.colors.nodeBg}` } : {}),
                       } : {};
+                      // Grill2 minimap exclusion: a node whose screen rect would
+                      // fall under the fixed minimap card is hidden (still in
+                      // the model/minimap) until the user pans it clear.
+                      const underMinimap = !!minimap && editing !== n.id && rectIntersects(
+                        { x: minimap.mgn.x + p.x * zoomLevel - stageView.x, y: minimap.mgn.y + p.y * zoomLevel - stageView.y, width: sz.width * zoomLevel, height: sz.height * zoomLevel },
+                        minimap.rect,
+                      );
                       // ADR 0128: subtitle on solid fill = title@90% (red falls back to 100%).
                       const steamSub = branchStyle.subTitle90 && !onLineIds.has(n.id) ? subOnFillColor(n.parent === 0 && activePreset.rootSolid ? activePreset.rootSolid.text : (sheetAssigns?.get(n.id)?.text ?? activePreset.colors.nodeText), n.parent === 0 && activePreset.rootSolid ? activePreset.rootSolid.bg : (sheetAssigns?.get(n.id)?.bg ?? activePreset.colors.nodeBg)) : undefined;
                       return (
@@ -4752,6 +4785,7 @@ export function MindmapStudio() {
                           data-branch-role={branchRoles.get(n.id) ?? "in"}
                           data-topic-color={normalizeTopicColor(n.color)}
                           data-node-role={nodeRole(n, displayMap)}
+                          data-minimap-occluded={underMinimap || undefined}
                           tabIndex={branchRoles.get(n.id) === "out" ? -1 : 0}
                           aria-hidden={branchRoles.get(n.id) === "out" || undefined}
                           role="button"
@@ -4779,6 +4813,7 @@ export function MindmapStudio() {
                             .join(" ")}
                           style={{
                             left: p.x, top: p.y, width: sz.width, minHeight: sz.height,
+                            ...(underMinimap ? { visibility: "hidden" as const } : {}),
                             // ADR 0128: rotate whole node frame about centre (visual only;
                             // layout rect/hitbox unchanged). Editing keeps untilted.
                             ...(editing !== n.id && labelTiltFor(branchStyle, activePreset.id, n, depths.get(n.id) ?? 0) ? { transform: `rotate(${labelTiltFor(branchStyle, activePreset.id, n, depths.get(n.id) ?? 0)}deg)`, transformOrigin: "center center" } : {}),
@@ -5808,6 +5843,18 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
       {recentChangesOpen && onboardingSettled && !guideOpen && !libOpen ? (
         <RecentChangesDialog t={t} lang={ui} version={recentChangesVersion} build={recentChangesBuild} onClose={closeRecentChanges} />
       ) : null}
+      {themeModalOpen ? (
+          <ThemePickerModal
+            t={t}
+            ui={ui}
+            theme={theme}
+            themeAutoLabel={themeAutoLabel}
+            presetId={presetId}
+            onSetTheme={setTheme}
+            onChoosePreset={choosePresetWithNormalization}
+            onClose={() => setThemeModalOpen(false)}
+          />
+        ) : null}
       {exportOpen ? (
           <ExportDialog
             t={t}
