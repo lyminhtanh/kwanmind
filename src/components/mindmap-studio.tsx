@@ -374,10 +374,11 @@ export function MindmapStudio() {
     return () => mq.removeEventListener?.("change", sync);
   }, []);
   // Starting an edit closes the Welcome card so it can never stack over the editor.
-  useEffect(() => { if (editing !== null && !welcomeSeen) setWelcomeSeen(true); }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* eslint-disable react-hooks/set-state-in-effect -- one-shot syncs at edit start (welcome close + coarse pointer), not cascades */
+  useEffect(() => { if (editing !== null && !welcomeSeen) setWelcomeSeen(true); }, [editing]);
   // Re-sync coarse at edit start (pointer type can settle after mount on some engines).
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot sync at edit start, not a cascade
   useEffect(() => { if (editing !== null) setCoarsePointer(window.matchMedia("(pointer: coarse)").matches); }, [editing]);
+  /* eslint-enable react-hooks/set-state-in-effect */
   // Modal sizing follows the visual viewport (virtual keyboard shrinks it):
   // publish its height as a CSS var the modal scrim consumes.
   useEffect(() => {
