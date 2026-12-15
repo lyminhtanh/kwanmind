@@ -8,7 +8,7 @@ import { parseStoredPomodoro } from "@/features/pomodoro/storage";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
 import type { MapState, Topic } from "@/lib/types";
-import { activeEntry, addLang, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, splitTopicAt, mergeOutlineWithPrevious, setDoneForTopics, removeTopics, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, withActiveState, effectiveShape, normalizePresetStampedShapes } from "@/lib/mindmap";
+import { activeEntry, addLang, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, splitTopicAt, mergeOutlineWithPrevious, setDoneForTopics, removeTopics, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, withActiveState, effectiveShape, presetUniformRadius, normalizePresetStampedShapes } from "@/lib/mindmap";
 import {autoLayout} from "@/lib/auto-layout";
 import {topDownLayout} from "@/lib/topdown-layout";
 import {balancedLayout} from "@/lib/balanced-layout";
@@ -1176,6 +1176,7 @@ export function MindmapStudio() {
     globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
 
   const switchToMap = (id: string) => {
+    closeRail(); // ADR 0146: picking a Bản đồ in Thư viện/search opens the map only, never the detail sheet
     saveView(lib.activeId);
     if (id === lib.activeId) return;
     markWelcome("acted");
@@ -1347,6 +1348,17 @@ export function MindmapStudio() {
       }
     } else if (rect.top < stageRect.top + 8) {
       stage.scrollTop -= stageRect.top + 8 - rect.top;
+    }
+    // ADR 0146: at high zoom centre the editing node in the stage so the
+    // counter-scaled editor box lies fully on-screen (clamped by scroll bounds).
+    {
+      const c = nodeEl.getBoundingClientRect();
+      const dyC = (stageRect.y + stageRect.height / 2) - (c.y + c.height / 2);
+      const dxC = (stageRect.x + stageRect.width / 2) - (c.x + c.width / 2);
+      if (Math.abs(dyC) > 4) stage.scrollTop -= dyC;
+      const c2 = nodeEl.getBoundingClientRect();
+      const dxC2 = (stageRect.x + stageRect.width / 2) - (c2.x + c2.width / 2);
+      if (Math.abs(dxC2) > 4) stage.scrollLeft -= dxC2;
     }
     // editText included: the auto-growing textarea can push the node's
     // bottom back under the keyboard as the person types.
@@ -2668,6 +2680,7 @@ export function MindmapStudio() {
     setCommittedQuery("");
   };
   const goToSearchResult = (id: number) => {
+    closeRail(); // ADR 0146: a search pick opens/jumps the map only — never the detail sheet (explicit node actions only)
     setFbArmedId(id); // floatbar auto-hide: a jump to a topic arms its bar
     learnHint("outline");
     clearOutlineSearch();
@@ -2720,6 +2733,7 @@ export function MindmapStudio() {
     if (first) goToSearchResult(first.id);
   };
   const goToTopic = (id: number) => {
+    closeRail(); // ADR 0146: same no-sheet rule for outline jumps
     if (view === "outline") learnHint("outline");
     setFbArmedId(id); // floatbar auto-hide: a jump to a topic arms its bar
     // ADR 0084: a jump target hidden under a collapsed branch opens its ancestors first.
@@ -4777,6 +4791,8 @@ export function MindmapStudio() {
                             ...(onLineIds.has(n.id) ? { background: "transparent", borderColor: "transparent", color: activePreset.colors.nodeText } : {}),
                             ...(n.parent === 0 && activePreset.rootSolid ? { background: activePreset.rootSolid.bg, color: activePreset.rootSolid.text, borderColor: activePreset.rootSolid.border ?? "transparent", borderWidth: activePreset.rootSolid.borderWidth ?? 0, borderRadius: cssRadii(resolveDepthPaint(branchStyle, 0, false).radii ?? [18, 18, 6, 6]), ...(activePreset.rootSolid.shadow ? { boxShadow: activePreset.rootSolid.shadow } : {}) } : {}),
                             ...specStyle,
+                            // ADR 0146: preset default Hình dạng is uniform at every level; per-topic `s` wins via effectiveShape inside presetUniformRadius. On-line leaves keep their own (transparent) paint.
+                            ...(onLineIds.has(n.id) ? {} : { borderRadius: `${presetUniformRadius(sz.width, sz.height, n, activePreset.defaultShape)}px` }),
                             ...selRing, ...selUnderline,
                           }}
                           onPointerDown={(e) => onNodePointerDown(e, n)}

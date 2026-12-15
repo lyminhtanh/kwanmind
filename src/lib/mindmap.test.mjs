@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {autoLayout} from "./auto-layout.ts";
 import {topDownLayout} from "./topdown-layout.ts";
 import {balancedLayout} from "./balanced-layout.ts";
-import {addCrossLink, addLang, addLibraryEntry, addSibling, addTopic, setTopicColor, setTopicColorForBranch, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, setTopicShape, topicShapeRadius, topicShapeInset, effectiveShape, normalizePresetStampedShapes, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, outlinePositionPath, outlineExtraKinds, setDone, setLevel, setPosition, setTopicIcon, setTopicUrl, setText, countHiddenSearchMatches, withActiveState, splitTopicAt, mergeOutlineWithPrevious, setDoneForTopics} from "./mindmap.ts";
+import {addCrossLink, addLang, addLibraryEntry, addSibling, addTopic, setTopicColor, setTopicColorForBranch, expandAncestors, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, setTopicShape, topicShapeRadius, topicShapeInset, effectiveShape, presetUniformRadius, normalizePresetStampedShapes, removeLibraryEntry, removeTopics, renameLibraryEntry, reorderTopic, setCollapsed, outlinePositionPath, outlineExtraKinds, setDone, setLevel, setPosition, setTopicIcon, setTopicUrl, setText, countHiddenSearchMatches, withActiveState, splitTopicAt, mergeOutlineWithPrevious, setDoneForTopics} from "./mindmap.ts";
 import {normalizeTopicColor, topicColorDimmedIds, topicColorsInState, stateHasTopicColor, TOPIC_COLOR_IDS} from "./topic-color.ts";
 import {blankState, libraryFromMap, sampleLibrary, sampleState} from "./sample.ts";
 import {childrenOf, hiddenDescendantCount, getTopic} from "./tree.ts";
@@ -567,6 +567,17 @@ test("ADR 0110 effectiveShape: null topic takes preset defaultShape, explicit sh
   assert.equal(effectiveShape({ shape: null }, null), "rounded");
   // PNG/PDF radii go through the same effective shape:
   assert.equal(topicShapeRadius(200, 38, effectiveShape({ shape: null }, "rect")), 0);
+});
+
+test("ADR 0146 presetUniformRadius: preset default radius identical at every level; per-topic s wins", () => {
+  for (const dflt of ["rounded", "rect", "pill"]) {
+    const radii = [0, 1, 2, 3].map(() => presetUniformRadius(200, 38, { shape: null }, dflt));
+    assert.ok(radii.every((r) => r === radii[0]), dflt);
+    assert.equal(radii[0], topicShapeRadius(200, 38, dflt));
+  }
+  assert.equal(presetUniformRadius(200, 38, { shape: "rect" }, "pill"), 0);
+  assert.equal(presetUniformRadius(200, 38, { shape: "pill" }, "rect"), 19);
+  assert.equal(presetUniformRadius(200, 38, { shape: "rounded" }, "rect"), topicShapeRadius(200, 38, "rounded"));
   assert.equal(topicShapeRadius(200, 38, effectiveShape({ shape: null }, "pill")), 19);
   assert.equal(topicShapeInset(effectiveShape({ shape: null }, "pill")), 14);
 });

@@ -65,6 +65,17 @@ export function effectiveShape(
   const dflt = preset && typeof preset === "object" ? preset.defaultShape : preset;
   return dflt === "rect" || dflt === "pill" ? dflt : "rounded";
 }
+/** ADR 0146: a preset's default Hình dạng is uniform — the SAME shape and
+ *  corner radius at every level (root/branch/leaf). Pure: radius derives
+ *  only from the effective shape (topic `s` override wins, else preset
+ *  default), never from depth. */
+export function presetUniformRadius(
+  width: number, height: number,
+  topic: Pick<Topic, "shape"> | TopicShape | null | undefined,
+  preset: TopicShape | { defaultShape: TopicShape } | null | undefined,
+): number {
+  return topicShapeRadius(width, height, effectiveShape(topic, preset));
+}
 /** ADR 0110 section 2: one-time normalisation on first preset change after
  *  the fix: topics stamped with shape === old preset's defaultShape become
  *  null (follow-preset); any other explicit shape is kept. Idempotent; same
