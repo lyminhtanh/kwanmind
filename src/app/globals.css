@@ -1305,7 +1305,7 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
 @media (pointer: coarse) { .km-ol .km-ol-keyshint { display: none; } .km-smartchip-outline { display: none; } }
 /* Outline keyboard hint (ADR 0048): in-flow at its mount point, never a fixed
    overlay over rows/dock/Export; hidden entirely on coarse pointers. */
-.km-smartchip-outline { position: static; transform: none; margin: var(--space-xs) auto; pointer-events: auto; max-width: min(92%, 560px); }
+.km-smartchip-outline { position: static; transform: none; margin: var(--space-xs) auto calc(var(--km-dock-clear, 0px) + var(--space-sm)); pointer-events: auto; max-width: min(92%, 560px); }
 /* Extras + level cue cluster (reaudit r3): separated, wraps inside the row. */
 .km-ol .km-ol-extra { display: inline-flex; flex-wrap: wrap; gap: var(--space-xs); flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; margin-right: var(--space-xs); }
 .km-ol .km-ol-level { margin-left: var(--space-xs); border-left: 1px solid var(--line); padding-left: var(--space-xs); margin-right: var(--space-xs); }

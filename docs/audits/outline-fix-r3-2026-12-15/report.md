@@ -4,7 +4,7 @@ Local bounded server `http://127.0.0.1:3136` (worktree `kwanmind-fix-r3`, branch
 
 ## Blocker 1 — keyboard hint bubble: FIXED
 
-The fixed black smart-chip (hint id `outline`) is no longer rendered as a bubble at all (`HintBanner` returns null for it; the in-flow keys-hint line inside the Dàn ý panel already carries the same text). Belt-and-braces CSS also hides it on `(pointer: coarse)`. Desktop + mobile screenshots show no bubble over rows, dock or Export; DOM: `.km-smartchip-outline` absent at 1440/390/360, inline keys-hint `display:none` on coarse.
+The fixed black smart-chip (hint id `outline`) is no longer a fixed overlay: on fine pointers it renders in-flow (`.km-smartchip-outline`, static, reserved layout space above the dock, dismissable as before), and it is hidden entirely on `(pointer: coarse)` (media query, on top of the existing JS coarse gate); the inline keys-hint line inside the Dàn ý panel is likewise coarse-hidden. Desktop + mobile screenshots show no bubble over rows, dock or Export; DOM: no visible outline chip at 390/360 touch (`display:none`/absent), inline keys-hint `display:none` on coarse.
 
 ![Desktop 1440: no hint bubble over rows or dock](/docs/audits/outline-fix-r3-2026-12-15/shots/D1-desktop-default.png)
 

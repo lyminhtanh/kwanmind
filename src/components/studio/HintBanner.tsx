@@ -18,12 +18,8 @@ export interface HintBannerArgs {
 
 export function HintBanner({ activeHint, candidateSig, focusMode, suppressForSampleChild, t, onDismiss }: HintBannerArgs) {
   if (!activeHint || candidateSig !== activeHint.sig || focusMode || suppressForSampleChild) return null;
-  // Reaudit r3 #1: the Outline keyboard hint duplicates the in-flow keys-hint
-  // line inside the Dàn ý panel and, as a fixed bubble, covered rows/dock/
-  // Export. Never render it as a bubble (hidden on coarse pointers too).
-  if (activeHint.id === "outline") return null;
   return (
-    <div className="km-smartchip" data-hint-id={activeHint.id} role="status">
+    <div className={`km-smartchip${activeHint.id === "outline" ? " km-smartchip-outline" : ""}`} data-hint-id={activeHint.id} role="status">
       <span>
         {activeHint.id === "edit"
           ? t.hintEdit
