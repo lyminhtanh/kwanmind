@@ -5332,6 +5332,18 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 childCountLabel={t.outlineChildCount}
                 collapseBranchLabel={t.outlineCollapseBranch}
                 expandBranchLabel={t.outlineExpandBranch}
+                collapseBranchShort={t.outlineCollapseShort}
+                expandBranchShort={t.outlineExpandShort}
+                showDefinitionsLabel={t.outlineShowDefinitions}
+                definitionLabel={t.definition}
+                srLabelTemplate={t.outlineSrLabel}
+                taskDoneLabel={t.outlineTaskDone}
+                taskUndoneLabel={t.outlineTaskUndone}
+                hasDefinitionLabel={t.outlineHasDefinition}
+                hasImageLabel={t.outlineHasImage}
+                hasAttachmentLabel={t.outlineHasAttachment}
+                definitionOf={(topic) => topic.def[curLang]?.trim() || topic.def[map.langs[0]]?.trim() || ""}
+                onToggleBranch={sharedMap || locked ? undefined : (id, collapsed) => { const topic = getTopic(map, id); if (topic) commit(setCollapsed(map, id, collapsed)); }}
                 editTopicLabel={t.outlineEditTopic}
                 keysHint={t.outlineKeysHint}
                 searchResultsLabel={t.outlineSearchResults}

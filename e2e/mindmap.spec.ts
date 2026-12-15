@@ -77,7 +77,7 @@ test("outline ADR0143: Enter splits at caret, Backspace at start merges, Shift+A
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator(".km-ol")).toBeVisible();
-  const rowBtn = page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true });
+  const rowBtn = page.locator(".km-ol").locator('[data-outline-row="3"]');
   await rowBtn.click(); await rowBtn.dblclick();
   const editor = page.locator(".km-ol-edit");
   await expect(editor).toBeVisible();
@@ -125,7 +125,7 @@ test("outline: Alt+Enter splits at the caret; clearing the line and blurring kee
   await page.goto("/");
   await page.getByRole("button", { name: "Dàn ý", exact: true }).click();
   await expect(page.locator(".km-ol")).toBeVisible();
-  const rowBtn = page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true });
+  const rowBtn = page.locator(".km-ol").locator('[data-outline-row="3"]');
   await rowBtn.click();
   await rowBtn.dblclick();
   const editor = page.locator(".km-ol-edit");
@@ -145,7 +145,7 @@ test("outline: Alt+Enter splits at the caret; clearing the line and blurring kee
     return editor.count();
   }).toBe(0);
   await expect(page.locator(".km-ol")).toContainText("phần hai");
-  const row2Btn = page.locator(".km-ol").getByRole("button", { name: "phần hai", exact: true });
+  const row2Btn = page.locator(".km-ol").getByRole("button", { name: /: phần hai/ });
   await row2Btn.click();
   await row2Btn.dblclick();
   await expect(editor).toBeVisible();
@@ -248,7 +248,7 @@ test("canvas drag reparent asks to confirm: cancel keeps place, confirm moves un
   // Hà Nội must sit INSIDE Quảng Ninh's outline item (nested list), not merely
   // after it in textContent (the "Đang chọn: Hà Nội" status precedes the list).
   await expect.poll(async () => {
-    const hn = page.getByRole("button", { name: "Hà Nội", exact: true }).first();
+    const hn = page.locator('.km-ol [data-outline-row="3"]');
     return hn.evaluate((el) => {
       const closestRow = (n: Element | null | undefined) => n?.closest('li, [role="listitem"]') ?? null;
       const row = closestRow(el);
@@ -4430,8 +4430,8 @@ test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc 
   // ADR 0060: selecting the row expands it (full-label actions wrap below the
   // topic), so a raw double-click's second hit lands after the layout shift.
   // Click to select first, then double-click the settled row.
-  await page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true }).click();
-  await page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true }).dblclick();
+  await page.locator(".km-ol").locator('[data-outline-row="3"]').click();
+  await page.locator(".km-ol").locator('[data-outline-row="3"]').dblclick();
   const input = page.locator(".km-ol-edit");
   await expect(input).toBeVisible();
   await input.fill("Tokenizer đã sửa");
@@ -4448,8 +4448,8 @@ test("ADR0048 outline: double-click edits, Enter adds sibling, Tab indents, Esc 
   await expect(page.locator(".km-ol")).toContainText("Tokenizer đã sửa");
   await expect(page.locator(".km-ol")).toContainText("Dòng cùng cấp mới");
   // Tab indents the new row under its previous sibling.
-  await page.locator(".km-ol").getByRole("button", { name: "Dòng cùng cấp mới", exact: true }).click();
-  await page.locator(".km-ol").getByRole("button", { name: "Dòng cùng cấp mới", exact: true }).dblclick();
+  await page.locator(".km-ol").getByRole("button", { name: /: Dòng cùng cấp mới/ }).click();
+  await page.locator(".km-ol").getByRole("button", { name: /: Dòng cùng cấp mới/ }).dblclick();
   await expect(page.locator(".km-ol-edit")).toBeVisible();
   await page.locator(".km-ol-edit").press("Tab");
   await page.locator(".km-ol-edit").press("Escape");
@@ -4469,8 +4469,8 @@ test("ADR0048 outline: IME composing guard keeps Enter/Tab from firing mid-compo
   // ADR 0060: selecting the row expands it (full-label actions wrap below the
   // topic), so a raw double-click's second hit lands after the layout shift.
   // Click to select first, then double-click the settled row.
-  await page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true }).click();
-  await page.locator(".km-ol").getByRole("button", { name: "Hà Nội", exact: true }).dblclick();
+  await page.locator(".km-ol").locator('[data-outline-row="3"]').click();
+  await page.locator(".km-ol").locator('[data-outline-row="3"]').dblclick();
   const input = page.locator(".km-ol-edit");
   await expect(input).toBeVisible();
   await page.evaluate(() => {

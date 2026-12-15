@@ -1036,6 +1036,10 @@ html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a
 .km-ol-multibar { display:flex; gap:var(--space-xs); flex-wrap:wrap; align-items:center; padding:var(--space-xs) 0; }
 .km-ol li.km-ol-sel > ul { background: var(--surface); }
 .km-ol li.km-ol-sel > ul li.km-ol-sel { background: var(--accent-soft); }
+.km-ol .km-ol-showdefs { min-width: 48px; min-height: 48px; margin: var(--space-xs) 0; }
+.km-ol .km-ol-extra { color: var(--ink-soft); font-size: var(--text-sm); white-space: nowrap; }
+.km-ol .km-ol-defpreview { display: block; flex-basis: 100%; margin: 0 0 calc(var(--space-xs) / 2) var(--space-xl); color: var(--ink-soft); font-size: var(--text-sm); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.km-ol .km-ol-deflabel { font-weight: 600; }
 .km-ol .km-ol-branchbtn { min-width: 48px; min-height: 48px; flex: none; background: transparent; border: none; color: var(--ink-soft); font-size: var(--text-base); cursor: pointer; }
 .km-ol .km-ol-branchspacer { min-width: 48px; flex: none; }
 .km-ol .km-ol-morechildren { min-height: 48px; margin-left: calc(var(--space-xs) * 12); color: var(--accent); background: transparent; border: none; cursor: pointer; font-weight: 600; }
