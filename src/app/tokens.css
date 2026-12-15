@@ -108,7 +108,7 @@
   --text-sm: 0.8125rem;
   --text-control: 0.875rem;
   --text-base: 0.9375rem;
-  --text-node-sub: 0.6875rem;
+  --text-node-sub: 0.8125rem;
   --text-node-branch: 1rem; /* ADR 0066: screen branch/root 16px (export stays 14px) */
   --text-node-root: var(--text-lg); /* ADR 0104 slice 4: one --text-* step above branch; screen-only, export unchanged (ADR 0066) */
   --text-node-leaf: 0.875rem; /* ADR 0066: screen leaf floor 14px; export stays 12px (LEAF_FONT_SIZE) */

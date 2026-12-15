@@ -208,9 +208,19 @@ export function MindmapStudio() {
   // The flex-centred canvas (.km-center) sits behind an auto margin when
   // the scaled canvas is smaller than the stage; every world<->screen
   // scroll conversion must include that margin.
+  // Screen-space margin of the canvas inside the stage scroll content:
+  // measured from rects so flex/root margins are included exactly (the
+  // offsetWidth-based estimate missed the .km-center root margin and
+  // off-centred Fit — audit A-desktop #7).
   const marginFor = (stageW: number, stageH: number) => {
     const c = canvasRef.current;
+    const st = stageRef.current;
     if (!c) return { x: 0, y: 0 };
+    if (st) {
+      const cr = c.getBoundingClientRect();
+      const sr = st.getBoundingClientRect();
+      return { x: Math.max(0, cr.left - sr.left + st.scrollLeft), y: Math.max(0, cr.top - sr.top + st.scrollTop) };
+    }
     return {
       x: Math.max(0, (stageW - c.offsetWidth) / 2),
       y: Math.max(0, (stageH - c.offsetHeight) / 2),
@@ -742,11 +752,17 @@ export function MindmapStudio() {
   // welcome) or the user already has a non-sample map (never onboarded).
   // Shared-link recipients keep the whole-visit deferral (above).
   const onboardingSettled = obState.step === "done" || lib.entries.some((e) => e.id !== "sample" && !e.trashedAt);
+  // ADR 0147 (audit A-desktop #1): a first load that mounts welcome/onboarding
+  // shows AT MOST that one overlay — the once-per-version Recent-changes
+  // auto-show is deferred to the next plain load instead of chaining on
+  // right after the user dismisses the first-run card.
+  const hadFirstLoadOverlayRef = useRef<boolean | null>(null);
+  if (hadFirstLoadOverlayRef.current === null) hadFirstLoadOverlayRef.current = !welcomeSeen || obState.step !== "done";
   const rcAutoTriedRef = useRef(false);
   useEffect(() => {
     // Audit C #1/#9: never auto-cover an open Ngăn chi tiết sheet — defer
     // until it closes (the tried flag stays unset while it is shown).
-    if (rcAutoTriedRef.current || sharedRecipientVisit || !onboardingSettled || railShown || !welcomeSeen || libOpen || paletteOpen || frOpen) return;
+    if (rcAutoTriedRef.current || sharedRecipientVisit || hadFirstLoadOverlayRef.current || !onboardingSettled || railShown || !welcomeSeen || libOpen || paletteOpen || frOpen) return;
     rcAutoTriedRef.current = true;
     let stored: string | null = null;
     try { stored = parseRecentChangesSeen(window.localStorage.getItem(RECENT_CHANGES_SEEN_KEY)); } catch { stored = null; }
@@ -1686,6 +1702,7 @@ export function MindmapStudio() {
     treeBounds, stageW: stageView.w, stageH: stageView.h,
     viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024,
     zoom: zoomLevel, presenting: !!presentation, editing: editing !== null,
+    forceVisible: cleanMode && typeof window !== "undefined" && window.innerWidth > 720,
   });
   const minimap = (() => {
     if (!minimapShow || !treeBounds) return null;
@@ -4095,6 +4112,12 @@ export function MindmapStudio() {
           <span className="km-easy-label">{locked ? t.unlockEditing : t.lockEditing}</span>
         </button>
         </>) : null}
+        {cleanMode ? (
+          <button type="button" className="km-iconbtn km-clean-themebtn" data-testid="clean-theme-header" aria-haspopup="dialog" title={t.cleanThemeMenu} aria-label={t.cleanThemeMenu} onClick={() => setThemeModalOpen(true)}>
+            <HeaderIcon id="display" />
+            <span className="km-easy-label">{t.cleanThemeMenu}</span>
+          </button>
+        ) : null}
         <button
           ref={guideBtnRef}
           className={`km-iconbtn km-guidebtn km-header-rare${guideOpen ? " on" : ""}`}
@@ -4321,13 +4344,11 @@ export function MindmapStudio() {
                       <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="folder" size={18} /></span>{t.exportMenu}
                     </button>
                     <button role="menuitem" className="km-togrow km-menu-easytoggle" data-testid="more-easy-read-off" aria-pressed={easyRead} onClick={() => { setEasyRead(!easyRead); closeMore(); }}>
-                      <span className="km-togrow-main"><span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="text" size={18} /></span><span className="km-togrow-label">{t.easyRead}</span></span>
-                      <span aria-hidden="true" className="km-togglepill">{t.easyReadOff}</span>
+                      <span className="km-togrow-main"><span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="text" size={18} /></span><span className="km-togrow-label">{t.easyRead}</span><span className="km-togrow-desc">{t.easyReadDesc}</span></span>
+                      <span aria-hidden="true" className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
                     </button>
-                    <button role="menuitem" data-testid="more-present" onClick={() => { closeMore(); enterPresentation(); }}>
-                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="present" size={18} /></span>{t.present}
-                    </button>
-                    <button role="menuitem" data-testid="more-clean-theme" aria-haspopup="dialog" onClick={() => { closeMore(); setThemeModalOpen(true); }}>
+                    {/* Trình bày already lives in the header — no duplicate here (audit A-desktop #4) */}
+                    <button role="menuitem" data-testid="more-clean-theme" aria-haspopup="dialog" title={t.cleanThemeMenu} onClick={() => { closeMore(); setThemeModalOpen(true); }}>
                       <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="display" size={18} /></span>{t.cleanThemeMenu}
                     </button>
                     <button role="menuitem" data-testid="more-clean-lock" aria-pressed={locked} onClick={() => { closeMore(); toggleLock(); }}>
