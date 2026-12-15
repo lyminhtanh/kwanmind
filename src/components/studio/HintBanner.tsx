@@ -19,7 +19,7 @@ export interface HintBannerArgs {
 export function HintBanner({ activeHint, candidateSig, focusMode, suppressForSampleChild, t, onDismiss }: HintBannerArgs) {
   if (!activeHint || candidateSig !== activeHint.sig || focusMode || suppressForSampleChild) return null;
   return (
-    <div className="km-smartchip" role="status">
+    <div className={`km-smartchip${activeHint.id === "outline" ? " km-smartchip-outline" : ""}`} data-hint-id={activeHint.id} role="status">
       <span>
         {activeHint.id === "edit"
           ? t.hintEdit

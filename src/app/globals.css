@@ -1302,7 +1302,21 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
 .km-ol input[type="checkbox"] { width: var(--control-min); height: var(--control-min); flex: none; margin-right: 0; }
 .km-ol .km-ol-editwrap { flex: 1 1 12rem; min-width: 0; max-width: 100%; }
 .km-ol .km-ol-edit { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
-@media (pointer: coarse) { .km-ol .km-ol-keyshint { display: none; } }
+@media (pointer: coarse) { .km-ol .km-ol-keyshint { display: none; } .km-smartchip-outline { display: none; } }
+/* Outline keyboard hint (ADR 0048): in-flow at its mount point, never a fixed
+   overlay over rows/dock/Export; hidden entirely on coarse pointers. */
+.km-smartchip-outline { position: static; transform: none; margin: var(--space-xs) auto calc(var(--km-dock-clear, 0px) + var(--space-sm)); pointer-events: auto; max-width: min(92%, 560px); }
+/* Extras + level cue cluster (reaudit r3): separated, wraps inside the row. */
+.km-ol .km-ol-extra { display: inline-flex; flex-wrap: wrap; gap: var(--space-xs); flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; margin-right: var(--space-xs); }
+.km-ol .km-ol-level { margin-left: var(--space-xs); border-left: 1px solid var(--line); padding-left: var(--space-xs); margin-right: var(--space-xs); }
+.km-ol li { max-width: 100%; }
+.km-ol .km-ol-second { flex: 1 1 calc(100% - var(--space-xl)); }
+.km-ol li > ul { flex: 1 1 calc(100% - var(--space-xs) * 6); min-width: 0; }
 @media (max-width: 480px) {
   html .km-top .km-mapname-btn .km-mapname-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
+  /* Reaudit r3 #4: out-specify the ≤480 nowrap rules above in BOTH modes so
+     the full map name wraps to 2 lines instead of ellipsising at 360px. */
+  html:not(.easy-read) .km-top .km-mapname-btn .km-mapname-text,
+  html.easy-read .km-top .km-mapname-btn .km-mapname-text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; font-size: calc(var(--text-caption) * 0.9); line-height: var(--leading-normal); }
+  .km-top .km-mapname-btn { overflow: visible; }
 }

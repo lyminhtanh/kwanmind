@@ -159,7 +159,8 @@ export function OutlineView(p: Props) {
     if (!kinds.length) return null;
     const glyph = { definition: "▤", image: "▣", attachment: "⎘", link: "🔗" } as const;
     const labels = { definition: p.hasDefinitionLabel ?? "có Định nghĩa", image: p.hasImageLabel ?? "có ảnh", attachment: p.hasAttachmentLabel ?? "có file đính kèm", link: p.externalLinkLabel ?? "Liên kết ngoài" } as const;
-    return (<span className="km-ol-extra" title={extraLabel(n)} aria-label={extraLabel(n)}>{kinds.map((k) => <span key={k} aria-hidden="true">{glyph[k]} {labels[k]} </span>)}</span>);
+    const showText = p.selectedId === n.id;
+    return (<span className="km-ol-extra" title={extraLabel(n)} aria-label={extraLabel(n)}>{kinds.map((k) => <span key={k} aria-hidden="true">{glyph[k]}{showText ? <span className="km-ol-extra-label"> {labels[k]}</span> : null} </span>)}</span>);
   };
   const srLabel = (n: Topic): string => {
     const path = outlinePositionPath(displayMap, n.id) ?? "";
