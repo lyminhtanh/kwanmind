@@ -89,7 +89,6 @@ test("O8: horizontal row drag shows live feedback, drags right to indent and lef
 });
 
 test("O3: definition preview is OFF by default and clamps to one ellipsised line when on", async ({ page }) => {
-  await page.setViewportSize({ width: 380, height: 900 });
   await page.addInitScript(() => localStorage.removeItem("kwanmind.outlineShowDefs.v1"));
   await openOutline(page);
   const toggle = page.locator(".km-ol-showdefs");
@@ -98,6 +97,7 @@ test("O3: definition preview is OFF by default and clamps to one ellipsised line
   await expect(page.locator(".km-ol-defpreview")).toHaveCount(0);
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await page.setViewportSize({ width: 380, height: 900 }); // narrow: longest preview must clip
   const previews = page.locator(".km-ol-defpreview");
   await expect.poll(async () => previews.count()).toBeGreaterThan(0);
   await expect(previews.first()).toBeVisible();
