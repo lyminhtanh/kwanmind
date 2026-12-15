@@ -5119,6 +5119,9 @@ export function MindmapStudio() {
                       <button className="km-float-edit" aria-label={t.outlineEditTopic} title={t.outlineEditTopic} disabled={locked} onClick={() => beginEditTopic(sel)}>
                         <span aria-hidden="true">{"✎"}</span><span className="km-docklab">{t.floatEdit}</span>
                       </button>
+                      <button className="km-float-detail" aria-label={t.openRail} title={t.openRail} onClick={() => openRail()}>
+                        <span aria-hidden="true">{"☰"}</span><span className="km-docklab">{t.floatDetail}</span>
+                      </button>
                       {selTopic.id !== 1 ? (
                         <>
                           <button
