@@ -3272,8 +3272,7 @@ test("drive at 390px: the cloud status lives in the ⋯ menu and saving works fr
 test("drive cloud button in easy mode: aria-label carries the status (ADR 0060), button at least 48px", async ({ page }) => {
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByTestId("easy-read-display-toggle").click();
+  await page.getByTestId("more-easy-read-off").click(); // clean ⋯ fixed toggle
   const cloudBtn = page.locator("header .km-cloudbtn");
   await expect(cloudBtn).toBeHidden(); // ADR 0133: ON desktop declutters cloud into the More menu
   await expect(cloudBtn).toHaveAttribute("aria-label", /Chưa liên kết/); // status stays on the header button element
@@ -3696,8 +3695,7 @@ test("presentation at 390px: taps and swipes navigate and buttons meet size mini
   await page.waitForTimeout(500);
   await page.keyboard.press("Escape"); // second Esc (non-fullscreen) exits presentation
   await page.locator('button.km-iconbtn[aria-label="Xem thêm"]').click();
-  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByTestId("easy-read-display-toggle").click();
+  await page.getByTestId("more-easy-read-off").click(); // clean ⋯ fixed toggle
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.locator('button.km-iconbtn[aria-label="Xem thêm"]').click();
@@ -4162,8 +4160,7 @@ test("burger at 390px stays on the header (ADR 0056), opens the drawer, and Esc 
 test("burger in easy mode shows its dynamic label at at least 48px and hides with focus", async ({ page }) => {
   await page.goto("/");
   await page.locator("header").getByRole("button", { name: "Xem thêm" }).click();
-  await page.getByRole("menuitem", { name: "Hiển thị" }).click();
-  await page.getByTestId("easy-read-display-toggle").click();
+  await page.getByTestId("more-easy-read-off").click(); // clean ⋯ fixed toggle
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   const burger = page.getByRole("button", { name: "Mở Thư viện" });
