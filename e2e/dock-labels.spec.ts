@@ -24,8 +24,12 @@ test("dock, detail note and header status labels are visible by default", async 
   // Audit A mục 6: no persistent 2-line footnote; the reassurance lives in the
   // tooltip (title) of the segmented control and each level button.
   await expect(page.locator(".km-detailnote")).toHaveCount(0);
-  // ADR 0145: Clean mode (Easy Read off) pins Đầy đủ — no detail seg at all.
-  await expect(page.locator(".km-dock .km-seg[aria-label='Chi tiết tối đa']")).toHaveCount(0);
+  // ADR 0145: the detail seg exists only in Easy Read mode (this test runs ON
+  // for the full More menu); Clean mode hides it entirely (pinned Đầy đủ).
+  await expect(page.locator(".km-dock .km-seg[aria-label='Chi tiết tối đa']")).toHaveAttribute("title", /Không xóa gì/);
+  await expect(page.locator(".km-dock .km-seg[aria-label='Chi tiết tối đa'] button").first()).toHaveAttribute("title", /Chủ đề cấp 1/);
+  await expect(page.locator(".km-dock .km-seg[aria-label='Chi tiết tối đa'] button").nth(1)).toHaveAttribute("title", /cấp 1 và 2/);
+  await expect(page.locator(".km-dock .km-seg[aria-label='Chi tiết tối đa'] button").nth(2)).toHaveAttribute("title", /tất cả Chủ đề, mọi cấp/);
   // ADR 0062/0061: cloud state is icon+aria-label (no visible short label); lock button is the single source on the Top Bar.
   await expect(page.locator(".km-cloudbtn")).toBeHidden();
   await expect(page.locator(".km-lockbtn")).toBeHidden();
