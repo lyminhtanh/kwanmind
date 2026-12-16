@@ -162,9 +162,29 @@ function escXml(s: string): string {
     .replaceAll("'", "&apos;");
 }
 
-/** One-line label: truncate with an ellipsis past `max` characters. */
+/** Grapheme clusters of `text`: Intl.Segmenter when available, else code
+ *  points (Array.from never splits a surrogate pair, but may split a
+ *  combining sequence or ZWJ emoji). Intl.Segmenter keeps emoji, flags,
+ *  ZWJ sequences and base+combining-mark letters (Vietnamese) whole. */
+function graphemeClusters(text: string): string[] {
+  const SegmenterCtor = (
+    Intl as { Segmenter?: new (locale?: string, options?: { granularity: string }) => { segment(input: string): Iterable<{ segment: string }> } }
+  ).Segmenter;
+  if (typeof SegmenterCtor === "function") {
+    return Array.from(new SegmenterCtor(undefined, { granularity: "grapheme" }).segment(text), (s) => s.segment);
+  }
+  return Array.from(text);
+}
+
+/** One-line label: truncate with an ellipsis past `max` characters.
+ *  `max` counts grapheme clusters (not UTF-16 units), so an emoji or a
+ *  decomposed letter at the boundary is kept whole or dropped whole,
+ *  never split. ASCII behaviour is unchanged: at most `max` chars out,
+ *  trailing space before the ellipsis trimmed. */
 export function truncateLabel(text: string, max = 26): string {
-  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+  const clusters = graphemeClusters(text);
+  if (clusters.length <= max) return text;
+  return `${clusters.slice(0, Math.max(0, max - 1)).join("").trimEnd()}…`;
 }
 
 /** ADR 0119: subtitle lines for export renderers. Legacy = the single
