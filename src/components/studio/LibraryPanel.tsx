@@ -674,7 +674,7 @@ export function LibraryPanel({
     <aside className={`km-libdrawer${easy ? "" : " km-libdrawer-clean"}`} aria-label={t.library}>
       <div className="km-libdrawerhead">
         <span className="km-lb">
-          {liveAll.length} {t.library}
+          {t.library} — {liveAll.length}
         </span>
         <span className="km-libdrawerheadbtns">
         {easy ? (
