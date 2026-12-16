@@ -458,12 +458,15 @@ test("findReplace honours excluded ids and topics lacking the chosen language", 
     nodes: parsed.nodes.map((n) => (n.id === 3 ? { ...n, text: { en: "duong only english" } } : n)),
   };
   const excluded = applyFindReplace(state, "vi", "duong", "đoạn", false, [2]);
+  // Reaudit2 C-detail #9: a topic with only the OTHER language is still
+  // found (chosen language first, then the topic's other languages) —
+  // node 3 matches in en and is replaced there, never gaining a vi key.
   assert.deepEqual(
     { occurrences: excluded.occurrences, topics: excluded.topics, skipped: excluded.skipped },
-    { occurrences: 1, topics: 1, skipped: 1 },
+    { occurrences: 2, topics: 2, skipped: 1 },
   );
   assert.equal(getTopic(excluded.state, 2).text.vi, "Đường con");
-  assert.equal(getTopic(excluded.state, 3).text.en, "duong only english");
+  assert.equal(getTopic(excluded.state, 3).text.en, "đoạn only english");
   assert.equal("vi" in getTopic(excluded.state, 3).text, false);
 });
 
