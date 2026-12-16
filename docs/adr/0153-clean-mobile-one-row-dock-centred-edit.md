@@ -27,6 +27,20 @@ Platform-agnostic rules (no Next/React detail):
 5. Long-press on a node opens the node context menu (including
    "Mở Ngăn chi tiết" / Open details) — verified behaviour, kept.
 
+## Addendum — PO-T1/T2 centred-modal opening-tap click (2026-12-16)
+
+Centring the modal puts it under the opening double-tap point, so the tap's
+synthesized click can land on a modal button and flash-close the editor.
+Decisions: the opening pointerdown calls `preventDefault()` (kills the ghost
+click at source); stage click suppression beats the `.km-editmodal`
+exemption inside the shared 800ms `suppressUntil` window (exempt only
+after), with a one-shot scrim swallow that a deliberate pointerdown on a
+modal button disarms; the editor blur guard keys off that same shared
+deadline (passed as a prop), not mount age; action-button clicks without a
+preceding deliberate pointerdown are swallowed inside the window.
+`touch-action: manipulation` on the edit scrim/modal (canvas/nodes already
+declare `touch-action: none` for custom pan/drag — a superset).
+
 ## Evidence
 
 Reaudit2-B production measurements (Pixel 7 descriptor, coarse pointer
