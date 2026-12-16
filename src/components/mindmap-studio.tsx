@@ -61,7 +61,7 @@ import {
   loadUserTemplatesFromStorage,
   type UserTemplate,
 } from "@/lib/templates/user-templates";
-import { buildMapSvg, type ExportPalette } from "@/lib/export-image";
+import { slugMapName as slugMapNameImpl, stampedFileName, runExportPdf, runExportOutlinePdf, runExportPng, type ExportViewSnapshot } from "@/lib/export-orchestrate";
 import { Dock } from "./studio/Dock";
 import { useViewState } from "./studio/useViewState";
 import { startNodeDrag, type DragState } from "./node-drag";
@@ -2866,25 +2866,14 @@ export function MindmapStudio() {
     }
   };
 
-  const getExportPalette = (): ExportPalette => {
-    // ADR 0102: the active built-in preset is the single canvas palette;
-    // branch paint travels with it, preview = PNG = PDF.
-    return {
-      ...activePreset.colors,
-      rootSolid: activePreset.rootSolid,
-      sheet: { mode: activePreset.mode, branchColors: activePreset.branchColors, specExact: activePreset.branchStyle?.specExact },
-    };
-  };
-  const slugMapName = (name: string) =>
-    name.replace(/[^\p{L}\p{N}+-]+/gu, "-").replace(/^-+|-+$/g, "") || "kwanmind-map";
+  const slugMapName = slugMapNameImpl;
+  const exportSnapshot = (name: string = active.name): ExportViewSnapshot => ({
+    state: displayMap, name, lang: curLang, layout: mode, easyRead,
+    storedMaxLevel, showHulls: hullOn, preset: activePreset,
+  });
   // Download names carry a local YYYYMMDD-HHmm stamp so re-exporting the same
   // Bản đồ does not overwrite the previous download (content format unchanged).
-  const exportFileName = (name: string, ext: "json" | "opml") => {
-    const d = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
-    return `${slugMapName(name)}-${stamp}.${ext}`;
-  };
+  const exportFileName = (name: string, ext: "json" | "opml") => stampedFileName(name, ext);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
   const [viewerImageSrc, setViewerImageSrc] = useState<string | null>(null);
@@ -2929,27 +2918,7 @@ export function MindmapStudio() {
   };
   const exportPdf = async () => {
     try {
-      const { buildMapPdf } = await import("@/lib/export-pdf");
-      const base = slugMapName(active.name);
-      const bytes = await buildMapPdf(displayMap, {
-        lang: curLang,
-        maxLevel,
-        palette: getExportPalette(),
-        title: base,
-        layout: mode,
-        showHulls: hullOn,
-        showSecond: !easyRead && maxLevel > 1,
-        nodeImageBytes: await (await import("@/lib/node-image")).loadImageBytes(displayMap),
-        presetId: activePreset.id,
-        defaultShape: activePreset.defaultShape,
-        branchStyle: activePreset.branchStyle ?? DEFAULT_BRANCH_STYLE,
-      });
-      const url = URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${base}.pdf`;
-      a.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      await runExportPdf(exportSnapshot());
     } catch {
       setPdfError(t.pdfError);
       window.setTimeout(() => setPdfError(null), 6000);
@@ -2957,18 +2926,11 @@ export function MindmapStudio() {
   };
   const exportOutlinePdf = async (o: { includeDef: boolean; includeColor: boolean }) => {
     try {
-      const { buildOutlinePdf } = await import("@/lib/export-pdf");
-      const base = slugMapName(active.name);
-      const bytes = await buildOutlinePdf(displayMap, {
-        lang: curLang, maxLevel, title: base,
+      await runExportOutlinePdf(exportSnapshot(), {
         includeDef: o.includeDef, includeColor: o.includeColor,
-        defLabel: t.defLabelShort,
-        hiddenLabel: t.hiddenByDetail,
+        defLabel: t.defLabelShort, hiddenLabel: t.hiddenByDetail,
         colorLabelOf: (c) => topicColorLabels[c] ?? c,
       });
-      const url = URL.createObjectURL(new Blob([bytes.slice()], { type: "application/pdf" }));
-      const a = document.createElement("a"); a.href = url; a.download = `${base}-dan-y.pdf`; a.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     } catch { setPdfError(t.pdfError); window.setTimeout(() => setPdfError(null), 6000); }
   };
   const serializeMap = (m: MapState) =>
@@ -3294,54 +3256,7 @@ export function MindmapStudio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const exportPng = async () => {
-    const palette = getExportPalette();
-    const svg = buildMapSvg(displayMap, {
-      lang: curLang,
-      maxLevel,
-      palette,
-      layout: mode,
-      showHulls: hullOn,
-      showSecond: !easyRead && maxLevel > 1,
-      nodeImages: await (await import("@/lib/node-image")).loadImageDataUrls(displayMap),
-      presetId: activePreset.id,
-      defaultShape: activePreset.defaultShape,
-      branchStyle: activePreset.branchStyle ?? DEFAULT_BRANCH_STYLE,
-    });
-    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
-    try {
-      const img = new Image();
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error("svg load failed"));
-        img.src = url;
-      });
-      const scale = 2;
-      const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth * scale;
-      canvas.height = img.naturalHeight * scale;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, "image/png"),
-      );
-      if (!blob) return;
-      const name =
-        mapTitle(map)
-          .replace(/[^\p{L}\p{N}+-]+/gu, "-")
-          .replace(/^-+|-+$/g, "") || "kwanmind-map";
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `${name}.png`;
-      a.click();
-      window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    } catch {
-      // Rasterizing failed; the JSON export still works.
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  };
+  const exportPng = async () => { await runExportPng(exportSnapshot(mapTitle(map))); };
 
   const doExport = () => {
     try {
