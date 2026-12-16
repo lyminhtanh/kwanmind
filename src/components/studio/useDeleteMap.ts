@@ -2,13 +2,8 @@
 
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { MapState } from "@/lib/types";
-import { addLibraryEntry, withActiveState } from "@/lib/mindmap";
-import {
-  liveEntries,
-  trashLibraryEntry,
-  TRASH_RETENTION_MS,
-  type LibraryState,
-} from "@/lib/library";
+import { trashEntry } from "@/lib/library-flush";
+import { TRASH_RETENTION_MS, type LibraryState } from "@/lib/library";
 
 /** Trash (soft-delete) a library map behind the synchronous window.confirm
  *  (ADR 0053), keeping ≥1 live map by opening a fresh blank when needed.
@@ -32,12 +27,8 @@ export function useDeleteMap(args: {
     if (!entry || entry.trashedAt) return;
     if (!window.confirm(deleteMapConfirm.replace("{name}", entry.name).replace("{expiry}", new Date(Date.now() + TRASH_RETENTION_MS).toLocaleDateString(locale)))) return;
     const now = Date.now();
-    const flushed = id === activeId ? withActiveState(lib, map, now) : withActiveState(lib, map, activeUpdatedAt);
-    let next = trashLibraryEntry(flushed, id, now);
-    if (liveEntries(next).length === 0) {
-      // Floor (ADR 0053 #9): keep ≥1 live Bản đồ by opening a fresh blank.
-      next = addLibraryEntry(next, makeBlank(now));
-    }
+    // Floor (ADR 0053 #9) lives in the seam: keep ≥1 live Bản đồ.
+    const next = trashEntry({ lib, map, activeUpdatedAt }, id, now, makeBlank);
     setLibEdited(next);
     setTrashToast({ id, name: entry.name });
     if (trashToastTimerRef.current !== null) window.clearTimeout(trashToastTimerRef.current);

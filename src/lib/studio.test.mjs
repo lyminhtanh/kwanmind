@@ -518,3 +518,69 @@ test("ADR0041 amend cap status, trim, RAM cap 120", () => {
   assert.equal(big.undoStack.length, 80);
   assert.equal(serializeHistory(big).undo.length, HISTORY_MAX_STEPS);
 });
+
+import { flushActive, mutateLibrary, renameEntry, addEntry, trashEntry, createFolder, switchActiveEntry, toggleActiveLock } from "./library-flush.ts";
+import { activeEntry } from "./mindmap.ts";
+
+function flushLib() {
+  const m = session().map;
+  const other = setText(m, 2, "vi", "Khác");
+  return {
+    lib: { entries: [
+      { id: "a", name: "A", updatedAt: 100, state: m, folderId: null },
+      { id: "b", name: "B", updatedAt: 200, state: other, folderId: null },
+    ], activeId: "a", folders: [] },
+    map: setText(m, 2, "vi", "A đang sửa"),
+  };
+}
+
+test("ADR0149 flush-before-mutate: rename keeps in-flight edit, updatedAt un-bumped", () => {
+  const { lib, map } = flushLib();
+  const ctx = { lib, map, activeUpdatedAt: 100 };
+  const next = renameEntry(ctx, "b", "B mới");
+  const a = next.entries.find((e) => e.id === "a");
+  assert.equal(a.state, map); // in-flight edit flushed, not lost
+  assert.equal(a.updatedAt, 100); // default rule: stored updatedAt
+  assert.equal(next.entries.find((e) => e.id === "b").name, "B mới");
+  assert.equal(lib.entries.find((e) => e.id === "a").state.nodes.find((n) => n.id === 2).text.vi, "A");
+});
+
+test("ADR0149 explicit now bumps the flush timestamp; addEntry flushes first", () => {
+  const { lib, map } = flushLib();
+  const ctx = { lib, map, activeUpdatedAt: 100 };
+  const next = addEntry(ctx, { id: "c", name: "C", updatedAt: 300, state: map, folderId: null }, { updatedAt: 999 });
+  assert.equal(next.entries.find((e) => e.id === "a").updatedAt, 999);
+  assert.equal(next.entries.find((e) => e.id === "a").state, map);
+  assert.equal(next.activeId, "c");
+  assert.equal(flushActive(ctx, { updatedAt: 42 }).entries[0].updatedAt, 42);
+  assert.deepEqual(mutateLibrary(ctx, (l) => l), flushActive(ctx));
+});
+
+test("ADR0149 trashEntry updatedAt rule: active->now, other->stored; blank floor", () => {
+  const { lib, map } = flushLib();
+  const ctx = { lib, map, activeUpdatedAt: 100 };
+  const trashedOther = trashEntry(ctx, "b", 500);
+  assert.equal(trashedOther.entries.find((e) => e.id === "a").updatedAt, 100);
+  assert.equal(trashedOther.entries.find((e) => e.id === "a").state, map);
+  assert.equal(trashedOther.entries.find((e) => e.id === "b").trashedAt, 500);
+  const trashedActive = trashEntry(ctx, "a", 500);
+  assert.equal(trashedActive.entries.find((e) => e.id === "a").updatedAt, 500);
+  // Deleting the only live entry adds the blank via the seam.
+  const solo = { lib: { entries: [{ id: "a", name: "A", updatedAt: 100, state: map, folderId: null }], activeId: "a", folders: [] }, map, activeUpdatedAt: 100 };
+  const floored = trashEntry(solo, "a", 500, (now) => ({ id: "blank", name: "new", updatedAt: now, state: map, folderId: null }));
+  assert.equal(floored.entries.find((e) => e.id === "a").trashedAt, 500);
+  assert.ok(floored.entries.some((e) => e.id === "blank"));
+});
+
+test("ADR0149 switch/toggle/folder go through the same flush", () => {
+  const { lib, map } = flushLib();
+  const ctx = { lib, map, activeUpdatedAt: 100 };
+  const switched = switchActiveEntry(ctx, "b");
+  assert.equal(switched.activeId, "b");
+  assert.equal(switched.entries.find((e) => e.id === "a").state, map);
+  const locked = toggleActiveLock(ctx);
+  assert.equal(locked.entries.find((e) => e.id === "a").locked, true);
+  assert.equal(locked.entries.find((e) => e.id === "a").state, map);
+  assert.equal(createFolder(ctx, "f1", "Thư mục").folders[0].name, "Thư mục");
+  assert.equal(activeEntry(switched).id, "b");
+});

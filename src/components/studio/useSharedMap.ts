@@ -3,8 +3,7 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import {mapTitle} from "@/lib/sample";
 import type { MapState } from "@/lib/types";
-import { addLibraryEntry, withActiveState } from "@/lib/mindmap";
-import { setActiveLibraryEntry } from "@/lib/library";
+import { addEntry } from "@/lib/library-flush";
 import {type LibraryState} from "@/lib/library";
 
 export function useSharedMap(args: {
@@ -48,10 +47,8 @@ export function useSharedMap(args: {
   const saveSharedCopy = () => {
     if (!sharedMap) return;
     const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
-    const flushed = withActiveState(lib, map, activeUpdatedAt);
-    setLibEdited(addLibraryEntry(flushed, { id: entryId, name: mapTitle(sharedMap), updatedAt: Date.now(), state: sharedMap, folderId: null }));
-    // Open the saved copy (queued after the add above), not the Files/sync dialog.
-    setLibEdited((prev) => (prev ? setActiveLibraryEntry(prev, entryId) : prev));
+    // addEntry already activates the new entry, so the saved copy opens.
+    setLibEdited(addEntry({ lib, map, activeUpdatedAt }, { id: entryId, name: mapTitle(sharedMap), updatedAt: Date.now(), state: sharedMap, folderId: null }));
     setSharedMap(null);
     history.replaceState(null, "", window.location.pathname + window.location.search);
     onCopySaved?.();
