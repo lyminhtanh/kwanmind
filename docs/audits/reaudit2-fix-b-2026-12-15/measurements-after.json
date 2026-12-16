@@ -1,0 +1,314 @@
+{
+  "360": {
+    "w": 360,
+    "coarse": true,
+    "onboarding": [
+      {
+        "label": "Chọn Gam màu cho Bản đồ của bạn",
+        "x": 8,
+        "y": 482.8125,
+        "w": 344,
+        "h": 253.1875,
+        "bottom": 736
+      }
+    ],
+    "dockBtns": [
+      {
+        "label": "Hoàn tác — Chưa có gì để hoàn tác — hãy ",
+        "x": 38.609375,
+        "y": 771,
+        "w": 48,
+        "h": 48,
+        "bottom": 819
+      },
+      {
+        "label": "Làm lại — Chưa có gì để làm lại — quay v",
+        "x": 94.609375,
+        "y": 771,
+        "w": 48,
+        "h": 48,
+        "bottom": 819
+      },
+      {
+        "label": "Giảm",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "bottom": 0
+      },
+      {
+        "label": "Vừa khung — hiện toàn bộ Bản đồ",
+        "x": 153.609375,
+        "y": 771,
+        "w": 48,
+        "h": 48,
+        "bottom": 819
+      },
+      {
+        "label": "Phóng to",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "bottom": 0
+      },
+      {
+        "label": "Cuộn tới Chủ đề gốc (giữ mức zoom hiện t",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "bottom": 0
+      },
+      {
+        "label": "Trợ lý vẽ bản đồ",
+        "x": 212.609375,
+        "y": 771,
+        "w": 52.78125,
+        "h": 48,
+        "bottom": 819
+      },
+      {
+        "label": "Ẩn thanh công cụ",
+        "x": 273.390625,
+        "y": 771,
+        "w": 48,
+        "h": 48,
+        "bottom": 819
+      }
+    ],
+    "dockRows": [
+      771
+    ],
+    "dockBox": [
+      {
+        "label": "Điều khiển Bản đồ",
+        "x": 28.609375,
+        "y": 760,
+        "w": 302.78125,
+        "h": 70,
+        "bottom": 830
+      }
+    ],
+    "restore": [
+      {
+        "label": "Hiện thanh công cụ",
+        "x": 135,
+        "y": 774,
+        "w": 90,
+        "h": 48,
+        "bottom": 822
+      }
+    ],
+    "restoreText": {
+      "text": "Hiện thanh công cụ",
+      "display": "block",
+      "w": 72
+    },
+    "nodePt": {
+      "x": 149.8020477294922,
+      "y": 331.70965576171875
+    },
+    "floatbar": [
+      {
+        "label": "＋Thêm Chủ đề con✎Sửa chữ☰Chi tiết◎Nhánh ",
+        "x": 12,
+        "y": 642,
+        "w": 336,
+        "h": 100,
+        "bottom": 742
+      }
+    ],
+    "dockAfterTap": [
+      {
+        "label": "Điều khiển Bản đồ",
+        "x": 28.609375,
+        "y": 760,
+        "w": 302.78125,
+        "h": 70,
+        "bottom": 830
+      }
+    ],
+    "editmodal": [
+      {
+        "label": "The NorthThêm Chủ đề conThêm Chủ đề cùng",
+        "x": 12,
+        "y": 320.375,
+        "w": 336,
+        "h": 239.25,
+        "bottom": 559.625
+      }
+    ],
+    "editFont": "21px",
+    "hintWhileEdit": [
+      {
+        "label": "Bấm Thêm để tạo tiếp, Xong để kết thúc.×",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "bottom": 0
+      }
+    ],
+    "longpressMenuText": [
+      "＋ Chủ đề conSao chép Chủ đề＋ Thêm dòng ngang hàng☑ CheckboxTắtThu gọn Chủ đề▣ Chọn nhiềuNhánh tập trungBiểu tượngHình dạng…↔ Liên kết chéoMở Ngăn chi tiếtSửa chữTrình bày nhánh nàyTrình bày từ đâyXóa"
+    ]
+  },
+  "390": {
+    "w": 390,
+    "coarse": true,
+    "onboarding": [
+      {
+        "label": "Chọn Gam màu cho Bản đồ của bạn",
+        "x": 8,
+        "y": 482.8125,
+        "w": 374,
+        "h": 253.1875,
+        "bottom": 736
+      }
+    ],
+    "dockBtns": [
+      {
+        "label": "Hoàn tác — Chưa có gì để hoàn tác — hãy ",
+        "x": 53.609375,
+        "y": 771,
+        "w": 48,
+        "h": 48,
+        "bottom": 819
+      },
+      {
+        "label": "Làm lại — Chưa có gì để làm lại — quay v",
+        "x": 109.609375,
+        "y": 771,
+        "w": 48,
+        "h": 48,
+        "bottom": 819
+      },
+      {
+        "label": "Giảm",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "bottom": 0
+      },
+      {
+        "label": "Vừa khung — hiện toàn bộ Bản đồ",
+        "x": 168.609375,
+        "y": 771,
+        "w": 48,
+        "h": 48,
+        "bottom": 819
+      },
+      {
+        "label": "Phóng to",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "bottom": 0
+      },
+      {
+        "label": "Cuộn tới Chủ đề gốc (giữ mức zoom hiện t",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "bottom": 0
+      },
+      {
+        "label": "Trợ lý vẽ bản đồ",
+        "x": 227.609375,
+        "y": 771,
+        "w": 52.78125,
+        "h": 48,
+        "bottom": 819
+      },
+      {
+        "label": "Ẩn thanh công cụ",
+        "x": 288.390625,
+        "y": 771,
+        "w": 48,
+        "h": 48,
+        "bottom": 819
+      }
+    ],
+    "dockRows": [
+      771
+    ],
+    "dockBox": [
+      {
+        "label": "Điều khiển Bản đồ",
+        "x": 43.609375,
+        "y": 760,
+        "w": 302.78125,
+        "h": 70,
+        "bottom": 830
+      }
+    ],
+    "restore": [
+      {
+        "label": "Hiện thanh công cụ",
+        "x": 150,
+        "y": 774,
+        "w": 90,
+        "h": 48,
+        "bottom": 822
+      }
+    ],
+    "restoreText": {
+      "text": "Hiện thanh công cụ",
+      "display": "block",
+      "w": 72
+    },
+    "nodePt": {
+      "x": 161.9110107421875,
+      "y": 319.46240234375
+    },
+    "floatbar": [
+      {
+        "label": "＋Thêm Chủ đề con✎Sửa chữ☰Chi tiết◎Nhánh ",
+        "x": 12,
+        "y": 642,
+        "w": 366,
+        "h": 100,
+        "bottom": 742
+      }
+    ],
+    "dockAfterTap": [
+      {
+        "label": "Điều khiển Bản đồ",
+        "x": 43.609375,
+        "y": 760,
+        "w": 302.78125,
+        "h": 70,
+        "bottom": 830
+      }
+    ],
+    "editmodal": [
+      {
+        "label": "The NorthThêm Chủ đề conThêm Chủ đề cùng",
+        "x": 27,
+        "y": 320.375,
+        "w": 336,
+        "h": 239.25,
+        "bottom": 559.625
+      }
+    ],
+    "editFont": "21px",
+    "hintWhileEdit": [
+      {
+        "label": "Bấm Thêm để tạo tiếp, Xong để kết thúc.×",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "bottom": 0
+      }
+    ],
+    "longpressMenuText": [
+      "＋ Chủ đề conSao chép Chủ đề＋ Thêm dòng ngang hàng☑ CheckboxTắtThu gọn Chủ đề▣ Chọn nhiềuNhánh tập trungBiểu tượngHình dạng…↔ Liên kết chéoMở Ngăn chi tiếtSửa chữTrình bày nhánh nàyTrình bày từ đâyXóa"
+    ]
+  }
+}

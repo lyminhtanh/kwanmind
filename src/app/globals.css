@@ -1432,10 +1432,31 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
 .km-top-clean .km-topright { grid-column: 3; justify-self: end; }
 .km-top-clean .km-topleft { grid-column: 1; }
 
+/* Reaudit2-B (2026-12-15, ADR 0153): clean mobile dock is ONE row —
+   Undo/Redo/Fit/Assistant/Hide (ADR 0104). The −/+ zoom steps yield to
+   pinch + Fit here so the row never wraps; floatbar offset assumes this
+   one-row height. Restore pill keeps its word label ≥44px. Onboarding /
+   welcome become low sheets above the dock, never over the canvas centre.
+   Edit modal is centred in the visual viewport with hint chips hidden. */
+@media (max-width: 720px) {
+  html:not(.easy-read) .km-dock { flex-wrap: nowrap; justify-content: center; }
+  html:not(.easy-read) .km-dock .km-zoomstep { display: none; }
+  html:not(.easy-read) .km-dock .km-scaleval-btn { display: none; }
+  html:not(.easy-read) .km-dock-undo { order: 1; } html:not(.easy-read) .km-dock-redo { order: 2; }
+  html:not(.easy-read) .km-dock > .km-seg { order: 3; flex: none; }
+  html:not(.easy-read) .km-dock-guide { order: 4; margin-left: 0; }
+  html:not(.easy-read) .km-dock-collapse { order: 5; }
+  html:not(.easy-read) .km-dock-collapse .km-docklab { display: none; }
+  html:not(.easy-read) .km-dock-expand .km-docklab { display: inline; }
+  .km-ob-card { bottom: calc(var(--control-min) * 2 + var(--space-md) + env(safe-area-inset-bottom, 0px)); max-height: 30dvh; overflow-y: auto; }
+  .km-welcome { bottom: calc(var(--control-min) * 2 + var(--space-md) + env(safe-area-inset-bottom, 0px)); max-height: 30dvh; }
+}
+.km-main:has(.km-editmodal-scrim) .km-smartchip, .km-main:has(.km-editmodal-scrim) .km-ob-bar, html:has(.km-editmodal-scrim) .km-smartchip, html:has(.km-editmodal-scrim) .km-ob-bar { display: none; }
+
 /* Cleanfix-B (audit B-mobile §5/§7): touch topic edit = centred modal dialog.
    Rendered via portal outside the zoom/pan canvas, so canvas zoom never
    affects it; height follows the visual viewport (virtual keyboard). */
-.km-editmodal-scrim { position: fixed; inset: 0; height: var(--km-vvh, 100dvh); display: flex; align-items: flex-start; justify-content: center; padding: calc(var(--space-xl) * 2) var(--space-md) var(--space-md); background: color-mix(in srgb, var(--ink) 45%, transparent); z-index: calc(var(--z-sheet) + 20); box-sizing: border-box; }
+.km-editmodal-scrim { position: fixed; inset: 0; height: var(--km-vvh, 100dvh); display: flex; align-items: center; justify-content: center; padding: calc(var(--space-xl) * 2) var(--space-md) var(--space-md); background: color-mix(in srgb, var(--ink) 45%, transparent); z-index: calc(var(--z-sheet) + 20); box-sizing: border-box; }
 .km-editmodal { width: min(100%, calc(var(--space-xl) * 14)); background: var(--bg); border-radius: var(--radius-panel); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-lg); box-sizing: border-box; max-height: 100%; overflow-y: auto; }
 .km-editmodal .km-node .edit, .km-editmodal textarea.edit { width: 100%; min-height: calc(var(--control-min) * 1.25); font-size: max(1rem, calc(var(--text-control) * 1.5)); line-height: var(--leading-normal); background: transparent; border: 0; border-bottom: calc(var(--space-xs) / 2) solid var(--accent); border-radius: 0; padding: var(--space-sm) var(--space-xs); resize: none; box-sizing: border-box; }
 .km-editmodal .km-edit-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-md); }

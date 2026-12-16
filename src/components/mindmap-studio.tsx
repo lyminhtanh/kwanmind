@@ -3838,7 +3838,7 @@ export function MindmapStudio() {
             : "30dvh";
 
 
-  const chromeFull = chromePlan({ easyRead, viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024, view, presentation: !!presentation, sharedMap: !!sharedMap, mini: focusMode, hasCrumbs: crumbs.length > 0, stageWidth: stageView.w, narrow480, wide900: !narrow });
+  const chromeFull = chromePlan({ easyRead, viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024, view, presentation: !!presentation, sharedMap: !!sharedMap, mini: focusMode, hasCrumbs: crumbs.length > 0, stageWidth: stageView.w });
   // ADR 0104 slice 6: edge-card screen positions (stage coords), shifted off
   // the minimap / floatbar / mobile breadcrumb boxes when they would collide.
   const edgeCardPlaces: { card: EdgeCard; left: number; top: number }[] = (() => {

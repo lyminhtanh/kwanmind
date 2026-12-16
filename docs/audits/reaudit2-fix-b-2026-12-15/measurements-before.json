@@ -1,0 +1,424 @@
+{
+  "360": {
+    "w": 360,
+    "coarse": true,
+    "onboarding": [
+      {
+        "label": "Chọn Gam màu cho Bản đồ của bạn",
+        "x": 8,
+        "y": 213.171875,
+        "w": 344,
+        "h": 366.828125,
+        "bottom": 580
+      }
+    ],
+    "dockBtns": [
+      {
+        "label": "Hoàn tác — Chưa có gì để hoàn tác — hãy ",
+        "x": 22,
+        "y": 715,
+        "w": 48,
+        "h": 48,
+        "bottom": 763
+      },
+      {
+        "label": "Làm lại — Chưa có gì để làm lại — quay v",
+        "x": 78,
+        "y": 715,
+        "w": 48,
+        "h": 48,
+        "bottom": 763
+      },
+      {
+        "label": "Giảm",
+        "x": 137,
+        "y": 715,
+        "w": 48,
+        "h": 48,
+        "bottom": 763
+      },
+      {
+        "label": "Thu phóng · 28%",
+        "x": 189,
+        "y": 715,
+        "w": 48,
+        "h": 48,
+        "bottom": 763
+      },
+      {
+        "label": "Phóng to",
+        "x": 241,
+        "y": 715,
+        "w": 48,
+        "h": 48,
+        "bottom": 763
+      },
+      {
+        "label": "Vừa khung — hiện toàn bộ Bản đồ",
+        "x": 22,
+        "y": 774,
+        "w": 48,
+        "h": 48,
+        "bottom": 822
+      },
+      {
+        "label": "Cuộn tới Chủ đề gốc (giữ mức zoom hiện t",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "bottom": 0
+      },
+      {
+        "label": "Ẩn thanh công cụ",
+        "x": 78,
+        "y": 774,
+        "w": 132.296875,
+        "h": 48,
+        "bottom": 822
+      }
+    ],
+    "dockRows": [
+      715,
+      774,
+      0
+    ],
+    "dockBox": [
+      {
+        "label": "Điều khiển Bản đồ",
+        "x": 12,
+        "y": 704,
+        "w": 336,
+        "h": 126,
+        "bottom": 830
+      }
+    ],
+    "restore": [
+      {
+        "label": "Hiện thanh công cụ",
+        "x": 156,
+        "y": 774,
+        "w": 48,
+        "h": 48,
+        "bottom": 822
+      }
+    ],
+    "nodePt": {
+      "x": 149.8020477294922,
+      "y": 332.81903076171875
+    },
+    "floatbar": [
+      {
+        "label": "＋Thêm Chủ đề con✎Sửa chữ☰Chi tiết◎Nhánh ",
+        "x": 12,
+        "y": 642,
+        "w": 336,
+        "h": 100,
+        "bottom": 742
+      }
+    ],
+    "floatBtns": [
+      {
+        "label": "＋ Chủ đề con",
+        "x": 43.578125,
+        "y": 644,
+        "w": 125.875,
+        "h": 48,
+        "bottom": 692
+      },
+      {
+        "label": "Sửa Chủ đề",
+        "x": 169.453125,
+        "y": 644,
+        "w": 50.953125,
+        "h": 48,
+        "bottom": 692
+      },
+      {
+        "label": "Mở Ngăn chi tiết",
+        "x": 220.40625,
+        "y": 644,
+        "w": 48,
+        "h": 48,
+        "bottom": 692
+      },
+      {
+        "label": "Nhánh tập trung",
+        "x": 268.40625,
+        "y": 644,
+        "w": 48,
+        "h": 48,
+        "bottom": 692
+      },
+      {
+        "label": "＋ Thêm dòng ngang hàng",
+        "x": 18.421875,
+        "y": 692,
+        "w": 129.671875,
+        "h": 48,
+        "bottom": 740
+      },
+      {
+        "label": "☑ Checkbox",
+        "x": 148.09375,
+        "y": 692,
+        "w": 48,
+        "h": 48,
+        "bottom": 740
+      },
+      {
+        "label": "Thu gọn Chủ đề",
+        "x": 196.09375,
+        "y": 692,
+        "w": 87.25,
+        "h": 48,
+        "bottom": 740
+      },
+      {
+        "label": "Xem thêm",
+        "x": 283.34375,
+        "y": 692,
+        "w": 58.21875,
+        "h": 48,
+        "bottom": 740
+      }
+    ],
+    "editmodal": [
+      {
+        "label": "The NorthThêm Chủ đề conThêm Chủ đề cùng",
+        "x": 12,
+        "y": 48,
+        "w": 336,
+        "h": 239.25,
+        "bottom": 287.25
+      }
+    ],
+    "editFont": "21px",
+    "hintWhileEdit": [
+      {
+        "label": "Bấm Thêm để tạo tiếp, Xong để kết thúc.×",
+        "x": 90,
+        "y": 503.578125,
+        "w": 180,
+        "h": 72.421875,
+        "bottom": 576
+      }
+    ],
+    "longpressMenuText": [
+      "＋ Chủ đề conSao chép Chủ đề＋ Thêm dòng ngang hàng☑ CheckboxTắtThu gọn Chủ đề▣ Chọn nhiềuNhánh tập trungBiểu tượngHình dạng…↔ Liên kết chéoMở Ngăn chi tiếtSửa chữTrình bày nhánh nàyTrình bày từ đâyXóa",
+      "＋ Chủ đề conSao chép Chủ đề＋ Thêm dòng ngang hàng☑ CheckboxTắtThu gọn Chủ đề▣ Chọn nhiềuNhánh tập trungBiểu tượngHình dạng…↔ Liên kết chéoMở Ngăn chi tiếtSửa chữTrình bày nhánh nàyTrình bày từ đâyXóa"
+    ],
+    "longpressFloatbar": []
+  },
+  "390": {
+    "w": 390,
+    "coarse": true,
+    "onboarding": [
+      {
+        "label": "Chọn Gam màu cho Bản đồ của bạn",
+        "x": 8,
+        "y": 213.171875,
+        "w": 374,
+        "h": 366.828125,
+        "bottom": 580
+      }
+    ],
+    "dockBtns": [
+      {
+        "label": "Hoàn tác — Chưa có gì để hoàn tác — hãy ",
+        "x": 22,
+        "y": 715,
+        "w": 48,
+        "h": 48,
+        "bottom": 763
+      },
+      {
+        "label": "Làm lại — Chưa có gì để làm lại — quay v",
+        "x": 78,
+        "y": 715,
+        "w": 48,
+        "h": 48,
+        "bottom": 763
+      },
+      {
+        "label": "Giảm",
+        "x": 137,
+        "y": 715,
+        "w": 48,
+        "h": 48,
+        "bottom": 763
+      },
+      {
+        "label": "Thu phóng · 31%",
+        "x": 189,
+        "y": 715,
+        "w": 48,
+        "h": 48,
+        "bottom": 763
+      },
+      {
+        "label": "Phóng to",
+        "x": 241,
+        "y": 715,
+        "w": 48,
+        "h": 48,
+        "bottom": 763
+      },
+      {
+        "label": "Vừa khung — hiện toàn bộ Bản đồ",
+        "x": 300,
+        "y": 715,
+        "w": 48,
+        "h": 48,
+        "bottom": 763
+      },
+      {
+        "label": "Cuộn tới Chủ đề gốc (giữ mức zoom hiện t",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "bottom": 0
+      },
+      {
+        "label": "Ẩn thanh công cụ",
+        "x": 22,
+        "y": 774,
+        "w": 132.296875,
+        "h": 48,
+        "bottom": 822
+      }
+    ],
+    "dockRows": [
+      715,
+      0,
+      774
+    ],
+    "dockBox": [
+      {
+        "label": "Điều khiển Bản đồ",
+        "x": 12,
+        "y": 704,
+        "w": 366,
+        "h": 126,
+        "bottom": 830
+      }
+    ],
+    "restore": [
+      {
+        "label": "Hiện thanh công cụ",
+        "x": 171,
+        "y": 774,
+        "w": 48,
+        "h": 48,
+        "bottom": 822
+      }
+    ],
+    "nodePt": {
+      "x": 161.9110107421875,
+      "y": 320.68115234375
+    },
+    "floatbar": [
+      {
+        "label": "＋Thêm Chủ đề con✎Sửa chữ☰Chi tiết◎Nhánh ",
+        "x": 12,
+        "y": 642,
+        "w": 366,
+        "h": 100,
+        "bottom": 742
+      }
+    ],
+    "floatBtns": [
+      {
+        "label": "＋ Chủ đề con",
+        "x": 58.578125,
+        "y": 644,
+        "w": 125.875,
+        "h": 48,
+        "bottom": 692
+      },
+      {
+        "label": "Sửa Chủ đề",
+        "x": 184.453125,
+        "y": 644,
+        "w": 50.953125,
+        "h": 48,
+        "bottom": 692
+      },
+      {
+        "label": "Mở Ngăn chi tiết",
+        "x": 235.40625,
+        "y": 644,
+        "w": 48,
+        "h": 48,
+        "bottom": 692
+      },
+      {
+        "label": "Nhánh tập trung",
+        "x": 283.40625,
+        "y": 644,
+        "w": 48,
+        "h": 48,
+        "bottom": 692
+      },
+      {
+        "label": "＋ Thêm dòng ngang hàng",
+        "x": 33.421875,
+        "y": 692,
+        "w": 129.671875,
+        "h": 48,
+        "bottom": 740
+      },
+      {
+        "label": "☑ Checkbox",
+        "x": 163.09375,
+        "y": 692,
+        "w": 48,
+        "h": 48,
+        "bottom": 740
+      },
+      {
+        "label": "Thu gọn Chủ đề",
+        "x": 211.09375,
+        "y": 692,
+        "w": 87.25,
+        "h": 48,
+        "bottom": 740
+      },
+      {
+        "label": "Xem thêm",
+        "x": 298.34375,
+        "y": 692,
+        "w": 58.21875,
+        "h": 48,
+        "bottom": 740
+      }
+    ],
+    "editmodal": [
+      {
+        "label": "The NorthThêm Chủ đề conThêm Chủ đề cùng",
+        "x": 27,
+        "y": 48,
+        "w": 336,
+        "h": 239.25,
+        "bottom": 287.25
+      }
+    ],
+    "editFont": "21px",
+    "hintWhileEdit": [
+      {
+        "label": "Bấm Thêm để tạo tiếp, Xong để kết thúc.×",
+        "x": 97.5,
+        "y": 503.578125,
+        "w": 195,
+        "h": 72.421875,
+        "bottom": 576
+      }
+    ],
+    "longpressMenuText": [
+      "＋ Chủ đề conSao chép Chủ đề＋ Thêm dòng ngang hàng☑ CheckboxTắtThu gọn Chủ đề▣ Chọn nhiềuNhánh tập trungBiểu tượngHình dạng…↔ Liên kết chéoMở Ngăn chi tiếtSửa chữTrình bày nhánh nàyTrình bày từ đâyXóa",
+      "＋ Chủ đề conSao chép Chủ đề＋ Thêm dòng ngang hàng☑ CheckboxTắtThu gọn Chủ đề▣ Chọn nhiềuNhánh tập trungBiểu tượngHình dạng…↔ Liên kết chéoMở Ngăn chi tiếtSửa chữTrình bày nhánh nàyTrình bày từ đâyXóa"
+    ],
+    "longpressFloatbar": []
+  }
+}

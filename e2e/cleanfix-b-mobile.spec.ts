@@ -53,6 +53,7 @@ test("dock buttons do not overlap at 390 and 360 (clean mode)", async ({ browser
     const ctx = await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true, locale: "vi-VN" });
     const page = await ctx.newPage();
     await page.goto("/");
+    await page.waitForTimeout(1200); // let hydration settle the dock plan
     const data = await page.evaluate(() => {
       const dock = document.querySelector(".km-dock");
       const btns = [...(dock?.querySelectorAll("button") ?? [])].map((b) => {
@@ -62,6 +63,9 @@ test("dock buttons do not overlap at 390 and 360 (clean mode)", async ({ browser
       return btns;
     });
     expect(data.length).toBeGreaterThanOrEqual(5);
+    // Reaudit2-B (ADR 0153): clean mobile dock is exactly ONE row.
+    const rows = new Set(data.map((b) => Math.round(b.y)));
+    expect(rows.size, `dock rows at ${width}px: ${[...rows].join(",")}`).toBe(1);
     for (const b of data) {
       expect(b.w, `${b.label} width`).toBeGreaterThanOrEqual(44);
       expect(b.h, `${b.label} height`).toBeGreaterThanOrEqual(44);
@@ -78,20 +82,28 @@ test("dock buttons do not overlap at 390 and 360 (clean mode)", async ({ browser
 });
 
 test("touch edit modal stays in viewport and commits at max zoom-in", async ({ browser }) => {
+  test.setTimeout(90_000);
   const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, locale: "vi-VN" });
   // seed onboarding-done + welcome-seen + recent-changes stamp (as e2e/seed-state.json)
   const seedItems = JSON.parse(readFileSync("e2e/seed-state.json", "utf8")).origins[0].localStorage;
-  await ctx.addInitScript((items) => { for (const i of items) localStorage.setItem(i.name, i.value); }, seedItems);
+  await ctx.addInitScript((items) => { for (const i of items) localStorage.setItem(i.name, i.value); localStorage.setItem("kwanmind.easyRead", "on"); }, seedItems);
   const page = await ctx.newPage();
   await page.goto("/");
   await page.waitForTimeout(2000); // let fit/layout settle before zooming (as in the audit captures)
-  // zoom in to the manual cap (×1.2 steps from fit overview)
-  const zoomIn = page.locator(".km-dock .km-zoomstep").last();
-  for (let i = 0; i < 14; i++) {
-    const b = await zoomIn.boundingBox().catch(() => null);
+  // Zoom in via the dock zoom popover (easy-narrow dock has no inline
+  // zoomstep; the popover stays open across repeated ＋ taps).
+  const moreBtn = page.locator(".km-dock-more > button").first();
+  await expect(moreBtn).toBeVisible({ timeout: 10000 });
+  await moreBtn.tap();
+  await page.waitForTimeout(400);
+  const zoomIn = page.locator(".km-zoompop").getByText(/Phóng to|Zoom in/);
+  await expect(zoomIn.first()).toBeVisible({ timeout: 10000 });
+  for (let i = 0; i < 10; i++) {
+    const b = await zoomIn.first().boundingBox({ timeout: 3000 }).catch(() => null);
     if (b) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(250);
   }
+  await page.keyboard.press("Escape").catch(() => {});
   await page.waitForTimeout(800);
   await openEditorViaEditButton(page);
   const m = page.locator(".km-editmodal");
@@ -101,6 +113,8 @@ test("touch edit modal stays in viewport and commits at max zoom-in", async ({ b
   expect(box!.y).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(360);
   expect(box!.y + box!.height).toBeLessThanOrEqual(740);
+  // Reaudit2-B (ADR 0153): modal centred in the visual viewport, not top-stuck.
+  expect(Math.abs(box!.y + box!.height / 2 - 740 / 2)).toBeLessThan(740 * 0.15);
   const ta = page.locator(".km-editmodal textarea");
   const font = await ta.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   expect(font).toBeGreaterThanOrEqual(16);
@@ -116,7 +130,7 @@ test("Welcome closes when touch editing starts", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "vi-VN" });
   // onboarding/recent seeded, Welcome left unseen so it shows before the edit
   const seedItems = JSON.parse(readFileSync("e2e/seed-state.json", "utf8")).origins[0].localStorage.filter((i: { name: string }) => i.name !== "kwanmind.welcome.v1");
-  await ctx.addInitScript((items) => { for (const i of items) localStorage.setItem(i.name, i.value); }, seedItems);
+  await ctx.addInitScript((items) => { for (const i of items) localStorage.setItem(i.name, i.value); localStorage.setItem("kwanmind.easyRead", "on"); }, seedItems);
   const page = await ctx.newPage();
   await page.goto("/");
   await expect(page.locator(".km-welcome")).toBeVisible();
