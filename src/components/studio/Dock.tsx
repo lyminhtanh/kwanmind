@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { StudioStrings } from "./strings";
+import type { ChromeDockPlan } from "@/lib/layout-mode";
 
 interface Props {
   t: StudioStrings;
@@ -26,6 +27,8 @@ interface Props {
   onCollapsedChange?: (collapsed: boolean) => void;
   wide900?: boolean;
   zoomLevel?: number;
+  /** ADR 0150 pure chrome plan; when present it owns the mode×form-factor rows below. */
+  dockPlan?: ChromeDockPlan;
   onGuide?: () => void;
   guideOpen?: boolean;
 }
@@ -69,6 +72,7 @@ export function Dock({
   onCollapsedChange,
   wide900 = false,
   zoomLevel = 1,
+  dockPlan,
   onGuide,
   guideOpen = false,
 }: Props) {
@@ -79,14 +83,14 @@ export function Dock({
   // ADR 0104 lát 3 (supersedes the ADR 0060 two-row narrow layout): on
   // narrow screens the dock is ONE row — Undo/Redo/Fit/Hide/Root stay
   // visible, the detail level moves into the "…" popover with zoom.
-  const narrowDock = narrow480 && easy;
+  const narrowDock = dockPlan ? dockPlan.narrowDock : narrow480 && easy;
   // ADR 0132 (audit B #3/#5): OFF at ≤480px gets the same −/Fit/+ zoom
   // segmented as ON desktop, so row 2 is Undo/Redo + Thu phóng −/Vừa khung/+.
-  const offNarrow = narrow480 && !easy;
+  const offNarrow = dockPlan ? dockPlan.offNarrow : narrow480 && !easy;
   // PO-M2 (ADR 0123): narrow dock is ONE priority row — Hoàn tác / Vừa khung /
   // Thu phóng / Ẩn thanh công cụ. Redo, Root and the detail level move into
   // the Thu phóng popover so nothing is lost and no edit/delete sits on row 2.
-  const detailInMore = (narrowDock || offNarrow) && !clean;
+  const detailInMore = dockPlan ? dockPlan.detailInMore : (narrowDock || offNarrow) && !clean;
   useEffect(() => {
     onZoomMenuOpenChange?.(zoomOpen);
   }, [zoomOpen, onZoomMenuOpenChange]);
@@ -162,12 +166,12 @@ export function Dock({
           <span aria-hidden="true">{"↶"}</span>
           <span className="km-docklab">{t.undone}</span>
         </button>
-        {narrowDock ? null : (
+        {(dockPlan ? dockPlan.showRedoInRow : !narrowDock) ? (
         <button className="km-dock-redo" {...redoProps}>
           <span aria-hidden="true">{"↷"}</span>
           <span className="km-docklab">{t.redone}</span>
         </button>
-        )}
+        ) : null}
         {((mini || easy) && !narrowDock) || offNarrow ? (
           <div className="km-seg" role="group" aria-label={t.zoomGroup}>
             <button className="km-zoomstep" aria-label={t.zoomOut} title={t.zoomOut} onClick={onZoomOut}>
@@ -189,7 +193,7 @@ export function Dock({
           </div>
         ) : (
           <>
-            {wide900 ? (
+            {(dockPlan ? dockPlan.wide900 : wide900) ? (
               <div className="km-seg" role="group" aria-label={t.zoomGroup}>
                 <button aria-label={t.zoomOut} title={t.zoomOut} onClick={onZoomOut}>
                   <span aria-hidden="true">{"−"}</span><span className="km-docklab">{t.zoomOut}</span>
@@ -206,7 +210,7 @@ export function Dock({
             <button className="km-dock-fit" aria-label={t.fitTip} title={t.fitTip} onClick={onFit}>
               <FitIcon /><span className="km-docklab">{t.fit}</span>
             </button>
-            {wide900 ? null : (
+            {(dockPlan ? dockPlan.wide900 : wide900) ? null : (
             <span className="km-popwrap km-dock-more">
               <button
                 ref={zoomBtnRef}
@@ -223,7 +227,7 @@ export function Dock({
           </>
         )}
 
-        {mini || detailInMore || clean ? null : (
+        {(dockPlan ? !dockPlan.showDetailCol : mini || detailInMore || clean) ? null : (
         <div className="km-detailcol">
         <div className="km-seg" role="group" aria-label={t.detailLevel} title={t.levelDetailNote}>
           <button className={maxLevel === 1 ? "on" : ""} aria-pressed={maxLevel === 1} title={`${t.levelGonTip} — ${t.levelDetailNote}`} onClick={() => onLevel(1)}>
@@ -239,14 +243,14 @@ export function Dock({
         </div>
         )}
 
-        {narrowDock ? null : (
+        {(dockPlan ? dockPlan.showRootInRow : !narrowDock) ? (
         <button className="km-dock-root" aria-label={rootDisabledReason ? `${t.rootTip} — ${rootDisabledReason}` : t.rootTip} title={rootDisabledReason ?? t.rootTip} disabled={!!rootDisabledReason} onClick={onRoot}>
           <RootIcon />
           <span className="km-docklab">{t.rootShort}</span>
         </button>
-        )}
-        {!easy && narrow480 && onGuide ? <button className="km-dock-guide" aria-label={t.guideAssistant} title={t.guideAssistant} aria-pressed={guideOpen} onClick={onGuide}><span className="km-docklab">{t.guideShort}</span></button> : null}
-        {!easy ? <span className="km-dock-break" aria-hidden="true" /> : null}
+        ) : null}
+        {((dockPlan ? dockPlan.showGuideInRow : !easy && narrow480) && onGuide) ? <button className="km-dock-guide" aria-label={t.guideAssistant} title={t.guideAssistant} aria-pressed={guideOpen} onClick={onGuide}><span className="km-docklab">{t.guideShort}</span></button> : null}
+        {(dockPlan ? dockPlan.showDockBreak : !easy) ? <span className="km-dock-break" aria-hidden="true" /> : null}
         <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><span className="km-docklab" aria-hidden="true">{t.hideToolbar}</span></button>
       </div>
     </div>
