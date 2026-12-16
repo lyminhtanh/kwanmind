@@ -1,4 +1,4 @@
-// Export orchestration seam (ADR 0150): one adapter between the studio's
+// Export orchestration seam (ADR 0151): one adapter between the studio's
 // view snapshot and the pure renderers (export-image / export-pdf).
 // Owns option assembly — palette, ADR 0145 clean-mode Đầy đủ pinning,
 // showSecond, hulls — media loading inputs, filename slugging and the
