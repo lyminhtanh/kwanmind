@@ -24,7 +24,6 @@ import {normalizeTopicColor, topicColorDimmedIds, type TopicColor} from "@/lib/t
 import { boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, fitView, MANUAL_MIN_ZOOM, clampManualZoom, stepManualZoom } from "@/lib/fit";
 import { radialLayout } from "@/lib/radial-layout";
 import { normalizeLayoutMode, topicSize, type LayoutMode } from "@/lib/layout-mode";
-import { flattenOutline } from "@/lib/outline-flatten";
 import { effectiveMaxLevel, isCleanMode } from "@/lib/max-level";
 import { serializeMindmap } from "@/lib/serialize";
 import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, presentationStepCounter, resolvePresentationBranchRoot, shouldAutoPresentSharedMap } from "@/lib/presentation";
@@ -112,7 +111,8 @@ import { AttachmentIcon, LinkIcon, TopicIcon } from "./studio/TopicIcon";
 import type { TopicIconId } from "@/lib/topic-icon-paths";
 import { JsonPanel } from "./studio/JsonPanel";
 import { LibraryPanel } from "./studio/LibraryPanel";
-import { NotePanel, type AsideRow } from "./studio/NotePanel";
+import { NotePanel } from "./studio/NotePanel";
+import { deriveNotePanelModel } from "@/lib/note-panel";
 import { ImageViewer } from "./studio/ImageViewer";
 import { RecentChangesDialog } from "./studio/RecentChangesDialog";
 import { ExportDialog } from "./studio/ExportDialog";
@@ -3383,19 +3383,10 @@ export function MindmapStudio() {
   };
 
   const selected = getTopic(map, sel) ?? getTopic(map, 1);
-  const crumbs: string[] = [];
-  const crumbIds: number[] = [];
-  for (let cur: Topic | undefined = selected; cur; cur = getTopic(map, cur.parent)) {
-    crumbs.unshift(textOf(cur));
-    crumbIds.unshift(cur.id);
-  }
-  const asideRows: AsideRow[] = flattenOutline(displayMap, maxLevel, false).map((n) => ({
-    id: n.id,
-    text: textOf(n),
-    level: n.level,
-    depth: crumbsDepth(map, n.id),
-    active: n.id === sel,
-  }));
+  // ADR 0150: selection -> NotePanel view-model derivation lives in src/lib/note-panel.ts.
+  const noteModel = deriveNotePanelModel({ map, displayMap, selectedId: sel, curLang, uiLang: ui, maxLevel, imageUrls, attachmentUrls });
+  const crumbs = noteModel.crumbs;
+  const crumbIds = noteModel.crumbIds;
 
   const sheetAssigns = activeSheet ? assignBranchColors(displayMap.nodes, activeSheet) : null;
   const lines: { taperD?: string; d: string; id: number; width: number; shelf?: string; shelfWidth?: number; dash?: boolean; lineColor?: string; joints?: {x:number;y:number;r:number}[]; jointColor?: string; jointStroke?: string; ornament?: {kind:string;x:number;y:number;r:number;points?:string} }[] = [];
@@ -5555,7 +5546,6 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                   }
                 : undefined
             }
-            onClose={closeRail}
             locked={locked}
             studyToggles={[
               { id: "pomodoro", label: t.pomodoroTitle, pressed: enabledFeatures.has(POMODORO_MANIFEST.id), onToggle: () => { void toggleFeature(POMODORO_MANIFEST); } },
@@ -5565,8 +5555,6 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
             ]}
             studyLoadError={featureLoadError ? t.packageLoadError.replace("{name}", getFeatureManifest(featureLoadError.id)?.name[ui] ?? featureLoadError.id) : null}
             onStudyRetry={() => { const m = featureLoadError ? getFeatureManifest(featureLoadError.id) : null; if (m) void loadFeature(m).then((ok) => { if (ok && m.ports.includes("ui.openPanel")) { setPanelFeatureId(m.id); setPomodoroPanelOpen(true); } }); }}
-            definitionOtherLang={selected && !(selected.def[curLang] ?? "").trim() ? (map.langs.find((l) => l !== curLang && (selected.def[l] ?? "").trim()) ?? null) : null}
-            definitionOtherLangName={(() => { const other = selected && !(selected.def[curLang] ?? "").trim() ? map.langs.find((l) => l !== curLang && (selected.def[l] ?? "").trim()) : undefined; if (!other) return null; return ui === "vi" ? (other === "vi" ? "tiếng Việt" : other === "en" ? "tiếng Anh" : other) : (other === "vi" ? "Vietnamese" : other === "en" ? "English" : other); })()}
             readAloud={
               loadedFeatures.has("tts") && typeof window !== "undefined" && "speechSynthesis" in window
                 ? {
@@ -5614,82 +5602,38 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
               </button>
             }
             t={t}
-            crumbs={crumbs}
-            crumbIds={crumbIds}
-            selectedLevel={selected?.level ?? 1}
-            selectedIsRoot={!selected || selected.id === 1}
-            parentLevel={getTopic(map, selected?.parent ?? 0)?.level ?? 1}
-            definition={selected?.def[curLang] ?? ""}
-            curLang={curLang}
-            langs={[...new Set([...map.langs, "vi", "en"])]}
-            rows={asideRows}
-            onLevelChange={(level) => {
-              if (selected) commit(setLevel(map, selected.id, level));
+            model={noteModel}
+            labels={{ iconLabels, shapeLabels, shapeDefaultLabel, colorLabels: topicColorLabels }}
+            actions={{
+              onClose: closeRail,
+              onLevelChange: (level) => { if (selected) commit(setLevel(map, selected.id, level)); },
+              onDefinitionFocus: () => { setDefFocused(true); beginDefinitionEditSession(); if (narrow) setSheetStop("expanded"); },
+              onDefinitionBlur: () => { setDefFocused(false); endDefinitionEditSession(); },
+              onDefinitionKeyDown: (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); e.currentTarget.blur(); } },
+              onDefinitionChange: (value) => { if (selected) changeDefinitionDraft(value); },
+              onLangChange: (lang) => { if (!locked && !map.langs.includes(lang)) commit(addLang(map, lang)); setCurLang(lang); },
+              onJump: goToTopic,
+              onRptChange: noteModel.canEditRecurrence ? (v) => { if (!locked && selected) commit(setRecurrence(map, selected.id, v)); } : undefined,
+              onDueChange: selected ? (v) => { if (!locked) commit(setDue(map, selected.id, v)); } : undefined,
+              onExternalUrlChange: (value) => {
+                if (!selected) return;
+                const current = selected.url ?? null;
+                const next = value === "" ? null : value;
+                if (next === current) return;
+                commit(setTopicUrl(map, selected.id, next));
+              },
+              onPickIcon: (id) => { if (selected && !locked) commit(setTopicIcon(map, selected.id, id)); },
+              onRemoveIcon: () => { if (selected && !locked) commit(setTopicIcon(map, selected.id, null)); },
+              onAttachImage: attachImage,
+              onRemoveImage: removeImage,
+              onAttachFile: attachFile,
+              onRemoveAttachment: removeAttachmentById,
+              onPickShape: (id) => { if (selected && !locked) commit(setTopicShape(map, selected.id, id)); },
+              onRemoveShape: () => { if (selected && !locked) commit(setTopicShape(map, selected.id, null)); },
+              onPickColor: (id) => { if (selected && !locked) commit(setTopicColor(map, selected.id, id)); },
+              onRemoveColor: () => { if (selected && !locked) commit(setTopicColor(map, selected.id, null)); },
+              onApplyColorToBranch: () => { if (selected && !locked && selected.color) commit(setTopicColorForBranch(map, selected.id, selected.color)); },
             }}
-            onDefinitionFocus={() => {
-              setDefFocused(true);
-              beginDefinitionEditSession();
-              if (narrow) setSheetStop("expanded");
-            }}
-            onDefinitionBlur={() => {
-              setDefFocused(false);
-              endDefinitionEditSession();
-            }}
-            onDefinitionKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.preventDefault();
-                e.stopPropagation();
-                e.currentTarget.blur();
-              }
-            }}
-            onDefinitionChange={(value) => {
-              if (selected) changeDefinitionDraft(value);
-            }}
-            onLangChange={(lang) => { if (!locked && !map.langs.includes(lang)) commit(addLang(map, lang)); setCurLang(lang); }}
-            onJump={goToTopic}
-            iconValue={selected?.icon ?? null}
-            dueValue={selected?.due ?? null}
-            rptValue={selected?.rpt ?? null}
-            onRptChange={selected && selected.done !== null ? (v) => { if (!locked) commit(setRecurrence(map, selected.id, v)); } : undefined}
-            onDueChange={selected ? (v) => { if (!locked) commit(setDue(map, selected.id, v)); } : undefined}
-            dueIsMilestone={selected ? selected.done === null : undefined}
-            externalUrl={selected?.url ?? null}
-            onExternalUrlChange={(value) => {
-              if (!selected) return;
-              const current = selected.url ?? null;
-              const next = value === "" ? null : value;
-              if (next === current) return;
-              commit(setTopicUrl(map, selected.id, next));
-            }}
-            iconLabels={iconLabels}
-            onPickIcon={(id) => {
-              if (selected && !locked) commit(setTopicIcon(map, selected.id, id));
-            }}
-            onRemoveIcon={() => {
-              if (selected && !locked) commit(setTopicIcon(map, selected.id, null));
-            }}
-            imageUrl={selected?.image ? imageUrls[selected.image.ref] ?? null : null}
-            imageOverBudget={map.nodes.reduce((sum, n) => sum + (n.image?.bytes ?? 0), 0) > 50 * 1024 * 1024}
-            onAttachImage={attachImage}
-            onRemoveImage={removeImage}
-            attachments={selected?.attachments ?? []}
-            attachmentUrls={attachmentUrls}
-            onAttachFile={attachFile}
-            onRemoveAttachment={removeAttachmentById}
-            shapeValue={selected?.shape ?? null}
-            shapeDefaultLabel={shapeDefaultLabel}
-            shapeLabels={shapeLabels}
-            onPickShape={(id) => {
-              if (selected && !locked) commit(setTopicShape(map, selected.id, id));
-            }}
-            onRemoveShape={() => {
-              if (selected && !locked) commit(setTopicShape(map, selected.id, null));
-            }}
-            colorValue={selected?.color ?? null}
-            colorLabels={topicColorLabels}
-            onPickColor={(id) => { if (selected && !locked) commit(setTopicColor(map, selected.id, id)); }}
-            onRemoveColor={() => { if (selected && !locked) commit(setTopicColor(map, selected.id, null)); }}
-            onApplyColorToBranch={() => { if (selected && !locked && selected.color) commit(setTopicColorForBranch(map, selected.id, selected.color)); }}
           />
         </div>
       </section>
@@ -6057,12 +6001,3 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
   );
 }
 
-function crumbsDepth(state: MapState, id: number): number {
-  let depth = 0;
-  let cur = getTopic(state, id);
-  while (cur && cur.parent !== 0) {
-    depth += 1;
-    cur = getTopic(state, cur.parent);
-  }
-  return depth;
-}
