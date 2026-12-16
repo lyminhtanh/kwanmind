@@ -23,7 +23,8 @@ import {setTopicImage, addAttachment, removeAttachment} from "@/lib/node-media";
 import {normalizeTopicColor, topicColorDimmedIds, type TopicColor} from "@/lib/topic-color";
 import { boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, fitView, MANUAL_MIN_ZOOM, clampManualZoom, stepManualZoom } from "@/lib/fit";
 import { radialLayout } from "@/lib/radial-layout";
-import { normalizeLayoutMode, topicSize, type LayoutMode } from "@/lib/layout-mode";
+import { chromePlan, normalizeLayoutMode, topicSize, type LayoutMode } from "@/lib/layout-mode";
+import { flattenOutline } from "@/lib/outline-flatten";
 import { effectiveMaxLevel, isCleanMode } from "@/lib/max-level";
 import { serializeMindmap } from "@/lib/serialize";
 import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, presentationStepCounter, resolvePresentationBranchRoot, shouldAutoPresentSharedMap } from "@/lib/presentation";
@@ -1716,11 +1717,13 @@ export function MindmapStudio() {
     (editing !== null ? kbInset : 0);
 
   const [minimapHintSeen, setMinimapHintSeen] = useState(false);
+  // ADR 0151: pure chrome plan (mode x form factor); full plan joins crumbs below.
+  const chrome = chromePlan({ easyRead, viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024 });
   const minimapShow = view === "map" && !railOpen && shouldShowMinimap({
     treeBounds, stageW: stageView.w, stageH: stageView.h,
     viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024,
     zoom: zoomLevel, presenting: !!presentation, editing: editing !== null,
-    forceVisible: cleanMode && typeof window !== "undefined" && window.innerWidth > 720,
+    forceVisible: chrome.header.minimapForceVisible,
   });
   const minimap = (() => {
     if (!minimapShow || !treeBounds) return null;
@@ -3383,7 +3386,7 @@ export function MindmapStudio() {
   };
 
   const selected = getTopic(map, sel) ?? getTopic(map, 1);
-  // ADR 0150: selection -> NotePanel view-model derivation lives in src/lib/note-panel.ts.
+  // ADR 0151: selection -> NotePanel view-model derivation lives in src/lib/note-panel.ts.
   const noteModel = deriveNotePanelModel({ map, displayMap, selectedId: sel, curLang, uiLang: ui, maxLevel, imageUrls, attachmentUrls });
   const crumbs = noteModel.crumbs;
   const crumbIds = noteModel.crumbIds;
@@ -3835,6 +3838,7 @@ export function MindmapStudio() {
             : "30dvh";
 
 
+  const chromeFull = chromePlan({ easyRead, viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024, view, presentation: !!presentation, sharedMap: !!sharedMap, mini: focusMode, hasCrumbs: crumbs.length > 0, stageWidth: stageView.w, narrow480, wide900: !narrow });
   // ADR 0104 slice 6: edge-card screen positions (stage coords), shifted off
   // the minimap / floatbar / mobile breadcrumb boxes when they would collide.
   const edgeCardPlaces: { card: EdgeCard; left: number; top: number }[] = (() => {
@@ -3847,12 +3851,12 @@ export function MindmapStudio() {
     if (showFloatbar) forbidden.push(narrow480
       ? { x: (W - fbEstW) / 2, y: H - 102 - fbEstH, width: fbEstW, height: fbEstH }
       : { x: fbLeft - visL, y: fbTop - visT, width: fbEstW, height: fbEstH });
-    if (W <= 560 && crumbs.length) forbidden.push({ x: 4, y: 4, width: W - 140, height: 56 });
+    if (chromeFull.breadcrumb.exclusionRect) forbidden.push(chromeFull.breadcrumb.exclusionRect);
     const cw = 132, ch = 58;
     return edgeCards.map((card) => {
       const edge = card.edge;
       const x = edge === "left" ? 4 : edge === "right" ? W - 4 - cw : W / 2 - cw / 2;
-      const y = edge === "top" ? (W <= 560 && crumbs.length ? 64 : 4) : edge === "bottom" ? Math.max(4, H - dockH - 62) : H / 2 - ch / 2;
+      const y = edge === "top" ? chromeFull.breadcrumb.topEdgeOffset : edge === "bottom" ? Math.max(4, H - dockH - 62) : H / 2 - ch / 2;
       const horiz = edge === "top" || edge === "bottom";
       for (const along of [0, -72, 72, -144, 144, -216, 216]) {
         for (const perp of [0, -72, 72]) {
@@ -3866,13 +3870,13 @@ export function MindmapStudio() {
   })();
   return (
     <main
-      className={`km-main${cleanMode ? " km-clean-mode" : ""}${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}${(sharedMap && !presentation) || sharedError || sharedExpired ? " km-share-readonly" : ""}`}
+      className={`km-main${chromeFull.header.mainClass ? ` ${chromeFull.header.mainClass}` : ""}${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}${(sharedMap && !presentation) || sharedError || sharedExpired ? " km-share-readonly" : ""}`}
       style={{
         background: activeRuntime.colors.bg,
       }}
     >
       {focusMode ? null : (
-      <header className={cleanMode ? "km-top km-top-clean" : "km-top"} data-mode={cleanMode ? "clean" : "easy-read"}>
+      <header className={chromeFull.header.headerClass ? `km-top ${chromeFull.header.headerClass}` : "km-top"} data-mode={chromeFull.header.dataMode}>
         <span className="km-topleft">
         <span className="km-popwrap km-libwrap">
           <button ref={burgerBtnRef} className={libOpen ? "on" : ""} aria-label={libOpen ? t.closeLibrary : t.openLibrary} title={libOpen ? t.closeLibrary : t.openLibrary} aria-expanded={libOpen} onClick={() => { libOpenerRef.current = "burger"; setLibOpen((v) => !v); closeMore(); }}>
@@ -3972,21 +3976,21 @@ export function MindmapStudio() {
             onClick={() => { topRenameCancelledRef.current = false; setTopRenameDraft(active.name); }}
           ><span className="km-mapname-text">{sharedMap ? mapTitle(sharedMap) : active.name}</span><span className="km-mapname-edit" aria-hidden="true">{"✎"}</span></button>
         )}
-        {!cleanMode && !sharedMap && hasCreatedShareLink ? (<span className="km-header-save" role="status" data-testid="header-share-created"><span className="km-header-save-icon" aria-hidden="true">✓</span><span className="km-header-save-text">{t.shareCreatedChip}</span></span>) : null}
-        {!cleanMode && shareLinkOpen ? (<span className="km-header-save" role="status" data-testid="header-share-viewing"><span className="km-header-save-text">{t.shareViewing}</span></span>) : !cleanMode ? (
+        {chromeFull.header.showShareCreatedChip && hasCreatedShareLink ? (<span className="km-header-save" role="status" data-testid="header-share-created"><span className="km-header-save-icon" aria-hidden="true">✓</span><span className="km-header-save-text">{t.shareCreatedChip}</span></span>) : null}
+        {chromeFull.header.showShareViewingChip && shareLinkOpen ? (<span className="km-header-save" role="status" data-testid="header-share-viewing"><span className="km-header-save-text">{t.shareViewing}</span></span>) : chromeFull.header.showSaveChip ? (
         <span className="km-header-save" role="status" aria-label={headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort} title={headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort} data-testid="header-save-state" data-save-state={headerSaveState}>
           <span className="km-header-save-icon" aria-hidden="true">{headerSaveState === "saved" ? "✓" : headerSaveState === "saving" ? "…" : "!"}</span><span className="km-header-save-text">{headerSaveState === "saving" ? t.headerSaving : headerSaveState === "unsaved" ? t.headerUnsaved : t.headerSavedShort}</span>
           {headerSaveState === "saved" && headerSavedAt !== null ? <span className="km-header-save-time">{" "}{new Date(headerSavedAt).toLocaleTimeString(ui === "vi" ? "vi-VN" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span> : null}
         </span>) : null}
         </span>
-        {cleanMode ? null : (<div className="km-seg" role="group" aria-label={t.viewGroup}>
+        {chromeFull.header.showViewSeg ? (<div className="km-seg" role="group" aria-label={t.viewGroup}>
           <button className={view === "map" ? "on" : ""} aria-label={t.map} aria-pressed={view === "map"} onClick={() => { clearOutlineSearch(); setView("map"); }}>
             <span className="km-seglabel">{t.map}</span>
           </button>
           <button className={view === "outline" ? "on" : ""} aria-label={t.outline} aria-pressed={view === "outline"} onClick={() => setView("outline")}>
             <span className="km-seglabel">{t.outline}</span>
           </button>
-        </div>)}
+        </div>) : null}
         <div className="km-topright">
         <button
           className={`km-easybtn${easyRead ? " on" : ""}`}
@@ -4032,7 +4036,7 @@ export function MindmapStudio() {
             </>
           ) : null}
         </span>
-        {!cleanMode ? (<>
+        {chromeFull.header.showCloudAndLock ? (<>
         <button
           ref={cloudBtnRef}
           className={`km-iconbtn km-cloudbtn${activeCloudStatus === "dirty" || (cloudTogglesPanel && ioOpen) ? " on" : ""}`}
@@ -4063,13 +4067,13 @@ export function MindmapStudio() {
           <span className="km-easy-label">{locked ? t.unlockEditing : t.lockEditing}</span>
         </button>
         </>) : null}
-        {cleanMode && !sharedMap ? (
+        {chromeFull.header.showCleanRailBtn ? (
           <button type="button" className={`km-iconbtn km-clean-themebtn${railShown ? " on" : ""}`} data-testid="clean-rail-header" aria-pressed={railShown} title={t.railToggle} aria-label={t.railToggle} onClick={toggleRail}>
             <HeaderIcon id="rail" />
             <span className="km-easy-label">{t.railToggle}</span>
           </button>
         ) : null}
-        {cleanMode ? (
+        {chromeFull.header.showCleanThemeBtn ? (
           <button type="button" className="km-iconbtn km-clean-themebtn" data-testid="clean-theme-header" aria-haspopup="dialog" title={t.cleanThemeMenu} aria-label={t.cleanThemeMenu} onClick={() => setThemeModalOpen(true)}>
             <HeaderIcon id="display" />
             <span className="km-easy-label">{t.cleanThemeMenu}</span>
@@ -4579,7 +4583,7 @@ export function MindmapStudio() {
           style={{ ["--rail-w" as string]: `${effRailWidth}px` } as React.CSSProperties}
         >
           <div className="km-stagewrap" style={{ minWidth: 0, minHeight: 0, height: "100%" }}>
-            {view === "map" && !presentation && !cleanMode && crumbs.length ? (
+            {chromeFull.breadcrumb.show ? (
               <nav className="km-mobilecrumbs" data-testid="mobile-crumbbar" aria-label={crumbs.join(" › ")}>
                 {crumbs.map((c, i) => {
                   const id = crumbIds[i];
@@ -5987,6 +5991,7 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         collapsed={dockCollapsed}
         onCollapsedChange={setDockCollapsed}
         wide900={!narrow}
+        dockPlan={chromeFull.dock}
         zoomLevel={zoomLevel}
         onGuide={() => setGuideOpen((v) => !v)}
         guideOpen={guideOpen}
