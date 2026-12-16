@@ -130,7 +130,9 @@ export function exportNodeSizes(
   state: MapState,
   opts: ExportOptions | { lang: string; maxLevel: number; layout?: LayoutMode; showSecond?: boolean },
 ): Map<number, NodeSize> {
-  const secondLang = state.langs.find((c) => c !== opts.lang) ?? null;
+  const secondLang = state.langs.includes(opts.lang)
+    ? state.langs.find((c) => c !== opts.lang) ?? null
+    : null;
   const sizes = new Map<number, NodeSize>();
   for (const n of visibleTopics(state, opts.maxLevel)) {
     sizes.set(

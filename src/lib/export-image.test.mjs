@@ -5,7 +5,12 @@ import {autoLayout} from "./auto-layout.ts";
 import {setDone, setText, setTopicIcon} from "./mindmap.ts";
 import {radialLayout} from "./radial-layout.ts";
 import { TOPIC_ICON_PATHS } from "./topic-icon-paths.ts";
-import { buildMapSvg, subtitleExportLines, truncateLabel } from "./export-image.ts";
+import { buildMapSvg, exportNodeSizes, subtitleExportLines, truncateLabel } from "./export-image.ts";
+import { topicSize } from "./layout-mode.ts";
+import { visibleTopics } from "./visibility.ts";
+import { getTopic, childrenOf } from "./tree.ts";
+import { AUTO_NODE_SUB_H } from "./node-size.ts";
+import { NODE_IMAGE_H } from "./node-media.ts";
 
 const palette = {
   bg: "#f6f6f5",
@@ -108,4 +113,237 @@ test("ADR 0119 subtitleExportLines: legacy 1 truncated line; wrap2 wraps to 2 an
   assert.ok(wrapped[1].endsWith("…"));
   assert.ok(!wrapped[0].endsWith("…"));
   assert.deepEqual(subtitleExportLines("Ba miền", 19, true), ["Ba miền"]);
+});
+
+// exportNodeSizes parity (PO-CV6): the export box must be the on-screen
+// topicSize box for the arrangement being exported, per-node.
+const IMAGE_REF = { r: "media/x.png", k: "image/png", n: "x.png", m: 1, b: 1, h: "x" };
+const parityTopic = (id, text, parent, level, extra = {}) => ({
+  id, text, def: {}, done: null, parent, level, icon: null, url: null,
+  x: id * 10, y: id * 10, collapsed: false, ...extra,
+});
+
+function parityState() {
+  return {
+    langs: ["vi", "en"],
+    title: {},
+    source: "",
+    links: [],
+    nextId: 20,
+    nodes: [
+      parityTopic(1, { vi: "Bản đồ mẫu", en: "Sample" }, 0, 1),
+      parityTopic(2, { vi: "Miền Bắc", en: "The Northern Region of Vietnam" }, 1, 1),
+      parityTopic(3, { vi: "Thủ đô Hà Nội ngàn năm" }, 2, 2),
+      parityTopic(4, { vi: "Phở", en: "Pho noodle soup with caramelised fish sauce and fresh herbs" }, 3, 3),
+      parityTopic(5, { vi: "Miền Trung", en: "The Central Coast" }, 1, 1, { collapsed: true }),
+      parityTopic(6, { vi: "Huế", en: "Hue" }, 5, 2),
+      parityTopic(7, { vi: "Gốc thứ hai", en: "Second root topic" }, 0, 1),
+      parityTopic(8, { vi: "Con của gốc hai", en: "Child of the second root" }, 7, 2),
+      parityTopic(9, { vi: "Lá có ảnh", en: "Leaf with image" }, 8, 3, { image: IMAGE_REF }),
+      parityTopic(10, { vi: "Lá thường dài hơn một chút", en: "Plain leaf" }, 8, 3),
+    ],
+  };
+}
+
+// Screen-semantics oracle: the studio's sizeOf derivation (curLang is
+// always one of the map langs; second line defaults on past level 1).
+function expectedSizes(state, { lang, maxLevel, layout, showSecond, branchStyle }) {
+  const secondLang = state.langs.includes(lang)
+    ? state.langs.find((c) => c !== lang) ?? null
+    : null;
+  const byId = new Map();
+  for (const n of visibleTopics(state, maxLevel)) {
+    byId.set(n.id, topicSize(n, layout ?? "free", {
+      primaryLang: lang,
+      secondLang,
+      parentIsRoot: getTopic(state, n.parent)?.parent === 0,
+      showSecond: showSecond ?? maxLevel > 1,
+      leafPad: branchStyle?.leafPad8,
+      orbDiameter: branchStyle?.orbDiameter,
+      orbMaxChars: branchStyle?.orbMaxChars,
+      subtitleWrap2: branchStyle?.subtitleWrap2,
+      isLeaf: childrenOf(state, n.id).length === 0,
+    }));
+  }
+  return byId;
+}
+
+const sortedEntries = (m) => [...m.entries()].sort((a, b) => a[0] - b[0]);
+
+test("exportNodeSizes parity vs topicSize across langs x maxLevel x layouts x showSecond x branchStyle", () => {
+  const state = parityState();
+  const layouts = [undefined, "free", "auto", "topdown", "balanced", "radial"];
+  const branchStyles = [
+    undefined,
+    { leafPad8: true },
+    { orbDiameter: 96, orbMaxChars: 8 },
+    { subtitleWrap2: true },
+    { leafPad8: true, orbDiameter: 96, orbMaxChars: 8, subtitleWrap2: true },
+  ];
+  for (const lang of ["vi", "en"]) {
+    for (const maxLevel of [1, 2, 3]) {
+      for (const layout of layouts) {
+        for (const showSecond of [undefined, true, false]) {
+          for (const branchStyle of branchStyles) {
+            const opts = { lang, maxLevel, layout, showSecond };
+            if (branchStyle) opts.branchStyle = branchStyle;
+            const ctx = `lang=${lang} maxLevel=${maxLevel} layout=${layout} showSecond=${showSecond} branchStyle=${JSON.stringify(branchStyle)}`;
+            assert.deepEqual(
+              sortedEntries(exportNodeSizes(state, opts)),
+              sortedEntries(expectedSizes(state, { lang, maxLevel, layout, showSecond, branchStyle })),
+              ctx,
+            );
+          }
+        }
+      }
+    }
+  }
+});
+
+test("exportNodeSizes: undefined layout defaults to free (fixed 200x38, image strip added)", () => {
+  const state = parityState();
+  for (const lang of ["vi", "en"]) {
+    const implicit = exportNodeSizes(state, { lang, maxLevel: 3, showSecond: true });
+    const free = exportNodeSizes(state, { lang, maxLevel: 3, layout: "free", showSecond: true });
+    assert.deepEqual(sortedEntries(implicit), sortedEntries(free), `lang=${lang}`);
+    for (const [id, s] of free) {
+      assert.equal(s.lines, 1, `node ${id}`);
+      assert.equal(s.subLines, 0, `node ${id}`);
+      if (id === 9) {
+        assert.equal(s.width, 200);
+        assert.equal(s.height, 38 + NODE_IMAGE_H);
+        assert.equal(s.imageHeight, NODE_IMAGE_H);
+      } else {
+        assert.deepEqual({ width: s.width, height: s.height }, { width: 200, height: 38 }, `node ${id}`);
+      }
+    }
+  }
+});
+
+test("exportNodeSizes: maxLevel gates the key set and collapsed branches hide descendants", () => {
+  const state = parityState();
+  const keysAt = (ml, st = state) =>
+    [...exportNodeSizes(st, { lang: "vi", maxLevel: ml, layout: "auto" }).keys()].sort((a, b) => a - b);
+  assert.deepEqual(keysAt(1), [1, 2, 5, 7]);
+  assert.deepEqual(keysAt(2), [1, 2, 3, 5, 7, 8]);
+  assert.deepEqual(keysAt(3), [1, 2, 3, 4, 5, 7, 8, 9, 10]);
+  const opened = structuredClone(state);
+  opened.nodes.find((n) => n.id === 5).collapsed = false;
+  assert.deepEqual(keysAt(2, opened), [1, 2, 3, 5, 6, 7, 8]);
+  assert.ok(keysAt(3, opened).includes(6));
+});
+
+test("exportNodeSizes: showSecond undefined follows maxLevel>1; explicit false/true wins", () => {
+  const state = parityState();
+  const subAt = (opts, id) => exportNodeSizes(state, opts).get(id)?.subLines;
+  for (const layout of ["auto", "topdown", "balanced", "radial"]) {
+    assert.equal(subAt({ lang: "vi", maxLevel: 1, layout }, 2), 0, layout);
+    assert.equal(subAt({ lang: "vi", maxLevel: 2, layout }, 2), 1, layout);
+    assert.equal(subAt({ lang: "vi", maxLevel: 3, layout, showSecond: false }, 2), 0, layout);
+    assert.equal(subAt({ lang: "vi", maxLevel: 1, layout, showSecond: true }, 2), 1, layout);
+    assert.equal(subAt({ lang: "en", maxLevel: 3, layout, showSecond: false }, 2), 0, layout);
+  }
+  assert.equal(subAt({ lang: "vi", maxLevel: 3, layout: "auto", showSecond: true }, 3), 0);
+  assert.equal(subAt({ lang: "en", maxLevel: 3, layout: "auto", showSecond: true }, 3), 1);
+});
+
+test("exportNodeSizes: primary lang is measured (branch width follows the primary text)", () => {
+  const state = parityState();
+  const en = "The Northern Region of Vietnam";
+  assert.equal(en.length, 30);
+  const node2 = state.nodes.find((n) => n.id === 2);
+  for (const layout of ["auto", "topdown", "balanced", "radial"]) {
+    assert.equal(exportNodeSizes(state, { lang: "en", maxLevel: 3, layout }).get(2).width, 48 + en.length * 8, layout);
+    assert.equal(exportNodeSizes(state, { lang: "vi", maxLevel: 3, layout }).get(2).width, 200, layout);
+  }
+  assert.equal(topicSize(node2, "auto", { primaryLang: "en", secondLang: "vi", showSecond: true, parentIsRoot: true }).width, 288);
+  assert.equal(exportNodeSizes(state, { lang: "en", maxLevel: 3, layout: "free" }).get(2).width, 200);
+  assert.equal(exportNodeSizes(state, { lang: "vi", maxLevel: 3, layout: "free" }).get(2).width, 200);
+});
+
+test("exportNodeSizes: child of a second root uses branch sizing, not the parent===1 fallback", () => {
+  const state = parityState();
+  const node8 = state.nodes.find((n) => n.id === 8);
+  assert.equal("Child of the second root".length, 24);
+  for (const layout of ["auto", "topdown", "balanced", "radial"]) {
+    assert.equal(
+      exportNodeSizes(state, { lang: "en", maxLevel: 3, layout, showSecond: false }).get(8).width,
+      48 + 24 * 8,
+      layout,
+    );
+  }
+  assert.equal(topicSize(node8, "auto", { primaryLang: "en", secondLang: "vi", showSecond: false }).width, 48 + 24 * 7);
+});
+
+test("exportNodeSizes: leafPad8 grows leaves only, and only outside free layout", () => {
+  const state = parityState();
+  const base = { lang: "vi", maxLevel: 3, layout: "auto", showSecond: false };
+  const plain = exportNodeSizes(state, base);
+  const padded = exportNodeSizes(state, { ...base, branchStyle: { leafPad8: true } });
+  assert.equal(padded.get(10).width, plain.get(10).width + 8);
+  assert.equal(padded.get(10).height, plain.get(10).height);
+  assert.equal(padded.get(9).width, plain.get(9).width + 8);
+  assert.equal(padded.get(8).width, plain.get(8).width);
+  assert.equal(padded.get(2).width, plain.get(2).width);
+  const freePlain = exportNodeSizes(state, { ...base, layout: "free" });
+  const freePadded = exportNodeSizes(state, { ...base, layout: "free", branchStyle: { leafPad8: true } });
+  assert.deepEqual(sortedEntries(freePadded), sortedEntries(freePlain));
+});
+
+test("exportNodeSizes: orb root is square only when the primary text fits, in free and auto-like layouts", () => {
+  const state = parityState();
+  const orb = { orbDiameter: 96, orbMaxChars: 8 };
+  for (const layout of [undefined, "free", "auto", "topdown", "balanced", "radial"]) {
+    assert.deepEqual(
+      exportNodeSizes(state, { lang: "en", maxLevel: 3, layout, branchStyle: orb }).get(1),
+      { width: 96, height: 96, lines: 1, subLines: 0 },
+      `layout=${layout}`,
+    );
+    const viRoot = exportNodeSizes(state, { lang: "vi", maxLevel: 3, layout, branchStyle: orb }).get(1);
+    assert.notEqual(viRoot.width, 96, `layout=${layout}`);
+    assert.notEqual(viRoot.height, 96, `layout=${layout}`);
+  }
+});
+
+test("exportNodeSizes: subtitleWrap2 adds a second subtitle line only when a subtitle is shown", () => {
+  const state = parityState();
+  const base = { lang: "vi", maxLevel: 3, layout: "auto", showSecond: true };
+  const off = exportNodeSizes(state, base).get(4);
+  const on = exportNodeSizes(state, { ...base, branchStyle: { subtitleWrap2: true } }).get(4);
+  assert.equal(off.subLines, 1);
+  assert.equal(on.subLines, 2);
+  assert.equal(on.height, off.height + AUTO_NODE_SUB_H);
+  const hidden = exportNodeSizes(state, { ...base, showSecond: false, branchStyle: { subtitleWrap2: true } }).get(4);
+  assert.equal(hidden.subLines, 0);
+  assert.equal(hidden.height, exportNodeSizes(state, { ...base, showSecond: false }).get(4).height);
+});
+
+test("exportNodeSizes: a lang outside the map langs gets no phantom subtitle; single-lang maps never show one", () => {
+  const state = parityState();
+  for (const layout of ["auto", "topdown", "balanced", "radial"]) {
+    const sizes = exportNodeSizes(state, { lang: "fr", maxLevel: 3, layout, showSecond: true });
+    for (const [id, s] of sizes) assert.equal(s.subLines, 0, `node ${id} layout=${layout}`);
+    assert.deepEqual(
+      sortedEntries(sizes),
+      sortedEntries(expectedSizes(state, { lang: "fr", maxLevel: 3, layout, showSecond: true })),
+      `layout=${layout}`,
+    );
+  }
+  const single = {
+    langs: ["vi"], title: {}, source: "", links: [], nextId: 3,
+    nodes: [
+      parityTopic(1, { vi: "Gốc" }, 0, 1),
+      parityTopic(2, { vi: "Nhánh" }, 1, 2),
+    ],
+  };
+  for (const layout of [undefined, "free", "auto", "radial"]) {
+    for (const showSecond of [undefined, true, false]) {
+      const sizes = exportNodeSizes(single, { lang: "vi", maxLevel: 3, layout, showSecond });
+      for (const s of sizes.values()) assert.equal(s.subLines, 0);
+      assert.deepEqual(
+        sortedEntries(sizes),
+        sortedEntries(expectedSizes(single, { lang: "vi", maxLevel: 3, layout, showSecond })),
+      );
+    }
+  }
 });
