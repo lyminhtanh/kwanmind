@@ -36,7 +36,17 @@ export function ThemePickerModal({
     closeRef.current?.focus();
     // Focusing the close button scrolls the sheet; reopen at the top.
     if (dialogRef.current) dialogRef.current.scrollTop = 0;
-  }, []);
+    // Escape closes the picker even when focus sits outside the dialog
+    // (reaudit2 C-detail #2: Escape must not leave the popover up).
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
   return (
     <div className="km-helpwrap">
       <button type="button" className="km-helpscrim" aria-label={t.obClose} onClick={onClose} />
