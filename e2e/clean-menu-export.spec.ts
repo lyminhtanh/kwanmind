@@ -27,19 +27,20 @@ const openMore = async (page: import("@playwright/test").Page) => {
   }
 };
 
-test("clean More menu has Share/Export/Easy/Theme/lock/cloud (no Present duplicate, ADR 0147); Export dialog lists all actions", async ({ page }) => {
+test("clean More menu has Share/Export/Easy/Present/Theme/lock/cloud (locked contents incl. Present row, ADR 0145); Export dialog lists all actions", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await openMore(page);
   const items = page.locator(".km-menucol [role='menuitem']");
-  await expect(items).toHaveCount(6);
+  await expect(items).toHaveCount(7);
   await expect(items.nth(0)).toContainText("Chia sẻ");
   await expect(items.nth(1)).toContainText("Xuất");
   await expect(items.nth(2)).toContainText("Chế độ dễ đọc");
   await expect(items.nth(2)).toContainText("Tắt");
-  await expect(items.nth(3)).toContainText("Chủ đề");
-  await expect(items.nth(4)).toContainText(/Khóa sửa|Mở khóa/);
-  await expect(items.nth(5)).toContainText("Mây");
+  await expect(items.nth(3)).toContainText("Trình bày");
+  await expect(items.nth(4)).toContainText("Chủ đề");
+  await expect(items.nth(5)).toContainText(/Khóa sửa|Mở khóa/);
+  await expect(items.nth(6)).toContainText("Mây");
   await page.screenshot({ path: `${OUT}/desktop-clean-more.png` });
   await page.getByTestId("more-clean-theme").click();
   await expect(page.getByTestId("theme-picker-modal")).toBeVisible();

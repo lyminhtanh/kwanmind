@@ -4247,7 +4247,7 @@ test("library search: folded match opens its folder temporarily, marks the hit, 
   const folderRow = page.locator(".km-libfolder").filter({ hasText: "Leo núi" });
   await expect(folderRow).toHaveAttribute("aria-expanded", "true");
   await expect(folderRow.locator(".km-libcount")).toContainText("1");
-  await expect(page.locator(".km-libdrawerhead")).toContainText("3 Thư viện");
+  await expect(page.locator(".km-libdrawerhead")).toContainText("Thư viện — 3");
   await search.fill("Đường");
   await expect(page.locator('[data-entry-row="m-duong"]')).toBeVisible();
   await search.fill("DUONG");
