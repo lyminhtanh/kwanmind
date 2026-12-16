@@ -46,7 +46,7 @@ test("layout-mode.ts: ROOT_LAYOUT_GAP is 72", () => {
   assert.equal(ROOT_LAYOUT_GAP, 72);
 });
 
-// ADR 0150 chrome plan: mode × form-factor structural decisions.
+// ADR 0151 chrome plan: mode × form-factor structural decisions.
 const plan = (over = {}) => chromePlan({ easyRead: false, viewportWidth: 1280, view: "map", ...over });
 
 test("chromeFormFactor: breakpoints mirror globals.css (720 / 1100)", () => {

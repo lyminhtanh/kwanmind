@@ -36,7 +36,7 @@ export function topicSize(
 /** Gap between separate root trees in a multi-root layout (ADR 0068). */
 export const ROOT_LAYOUT_GAP = 72;
 
-// ── Chrome plan (ADR 0150 addendum to 0145) ──────────────────────────────
+// ── Chrome plan (ADR 0151 addendum to 0145) ──────────────────────────────
 // Pure structural decisions for the studio frame: what hides / pins per
 // display mode (Clean = Easy Read off, ADR 0145) × form factor. This is the
 // portable half of the face: `globals.css` keeps tokens + geometry and

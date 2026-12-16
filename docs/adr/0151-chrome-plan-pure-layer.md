@@ -1,4 +1,4 @@
-# ADR 0150 — Chrome plan in the pure layer (addendum to ADR 0145)
+# ADR 0151 — Chrome plan in the pure layer (addendum to ADR 0145)
 
 Status: Accepted (refactor, no behaviour change). Addendum to ADR 0145's
 "Platform adapters" section. Supersedes nothing.

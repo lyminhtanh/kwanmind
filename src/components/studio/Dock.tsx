@@ -27,7 +27,7 @@ interface Props {
   onCollapsedChange?: (collapsed: boolean) => void;
   wide900?: boolean;
   zoomLevel?: number;
-  /** ADR 0150 pure chrome plan; when present it owns the mode×form-factor rows below. */
+  /** ADR 0151 pure chrome plan; when present it owns the mode×form-factor rows below. */
   dockPlan?: ChromeDockPlan;
   onGuide?: () => void;
   guideOpen?: boolean;

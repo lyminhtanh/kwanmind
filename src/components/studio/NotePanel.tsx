@@ -10,31 +10,12 @@ import type { TopicIconId } from "@/lib/topic-icon-paths";
 
 const GROUPS_KEY = "kwanmind.railGroups";
 import {normalizeExternalUrl} from "@/lib/parse";
-import {type AttachmentRef} from "@/lib/node-media";
+import type { NotePanelModel, NotePanelRow } from "@/lib/note-panel";
 import { type Recurrence, dueQuickPicks, isValidDueDate, localTodayISO } from "@/lib/due";
 
-export interface AsideRow {
-  id: number;
-  text: string;
-  level: number;
-  depth: number;
-  active: boolean;
-}
+export type AsideRow = NotePanelRow;
 
-interface Props {
-  t: StudioStrings;
-  className?: string;
-  style?: CSSProperties;
-  crumbs: string[];
-  /** Topic ids aligned with `crumbs` (host-built); enables crumb jump. Last/current has no jump. */
-  crumbIds?: number[];
-  selectedLevel: number;
-  selectedIsRoot: boolean;
-  parentLevel: number;
-  definition: string;
-  curLang: string;
-  langs: string[];
-  rows: AsideRow[];
+export interface NotePanelActions {
   onLevelChange: (level: number) => void;
   onDefinitionFocus: () => void;
   onDefinitionBlur: () => void;
@@ -43,112 +24,53 @@ interface Props {
   onLangChange: (lang: string) => void;
   onJump: (id: number) => void;
   onClose: () => void;
-  locked?: boolean;
-  iconValue?: TopicIconId | null;
-  iconLabels?: Record<TopicIconId, string>;
   onPickIcon?: (id: TopicIconId) => void;
   onRemoveIcon?: () => void;
-  shapeValue?: TopicShape | null;
-  shapeLabels?: Record<TopicShape, string>;
-  /** ADR 0110: "Default" label naming the active preset it follows. */
-  shapeDefaultLabel?: string;
   onPickShape?: (id: TopicShape) => void;
   onRemoveShape?: () => void;
-  colorValue?: TopicColor | null;
-  colorLabels?: Record<TopicColor, string>;
   onPickColor?: (id: TopicColor) => void;
   onRemoveColor?: () => void;
   onApplyColorToBranch?: () => void;
-  externalUrl?: string | null;
   onExternalUrlChange?: (value: string) => void;
-  dueValue?: string | null;
   onDueChange?: (value: string | null) => void;
-  /** ADR 0096: plain topic due is a neutral milestone date. */
-  dueIsMilestone?: boolean;
-  rptValue?: Recurrence | null;
   onRptChange?: (value: Recurrence | null) => void;
-  /** ADR 0045 amend: non-task (non-root) topics get an explanatory due note + make-task action instead of a hidden due group. */
-  onMakeTask?: () => void;
-  imageUrl?: string | null;
-  imageOverBudget?: boolean;
   onAttachImage?: (file: File) => void;
   onRemoveImage?: () => void;
-  attachments?: AttachmentRef[];
-  attachmentUrls?: Record<string, string>;
   onAttachFile?: (file: File) => void;
   onRemoveAttachment?: (id: string) => void;
+}
+
+export interface NotePanelLabels {
+  iconLabels?: Record<TopicIconId, string>;
+  shapeLabels?: Record<TopicShape, string>;
+  /** ADR 0110: "Default" label naming the active preset it follows. */
+  shapeDefaultLabel?: string;
+  colorLabels?: Record<TopicColor, string>;
+}
+
+// ADR 0150: selection -> view-model derivation lives in src/lib/note-panel.ts;
+// this Props is the seam: derived model + intent actions + labels + presentation.
+interface Props {
+  t: StudioStrings;
+  className?: string;
+  style?: CSSProperties;
+  model: NotePanelModel;
+  actions: NotePanelActions;
+  labels?: NotePanelLabels;
+  locked?: boolean;
   resizeHandle?: ReactNode;
   sheetHandle?: ReactNode;
   readAloud?: { label: string; speaking?: boolean; paused?: boolean; pauseSupported?: boolean; pauseLabel?: string; onToggle: () => void; onPauseToggle?: () => void; rate?: number; rates?: readonly number[]; onRate?: (rate: number) => void; speedLabel?: string; speedTitle?: string } | null;
   studyToggles?: { id: string; label: string; desc?: string; pressed: boolean; onToggle: () => void }[];
   studyLoadError?: string | null;
   onStudyRetry?: () => void;
-  definitionEmptyWarning?: string | null;
-  definitionOtherLang?: string | null;
-  definitionOtherLangName?: string | null;
 }
 
-export function NotePanel({
-  t,
-  className = "",
-  style,
-  crumbs,
-  crumbIds,
-  selectedLevel,
-  selectedIsRoot,
-  parentLevel,
-  definition,
-  curLang,
-  langs,
-  rows,
-  onLevelChange,
-  onDefinitionFocus,
-  onDefinitionBlur,
-  onDefinitionChange,
-  onDefinitionKeyDown,
-  onLangChange,
-  onJump,
-  onClose,
-  locked = false,
-  iconValue = null,
-  iconLabels,
-  onPickIcon,
-  onRemoveIcon,
-  shapeValue = null,
-  shapeLabels,
-  shapeDefaultLabel,
-  onPickShape,
-  onRemoveShape,
-  colorValue = null,
-  colorLabels,
-  onPickColor,
-  onRemoveColor,
-  onApplyColorToBranch,
-  externalUrl = null,
-  onExternalUrlChange,
-  dueValue = null,
-  rptValue = null,
-  onRptChange,
-  onDueChange,
-  dueIsMilestone,
-  imageUrl = null,
-  imageOverBudget = false,
-  onAttachImage,
-  onRemoveImage,
-  attachments = [],
-  attachmentUrls = {},
-  onAttachFile,
-  onRemoveAttachment,
-  resizeHandle,
-  sheetHandle,
-  readAloud = null,
-  studyToggles,
-  studyLoadError,
-  onStudyRetry,
-  definitionEmptyWarning,
-  definitionOtherLang,
-  definitionOtherLangName,
-}: Props) {
+export function NotePanel({ t, className = "", style, model, actions, labels, locked = false, resizeHandle, sheetHandle, readAloud = null, studyToggles, studyLoadError, onStudyRetry }: Props) {
+  const { onLevelChange, onDefinitionFocus, onDefinitionBlur, onDefinitionChange, onDefinitionKeyDown, onLangChange, onJump, onClose, onPickIcon, onRemoveIcon, onPickShape, onRemoveShape, onPickColor, onRemoveColor, onApplyColorToBranch, onExternalUrlChange, onDueChange, onRptChange, onAttachImage, onRemoveImage, onAttachFile, onRemoveAttachment } = actions;
+  const { crumbs, crumbIds, selectedLevel, selectedIsRoot, parentLevel, definition, curLang, langs, rows, iconValue, shapeValue, colorValue, externalUrl, dueValue, rptValue, dueIsMilestone, imageUrl, imageOverBudget, attachments, attachmentUrls, definitionOtherLang, definitionOtherLangName } = model;
+  const { iconLabels, shapeLabels, shapeDefaultLabel, colorLabels } = labels ?? {};
+  const definitionEmptyWarning: string | null = null;
   const [urlError, setUrlError] = useState(false);
   const [pendingMediaRemove, setPendingMediaRemove] = useState<"image" | string | null>(null);
   const [imageViewerOpen, setImageViewerOpen] = useState(false);
