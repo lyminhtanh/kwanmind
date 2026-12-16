@@ -46,7 +46,7 @@ test("ADR 0067 is present and rejects #map= output for external AI", () => {
 });
 
 test("card copy uses plain-language lead with technical terms in parentheses (ADR 0067 decision 6)", () => {
-  const strings = read("src/components/studio/strings.ts");
+  const strings = read("src/components/studio/strings-export.ts");
   for (const needle of [
     "Chép câu lệnh này dán vào ChatGPT/Claude",
     "Copy this prompt into ChatGPT/Claude",
@@ -72,7 +72,7 @@ test("card copy uses plain-language lead with technical terms in parentheses (AD
 });
 
 test("EU round-2 flow-21: paste toggle != Preview, empty Preview explains, copy failure shows prompt by hand", () => {
-  const strings = read("src/components/studio/strings.ts");
+  const strings = read("src/components/studio/strings-export.ts");
   for (const needle of [
     "Dán đoạn mã AI ngoài trả về",
     "Paste code the external AI returned",
@@ -124,7 +124,7 @@ test("AI paste variants that real chatbots emit still import (repro)", () => {
 });
 
 test("EU round-5 flow-21 point-5: destination folder picker in external-AI card, duplicate-name warning in preview (non-blocking)", () => {
-  const strings = read("src/components/studio/strings.ts");
+  const strings = read("src/components/studio/strings-export.ts");
   for (const needle of ["Thư mục đích", "Destination folder", "đã có trong thư mục này", "already exists in this folder"]) assert.ok(strings.includes(needle), `missing copy: ${needle}`);
   const panel = read("src/components/studio/JsonPanel.tsx");
   assert.match(panel, /data-testid="extai-dest-folder"/);
