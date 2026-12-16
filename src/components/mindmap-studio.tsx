@@ -4749,6 +4749,10 @@ export function MindmapStudio() {
                 onPointerUp={onStagePointerEnd}
                 onPointerCancel={onStagePointerEnd}
                 onClickCapture={(e) => {
+                  // Modal controls (Hủy/Xong…) are portal children in the
+                  // React tree — canvas click suppression for the opening
+                  // tap must not swallow their clicks.
+                  if ((e.target as HTMLElement).closest(".km-editmodal, .km-floatbar")) return;
                   if (performance.now() < suppressUntilRef.current) {
                     e.preventDefault();
                     e.stopPropagation();
