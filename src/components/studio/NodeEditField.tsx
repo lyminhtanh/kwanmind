@@ -16,15 +16,31 @@ type Props = {
   onOutdent: () => void;
   onLearnEdit: () => void;
   registerRef: (el: HTMLTextAreaElement | null) => void;
+  /** PO-T2: shared suppress-until deadline (ms, performance.now clock) set by
+   *  the opening double-tap in the studio. Blurs before it are the opening
+   *  tap's synthesized click landing on/inside the centred modal, not a
+   *  deliberate focus move — refocus instead of finishing. */
+  suppressBlurUntil?: () => number;
   /** Canvas zoom: below 0.3 the 2-column grid would make each button
    *  <48px wide on screen, so the actions stack in 1 column. */
   zoom?: number;
 };
 
-export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChange, onFinish, onCancel, onSplit, onCommitSibling, onCommitChild, onIndent, onOutdent, onLearnEdit, registerRef, zoom = 1 }: Props) {
+export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChange, onFinish, onCancel, onSplit, onCommitSibling, onCommitChild, onIndent, onOutdent, onLearnEdit, registerRef, zoom = 1, suppressBlurUntil }: Props) {
   const composingRef = useRef(false);
-  // eslint-disable-next-line react-hooks/purity -- event timestamp, not render output
-  const mountedAtRef = useRef(performance.now());
+  // PO-T2: a real pointerdown on an action button marks deliberate intent;
+  // a delayed synthesized click (no preceding pointerdown here) inside the
+  // shared suppress window is swallowed instead of finishing/cancelling.
+  const deliberateRef = useRef(false);
+  const armDeliberate = (e: React.PointerEvent) => { deliberateRef.current = true; e.preventDefault(); e.stopPropagation(); };
+  const guardedClick = (fn: () => void) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const deliberate = deliberateRef.current;
+    deliberateRef.current = false;
+    if (!deliberate && suppressBlurUntil && performance.now() < suppressBlurUntil()) { e.preventDefault(); return; }
+    onLearnEdit();
+    fn();
+  };
   // ADR 0146: above 100% zoom the editor counter-scales (1/zoom at natural
   // 100% width) so screen size stays constant instead of ballooning/clipping.
   const counter = zoom > 1 ? { transform: `scale(${1 / zoom})`, transformOrigin: "0 0" } : undefined;
@@ -40,14 +56,12 @@ export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChan
         aria-label={ariaLabel}
         onChange={(e) => onDraftChange(e.target.value, e.currentTarget)}
         onBlur={(e) => {
-          // tapfix 2026-12-16: ignore an early blur (<500ms after mount)
-          // caused by the synthesized click of the opening double-tap,
-          // not a deliberate user focus move — refocus instead of finish.
-          // ADR 0153: with the modal centred, that synthesized click can
-          // land ON a modal button (relatedTarget = button) — the button
-          // exception must not finish here either; a deliberate button tap
-          // still dispatches its click after pointerup.
-          if (performance.now() - mountedAtRef.current < 500 && e.isTrusted) {
+          // tapfix 2026-12-16 / PO-T2: ignore blur while the shared
+          // suppress-until deadline from the opening double-tap is active
+          // (the synthesized click may be delayed ~400ms and land ON a modal
+          // button — no button exception); refocus instead of finish. A
+          // deliberate button tap still dispatches its click after pointerup.
+          if (e.isTrusted && performance.now() < (suppressBlurUntil?.() ?? 0)) {
             e.preventDefault();
             e.currentTarget.focus();
             return;
@@ -97,10 +111,10 @@ export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChan
         }}
       />
       <span style={counter} className={zoom > 0 && zoom < 0.3 ? "km-edit-actions km-edit-actions-stack" : "km-edit-actions"}>
-        <button type="button" className="km-edit-btn km-edit-btn-child" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCommitChild(); }}>{labels.addChild}</button>
-        {nodeId !== 1 ? <button type="button" className="km-edit-btn km-edit-btn-sibling" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCommitSibling(); }}>{labels.addSibling}</button> : null}
-        <button type="button" className="km-edit-btn km-edit-btn-done" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onFinish(); }}>{labels.done}</button>
-        <button type="button" className="km-edit-btn km-edit-btn-cancel" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onClick={(e) => { e.stopPropagation(); onLearnEdit(); onCancel(); }}>{labels.cancel}</button>
+        <button type="button" className="km-edit-btn km-edit-btn-child" onPointerDown={armDeliberate} onClick={guardedClick(onCommitChild)}>{labels.addChild}</button>
+        {nodeId !== 1 ? <button type="button" className="km-edit-btn km-edit-btn-sibling" onPointerDown={armDeliberate} onClick={guardedClick(onCommitSibling)}>{labels.addSibling}</button> : null}
+        <button type="button" className="km-edit-btn km-edit-btn-done" onPointerDown={armDeliberate} onClick={guardedClick(onFinish)}>{labels.done}</button>
+        <button type="button" className="km-edit-btn km-edit-btn-cancel" onPointerDown={armDeliberate} onClick={guardedClick(onCancel)}>{labels.cancel}</button>
       </span>
     </>
   );

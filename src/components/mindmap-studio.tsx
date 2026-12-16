@@ -2373,6 +2373,11 @@ export function MindmapStudio() {
         // land on the fresh editor and close it. Suppress that click via
         // suppressUntilRef and let NodeEditField's mount-blur guard absorb
         // any early blur.
+        // PO-T1: preventDefault on the opening pointerdown kills the
+        // synthesized (ghost) click at source; the scrim swallow below is
+        // aligned to the same shared 800ms suppressUntil deadline as a
+        // backstop for browsers that still dispatch a delayed click.
+        e.preventDefault();
         // eslint-disable-next-line react-hooks/purity -- event timestamp, not render
         suppressUntilRef.current = performance.now() + 800;
         editScrimSwallowOnceRef.current = true;
@@ -4646,10 +4651,14 @@ export function MindmapStudio() {
                 onPointerUp={onStagePointerEnd}
                 onPointerCancel={onStagePointerEnd}
                 onClickCapture={(e) => {
-                  // Centred edit modal (ADR 0153): the opening double-tap's
-                  // synthesized click can land ON a modal button under the
-                  // tap point — swallow scrim clicks while suppression from
-                  // that same tap is active; deliberate later clicks pass.
+                  // Centred edit modal (ADR 0153 / PO-T1): the opening
+                  // double-tap's synthesized click can land ON a modal
+                  // button under the tap point (possibly delayed ~400ms).
+                  // SuppressUntil beats the .km-editmodal exemption inside
+                  // the shared 800ms window — exempt only after it. The
+                  // swallow is one-shot: a deliberate pointerdown on a modal
+                  // button (scrim onPointerDown clears the flag) makes the
+                  // following click pass, so fast Hủy/Xong taps still work.
                   if (editScrimSwallowOnceRef.current && performance.now() < suppressUntilRef.current && (e.target as HTMLElement).closest(".km-editmodal-scrim")) {
                     editScrimSwallowOnceRef.current = false;
                     e.preventDefault();
@@ -4658,7 +4667,8 @@ export function MindmapStudio() {
                   }
                   // Modal controls (Hủy/Xong…) are portal children in the
                   // React tree — canvas click suppression for the opening
-                  // tap must not swallow their clicks.
+                  // tap must not swallow their clicks (after the window,
+                  // or once the scrim swallow above has been spent).
                   if ((e.target as HTMLElement).closest(".km-editmodal, .km-floatbar")) return;
                   if (performance.now() < suppressUntilRef.current) {
                     e.preventDefault();
@@ -4928,7 +4938,7 @@ export function MindmapStudio() {
                                 <>
                                   <span>{textOf(n)}</span>
                                   {createPortal(
-                                    <div className="km-editmodal-scrim" role="dialog" aria-modal="true" aria-label={t.editTopic} onPointerDown={(e) => e.stopPropagation()}>
+                                    <div className="km-editmodal-scrim" role="dialog" aria-modal="true" aria-label={t.editTopic} onPointerDown={(e) => { if ((e.target as HTMLElement).closest(".km-editmodal button")) editScrimSwallowOnceRef.current = false; e.stopPropagation(); }} onClick={(e) => { if (editScrimSwallowOnceRef.current && performance.now() < suppressUntilRef.current) { editScrimSwallowOnceRef.current = false; e.preventDefault(); e.stopPropagation(); } }}>
                                       <div className="km-editmodal">
                                         <NodeEditField
                                           nodeId={n.id}
@@ -4945,6 +4955,7 @@ export function MindmapStudio() {
                                           onOutdent={() => { guardFinishing(); commitEditOutdent(); }}
                                           onLearnEdit={() => { learnHint("edit"); }}
                                           zoom={1}
+                                          suppressBlurUntil={() => suppressUntilRef.current}
                                           registerRef={(el) => { editRef.current = el; if (el) resizeEdit(el); }}
                                         />
                                       </div>
@@ -4968,6 +4979,7 @@ export function MindmapStudio() {
                                 onOutdent={() => { guardFinishing(); commitEditOutdent(); }}
                                 onLearnEdit={() => { learnHint("edit"); }}
                                 zoom={zoomLevel}
+                                suppressBlurUntil={() => suppressUntilRef.current}
                                 registerRef={(el) => { editRef.current = el; if (el) resizeEdit(el); }}
                               />
                               )
