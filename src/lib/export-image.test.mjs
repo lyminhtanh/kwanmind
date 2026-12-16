@@ -58,6 +58,32 @@ test("topic text is XML-escaped and labels truncate with an ellipsis", () => {
   assert.ok(long.endsWith("…"));
 });
 
+test("truncateLabel slices on grapheme clusters, not UTF-16 units (emoji at boundary)", () => {
+  const emoji = "😀"; // surrogate pair: 2 UTF-16 units, 1 grapheme
+  // Emoji starts at UTF-16 index 24, so slice(0, 25) would keep only its
+  // high surrogate. Grapheme slicing keeps it whole as grapheme 25.
+  const text = "a".repeat(24) + emoji + "bcdefghij";
+  const out = truncateLabel(text);
+  assert.equal(out, "a".repeat(24) + emoji + "…");
+  assert.equal(Array.from(out).length, 26);
+});
+
+test("truncateLabel keeps decomposed Vietnamese combining marks whole", () => {
+  const eCircumAcute = "e\u0302\u0301"; // "ế" decomposed: base + 2 combining marks, 1 grapheme
+  // 20 graphemes but 60 UTF-16 units: fits max=26 graphemes, must not truncate.
+  const fits = eCircumAcute.repeat(20);
+  assert.equal(truncateLabel(fits), fits);
+  // At the boundary the full base+marks sequence is grapheme 25 and stays intact.
+  const atBoundary = "a".repeat(24) + eCircumAcute + "bcdefghij";
+  assert.equal(truncateLabel(atBoundary), "a".repeat(24) + eCircumAcute + "…");
+});
+
+test("truncateLabel keeps a ZWJ emoji sequence whole at the boundary", () => {
+  const family = "👨‍👩‍👧‍👦"; // ZWJ sequence: 1 grapheme, many UTF-16 units
+  const text = "a".repeat(24) + family + "bcdefghij";
+  assert.equal(truncateLabel(text), "a".repeat(24) + family + "…");
+});
+
 test("a topic icon draws its paths, shifts text right 22px and truncates 3 chars sooner", () => {
   const state = autoLayout(sampleState(), 3);
   // Node 2 (Miền Bắc) carries the ADR 0103 flag icon in the sample; clear it for the baseline.
