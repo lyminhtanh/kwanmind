@@ -18,16 +18,16 @@ test("sanitize accepts image/pdf, rejects unsafe", () => {
 });
 test("attachments round-trip as at, cap 10/topic, invalid dropped+reported", () => {
   const { state, skippedAttachments } = parseMindmapDetailed(file([goodAt, imgAt, { ...goodAt, i: "bad", r: "x.pdf" }]));
-  assert.equal(skippedAttachments.length, 1);
+  assert.deepEqual(skippedAttachments, [{ path: "R/K", ref: "x.pdf" }]);
   const kid = state.nodes.find((n) => n.text.en === "K");
   assert.equal(kid.attachments.length, 2);
   const out = serializeMindmap(state, "en").file.root.c[0];
   assert.deepEqual(out.at, [goodAt, imgAt]);
   assert.ok(!JSON.stringify(out).includes("base64"));
-  const many = Array.from({ length: ATTACHMENTS_MAX_PER_TOPIC + 2 }, (_, i) => ({ ...goodAt, i: `a-${i}`, r: `att-00000000000000${i}.pdf`, h: String(i).repeat(64) }));
+  const many = Array.from({ length: ATTACHMENTS_MAX_PER_TOPIC + 2 }, (_, i) => ({ ...goodAt, i: `a-${i}`, r: `att-00000000000000${i}.pdf`, h: "b".repeat(64) }));
   const r2 = parseMindmapDetailed(file(many));
   assert.equal(r2.state.nodes.find((n) => n.text.en === "K").attachments.length, ATTACHMENTS_MAX_PER_TOPIC);
-  assert.equal(r2.skippedAttachments.length, 2);
+  assert.deepEqual(r2.skippedAttachments, many.slice(ATTACHMENTS_MAX_PER_TOPIC).map((a) => ({ path: "R/K", ref: a.r })));
 });
 test("add/removeAttachment enforce cap and dedupe ids", () => {
   const { state } = parseMindmapDetailed(file([goodAt]));
