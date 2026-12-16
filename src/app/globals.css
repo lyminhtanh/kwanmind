@@ -1439,9 +1439,7 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
    welcome become low sheets above the dock, never over the canvas centre.
    Edit modal is centred in the visual viewport with hint chips hidden. */
 @media (max-width: 720px) {
-  html:not(.easy-read) .km-dock { flex-wrap: nowrap; justify-content: center; }
-  html:not(.easy-read) .km-dock .km-zoomstep { display: none; }
-  html:not(.easy-read) .km-dock .km-scaleval-btn { display: none; }
+  html:not(.easy-read) .km-dock { flex-wrap: nowrap; justify-content: center; gap: calc(var(--space-xs) / 2); padding-inline: calc(var(--space-xs) / 2); }
   html:not(.easy-read) .km-dock-undo { order: 1; } html:not(.easy-read) .km-dock-redo { order: 2; }
   html:not(.easy-read) .km-dock > .km-seg { order: 3; flex: none; }
   html:not(.easy-read) .km-dock-guide { order: 4; margin-left: 0; }
@@ -1450,6 +1448,9 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
   html:not(.easy-read) .km-dock-expand .km-docklab { display: inline; }
   .km-ob-card { bottom: calc(var(--control-min) * 2 + var(--space-md) + env(safe-area-inset-bottom, 0px)); max-height: 30dvh; overflow-y: auto; }
   .km-welcome { bottom: calc(var(--control-min) * 2 + var(--space-md) + env(safe-area-inset-bottom, 0px)); max-height: 30dvh; }
+}
+@media (max-width: 480px) {
+  html:not(.easy-read) .km-dock-guide .km-docklab { display: none; }
 }
 .km-main:has(.km-editmodal-scrim) .km-smartchip, .km-main:has(.km-editmodal-scrim) .km-ob-bar, html:has(.km-editmodal-scrim) .km-smartchip, html:has(.km-editmodal-scrim) .km-ob-bar { display: none; }
 

@@ -7,11 +7,16 @@
 
 Platform-agnostic rules (no Next/React detail):
 
-1. On narrow phones the clean dock is exactly **one row**: Undo / Redo / Fit /
-   Assistant / Hide. Zoom −/+ steps are not dock items in this mode (pinch
-   zoom and Fit remain); they must not push the row into a second row. Every
-   target stays ≥44px (token `--control-min`); labels yield before targets do,
-   except the dock-restore pill, which always shows its word label.
+1. On narrow phones the clean dock is exactly **one row** (Undo / Redo /
+   zoom −/Fit/+ / Assistant / Hide — ADR 0138 keeps the zoom segment).
+   The row fits 360px by keeping every cell at `--control-min` (48px) with
+   tightened gaps and icon-only Assistant/Hide labels ≤480px (aria-labels
+   stay); labels yield before targets do, except the dock-restore pill,
+   which always shows its word label. Centring the edit modal (rule 3)
+   means the opening double-tap's synthesized click can land on a modal
+   button: clicks inside the edit scrim are swallowed while the opening
+   tap's suppression window is active, and the editor's early-blur guard
+   covers button focus moves too (a deliberate button tap still clicks).
 2. The node-action floatbar must never overlap the dock: its bottom edge sits
    above the one-row dock with a token gap.
 3. Touch topic edit is a modal **centred in the visual viewport** (keyboard

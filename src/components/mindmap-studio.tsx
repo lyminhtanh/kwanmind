@@ -4644,6 +4644,15 @@ export function MindmapStudio() {
                 onPointerUp={onStagePointerEnd}
                 onPointerCancel={onStagePointerEnd}
                 onClickCapture={(e) => {
+                  // Centred edit modal (ADR 0153): the opening double-tap's
+                  // synthesized click can land ON a modal button under the
+                  // tap point — swallow scrim clicks while suppression from
+                  // that same tap is active; deliberate later clicks pass.
+                  if (performance.now() < suppressUntilRef.current && (e.target as HTMLElement).closest(".km-editmodal-scrim")) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                  }
                   // Modal controls (Hủy/Xong…) are portal children in the
                   // React tree — canvas click suppression for the opening
                   // tap must not swallow their clicks.

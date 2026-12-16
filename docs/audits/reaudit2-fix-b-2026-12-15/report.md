@@ -17,8 +17,8 @@ effects) which overrode the correct live `window.innerWidth` in the chrome
 plan — at 360px the plan still thought "desktop", rendering the wide zoom
 segment and omitting the Assistant dock button entirely. Fix: plan derives
 `narrow480`/`wide900` from `viewportWidth` (already passed correctly).
-Result: exactly one row — Undo/Redo/Fit/Assistant/Hide, all targets ≥48px,
-in-viewport at 360 and 390.
+Result: exactly one row — Undo/Redo/zoom-segment/Fit/Assistant/Hide, all targets ≥48px,
+in-viewport at 360 and 390 (tightened gaps + icon-only Assistant/Hide ≤480; ADR 0138 zoom seg kept).
 
 ![390 clean dock after](390-02-clean.png)
 
