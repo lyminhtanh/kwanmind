@@ -672,6 +672,7 @@ export function MindmapStudio() {
     moved: boolean;
   } | null>(null);
   const suppressUntilRef = useRef(0);
+  const editScrimSwallowOnceRef = useRef(false);
   const { lassoRef, lassoRect, cancelLasso, beginLasso, moveLasso, finishLasso } = useLasso();
   const [dockZoomOpen, setDockZoomOpen] = useState(false);
   // Dock/palette zoom keeps the stage centre fixed in world coordinates
@@ -2374,6 +2375,7 @@ export function MindmapStudio() {
         // any early blur.
         // eslint-disable-next-line react-hooks/purity -- event timestamp, not render
         suppressUntilRef.current = performance.now() + 800;
+        editScrimSwallowOnceRef.current = true;
         beginEditTopic(node.id);
         return;
       }
@@ -3838,7 +3840,7 @@ export function MindmapStudio() {
             : "30dvh";
 
 
-  const chromeFull = chromePlan({ easyRead, viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024, view, presentation: !!presentation, sharedMap: !!sharedMap, mini: focusMode, hasCrumbs: crumbs.length > 0, stageWidth: stageView.w, narrow480, wide900: !narrow });
+  const chromeFull = chromePlan({ easyRead, viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024, view, presentation: !!presentation, sharedMap: !!sharedMap, mini: focusMode, hasCrumbs: crumbs.length > 0, stageWidth: stageView.w });
   // ADR 0104 slice 6: edge-card screen positions (stage coords), shifted off
   // the minimap / floatbar / mobile breadcrumb boxes when they would collide.
   const edgeCardPlaces: { card: EdgeCard; left: number; top: number }[] = (() => {
@@ -4644,6 +4646,16 @@ export function MindmapStudio() {
                 onPointerUp={onStagePointerEnd}
                 onPointerCancel={onStagePointerEnd}
                 onClickCapture={(e) => {
+                  // Centred edit modal (ADR 0153): the opening double-tap's
+                  // synthesized click can land ON a modal button under the
+                  // tap point — swallow scrim clicks while suppression from
+                  // that same tap is active; deliberate later clicks pass.
+                  if (editScrimSwallowOnceRef.current && performance.now() < suppressUntilRef.current && (e.target as HTMLElement).closest(".km-editmodal-scrim")) {
+                    editScrimSwallowOnceRef.current = false;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                  }
                   // Modal controls (Hủy/Xong…) are portal children in the
                   // React tree — canvas click suppression for the opening
                   // tap must not swallow their clicks.

@@ -43,7 +43,11 @@ export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChan
           // tapfix 2026-12-16: ignore an early blur (<500ms after mount)
           // caused by the synthesized click of the opening double-tap,
           // not a deliberate user focus move — refocus instead of finish.
-          if (performance.now() - mountedAtRef.current < 500 && e.isTrusted && !(e.relatedTarget instanceof HTMLElement && e.relatedTarget.closest("button"))) {
+          // ADR 0153: with the modal centred, that synthesized click can
+          // land ON a modal button (relatedTarget = button) — the button
+          // exception must not finish here either; a deliberate button tap
+          // still dispatches its click after pointerup.
+          if (performance.now() - mountedAtRef.current < 500 && e.isTrusted) {
             e.preventDefault();
             e.currentTarget.focus();
             return;
