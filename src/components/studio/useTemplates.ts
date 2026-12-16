@@ -2,7 +2,7 @@
 
 import type { Dispatch, SetStateAction } from "react";
 import type { MapState, Topic } from "@/lib/types";
-import { addLibraryEntry, withActiveState } from "@/lib/mindmap";
+import { addEntry } from "@/lib/library-flush";
 import {type LibraryState} from "@/lib/library";
 import type { WelcomeSeen } from "@/lib/welcome";
 import {
@@ -36,7 +36,6 @@ const createMapFromTemplate = async (templateId: string) => {
   if (!entry_meta) return false;
   const body = await loadTemplateBody(templateId);
   const { buildMapStateFromTemplate } = await import("@/lib/templates/build");
-  const flushed = withActiveState(lib, map, Date.now());
   const entry = {
     id: newMapId(),
     name: entry_meta.name[ui],
@@ -44,7 +43,7 @@ const createMapFromTemplate = async (templateId: string) => {
     state: buildMapStateFromTemplate(body, ui),
     folderId: null,
   };
-  setLibEdited(addLibraryEntry(flushed, entry));
+  setLibEdited(addEntry({ lib, map, activeUpdatedAt: 0 }, entry, { updatedAt: Date.now() }));
   markWelcome("acted");
   return true;
   } catch {
@@ -73,7 +72,6 @@ const createMapFromUserTemplate = (templateId: string) => {
   const tpl = userTemplates.find((x) => x.id === templateId);
   if (!tpl) return false;
   try {
-    const flushed = withActiveState(lib, map, Date.now());
     const entry = {
       id: newMapId(),
       name: tpl.name,
@@ -81,7 +79,7 @@ const createMapFromUserTemplate = (templateId: string) => {
       state: buildMapStateFromUserTemplate(tpl, ui),
       folderId: null,
     };
-    setLibEdited(addLibraryEntry(flushed, entry));
+    setLibEdited(addEntry({ lib, map, activeUpdatedAt: 0 }, entry, { updatedAt: Date.now() }));
     markWelcome("acted");
     return true;
   } catch {
