@@ -20,6 +20,7 @@ Bản copy trong `.skills/` để skills đi theo repo tới bất kỳ máy nà
 | `to-spec` | `~/.agents/skills/to-spec` | Tổng hợp hội thoại thành spec đăng lên issue tracker |
 | `implement` | `~/.agents/skills/implement` | Triển khai công việc theo spec/ticket đã có |
 | `tdd` | `~/.agents/skills/tdd` | Phát triển test-first (red-green-refactor), gồm test cho pure map rules trong `src/lib/mindmap.test.mjs` |
+| `collect-skills-into-projects` | `~/.kiro/crew/skills/collect-skills-into-projects` | Gom kỹ năng đã dùng vào dự án để mang sang máy khác (quy trình vendor chính skill này) |
 
 ## Cài đặt trên máy mới
 
@@ -33,6 +34,7 @@ cp -r .skills/po-agent-loop-adr       ~/.kiro/crew/skills/
 cp -r .skills/wireframe               ~/.kiro/crew/skills/
 cp -r .skills/frontend-design-workflow ~/.kiro/crew/skills/
 cp -r .skills/babysit                 ~/.kiro/crew/skills/
+cp -r .skills/collect-skills-into-projects ~/.kiro/crew/skills/
 
 # ~/.agents/skills
 cp -r .skills/grill-with-docs         ~/.agents/skills/
