@@ -43,7 +43,7 @@ export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChan
           // tapfix 2026-12-16: ignore an early blur (<500ms after mount)
           // caused by the synthesized click of the opening double-tap,
           // not a deliberate user focus move — refocus instead of finish.
-          if (performance.now() - mountedAtRef.current < 500 && !(e.relatedTarget instanceof HTMLElement && e.relatedTarget.closest("button"))) {
+          if (performance.now() - mountedAtRef.current < 500 && e.isTrusted && !(e.relatedTarget instanceof HTMLElement && e.relatedTarget.closest("button"))) {
             e.preventDefault();
             e.currentTarget.focus();
             return;

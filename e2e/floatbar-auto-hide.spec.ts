@@ -88,6 +88,9 @@ test("mobile 360px: tap node shows floatbar, tap empty canvas hides it, ⋯ menu
   await expect(bar).toHaveCount(0);
   await page.keyboard.press("Escape");
 
+  // tapfix: rapid synthetic taps now synchronously double-tap-open the
+  // editor (by design); space this re-tap past the 800ms double-tap window.
+  await page.waitForTimeout(850);
   await tapNode("2");
   await expect(bar).toBeVisible();
 });
