@@ -672,6 +672,7 @@ export function MindmapStudio() {
     moved: boolean;
   } | null>(null);
   const suppressUntilRef = useRef(0);
+  const editScrimSwallowOnceRef = useRef(false);
   const { lassoRef, lassoRect, cancelLasso, beginLasso, moveLasso, finishLasso } = useLasso();
   const [dockZoomOpen, setDockZoomOpen] = useState(false);
   // Dock/palette zoom keeps the stage centre fixed in world coordinates
@@ -2374,6 +2375,7 @@ export function MindmapStudio() {
         // any early blur.
         // eslint-disable-next-line react-hooks/purity -- event timestamp, not render
         suppressUntilRef.current = performance.now() + 800;
+        editScrimSwallowOnceRef.current = true;
         beginEditTopic(node.id);
         return;
       }
@@ -4648,7 +4650,8 @@ export function MindmapStudio() {
                   // synthesized click can land ON a modal button under the
                   // tap point — swallow scrim clicks while suppression from
                   // that same tap is active; deliberate later clicks pass.
-                  if (performance.now() < suppressUntilRef.current && (e.target as HTMLElement).closest(".km-editmodal-scrim")) {
+                  if (editScrimSwallowOnceRef.current && performance.now() < suppressUntilRef.current && (e.target as HTMLElement).closest(".km-editmodal-scrim")) {
+                    editScrimSwallowOnceRef.current = false;
                     e.preventDefault();
                     e.stopPropagation();
                     return;
