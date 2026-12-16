@@ -3571,6 +3571,8 @@ export function MindmapStudio() {
   // ADR 0061: floatbar text labels are full-length on wide screens (wider than
   // the old per-button estimate), so measure the real bar width and use it for
   // placement; at <=480px labels are hidden, leaving the icon-only bar.
+  const [fbDockLift, setFbDockLift] = useState(0);
+  const fbDockLiftRef = useRef(0);
   const fbRef = useRef<HTMLDivElement | null>(null);
   const [fbMeas, setFbMeas] = useState<{ key: string; w: number; h: number }>({ key: "", w: 0, h: 0 });
   const fbKey = `${selTopic?.id ?? ""}:${floatCount}:${ui}:${narrow480 ? 1 : 0}`;
@@ -3609,8 +3611,6 @@ export function MindmapStudio() {
   // tapfix 2026-12-16: floatbar must stay above the fixed bottom dock.
   // Measure screen px from stage bottom up to the dock top (+8px margin);
   // 0 when no dock overlays the stage (e.g. hidden).
-  const [fbDockLift, setFbDockLift] = useState(0);
-  const fbDockLiftRef = useRef(0);
   const fbMeasured = fbMeas.key === fbKey && fbMeas.w > 0;
   const fbEstW = fbMeasured ? fbMeas.w : floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
   const fbEstH = fbMeasured ? fbMeas.h : fbButton + 26;
