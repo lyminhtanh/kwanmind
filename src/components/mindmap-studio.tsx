@@ -3449,7 +3449,7 @@ export function MindmapStudio() {
     if (obHydrated && obEligible && obState.step === "idle") void runObEvent({ type: "START" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [obHydrated, obEligible, obState]);
-  const showWelcome = !sharedRecipientVisit && !welcomeSeen && !obActive && view === "map" && !focusMode && !presentation && !railShown && !recentChangesOpen;
+  const showWelcome = !sharedRecipientVisit && !welcomeSeen && !obActive && view === "map" && !focusMode && !presentation && !railShown && !recentChangesOpen && !morePage;
 
   const selTopic = selected;
   const ctxTopic = ctxMenu ? getTopic(map, ctxMenu.id) : undefined;
@@ -4308,14 +4308,11 @@ export function MindmapStudio() {
                       <span className="km-togrow-main"><span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="text" size={18} /></span><span className="km-togrow-label">{t.easyRead}</span><span className="km-togrow-desc">{t.easyReadDesc}</span></span>
                       <span aria-hidden="true" className={`km-togglepill${easyRead ? " on" : ""}`}>{easyRead ? t.easyReadOn : t.easyReadOff}</span>
                     </button>
-                    {/* Trình bày already lives in the header ≥721px — no duplicate
-                        there (audit A-desktop #4); ≤480px the header hides it, so
-                        the ⋯ row is its only entry and stays. */}
-                    {narrow480 ? (
-                      <button role="menuitem" data-testid="more-present" onClick={() => { closeMore(); enterPresentation(); }}>
-                        <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="present" size={18} /></span>{t.present}
-                      </button>
-                    ) : null}
+                    {/* Present row is part of the locked clean-mode ⋯ contents
+                        (GLOSSARY Chế độ gọn / ADR 0145), alongside the header button. */}
+                    <button role="menuitem" data-testid="more-present" onClick={() => { closeMore(); enterPresentation(); }}>
+                      <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="present" size={18} /></span>{t.present}
+                    </button>
                     <button role="menuitem" data-testid="more-clean-theme" aria-haspopup="dialog" title={t.cleanThemeMenu} onClick={() => { closeMore(); setThemeModalOpen(true); }}>
                       <span className="km-menuitemicon" aria-hidden="true"><HeaderIcon id="display" size={18} /></span>{t.cleanThemeMenu}
                     </button>
