@@ -23,6 +23,8 @@ type Props = {
 
 export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChange, onFinish, onCancel, onSplit, onCommitSibling, onCommitChild, onIndent, onOutdent, onLearnEdit, registerRef, zoom = 1 }: Props) {
   const composingRef = useRef(false);
+  // eslint-disable-next-line react-hooks/purity -- event timestamp, not render output
+  const mountedAtRef = useRef(performance.now());
   // ADR 0146: above 100% zoom the editor counter-scales (1/zoom at natural
   // 100% width) so screen size stays constant instead of ballooning/clipping.
   const counter = zoom > 1 ? { transform: `scale(${1 / zoom})`, transformOrigin: "0 0" } : undefined;
@@ -37,7 +39,17 @@ export function NodeEditField({ nodeId, ariaLabel, editText, labels, onDraftChan
         value={editText}
         aria-label={ariaLabel}
         onChange={(e) => onDraftChange(e.target.value, e.currentTarget)}
-        onBlur={onFinish}
+        onBlur={(e) => {
+          // tapfix 2026-12-16: ignore an early blur (<500ms after mount)
+          // caused by the synthesized click of the opening double-tap,
+          // not a deliberate user focus move — refocus instead of finish.
+          if (performance.now() - mountedAtRef.current < 500 && !(e.relatedTarget instanceof HTMLElement && e.relatedTarget.closest("button"))) {
+            e.preventDefault();
+            e.currentTarget.focus();
+            return;
+          }
+          onFinish();
+        }}
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
         onCompositionStart={() => { composingRef.current = true; }}

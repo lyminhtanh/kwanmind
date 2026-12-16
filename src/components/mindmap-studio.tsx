@@ -21,7 +21,7 @@ import { loadShareList } from "@/lib/share-list";
 import {childrenOf, hiddenDescendantCount, getTopic, treeNavTarget, visibleNavTarget, topicSubtreeText} from "@/lib/tree";
 import {setTopicImage, addAttachment, removeAttachment} from "@/lib/node-media";
 import {normalizeTopicColor, topicColorDimmedIds, type TopicColor} from "@/lib/topic-color";
-import { boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, fitView, MANUAL_MIN_ZOOM, clampManualZoom, stepManualZoom, isOverviewZoom } from "@/lib/fit";
+import { boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, fitView, MANUAL_MIN_ZOOM, clampManualZoom, stepManualZoom } from "@/lib/fit";
 import { radialLayout } from "@/lib/radial-layout";
 import { normalizeLayoutMode, topicSize, type LayoutMode } from "@/lib/layout-mode";
 import { flattenOutline } from "@/lib/outline-flatten";
@@ -2364,32 +2364,33 @@ export function MindmapStudio() {
       pick(node.id);
       return;
     }
-    // Touch double-tap edits (QA A lỗi 1): second tap on same node within 800ms
-    // opens the editor (before the overview-zoom tap guard below); first tap only
-    // selects/drag-arms, so canvas drag after a single tap is unchanged. No
-    // distance check: at overview zoom the first tap recentres/zooms the
-    // canvas, so the same node's second tap lands far from the first tap point
-    // — the handler firing on that node element is itself the position proof.
+    // Touch double-tap edits: second tap on same node within 800ms opens
+    // the editor synchronously (before the normal pick path); first tap only
+    // selects/drag-arms. No distance check: the handler firing on that
+    // node element is itself the position proof.
     if (e.pointerType !== "mouse" && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       const nowD = e.timeStamp;
       const prevD = lastNodeTapRef.current;
       if (prevD && prevD.id === node.id && nowD - prevD.t < 800) {
         lastNodeTapRef.current = null;
         if (nodeLongPressRef.current) { clearTimeout(nodeLongPressRef.current.timer); nodeLongPressRef.current.el.classList.remove("km-lp-pending"); nodeLongPressRef.current = null; }
-        // Defer past this tap's click/pointerup: opening on pointerdown lets the
-        // synthesized click land on the fresh editor and close it again.
-        const editId = node.id;
-        setTimeout(() => beginEditTopic(editId), 80);
+        // Open SYNCHRONOUSLY on the second tap's pointerdown (tapfix
+        // 2026-12-16): the old 80ms defer let the synthesized click/blur
+        // land on the fresh editor and close it. Suppress that click via
+        // suppressUntilRef and let NodeEditField's mount-blur guard absorb
+        // any early blur.
+        // eslint-disable-next-line react-hooks/purity -- event timestamp, not render
+        suppressUntilRef.current = performance.now() + 800;
+        beginEditTopic(node.id);
         return;
       }
       lastNodeTapRef.current = { id: node.id, t: nowD, x: e.clientX, y: e.clientY };
     }
-    // ADR 0071: at overview zoom (< manual floor) a tap is jump-to-branch, not edit.
-    if (isOverviewZoom(zoomLevel) && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-      setFocusedBranchId(node.id);
-      pick(node.id);
-      return;
-    }
+    // Overview zoom (tapfix 2026-12-16, amends ADR 0071 slice): single tap
+    // is pick/select ONLY — no jump-to-branch, no zoom change (the old
+    // setFocusedBranchId recentred+zoomed and the node swelled huge).
+    // Branch focus stays via the floatbar focus button / search jump.
+    // Falls through to the normal pick/drag-arm path below.
     let dragIds: number[];
     if (e.ctrlKey || e.metaKey) {
       dragIds = pointerSelect(node.id, "toggle");
@@ -3579,17 +3580,37 @@ export function MindmapStudio() {
     const measure = () => {
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) setFbMeas({ key: fbKey, w: r.width, h: r.height });
+      // tapfix: lift the bar so its bottom clears the dock top by 8px.
+      // Measured on the rendered rect (screen px = floatbar outer px);
+      // add back the current lift to get the unlifted bottom (fixed point).
+      const dock = document.querySelector(".km-dock") as HTMLElement | null;
+      if (dock && r.height > 0) {
+        const dr = dock.getBoundingClientRect();
+        const lift = dr.height > 0 ? Math.min(800, Math.max(0, r.bottom + fbDockLiftRef.current - (dr.top - 10))) : 0;
+        if (Math.abs(lift - fbDockLiftRef.current) >= 0.25) { fbDockLiftRef.current = lift; setFbDockLift(lift); }
+      }
     };
     measure();
+    // Re-measure after the measured-size re-render settles placement
+    // (position-only changes do not fire the ResizeObserver).
+    const raf = requestAnimationFrame(() => requestAnimationFrame(measure));
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    const dockEl = document.querySelector(".km-dock");
+    if (dockEl) ro.observe(dockEl);
+    window.addEventListener("resize", measure);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("resize", measure); };
   }, [showFloatbar, floatCount, selTopic?.id, ui, narrow480, fbKey]);
   // Until the bar is measured for THIS selection it is placed from the
   // previous bar's size/estimates and can land on the selected topic,
   // swallowing the second click of a double-click edit (e2e mindmap.spec
   // editing cluster). Render it non-interactive + transparent until the
   // measurement for the current key arrives; placement then uses real size.
+  // tapfix 2026-12-16: floatbar must stay above the fixed bottom dock.
+  // Measure screen px from stage bottom up to the dock top (+8px margin);
+  // 0 when no dock overlays the stage (e.g. hidden).
+  const [fbDockLift, setFbDockLift] = useState(0);
+  const fbDockLiftRef = useRef(0);
   const fbMeasured = fbMeas.key === fbKey && fbMeas.w > 0;
   const fbEstW = fbMeasured ? fbMeas.w : floatCount * (narrow480 ? 52 : 62) + Math.max(0, floatCount - 1) * 4 + 8;
   const fbEstH = fbMeasured ? fbMeas.h : fbButton + 26;
@@ -3612,6 +3633,7 @@ export function MindmapStudio() {
     const visTop = stageView.y - Math.max(0, (stageView.h - canvasOuterH) / 2);
     const visRight = visLeft + stageView.w;
     const visBottom = visTop + stageView.h;
+    const visBottomFb = visBottom;
     // Audit C2: anchor the bar directly beside the SELECTED topic, centred
     // on it just above (fallback just below), clamped into the visible stage.
     const selCenterX = (selLeft + selRight) / 2;
@@ -3623,14 +3645,14 @@ export function MindmapStudio() {
     const belowTop = selTop + selH + gap;
     if (!hasViewport) fbTop = aboveTop;
     else if (aboveTop >= visTop) fbTop = aboveTop;
-    else if (belowTop + fbEstH <= visBottom) fbTop = belowTop;
-    else fbTop = selTop - visTop >= visBottom - (selTop + selH) ? aboveTop : belowTop;
+    else if (belowTop + fbEstH <= visBottomFb) fbTop = belowTop;
+    else fbTop = selTop - visTop >= visBottomFb - (selTop + selH) ? aboveTop : belowTop;
     if (hasViewport) {
       const loX = Math.max(0, visLeft);
       const hiX = visRight - fbEstW;
       fbLeft = hiX >= loX ? Math.min(Math.max(fbLeft, loX), hiX) : Math.max(0, fbLeft);
       const loY = Math.max(0, visTop);
-      const hiY = visBottom - fbEstH;
+      const hiY = visBottomFb - fbEstH;
       fbTop = hiY >= loY ? Math.min(Math.max(fbTop, loY), hiY) : Math.max(0, fbTop);
     } else {
       fbLeft = Math.max(0, fbLeft);
@@ -3643,8 +3665,12 @@ export function MindmapStudio() {
       fbLeft < selRight && fbLeft + fbEstW > selLeft && fbTop < selTop + selH && fbTop + fbEstH > selTop;
     if (overlapsSel) {
       const below = selTop + selH + gap;
-      fbTop = !hasViewport || below + fbEstH <= visBottom ? below : Math.max(0, selTop - fbEstH - gap);
+      fbTop = !hasViewport || below + fbEstH <= visBottomFb ? below : Math.max(0, selTop - fbEstH - gap);
     }
+    // tapfix: the off-topic flip above must never push the bar back over
+    // the dock — final clamp to the dock-clear bound wins.
+    if (hasViewport) fbTop = Math.min(fbTop, Math.max(0, visBottomFb - fbEstH));
+    fbTop = Math.max(0, fbTop - fbDockLift);
   }
   const cloudStatus: Record<string, { fileName: string; dirty: boolean }> = {};
   if (libOpen || ioOpen) {
@@ -4916,6 +4942,7 @@ export function MindmapStudio() {
                               toggleBranchFocus(n.id);
                               return;
                             }
+                            if (editing === n.id) return; // touch path already opened it
                             if (branchRoles.get(n.id) === "out") return;
                             if (locked) {
                               noteLockAttempt();
