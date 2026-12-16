@@ -9,7 +9,7 @@ import { parseStoredPomodoro } from "@/features/pomodoro/storage";
 import { applyUpsertTopics, buildMindmapContext, detectModelContext, readWebmcpEnabled, writeWebmcpEnabled, WEBMCP_TOOL_SCHEMAS } from "@/lib/webmcp";
 import dynamic from "next/dynamic";
 import type { MapState, Topic } from "@/lib/types";
-import { activeEntry, addLang, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, splitTopicAt, mergeOutlineWithPrevious, setDoneForTopics, removeTopics, addCrossLink, addLibraryEntry, isCollapsedOnlyChange, removeLibraryEntry, renameLibraryEntry, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, withActiveState, effectiveShape, presetUniformRadius, normalizePresetStampedShapes } from "@/lib/mindmap";
+import { activeEntry, addLang, addTopic, addSibling, moveTopic, outlineIndentParentId, outlineOutdentParentId, applyOutlineDrop, outlineMoveByStep, splitTopicAt, mergeOutlineWithPrevious, setDoneForTopics, removeTopics, addCrossLink, isCollapsedOnlyChange, setCollapsed, setDone, setDue, setRecurrence, setLevel, setText, setTopicIcon, setTopicShape, setTopicColor, setTopicColorForBranch, setTopicUrl, nodeRole, effectiveShape, presetUniformRadius, normalizePresetStampedShapes } from "@/lib/mindmap";
 import {autoLayout} from "@/lib/auto-layout";
 import {topDownLayout} from "@/lib/topdown-layout";
 import {balancedLayout} from "@/lib/balanced-layout";
@@ -30,7 +30,7 @@ import { serializeMindmap } from "@/lib/serialize";
 import { buildPresentationSteps, presentationVirtualState, presentationStartIndex, presentationResumeIndex, presentationNextBranchIndex, presentationStepCounter, resolvePresentationBranchRoot, shouldAutoPresentSharedMap } from "@/lib/presentation";
 import { branchHulls, progressOf, visibleTopics } from "@/lib/visibility";
 import { connectorGeometry, connectorPath, connectorLineColor, diamondPoints, labelTiltFor, subOnFillColor, starPoints, isLabelOnLine, shelfSegment, treeDepths, visibleDescendantCounts, DEFAULT_BRANCH_STYLE, resolveDepthPaint, cssRadii } from "@/lib/branch-geometry";
-import { setLibraryEntryLayout, trashLibraryEntry, restoreLibraryEntry, purgeExpiredTrash, purgeAllTrash, restoreExpiringTrash, liveEntries, setActiveLibraryEntry, MAX_LIBRARY_FOLDERS, createLibraryFolder, moveLibraryEntry, removeLibraryFolder, renameLibraryFolder, TRASH_RETENTION_MS } from "@/lib/library";
+import { purgeExpiredTrash, liveEntries, TRASH_RETENTION_MS } from "@/lib/library";
 import { foldForSearch, searchOutline } from "@/lib/outline-search";
 import { localTodayISO } from "@/lib/due";
 import {
@@ -122,6 +122,7 @@ import { OutlineView } from "./studio/OutlineView";
 import { STR, type StudioStrings, type UiLang } from "./studio/strings";
 import { useUiPrefs } from "./studio/useUiPrefs";
 import { useLibrarySession } from "./studio/useLibrarySession";
+import { switchActiveEntry, createFolder as createFolderFlushed, renameFolder as renameFolderFlushed, deleteFolder as deleteFolderFlushed, moveEntry as moveEntryFlushed, addEntry as addEntryFlushed, renameEntry as renameEntryFlushed, restoreEntry as restoreEntryFlushed, purgeEntry as purgeEntryFlushed, restoreExpiring as restoreExpiringFlushed, purgeAllTrashEntries as purgeAllTrashFlushed, toggleActiveLock, setActiveLayout, flushActive } from "@/lib/library-flush";
 import { useHints } from "./studio/useHints";
 import { Sprout } from "./studio/Sprout";
 import { NodeEditField } from "./studio/NodeEditField";
@@ -894,12 +895,9 @@ export function MindmapStudio() {
     ? childrenOf(map, 1).length === 0 ? t.noBranchesYet : t.alreadyCollapsed
     : null;
   const activeHintRefLock = activeHint?.id === "lock";
+  const flushCtx = { lib, map, activeUpdatedAt: active.updatedAt };
   const toggleLock = () => {
-    const flushed = withActiveState(lib, map, active.updatedAt);
-    setLibEdited({
-      ...flushed,
-      entries: flushed.entries.map((e) => (e.id === active.id ? { ...e, locked: !(e.locked === true) } : e)),
-    });
+    setLibEdited(toggleActiveLock(flushCtx));
     if (locked) {
       if (activeHintRefLock) learnHint("lock");
       clearLockHintPending();
@@ -917,8 +915,7 @@ export function MindmapStudio() {
   };
   const chooseMode = (m: LayoutMode) => {
     if (m !== mode) {
-      const flushed = withActiveState(lib, map, active.updatedAt);
-      setLibEdited(setLibraryEntryLayout(flushed, active.id, m));
+      setLibEdited(setActiveLayout(flushCtx, m));
       armModeHint(m);
     }
   };
@@ -1015,7 +1012,7 @@ export function MindmapStudio() {
     setHeaderSaveState("saving");
     try {
       const toSave =
-        session.map === active.state ? lib : withActiveState(lib, session.map, Date.now());
+        session.map === active.state ? lib : flushActive({ lib, map: session.map, activeUpdatedAt: active.updatedAt }, { updatedAt: Date.now() });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
       localStorage.removeItem(STORAGE_KEY_V1);
       setHeaderSaveState("saved");
@@ -1226,32 +1223,31 @@ export function MindmapStudio() {
     saveView(lib.activeId);
     if (id === lib.activeId) return;
     markWelcome("acted");
-    const flushed = withActiveState(lib, map, active.updatedAt);
-    setLibEdited(setActiveLibraryEntry(flushed, id));
+    setLibEdited(switchActiveEntry(flushCtx, id));
   };
 
   const createFolder = (): string | null => {
-    const flushed = withActiveState(lib, map, active.updatedAt);
-    if (flushed.folders.length >= MAX_LIBRARY_FOLDERS) return null;
     // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const id = globalThis.crypto?.randomUUID?.() ?? `folder-${Date.now()}`;
-    setLibEdited(createLibraryFolder(flushed, id, t.newFolder));
+    const next = createFolderFlushed(flushCtx, id, t.newFolder);
+    if (next === null) return null;
+    setLibEdited(next);
     return id;
   };
   const renameFolder = (id: string, name: string) => {
-    setLibEdited(renameLibraryFolder(withActiveState(lib, map, active.updatedAt), id, name));
+    setLibEdited(renameFolderFlushed(flushCtx, id, name));
   };
   const deleteFolder = (id: string) => {
-    setLibEdited(removeLibraryFolder(withActiveState(lib, map, active.updatedAt), id));
+    setLibEdited(deleteFolderFlushed(flushCtx, id));
   };
   const moveEntryToFolder = (entryId: string, folderId: string | null) => {
-    setLibEdited(moveLibraryEntry(withActiveState(lib, map, active.updatedAt), entryId, folderId));
+    setLibEdited(moveEntryFlushed(flushCtx, entryId, folderId));
   };
 
   const createMap = () => {
     markWelcome("acted");
     // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
-    const flushed = withActiveState(lib, map, Date.now());
+    const flushedAt = Date.now();
     const entry = {
       id: newMapId(),
       name: ui === "vi" ? "Bản đồ mới" : "New map",
@@ -1260,7 +1256,7 @@ export function MindmapStudio() {
       state: blankState(curLang),
       folderId: null,
     };
-    setLibEdited(addLibraryEntry(flushed, entry));
+    setLibEdited(addEntryFlushed(flushCtx, entry, { updatedAt: flushedAt }));
   };
 
   // External-AI import (ADR 0067): preview already validated in JsonPanel;
@@ -1282,21 +1278,18 @@ export function MindmapStudio() {
       state,
       folderId,
     };
-    const flushed = withActiveState(lib, map, active.updatedAt);
-    setLibEdited(addLibraryEntry(flushed, entry));
+    setLibEdited(addEntryFlushed(flushCtx, entry));
     ioFeedback(t.extAiSaved.replace("{name}", name), false);
     return true;
   };
 
   const renameMap = (id: string, name: string) => {
-    const flushed = withActiveState(lib, map, active.updatedAt);
-    setLibEdited(renameLibraryEntry(flushed, id, name));
+    setLibEdited(renameEntryFlushed(flushCtx, id, name));
   };
 
   const restoreMap = (id: string) => {
-    const flushed = withActiveState(lib, map, active.updatedAt);
-    const entry = flushed.entries.find((e) => e.id === id);
-    setLibEdited(restoreLibraryEntry(flushed, id));
+    const entry = lib.entries.find((e) => e.id === id);
+    setLibEdited(restoreEntryFlushed(flushCtx, id));
     setTrashToast(null);
     setPomodoroToast(t.restoredToast.replace("{name}", entry?.name ?? ""));
     if (pomodoroToastTimerRef.current !== null) window.clearTimeout(pomodoroToastTimerRef.current);
@@ -1304,9 +1297,8 @@ export function MindmapStudio() {
   };
 
   const restoreExpiringMaps = () => {
-    const flushed = withActiveState(lib, map, active.updatedAt);
     // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
-    const { lib: next, restoredIds } = restoreExpiringTrash(flushed, Date.now());
+    const { lib: next, restoredIds } = restoreExpiringFlushed(flushCtx, Date.now());
     if (!restoredIds.length) return;
     setLibEdited(next);
     setTrashToast(null);
@@ -1318,16 +1310,14 @@ export function MindmapStudio() {
   const purgeMapForever = (id: string) => {
     const entry = lib.entries.find((e) => e.id === id);
     if (!entry) return;
-    const flushed = withActiveState(lib, map, active.updatedAt);
-    setLibEdited(removeLibraryEntry(flushed, id));
+    setLibEdited(purgeEntryFlushed(flushCtx, id));
     try { window.localStorage.removeItem(`kwanmind.history.v1:${id}`); } catch { /* ignore */ }
     forgetCloudRecords([id]);
     if (trashToast?.id === id) setTrashToast(null);
   };
 
   const purgeAllTrashForever = () => {
-    const flushed = withActiveState(lib, map, active.updatedAt);
-    const { lib: next, purgedIds } = purgeAllTrash(flushed);
+    const { lib: next, purgedIds } = purgeAllTrashFlushed(flushCtx);
     if (!purgedIds.length) return;
     setLibEdited(next);
     for (const pid of purgedIds) {
@@ -3100,8 +3090,7 @@ export function MindmapStudio() {
     const entryId = globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`;
     // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const entry = { id: entryId, name: result.mapName, updatedAt: Date.now(), state: result.state, folderId: null };
-    const flushed = withActiveState(lib, map, active.updatedAt);
-    setLibEdited(addLibraryEntry(flushed, entry));
+    setLibEdited(addEntryFlushed(flushCtx, entry));
     setIoText(serializeMap(result.state));
     ioFeedback(
       t.opmlImported.replace("{n}", String(result.topicCount)).replace("{name}", result.mapName),
@@ -3441,9 +3430,8 @@ export function MindmapStudio() {
     if (!importConfirm) return;
     const { next, title, warnings } = importConfirm;
     setImportConfirm(null);
-    const flushed = withActiveState(lib, map, active.updatedAt);
     // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
-    setLibEdited(addLibraryEntry(flushed, { id: newMapId(), name: title, updatedAt: Date.now(), state: next, folderId: null }));
+    setLibEdited(addEntryFlushed(flushCtx, { id: newMapId(), name: title, updatedAt: Date.now(), state: next, folderId: null }));
     setIoErr(false);
     setIoMsg(t.impAddedNew.replace("{title}", title) + warnings);
   };

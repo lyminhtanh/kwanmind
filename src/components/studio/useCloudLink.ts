@@ -8,7 +8,7 @@ import { downloadDriveFileText, ensureKwanmindDriveFolder, listDriveFiles, uploa
 import { findUnlinkedDriveFiles, type DriveCandidate } from "@/lib/drive/discover";
 import {mapTitle} from "@/lib/sample";
 import type { MapState } from "@/lib/types";
-import { addLibraryEntry, withActiveState } from "@/lib/mindmap";
+import { addEntry } from "@/lib/library-flush";
 import {parseMindmapDetailed, parseMindmapTextDetailed} from "@/lib/parse";
 import {type LibraryState} from "@/lib/library";
 import { pickerWindow } from "./storage";
@@ -297,8 +297,7 @@ export function useCloudLink() {
     const name = handle.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
     // eslint-disable-next-line react-hooks/purity -- event-handler timestamp/id, not render
     const entry = { id: entryId, name, updatedAt: Date.now(), state: parsed.state, folderId: null };
-    const flushed = withActiveState(args.lib, args.map, args.activeUpdatedAt);
-    args.setLibEdited(addLibraryEntry(flushed, entry));
+    args.setLibEdited(addEntry({ lib: args.lib, map: args.map, activeUpdatedAt: args.activeUpdatedAt }, entry));
     await applyCloudRecord({
       backend: "fsa",
       entryId,
@@ -545,9 +544,8 @@ export function useCloudLink() {
         : (globalThis.crypto?.randomUUID?.() ?? `map-${Date.now()}`);
       /* eslint-enable react-hooks/purity */
       const name = cand.name.replace(/\.json$/i, "") || mapTitle(parsed.state);
-      const flushed = withActiveState(lib, map, activeUpdatedAt);
       // eslint-disable-next-line react-hooks/purity -- event-handler timestamp
-      setLibEdited(addLibraryEntry(flushed, { id: entryId, name, updatedAt: Date.now(), state: parsed.state, folderId: null }));
+      setLibEdited(addEntry({ lib, map, activeUpdatedAt }, { id: entryId, name, updatedAt: Date.now(), state: parsed.state, folderId: null }));
       await applyCloudRecord({ backend: "drive", entryId, fileName: cand.name, content: serializeMap(parsed.state), fileId });
       setCloudDiscover((v) => ({ ...v, candidates: v.candidates.filter((c) => c.id !== fileId) }));
       ioFeedback(t.cloudDiscoverImported.replace("{name}", cand.name), false);
