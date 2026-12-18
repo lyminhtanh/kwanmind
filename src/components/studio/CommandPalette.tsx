@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { foldForSearch } from "@/lib/outline-search";
 import type { StudioStrings } from "./strings";
+import { ShortcutKeys } from "./ShortcutKeys";
 
 export interface PaletteCommand {
   id: string;
@@ -175,18 +176,25 @@ export function CommandPalette({ t, commands, topics = [], onSelectTopic, onClos
                 }}
               >
                 <span>{c.label}{c.disabled && c.disabledReason ? <span className="km-disabledreason">{" — "}{c.disabledReason}</span> : null}</span>
-                {c.shortcut ? (
-                  <span className="km-palettekey" aria-label={c.shortcut}>
-                    {c.shortcut.split(/[+/]/).filter(Boolean).map((part, pi) => (
-                      <span key={pi}>{pi > 0 ? <span aria-hidden="true">{" + "}</span> : null}<kbd>{part}</kbd></span>
-                    ))}
-                  </span>
-                ) : null}
+                {c.shortcut ? <ShortcutKeys shortcut={c.shortcut} className="km-palettekey" /> : null}
               </button>
             );
           })
         ) : (
-          <div className="km-paletteempty">{t.noCommands}</div>
+          <div className="km-paletteempty" role="status">
+            <p>{t.noCommands}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setHighlight(0);
+                inputRef.current?.focus();
+              }}
+            >
+              {t.paletteClearSearch}
+            </button>
+            <span className="km-paletteescape">{t.paletteEscapeHint}</span>
+          </div>
         )}
         {hiddenTopicCount > 0 ? (
           <div className="km-paletteempty" role="note">{t.paletteMoreResults.replace("{n}", String(hiddenTopicCount))}</div>

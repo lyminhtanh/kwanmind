@@ -918,8 +918,7 @@ test("detail panel desktop: drag resize clamps and persists, keyboard resize, cl
   const rail = page.locator(".km-rail");
   await expect(rail).toBeVisible();
   const widthOf = async () => (await rail.boundingBox())?.width ?? 0;
-  expect(await widthOf()).toBeGreaterThan(290);
-  expect(await widthOf()).toBeLessThan(310);
+  expect(Math.abs((await widthOf()) - 360)).toBeLessThanOrEqual(2);
   const handle = page.locator(".km-railresize");
   const dragHandle = async (dx: number) => {
     const box = await handle.boundingBox();

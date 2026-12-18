@@ -43,7 +43,7 @@ test("onboarding yields under ⋯ menu at 390 ON and returns on close (clean sto
   await expect(card).toBeVisible();
 });
 
-test("present bar is one compact row (buttons one line, height ≤72px)", async ({ page }) => {
+test("present bar keeps controls on one line and metadata readable", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => {
     localStorage.setItem("kwanmind.easyRead", "on");
@@ -61,8 +61,9 @@ test("present bar is one compact row (buttons one line, height ≤72px)", async 
       const br = b.getBoundingClientRect();
       return { h: br.height, top: br.top };
     });
-    return { h: r.height, btns };
+    return { h: r.height, btns, metadataClipped: [...el.querySelectorAll<HTMLElement>(".km-present-meta > span")].some((span) => span.scrollWidth > span.clientWidth + 1 || getComputedStyle(span).textOverflow === "ellipsis") };
   });
-  expect(m.h).toBeLessThanOrEqual(72);
-  for (const b of m.btns) expect(b.top).toBe(m.btns[0].top); // single row
+  expect(m.h).toBeLessThanOrEqual(112);
+  expect(m.metadataClipped).toBe(false);
+  for (const b of m.btns) expect(b.top).toBe(m.btns[0].top);
 });

@@ -17,7 +17,7 @@ Thư viện mẫu riêng trên máy (key `kwanmind.userTemplates.v1`, ADR 0091):
 _Avoid_: Thư mục (mẫu không phải Bản đồ), File bản đồ
 
 **Bản đồ thu nhỏ** / Minimap:
-ADR 0094 read-only thumbnail overview of the whole Bản đồ: plain rects (no text/editing), shown only when the map is larger than the view, hidden ≤480px, in presentation, while editing, and at overview zoom. Tap/drag pans; never changes zoom or the File bản đồ.
+ADR 0094 read-only thumbnail overview of the whole Bản đồ: plain rects (no text/editing), shown only when the map is larger than the view, hidden ≤480px, in presentation, in Chế độ tập trung, while editing, and at overview zoom. Tap/drag pans; never changes zoom or the File bản đồ.
 _Avoid_: bản đồ nhỏ để sửa, mini canvas
 
 **Bản đồ**:
@@ -25,7 +25,7 @@ One mind map: a single Chủ đề gốc with every topic under it. A Bản đ�
 _Avoid_: Sơ đồ (for the whole thing), file
 
 **Menu ngữ cảnh**:
-Danh sách lệnh của một Chủ đề (canvas) hoặc một hàng Thư viện, mở bằng chuột phải / long-press / Shift+F10 tại đúng đối tượng đó. Trên canvas nó là cùng danh sách với floatbar ⋯ (ADR 0049); ở Thư viện nó là menu ⋯ sẵn có của hàng.
+Danh sách lệnh của một Chủ đề (canvas) hoặc một hàng Thư viện, mở bằng chuột phải / long-press / Shift+F10 tại đúng đối tượng đó. Trên canvas nó là cùng danh sách với floatbar ⋯ (ADR 0049), nhóm thành Chỉnh sửa / Hiển thị / Trình bày / Hành động nguy hiểm và hiện phím tắt ở mép phải theo cùng contract với command palette (ADR 0154); ở Thư viện nó là menu ⋯ sẵn có của hàng.
 _Avoid_: Menu chuột phải (when the trigger is long-press or keyboard)
 
 **Trang con trong ⋯**:
@@ -298,11 +298,11 @@ _Avoid_: Trang bìa
 
 **Ghi chú người trình bày**:
 A Chủ đề's Định nghĩa shown only to the presenter during Chế độ trình bày;
-it is presentation-only and never enters the Bản đồ or its File bản đồ.
+it is presentation-only and never enters the Bản đồ or its File bản đồ. ADR 0154 puts it in a titled panel with a Close button and reserves stage space instead of obscuring Chủ đề.
 _Avoid_: Phụ đề
 
 **Chế độ tập trung**:
-A view-only mode that hides the Top Bar and toolbars, leaving the canvas with a small floating toolbar (undo, redo, zoom, fit, root). It changes nothing in the Bản đồ.
+A view-only mode that hides the Top Bar and toolbars, leaving the canvas with a keyboard-accessible Show toolbar button; the dock opens only on request and the minimap stays hidden (ADR 0154). It changes nothing in the Bản đồ.
 _Avoid_: Zen mode (in Vietnamese UI text)
 
 **Định nghĩa**:

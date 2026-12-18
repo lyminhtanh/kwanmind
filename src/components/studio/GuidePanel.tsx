@@ -14,6 +14,7 @@ import { Shortcuts } from "./Shortcuts";
 import { GuideDriveCard } from "./GuideDriveCard";
 import type { StudioStrings, UiLang } from "./strings";
 import { Sprout } from "./Sprout";
+import { foldForSearch } from "@/lib/outline-search";
 
 interface Props {
   t: StudioStrings;
@@ -78,6 +79,7 @@ export function GuidePanel({
 }: Props) {
   const [messages, setMessages] = useState<Bubble[]>([{ role: "guide", text: t.guideGreeting }]);
   const [input, setInput] = useState("");
+  const [topicFilter, setTopicFilter] = useState("");
   const [kbInset, setKbInset] = useState(0);
   const [setupOpen, setSetupOpen] = useState(false);
   const [setupDismissed, setSetupDismissed] = useState<boolean>(() => {
@@ -183,6 +185,13 @@ export function GuidePanel({
       : flow.goal === "ideas"
         ? t.branchesIdeas.split("|")
         : t.branchesLearn.split("|");
+  const normalizedTopicFilter = foldForSearch(topicFilter.trim());
+  const filterActive = normalizedTopicFilter.length > 0;
+  const filteredPassages = GUIDE_PASSAGES.filter((passage) =>
+    !filterActive ||
+    foldForSearch(passage.titleVi).includes(normalizedTopicFilter) ||
+    foldForSearch(passage.titleEn).includes(normalizedTopicFilter),
+  );
 
   return (
     <div className="km-guidewrap">
@@ -225,6 +234,18 @@ export function GuidePanel({
           >
             <span aria-hidden="true">{"×"}</span>
           </button>
+        </div>
+        <div className="km-guidefilter">
+          <input
+            type="search"
+            value={topicFilter}
+            placeholder={t.guideFilterPlaceholder}
+            aria-label={t.guideFilterLabel}
+            onChange={(event) => setTopicFilter(event.target.value)}
+          />
+          {topicFilter ? (
+            <button type="button" onClick={() => setTopicFilter("")}>{t.guideFilterClear}</button>
+          ) : null}
         </div>
         <div className="km-guidemsgs" ref={scrollRef}>
           {resetNotice ? <p className="km-lb">{t.guideResetNotice}</p> : null}
@@ -314,19 +335,22 @@ export function GuidePanel({
             </div>
           )}
           <div className="km-guidetopics">
-            <details open>
-              <summary>{t.shortcutsSection}</summary>
-              <Shortcuts ui={ui} />
-              {onShowHintsAgain ? (
-                <button type="button" onClick={onShowHintsAgain}>{t.showHintsAgain}</button>
-              ) : null}
-            </details>
-            {GUIDE_PASSAGES.map((p) => (
-              <details key={p.id}>
+            {!filterActive ? (
+              <details open>
+                <summary>{t.shortcutsSection}</summary>
+                <Shortcuts ui={ui} />
+                {onShowHintsAgain ? (
+                  <button type="button" onClick={onShowHintsAgain}>{t.showHintsAgain}</button>
+                ) : null}
+              </details>
+            ) : null}
+            {filteredPassages.map((p) => (
+              <details key={`${p.id}-${filterActive ? "filtered" : "all"}`} open={filterActive || undefined}>
                 <summary>{ui === "vi" ? p.titleVi : p.titleEn}</summary>
                 <p>{ui === "vi" ? p.bodyVi : p.bodyEn}</p>
               </details>
             ))}
+            {filterActive && !filteredPassages.length ? <p className="km-guidefilterempty" role="status">{t.guideFilterEmpty}</p> : null}
           </div>
         </div>
         <form
