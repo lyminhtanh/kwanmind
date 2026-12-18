@@ -37,7 +37,7 @@ test("ADR 0104 slice 5: mobile minimap box shrinks <=560px, desktop unchanged", 
 });
 
 test("gate: hidden at fit/presentation/editing/overview; ADR 0104 slice 5 shows shrunk on mobile", () => {
-  const base = { treeBounds: bounds, stageW: 800, stageH: 600, viewportWidth: 1024, zoom: 1, presenting: false, editing: false };
+  const base = { treeBounds: bounds, stageW: 800, stageH: 600, viewportWidth: 1024, zoom: 1, presenting: false, editing: false, topicCount: 2 };
   assert.equal(shouldShowMinimap(base), true);
   assert.equal(shouldShowMinimap({ ...base, treeBounds: { x: 0, y: 0, width: 100, height: 100 } }), false);
   assert.equal(shouldShowMinimap({ ...base, presenting: true }), false);
@@ -50,4 +50,5 @@ test("gate: hidden at fit/presentation/editing/overview; ADR 0104 slice 5 shows 
   assert.equal(shouldShowMinimap({ ...base, zoom: 0.2, forceVisible: true }), true);
   assert.equal(shouldShowMinimap({ ...base, presenting: true, forceVisible: true }), false);
   assert.equal(shouldShowMinimap({ ...base, treeBounds: null, forceVisible: true }), false);
+  assert.equal(shouldShowMinimap({ ...base, topicCount: 1, forceVisible: true }), false);
 });

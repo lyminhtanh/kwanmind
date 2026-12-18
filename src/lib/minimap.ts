@@ -19,14 +19,14 @@ export function minimapMaxForViewport(viewportWidth: number): { maxW: number; ma
 
 export function shouldShowMinimap(a: {
   treeBounds: MinimapBounds | null; stageW: number; stageH: number; viewportWidth: number;
-  zoom: number; presenting: boolean; editing: boolean;
+  zoom: number; presenting: boolean; editing: boolean; topicCount: number;
   /** Clean desktop (ADR 0147): minimap stays pinned top-right even when the
    *  whole tree fits the stage — the size/zoom gates below hid it at the
    *  default fit zoom, which the A-desktop audit flagged as missing. */
   forceVisible?: boolean;
 }): boolean {
   if (!a.treeBounds || a.stageW <= 0 || a.stageH <= 0) return false;
-  if (a.presenting || a.editing) return false;
+  if (a.presenting || a.editing || a.topicCount < 2) return false;
   if (a.forceVisible) return true;
   // ADR 0104 slice 5 supersedes ADR 0094 <=480px hide: minimap stays visible
   // (shrunk) on mobile; the fit/overview/presentation/editing gates still apply.

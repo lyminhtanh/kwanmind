@@ -21,7 +21,7 @@ import { loadShareList } from "@/lib/share-list";
 import {childrenOf, hiddenDescendantCount, getTopic, treeNavTarget, visibleNavTarget, topicSubtreeText} from "@/lib/tree";
 import {setTopicImage, addAttachment, removeAttachment} from "@/lib/node-media";
 import {normalizeTopicColor, topicColorDimmedIds, type TopicColor} from "@/lib/topic-color";
-import { boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, fitView, MANUAL_MIN_ZOOM, clampManualZoom, stepManualZoom } from "@/lib/fit";
+import { boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, FIT_READABILITY_MIN_ZOOM, fitView, MANUAL_MIN_ZOOM, clampManualZoom, stepManualZoom } from "@/lib/fit";
 import { radialLayout } from "@/lib/radial-layout";
 import { chromePlan, normalizeLayoutMode, topicSize, type LayoutMode } from "@/lib/layout-mode";
 import { flattenOutline } from "@/lib/outline-flatten";
@@ -1723,7 +1723,7 @@ export function MindmapStudio() {
   const minimapShow = view === "map" && !railOpen && shouldShowMinimap({
     treeBounds, stageW: stageView.w, stageH: stageView.h,
     viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024,
-    zoom: zoomLevel, presenting: !!presentation, editing: editing !== null,
+    zoom: zoomLevel, presenting: !!presentation, editing: editing !== null, topicCount: visible.length,
     forceVisible: chrome.header.minimapForceVisible,
   });
   const minimap = (() => {

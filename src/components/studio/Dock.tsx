@@ -141,7 +141,7 @@ export function Dock({
   // gains the same 100%/Fit/detail entries instead of only −/+.
   const zoomPop = zoomOpen ? (
     <>
-      <button className="km-popscrim" aria-label={t.zoomGroup} onClick={() => setZoomOpen(false)} />
+      <button className="km-popscrim" tabIndex={-1} aria-hidden="true" aria-label={t.zoomGroup} onClick={() => setZoomOpen(false)} />
       <div className="km-pop km-zoompop">
         <div className="km-lb">{t.zoomGroup} · {Math.round(zoomLevel * 100)}%</div>
         <div className="km-menucol">
