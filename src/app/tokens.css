@@ -121,6 +121,9 @@
   --tracking-title: -0.01em;
   --tracking-wide: 0.06em;
   --control-min: 48px;
+  --icon-size: var(--space-lg);
+  --cb-ring: var(--space-lg);
+  --km-mobile-dock-clear: calc(var(--control-min) * 2 + var(--space-md) + env(safe-area-inset-bottom, 0px));
   --motion-fast: 150ms; /* ADR 0104 slice 2: floatbar fade while panning */
   --motion-med: 250ms; /* ADR 0104 slice 4 */
   --floatbar-gap: var(--space-sm); /* ADR 0104 slice 2: gap between selected node and floatbar */
