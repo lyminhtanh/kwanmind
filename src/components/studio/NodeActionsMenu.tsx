@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { COMMAND_SHORTCUTS } from "@/lib/command-shortcuts";
+import { ShortcutKeys } from "./ShortcutKeys";
 
 export interface NodeMenuLabels {
   child: string;
@@ -27,6 +29,10 @@ export interface NodeMenuLabels {
   presentBranch?: string;
   presentFromTopic?: string;
   presentBranchUnavailable?: string;
+  nodeGroupEdit: string;
+  nodeGroupView: string;
+  nodeGroupPresent: string;
+  nodeGroupDanger: string;
 }
 
 export interface NodeMenuActions {
@@ -55,7 +61,6 @@ interface Props {
   onClose: () => void;
   locked: boolean;
   isRoot: boolean;
-  /** Always list child/sibling/checkbox/collapse (context menu); the floatbar ⋯ only folds them in on narrow screens. */
   full: boolean;
   done: boolean | null;
   collapsed: boolean;
@@ -64,13 +69,30 @@ interface Props {
   branchFocused: boolean;
   crosslinkActive: boolean;
   autoFocus?: boolean;
-  /** ADR 0053: reason template with {label} for locked (blocked) items. */
   blockedReason?: (label: string) => string;
   lockedNote?: string;
   canPaste?: boolean;
 }
 
-/** The one per-node command list (ADR 0049): floatbar ⋯ and the canvas context menu render the same items. */
+function MenuGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="km-menu-group" role="group" aria-label={label}>
+      <div className="km-menu-grouplabel" aria-hidden="true">{label}</div>
+      {children}
+    </div>
+  );
+}
+
+function ItemContent({ label, shortcut, trailing }: { label: ReactNode; shortcut?: string; trailing?: ReactNode }) {
+  return (
+    <>
+      <span className="km-menuitemlabel">{label}</span>
+      {shortcut ? <ShortcutKeys shortcut={shortcut} className="km-menu-shortcut" /> : null}
+      {trailing}
+    </>
+  );
+}
+
 export function NodeActionsMenu({
   labels: t,
   actions,
@@ -126,130 +148,131 @@ export function NodeActionsMenu({
 
   return (
     <div ref={rootRef} className="km-menucol" role="menu" onKeyDown={onKeyDown}>
-      {full ? (
-        <button role="menuitem" {...lockedItem(t.child, actions.addChild)}>
-          {t.child}
-        </button>
-      ) : null}
-      {t.copyTopic && actions.copyTopic ? (
-        <button role="menuitem" onClick={run(actions.copyTopic)}>
-          {t.copyTopic}
-        </button>
-      ) : null}
-      {canPaste && !locked && t.pasteTopic && actions.pasteAsChild ? (
-        <button role="menuitem" onClick={run(actions.pasteAsChild)}>
-          {t.pasteTopic}
-        </button>
-      ) : null}
-      {canPaste && !locked && !isRoot && t.pasteTopicSibling && actions.pasteAsSibling ? (
-        <button role="menuitem" onClick={run(actions.pasteAsSibling)}>
-          {t.pasteTopicSibling}
-        </button>
-      ) : null}
-      {!isRoot ? (
-        <>
-          {full ? (
-            <>
-              <span className="km-sep km-seph" aria-hidden="true" />
-              <button role="menuitem" {...lockedItem(t.sibling, actions.addSibling)}>
-                {t.sibling}
-              </button>
-              {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
-              <button
-                role="menuitem"
-                {...lockedItem(t.checkbox, actions.toggleDone)}
-                aria-pressed={done !== null}
-                className={done !== null ? "on" : ""}
-              >
-                <span>{t.checkbox}</span>
-                <span aria-hidden="true" className={`km-togglepill${done !== null ? " on" : ""}`}>{done !== null ? t.featureOn : t.featureOff}</span>
-              </button>
-              {hasChildren ? (
-                <button role="menuitem" aria-expanded={!collapsed} onClick={run(actions.toggleCollapse)}>
-                  {collapsed ? t.expandTopic : t.collapseTopic}
-                </button>
-              ) : null}
-            </>
-          ) : null}
-          {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
-          <button
-            role="menuitem"
-            aria-pressed={multiActive}
-            className={multiActive ? "on" : ""}
-            onClick={run(actions.toggleMulti)}
-          >
-            {t.multi}
+      <MenuGroup label={t.nodeGroupEdit}>
+        {t.editTopic && actions.editTopic ? (
+          <button type="button" role="menuitem" {...lockedItem(t.editTopic, actions.editTopic)}>
+            <ItemContent label={t.editTopic} shortcut={COMMAND_SHORTCUTS.edit} />
           </button>
-          {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-BF toggle state */}
-          <button
-            role="menuitem"
-            aria-pressed={branchFocused}
-            className={branchFocused ? "on" : ""}
-            onClick={run(actions.toggleBranchFocus)}
-          >
-            {branchFocused ? t.exitBranchFocus : t.branchFocus}
+        ) : null}
+        {full ? (
+          <button type="button" role="menuitem" {...lockedItem(t.child, actions.addChild)}>
+            <ItemContent label={t.child} shortcut={COMMAND_SHORTCUTS.child} />
           </button>
-          <span className="km-sep km-seph" aria-hidden="true" />
-          <button role="menuitem" {...lockedItem(t.mark, actions.openIcon)}>
-            {t.mark}
+        ) : null}
+        {full && !isRoot ? (
+          <button type="button" role="menuitem" {...lockedItem(t.sibling, actions.addSibling)}>
+            <ItemContent label={t.sibling} shortcut={COMMAND_SHORTCUTS.sibling} />
           </button>
-          <button role="menuitem" {...lockedItem(t.shape, actions.openShape)}>
-            {t.shape}…
+        ) : null}
+        {t.copyTopic && actions.copyTopic ? (
+          <button type="button" role="menuitem" onClick={run(actions.copyTopic)}>
+            <ItemContent label={t.copyTopic} shortcut={COMMAND_SHORTCUTS.copy} />
           </button>
-          {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props -- PO-M6 toggle state */}
-          <button
-            role="menuitem"
-            {...lockedItem(t.crosslink, actions.toggleCrosslink)}
-            aria-pressed={crosslinkActive}
-            className={crosslinkActive ? "on" : ""}
-          >
-            {t.crosslink}
+        ) : null}
+        {canPaste && !locked && t.pasteTopic && actions.pasteAsChild ? (
+          <button type="button" role="menuitem" onClick={run(actions.pasteAsChild)}>
+            <ItemContent label={t.pasteTopic} shortcut={COMMAND_SHORTCUTS.pasteChild} />
           </button>
-          <button role="menuitem" onClick={run(actions.openRail)}>
-            {t.openRail}
+        ) : null}
+        {canPaste && !locked && !isRoot && t.pasteTopicSibling && actions.pasteAsSibling ? (
+          <button type="button" role="menuitem" onClick={run(actions.pasteAsSibling)}>
+            <ItemContent label={t.pasteTopicSibling} shortcut={COMMAND_SHORTCUTS.pasteSibling} />
           </button>
-          {t.editTopic && actions.editTopic ? (
-            <button role="menuitem" {...lockedItem(t.editTopic, actions.editTopic)}>
-              {t.editTopic}
+        ) : null}
+        {full && !isRoot ? (
+          <>
+            <button
+              type="button"
+              role="menuitem"
+              {...lockedItem(t.checkbox, actions.toggleDone)}
+              aria-pressed={done !== null}
+              className={done !== null ? "on" : ""}
+            >
+              <ItemContent
+                label={t.checkbox}
+                trailing={<span aria-hidden="true" className={`km-togglepill${done !== null ? " on" : ""}`}>{done !== null ? t.featureOn : t.featureOff}</span>}
+              />
             </button>
-          ) : null}
-          {t.presentBranch && actions.presentBranch ? (
-            <button role="menuitem" onClick={run(actions.presentBranch)}>
-              {t.presentBranch}
+            {hasChildren ? (
+              <button type="button" role="menuitem" aria-expanded={!collapsed} onClick={run(actions.toggleCollapse)}>
+                <ItemContent label={collapsed ? t.expandTopic : t.collapseTopic} />
+              </button>
+            ) : null}
+          </>
+        ) : null}
+        {!isRoot ? (
+          <>
+            <button type="button" role="menuitem" {...lockedItem(t.mark, actions.openIcon)}>
+              <ItemContent label={t.mark} />
             </button>
-          ) : t.presentBranch && t.presentBranchUnavailable ? (
-            <button role="menuitem" aria-disabled="true" title={t.presentBranchUnavailable}>
-              {t.presentBranch}
+            <button type="button" role="menuitem" {...lockedItem(t.shape, actions.openShape)}>
+              <ItemContent label={`${t.shape}…`} />
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              {...lockedItem(t.crosslink, actions.toggleCrosslink)}
+              aria-pressed={crosslinkActive}
+              className={crosslinkActive ? "on" : ""}
+            >
+              <ItemContent label={t.crosslink} shortcut={COMMAND_SHORTCUTS.crosslink} />
+            </button>
+          </>
+        ) : null}
+      </MenuGroup>
+      <MenuGroup label={t.nodeGroupView}>
+        {!isRoot ? (
+          <>
+            <button
+              type="button"
+              role="menuitem"
+              aria-pressed={multiActive}
+              className={multiActive ? "on" : ""}
+              onClick={run(actions.toggleMulti)}
+            >
+              <ItemContent label={t.multi} />
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              aria-pressed={branchFocused}
+              className={branchFocused ? "on" : ""}
+              onClick={run(actions.toggleBranchFocus)}
+            >
+              <ItemContent label={branchFocused ? t.exitBranchFocus : t.branchFocus} shortcut={COMMAND_SHORTCUTS.branchFocus} />
+            </button>
+          </>
+        ) : null}
+        <button type="button" role="menuitem" onClick={run(actions.openRail)}>
+          <ItemContent label={t.openRail} />
+        </button>
+      </MenuGroup>
+      {!isRoot && t.presentBranch ? (
+        <MenuGroup label={t.nodeGroupPresent}>
+          {actions.presentBranch ? (
+            <button type="button" role="menuitem" onClick={run(actions.presentBranch)}>
+              <ItemContent label={t.presentBranch} />
+            </button>
+          ) : t.presentBranchUnavailable ? (
+            <button type="button" role="menuitem" aria-disabled="true" title={t.presentBranchUnavailable}>
+              <ItemContent label={t.presentBranch} />
             </button>
           ) : null}
           {t.presentFromTopic && actions.presentFromTopic ? (
-            <button role="menuitem" onClick={run(actions.presentFromTopic)}>
-              {t.presentFromTopic}
+            <button type="button" role="menuitem" onClick={run(actions.presentFromTopic)}>
+              <ItemContent label={t.presentFromTopic} />
             </button>
           ) : null}
-          <span className="km-sep km-seph" aria-hidden="true" />
-          <button role="menuitem" {...lockedItem(t.del, actions.delete)} className="km-danger">
-            {t.del}
+        </MenuGroup>
+      ) : null}
+      {!isRoot ? (
+        <MenuGroup label={t.nodeGroupDanger}>
+          <button type="button" role="menuitem" {...lockedItem(t.del, actions.delete)} className="km-danger">
+            <ItemContent label={t.del} shortcut={COMMAND_SHORTCUTS.delete} />
           </button>
-          {note ? <p className="km-menu-blockednote" role="status">{note}</p> : null}
-        </>
-      ) : (
-        <>
-          {/* Audit C #5: the root Chủ đề keeps the same discoverable exits as
-              the floatbar — edit its text and open Ngăn chi tiết (no delete:
-              the root cannot be deleted). */}
-          <span className="km-sep km-seph" aria-hidden="true" />
-          {t.editTopic && actions.editTopic ? (
-            <button role="menuitem" {...lockedItem(t.editTopic, actions.editTopic)}>
-              {t.editTopic}
-            </button>
-          ) : null}
-          <button role="menuitem" onClick={run(actions.openRail)}>
-            {t.openRail}
-          </button>
-          {note ? <p className="km-menu-blockednote" role="status">{note}</p> : null}
-        </>
-      )}
+        </MenuGroup>
+      ) : null}
+      {note ? <p className="km-menu-blockednote" role="status">{note}</p> : null}
     </div>
   );
 }

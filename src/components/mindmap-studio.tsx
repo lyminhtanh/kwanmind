@@ -51,6 +51,7 @@ import {
 import { branchFocusRoles } from "@/lib/branch-focus";
 import { minimapMaxForViewport, minimapModel, minimapPointToMap, shouldShowMinimap } from "@/lib/minimap";
 import { computeEdgeCards, edgePanStep, rectIntersects, type EdgeCard, type EdgeRect } from "@/lib/edge-cards";
+import { COMMAND_SHORTCUTS } from "@/lib/command-shortcuts";
 import { hasMediaRefs, parseTopicClipboard, serializeTopicBranch } from "@/lib/topic-clipboard";
 import { basePathUrl } from "@/lib/base-path";
 import { presetChromeMismatch, resolveChromeTheme, type ThemeMode } from "@/lib/theme";
@@ -633,6 +634,12 @@ export function MindmapStudio() {
   // should not have to discover "Show toolbar"); the collapse button still
   // folds it to the pill, and crossing the breakpoint re-opens it.
   const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [focusDockOpen, setFocusDockOpen] = useState(false);
+  const [previousFocusMode, setPreviousFocusMode] = useState(focusMode);
+  if (previousFocusMode !== focusMode) {
+    setPreviousFocusMode(focusMode);
+    setFocusDockOpen(false);
+  }
   const prevNarrowRef = useRef(narrow);
   useEffect(() => {
     if (prevNarrowRef.current === narrow) return;
@@ -1448,6 +1455,7 @@ export function MindmapStudio() {
         handlePresentKey(e);
         return;
       }
+      if (historyOpen) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (paletteOpen) setPaletteOpen(false);
@@ -1683,7 +1691,7 @@ export function MindmapStudio() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // Handlers close over the current map/selection by design.
-  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId, layoutOpen, recentChangesOpen, closeRecentChanges]);
+  }, [editing, sel, view, curLang, libOpen, displayOpen, focusMode, moreOpen, railOpen, iconPopOpen, paletteOpen, frOpen, tbMenuOpen, ctxMenu, emptyCtxMenu, cloudConfirm, guideOpen, locked, presentation, presentIndex, ioOpen, focusedBranchId, layoutOpen, recentChangesOpen, historyOpen, closeRecentChanges]);
 
   const posOf = (n: Topic): { x: number; y: number } => {
     const shown = getTopic(displayMap, n.id) ?? n;
@@ -1720,7 +1728,7 @@ export function MindmapStudio() {
   const [minimapHintSeen, setMinimapHintSeen] = useState(false);
   // ADR 0151: pure chrome plan (mode x form factor); full plan joins crumbs below.
   const chrome = chromePlan({ easyRead, viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024 });
-  const minimapShow = view === "map" && !railOpen && shouldShowMinimap({
+  const minimapShow = view === "map" && !railOpen && !focusMode && shouldShowMinimap({
     treeBounds, stageW: stageView.w, stageH: stageView.h,
     viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024,
     zoom: zoomLevel, presenting: !!presentation, editing: editing !== null,
@@ -2275,7 +2283,7 @@ export function MindmapStudio() {
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [dockCollapsed]);
+  }, [dockCollapsed, focusMode, focusDockOpen]);
   // ADR 0076: measured topbar height (--km-top-h) keeps the Thư viện drawer
   // and its scrim below the topbar at every width / Easy Read size.
   useEffect(() => {
@@ -3693,24 +3701,24 @@ export function MindmapStudio() {
         cmd("zoomIn", V.zoomIn, E.zoomIn, zoomIn),
         cmd("fit", V.fit, E.fit, fitZoom),
         cmd("root", V.rootTip, E.rootTip, centreRoot),
-        cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length, !session.undoStack.length ? { vi: V.undoNoneReason, en: E.undoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
-        cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length, !session.redoStack.length ? { vi: V.redoNoneReason, en: E.redoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
+        cmd("undo", V.undone, E.undone, undo, COMMAND_SHORTCUTS.undo, locked || !session.undoStack.length, !session.undoStack.length ? { vi: V.undoNoneReason, en: E.undoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
+        cmd("redo", V.redone, E.redone, redo, COMMAND_SHORTCUTS.redo, locked || !session.redoStack.length, !session.redoStack.length ? { vi: V.redoNoneReason, en: E.redoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
         cmd("exitFocus", V.exitFocus, E.exitFocus, () => setFocusMode(false)),
         cmd("present", V.present, E.present, enterPresentation),
       ];
     }
     const out: PaletteCommand[] = [];
     if (view === "map" && selTopic) {
-      out.push(cmd("child", V.child, E.child, () => addChildAndEdit(sel), "Tab", locked));
+      out.push(cmd("child", V.child, E.child, () => addChildAndEdit(sel), COMMAND_SHORTCUTS.child, locked));
       if (selTopic.id !== 1) {
         out.push(
-          cmd("sibling", V.sibling, E.sibling, () => addSiblingAndEdit(sel), "Enter", locked),
+          cmd("sibling", V.sibling, E.sibling, () => addSiblingAndEdit(sel), COMMAND_SHORTCUTS.sibling, locked),
           cmd("checkbox", V.checkbox, E.checkbox, () =>
             commit(setDone(map, sel, selTopic.done === null ? false : null)), undefined, locked),
           cmd("multi", V.multi, E.multi, () => pick(sel)),
-          cmd("crosslink", V.crosslink, E.crosslink, toggleCrosslink, "Ctrl/⌘+L", locked),
+          cmd("crosslink", V.crosslink, E.crosslink, toggleCrosslink, COMMAND_SHORTCUTS.crosslink, locked),
           cmd("openRail", V.openRail, E.openRail, openRail),
-          cmd("del", V.del, E.del, requestDeleteSelected, "Del", locked),
+          cmd("del", V.del, E.del, requestDeleteSelected, COMMAND_SHORTCUTS.delete, locked),
         );
         if (selChildren.length > 0) {
           out.push(
@@ -3737,7 +3745,7 @@ export function MindmapStudio() {
       cmd("level3", `${V.detailLevel} — ${V.full}`, `${E.detailLevel} — ${E.full}`, () => trackLevelChange(3)),
     );
     out.push(
-      cmd("findReplace", V.frCommand, E.frCommand, () => openFindReplace(moreBtnRef.current), "Ctrl/⌘+F", locked, locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
+      cmd("findReplace", V.frCommand, E.frCommand, () => openFindReplace(moreBtnRef.current), COMMAND_SHORTCUTS.findReplace, locked, locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
     );
     if (view === "map") {
       out.push(
@@ -3755,8 +3763,8 @@ export function MindmapStudio() {
     out.push(
       cmd("expandAll", V.expandAll, E.expandAll, expandAll, undefined, expandAllDisabled, expandAllDisabled ? { vi: V.alreadyExpanded, en: E.alreadyExpanded } : undefined),
       cmd("collapseAll", V.collapseAll, E.collapseAll, collapseAll, undefined, collapseAllDisabled, collapseAllDisabled ? { vi: childrenOf(map, 1).length === 0 ? V.noBranchesYet : V.alreadyCollapsed, en: childrenOf(map, 1).length === 0 ? E.noBranchesYet : E.alreadyCollapsed } : undefined),
-      cmd("undo", V.undone, E.undone, undo, "Ctrl/⌘+Z", locked || !session.undoStack.length, !session.undoStack.length ? { vi: V.undoNoneReason, en: E.undoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
-      cmd("redo", V.redone, E.redone, redo, "Shift+Ctrl/⌘+Z", locked || !session.redoStack.length, !session.redoStack.length ? { vi: V.redoNoneReason, en: E.redoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
+      cmd("undo", V.undone, E.undone, undo, COMMAND_SHORTCUTS.undo, locked || !session.undoStack.length, !session.undoStack.length ? { vi: V.undoNoneReason, en: E.undoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
+      cmd("redo", V.redone, E.redone, redo, COMMAND_SHORTCUTS.redo, locked || !session.redoStack.length, !session.redoStack.length ? { vi: V.redoNoneReason, en: E.redoNoneReason } : locked ? { vi: V.blockedLockedNote ?? "", en: E.blockedLockedNote ?? "" } : undefined),
       cmd("focus", V.focusMode, E.focusMode, enterFocus),
       cmd("history", V.historyTitle, E.historyTitle, () => setHistoryOpen(true)),
       cmd("png", V.exportPng, E.exportPng, () => void exportPng()),
@@ -3877,7 +3885,7 @@ export function MindmapStudio() {
   })();
   return (
     <main
-      className={`km-main${chromeFull.header.mainClass ? ` ${chromeFull.header.mainClass}` : ""}${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${libOpen ? " lib-open" : ""}${(sharedMap && !presentation) || sharedError || sharedExpired ? " km-share-readonly" : ""}`}
+      className={`km-main${chromeFull.header.mainClass ? ` ${chromeFull.header.mainClass}` : ""}${focusMode ? " focus-mode" : ""}${presentation ? " presenting" : ""}${presentation && presentNotesOn && !presentAtEnd ? " present-notes-open" : ""}${libOpen ? " lib-open" : ""}${(sharedMap && !presentation) || sharedError || sharedExpired ? " km-share-readonly" : ""}`}
       style={{
         background: activeRuntime.colors.bg,
       }}
@@ -5309,9 +5317,21 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
                 </div>
                 </div>
                 {presentation && presentNotesOn && !presentAtEnd ? (
-                  <div className="km-present-notes" role="note">
-                    {presentNotesText || t.presentNoNote}
-                  </div>
+                  <section className="km-present-notes" role="note" aria-label={t.presentNotes}>
+                    <div className="km-present-noteshead">
+                      <h2>{t.presentNotes}</h2>
+                      <button
+                        type="button"
+                        className="km-present-notesclose"
+                        aria-label={t.closePanel}
+                        title={t.closePanel}
+                        onClick={() => setPresentNotesOn(false)}
+                      >
+                        <span aria-hidden="true">{"×"}</span>
+                      </button>
+                    </div>
+                    <div className="km-present-notesbody">{presentNotesText || t.presentNoNote}</div>
+                  </section>
                 ) : null}
                 {presentation && !presentAtEnd && !presentChromeShown ? (
                   <div className="km-present-hintstrip" role="note">{t.presentHintStrip}</div>
@@ -6009,8 +6029,11 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
         onFit={fitZoom}
         onRoot={centreRoot}
         rootDisabledReason={rootAtCenter ? t.rootCentered : undefined}
-        collapsed={dockCollapsed}
-        onCollapsedChange={setDockCollapsed}
+        collapsed={focusMode ? !focusDockOpen : dockCollapsed}
+        onCollapsedChange={(collapsed) => {
+          if (focusMode) setFocusDockOpen(!collapsed);
+          else setDockCollapsed(collapsed);
+        }}
         wide900={!narrow}
         dockPlan={chromeFull.dock}
         zoomLevel={zoomLevel}

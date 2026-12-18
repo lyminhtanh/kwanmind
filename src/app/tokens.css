@@ -130,6 +130,14 @@
   --mapname-w: calc(var(--space-xl) * 8 + var(--space-sm)); /* 200px header map-name cap (default) */
   --mapname-w-wide: calc(var(--space-xl) * 13 + var(--space-sm)); /* 320px at >=1400px header container */
   --mapname-w-xwide: calc(var(--space-xl) * 18 + var(--space-sm)); /* 440px at >=1900px header container */
+  --rail-w-default: calc(var(--space-xl) * 15);
+  --rail-header-clear: calc(var(--control-min) + var(--space-xl) + var(--space-lg));
+  --history-w: calc(var(--space-xl) * 30);
+  --menu-w: calc(var(--space-xl) * 15);
+  --present-bar-w: calc(var(--space-xl) * 40 + var(--control-min) * 3);
+  --present-notes-w: calc(var(--space-xl) * 15);
+  --present-notes-h: 40dvh;
+  --border-thin: 1px;
   --minimap-w: 180px; /* ADR 0104 slice 5: minimap box width (desktop), height capped in minimap.ts */
   --minimap-w-mobile: 96px;
   --edge-card-min: var(--control-min); /* ADR 0104 slice 6: edge card touch target */

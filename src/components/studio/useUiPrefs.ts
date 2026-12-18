@@ -149,7 +149,7 @@ export function useUiPrefs(sessionMap: MapState) {
   const setRailOpen = (open: boolean) => setRailOverride(open);
   const storedRailWidth = useSyncExternalStore(subscribeStored, readStoredRailWidth, getNullSnapshot);
   const [railWidthOverride, setRailWidthOverride] = useState<number | null>(null);
-  const railWidth = railWidthOverride ?? storedRailWidth ?? 300;
+  const railWidth = railWidthOverride ?? storedRailWidth ?? 360;
   // ADR 0083: start from the server snapshot (1280) and sync on mount/resize,
   // so the first client render matches SSR instead of branching on window.
   const [vw, setVw] = useState(1280);
