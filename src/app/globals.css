@@ -1548,7 +1548,6 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
 @media (max-width: 480px) {
   html:not(.easy-read) .km-floatbar { flex-wrap: nowrap; gap: var(--space-xs); padding: var(--space-xs); width: max-content; max-width: calc(100vw - var(--space-md) * 2); }
   html:not(.easy-read) .km-floatbar > button, html:not(.easy-read) .km-floatbar .km-popwrap > button { flex: none; padding-inline: var(--space-xs); }
-  html:not(.easy-read) .km-floatbar .km-docklab { display: none; font-size: var(--text-caption); }
   html:not(.easy-read) .km-floatbar > button.km-float-primary .km-docklab { display: block; font-size: var(--text-control); white-space: nowrap; }
   html:not(.easy-read) .km-floatbar > button.km-float-primary { min-width: calc(var(--control-min) * 2); }
   html:not(.easy-read) .km-floatbar > button.km-float-child { display: none; }
