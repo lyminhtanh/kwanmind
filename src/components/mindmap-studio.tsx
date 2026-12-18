@@ -5026,7 +5026,7 @@ export function MindmapStudio() {
                             <button
                               type="button"
                               className={n.collapsed ? "cb cb-count" : "cb"}
-                              aria-label={n.collapsed ? t.expandTopicCount.replace("{n}", String(hiddenDescendantCount(map, n.id))) : t.collapse}
+                              aria-label={n.collapsed ? t.expandTopicCount.replace("{n}", String(hiddenDescendantCount(map, n.id))) : t.collapseTopic}
                               aria-expanded={!n.collapsed}
                               disabled={!!presentation}
                               onClick={(e) => {

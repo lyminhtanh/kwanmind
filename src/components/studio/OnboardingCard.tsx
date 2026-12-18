@@ -42,7 +42,7 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
       className="km-ob-close"
       data-testid="onboarding-close"
       onClick={() => setCollapsed(true)}
-      aria-label={t.obClose}
+      aria-label={t.obCloseLabel}
       style={{ minWidth: 48, minHeight: 48 }}
     >
       {t.obClose}
@@ -150,8 +150,13 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
 
   const stepIdx = ONBOARDING_ORDER.indexOf(state.step as (typeof ONBOARDING_ORDER)[number]);
   const stepLabel = stepIdx >= 0 ? t.obStep.replace("{n}", String(stepIdx + 1)).replace("{total}", String(ONBOARDING_ORDER.length)) : null;
+  const cardLabel = state.step === "theme" ? t.obThemeTitle
+    : state.step === "stylesheet" ? t.obStylesheetTitle
+    : state.step === "sample" ? t.obSampleTitle
+    : state.step === "firstMap" ? t.obFirstMapTitle
+    : t.obFailed;
   return (
-    <section className="km-ob-card" data-testid="onboarding-card" data-step={state.step} aria-label={t.obThemeTitle}>
+    <section className="km-ob-card" data-testid="onboarding-card" data-step={state.step} aria-label={cardLabel}>
       {closeBtn}
       {stepLabel ? <p className="km-ob-step" data-testid="onboarding-step">{stepLabel}</p> : null}
       {body}
