@@ -48,6 +48,21 @@ function RootIcon() {
     </svg>
   );
 }
+function GuideIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <circle cx="8" cy="8" r="6" />
+      <path d="M8 4v4M8 12v1" strokeLinecap="round" />
+    </svg>
+  );
+}
+function CollapseIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M4 8h8M8 4v8" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export function Dock({
   t,
@@ -249,9 +264,9 @@ export function Dock({
           <span className="km-docklab">{t.rootShort}</span>
         </button>
         ) : null}
-        {((dockPlan ? dockPlan.showGuideInRow : !easy && narrow480) && onGuide) ? <button className="km-dock-guide" aria-label={t.guideAssistant} title={t.guideAssistant} aria-pressed={guideOpen} onClick={onGuide}><span className="km-docklab">{t.guideShort}</span></button> : null}
+        {((dockPlan ? dockPlan.showGuideInRow : !easy && narrow480) && onGuide) ? <button className="km-dock-guide" aria-label={t.guideAssistant} title={t.guideAssistant} aria-pressed={guideOpen} onClick={onGuide}><GuideIcon /><span className="km-docklab">{t.guideShort}</span></button> : null}
         {(dockPlan ? dockPlan.showDockBreak : !easy) ? <span className="km-dock-break" aria-hidden="true" /> : null}
-        <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><span className="km-docklab" aria-hidden="true">{t.hideToolbar}</span></button>
+        <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><CollapseIcon /><span className="km-docklab" aria-hidden="true">{t.hideToolbar}</span></button>
       </div>
     </div>
   );
