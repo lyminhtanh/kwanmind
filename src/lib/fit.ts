@@ -22,6 +22,7 @@ export interface FitInsets {
 export const FIT_INSETS: FitInsets = { left: 24, top: 24, right: 24, bottom: 72 };
 
 export const FIT_MIN_ZOOM = 0.05;
+export const FIT_READABILITY_MIN_ZOOM = 0.75;
 export const MANUAL_MIN_ZOOM = 0.3;
 export const FIT_MAX_ZOOM = 1.5;
 export const MANUAL_MAX_ZOOM = 2;
@@ -68,12 +69,12 @@ export interface FitView {
  *  clamped to the fit range [FIT_MIN_ZOOM, FIT_MAX_ZOOM] (ADR 0071; manual zoom keeps [0.3, 2.0]),
  *  and the scroll puts the bounds centre on the visible-area centre.
  *  The host only measures the viewport and applies zoom/scroll. */
-export function fitView(bounds: FitBounds, viewport: FitViewport, insets: FitInsets = FIT_INSETS): FitView {
+export function fitView(bounds: FitBounds, viewport: FitViewport, insets: FitInsets = FIT_INSETS, minZoom = FIT_MIN_ZOOM): FitView {
   const availW = Math.max(1, viewport.width - insets.left - insets.right);
   const availH = Math.max(1, viewport.height - insets.top - insets.bottom);
   const zw = bounds.width > 0 ? availW / bounds.width : Number.POSITIVE_INFINITY;
   const zh = bounds.height > 0 ? availH / bounds.height : Number.POSITIVE_INFINITY;
-  const zoom = Math.min(FIT_MAX_ZOOM, Math.max(FIT_MIN_ZOOM, Math.min(zw, zh)));
+  const zoom = Math.min(FIT_MAX_ZOOM, Math.max(minZoom, Math.min(zw, zh)));
   const centerX = insets.left + availW / 2;
   const centerY = insets.top + availH / 2;
   return {

@@ -33,7 +33,7 @@ export const onboardingVi = {
     obCancel: "Huỷ",
     obScrollHint: "Cuộn để xem thêm mẫu ↓",
     obCollapsed: "Hướng dẫn bắt đầu — chạm để mở",
-    obEasyLarge: "Chữ lớn, dễ dễ đọc",
+    obEasyLarge: "Chữ lớn, dễ đọc",
     startFirstMap: "Vẽ Bản đồ đầu tiên",
 } as const;
 

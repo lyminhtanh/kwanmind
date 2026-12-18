@@ -4,6 +4,7 @@ import { test } from "node:test";
 // ./fit.ts directly (barrel re-export removed in L3 fit slice).
 import {
   FIT_INSETS,
+  FIT_READABILITY_MIN_ZOOM,
   boundsOfSized,
   clampManualZoom,
   fitView,
@@ -31,6 +32,10 @@ test("fit.ts: fitView frames bounds inside insets", () => {
   const v = fitView({ x: 0, y: 0, width: 1000, height: 500 }, { width: 1048, height: 572 });
   assert.ok(v.zoom > 0 && v.zoom <= 1.5);
   assert.equal(FIT_INSETS.bottom, 72);
+});
+test("fit.ts: desktop readability floor keeps text legible and allows panning", () => {
+  const v = fitView({ x: 0, y: 0, width: 2000, height: 1000 }, { width: 1048, height: 572 }, FIT_INSETS, FIT_READABILITY_MIN_ZOOM);
+  assert.equal(v.zoom, 0.75);
 });
 
 
