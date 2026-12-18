@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // ADR 0104 §7 lát CTA-1: floatbar uses the Kwantalk-style 4-tier CTA hierarchy.
-// Exactly ONE dark Primary pill in the floatbar — "Sửa chữ" (icon+label
+// Exactly ONE dark Primary pill in the floatbar — "Thêm Chủ đề con" (icon+label
 // on one line, never wrapping at 360px) — every other action is a chip
 // Secondary, the ⋯ popwrap keeps its icon-only style. Anchor/flip/pan-dim
 // from slice 2 must keep the bar off the selected node's click centre.
@@ -17,10 +17,9 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("CTA-1: 360px floatbar has exactly one dark pill (Sửa chữ), one-line label, node centre clickable", async ({ page }) => {
+test("CTA-1: 360px floatbar has exactly one dark pill (Thêm Chủ đề con), one-line label, node centre clickable", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 844 });
   await page.goto("/");
-  await page.locator(".km-dock").getByRole("button", { name: /Vừa khung|Fit/ }).click();
   const bar = page.locator(".km-floatbar");
   await expect
     .poll(
@@ -55,7 +54,7 @@ test("CTA-1: 360px floatbar has exactly one dark pill (Sửa chữ), one-line la
     const inkRgb = pcs.backgroundColor;
     const bgRgb = pcs.color;
     probe.remove();
-    const buttons = [...barEl.querySelectorAll(":scope > button, :scope .km-popwrap > button")].filter((b) => b.getClientRects().length > 0);
+    const buttons = [...barEl.querySelectorAll(":scope > button, :scope .km-popwrap > button")];
     const dark = buttons.filter((b) => getComputedStyle(b).backgroundColor === inkRgb);
     const primary = barEl.querySelector("button.km-float-primary");
     const label = primary?.querySelector(".km-docklab");
@@ -78,8 +77,8 @@ test("CTA-1: 360px floatbar has exactly one dark pill (Sửa chữ), one-line la
     };
   });
   expect(state.darkCount, "exactly one dark pill").toBe(1);
-  expect(state.darkIsPrimary, "the dark pill is Sửa chữ").toBe(true);
-  expect(state.primaryText).toContain("Sửa chữ");
+  expect(state.darkIsPrimary, "the dark pill is Thêm Chủ đề con").toBe(true);
+  expect(state.primaryText).toContain("Thêm Chủ đề con");
   expect(state.primaryColor).toBe(state.bgRgb);
   // Primary label: one line, nowrap, not wrapped/broken at 360px.
   expect(state.labelWhiteSpace).toBe("nowrap");

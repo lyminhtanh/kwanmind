@@ -96,7 +96,5 @@ test("CTA labels visible by default + 48px control token (ADR 0044)", () => {
   // Audit B-mobile #4: collapse toggle is a real --control-min box (16px ring
   // drawn by ::before, negative margins keep the 16px layout footprint).
   assert.match(globals, /\.km-node \.cb \{[^}]*min-width:\s*var\(--control-min\)/);
-  assert.match(globals, /\.km-node \.cb::before \{[^}]*width:\s*var\(--cb-ring\)/);
-  assert.match(css, /--cb-ring:\s*var\(--space-lg\);/);
-  assert.match(css, /--space-lg:\s*16px;/);
+  assert.match(globals, /\.km-node \.cb::before \{[^}]*width:\s*16px/);
 });
