@@ -179,7 +179,7 @@ export function chromePlan(input: ChromePlanInput): ChromePlan {
       wide900: input.wide900 ?? vw > 899,
       showDetailCol: !(mini || detailInMore || clean),
       showRedoInRow: !narrowDock,
-      showRootInRow: !narrowDock,
+      showRootInRow: !narrowDock && !clean,
       showGuideInRow: !input.easyRead && narrow480,
       showDockBreak: !input.easyRead,
     },
