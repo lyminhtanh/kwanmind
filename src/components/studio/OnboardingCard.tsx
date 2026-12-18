@@ -43,7 +43,6 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
       data-testid="onboarding-close"
       onClick={() => setCollapsed(true)}
       aria-label={t.obClose}
-      style={{ minWidth: 48, minHeight: 48 }}
     >
       {t.obClose}
     </button>
@@ -72,6 +71,7 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
   ) : null;
 
   let body: React.ReactNode = null;
+  let actions: React.ReactNode = null;
   if (state.step === "theme") {
     body = (
       <>
@@ -96,11 +96,10 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
             <button
               key={sh.id}
               type="button"
-              className={state.stylesheetChoice === sh.id ? "km-ob-btn km-ob-btn-selected" : "km-ob-btn"}
+              className={state.stylesheetChoice === sh.id ? "km-ob-btn km-ob-preset km-ob-btn-selected" : "km-ob-btn km-ob-preset"}
               data-testid={`onboarding-preset-${sh.id}`}
               aria-pressed={state.stylesheetChoice === sh.id}
               onClick={() => onEvent({ type: "PICK_STYLESHEET", id: sh.id })}
-              style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
             >
               <span
                 aria-hidden="true"
@@ -118,34 +117,24 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
       </>
     );
   } else if (state.step === "sample") {
-    body = (
+    body = <p className="km-ob-title">{t.obSampleTitle}</p>;
+    actions = (
       <>
-        <p className="km-ob-title">{t.obSampleTitle}</p>
-        <div className="km-ob-row">
-          <button type="button" className="km-ob-btn" data-testid="onboarding-open-sample" onClick={() => onEvent({ type: "OPEN_SAMPLE" })}>{t.obSampleOpen}</button>
-          <button type="button" className="km-ob-btn" data-testid="onboarding-dismiss-sample" onClick={() => onEvent({ type: "DISMISS_SAMPLE" })}>{t.obSampleClose}</button>
-        </div>
+        <button type="button" className="km-ob-btn" data-testid="onboarding-open-sample" onClick={() => onEvent({ type: "OPEN_SAMPLE" })}>{t.obSampleOpen}</button>
+        <button type="button" className="km-ob-btn" data-testid="onboarding-dismiss-sample" onClick={() => onEvent({ type: "DISMISS_SAMPLE" })}>{t.obSampleClose}</button>
       </>
     );
   } else if (state.step === "firstMap") {
-    body = (
+    body = <p className="km-ob-title">{t.obFirstMapTitle}</p>;
+    actions = (
       <>
-        <p className="km-ob-title">{t.obFirstMapTitle}</p>
-        <div className="km-ob-row">
-          <button type="button" className="km-ob-btn" data-testid="onboarding-first-map-guide" onClick={() => onEvent({ type: "START_FIRST_MAP" })}>{t.obFirstMapGuide}</button>
-          <button type="button" className="km-ob-btn" data-testid="onboarding-first-map-template" onClick={() => onEvent({ type: "START_FROM_TEMPLATE" })}>{t.obFirstMapTemplate}</button>
-        </div>
+        <button type="button" className="km-ob-btn" data-testid="onboarding-first-map-guide" onClick={() => onEvent({ type: "START_FIRST_MAP" })}>{t.obFirstMapGuide}</button>
+        <button type="button" className="km-ob-btn" data-testid="onboarding-first-map-template" onClick={() => onEvent({ type: "START_FROM_TEMPLATE" })}>{t.obFirstMapTemplate}</button>
       </>
     );
   } else if (state.step === "failed") {
-    body = (
-      <>
-        <p className="km-ob-text">{t.obFailed}</p>
-        <div className="km-ob-row">
-          <button type="button" className="km-ob-btn" data-testid="onboarding-retry" onClick={() => onEvent({ type: "RETRY" })}>{t.obRetry}</button>
-        </div>
-      </>
-    );
+    body = <p className="km-ob-text">{t.obFailed}</p>;
+    actions = <button type="button" className="km-ob-btn" data-testid="onboarding-retry" onClick={() => onEvent({ type: "RETRY" })}>{t.obRetry}</button>;
   }
 
   const stepIdx = ONBOARDING_ORDER.indexOf(state.step as (typeof ONBOARDING_ORDER)[number]);
@@ -154,7 +143,8 @@ export function OnboardingCard({ state, t, lang, mismatch, onEvent, collapsed, o
     <section className="km-ob-card" data-testid="onboarding-card" data-step={state.step} aria-label={t.obThemeTitle}>
       {closeBtn}
       {stepLabel ? <p className="km-ob-step" data-testid="onboarding-step">{stepLabel}</p> : null}
-      {body}
+      <div className="km-ob-body">{body}</div>
+      {actions ? <div className="km-ob-row km-ob-actions">{actions}</div> : null}
       <div className="km-ob-row km-ob-foot">{back}{next}{skip}{skipAll}</div>
     </section>
   );

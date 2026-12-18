@@ -14,26 +14,26 @@ export function useViewport() {
   const [vw, setVw] = useState(1280);
   useEffect(() => {
     const onResize = () => setVw(window.innerWidth);
-    onResize();
+    const t = window.setTimeout(onResize, 0);
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    return () => { window.clearTimeout(t); window.removeEventListener("resize", onResize); };
   }, []);
   // ADR 0083: server-default initial values, synced in effects below.
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 899px)");
     const onChange = () => setNarrow(mq.matches);
-    onChange();
+    const t = window.setTimeout(onChange, 0);
     mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
+    return () => { window.clearTimeout(t); mq.removeEventListener("change", onChange); };
   }, []);
   const [narrow480, setNarrow480] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 480px)");
     const onChange = () => setNarrow480(mq.matches);
-    onChange();
+    const t = window.setTimeout(onChange, 0);
     mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
+    return () => { window.clearTimeout(t); mq.removeEventListener("change", onChange); };
   }, []);
   // ADR 0083: read the breakpoint straight into the ref (refs render no
   // HTML, so this cannot mismatch SSR) — the stage callback runs at commit,
@@ -54,10 +54,11 @@ export function useViewport() {
       setVvBottom(vv.offsetTop + vv.height);
       document.documentElement.style.setProperty("--keyboard-inset", `${inset}px`);
     };
-    onResize();
+    const t = window.setTimeout(onResize, 0);
     vv.addEventListener("resize", onResize);
     vv.addEventListener("scroll", onResize);
     return () => {
+      window.clearTimeout(t);
       vv.removeEventListener("resize", onResize);
       vv.removeEventListener("scroll", onResize);
       document.documentElement.style.removeProperty("--keyboard-inset");

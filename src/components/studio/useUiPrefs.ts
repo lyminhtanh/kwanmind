@@ -155,9 +155,9 @@ export function useUiPrefs(sessionMap: MapState) {
   const [vw, setVw] = useState(1280);
   useEffect(() => {
     const onResize = () => setVw(window.innerWidth);
-    onResize();
+    const t = window.setTimeout(onResize, 0);
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    return () => { window.clearTimeout(t); window.removeEventListener("resize", onResize); };
   }, []);
   const railMax = Math.min(480, Math.floor(vw * 0.45));
   const railMin = Math.min(260, railMax);
