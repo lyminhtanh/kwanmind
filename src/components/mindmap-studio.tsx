@@ -369,12 +369,17 @@ export function MindmapStudio() {
   // First-open welcome line (ADR 0049): device-local seen state, separate from hint counts.
   const [pendingMoveConfirm, setPendingMoveConfirm] = useState<null | {topicName:string;targetName:string;kind:"canvas";drop:{ids:number[];targetId:number|null;dx:number;dy:number;free:boolean;reorderBeforeId:number|null}} | {topicName:string;targetName:string;kind:"outline";id:number;targetId:number}>(null);
   // ADR 0138 §4 (React #418): the deferred tick below re-applies the stored
-  // snapshot after mount; the first client render keeps the server defaults.
-  const [welcomeSeen, setWelcomeSeen] = useState<boolean>(false);
+  // ADR 0138 §4 (React #418): the deferred tick below re-applies the stored
+  // snapshot after mount so SSR/first-paint text matches the server snapshot.
+  // The initializers stay synchronous on purpose: mount effects that read
+  // welcome/onboarding must see stored values on first render — deferring the
+  // state itself was observed to reset the library session (undo history lost
+  // after reload, ADR 0138 §4 bisect).
+  const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => { try { return welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY)); } catch { return false; } });
   // Cleanfix-B (audit B-mobile §5/§7): on coarse (touch) pointers the topic
   // editor is a centred modal dialog (portal, outside the zoom/pan-transformed
   // canvas), never the node-anchored field that clipped at the viewport edge.
-  const [coarsePointer, setCoarsePointer] = useState<boolean>(false);
+  const [coarsePointer, setCoarsePointer] = useState<boolean>(() => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
   useEffect(() => {
     const mq = window.matchMedia("(pointer: coarse)");
     const sync = () => setCoarsePointer(mq.matches);
@@ -400,8 +405,8 @@ export function MindmapStudio() {
   }, [editing, coarsePointer]);
   // New-user onboarding (PO-O1..O10, ADR 0111): absorbs the ADR 0049 welcome
   // seen-state on first load (PO-O10) — a seen welcome never re-shows the flow.
-  const [obState, setObState] = useState<OnboardingState>(() => initialOnboarding());
-  const [obCollapsed, setObCollapsed] = useState(false);
+  const [obState, setObState] = useState<OnboardingState>(() => loadOnboarding().state);
+  const [obCollapsed, setObCollapsed] = useState(() => loadOnboarding().state.collapsed === true);
   const [obHydrated, setObHydrated] = useState(false);
   const obStartRef = useRef<((loaded: OnboardingState) => void) | null>(null);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot mount hydration from device storage (ADR 0138 §4)
@@ -1016,21 +1021,21 @@ export function MindmapStudio() {
   // Persist only when the session map actually diverges from the stored
   // entry (selection-only changes keep the stored reference and skip).
   useEffect(() => {
+    const { lib: currentLib, active: currentActive } = persistRef.current;
+    if (session.map === currentActive.state && libEdited === null) return;
+    let status: "saved" | "unsaved" = "saved";
+    try {
+      const toSave =
+        session.map === currentActive.state ? currentLib : flushActive({ lib: currentLib, map: session.map, activeUpdatedAt: currentActive.updatedAt }, { updatedAt: Date.now() });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      localStorage.removeItem(STORAGE_KEY_V1);
+    } catch {
+      status = "unsaved";
+      // Storage full or blocked: the maps live on in memory.
+    }
     const t = window.setTimeout(() => {
-      const { lib: currentLib, active: currentActive } = persistRef.current;
-      if (session.map === currentActive.state && libEdited === null) return;
-      setHeaderSaveState("saving");
-      try {
-        const toSave =
-          session.map === currentActive.state ? currentLib : flushActive({ lib: currentLib, map: session.map, activeUpdatedAt: currentActive.updatedAt }, { updatedAt: Date.now() });
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
-        localStorage.removeItem(STORAGE_KEY_V1);
-        setHeaderSaveState("saved");
-        setHeaderSavedAt(Date.now());
-      } catch {
-        setHeaderSaveState("unsaved");
-        // Storage full or blocked: the maps live on in memory.
-      }
+      setHeaderSaveState(status);
+      if (status === "saved") setHeaderSavedAt(Date.now());
     }, 0);
     return () => window.clearTimeout(t);
   }, [session.map, libEdited]);
