@@ -790,7 +790,10 @@ export function MindmapStudio() {
   // auto-show is deferred to the next plain load instead of chaining on
   // right after the user dismisses the first-run card.
   const hadFirstLoadOverlayRef = useRef<boolean | null>(null);
-  if (obHydrated && hadFirstLoadOverlayRef.current === null) hadFirstLoadOverlayRef.current = !welcomeSeen || obState.step !== "done";
+  useEffect(() => {
+    if (!obHydrated || hadFirstLoadOverlayRef.current !== null) return;
+    hadFirstLoadOverlayRef.current = !welcomeSeen || obState.step !== "done";
+  }, [obHydrated, welcomeSeen, obState.step]);
   const rcAutoTriedRef = useRef(false);
   useEffect(() => {
     // Audit C #1/#9: never auto-cover an open Ngăn chi tiết sheet — defer
@@ -801,7 +804,7 @@ export function MindmapStudio() {
     try { stored = parseRecentChangesSeen(window.localStorage.getItem(RECENT_CHANGES_SEEN_KEY)); } catch { stored = null; }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot deferred Recent changes after onboarding settles
     if (shouldShowRecentChanges(stored, recentChangesStampNow, true)) setRecentChangesOpen(true);
-  }, [onboardingSettled, sharedRecipientVisit, recentChangesStampNow, railShown, welcomeSeen, libOpen, paletteOpen, frOpen, themeModalOpen, exportOpen, presentation]);
+  }, [onboardingSettled, sharedRecipientVisit, recentChangesStampNow, railShown, welcomeSeen, libOpen, paletteOpen, frOpen, themeModalOpen, exportOpen, presentation, obHydrated, obState.step]);
   const t = STR[ui];
   const {
     activeHint, dismissHint, endCrosslinkEpisode,
@@ -1009,25 +1012,27 @@ export function MindmapStudio() {
   const presentChromeShown = !presentation || easyRead || presentChromeVisible;
 
   const persistRef = useRef({ lib, active });
-  persistRef.current = { lib, active };
+  useEffect(() => { persistRef.current = { lib, active }; }, [lib, active]);
   // Persist only when the session map actually diverges from the stored
   // entry (selection-only changes keep the stored reference and skip).
   useEffect(() => {
-    const { lib: currentLib, active: currentActive } = persistRef.current;
-    if (session.map === currentActive.state && libEdited === null) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- header save indicator mirrors the persist effect below
-    setHeaderSaveState("saving");
-    try {
-      const toSave =
-        session.map === currentActive.state ? currentLib : flushActive({ lib: currentLib, map: session.map, activeUpdatedAt: currentActive.updatedAt }, { updatedAt: Date.now() });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
-      localStorage.removeItem(STORAGE_KEY_V1);
-      setHeaderSaveState("saved");
-      setHeaderSavedAt(Date.now());
-    } catch {
-      setHeaderSaveState("unsaved");
-      // Storage full or blocked: the maps live on in memory.
-    }
+    const t = window.setTimeout(() => {
+      const { lib: currentLib, active: currentActive } = persistRef.current;
+      if (session.map === currentActive.state && libEdited === null) return;
+      setHeaderSaveState("saving");
+      try {
+        const toSave =
+          session.map === currentActive.state ? currentLib : flushActive({ lib: currentLib, map: session.map, activeUpdatedAt: currentActive.updatedAt }, { updatedAt: Date.now() });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+        localStorage.removeItem(STORAGE_KEY_V1);
+        setHeaderSaveState("saved");
+        setHeaderSavedAt(Date.now());
+      } catch {
+        setHeaderSaveState("unsaved");
+        // Storage full or blocked: the maps live on in memory.
+      }
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [session.map, libEdited]);
 
   // Offline shell, production builds only (dev keeps HMR uncached).

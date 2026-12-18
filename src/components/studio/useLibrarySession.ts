@@ -86,17 +86,23 @@ export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs
     } catch { /* corrupt/quota: start RAM-only */ }
     return fresh;
   };
+  const activeRef = useRef(active);
+  useEffect(() => { activeRef.current = active; }, [active]);
   const [session, setSession] = useState<SessionState>(() => createSession(active.state, active.locked === true));
   const [sessionEntryId, setSessionEntryId] = useState(active.id);
   useEffect(() => {
-    setSession((current) => {
-      if (current.map !== active.state || current.undoStack.length > 0 || current.redoStack.length > 0) return current;
-      try {
-        const raw = window.localStorage.getItem(`kwanmind.history.v1:${active.id}`);
-        return raw ? applyStoredHistory(current, JSON.parse(raw) as StoredHistory) : current;
-      } catch { return current; }
-    });
-  }, [active.id, active.state]);
+    const t = window.setTimeout(() => {
+      const currentActive = activeRef.current;
+      setSession((current) => {
+        if (current.editing !== null || current.undoStack.length > 0 || current.redoStack.length > 0) return current;
+        try {
+          const raw = window.localStorage.getItem(`kwanmind.history.v1:${currentActive.id}`);
+          return raw ? applyStoredHistory(current, JSON.parse(raw) as StoredHistory) : current;
+        } catch { return current; }
+      });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [active.id]);
   if (sessionEntryId !== active.id) {
     setSessionEntryId(active.id);
     setSession(freshSession(active));
