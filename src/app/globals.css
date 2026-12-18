@@ -197,10 +197,10 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-node.auto .tx span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; text-overflow: ellipsis; }
 /* ADR 0119: designer presets only (subtitleWrap2) — subtitle wraps to 2 lines; node height reserved by nodeSizeFor (+14px when it wraps). */
 .km-node.auto.km-node--subwrap .tx small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
-.km-node .cb { --km-cb-target: calc(var(--control-min) * var(--km-inv-zoom, 1)); position: relative; font-style: normal; font-size: var(--text-caption); width: var(--km-cb-target); height: var(--km-cb-target); min-width: var(--km-cb-target); min-height: var(--km-cb-target); margin: calc((var(--cb-ring) - var(--km-cb-target)) / 2); line-height: 1; flex: none; background: transparent; border: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.km-node .cb { position: relative; font-style: normal; font-size: var(--text-caption); width: var(--control-min); height: var(--control-min); min-width: var(--control-min); min-height: var(--control-min); margin: calc((var(--cb-ring) - var(--control-min)) / 2); line-height: 1; flex: none; background: transparent; border: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .km-node .cb::before { content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: var(--cb-ring); height: var(--cb-ring); border: 1px solid currentColor; border-radius: 50%; }
-.km-node .cb.cb-count { width: auto; padding-inline: calc((var(--km-cb-target) - var(--cb-ring)) / 2 + var(--space-xs)); white-space: nowrap; font-size: calc(var(--text-caption) * 0.85); }
-.km-node .cb.cb-count::before { border-radius: 999px; width: calc(100% - (var(--km-cb-target) - var(--cb-ring))); }
+.km-node .cb.cb-count { width: auto; padding-inline: calc((var(--control-min) - var(--cb-ring)) / 2 + var(--space-xs)); white-space: nowrap; font-size: calc(var(--text-caption) * 0.85); }
+.km-node .cb.cb-count::before { border-radius: 999px; width: calc(100% - (var(--control-min) - var(--cb-ring))); }
 .km-node .pg { position: absolute; left: 12px; bottom: 3px; height: 4px; border-radius: calc(var(--space-xs) * 0.75); background: var(--progress); max-width: calc(100% - 24px); }
 .km-node .edit { flex: none; min-width: 0; width: 100%; background: transparent; padding: 2px var(--space-xs); border-radius: var(--space-xs); resize: none; overflow-x: hidden; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; line-height: var(--leading-node); max-height: calc(var(--leading-node) * 4 * var(--text-control) + 8px); }
 
@@ -1548,6 +1548,7 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
 @media (max-width: 480px) {
   html:not(.easy-read) .km-floatbar { flex-wrap: nowrap; gap: var(--space-xs); padding: var(--space-xs); width: max-content; max-width: calc(100vw - var(--space-md) * 2); }
   html:not(.easy-read) .km-floatbar > button, html:not(.easy-read) .km-floatbar .km-popwrap > button { flex: none; padding-inline: var(--space-xs); }
+  html:not(.easy-read) .km-floatbar .km-docklab { display: none; font-size: var(--text-caption); }
   html:not(.easy-read) .km-floatbar > button.km-float-primary .km-docklab { display: block; font-size: var(--text-control); white-space: nowrap; }
   html:not(.easy-read) .km-floatbar > button.km-float-primary { min-width: calc(var(--control-min) * 2); }
   html:not(.easy-read) .km-floatbar > button.km-float-child { display: none; }
@@ -1561,5 +1562,6 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
 
 @media (pointer: coarse) {
   .km-node input[type="checkbox"]::after, .km-node a.km-nodeicon::after { inset: auto; left: 50%; top: 50%; width: calc(var(--control-min) * var(--km-inv-zoom, 1)); height: calc(var(--control-min) * var(--km-inv-zoom, 1)); min-width: calc(var(--control-min) * var(--km-inv-zoom, 1)); min-height: calc(var(--control-min) * var(--km-inv-zoom, 1)); }
+  .km-node .cb::after { content: ""; position: absolute; left: 100%; top: 50%; width: calc(var(--control-min) * var(--km-inv-zoom, 1)); height: calc(var(--control-min) * var(--km-inv-zoom, 1)); transform: translateY(-50%); }
 }
 
