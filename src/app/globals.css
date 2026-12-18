@@ -27,8 +27,8 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-mapname { flex: none; font-weight: 600; font-size: var(--text-control); min-width: 0; max-width: var(--mapname-w); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .km-mapname-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; position: relative; overflow: visible; }
 .km-mapname-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Keep a --control-min touch target without growing the visible box on wide screens: the hit area rides on ::after. */
-.km-mapname-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--control-min); transform: translateY(-50%); }
+/* Keep a 44px touch target (control-min minus one step) without growing the visible box: the hit area rides on ::after. */
+.km-mapname-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: calc(var(--control-min) - var(--space-xs)); transform: translateY(-50%); }
 .km-mapname-btn[aria-disabled="true"] { cursor: not-allowed; opacity: 0.6; }
 .km-mapname-input { border: 1px solid var(--line); border-radius: var(--radius-control); padding-inline: var(--space-xs); min-height: var(--control-min); }
 /* EU vong4 luong6 diem1: wide screens get a longer map name (title tooltip still full); narrow keeps --mapname-w / flex shrink, 360px header unaffected. */
@@ -51,8 +51,9 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
   .km-brand .lg { width: 24px; height: 24px; }
   .km-topright { gap: var(--space-xs); }
   .km-top button { padding: calc(var(--space-xs) * 1.5) calc(var(--space-xs) * 1.25); font-size: var(--text-caption); min-height: var(--control-min); }
-  /* Map-name button keeps a --control-min target at narrow widths; ::after preserves the same hit area. */
-  .km-top .km-mapname-btn { min-height: var(--control-min); padding-block: var(--space-xs); font-size: var(--text-control); line-height: var(--leading-normal); }
+  /* Map-name button stays a slim one-line label at narrow widths (long-name test: <40px tall);
+     token padding + line-height land just under 40px, ::after above keeps the 44px touch target. */
+  .km-top .km-mapname-btn { min-height: 0; padding-block: calc(var(--space-md) * 0.75); font-size: var(--text-control); line-height: var(--leading-normal); }
   .km-top .km-seg button { padding: calc(var(--space-xs) * 1.25) var(--space-sm); }
   .km-full { display: none; }
   .km-short { display: inline; }
@@ -98,7 +99,7 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-joint, .km-bead, .km-star { fill: var(--edge); stroke: none; opacity: 0.85; }
 .km-hull { fill: var(--hull-fill); stroke: var(--hull-line); stroke-width: 1.5; stroke-dasharray: 6 4; pointer-events: none; }
 
-.km-node { position: absolute; width: 200px; min-height: var(--control-min); display: flex; align-items: center; gap: calc(var(--space-xs) * 1.5); padding: calc(var(--space-xs) * 1.5) var(--space-md); background: var(--node-bg); color: var(--node-text); border: 1.5px solid var(--edge); border-radius: var(--radius-node); cursor: pointer; user-select: none; touch-action: none; font-size: var(--text-control); box-shadow: var(--shadow-node); transition: opacity 150ms ease; }
+.km-node { position: absolute; width: 200px; min-height: 44px; display: flex; align-items: center; gap: calc(var(--space-xs) * 1.5); padding: calc(var(--space-xs) * 1.5) var(--space-md); background: var(--node-bg); color: var(--node-text); border: 1.5px solid var(--edge); border-radius: var(--radius-node); cursor: pointer; user-select: none; touch-action: none; font-size: var(--text-control); box-shadow: var(--shadow-node); transition: opacity 150ms ease; }
 .km-node[data-topic-color="mint"] { background: var(--topic-mint-bg); color: var(--topic-mint-fg); border-color: var(--topic-mint-border); }
 .km-node[data-topic-color="blush"] { background: var(--topic-blush-bg); color: var(--topic-blush-fg); border-color: var(--topic-blush-border); }
 .km-node[data-topic-color="lavender"] { background: var(--topic-lavender-bg); color: var(--topic-lavender-fg); border-color: var(--topic-lavender-border); }
@@ -175,13 +176,13 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 @keyframes km-pulse { to { box-shadow: 0 0 0 3px var(--edge); } }
 @media (prefers-reduced-motion: reduce) { .km-node.tg { animation: none; box-shadow: 0 0 0 3px var(--edge); } }
 .km-node input[type="checkbox"] { margin: 0; accent-color: var(--root); flex: none; position: relative; }
-.km-node input[type="checkbox"]::after { content: ""; position: absolute; inset: calc((100% - var(--control-min)) / 2) calc((100% - var(--control-min)) / 2); min-width: var(--control-min); min-height: var(--control-min); transform: translate(-50%, -50%); left: 50%; top: 50%; }
+.km-node input[type="checkbox"]::after { content: ""; position: absolute; inset: calc((100% - 44px) / 2) calc((100% - 44px) / 2); min-width: 44px; min-height: 44px; transform: translate(-50%, -50%); left: 50%; top: 50%; }
 .km-node a.km-nodeicon { position: relative; }
-.km-node a.km-nodeicon::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--control-min); height: var(--control-min); transform: translate(-50%, -50%); }
+.km-node a.km-nodeicon::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 .km-ol a.km-nodeicon { position: relative; }
-.km-ol a.km-nodeicon::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--control-min); height: var(--control-min); transform: translate(-50%, -50%); }
+.km-ol a.km-nodeicon::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 .km-ol input[type="checkbox"] { position: relative; }
-.km-ol input[type="checkbox"]::after { content: ""; position: absolute; left: 50%; top: 50%; width: var(--control-min); height: var(--control-min); transform: translate(-50%, -50%); }
+.km-ol input[type="checkbox"]::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 .km-node--with-image { }
 .km-imgviewwrap { position: fixed; inset: 0; z-index: var(--z-help); display: grid; place-items: center; padding: var(--space-lg); }
 .km-imgviewscrim { position: absolute; inset: 0; background: var(--scrim-strong); border-radius: 0; padding: 0; min-height: 0; border: 0; cursor: pointer; }
@@ -197,10 +198,10 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-node.auto .tx span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; text-overflow: ellipsis; }
 /* ADR 0119: designer presets only (subtitleWrap2) — subtitle wraps to 2 lines; node height reserved by nodeSizeFor (+14px when it wraps). */
 .km-node.auto.km-node--subwrap .tx small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
-.km-node .cb { position: relative; font-style: normal; font-size: var(--text-caption); width: var(--control-min); height: var(--control-min); min-width: var(--control-min); min-height: var(--control-min); margin: calc((var(--cb-ring) - var(--control-min)) / 2); line-height: 1; flex: none; background: transparent; border: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; --km-cb-target: calc(var(--control-min) * var(--km-inv-zoom, 1)); }
-.km-node .cb::before { content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: var(--cb-ring); height: var(--cb-ring); border: 1px solid currentColor; border-radius: 50%; }
-.km-node .cb.cb-count { width: auto; padding-inline: calc((var(--control-min) - var(--cb-ring)) / 2 + var(--space-xs)); white-space: nowrap; font-size: calc(var(--text-caption) * 0.85); }
-.km-node .cb.cb-count::before { border-radius: 999px; width: calc(100% - (var(--control-min) - var(--cb-ring))); }
+.km-node .cb { position: relative; font-style: normal; font-size: var(--text-caption); width: var(--control-min); height: var(--control-min); min-width: var(--control-min); min-height: var(--control-min); margin: calc((16px - var(--control-min)) / 2); line-height: 1; flex: none; background: transparent; border: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.km-node .cb::before { content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 16px; height: 16px; border: 1px solid currentColor; border-radius: 50%; }
+.km-node .cb.cb-count { width: auto; padding-inline: calc((var(--control-min) - 16px) / 2 + 4px); white-space: nowrap; font-size: calc(var(--text-caption) * 0.85); }
+.km-node .cb.cb-count::before { border-radius: 999px; width: calc(100% - (var(--control-min) - 16px)); }
 .km-node .pg { position: absolute; left: 12px; bottom: 3px; height: 4px; border-radius: calc(var(--space-xs) * 0.75); background: var(--progress); max-width: calc(100% - 24px); }
 .km-node .edit { flex: none; min-width: 0; width: 100%; background: transparent; padding: 2px var(--space-xs); border-radius: var(--space-xs); resize: none; overflow-x: hidden; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; line-height: var(--leading-node); max-height: calc(var(--leading-node) * 4 * var(--text-control) + 8px); }
 
@@ -300,7 +301,7 @@ html.easy-read .km-node[data-node-role="root"] { font-size: calc(20px * var(--te
 .km-dock button:disabled { opacity: 0.62; color: var(--ink); cursor: default; }
 .km-dock { pointer-events: auto; display: flex; align-items: center; gap: var(--space-sm); max-width: 100%; overflow-x: auto; padding: var(--space-sm) calc(var(--space-xs) * 2.5); border-radius: var(--radius-pill); background: var(--bg); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
 .km-dock > * { flex: none; }
-.km-dock-collapse,.km-dock-expand{min-width:var(--control-min);min-height:var(--control-min)}
+.km-dock-collapse,.km-dock-expand{min-width:48px;min-height:48px}
 /* ADR 0070: auto-compact pill on narrow — one row, ≥48px targets, text labels kept. */
 .km-dock-collapsed{flex-wrap:nowrap;overflow-x:visible;justify-content:center;max-width:calc(100vw - var(--space-md) * 2)}
 .km-dock-collapsed button{min-width:var(--control-min);min-height:var(--control-min);flex:0 1 auto}
@@ -405,21 +406,21 @@ body:has(.km-iosplit) nextjs-portal { display: none; }
    list keeps scrolling internally and title/Close/footer stay pinned. */
 @media (max-height: 600px) { .km-ob-card { bottom: calc(var(--space-sm) + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--space-sm) * 2); } .km-ob-bar { bottom: calc(var(--space-sm) + env(safe-area-inset-bottom, 0px)); } }
 .km-ob-text, .km-ob-foot { flex: none; }
-.km-ob-close { position: absolute; top: var(--space-xs); right: var(--space-xs); min-width: var(--control-min); min-height: var(--control-min); padding: 0 var(--space-sm); display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-control); background: transparent; color: var(--bg); font-size: var(--text-easy); flex: none; }
-.km-ob-text { font-size: var(--text-easy); margin: 0 calc(var(--control-min) + var(--space-xs)) var(--space-xs) 0; }
+.km-ob-close { position: absolute; top: var(--space-xs); right: var(--space-xs); min-width: 48px; min-height: 48px; padding: 0 var(--space-sm); display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-control); background: transparent; color: var(--bg); font-size: 17px; flex: none; }
+.km-ob-text { font-size: 17px; margin: 0 calc(var(--control-min) + var(--space-xs)) var(--space-xs) 0; }
 .km-ob-title { font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-normal); margin: 0 calc(var(--control-min) + var(--space-xs)) var(--space-xs) 0; }
 .km-ob-step { font-size: var(--text-sm); font-weight: 600; margin: 0 0 var(--space-xs) 0; }
 .km-ob-row { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
 .km-ob-foot { margin-top: var(--space-xs); }
-.km-ob-btn { min-width: var(--control-min); min-height: var(--control-min); padding: var(--space-xs) var(--space-md); font-size: var(--text-easy); border-radius: var(--radius-pill); flex: none; }
-.km-ob-btn-selected { background: var(--bg); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 calc(var(--space-xs) * 0.75) var(--ink), 0 0 0 calc(var(--space-xs) / 2) var(--ink); }
+.km-ob-btn { min-width: 48px; min-height: 48px; padding: var(--space-xs) var(--space-md); font-size: 17px; border-radius: var(--radius-pill); flex: none; }
+.km-ob-btn-selected { background: var(--bg); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 3px var(--ink), 0 0 0 2px var(--ink); }
 .km-ob-btn-skipall { text-decoration: underline; text-underline-offset: var(--space-xs); }
 .km-ob-scrollhint { margin-top: var(--space-xs); }
 .km-ob-replay-actions { display: flex; gap: var(--space-xs); flex-wrap: wrap; margin-top: var(--space-xs); }
-.km-ob-replay-btn { min-width: var(--control-min); min-height: var(--control-min); padding: var(--space-xs) var(--space-md); font-size: var(--text-easy); border-radius: var(--radius-pill); }
-.km-ob-swatch { width: calc(var(--control-min) * 0.75); height: calc(var(--control-min) * 0.75); border-radius: var(--radius-control); border: calc(var(--space-xs) / 2) solid currentColor; flex: none; display: inline-block; }
-.km-ob-replay-note { display: block; font-size: var(--text-control); font-weight: normal; margin-top: var(--space-xs); }
-.km-ob-bar { position: fixed; left: var(--space-sm); bottom: calc(var(--space-sm) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); min-height: var(--control-min); max-width: calc(100vw - var(--space-sm) * 2); box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; line-height: var(--leading-normal); padding: var(--space-xs) var(--space-md); font-size: var(--text-easy); text-align: left; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow); }
+.km-ob-replay-btn { min-width: var(--control-min); min-height: var(--control-min); padding: var(--space-xs) var(--space-md); font-size: 17px; border-radius: var(--radius-pill); }
+.km-ob-swatch { width: calc(var(--control-min) * 0.75); height: calc(var(--control-min) * 0.75); border-radius: var(--radius-control); border: 2px solid currentColor; flex: none; display: inline-block; }
+.km-ob-replay-note { display: block; font-size: 14px; font-weight: normal; margin-top: var(--space-xs); }
+.km-ob-bar { position: fixed; left: var(--space-sm); bottom: calc(var(--space-sm) + env(safe-area-inset-bottom, 0px)); z-index: var(--z-pop); min-height: 48px; max-width: calc(100vw - var(--space-sm) * 2); box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; line-height: var(--leading-normal); padding: var(--space-xs) var(--space-md); font-size: 17px; text-align: left; background: var(--ink); color: var(--bg); border-radius: var(--radius-pill); box-shadow: var(--shadow); }
 /* ADR 0138 §3: the collapsed bar sits ABOVE the dock on mobile (never over it)
    and wraps inside the viewport instead of spilling its text past both edges. */
 @media (max-width: 899px) { .km-ob-bar { bottom: calc(var(--control-min) * 3 + var(--space-lg) + env(safe-area-inset-bottom, 0px)); } }
@@ -431,7 +432,7 @@ body:has(.km-iosplit) nextjs-portal { display: none; }
 .km-floatbar > button, .km-floatbar .km-popwrap > button { width: auto; min-width: var(--control-min); min-height: var(--control-min); padding: calc(var(--space-xs) * 1.5) calc(var(--space-xs) * 2.5); position: relative; flex: none; }
 .km-floatbar .km-docklab { overflow-wrap: normal; }
 /* ADR 0104 §7 CTA-1 (Kwantalk-style hierarchy): exactly one dark Primary pill
-   ("Sửa chữ", ink-on-bg reversed — the same token pair as .km-seg
+   ("Thêm Chủ đề con", ink-on-bg reversed — the same token pair as .km-seg
    button.on, so it passes the ADR 0042 contrast gate in
    both themes); every other floatbar action is a Secondary chip pill. The
    generic button.on ink fill is overridden here so toggle state (aria-pressed
@@ -461,7 +462,7 @@ html.easy-read .km-top .km-seg button { font-size: calc(var(--text-easy) * var(-
 html.easy-read button { min-width: 48px; min-height: 48px; }
 html.easy-read .km-node { font-size: calc(18px * var(--text-scale, 1)); }
 html.easy-read .km-node .tx small { font-size: calc(13px * var(--text-scale, 1)); }
-html.easy-read .km-node .cb { min-width: var(--control-min); min-height: var(--control-min); }
+html.easy-read .km-node .cb { min-width: 48px; min-height: 48px; }
 /* ADR 0044: text labels visible by default (not gated on Easy Read); Easy Read only enlarges targets/text. */
 .km-easy-label { display: block; font-size: calc(var(--text-caption) * 0.875); line-height: var(--leading-tight); color: inherit; }
 /* ADR 0056 amended: primary header labels from 900px; secondary (rail/guide) labels follow the header container to 1100px; below 900px icon-only; Easy Read always shows them. */
@@ -953,9 +954,9 @@ html.easy-read .km-lockchip { font-size: calc(var(--text-easy) * var(--text-scal
   html.easy-read textarea, html.easy-read select, html.easy-read input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="hidden"]) { font-size: calc(var(--text-easy) * var(--text-scale, 1)); }
 }
 /* ADR 0058: node touch height 44px on narrow/coarse; Easy Read 48px. */
-@media (max-width: 899px) { .km-node { min-height: var(--control-min); } }
-html.easy-read .km-node { min-height: var(--control-min); }
-html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a.km-nodeicon::after, html.easy-read .km-ol a.km-nodeicon::after, html.easy-read .km-ol input[type="checkbox"]::after { width: var(--control-min); height: var(--control-min); }
+@media (max-width: 899px) { .km-node { min-height: 44px; } }
+html.easy-read .km-node { min-height: 48px; }
+html.easy-read .km-node input[type="checkbox"]::after, html.easy-read .km-node a.km-nodeicon::after, html.easy-read .km-ol a.km-nodeicon::after, html.easy-read .km-ol input[type="checkbox"]::after { width: 48px; height: 48px; }
 /* ADR 0058: outline actions + grip touch targets. */
 .km-ol .km-ol-edit { min-height: var(--control-min); }
 /* ADR 0058: narrow header status indicators (hidden >480px). */
@@ -1445,7 +1446,7 @@ html:not(.easy-read) .km-topleft { justify-self: start; }
 /* ADR 0145 Clean mode (Easy Read off): lean header per form factor. Hooks
    for panel agents: .km-main.km-clean-mode, .km-top-clean[data-mode=clean]. */
 .km-top-clean { min-height: var(--space-lg); }
-.km-top-clean button { min-height: var(--control-min); min-width: var(--control-min); }
+.km-top-clean button { min-height: 44px; min-width: 44px; }
 @media (max-width: 720px) { .km-top-clean { padding-block: var(--space-xs); border-radius: var(--radius-control); } }
 @media (min-width: 721px) and (max-width: 1100px) { .km-top-clean { border-radius: var(--radius-control); } }
 @media (min-width: 1101px) { .km-top-clean { padding-inline: var(--space-md); } }
@@ -1486,8 +1487,7 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
    welcome become low sheets above the dock, never over the canvas centre.
    Edit modal is centred in the visual viewport with hint chips hidden. */
 @media (max-width: 720px) {
-  html:not(.easy-read) .km-dock { flex-wrap: nowrap; justify-content: center; gap: 0; padding-inline: 0; }
-  html:not(.easy-read) .km-dock > .km-seg { gap: 0; padding: 0; }
+  html:not(.easy-read) .km-dock { flex-wrap: nowrap; justify-content: center; gap: calc(var(--space-xs) / 2); padding-inline: calc(var(--space-xs) / 2); }
   html:not(.easy-read) .km-dock > button,
   html:not(.easy-read) .km-dock .km-seg button,
   html:not(.easy-read) .km-dock .km-popwrap > button {
@@ -1501,8 +1501,8 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
   html:not(.easy-read) .km-dock-collapse { order: 5; }
   html:not(.easy-read) .km-dock-collapse .km-docklab { display: none; }
   html:not(.easy-read) .km-dock-expand .km-docklab { display: inline; }
-  .km-ob-card { bottom: var(--km-mobile-dock-clear); max-height: 30dvh; overflow: hidden; }
-  .km-welcome { bottom: var(--km-mobile-dock-clear); max-height: 30dvh; overflow: hidden; }
+  .km-ob-card { bottom: calc(var(--control-min) * 2 + var(--space-md) + env(safe-area-inset-bottom, 0px)); max-height: 30dvh; overflow-y: auto; }
+  .km-welcome { bottom: calc(var(--control-min) * 2 + var(--space-md) + env(safe-area-inset-bottom, 0px)); max-height: 30dvh; overflow-y: auto; }
 }
 @media (max-width: 480px) {
   html:not(.easy-read) .km-dock-guide .km-docklab { display: none; }
@@ -1512,7 +1512,7 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
 /* Cleanfix-B (audit B-mobile §5/§7): touch topic edit = centred modal dialog.
    Rendered via portal outside the zoom/pan canvas, so canvas zoom never
    affects it; height follows the visual viewport (virtual keyboard). */
-.km-editmodal-scrim { touch-action: manipulation; position: fixed; inset: 0; height: var(--km-vvh, 100dvh); display: flex; align-items: center; justify-content: center; padding: var(--space-md); background: color-mix(in srgb, var(--ink) 45%, transparent); z-index: calc(var(--z-sheet) + 20); box-sizing: border-box; }
+.km-editmodal-scrim { touch-action: manipulation; position: fixed; inset: 0; height: var(--km-vvh, 100dvh); display: flex; align-items: center; justify-content: center; padding: calc(var(--space-xl) * 2) var(--space-md) var(--space-md); background: color-mix(in srgb, var(--ink) 45%, transparent); z-index: calc(var(--z-sheet) + 20); box-sizing: border-box; }
 .km-editmodal { touch-action: manipulation; width: min(100%, calc(var(--space-xl) * 14)); background: var(--bg); border-radius: var(--radius-panel); box-shadow: var(--shadow), 0 0 0 1px var(--line); padding: var(--space-lg); box-sizing: border-box; max-height: 100%; overflow-y: auto; }
 .km-editmodal .km-node .edit, .km-editmodal textarea.edit { width: 100%; min-height: calc(var(--control-min) * 1.25); font-size: max(1rem, calc(var(--text-control) * 1.5)); line-height: var(--leading-normal); background: transparent; border: 0; border-bottom: calc(var(--space-xs) / 2) solid var(--accent); border-radius: 0; padding: var(--space-sm) var(--space-xs); resize: none; box-sizing: border-box; }
 .km-editmodal .km-edit-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-md); }
@@ -1521,46 +1521,3 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
 .km-editmodal .km-edit-btn-cancel { order: 2; }
 .km-editmodal .km-edit-btn-child { order: 3; }
 .km-editmodal .km-edit-btn-sibling { order: 4; }
-
-.km-dock-icon { width: var(--icon-size); height: var(--icon-size); stroke-width: var(--icon-stroke); flex: none; }
-.km-ob-body, .km-welcome-body, .km-welcome-actions { display: contents; }
-.km-ob-preset { display: inline-flex; align-items: center; gap: var(--space-sm); }
-.km-ob-actions { flex: none; }
-
-@media (max-width: 720px) {
-  .km-top-clean button { font-size: var(--text-control); }
-  .km-top-clean .km-libdrawer button { font-size: var(--text-control); }
-  .km-top .km-displaypop { position: fixed; left: var(--space-sm); right: var(--space-sm); width: auto; max-width: none; box-sizing: border-box; }
-  html:not(.easy-read) .km-smartchip:not(.km-smartchip-outline) { top: calc(var(--km-top-h, var(--control-min)) + var(--space-sm) + env(safe-area-inset-top, 0px)); bottom: auto; max-width: calc(100vw - var(--space-md) * 2); border-radius: var(--radius-panel); font-size: var(--text-control); }
-  html:not(.easy-read) .km-main:has(.km-welcome) .km-floatbar { display: none; }
-  .km-ob-card { display: flex; flex-direction: column; overflow: hidden; }
-  .km-ob-step, .km-ob-actions, .km-ob-foot { flex: none; }
-  .km-ob-body { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
-  .km-ob-actions { margin-top: var(--space-xs); }
-  .km-ob-actions, .km-ob-foot { flex-wrap: nowrap; align-items: stretch; }
-  .km-ob-actions .km-ob-btn, .km-ob-foot .km-ob-btn { flex: 1 1 0; min-width: var(--control-min); padding-inline: var(--space-xs); white-space: normal; line-height: var(--leading-tight); }
-  .km-ob-title, .km-ob-text, .km-ob-step { margin-right: calc(var(--control-min) * 2 + var(--space-sm)); }
-  [data-ctxmenu], [data-emptyctxmenu] { left: var(--space-sm) !important; right: var(--space-sm); top: auto !important; bottom: var(--km-mobile-dock-clear); width: auto; }
-  [data-ctxmenu] .km-ctxpop, [data-emptyctxmenu] .km-ctxpop { position: relative; width: 100%; min-width: 0; max-width: none; max-height: calc(100dvh - var(--km-top-h, var(--control-min)) - var(--km-mobile-dock-clear) - var(--space-lg)); overflow-y: auto; overscroll-behavior: contain; }
-  [data-ctxmenu] .km-menucol, [data-emptyctxmenu] .km-menucol { min-width: 0; max-height: none; overflow: visible; }
-}
-
-@media (max-width: 480px) {
-  html:not(.easy-read) .km-floatbar { flex-wrap: nowrap; gap: var(--space-xs); padding: var(--space-xs); width: max-content; max-width: calc(100vw - var(--space-md) * 2); }
-  html:not(.easy-read) .km-floatbar > button, html:not(.easy-read) .km-floatbar .km-popwrap > button { flex: none; padding-inline: var(--space-xs); }
-  html:not(.easy-read) .km-floatbar > button.km-float-primary .km-docklab { display: block; font-size: var(--text-control); white-space: nowrap; }
-  html:not(.easy-read) .km-floatbar > button.km-float-primary { min-width: calc(var(--control-min) * 2); }
-  html:not(.easy-read) .km-floatbar > button.km-float-child { display: none; }
-  .km-welcome { flex-direction: column; flex-wrap: nowrap; align-items: stretch; overflow: hidden; }
-  .km-welcome-body { display: flex; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; flex-direction: column; gap: var(--space-xs); padding-right: calc(var(--control-min) + var(--space-xs)); scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
-  .km-welcome-actions { display: flex; flex: none; flex-wrap: nowrap; gap: var(--space-xs); margin-top: var(--space-xs); }
-  .km-welcome .km-welcome-actions .km-welcome-btn { flex: 1 1 0; min-width: var(--control-min); min-height: var(--control-min); padding: var(--space-xs); white-space: normal; overflow-wrap: anywhere; order: initial !important; align-self: stretch; }
-  .km-welcome .km-welcome-text { order: initial; padding-right: 0; }
-  .km-welcome .km-welcome-autosave { order: initial; flex-basis: auto; }
-}
-
-@media (pointer: coarse) {
-  .km-node input[type="checkbox"]::after, .km-node a.km-nodeicon::after { inset: auto; left: 50%; top: 50%; width: calc(var(--control-min) * var(--km-inv-zoom, 1)); height: calc(var(--control-min) * var(--km-inv-zoom, 1)); min-width: calc(var(--control-min) * var(--km-inv-zoom, 1)); min-height: calc(var(--control-min) * var(--km-inv-zoom, 1)); }
-  .km-node .cb::after { content: ""; position: absolute; left: 100%; top: 50%; width: calc(var(--control-min) * var(--km-inv-zoom, 1)); height: calc(var(--control-min) * var(--km-inv-zoom, 1)); transform: translateY(-50%); }
-}
-
