@@ -790,7 +790,7 @@ export function MindmapStudio() {
   // auto-show is deferred to the next plain load instead of chaining on
   // right after the user dismisses the first-run card.
   const hadFirstLoadOverlayRef = useRef<boolean | null>(null);
-  if (hadFirstLoadOverlayRef.current === null) hadFirstLoadOverlayRef.current = !welcomeSeen || obState.step !== "done";
+  if (obHydrated && hadFirstLoadOverlayRef.current === null) hadFirstLoadOverlayRef.current = !welcomeSeen || obState.step !== "done";
   const rcAutoTriedRef = useRef(false);
   useEffect(() => {
     // Audit C #1/#9: never auto-cover an open Ngăn chi tiết sheet — defer
@@ -1008,15 +1008,18 @@ export function MindmapStudio() {
   })();
   const presentChromeShown = !presentation || easyRead || presentChromeVisible;
 
+  const persistRef = useRef({ lib, active });
+  persistRef.current = { lib, active };
   // Persist only when the session map actually diverges from the stored
   // entry (selection-only changes keep the stored reference and skip).
   useEffect(() => {
-    if (session.map === active.state && libEdited === null) return;
+    const { lib: currentLib, active: currentActive } = persistRef.current;
+    if (session.map === currentActive.state && libEdited === null) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- header save indicator mirrors the persist effect below
     setHeaderSaveState("saving");
     try {
       const toSave =
-        session.map === active.state ? lib : flushActive({ lib, map: session.map, activeUpdatedAt: active.updatedAt }, { updatedAt: Date.now() });
+        session.map === currentActive.state ? currentLib : flushActive({ lib: currentLib, map: session.map, activeUpdatedAt: currentActive.updatedAt }, { updatedAt: Date.now() });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
       localStorage.removeItem(STORAGE_KEY_V1);
       setHeaderSaveState("saved");
@@ -1025,7 +1028,7 @@ export function MindmapStudio() {
       setHeaderSaveState("unsaved");
       // Storage full or blocked: the maps live on in memory.
     }
-  }, [session.map, lib, libEdited, active.state]);
+  }, [session.map, libEdited]);
 
   // Offline shell, production builds only (dev keeps HMR uncached).
   // ADR 0120: an installed PWA resumed from recents/home screen runs no

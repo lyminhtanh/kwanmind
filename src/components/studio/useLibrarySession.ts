@@ -86,8 +86,17 @@ export function useLibrarySession(active: LibraryEntry, args: LibrarySessionArgs
     } catch { /* corrupt/quota: start RAM-only */ }
     return fresh;
   };
-  const [session, setSession] = useState<SessionState>(() => freshSession(active));
+  const [session, setSession] = useState<SessionState>(() => createSession(active.state, active.locked === true));
   const [sessionEntryId, setSessionEntryId] = useState(active.id);
+  useEffect(() => {
+    setSession((current) => {
+      if (current.map !== active.state || current.undoStack.length > 0 || current.redoStack.length > 0) return current;
+      try {
+        const raw = window.localStorage.getItem(`kwanmind.history.v1:${active.id}`);
+        return raw ? applyStoredHistory(current, JSON.parse(raw) as StoredHistory) : current;
+      } catch { return current; }
+    });
+  }, [active.id, active.state]);
   if (sessionEntryId !== active.id) {
     setSessionEntryId(active.id);
     setSession(freshSession(active));

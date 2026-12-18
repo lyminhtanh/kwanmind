@@ -130,7 +130,7 @@ test("Welcome closes when touch editing starts", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "vi-VN" });
   // onboarding/recent seeded, Welcome left unseen so it shows before the edit
   const seedItems = JSON.parse(readFileSync("e2e/seed-state.json", "utf8")).origins[0].localStorage.filter((i: { name: string }) => i.name !== "kwanmind.welcome.v1");
-  await ctx.addInitScript((items) => { for (const i of items) localStorage.setItem(i.name, i.value); localStorage.setItem("kwanmind.easyRead", "on"); }, seedItems);
+  await ctx.addInitScript((items) => { for (const i of items) localStorage.setItem(i.name, i.value); localStorage.removeItem("kwanmind.welcome.v1"); localStorage.setItem("kwanmind.easyRead", "on"); }, seedItems);
   const page = await ctx.newPage();
   await page.goto("/");
   await expect(page.locator(".km-welcome")).toBeVisible();

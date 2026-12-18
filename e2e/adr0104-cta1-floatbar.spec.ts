@@ -20,6 +20,7 @@ test.beforeEach(async ({ page }) => {
 test("CTA-1: 360px floatbar has exactly one dark pill (Sửa chữ), one-line label, node centre clickable", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 844 });
   await page.goto("/");
+  await page.locator(".km-dock").getByRole("button", { name: /Vừa khung|Fit/ }).click();
   const bar = page.locator(".km-floatbar");
   await expect
     .poll(
@@ -54,7 +55,7 @@ test("CTA-1: 360px floatbar has exactly one dark pill (Sửa chữ), one-line la
     const inkRgb = pcs.backgroundColor;
     const bgRgb = pcs.color;
     probe.remove();
-    const buttons = [...barEl.querySelectorAll(":scope > button, :scope .km-popwrap > button")];
+    const buttons = [...barEl.querySelectorAll(":scope > button, :scope .km-popwrap > button")].filter((b) => b.getClientRects().length > 0);
     const dark = buttons.filter((b) => getComputedStyle(b).backgroundColor === inkRgb);
     const primary = barEl.querySelector("button.km-float-primary");
     const label = primary?.querySelector(".km-docklab");
