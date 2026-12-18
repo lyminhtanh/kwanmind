@@ -369,16 +369,12 @@ export function MindmapStudio() {
   // First-open welcome line (ADR 0049): device-local seen state, separate from hint counts.
   const [pendingMoveConfirm, setPendingMoveConfirm] = useState<null | {topicName:string;targetName:string;kind:"canvas";drop:{ids:number[];targetId:number|null;dx:number;dy:number;free:boolean;reorderBeforeId:number|null}} | {topicName:string;targetName:string;kind:"outline";id:number;targetId:number}>(null);
   // ADR 0138 §4 (React #418): the deferred tick below re-applies the stored
-  // snapshot after mount so SSR/first-paint text matches the server snapshot.
-  // The initializers stay synchronous on purpose: mount effects that read
-  // welcome/onboarding must see stored values on first render — deferring the
-  // state itself was observed to reset the library session (undo history lost
-  // after reload, ADR 0138 §4 bisect).
-  const [welcomeSeen, setWelcomeSeen] = useState<boolean>(() => { try { return welcomeIsSeen(window.localStorage.getItem(WELCOME_KEY)); } catch { return false; } });
+  // snapshot after mount; the first client render keeps the server defaults.
+  const [welcomeSeen, setWelcomeSeen] = useState<boolean>(false);
   // Cleanfix-B (audit B-mobile §5/§7): on coarse (touch) pointers the topic
   // editor is a centred modal dialog (portal, outside the zoom/pan-transformed
   // canvas), never the node-anchored field that clipped at the viewport edge.
-  const [coarsePointer, setCoarsePointer] = useState<boolean>(() => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
+  const [coarsePointer, setCoarsePointer] = useState<boolean>(false);
   useEffect(() => {
     const mq = window.matchMedia("(pointer: coarse)");
     const sync = () => setCoarsePointer(mq.matches);
@@ -404,8 +400,8 @@ export function MindmapStudio() {
   }, [editing, coarsePointer]);
   // New-user onboarding (PO-O1..O10, ADR 0111): absorbs the ADR 0049 welcome
   // seen-state on first load (PO-O10) — a seen welcome never re-shows the flow.
-  const [obState, setObState] = useState<OnboardingState>(() => loadOnboarding().state);
-  const [obCollapsed, setObCollapsed] = useState(() => loadOnboarding().state.collapsed === true);
+  const [obState, setObState] = useState<OnboardingState>(() => initialOnboarding());
+  const [obCollapsed, setObCollapsed] = useState(false);
   const [obHydrated, setObHydrated] = useState(false);
   const obStartRef = useRef<((loaded: OnboardingState) => void) | null>(null);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot mount hydration from device storage (ADR 0138 §4)
@@ -648,7 +644,6 @@ export function MindmapStudio() {
   }, [narrow]);
   const [dockH, setDockH] = useState(72);
   const dockHRef = useRef(72);
-  const [stageScrollTick, setStageScrollTick] = useState(0);
   const [panning, setPanning] = useState(false); // ADR 0104 slice 2: floatbar dims while panning/pinching
   // Floatbar auto-hide (2026-12-12 screenshot): the bar shows only for the
   // topic the user just acted on (node pointer-down / keyboard focus / jump).
@@ -1030,7 +1025,7 @@ export function MindmapStudio() {
       setHeaderSaveState("unsaved");
       // Storage full or blocked: the maps live on in memory.
     }
-  }, [session, lib, libEdited, active.state]);
+  }, [session.map, lib, libEdited, active.state]);
 
   // Offline shell, production builds only (dev keeps HMR uncached).
   // ADR 0120: an installed PWA resumed from recents/home screen runs no
@@ -1727,10 +1722,10 @@ export function MindmapStudio() {
 
   const [minimapHintSeen, setMinimapHintSeen] = useState(false);
   // ADR 0151: pure chrome plan (mode x form factor); full plan joins crumbs below.
-  const chrome = chromePlan({ easyRead, viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024 });
+  const chrome = chromePlan({ easyRead, viewportWidth: vw });
   const minimapShow = view === "map" && !railOpen && !focusMode && shouldShowMinimap({
     treeBounds, stageW: stageView.w, stageH: stageView.h,
-    viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024,
+    viewportWidth: vw,
     zoom: zoomLevel, presenting: !!presentation, editing: editing !== null, topicCount: visible.length,
     forceVisible: chrome.header.minimapForceVisible,
   });
@@ -1742,7 +1737,7 @@ export function MindmapStudio() {
       x: (stageView.x - mgn.x) / z, y: (stageView.y - mgn.y) / z,
       width: stageView.w / z, height: stageView.h / z,
     };
-    const mmMax0 = minimapMaxForViewport(typeof window !== "undefined" ? window.innerWidth : 1024);
+    const mmMax0 = minimapMaxForViewport(vw);
     // Grill2: minimap shrinks on short stages so its exclusion rect stays small.
     const mmMax = { maxW: mmMax0.maxW, maxH: Math.min(mmMax0.maxH, Math.max(48, Math.round(stageView.h * 0.35))) };
     const model = minimapModel(
@@ -2107,13 +2102,11 @@ export function MindmapStudio() {
     if (el && !fitDoneRef.current) {
       fitDoneRef.current = true;
       if (firstNarrowRef.current) {
-        // Audit B-mobile #3: at <=640px a tree wider than the viewport would
-        // be clipped by the root anchor; auto-Fit once on first open instead.
-        if (el.clientWidth <= 640 && treeBounds && treeBounds.width > el.clientWidth) {
+        if (el.clientWidth > 480 && applyRootLevelFit(el)) return;
+        if (el.clientWidth > 480 && el.clientWidth <= 640 && treeBounds && treeBounds.width > el.clientWidth) {
           applyFitToStage(el);
           return;
         }
-        if (el.clientWidth > 480 && applyRootLevelFit(el)) return;
         const root = getTopic(displayMap, 1);
         if (root) {
           // ADR 0067: a forest anchors on the bounds centre; a single-root
@@ -2299,7 +2292,7 @@ export function MindmapStudio() {
   }, []);
   const [rootAtCenter, setRootAtCenter] = useState(false);
   useEffect(() => {
-    void stageScrollTick;
+    void stageView;
     const stage = stageRef.current; const root = getTopic(displayMap, 1);
     if (!stage || !root) { setRootAtCenter(false); return; }
     const el = stage.querySelector<HTMLElement>('[data-node-id="1"]');
@@ -2308,7 +2301,7 @@ export function MindmapStudio() {
     setRootAtCenter(Math.abs(r.x + r.width / 2 - (s.x + s.width / 2)) < 48 && Math.abs(r.y + r.height / 2 - (s.y + s.height / 2)) < 48);
     // Recompute on scroll/zoom/root moves by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stageScrollTick, zoomLevel, displayMap]);
+  }, [stageView, zoomLevel, displayMap]);
 
   const onNodePointerDown = (e: React.PointerEvent<HTMLDivElement>, node: Topic) => {
     if (presentation) {
@@ -2688,7 +2681,11 @@ export function MindmapStudio() {
       nodeLongPressRef.current.el.classList.remove("km-lp-pending");
       nodeLongPressRef.current = null;
     }
-    if (lpDragRef.current?.pointerId === e.pointerId) lpDragRef.current = null;
+    if (lpDragRef.current?.pointerId === e.pointerId) {
+      lpDragRef.current = null;
+      // eslint-disable-next-line react-hooks/purity -- event timestamp, not render
+      suppressUntilRef.current = performance.now() + 600;
+    }
     stagePointersRef.current.delete(e.pointerId);
     const pinch = pinchRef.current;
     if (pinch && pinch.ids.includes(e.pointerId)) {
@@ -3464,7 +3461,7 @@ export function MindmapStudio() {
     if (obHydrated && obEligible && obState.step === "idle") void runObEvent({ type: "START" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [obHydrated, obEligible, obState]);
-  const showWelcome = !sharedRecipientVisit && !welcomeSeen && !obActive && view === "map" && !focusMode && !presentation && !railShown && !recentChangesOpen && !morePage;
+  const showWelcome = obHydrated && !sharedRecipientVisit && !welcomeSeen && !obActive && view === "map" && !focusMode && !presentation && !railShown && !recentChangesOpen && !morePage;
 
   const selTopic = selected;
   const ctxTopic = ctxMenu ? getTopic(map, ctxMenu.id) : undefined;
@@ -3853,7 +3850,7 @@ export function MindmapStudio() {
             : "30dvh";
 
 
-  const chromeFull = chromePlan({ easyRead, viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024, view, presentation: !!presentation, sharedMap: !!sharedMap, mini: focusMode, hasCrumbs: crumbs.length > 0, stageWidth: stageView.w });
+  const chromeFull = chromePlan({ easyRead, viewportWidth: vw, view, presentation: !!presentation, sharedMap: !!sharedMap, mini: focusMode, hasCrumbs: crumbs.length > 0, stageWidth: stageView.w });
   // ADR 0104 slice 6: edge-card screen positions (stage coords), shifted off
   // the minimap / floatbar / mobile breadcrumb boxes when they would collide.
   const edgeCardPlaces: { card: EdgeCard; left: number; top: number }[] = (() => {
@@ -4645,7 +4642,6 @@ export function MindmapStudio() {
                 data-present={presentation ? "on" : undefined}
                 data-present-anim-duration={presentation ? presentAnimMs : undefined}
                 onDoubleClick={onStageDoubleClick}
-                onScroll={() => setStageScrollTick((n) => n + 1)}
                 onContextMenu={(e) => {
                   if (presentation) return;
                   if ((e.target as HTMLElement).closest(".km-node")) return;
@@ -5071,11 +5067,11 @@ export function MindmapStudio() {
                       style={{ left: fbLeft, top: fbTop, opacity: fbMeasured ? undefined : 0, pointerEvents: fbMeasured ? undefined : "none" }}
                       onDoubleClick={(e) => e.stopPropagation()}
                     >
-                      <button className="km-float-primary" aria-label={t.child} title={`${t.child} (Tab)`} disabled={locked} onClick={() => addChildAndEdit(sel)}>
-                        <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.floatChild}</span>
-                      </button>
-                      <button className="km-float-edit" aria-label={t.outlineEditTopic} title={t.outlineEditTopic} disabled={locked} onClick={() => beginEditTopic(sel)}>
+                      <button className="km-float-primary km-float-edit" aria-label={t.outlineEditTopic} title={t.outlineEditTopic} disabled={locked} onClick={() => beginEditTopic(sel)}>
                         <span aria-hidden="true">{"✎"}</span><span className="km-docklab">{t.floatEdit}</span>
+                      </button>
+                      <button className="km-float-child" aria-label={t.child} title={`${t.child} (Tab)`} disabled={locked} onClick={() => addChildAndEdit(sel)}>
+                        <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.floatChild}</span>
                       </button>
                       <button className="km-float-detail" aria-label={t.openRail} title={t.openRail} onClick={() => openRail()}>
                         <span aria-hidden="true">{"☰"}</span><span className="km-docklab">{t.floatDetail}</span>
@@ -5973,19 +5969,23 @@ blockedReason={(label: string) => t.blockedLockedReason.replace("{label}", label
       ) : null}
       {showWelcome ? (
         <div className="km-welcome" role="status">
-          <span className="km-welcome-text">{t.welcomeLine}</span>
-          <span className="km-welcome-autosave">{t.welcomeAutosave}</span>
-          <button type="button" className="km-welcome-btn" onClick={() => { markWelcome("acted"); setGuideOpen(true); }}>
-            {t.welcomeFirstMap}
-          </button>
-          {TEMPLATE_INDEX.length > 0 ? (
-            <button type="button" className="km-welcome-btn km-welcome-secondary" onClick={() => setLibOpen(true)}>
-              {t.welcomeFromTemplate}
+          <div className="km-welcome-body">
+            <span className="km-welcome-text">{t.welcomeLine}</span>
+            <span className="km-welcome-autosave">{t.welcomeAutosave}</span>
+          </div>
+          <div className="km-welcome-actions">
+            <button type="button" className="km-welcome-btn" onClick={() => { markWelcome("acted"); setGuideOpen(true); }}>
+              {t.welcomeFirstMap}
             </button>
-          ) : null}
-          <button type="button" className="km-welcome-btn km-welcome-secondary" onClick={() => markWelcome("dismissed")}>
-            {t.welcomeGotIt}
-          </button>
+            {TEMPLATE_INDEX.length > 0 ? (
+              <button type="button" className="km-welcome-btn km-welcome-secondary" onClick={() => setLibOpen(true)}>
+                {t.welcomeFromTemplate}
+              </button>
+            ) : null}
+            <button type="button" className="km-welcome-btn km-welcome-secondary" onClick={() => markWelcome("dismissed")}>
+              {t.welcomeGotIt}
+            </button>
+          </div>
           <button type="button" className="km-welcome-close" aria-label={t.dismissHint} onClick={() => markWelcome("dismissed")}>
             {"×"}
           </button>
