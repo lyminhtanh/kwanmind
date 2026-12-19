@@ -91,7 +91,11 @@ export function LibraryPanel({
 }: Props) {
   const liveAll = lib.entries.filter((e) => !e.trashedAt);
   const trashedAll = lib.entries.filter((e) => !!e.trashedAt);
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const timer = setTimeout(() => setNow(Date.now()), 0);
+    return () => clearTimeout(timer);
+  }, []);
   const expiringCount = trashedAll.filter((e) => (e.trashedAt ?? 0) + TRASH_RETENTION_MS - now <= TRASH_EXPIRING_SOON_MS).length;
   const [showTrash, setShowTrash] = useState(false);
   const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null);
