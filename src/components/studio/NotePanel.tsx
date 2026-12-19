@@ -222,7 +222,7 @@ export function NotePanel({ t, className = "", style, model, actions, labels, lo
         </button>
       </div>
       <div className="km-note">
-        <label className="km-lb" style={{ display: "block", marginTop: 8 }}>
+        <label id="definition-label" className="km-lb" style={{ display: "block", marginTop: 8 }}>
           {t.definition} ({curLang.toUpperCase()})
         </label>
         <textarea
@@ -230,6 +230,7 @@ export function NotePanel({ t, className = "", style, model, actions, labels, lo
           rows={3}
           value={definition}
           placeholder={`${t.definition} (${curLang})`}
+          aria-labelledby="definition-label"
           onFocus={() => { setOutlineOpen(false); onDefinitionFocus(); }}
           onBlur={onDefinitionBlur}
           onChange={(e) => onDefinitionChange(e.target.value)}
