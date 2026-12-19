@@ -129,34 +129,37 @@ export function CommandPalette({ t, commands, topics = [], onSelectTopic, onClos
       <div ref={listRef} className="km-palettelist" role="listbox" aria-label={t.findCommand}>
         {items.length ? (
           items.map((item, i) => {
-            if (item.kind === "topic") {
-              const tp = item.topic;
-              // Same match note as the Dàn ý (OutlineView): "Khớp trong {lang} — {where}".
-              const matchNote = item.matchedVariants.length && t.searchMatchedIn
-                ? item.matchedVariants.map((m) => t.searchMatchedIn!.replace("{lang}", m.lang ?? "").replace("{where}", m.field === "def" ? (t.searchWhereDef ?? "Định nghĩa") : (t.searchWhereText ?? "tên Chủ đề"))).join("; ")
-                : null;
-              const altText = item.matchedVariants.find((m) => m.text !== tp.label)?.text;
-              return (
-                <button
-                  key={`topic-${tp.id}`}
-                  type="button"
-                  role="option"
-                  aria-selected={i === hi}
-                  className={`km-paletteitem${i === hi ? " on" : ""}`}
-                  onMouseEnter={() => setHighlight(i)}
-                  onClick={() => { onClose(); onSelectTopic?.(tp.id); }}
-                >
-                  <span>
-                    <span>{tp.label}</span>
-                    {altText ? <span className="km-palettepath">{altText}</span> : null}
-                    {matchNote ? <span className="km-palettepath">{matchNote}</span> : null}
-                    {tp.path?.length ? <span className="km-palettepath">{tp.path.slice(-2).join(" › ")}</span> : null}
-                  </span>
-                  <span className="km-palettekey">{t.paletteTopic}</span>
-                </button>
-              );
-            }
+              if (item.kind === "topic") {
+                const tp = item.topic;
+                const isSelected = i === hi;
+                // Same match note as the Dàn ý (OutlineView): "Khớp trong {lang} — {where}".
+                const matchNote = item.matchedVariants.length && t.searchMatchedIn
+                  ? item.matchedVariants.map((m) => t.searchMatchedIn!.replace("{lang}", m.lang ?? "").replace("{where}", m.field === "def" ? (t.searchWhereDef ?? "Định nghĩa") : (t.searchWhereText ?? "tên Chủ đề"))).join("; ")
+                  : null;
+                const altText = item.matchedVariants.find((m) => m.text !== tp.label)?.text;
+                return (
+                  <button
+                    key={`topic-${tp.id}`}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    className={`km-paletteitem${isSelected ? " on" : ""}`}
+                    onMouseEnter={() => setHighlight(i)}
+                    onClick={() => { onClose(); onSelectTopic?.(tp.id); }}
+                    style={isSelected ? { outline: '2px solid var(--color-brand)', outlineOffset: '2px' } : undefined}
+                  >
+                    <span>
+                      <span>{tp.label}</span>
+                      {altText ? <span className="km-palettepath">{altText}</span> : null}
+                      {matchNote ? <span className="km-palettepath">{matchNote}</span> : null}
+                      {tp.path?.length ? <span className="km-palettepath">{tp.path.slice(-2).join(" › ")}</span> : null}
+                    </span>
+                    <span className="km-palettekey">{t.paletteTopic}</span>
+                  </button>
+                );
+              }
             const c = item.command;
+            const isSelected = i === hi;
             return (
               <button
                 key={c.id}
@@ -165,8 +168,8 @@ export function CommandPalette({ t, commands, topics = [], onSelectTopic, onClos
                 aria-disabled={c.disabled || undefined}
                 title={c.disabled && c.disabledReason ? `${c.label} — ${c.disabledReason}` : undefined}
                 aria-label={c.disabled && c.disabledReason ? `${c.label} — ${c.disabledReason}` : undefined}
-                aria-selected={i === hi}
-                className={`km-paletteitem${i === hi ? " on" : ""}`}
+                aria-selected={isSelected}
+                className={`km-paletteitem${isSelected ? " on" : ""}`}
                 onMouseEnter={() => setHighlight(i)}
                 onClick={() => {
                   setHighlight(i);
@@ -174,6 +177,7 @@ export function CommandPalette({ t, commands, topics = [], onSelectTopic, onClos
                   onClose();
                   c.run();
                 }}
+                style={isSelected ? { outline: '2px solid var(--color-brand)', outlineOffset: '2px' } : undefined}
               >
                 <span>{c.label}{c.disabled && c.disabledReason ? <span className="km-disabledreason">{" — "}{c.disabledReason}</span> : null}</span>
                 {c.shortcut ? <ShortcutKeys shortcut={c.shortcut} className="km-palettekey" /> : null}

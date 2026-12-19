@@ -30,9 +30,20 @@ export function RecentChangesDialog({
   onClose: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     closeRef.current?.focus();
+    // Store reference to canvas for focus restoration
+    canvasRef.current = document.querySelector('[data-km-stage]') as HTMLCanvasElement | null;
   }, []);
+  
+  // Restore focus to canvas when dialog closes
+  const handleClose = () => {
+    onClose();
+    if (canvasRef.current) {
+      canvasRef.current.focus({ preventScroll: true });
+    }
+  };
   const groups = groupRecentChanges();
   const row = (e: RecentChange) => (
     <p key={`${e.date}-${e.kind}-${e.textEN}`} className="km-rc-row">
@@ -82,7 +93,7 @@ export function RecentChangesDialog({
           {t.recentChangesReload}
         </button>
         </div>
-        <button type="button" ref={closeRef} className="km-rc-close" onClick={onClose}>
+        <button type="button" ref={closeRef} className="km-rc-close" onClick={handleClose} style={{ minWidth: '44px', minHeight: '44px' }} aria-label={t.recentChangesClose}>
           {t.recentChangesClose}
         </button>
       </div>

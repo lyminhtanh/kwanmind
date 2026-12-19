@@ -78,6 +78,7 @@ function MenuGroup({ label, children }: { label: string; children: ReactNode }) 
   return (
     <div className="km-menu-group" role="group" aria-label={label}>
       <div className="km-menu-grouplabel" aria-hidden="true">{label}</div>
+      <div className="km-menu-group-divider" aria-hidden="true" />
       {children}
     </div>
   );

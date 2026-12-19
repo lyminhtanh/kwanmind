@@ -1734,6 +1734,27 @@ export function MindmapStudio() {
     zoom: zoomLevel, presenting: !!presentation, editing: editing !== null, topicCount: visible.length,
     forceVisible: chrome.header.minimapForceVisible,
   });
+  // ADR 0104 slice 6 (§8): edge cards for the SELECTED topic only, gated on an
+  // explicit pick (fbArmedId — no pick yet, no cards, §8.1/Q7). Pan keeps zoom
+  // and selection; one step = half the stage axis (edgePanStep).
+  const edgeViewportMap: EdgeRect | null = stageView.w > 0 && stageView.h > 0 ? (() => {
+    const z = zoomLevel;
+    const mgn = { x: Math.max(0, (stageView.w - canvasW * z) / 2), y: Math.max(0, (stageView.h - canvasH * z) / 2) };
+    return { x: (stageView.x - mgn.x) / z, y: (stageView.y - mgn.y) / z, width: stageView.w / z, height: stageView.h / z };
+  })() : null;
+  const rectById = new Map<number, EdgeRect>(visible.map((n, i) => [n.id, sizedVisible[i]]));
+  const selRectNow = rectById.get(sel);
+  const selInViewport = !edgeViewportMap || !selRectNow || rectIntersects(selRectNow, edgeViewportMap);
+  const edgeCards: EdgeCard[] = (() => {
+    if (view !== "map" || presentation || focusMode || editing !== null || !edgeViewportMap || fbArmedId !== sel) return [];
+    const targets: { id: number; rect: EdgeRect | undefined; kind: "parent" | "child" | "other" }[] = [];
+    const selNow = getTopic(map, sel);
+    if (selNow && selNow.parent !== 0) targets.push({ id: selNow.parent, rect: rectById.get(selNow.parent), kind: "parent" });
+    if (selNow && selNow.id !== 1 && selNow.parent !== 1) targets.push({ id: 1, rect: rectById.get(1), kind: "parent" });
+    for (const c of selNow ? childrenOf(map, selNow.id) : []) targets.push({ id: c.id, rect: rectById.get(c.id), kind: "child" });
+    return computeEdgeCards(targets, edgeViewportMap);
+  })();
+  const hasRightEdgeCard = edgeCards.some(card => card.edge === "right");
   const minimap = (() => {
     if (!minimapShow || !treeBounds) return null;
     const z = zoomLevel;
@@ -1758,7 +1779,11 @@ export function MindmapStudio() {
     // the flex-centre margin mgn), so subtract mgn from the viewport anchor
     // — otherwise the card drifts right/down by the margin and can slide
     // off-corner or over nodes. `rect` is the screen-space exclusion zone.
-    const visLeft = Math.max(stageView.x, stageView.x + stageView.w - cardW - 16);
+    
+    // Check if edge cards are on the right side
+    const rightEdgeCardOffset = hasRightEdgeCard ? 150 : 0; // Space for right edge card
+    
+    const visLeft = Math.max(stageView.x, stageView.x + stageView.w - cardW - 16 - rightEdgeCardOffset);
     const visTop = stageView.y + 8;
     const hintH = !minimapHintSeen && mmMax.maxW > 96 ? 44 : 12;
     return {
@@ -1766,26 +1791,6 @@ export function MindmapStudio() {
       left: visLeft - mgn.x, top: visTop - mgn.y, mgn,
       rect: { x: visLeft - stageView.x, y: 8, width: cardW, height: model.height + hintH },
     };
-  })();
-  // ADR 0104 slice 6 (§8): edge cards for the SELECTED topic only, gated on an
-  // explicit pick (fbArmedId — no pick yet, no cards, §8.1/Q7). Pan keeps zoom
-  // and selection; one step = half the stage axis (edgePanStep).
-  const edgeViewportMap: EdgeRect | null = stageView.w > 0 && stageView.h > 0 ? (() => {
-    const z = zoomLevel;
-    const mgn = { x: Math.max(0, (stageView.w - canvasW * z) / 2), y: Math.max(0, (stageView.h - canvasH * z) / 2) };
-    return { x: (stageView.x - mgn.x) / z, y: (stageView.y - mgn.y) / z, width: stageView.w / z, height: stageView.h / z };
-  })() : null;
-  const rectById = new Map<number, EdgeRect>(visible.map((n, i) => [n.id, sizedVisible[i]]));
-  const selRectNow = rectById.get(sel);
-  const selInViewport = !edgeViewportMap || !selRectNow || rectIntersects(selRectNow, edgeViewportMap);
-  const edgeCards: EdgeCard[] = (() => {
-    if (view !== "map" || presentation || focusMode || editing !== null || !edgeViewportMap || fbArmedId !== sel) return [];
-    const targets: { id: number; rect: EdgeRect | undefined; kind: "parent" | "child" | "other" }[] = [];
-    const selNow = getTopic(map, sel);
-    if (selNow && selNow.parent !== 0) targets.push({ id: selNow.parent, rect: rectById.get(selNow.parent), kind: "parent" });
-    if (selNow && selNow.id !== 1 && selNow.parent !== 1) targets.push({ id: 1, rect: rectById.get(1), kind: "parent" });
-    for (const c of selNow ? childrenOf(map, selNow.id) : []) targets.push({ id: c.id, rect: rectById.get(c.id), kind: "child" });
-    return computeEdgeCards(targets, edgeViewportMap);
   })();
   const panEdgeCard = (card: EdgeCard) => {
     const stage = stageRef.current;
