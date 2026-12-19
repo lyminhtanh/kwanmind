@@ -335,7 +335,7 @@ export function MindmapStudio() {
   const tbBtnRef = useRef<HTMLButtonElement | null>(null);
   const [ioOpen, setIoOpen] = useState(false);
   const [ioInitialTab, setIoInitialTab] = useState<"file" | "cloud" | "share">("file");
-  const [libOpen, setLibOpen] = useState(false);
+  const [libOpen, setLibOpen] = useState(() => !narrow);
   const [easyOffHint, setEasyOffHint] = useState(false);
   const prevEasyRef = useRef<boolean | null>(null);
   useEffect(() => {
@@ -3898,6 +3898,8 @@ export function MindmapStudio() {
             <HeaderIcon id="burger" />
             <span className="km-easy-label km-libwrap-full">{libOpen ? t.closeLibrary : t.openLibrary}</span><span className="km-easy-label km-libwrap-short" aria-hidden="true">{t.library}</span>
           </button>
+          {/* ADR 0051: Show "Kwanmind" text next to logo on desktop */}
+          <span className="km-brand-text" aria-hidden="true">Kwanmind</span>
           {libOpen ? (
             <>
               <button
@@ -4108,7 +4110,7 @@ export function MindmapStudio() {
         <button className="km-iconbtn km-presentbtn" aria-label={t.present} title={t.present} onClick={() => enterPresentation()}>{t.present}</button>
         <span className="km-popwrap">
           <button ref={moreBtnRef} className="km-iconbtn km-morebtn" aria-label={t.moreActions} title={t.moreActions} aria-expanded={moreOpen} onClick={() => { const open = morePage === null; setMorePage(open ? "more" : null); setLibOpen(false); if (open) requestAnimationFrame(() => displayRowRef.current?.focus()); }}>
-            <HeaderIcon id="more" />
+            <HeaderIcon id="more-horizontal" />
             <span className="km-more-label">{t.moreActions}</span>
           </button>
           {morePage ? (
@@ -4758,6 +4760,26 @@ export function MindmapStudio() {
                         aria-label={t.lassoSelect}
                         style={{ left: lassoRect.x, top: lassoRect.y, width: lassoRect.w, height: lassoRect.h }}
                       />
+                    ) : null}
+                    {visible.length === 0 && !presentation && !sharedMap && !sharedError && !sharedExpired ? (
+                      <div className="km-empty-canvas" role="status" aria-live="polite">
+                        <div className="km-empty-canvas-content">
+                          <div className="km-empty-canvas-skeleton" aria-hidden="true">
+                            <div className="km-skeleton-circle" />
+                            <div className="km-skeleton-line" />
+                            <div className="km-skeleton-line short" />
+                          </div>
+                          <button
+                            type="button"
+                            className="km-empty-canvas-cta"
+                            onClick={() => { addChildAndEdit(1); markWelcome("acted"); }}
+                            aria-label={t.child}
+                          >
+                            {t.child}
+                          </button>
+                          <p className="km-empty-canvas-hint">{t.emptyCanvasGestureHint}</p>
+                        </div>
+                      </div>
                     ) : null}
                     {visible.map((n) => {
                       const p = posOf(n);

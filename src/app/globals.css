@@ -39,24 +39,14 @@ textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="ra
 .km-brand { display: flex; align-items: center; gap: var(--space-sm); font-size: var(--text-lg); letter-spacing: var(--tracking-brand); }
 .km-brand .wm { font-weight: 400; }
 .km-brand .wm b { font-weight: 700; }
-.km-sprout { width: 26px; height: 26px; flex: none; }
-.km-sprout.lg { width: 34px; height: 34px; }
-.km-tagline { color: var(--muted); font-size: var(--text-caption); white-space: nowrap; }
-@media (max-width: 640px) { .km-tagline { display: none; } }
+.km-brand-text { display: none; font-weight: 600; font-size: var(--text-lg); letter-spacing: var(--tracking-brand); color: var(--ink); }
 @media (max-width: 640px) {
-  .km-top { gap: calc(var(--space-xs) * 1.5); padding-inline: var(--space-sm); }
+  .km-tagline { display: none; }
   .km-brand .wm { display: none; }
-  .km-mapname { flex: 1 1 0; min-width: 32px; max-width: none; }
-  .km-top .km-seg button { padding: var(--space-xs) calc(var(--space-xs) * 1.5); font-size: var(--text-caption); white-space: nowrap; }
   .km-brand .lg { width: 24px; height: 24px; }
-  .km-topright { gap: var(--space-xs); }
-  .km-top button { padding: calc(var(--space-xs) * 1.5) calc(var(--space-xs) * 1.25); font-size: var(--text-caption); min-height: var(--control-min); }
-  /* Map-name button stays a slim one-line label at narrow widths (long-name test: <40px tall);
-     token padding + line-height land just under 40px, ::after above keeps the 44px touch target. */
-  .km-top .km-mapname-btn { min-height: 0; padding-block: calc(var(--space-md) * 0.75); font-size: var(--text-control); line-height: var(--leading-normal); }
-  .km-top .km-seg button { padding: calc(var(--space-xs) * 1.25) var(--space-sm); }
-  .km-full { display: none; }
-  .km-short { display: inline; }
+}
+@media (min-width: 900px) {
+  .km-brand-text { display: inline; }
 }
 /* ADR 0104 §7 lát CTA-2: Kwantalk-style filter pills — exactly one selected pill
    per segmented group (dark --ink/--bg), the rest are light --chip/--muted pills.
@@ -448,6 +438,88 @@ body:has(.km-iosplit) nextjs-portal { display: none; }
 .km-tbpop { top: calc(100% + 6px); left: auto; right: 0; width: max-content; min-width: 190px; }
 .km-seph { width: auto; height: 1px; margin: var(--space-xs) 2px; }
 .km-danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+/* Empty canvas state (ADR 0050) */
+.km-empty-canvas {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.km-empty-canvas-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-lg);
+  text-align: center;
+  padding: var(--space-xl);
+  max-width: 320px;
+}
+
+.km-empty-canvas-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  width: 100%;
+  max-width: 200px;
+}
+
+.km-skeleton-circle {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, var(--chip) 25%, var(--line) 50%, var(--chip) 75%);
+  background-size: 200% 100%;
+  animation: km-skeleton-shimmer 1.5s infinite;
+  margin: 0 auto;
+}
+
+.km-skeleton-line {
+  height: 12px;
+  border-radius: var(--radius-control);
+  background: linear-gradient(90deg, var(--chip) 25%, var(--line) 50%, var(--chip) 75%);
+  background-size: 200% 100%;
+  animation: km-skeleton-shimmer 1.5s infinite;
+}
+
+.km-skeleton-line.short {
+  width: 60%;
+  margin: 0 auto;
+}
+
+@keyframes km-skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.km-empty-canvas-cta {
+  min-width: var(--control-min);
+  min-height: var(--control-min);
+  padding: calc(var(--space-xs) * 2) var(--space-lg);
+  font-size: var(--text-control);
+  font-weight: 600;
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow), 0 0 0 1px var(--line);
+}
+
+.km-empty-canvas-cta:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.km-empty-canvas-hint {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  margin: 0;
+  max-width: 280px;
+}
+
 .km-danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .km-nodeicon { flex: none; display: flex; align-items: center; color: inherit; }
 .km-attachbadge { flex: none; display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--accent); font-size: var(--text-caption); font-weight: 600; line-height: 1; }
