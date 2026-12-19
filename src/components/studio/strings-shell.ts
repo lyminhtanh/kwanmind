@@ -202,6 +202,7 @@ export const shellVi = {
     recentChangesClose: "Đóng",
     recentChangesReload: "Tải lại trang",
     recentChangesOpen: "Thay đổi gần đây",
+    emptyCanvasGestureHint: "Kéo để di chuyển, cuộn để zoom",
 } as const;
 
 export const shellEn = {
@@ -406,6 +407,7 @@ export const shellEn = {
     recentChangesClose: "Close",
     recentChangesReload: "Reload page",
     recentChangesOpen: "Recent changes",
+    emptyCanvasGestureHint: "Drag to pan, scroll to zoom",
 } as const;
 
 export const shell = { vi: shellVi, en: shellEn } as const;
