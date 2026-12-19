@@ -33,6 +33,16 @@ interface Props {
   guideOpen?: boolean;
 }
 
+function MoreIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <circle cx="8" cy="3.5" r="1.5" />
+      <circle cx="8" cy="8" r="1.5" />
+      <circle cx="8" cy="12.5" r="1.5" />
+    </svg>
+  );
+}
+
 function FitIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -95,17 +105,7 @@ export function Dock({
   const undoReason = undoDisabled ? t.undoNoneReason : null;
   const redoReason = redoDisabled ? t.redoNoneReason : null;
   const zoomBtnRef = useRef<HTMLButtonElement | null>(null);
-  // ADR 0104 lát 3 (supersedes the ADR 0060 two-row narrow layout): on
-  // narrow screens the dock is ONE row — Undo/Redo/Fit/Hide/Root stay
-  // visible, the detail level moves into the "…" popover with zoom.
-  const narrowDock = dockPlan ? dockPlan.narrowDock : narrow480 && easy;
-  // ADR 0132 (audit B #3/#5): OFF at ≤480px gets the same −/Fit/+ zoom
-  // segmented as ON desktop, so row 2 is Undo/Redo + Thu phóng −/Vừa khung/+.
-  const offNarrow = dockPlan ? dockPlan.offNarrow : narrow480 && !easy;
-  // PO-M2 (ADR 0123): narrow dock is ONE priority row — Hoàn tác / Vừa khung /
-  // Thu phóng / Ẩn thanh công cụ. Redo, Root and the detail level move into
-  // the Thu phóng popover so nothing is lost and no edit/delete sits on row 2.
-  const detailInMore = dockPlan ? dockPlan.detailInMore : (narrowDock || offNarrow) && !clean;
+  const zoomPercent = Math.round(zoomLevel * 100);
   useEffect(() => {
     onZoomMenuOpenChange?.(zoomOpen);
   }, [zoomOpen, onZoomMenuOpenChange]);
@@ -143,20 +143,17 @@ export function Dock({
     <>
       <button className="km-popscrim" tabIndex={-1} aria-hidden="true" aria-label={t.zoomGroup} onClick={() => setZoomOpen(false)} />
       <div className="km-pop km-zoompop">
-        <div className="km-lb">{t.zoomGroup} · {Math.round(zoomLevel * 100)}%</div>
+        <div className="km-lb">{t.zoomGroup} · {zoomPercent}%</div>
         <div className="km-menucol">
-          {detailInMore ? (
-            <div className="km-seg" role="group" aria-label={t.detailLevel} title={t.levelDetailNote}>
+          <div className="km-seg" role="group" aria-label={t.detailLevel} title={t.levelDetailNote}>
               <button className={maxLevel === 1 ? "on" : ""} aria-pressed={maxLevel === 1} title={`${t.levelGonTip} — ${t.levelDetailNote}`} onClick={() => onLevel(1)}>{t.short}</button>
               <button className={maxLevel === 2 ? "on" : ""} aria-pressed={maxLevel === 2} title={`${t.levelDetailTip} — ${t.levelDetailNote}`} onClick={() => onLevel(2)}>{t.details}</button>
               <button className={maxLevel === 3 ? "on" : ""} aria-pressed={maxLevel === 3} title={`${t.levelFullTip} — ${t.levelDetailNote}`} onClick={() => onLevel(3)}>{t.full}</button>
             </div>
-          ) : null}
           <button onClick={() => onZoomIn()}>{"＋ "}{t.zoomIn}</button>
-          <button onClick={() => onZoomOut()}>{"− "}{narrowDock ? t.zoomOutNarrow : t.zoomOut}</button>
+          <button onClick={() => onZoomOut()}>{"− "}{narrow480 ? t.zoomOutNarrow : t.zoomOut}</button>
           <button onClick={() => { onFit(); setZoomOpen(false); }}>{t.fitTip}</button>
-          {narrowDock ? <button className="km-dock-root-pop" disabled={!!rootDisabledReason} title={rootDisabledReason ?? t.rootTip} onClick={() => { onRoot(); setZoomOpen(false); }}>{t.rootTip}</button> : null}
-          {narrowDock ? <button className="km-dock-redo-pop" disabled={redoDisabled} title={redoReason ?? t.redone} onClick={() => { onRedo(); setZoomOpen(false); }}>{"↷ "}{t.redone}</button> : null}
+          {narrow480 ? <button className="km-dock-redo-pop" disabled={redoDisabled} title={redoReason ?? t.redone} onClick={() => { onRedo(); setZoomOpen(false); }}>{"↷ "}{t.redone}</button> : null}
           {onZoom100 ? <button onClick={() => { onZoom100(); setZoomOpen(false); }}>{t.zoom100}</button> : null}
         </div>
       </div>
@@ -176,73 +173,20 @@ export function Dock({
   }
   return (
     <div className="km-dockw">
-      <div className={narrowDock ? "km-dock km-dock-narrow" : "km-dock"} role="toolbar" aria-label={t.dockControls}>
+      <div className="km-dock" role="toolbar" aria-label={t.dockControls}>
         <button className="km-dock-undo" {...undoProps}>
           <span aria-hidden="true">{"↶"}</span>
           <span className="km-docklab">{t.undone}</span>
         </button>
-        {(dockPlan ? dockPlan.showRedoInRow : !narrowDock) ? (
+        {/* Desktop: Redo in row. Mobile: Redo in ⋯ popover (PO-A4) */}
+        {!narrow480 ? (
         <button className="km-dock-redo" {...redoProps}>
           <span aria-hidden="true">{"↷"}</span>
           <span className="km-docklab">{t.redone}</span>
         </button>
         ) : null}
-        {((mini || easy) && !narrowDock) || offNarrow ? (
-          <div className="km-seg" role="group" aria-label={t.zoomGroup}>
-            <button className="km-zoomstep" aria-label={t.zoomOut} title={t.zoomOut} onClick={onZoomOut}>
-              <span aria-hidden="true">{"−"}</span><span className="km-docklab">{t.zoomOut}</span>
-            </button>
-            {easy && !narrow480 ? (
-              <span className="km-popwrap">
-                <button ref={zoomBtnRef} className="km-scaleval km-scaleval-btn" aria-label={`${t.zoomGroup} · ${Math.round(zoomLevel * 100)}%`} title={`${t.zoomGroup} · ${Math.round(zoomLevel * 100)}%`} aria-expanded={zoomOpen} onClick={() => setZoomOpen((v) => !v)}>{Math.round(zoomLevel * 100)}%</button>
-                {zoomPop}
-              </span>
-            ) : null}
-            <button className="km-zoomfit" aria-label={t.fitTip} title={t.fitTip} onClick={onFit}>
-              <FitIcon />
-              <span className="km-docklab">{t.fit}</span>
-            </button>
-            <button className="km-zoomstep" aria-label={t.zoomIn} title={t.zoomIn} onClick={onZoomIn}>
-              <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.zoomIn}</span>
-            </button>
-          </div>
-        ) : (
-          <>
-            {(dockPlan ? dockPlan.wide900 : wide900) ? (
-              <div className="km-seg" role="group" aria-label={t.zoomGroup}>
-                <button aria-label={t.zoomOut} title={t.zoomOut} onClick={onZoomOut}>
-                  <span aria-hidden="true">{"−"}</span><span className="km-docklab">{t.zoomOut}</span>
-                </button>
-                <span className="km-popwrap">
-                  <button ref={zoomBtnRef} className="km-scaleval km-scaleval-btn" aria-label={`${t.zoomGroup} · ${Math.round(zoomLevel * 100)}%`} title={`${t.zoomGroup} · ${Math.round(zoomLevel * 100)}%`} aria-expanded={zoomOpen} onClick={() => setZoomOpen((v) => !v)}>{Math.round(zoomLevel * 100)}%</button>
-                  {zoomPop}
-                </span>
-                <button aria-label={t.zoomIn} title={t.zoomIn} onClick={onZoomIn}>
-                  <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.zoomIn}</span>
-                </button>
-              </div>
-            ) : null}
-            <button className="km-dock-fit" aria-label={t.fitTip} title={t.fitTip} onClick={onFit}>
-              <FitIcon /><span className="km-docklab">{t.fit}</span>
-            </button>
-            {(dockPlan ? dockPlan.wide900 : wide900) ? null : (
-            <span className="km-popwrap km-dock-more">
-              <button
-                ref={zoomBtnRef}
-                aria-label={`${t.zoomGroup} · ${Math.round(zoomLevel * 100)}%`}
-                title={`${t.zoomGroup} · ${Math.round(zoomLevel * 100)}%`}
-                aria-expanded={zoomOpen}
-                onClick={() => setZoomOpen((v) => !v)}
-              >
-                <span className="km-docklab">{narrowDock ? t.zoomGroup : `${t.zoomGroup} · ${Math.round(zoomLevel * 100)}%`}</span>
-              </button>
-              {zoomPop}
-            </span>
-            )}
-          </>
-        )}
-
-        {(dockPlan ? !dockPlan.showDetailCol : mini || detailInMore || clean) ? null : (
+        {/* Desktop: Detail level column. Mobile: in ⋯ popover (PO-A4) */}
+        {!narrow480 && !mini && !clean ? (
         <div className="km-detailcol">
         <div className="km-seg" role="group" aria-label={t.detailLevel} title={t.levelDetailNote}>
           <button className={maxLevel === 1 ? "on" : ""} aria-pressed={maxLevel === 1} title={`${t.levelGonTip} — ${t.levelDetailNote}`} onClick={() => onLevel(1)}>
@@ -256,17 +200,59 @@ export function Dock({
           </button>
         </div>
         </div>
+        ) : null}
+        {/* Zoom group */}
+        {narrow480 ? (
+          /* Mobile (≤480px): Undo → Fit → ⋯(Zoom/Redo) → Root (PO-A4) */
+          <>
+            {/* Fit button with FitIcon + label "Vừa khung" (PO-A2) */}
+            <button className="km-dock-fit" aria-label={t.fitTip} title={t.fitTip} onClick={onFit}>
+              <FitIcon /><span className="km-docklab">{t.fit}</span>
+            </button>
+            {/* ⋯ menu with MoreIcon SVG (PO-A2), groups Zoom+Redo (PO-A3) */}
+            <span className="km-popwrap km-dock-more">
+              <button
+                ref={zoomBtnRef}
+                aria-label={t.zoomRedo}
+                title={t.zoomRedo}
+                aria-expanded={zoomOpen}
+                onClick={() => setZoomOpen((v) => !v)}
+              >
+                <MoreIcon /><span className="km-docklab">{t.zoomRedo}</span>
+              </button>
+              {zoomPop}
+            </span>
+          </>
+        ) : (
+          /* Desktop: Undo → Redo → Detail → − → zoom% → + → Fit → Root (PO-A4) */
+          <>
+            {/* Inline zoom segment with zoom% (PO-A1) */}
+            <div className="km-seg" role="group" aria-label={t.zoomGroup}>
+              <button className="km-zoomstep" aria-label={t.zoomOut} title={t.zoomOut} onClick={onZoomOut}>
+                <span aria-hidden="true">{"−"}</span><span className="km-docklab">{t.zoomOut}</span>
+              </button>
+              {/* Zoom percentage only on desktop (PO-A1) */}
+              <span className="km-docklab km-zoomval" aria-label={`${zoomPercent}%`}>{zoomPercent}%</span>
+              <button className="km-zoomstep" aria-label={t.zoomIn} title={t.zoomIn} onClick={onZoomIn}>
+                <span aria-hidden="true">{"＋"}</span><span className="km-docklab">{t.zoomIn}</span>
+              </button>
+              <button className="km-zoomfit" aria-label={t.fitTip} title={t.fitTip} onClick={onFit}>
+                <FitIcon /><span className="km-docklab">{t.fit}</span>
+              </button>
+            </div>
+          </>
         )}
-
-        {(dockPlan ? dockPlan.showRootInRow : !narrowDock) ? (
+        {/* Root button: Desktop always in row. Mobile: in row (PO-A4) */}
         <button className="km-dock-root" aria-label={rootDisabledReason ? `${t.rootTip} — ${rootDisabledReason}` : t.rootTip} title={rootDisabledReason ?? t.rootTip} disabled={!!rootDisabledReason} onClick={onRoot}>
           <RootIcon />
           <span className="km-docklab">{t.rootShort}</span>
         </button>
-        ) : null}
-        {((dockPlan ? dockPlan.showGuideInRow : !easy && narrow480) && onGuide) ? <button className="km-dock-guide" aria-label={t.guideAssistant} title={t.guideAssistant} aria-pressed={guideOpen} onClick={onGuide}><GuideIcon /><span className="km-docklab">{t.guideShort}</span></button> : null}
-        {(dockPlan ? dockPlan.showDockBreak : !easy) ? <span className="km-dock-break" aria-hidden="true" /> : null}
-        <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><CollapseIcon /><span className="km-docklab" aria-hidden="true">{t.hideToolbar}</span></button>
+        {/* Guide button: only on desktop when not easy (PO-A4 doesn't mention guide on mobile) */}
+        {!narrow480 && !easy && onGuide ? <button className="km-dock-guide" aria-label={t.guideAssistant} title={t.guideAssistant} aria-pressed={guideOpen} onClick={onGuide}><GuideIcon /><span className="km-docklab">{t.guideShort}</span></button> : null}
+        {/* Dock break (hide toolbar): only on desktop (PO-A3: Mobile KHÔNG cần nút "Ẩn thanh") */}
+        {!narrow480 && !easy ? <span className="km-dock-break" aria-hidden="true" /> : null}
+        {/* Hide toolbar button: only on desktop (PO-A3) */}
+        {!narrow480 ? <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><CollapseIcon /><span className="km-docklab" aria-hidden="true">{t.hideToolbar}</span></button> : null}
       </div>
     </div>
   );

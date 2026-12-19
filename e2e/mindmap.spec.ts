@@ -711,7 +711,7 @@ test("ADR 0060 mobile 360px: dock redo in Thu phóng popover (PO-M2); contextual
   // ADR 0103 tree is taller: at 360x640 first open lands in Dàn ý; switch to Bản đồ.
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   // PO-M2: Làm lại lives in Thu phóng popover, not the priority row (nothing selected yet to lose on Esc).
-  await expect(page.locator(".km-dock-narrow .km-dock-redo")).toHaveCount(0);
+  await expect(page.locator(".km-dock .km-dock-redo")).toHaveCount(0);
   await page.locator(".km-dock-more > button").click();
   await expect(page.locator(".km-zoompop .km-dock-redo-pop")).toBeVisible();
   await page.keyboard.press("Escape");

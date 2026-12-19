@@ -21,7 +21,7 @@ test("CTA-2: 360px segmented in dock popover has exactly one dark selected pill,
   await page.setViewportSize({ width: 360, height: 844 });
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
-  const dock = page.locator(".km-dock-narrow");
+  const dock = page.locator(".km-dock");
   await expect(dock).toBeVisible();
   await dock.locator(".km-dock-more > button").click();
   const pop = page.locator(".km-zoompop");

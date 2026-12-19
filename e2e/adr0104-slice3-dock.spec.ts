@@ -22,13 +22,13 @@ test("ADR 0104 slice 3: 360px dock is one row, labels intact, detail+zoom in pop
   await page.setViewportSize({ width: 1000, height: 844 });
   await page.waitForTimeout(300);
   await page.setViewportSize({ width: 360, height: 844 });
-  const dock = page.locator(".km-dock-narrow");
+  const dock = page.locator(".km-dock");
   await expect(dock).toBeVisible();
   // All direct dock buttons share one vertical centre (single row).
   const centers = await dock.locator("> button, .km-popwrap > button").evaluateAll((els) =>
     els.map((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; }),
   );
-  // PO-M2: priority row is exactly Hoàn tác/Vừa khung/Thu phóng/Ẩn thanh công cụ.
+  // PO-M2: priority row is exactly Hoàn tác/Vừa khung/Thu phóng/Về gốc.
   expect(centers.length).toBe(4);
   for (const c of centers) expect(Math.abs(c - centers[0])).toBeLessThanOrEqual(2);
   // One row tall: no second row of controls below the first.
@@ -38,12 +38,12 @@ test("ADR 0104 slice 3: 360px dock is one row, labels intact, detail+zoom in pop
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(360);
   // Functions of the current dock stay present.
-  for (const sel of [".km-dock-undo", ".km-dock-fit", ".km-dock-collapse", ".km-dock-more"]) {
+  for (const sel of [".km-dock-undo", ".km-dock-fit", ".km-dock-more"]) {
     await expect(dock.locator(sel)).toBeVisible();
   }
-  // PO-M2: Làm lại + Về gốc are not on the priority row; they live in Thu phóng.
+  // PO-A4: Làm lại + Về gốc on mobile — Về gốc IN row, Làm lại in popover.
   await expect(dock.locator(".km-dock-redo")).toHaveCount(0);
-  await expect(dock.locator(".km-dock-root")).toHaveCount(0);
+  await expect(dock.locator(".km-dock-root")).toHaveCount(1);
   await expect(dock.locator(".km-detailcol")).toHaveCount(0);
   // Labels: no mid-word break, full text within 2 lines, no clipping.
   const labels = await dock.locator(".km-docklab").evaluateAll((els) =>

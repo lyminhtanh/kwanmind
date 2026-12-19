@@ -35,7 +35,7 @@ for (const w of [360, 390]) {
     await page.waitForTimeout(300);
     await page.setViewportSize({ width: w, height: 740 });
     await expect(page.locator(".km-rail")).toBeVisible();
-    const dock = page.locator(".km-dock-narrow");
+    const dock = page.locator(".km-dock");
     await expect(dock).toBeHidden(); // ADR 0134: detail sheet owns the bottom edge, dock yields while open
     if (shots) await page.screenshot({ path: `${shots}/after-mobile${w}-panel.png` });
 
@@ -54,23 +54,17 @@ for (const w of [360, 390]) {
   });
 }
 
-test("desktop: % opens shared zoom popover with 100%; zoom-in steps x1.2 from fit scale", async ({ page }) => {
+test("desktop: % readout inline on dock; zoom-in steps x1.2 from fit scale", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   await page.locator(".km-node").first().waitFor();
   await page.getByRole("button", { name: /Fit|Vừa/ }).first().click();
   await page.waitForTimeout(400);
-  const pct = page.locator(".km-scaleval-btn");
+  const pct = page.locator(".km-dock .km-zoomval");
   await expect(pct).toBeVisible();
-  await pct.click();
-  await expect(page.locator(".km-zoompop")).toBeVisible();
-  await page.locator(".km-zoompop").getByRole("button", { name: "100%" }).click();
-  await expect(pct).toHaveText("100%");
-  // x1.2 step: from 100% one popover Zoom-in lands at 120%.
-  await pct.click();
-  await page.locator(".km-zoompop").getByRole("button", { name: /Zoom in|Phóng to/ }).first().click();
-  await page.keyboard.press("Escape");
+  // x1.2 step: one inline Zoom-in from fit lands at 120%.
+  await page.getByRole("button", { name: /Phóng to|Zoom in/ }).first().click();
   await expect(pct).toHaveText("120%");
 });
 

@@ -22,21 +22,23 @@ test.describe("PO-M2/M7 mobile surface 360px", () => {
     await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
     await page.locator(".km-node").first().waitFor();
 
-    const dock = page.locator(".km-dock-narrow");
+    const dock = page.locator(".km-dock");
     await expect(dock).toBeVisible();
-    for (const sel of [".km-dock-undo", ".km-dock-fit", ".km-dock-more", ".km-dock-collapse"]) {
+    for (const sel of [".km-dock-undo", ".km-dock-fit", ".km-dock-more"]) {
       await expect(page.locator(sel)).toBeVisible();
     }
-    await expect(page.locator(".km-dock-collapse")).toContainText(/Ẩn thanh công cụ|Hide toolbar/);
-    await expect(page.locator(".km-dock-narrow .km-dock-redo")).toHaveCount(0);
-    await expect(page.locator(".km-dock-narrow .km-dock-root")).toHaveCount(0);
+    // PO-A3: Mobile KHÔNG có nút "Ẩn thanh công cụ" (collapse).
+    await expect(page.locator(".km-dock-collapse")).toHaveCount(0);
+    // PO-A4 mobile order: Undo → Fit → ⋯(Zoom/Redo) → Root (Root IN row on mobile).
+    await expect(page.locator(".km-dock-redo")).toHaveCount(0);
+    await expect(page.locator(".km-dock-root")).toHaveCount(1);
     const overflow = await dock.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow, "dock must not scroll/clip horizontally").toBeLessThanOrEqual(1);
     const dockBox = await dock.boundingBox();
     expect(dockBox!.width).toBeLessThanOrEqual(361);
     // one row: all priority buttons share (roughly) the same vertical centre
     const centres = await page.evaluate(() =>
-      [".km-dock-undo", ".km-dock-fit", ".km-dock-more", ".km-dock-collapse"].map((s) => {
+      [".km-dock-undo", ".km-dock-fit", ".km-dock-more"].map((s) => {
         const r = document.querySelector(s)!.getBoundingClientRect();
         return r.top + r.height / 2;
       }),

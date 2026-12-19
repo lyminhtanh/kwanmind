@@ -27,7 +27,7 @@ async function openMapMobile(page: import("@playwright/test").Page) {
 }
 
 async function zoomInMobile(page: import("@playwright/test").Page) {
-  const dock = page.locator(".km-dock-narrow");
+  const dock = page.locator(".km-dock");
   await dock.locator(".km-dock-more > button").click();
   const pop = page.locator(".km-zoompop");
   await expect(pop).toBeVisible();
