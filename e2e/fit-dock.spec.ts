@@ -36,31 +36,24 @@ for (const vp of [{ width: 1200, height: 800 }, { width: 360, height: 740 }]) {
   });
 }
 
-test("Audit B-mobile #5: 360px starts with the dock OPEN (one row, >=48px); collapse folds to the pill, tap expands", async ({ page }) => {
+test("Audit B-mobile #5: 360px starts with the dock OPEN (one row, >=48px); Vùng gốc in row per PO-A4", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   await page.getByRole("button", { name: "Bản đồ", exact: true }).click();
   await page.setViewportSize({ width: 1000, height: 740 });
   await page.setViewportSize({ width: 360, height: 740 });
-  await expect(page.locator(".km-dock-narrow")).toBeVisible();
+  await expect(page.locator(".km-dock")).toBeVisible();
   for (const sel of [".km-dock-undo", ".km-dock-fit"]) {
-    const box = await page.locator(`.km-dock-narrow ${sel}`).boundingBox();
+    const box = await page.locator(sel).boundingBox();
     expect(box).not.toBeNull();
     expect(box!.width).toBeGreaterThanOrEqual(48);
     expect(box!.height).toBeGreaterThanOrEqual(48);
-    await expect(page.locator(`.km-dock-narrow ${sel}`)).toBeVisible();
+    await expect(page.locator(sel)).toBeVisible();
   }
-  await page.getByRole("button", { name: /Ẩn thanh công cụ/ }).click();
-  await expect(page.locator(".km-dock-collapsed")).toBeVisible();
-  // Clean panels: hide = whole toolbar, only the reopen CTA remains.
-  await expect(page.locator(".km-dock-collapsed .km-dock-undo")).toHaveCount(0);
-  await expect(page.locator(".km-dock-collapsed .km-dock-redo")).toHaveCount(0);
-  await expect(page.locator(".km-dock-collapsed .km-dock-fit")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Hiện thanh công cụ/ })).toBeVisible();
-  await page.getByRole("button", { name: /Hiện thanh công cụ/ }).click();
-  await expect(page.locator(".km-dock-narrow")).toBeVisible();
-  // PO-M2: Về gốc lives in the Thu phóng popover, not the priority row.
-  await expect(page.locator(".km-dock-narrow .km-dock-root")).toHaveCount(0);
+  // PO-A3: Mobile KHÔNG có nút "Ẩn thanh công cụ" (collapse).
+  await expect(page.locator(".km-dock-collapse")).toHaveCount(0);
+  // PO-A4 mobile: Vùng gốc IN row (không ở popover).
+  await expect(page.locator(".km-dock-root")).toHaveCount(1);
   await page.locator(".km-dock-more > button").click();
   await expect(page.locator(".km-zoompop .km-dock-root-pop")).toBeVisible();
   await page.keyboard.press("Escape");

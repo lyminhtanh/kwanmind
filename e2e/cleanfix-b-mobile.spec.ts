@@ -62,7 +62,7 @@ test("dock buttons do not overlap at 390 and 360 (clean mode)", async ({ browser
       }).filter((b) => b.w > 0 && b.h > 0);
       return btns;
     });
-    expect(data.length).toBeGreaterThanOrEqual(5);
+    expect(data.length).toBeGreaterThanOrEqual(4);
     // Reaudit2-B (ADR 0153): clean mobile dock is exactly ONE row.
     const rows = new Set(data.map((b) => Math.round(b.y)));
     expect(rows.size, `dock rows at ${width}px: ${[...rows].join(",")}`).toBe(1);

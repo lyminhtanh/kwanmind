@@ -75,9 +75,11 @@ test("OFF mobile 360: dock wraps, Assistant + detail buttons inside viewport", a
   await page.goto("/");
   await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "off"));
   await page.reload();
-  await expect(page.locator(".km-dock-guide")).toBeVisible();
-  await expect(page.locator(".km-dock .km-detailcol button").first()).toBeHidden(); // one-row clean dock: detail in zoom popover
-  const boxes = await page.locator(".km-dock-guide, .km-dock-undo, .km-dock-redo, .km-dock-collapse").evaluateAll((els) =>
+  // PO-A3: Mobile KHÔNG có nút collapse/guide; chỉ Undo, Fit, ⋯, Root trên hàng duy nhất.
+  await expect(page.locator(".km-dock-collapse")).toHaveCount(0);
+  await expect(page.locator(".km-dock-guide")).toHaveCount(0);
+  await expect(page.locator(".km-dock .km-detailcol")).toHaveCount(0);
+  const boxes = await page.locator(".km-dock-undo, .km-dock-fit, .km-dock-more, .km-dock-root").evaluateAll((els) =>
     els.map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width }; }),
   );
   for (const b of boxes) { expect(b.width).toBeGreaterThan(0); expect(b.right).toBeLessThanOrEqual(361); }
@@ -92,7 +94,7 @@ test("ON mobile 360: narrow dock stays one row (PO-M2 class)", async ({ page }) 
   await page.setViewportSize({ width: 1000, height: 720 });
   await page.waitForTimeout(400);
   await page.setViewportSize({ width: 360, height: 720 });
-  await expect.poll(async () => page.locator(".km-dock-narrow").count(), { timeout: 15000 }).toBe(1);
+  await expect.poll(async () => page.locator(".km-dock").count(), { timeout: 15000 }).toBe(1);
   await page.screenshot({ path: process.env.EASYSHOT_DIR ? `${process.env.EASYSHOT_DIR}/on-mobile.png` : undefined, timeout: 5000 }).catch(() => {});
 });
 

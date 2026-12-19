@@ -20,7 +20,7 @@ test("dock, detail note and header status labels are visible by default", async 
   await expect(page.locator(".km-dock")).toBeVisible();
   // ADR 0056: on wide desktop Zoom −/+ with percent lives in the main dock (no ⋯ zoom popover).
   await expect(page.locator(".km-dock button", { hasText: "Phóng to" }).first()).toBeVisible();
-  await expect(page.locator(".km-dock .km-scaleval")).toContainText("%");
+  await expect(page.locator(".km-dock .km-zoomval")).toContainText("%");
   // Audit A mục 6: no persistent 2-line footnote; the reassurance lives in the
   // tooltip (title) of the segmented control and each level button.
   await expect(page.locator(".km-detailnote")).toHaveCount(0);
@@ -78,14 +78,14 @@ test("narrow viewport: one-row PO-M2 dock, Redo in Thu phóng popover, no horizo
   await page.waitForTimeout(400);
   await page.setViewportSize({ width: 360, height: 740 });
   // Audit B-mobile #5 / ADR 0104 lát 3: narrow starts open, one row.
-  const dock = page.locator(".km-dock-narrow");
+  const dock = page.locator(".km-dock");
   await expect(dock).toBeVisible();
   // Row 1 always visible without scrolling the dock.
   for (const name of ["Hoàn tác"]) {
     await expect(page.getByRole("button", { name }).first()).toBeVisible();
   }
-  await expect(page.locator(".km-dock-narrow .km-dock-redo")).toHaveCount(0);
-  await expect(page.locator(".km-dock-narrow .km-dock-root")).toHaveCount(0);
+  await expect(page.locator(".km-dock .km-dock-redo")).toHaveCount(0);
+  await expect(page.locator(".km-dock .km-dock-root")).toHaveCount(1);
   // EU vòng 3 luồng 4: fit carries its one-line description; zoom % sits on the narrow ⋯ button.
   await expect(page.getByRole("button", { name: /Vừa khung — hiện toàn bộ Bản đồ/ }).first()).toBeVisible();
   await expect(page.locator(".km-dock-fit").first()).toHaveAttribute("title", /hiện toàn bộ Bản đồ/);
@@ -105,7 +105,7 @@ test("narrow viewport: one-row PO-M2 dock, Redo in Thu phóng popover, no horizo
   for (const c of centers) expect(Math.abs(c - mid)).toBeLessThanOrEqual(2);
   await expect(page.locator(".km-dock .km-detailcol")).toHaveCount(0);
 // Every dock button / segmented cell is a ≥48px tap target; popover items too.
-  const sizes = await page.locator(".km-dock-narrow button").evaluateAll((els) =>
+  const sizes = await page.locator(".km-dock button").evaluateAll((els) =>
     els.map((el) => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height }; }),
   );
   for (const s of sizes) { expect(s.w).toBeGreaterThanOrEqual(48); expect(s.h).toBeGreaterThanOrEqual(48); }

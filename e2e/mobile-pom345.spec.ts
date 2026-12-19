@@ -49,7 +49,7 @@ test.describe("PO-M3/M4/M5 mobile surface 360px", () => {
     for (const label of ["Xuất PNG", "Xuất PDF", "Chia sẻ", "Trình bày", "Trợ giúp", "File bản đồ"]) {
       expect(headerText).not.toContain(label);
     }
-    await expect(page.locator(".km-dock-narrow")).not.toContainText(/Xuất PNG|Chia sẻ|Trình bày|Trợ giúp/);
+    await expect(page.locator(".km-dock")).not.toContainText(/Xuất PNG|Chia sẻ|Trình bày|Trợ giúp/);
   });
 
   test("M3: Display sub-page height-capped <=640px, back button >=48px, Esc returns", async ({ page }) => {

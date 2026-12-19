@@ -91,7 +91,7 @@ test("OFF layout (ADR 0131/0147): dock zoom % readout + guide label visible at 1
   await page.goto("/");
   await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "off"));
   await page.reload();
-  await expect(page.locator(".km-dock .km-scaleval")).toContainText("%");
+  await expect(page.locator(".km-dock .km-zoomval")).toContainText("%");
   await page.setViewportSize({ width: 1000, height: 800 });
   // ADR 0147: clean desktop header carries visible word labels ≥721px.
   await expect(page.locator(".km-guidebtn .km-easy-label")).toBeVisible();

@@ -105,7 +105,7 @@ test("minimap visible shrunk at 360px after zoom (ADR 0104 slice 5 supersedes AD
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(page.locator("[data-km-stage]")).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(500);
-  const dock = page.locator(".km-dock-narrow");
+  const dock = page.locator(".km-dock");
   await dock.locator(".km-dock-more > button").click();
   const pop = page.locator(".km-zoompop");
   await expect(pop).toBeVisible();

@@ -145,13 +145,11 @@ export function Dock({
       <div className="km-pop km-zoompop">
         <div className="km-lb">{t.zoomGroup} · {zoomPercent}%</div>
         <div className="km-menucol">
-          {narrow480 ? null : (
-            <div className="km-seg" role="group" aria-label={t.detailLevel} title={t.levelDetailNote}>
+          <div className="km-seg" role="group" aria-label={t.detailLevel} title={t.levelDetailNote}>
               <button className={maxLevel === 1 ? "on" : ""} aria-pressed={maxLevel === 1} title={`${t.levelGonTip} — ${t.levelDetailNote}`} onClick={() => onLevel(1)}>{t.short}</button>
               <button className={maxLevel === 2 ? "on" : ""} aria-pressed={maxLevel === 2} title={`${t.levelDetailTip} — ${t.levelDetailNote}`} onClick={() => onLevel(2)}>{t.details}</button>
               <button className={maxLevel === 3 ? "on" : ""} aria-pressed={maxLevel === 3} title={`${t.levelFullTip} — ${t.levelDetailNote}`} onClick={() => onLevel(3)}>{t.full}</button>
             </div>
-          )}
           <button onClick={() => onZoomIn()}>{"＋ "}{t.zoomIn}</button>
           <button onClick={() => onZoomOut()}>{"− "}{narrow480 ? t.zoomOutNarrow : t.zoomOut}</button>
           <button onClick={() => { onFit(); setZoomOpen(false); }}>{t.fitTip}</button>

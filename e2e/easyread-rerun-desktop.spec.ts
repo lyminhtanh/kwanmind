@@ -37,8 +37,8 @@ test("ON desktop 1440x900: guidebtn one-line worded, Library single visible labe
   await expect(page.locator(".km-libwrap > button")).toHaveAttribute("aria-label", /Thư viện|Library/);
   const visibleLabels = await page.locator(".km-libwrap > button .km-easy-label:visible").count();
   expect(visibleLabels).toBe(1);
-  await expect(page.locator(".km-dock .km-scaleval-btn")).toBeVisible();
-  await expect(page.locator(".km-dock .km-scaleval-btn")).toContainText("%");
+  await expect(page.locator(".km-dock .km-zoomval")).toBeVisible();
+  await expect(page.locator(".km-dock .km-zoomval")).toContainText("%");
 });
 
 test("desktop ⋯ menu: bottom within viewport, internal scroll reaches last item; Display theme pill ellipsises", async ({ page }) => {

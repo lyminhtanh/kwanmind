@@ -28,7 +28,7 @@ async function openZoomed(page: Page) {
   await page.waitForTimeout(300);
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(page.locator("[data-km-stage]")).toBeVisible();
-  const dock = page.locator(".km-dock-narrow");
+  const dock = page.locator(".km-dock");
   await dock.locator(".km-dock-more > button").click();
   const pop = page.locator(".km-zoompop");
   await expect(pop).toBeVisible();
@@ -40,7 +40,7 @@ async function openZoomed(page: Page) {
   }
   await page.keyboard.press("Escape");
   // Zoom sâu thêm để nhánh chắc chắn tràn khung (minimap xuất hiện sớm).
-  await page.locator(".km-dock-narrow .km-dock-more > button").click();
+  await page.locator(".km-dock .km-dock-more > button").click();
   const pop2 = page.locator(".km-zoompop");
   const zoomIn2 = pop2.getByRole("button", { name: "Phóng to" }).first();
   for (let i = 0; i < 10; i++) { await zoomIn2.click(); await page.waitForTimeout(120); }
@@ -98,9 +98,9 @@ test("ADR 0104 slice 6: 0 cards before selection, cards only for selected topic,
   await expect(page.locator('[data-testid="mobile-crumbbar"] [aria-current="true"]')).toHaveText(crumbText);
 
   // (3) §8.1(4): đưa toàn bộ nhánh vào khung ("Vừa khung") → thẻ tự biến mất.
-  await page.locator(".km-dock-narrow").getByRole("button", { name: /Vừa khung/ }).first().click({ force: true }).catch(async () => {
-    await page.locator(".km-dock-narrow .km-dock-more > button").click({ force: true });
-    await page.locator(".km-dock-narrow").getByRole("button", { name: /Vừa khung/ }).first().click({ force: true });
+  await page.locator(".km-dock").getByRole("button", { name: /Vừa khung/ }).first().click({ force: true }).catch(async () => {
+    await page.locator(".km-dock .km-dock-more > button").click({ force: true });
+    await page.locator(".km-dock").getByRole("button", { name: /Vừa khung/ }).first().click({ force: true });
   });
   await page.waitForTimeout(800);
   await expect(cards(page)).toHaveCount(0);
