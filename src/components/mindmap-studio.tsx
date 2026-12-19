@@ -335,7 +335,10 @@ export function MindmapStudio() {
   const tbBtnRef = useRef<HTMLButtonElement | null>(null);
   const [ioOpen, setIoOpen] = useState(false);
   const [ioInitialTab, setIoInitialTab] = useState<"file" | "cloud" | "share">("file");
-  const [libOpen, setLibOpen] = useState(() => !narrow);
+  const [libOpen, setLibOpen] = useState(() => {
+    if (typeof window === "undefined") return true;
+    return !window.matchMedia("(max-width: 899px)").matches;
+  });
   const [easyOffHint, setEasyOffHint] = useState(false);
   const prevEasyRef = useRef<boolean | null>(null);
   useEffect(() => {
