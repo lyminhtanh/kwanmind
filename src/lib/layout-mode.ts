@@ -79,8 +79,8 @@ export interface ChromeDockPlan {
   showDetailCol: boolean;
   showRedoInRow: boolean;
   showRootInRow: boolean;
-  /** Trợ lý entry in the dock row (clean, ≤480px, guide wired). */
-  showGuideInRow: boolean;
+  /** Trợ lý button beside the dock (clean, ≤480px, guide wired). */
+  showGuideFab: boolean;
   showDockBreak: boolean;
 }
 
@@ -180,7 +180,7 @@ export function chromePlan(input: ChromePlanInput): ChromePlan {
       showDetailCol: !(mini || detailInMore || clean),
       showRedoInRow: !narrowDock,
       showRootInRow: !narrowDock && !clean,
-      showGuideInRow: !input.easyRead && narrow480,
+      showGuideFab: !input.easyRead && narrow480,
       showDockBreak: !input.easyRead,
     },
   };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Sprout } from "./Sprout";
 import type { StudioStrings } from "./strings";
 import type { ChromeDockPlan } from "@/lib/layout-mode";
 
@@ -48,18 +49,10 @@ function RootIcon() {
     </svg>
   );
 }
-function GuideIcon() {
+function CollapseIcon({ mobile = false, up = false } = {}) {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <circle cx="8" cy="8" r="6" />
-      <path d="M8 4v4M8 12v1" strokeLinecap="round" />
-    </svg>
-  );
-}
-function CollapseIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M4 8h8M8 4v8" strokeLinecap="round" />
+      <path d={mobile ? (up ? "M3 10l5-5 5 5" : "M3 6l5 5 5-5") : "M4 8h8M8 4v8"} strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }
@@ -162,15 +155,20 @@ export function Dock({
       </div>
     </>
   ) : null;
+  const mobileClean = dockPlan?.showGuideFab ?? (!easy && narrow480);
+  const assistant = mobileClean && onGuide ? (
+    <button type="button" className="km-dock-guide" aria-label={t.guideAssistant}
+      title={t.guideAssistant} aria-pressed={guideOpen} onClick={onGuide}>
+      <Sprout size={28} />
+    </button>
+  ) : null;
   if (collapsed) {
     return (
       <div className="km-dockw km-dockw-collapsed">
         <div className="km-dock km-dock-collapsed" role="toolbar" aria-label={t.dockControls}>
-          {/* Audit B-mobile #5: in the collapsed pill on narrow screens a
-              disabled Undo/Redo is hidden instead of occupying dead space;
-              the expanded dock always shows both (ADR 0060). */}
-          <button className="km-dock-expand" aria-label={t.showToolbar} title={t.showToolbar} aria-expanded={false} onClick={() => onCollapsedChange?.(false)}><span className="km-docklab">{t.showToolbar}</span></button>
+          <button className="km-dock-expand" aria-label={t.showToolbar} title={t.showToolbar} aria-expanded={false} onClick={() => onCollapsedChange?.(false)}>{mobileClean && <CollapseIcon mobile up />}<span className="km-docklab">{t.showToolbar}</span></button>
         </div>
+        {assistant}
       </div>
     );
   }
@@ -264,10 +262,10 @@ export function Dock({
           <span className="km-docklab">{t.rootShort}</span>
         </button>
         ) : null}
-        {((dockPlan ? dockPlan.showGuideInRow : !easy && narrow480) && onGuide) ? <button className="km-dock-guide" aria-label={t.guideAssistant} title={t.guideAssistant} aria-pressed={guideOpen} onClick={onGuide}><GuideIcon /><span className="km-docklab">{t.guideShort}</span></button> : null}
         {(dockPlan ? dockPlan.showDockBreak : !easy) ? <span className="km-dock-break" aria-hidden="true" /> : null}
-        <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><CollapseIcon /><span className="km-docklab" aria-hidden="true">{t.hideToolbar}</span></button>
+        <button className="km-dock-collapse" aria-label={t.hideToolbar} title={t.hideToolbar} aria-expanded={!collapsed} onClick={() => onCollapsedChange?.(true)}><CollapseIcon mobile={mobileClean} /><span className="km-docklab" aria-hidden="true">{t.hideToolbar}</span></button>
       </div>
+      {assistant}
     </div>
   );
 }
