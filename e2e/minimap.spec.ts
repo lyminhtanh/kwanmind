@@ -134,11 +134,11 @@ test("grill2: no visible node under the minimap rect at high zoom + panned", asy
   const hits = await page.evaluate(() => {
     const card = document.querySelector("[data-km-minimap]");
     if (!card) return [];
-    const r = card.getBoundingClientRect();
+    const cr = card.getBoundingClientRect();
     return [...document.querySelectorAll("[data-node-id]")]
       .filter((n) => getComputedStyle(n).visibility !== "hidden")
       .map((n) => n.getBoundingClientRect())
-      .filter((r) => r.width > 0 && r.x < card.right && r.right > card.left && r.y < card.bottom && r.bottom > card.top)
+      .filter((r) => r.width > 0 && r.x < cr.right && r.right > cr.left && r.y < cr.bottom && r.bottom > cr.top)
       .map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height }));
   });
   expect(hits).toEqual([]);
