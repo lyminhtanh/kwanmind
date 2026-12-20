@@ -69,13 +69,28 @@ test("ON desktop: header shortcut + guidebtn visible (sole Assistant), rare togg
   await page.screenshot({ path: process.env.EASYSHOT_DIR ? `${process.env.EASYSHOT_DIR}/on-desktop.png` : undefined, timeout: 5000 }).catch(() => {});
 });
 
-test("OFF mobile 360: dock wraps, Assistant + detail buttons inside viewport", async ({ page }) => {
+test("OFF mobile: assistant floats beside or above the six controls", async ({ page }) => {
   await page.addInitScript(seed("off"));
   await page.setViewportSize({ width: 360, height: 720 });
   await page.goto("/");
   await page.evaluate(() => localStorage.setItem("kwanmind.easyRead", "off"));
   await page.reload();
-  await expect(page.locator(".km-dock-guide")).toBeVisible();
+  const fab = page.locator(".km-dockw > .km-dock-guide");
+  await expect(fab).toBeVisible();
+  await expect(page.locator(".km-dock button:visible")).toHaveCount(6);
+  for (const width of [320, 390, 360]) {
+    await page.setViewportSize({ width, height: 720 });
+    const dock = (await page.locator(".km-dock").boundingBox())!;
+    const box = (await fab.boundingBox())!;
+    expect(box.width).toBe(48);
+    expect(box.height).toBe(48);
+    if (width === 320) expect(dock.y - box.y - box.height).toBe(8);
+    if (width === 390) expect(box.x - dock.x - dock.width).toBe(8);
+  }
+  await page.locator(".km-dock-collapse").click();
+  await expect(fab).toBeVisible();
+  await expect(page.locator(".km-dock-expand svg")).toBeVisible();
+  await page.locator(".km-dock-expand").click();
   await expect(page.locator(".km-dock .km-detailcol button").first()).toBeHidden(); // one-row clean dock: detail in zoom popover
   const boxes = await page.locator(".km-dock-guide, .km-dock-undo, .km-dock-redo, .km-dock-collapse").evaluateAll((els) =>
     els.map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width }; }),

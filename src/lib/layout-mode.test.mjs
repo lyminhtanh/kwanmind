@@ -75,7 +75,7 @@ test("chromePlan clean desktop: seg/save/cloud hidden, clean buttons + docked li
   assert.equal(p.guideHeaderVisible, true);
 });
 
-test("chromePlan clean phone: bottom-sheet library, no minimap force, guide docks in row", () => {
+test("chromePlan clean phone: bottom-sheet library, no minimap force, guide floats beside dock", () => {
   const p = plan({ viewportWidth: 390 });
   assert.equal(p.formFactor, "phone");
   assert.equal(p.narrow480, true);
@@ -84,7 +84,7 @@ test("chromePlan clean phone: bottom-sheet library, no minimap force, guide dock
   assert.equal(p.guideHeaderVisible, false);
   assert.equal(p.dock.offNarrow, true);
   assert.equal(p.dock.detailInMore, false); // clean: detail trio is pinned away, not in popover
-  assert.equal(p.dock.showGuideInRow, true);
+  assert.equal(p.dock.showGuideFab, true);
   assert.equal(p.dock.showDockBreak, true);
 });
 
@@ -116,7 +116,7 @@ test("chromePlan easy phone: narrowDock, detail in popover, redo/root leave the 
   assert.equal(p.dock.showDetailCol, false);
   assert.equal(p.dock.showRedoInRow, false);
   assert.equal(p.dock.showRootInRow, false);
-  assert.equal(p.dock.showGuideInRow, false);
+  assert.equal(p.dock.showGuideFab, false);
   assert.equal(p.dock.showDockBreak, false);
   assert.equal(p.dock.wide900, false);
 });

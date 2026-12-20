@@ -1563,7 +1563,30 @@ html:not(.easy-read) .km-dock-expand { min-height: var(--control-min); }
   .km-welcome { bottom: calc(var(--control-min) * 2 + var(--space-md) + env(safe-area-inset-bottom, 0px)); max-height: 30dvh; overflow-y: auto; }
 }
 @media (max-width: 480px) {
-  html:not(.easy-read) .km-dock-guide .km-docklab { display: none; }
+  /* ADR 0155. Wrap the assistant above the row when both cannot fit. */
+  html:not(.easy-read) .km-dockw:has(> .km-dock-guide) {
+    width: max-content;
+    max-width: 100%;
+    margin-inline: auto;
+    padding-inline: var(--space-xs);
+    flex-wrap: wrap-reverse;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+  html:not(.easy-read) .km-dockw > .km-dock-guide {
+    pointer-events: auto;
+    display: grid;
+    place-items: center;
+    width: var(--control-min);
+    height: var(--control-min);
+    padding: 0;
+    border-radius: var(--radius-pill);
+    background: var(--bg);
+    color: var(--ink);
+    box-shadow: var(--shadow), 0 0 0 1px var(--line);
+  }
+  html:not(.easy-read) .km-dock .km-dock-expand { flex-direction: row; }
 }
 .km-main:has(.km-editmodal-scrim) .km-smartchip, .km-main:has(.km-editmodal-scrim) .km-ob-bar, html:has(.km-editmodal-scrim) .km-smartchip, html:has(.km-editmodal-scrim) .km-ob-bar { display: none; }
 
