@@ -224,8 +224,7 @@ the More (⋯) menu to everyday actions only: Share, one Export button
 opening a dialog with the export choices inside, Dễ đọc, Trình bày
 (Present), a Chủ đề (theme) button opening the theme picker modal
 (reused from the onboarding wizard's theme step, remembered per
-device), and the lock/cloud status rows. The minimap sits fixed at
-top-right below the header and the map never draws topics under it.
+device), and the lock/cloud status rows. The minimap sits fixed at a top corner below the header (top-right by default, top-left when the right corner holds a topic; on narrow mobile only the right corner is used) and the map never draws topics under it — hidden only when no corner clears every visible topic.
 The Dễ đọc toggle keeps one fixed place in the More menu in both
 states (never moving with the state). The choice is remembered per
 device, never inside the map file; onboarding offers one tap to choose
