@@ -21,7 +21,7 @@ import { loadShareList } from "@/lib/share-list";
 import {childrenOf, hiddenDescendantCount, getTopic, treeNavTarget, visibleNavTarget, topicSubtreeText} from "@/lib/tree";
 import {setTopicImage, addAttachment, removeAttachment} from "@/lib/node-media";
 import {normalizeTopicColor, topicColorDimmedIds, type TopicColor} from "@/lib/topic-color";
-import { boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, FIT_READABILITY_MIN_ZOOM, fitView, MANUAL_MAX_ZOOM, MANUAL_MIN_ZOOM, clampManualZoom, stepManualZoom } from "@/lib/fit";
+import { boundsOfSized, FIT_INSETS, FIT_MIN_ZOOM, FIT_READABILITY_MIN_ZOOM, fitView, MANUAL_MIN_ZOOM, clampManualZoom, stepManualZoom } from "@/lib/fit";
 import { radialLayout } from "@/lib/radial-layout";
 import { chromePlan, normalizeLayoutMode, topicSize, type LayoutMode } from "@/lib/layout-mode";
 import { flattenOutline } from "@/lib/outline-flatten";
@@ -1728,8 +1728,7 @@ export function MindmapStudio() {
   const [minimapHintSeen, setMinimapHintSeen] = useState(false);
   // ADR 0151: pure chrome plan (mode x form factor); full plan joins crumbs below.
   const chrome = chromePlan({ easyRead, viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024 });
-  const minimapShow = view === "map" && !railOpen && !focusMode &&
-    !(cleanMode && narrow480 && zoomLevel >= MANUAL_MAX_ZOOM) && shouldShowMinimap({
+  const minimapShow = view === "map" && !railOpen && !focusMode && shouldShowMinimap({
     treeBounds, stageW: stageView.w, stageH: stageView.h,
     viewportWidth: typeof window !== "undefined" ? window.innerWidth : 1024,
     zoom: zoomLevel, presenting: !!presentation, editing: editing !== null, topicCount: visible.length,
@@ -1783,14 +1782,41 @@ export function MindmapStudio() {
     
     // Check if edge cards are on the right side
     const rightEdgeCardOffset = hasRightEdgeCard ? 150 : 0; // Space for right edge card
-    
-    const visLeft = Math.max(stageView.x, stageView.x + stageView.w - cardW - 16 - rightEdgeCardOffset);
-    const visTop = stageView.y + 8;
     const hintH = !minimapHintSeen && mmMax.maxW > 96 ? 44 : 12;
+    const cardH = model.height + hintH;
+
+    // Node screen rects (same convention as the minimap rect below) — used to
+    // keep the minimap off content: an unlimited-canvas rule, chrome never
+    // covers a topic at any zoom.
+    const nodeRects = sizedVisible.map((n, i) => ({
+      x: mgn.x + sizedVisible[i].x * z - stageView.x,
+      y: mgn.y + sizedVisible[i].y * z - stageView.y,
+      width: sizedVisible[i].width * z,
+      height: sizedVisible[i].height * z,
+    }));
+
+    // Unlimited-canvas rule: chrome never covers content. Try the top-right
+    // corner (default design) then the top-left corner; on narrow mobile the
+    // left corner is reserved for breadcrumbs/chrome, so only try right there.
+    // Hide the minimap only when no corner clears every visible topic.
+    const candidates: Array<{
+      rect: { x: number; y: number; width: number; height: number };
+      left: number; top: number;
+    }> = [
+      { rect: { x: Math.max(0, stageView.w - cardW - 16 - rightEdgeCardOffset), y: 8, width: cardW, height: cardH }, left: stageView.w - cardW - 16 - rightEdgeCardOffset, top: 8 },
+    ];
+    if (!narrow480) {
+      candidates.push({ rect: { x: 16, y: 8, width: cardW, height: cardH }, left: 16, top: 8 });
+    }
+    let chosen: typeof candidates[number] | null = null;
+    for (const c of candidates) {
+      if (!nodeRects.some((r) => rectIntersects(r, c.rect))) { chosen = c; break; }
+    }
+    if (!chosen) return null;
     return {
       model, w: cardW,
-      left: visLeft - mgn.x, top: visTop - mgn.y, mgn,
-      rect: { x: visLeft - stageView.x, y: 8, width: cardW, height: model.height + hintH },
+      left: stageView.x + chosen.left - mgn.x, top: stageView.y + chosen.top - mgn.y, mgn,
+      rect: { x: chosen.left, y: 8, width: cardW, height: cardH },
     };
   })();
   const panEdgeCard = (card: EdgeCard) => {
@@ -4794,13 +4820,6 @@ export function MindmapStudio() {
                         ...(activePreset.colors.selectionRing?.glow ? { boxShadow: `0 0 8px ${activePreset.colors.selectionRing.glowColor ?? activePreset.colors.selectionColor}` } : {}),
                         ...(activePreset.colors.selectionRing?.doubleRing ? { boxShadow: `0 0 0 2px ${activePreset.colors.selectionColor}, 0 0 0 4px ${activePreset.colors.selectionRing.outerColor ?? activePreset.colors.nodeBg}` } : {}),
                       } : {};
-                      // Grill2 minimap exclusion: a node whose screen rect would
-                      // fall under the fixed minimap card is hidden (still in
-                      // the model/minimap) until the user pans it clear.
-                      const underMinimap = !!minimap && editing !== n.id && rectIntersects(
-                        { x: minimap.mgn.x + p.x * zoomLevel - stageView.x, y: minimap.mgn.y + p.y * zoomLevel - stageView.y, width: sz.width * zoomLevel, height: sz.height * zoomLevel },
-                        minimap.rect,
-                      );
                       // ADR 0128: subtitle on solid fill = title@90% (red falls back to 100%).
                       const steamSub = branchStyle.subTitle90 && !onLineIds.has(n.id) ? subOnFillColor(n.parent === 0 && activePreset.rootSolid ? activePreset.rootSolid.text : (sheetAssigns?.get(n.id)?.text ?? activePreset.colors.nodeText), n.parent === 0 && activePreset.rootSolid ? activePreset.rootSolid.bg : (sheetAssigns?.get(n.id)?.bg ?? activePreset.colors.nodeBg)) : undefined;
                       return (
@@ -4811,7 +4830,6 @@ export function MindmapStudio() {
                           data-branch-role={branchRoles.get(n.id) ?? "in"}
                           data-topic-color={normalizeTopicColor(n.color)}
                           data-node-role={nodeRole(n, displayMap)}
-                          data-minimap-occluded={underMinimap || undefined}
                           tabIndex={branchRoles.get(n.id) === "out" ? -1 : 0}
                           aria-hidden={branchRoles.get(n.id) === "out" || undefined}
                           role="button"
@@ -4839,7 +4857,6 @@ export function MindmapStudio() {
                             .join(" ")}
                           style={{
                             left: p.x, top: p.y, width: sz.width, minHeight: sz.height,
-                            ...(underMinimap ? { visibility: "hidden" as const } : {}),
                             // ADR 0128: rotate whole node frame about centre (visual only;
                             // layout rect/hitbox unchanged). Editing keeps untilted.
                             ...(editing !== n.id && labelTiltFor(branchStyle, activePreset.id, n, depths.get(n.id) ?? 0) ? { transform: `rotate(${labelTiltFor(branchStyle, activePreset.id, n, depths.get(n.id) ?? 0)}deg)`, transformOrigin: "center center" } : {}),
